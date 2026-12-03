@@ -110,3 +110,64 @@ ships the checker stand-in, stated plainly on the test card.
 - First frame-rate read on per-draw state changes (≤243 draws, state
   deduped by flags word) — if state changes cost more than modelled,
   repeat=1 vs Build 2's repeat=3 (~44 fps) brackets it.
+
+---
+
+# Lane B (Spike 2 — renderer) worklog — Phase 1 / Build 5
+
+Dec 3, 2026. Brief: wire the sibling lane's J3DT texture bundle
+(`phase1/textures/village1.j3dt`, 667 textures, spec in
+`phase1/textures/TEXTURE-SPEC.md`) into the Build 4 flight build.
+
+## Done
+
+- **Renderer (Build 5)** — `phase1/spike2-b5/` (copy of spike2-b4,
+  BUILD_NUM 5). Changes vs Build 4:
+  - New J3DT loader (`loadTextureBundle()`): reads
+    `sdmc:/jakp0/village1.j3dt` from SD at boot (NOT embedded in the
+    .3dsx), validates the 24-byte header (magic/version/count),
+    parses the 76-byte records, and creates one `C3D_Tex` per texture
+    in a static array (667 × C3D_Tex, heap/static — not stack).
+    Payloads are pre-tiled for the PICA, uploaded verbatim.
+  - Mips: `C3D_TexInitMipmap` where the record has >1 level; levels
+    are copied while the bundle's stored-dims size math and
+    citro3d's own level-size math agree (in practice every level up
+    to citro3d's maxLevel; the bundle's extra sub-8px tail levels are
+    skipped), with `GPU_LINEAR` + mipmap-linear filtering when any
+    mip landed. Host-side check: the spec's per-level size formula
+    reproduces every record's `data_bytes` exactly (667/667).
+  - `bindDrawTexture(tex_id)`: binds the real bundle texture when
+    the id is in range and the bundle loaded; otherwise the checker
+    stand-in (bad id or missing bundle — never a crash, never a
+    black screen). Per-draw blend/depth/alpha-test behaviour from
+    Build 4 untouched; Build 4's log-flush hitch fix kept as-is.
+  - Log: line 1 = build 5; the config line reports
+    `bundle_textures=667` (the real loaded count; the geometry
+    loader's J3DL texture count no longer feeds it). A failed bundle
+    load adds an explicit `textures FALLBACK:` line and the bottom
+    screen shows `CHECKER fallback`.
+
+## Deliverables
+
+- `builds/JakP0-Build5.3dsx` (builds clean with devkitARM; only
+  warning is the pre-existing strncpy one carried since Build 2)
+- `builds/sdcard-b5/` — `3ds/JakP0-Build5.3dsx`,
+  `jakp0/config.txt` (same format as b4: data=village1-full-geo0.bin,
+  repeat=1, bench_seconds=90), `jakp0/village1-full-geo0.bin`
+  (copied from sdcard-b4), `jakp0/village1.j3dt` (workspace/SD only —
+  ISO-derived, never committed)
+- `builds/TEST-CARD-BUILD5.md` (also `phase1/TEST-CARD-BUILD5.md`
+  for the repo)
+
+## Open hardware question (on the test card)
+
+- **ETC1A4 alpha byte order — still UNCONFIRMED on hardware** (the
+  spec's flagged item). The card asks Nate to judge 4 specific
+  ETC1A4 textures that the geometry actually references: #4
+  (256×128 graded, 12 draws / ~52k tris — the big soft terrain
+  detail sheets), #38 (128×16 binary — long thin cutout strip, the
+  crispest verdict), #293 (environment-generic 64×64 binary, tie
+  layer), #13 (128×128 graded). Correct = smooth fades / clean
+  cutouts; swapped = colours right but transparency scrambled in
+  blocky 4×4 patches. His one-line verdict settles it for the
+  texture lane.
