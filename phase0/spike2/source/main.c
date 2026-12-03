@@ -1,0 +1,522 @@
+//-----------------------------------------------------------------------------
+// Jak 1 Phase 0 -- Spike 2 (citro3d reality check)
+//
+// Build 2: the skeleton now eats REAL DATA. If sdmc:/jakp0/<data> (config
+// key "data=", default village1-tfrag-geo0.bin) exists, it loads the J3DL
+// bundle produced by the Phase 0 converter (tools/fr3_to_j3d.cpp) from
+// Nate's own extracted village1.fr3: real Sandover tfrag geometry, real
+// per-vertex time-of-day colours (midday bake), real StripDraw batching
+// (one indexed draw per StripDraw), chunked to <=60k verts per buffer
+// because citro3d index buffers are 16-bit. The camera flies a scripted
+// ~75 s circular route around the village centre. Textures are still the
+// procedural checker stand-in (texture stage not converted yet), and
+// tie/shrub/merc are not in the bundle yet -- tfrag only.
+// If the data file is missing, it falls back to Build 1's synthetic
+// ribbons, so the build is never a black screen.
+// Config key "repeat=N" redraws the whole scene N times per frame: an
+// honest submission-cost probe for the 1,000+ visible-group frames the
+// extractor census predicts, labelled as such in the log.
+//
+// Build 1 proved, on the skeleton side, the exact submission shape tfrag
+// will use:
+//
+//   * geometry is PRE-BATCHED at load time into ONE static VBO in linear
+//     memory (the FR3-preserved batching model: zero per-frame CPU vertex
+//     work, the CPU's per-frame job is draw submission only);
+//   * each batch is ONE textured triangle-strip draw call
+//     (C3D_DrawArrays with GPU_TRIANGLE_STRIP) -- a tfragment stand-in;
+//   * one small texture, bound once, modulated by baked per-vertex colour
+//     on TEV stage 0 (texture x vertex colour = tfrag's whole fragment
+//     feature set at midday bake, scope 2.4 knob 6);
+//   * ONE camera uniform update per frame (projection x modelView pair);
+//   * the draw-call load is CONFIG-DRIVEN (sdmc:/jakp0/config.txt,
+//     "draws=N") so one build serves every hardware test tier:
+//     200 / 600 / 2000 draws. D-Pad Up/Down also adjusts it live (+/-50).
+//
+// House style (scope 2.5): bottom screen + SD log report FPS / AVG ms /
+// MAX ms counting DISTINCT presented frames only -- every loop iteration
+// presents exactly one new frame under C3D_FRAME_SYNCDRAW, and re-shown
+// frames are never counted. Log line 1 is the build number. The log is
+// flushed periodically, not only at exit, so a crashed run is still a
+// measurement.
+//
+// Build number: JakP0-Build 2 (Phase 0 numbering is shared across spikes,
+// scope 2.5). Bump BUILD_NUM when this skeleton changes.
+//-----------------------------------------------------------------------------
+#include <3ds.h>
+#include <citro3d.h>
+#include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+#include "vshader_shbin.h"
+
+#define BUILD_NUM 2
+
+#define CLEAR_COLOR 0x203040FF
+
+#define DISPLAY_TRANSFER_FLAGS \
+	(GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
+	GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8) | \
+	GX_TRANSFER_SCALING(GX_TRANSFER_SCALE_NO))
+
+// ---- Batch geometry -------------------------------------------------------
+// One batch = one ribbon strip: STRIP_SEGS segments, 2 verts per segment,
+// STRIP_SEGS*2 vertices, STRIP_SEGS*2-2 triangles. A tfragment is "a few
+// KB of vertex data" (scope 0.3); at 32 bytes/vertex this batch is 448 B,
+// the small end of that range -- deliberately draw-call-bound, not
+// vertex-bound, because scope unknown R6 (citro3d submission overhead) is
+// the one this skeleton exists to measure first.
+#define STRIP_SEGS     6
+#define VERTS_PER_BATCH (2 * (STRIP_SEGS + 1))
+#define TRIS_PER_BATCH  (2 * STRIP_SEGS)
+#define MAX_BATCHES     2000
+#define DEFAULT_DRAWS   600
+
+typedef struct { float position[3]; float texcoord[2]; float color[3]; } vertex;
+
+static vertex* vbo_data = NULL; // one static buffer, built once at load
+
+// ---- Texture --------------------------------------------------------------
+// 64x64 RGBA8 checker, generated procedurally at boot (no assets, nothing
+// from any game -- this skeleton ships zero extracted material by design).
+// Written directly in the PICA's 8x8-tiled (Morton) layout.
+#define TEX_W 64
+#define TEX_H 64
+static C3D_Tex checker_tex;
+
+static u32 tileOffset(u32 x, u32 y, u32 w)
+{
+	u32 i = 0;
+	for (u32 j = 0; j < 3; j++)
+	{
+		i |= ((x >> j) & 1) << (2 * j + 0);
+		i |= ((y >> j) & 1) << (2 * j + 1);
+	}
+	return i + ((x >> 3) + (y >> 3) * (w >> 3)) * 64;
+}
+
+static void makeCheckerTexture(void)
+{
+	if (!C3D_TexInit(&checker_tex, TEX_W, TEX_H, GPU_RGBA8))
+		svcBreak(USERBREAK_PANIC);
+	u32* data = (u32*)checker_tex.data;
+	for (u32 y = 0; y < TEX_H; y++)
+		for (u32 x = 0; x < TEX_W; x++)
+		{
+			bool on = ((x >> 3) + (y >> 3)) & 1;
+			// RGBA8 in PICA memory order (A,B,G,R byte order as u32)
+			data[tileOffset(x, y, TEX_W)] = on ? 0xFFFFFFFFu : 0xFF2040C0u;
+		}
+	C3D_TexSetFilter(&checker_tex, GPU_LINEAR, GPU_LINEAR);
+	C3D_TexSetWrap(&checker_tex, GPU_REPEAT, GPU_REPEAT);
+}
+
+// ---- Batch construction ---------------------------------------------------
+// Ribbons laid out on a ground-plane grid in front of the camera path,
+// gentle sine height variation, per-batch colour from a small palette
+// (the baked time-of-day vertex colour stand-in). World transforms are
+// BAKED into the vertices -- exactly the scope 2.2 static-batching rule
+// for tie, and the reason the per-frame CPU cost is submission only.
+static const float palette[][3] = {
+	{0.95f, 0.80f, 0.45f}, // sand
+	{0.45f, 0.75f, 0.40f}, // grass
+	{0.55f, 0.60f, 0.85f}, // water-side blue
+	{0.85f, 0.55f, 0.40f}, // clay
+	{0.70f, 0.70f, 0.65f}, // stone
+};
+
+static void buildBatches(void)
+{
+	vbo_data = (vertex*)linearAlloc(sizeof(vertex) * VERTS_PER_BATCH * MAX_BATCHES);
+	if (!vbo_data)
+		svcBreak(USERBREAK_PANIC);
+
+	const int cols = 45; // 45 x 45 grid = 2025 slots >= MAX_BATCHES
+	for (int b = 0; b < MAX_BATCHES; b++)
+	{
+		float ox = ((b % cols) - cols / 2) * 1.6f;
+		float oz = -4.0f - (b / cols) * 1.6f;
+		const float* c = palette[b % 5];
+		float shade = 0.75f + 0.25f * ((b * 37) % 10) / 9.0f;
+		vertex* v = &vbo_data[b * VERTS_PER_BATCH];
+		for (int s = 0; s <= STRIP_SEGS; s++)
+		{
+			float t = (float)s / STRIP_SEGS;
+			float y = 0.35f * sinf(b * 0.7f + t * 4.0f);
+			v[2 * s + 0] = (vertex){ { ox,        y,        oz - t * 1.4f }, { t * 3.0f, 0.0f }, { c[0] * shade, c[1] * shade, c[2] * shade } };
+			v[2 * s + 1] = (vertex){ { ox + 1.4f, y + 0.1f, oz - t * 1.4f }, { t * 3.0f, 1.0f }, { c[0] * shade, c[1] * shade, c[2] * shade } };
+		}
+	}
+}
+
+// ---- Real data (J3DL v2 bundles from the Phase 0 converter) ----------------
+// One chunk = one vertex buffer (<=60k verts, 16-bit indices) plus the
+// StripDraw ranges that live in it. Vertices use the same layout as the
+// synthetic `vertex` struct: position[3], texcoord[2], color[3] (32 B).
+typedef struct { u32 index_start; u32 index_count; s32 tex_id; } j3d_draw;
+typedef struct {
+	vertex* verts;      // linear memory
+	u16* indices;       // linear memory
+	j3d_draw* draws;    // regular memory
+	u32 vcount, icount, dcount;
+} j3d_chunk;
+
+#define MAX_CHUNKS 16
+static j3d_chunk chunks[MAX_CHUNKS];
+static int num_chunks = 0;
+static u32 real_total_draws = 0, real_total_tris = 0, real_total_verts = 0;
+static bool real_mode = false;
+static char cfg_data[64] = "village1-tfrag-geo0.bin";
+static int cfg_repeat = 1;
+
+static bool loadRealData(void)
+{
+	char path[128];
+	snprintf(path, sizeof(path), "sdmc:/jakp0/%s", cfg_data);
+	FILE* f = fopen(path, "rb");
+	if (!f)
+		return false;
+	char magic[4];
+	u32 version = 0, nch = 0;
+	if (fread(magic, 1, 4, f) != 4 || memcmp(magic, "J3DL", 4) != 0 ||
+	    fread(&version, 4, 1, f) != 1 || version != 2 ||
+	    fread(&nch, 4, 1, f) != 1 || nch == 0 || nch > MAX_CHUNKS)
+	{
+		fclose(f);
+		return false;
+	}
+	for (u32 c = 0; c < nch; c++)
+	{
+		j3d_chunk* ch = &chunks[num_chunks];
+		if (fread(&ch->vcount, 4, 1, f) != 1 || fread(&ch->icount, 4, 1, f) != 1 ||
+		    fread(&ch->dcount, 4, 1, f) != 1)
+			goto fail;
+		ch->verts = (vertex*)linearAlloc(sizeof(vertex) * ch->vcount);
+		ch->indices = (u16*)linearAlloc(sizeof(u16) * ch->icount);
+		ch->draws = (j3d_draw*)malloc(sizeof(j3d_draw) * ch->dcount);
+		if (!ch->verts || !ch->indices || !ch->draws)
+			goto fail;
+		if (fread(ch->verts, sizeof(vertex), ch->vcount, f) != ch->vcount ||
+		    fread(ch->indices, sizeof(u16), ch->icount, f) != ch->icount ||
+		    fread(ch->draws, sizeof(j3d_draw), ch->dcount, f) != ch->dcount)
+			goto fail;
+		real_total_verts += ch->vcount;
+		real_total_draws += ch->dcount;
+		for (u32 d = 0; d < ch->dcount; d++)
+			real_total_tris += ch->draws[d].index_count / 3;
+		num_chunks++;
+	}
+	fclose(f);
+	real_mode = true;
+	return true;
+fail:
+	fclose(f);
+	return false;
+}
+
+// ---- Config ---------------------------------------------------------------
+// sdmc:/jakp0/config.txt, one key=value per line. Keys: draws, bench_seconds
+// (0 = run until START). Unknown keys ignored; bad values fall back to
+// defaults. Same one-build-many-configs rule as scope 2.1.5.
+static int cfg_draws = DEFAULT_DRAWS;
+static int cfg_bench_seconds = 0;
+
+static void loadConfig(void)
+{
+	const char* paths[] = { "sdmc:/jakp0/config.txt", "sdmc:/config.txt", "config.txt" };
+	FILE* f = NULL;
+	for (int i = 0; i < 3 && !f; i++)
+		f = fopen(paths[i], "r");
+	if (!f)
+		return;
+	char line[160];
+	while (fgets(line, sizeof(line), f))
+	{
+		int v;
+		char s[64];
+		if (sscanf(line, "draws=%d", &v) == 1)
+			cfg_draws = v;
+		else if (sscanf(line, "bench_seconds=%d", &v) == 1)
+			cfg_bench_seconds = v;
+		else if (sscanf(line, "repeat=%d", &v) == 1)
+			cfg_repeat = v;
+		else if (sscanf(line, "data=%63s", s) == 1)
+			strncpy(cfg_data, s, sizeof(cfg_data) - 1);
+	}
+	fclose(f);
+	if (cfg_repeat < 1) cfg_repeat = 1;
+	if (cfg_repeat > 40) cfg_repeat = 40;
+	if (cfg_draws < 1) cfg_draws = 1;
+	if (cfg_draws > MAX_BATCHES) cfg_draws = MAX_BATCHES;
+	if (cfg_bench_seconds < 0) cfg_bench_seconds = 0;
+}
+
+// ---- Stats (house style: distinct frames only) -----------------------------
+#define TICKS_PER_MS 268123.480 // svcGetSystemTick runs at 268123480 Hz
+static u64 stat_frames = 0;       // distinct presented frames, total
+static double stat_sum_ms = 0.0;  // sum of distinct-frame times
+static double stat_max_ms = 0.0;  // worst distinct frame
+static u64 win_frames = 0;        // rolling window (reset on each print)
+static double win_sum_ms = 0.0, win_max_ms = 0.0;
+
+static FILE* logFile = NULL;
+
+static void logLine(const char* s)
+{
+	if (logFile)
+	{
+		fputs(s, logFile);
+		fflush(logFile); // flush-per-segment house rule: a crash keeps the data
+	}
+}
+
+static void printStats(int draws, bool final)
+{
+	double fps = win_sum_ms > 0 ? (win_frames * 1000.0 / win_sum_ms) : 0.0;
+	double avg = win_frames ? (win_sum_ms / win_frames) : 0.0;
+	printf("\x1b[1;0HJakP0-Build %d  spike2\n", BUILD_NUM);
+	if (real_mode)
+	{
+		printf("mode        : REAL %s\n", cfg_data);
+		printf("scene draws : %lu x repeat %d = %lu/frame\n",
+			real_total_draws, cfg_repeat, real_total_draws * cfg_repeat);
+		printf("tris/frame  : %lu\n", real_total_tris * cfg_repeat);
+	}
+	else
+	{
+		printf("mode        : synthetic (no data file)\n");
+		printf("draws/frame : %d (strips of %d tris)\n", draws, TRIS_PER_BATCH);
+		printf("tris/frame  : %d\n", draws * TRIS_PER_BATCH);
+	}
+	printf("FPS         : %.1f  (distinct frames)\n", fps);
+	printf("AVG ms      : %.2f\n", avg);
+	printf("MAX ms      : %.2f\n", win_max_ms);
+	printf("frames total: %llu\n", stat_frames);
+	if (real_mode)
+		printf("\nD-Up/D-Down: repeat +/-1\nSTART: exit (log -> sdmc:/jakp0-s2-log.txt)\n");
+	else
+		printf("\nD-Up/D-Down: draws +/-50\nSTART: exit (log -> sdmc:/jakp0-s2-log.txt)\n");
+
+	char buf[320];
+	snprintf(buf, sizeof(buf),
+		"%s mode=%s draws=%lu repeat=%d tris=%lu win_frames=%llu FPS=%.1f AVG=%.2f MAX=%.2f total_frames=%llu total_AVG=%.2f total_MAX=%.2f\n",
+		final ? "FINAL" : "STAT", real_mode ? cfg_data : "synthetic",
+		real_mode ? real_total_draws : (u32)draws, cfg_repeat,
+		real_mode ? real_total_tris * cfg_repeat : (u32)(draws * TRIS_PER_BATCH),
+		win_frames, fps, avg, win_max_ms,
+		stat_frames, stat_frames ? stat_sum_ms / stat_frames : 0.0, stat_max_ms);
+	logLine(buf);
+
+	win_frames = 0; win_sum_ms = 0.0; win_max_ms = 0.0;
+}
+
+// ---- Scene ------------------------------------------------------------------
+static DVLB_s* vshader_dvlb;
+static shaderProgram_s program;
+static int uLoc_projection, uLoc_modelView;
+static C3D_Mtx projection;
+
+static void sceneInit(void)
+{
+	vshader_dvlb = DVLB_ParseFile((u32*)vshader_shbin, vshader_shbin_size);
+	shaderProgramInit(&program);
+	shaderProgramSetVsh(&program, &vshader_dvlb->DVLE[0]);
+	C3D_BindProgram(&program);
+
+	uLoc_projection = shaderInstanceGetUniformLocation(program.vertexShader, "projection");
+	uLoc_modelView  = shaderInstanceGetUniformLocation(program.vertexShader, "modelView");
+
+	C3D_AttrInfo* attrInfo = C3D_GetAttrInfo();
+	AttrInfo_Init(attrInfo);
+	AttrInfo_AddLoader(attrInfo, 0, GPU_FLOAT, 3); // v0=position
+	AttrInfo_AddLoader(attrInfo, 1, GPU_FLOAT, 2); // v1=texcoord
+	AttrInfo_AddLoader(attrInfo, 2, GPU_FLOAT, 3); // v2=colour
+
+	// Mono 400x240, scope 2: the pass bar is 60 fps MONO.
+	// Real mode needs the far plane past the village diagonal (~475 m).
+	Mtx_PerspTilt(&projection, C3D_AngleFromDegrees(60.0f), C3D_AspectRatioTop, 0.5f,
+		real_mode ? 900.0f : 200.0f, false);
+
+	if (!real_mode)
+	{
+		buildBatches();
+		C3D_BufInfo* bufInfo = C3D_GetBufInfo();
+		BufInfo_Init(bufInfo);
+		BufInfo_Add(bufInfo, vbo_data, sizeof(vertex), 3, 0x210);
+	}
+
+	makeCheckerTexture();
+	C3D_TexBind(0, &checker_tex);
+
+	// TEV stage 0: texture x vertex colour (tfrag at baked midday).
+	C3D_TexEnv* env = C3D_GetTexEnv(0);
+	C3D_TexEnvInit(env);
+	C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+	C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
+}
+
+static void sceneRender(int draws, float t)
+{
+	C3D_Mtx modelView;
+	if (real_mode)
+	{
+		// Scripted route (scope 2.3): ~75 s circular flight around the
+		// village1 centre (36.6, 20.8 in metres, from the FR3 bounds),
+		// radius 55 m, height ~9 m, looking at the village centre.
+		// One full loop = 75 s; the route then repeats.
+		float th = t * (2.0f * (float)M_PI / 75.0f);
+		float ex = 36.6f + 55.0f * sinf(th);
+		float ez = 20.8f + 55.0f * cosf(th);
+		float ey = 9.0f + 2.0f * sinf(t * 0.23f);
+		Mtx_LookAt(&modelView,
+			FVec4_New(ex, ey, ez, 1.0f),
+			FVec4_New(36.6f, 3.0f, 20.8f, 1.0f),
+			FVec4_New(0.0f, 1.0f, 0.0f, 0.0f),
+			false);
+	}
+	else
+	{
+		// Free camera: slow orbit + bob, rebuilt from scratch every frame.
+		float ex = 14.0f * sinf(t * 0.11f);
+		float ez = -20.0f + 14.0f * cosf(t * 0.11f);
+		float ey = 6.0f + 2.0f * sinf(t * 0.23f);
+		Mtx_LookAt(&modelView,
+			FVec4_New(ex, ey, ez, 1.0f),
+			FVec4_New(0.0f, 0.0f, -30.0f, 1.0f),
+			FVec4_New(0.0f, 1.0f, 0.0f, 0.0f),
+			false);
+	}
+
+	C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uLoc_projection, &projection);
+	C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uLoc_modelView, &modelView);
+
+	if (real_mode)
+	{
+		// Real StripDraw batching: per chunk, bind its vertex buffer once,
+		// then one indexed draw per upstream StripDraw. repeat=N redraws
+		// the whole scene N times (submission-cost probe, see header).
+		for (int rep = 0; rep < cfg_repeat; rep++)
+		{
+			for (int c = 0; c < num_chunks; c++)
+			{
+				j3d_chunk* ch = &chunks[c];
+				C3D_BufInfo* bufInfo = C3D_GetBufInfo();
+				BufInfo_Init(bufInfo);
+				BufInfo_Add(bufInfo, ch->verts, sizeof(vertex), 3, 0x210);
+				for (u32 d = 0; d < ch->dcount; d++)
+					C3D_DrawElements(GPU_TRIANGLES, ch->draws[d].index_count,
+						C3D_UNSIGNED_SHORT, ch->indices + ch->draws[d].index_start);
+			}
+		}
+		return;
+	}
+
+	// The tfrag stand-in loop: N independent strip draws out of the one
+	// static buffer. No buffer re-upload, no per-frame vertex work.
+	for (int i = 0; i < draws; i++)
+		C3D_DrawArrays(GPU_TRIANGLE_STRIP, i * VERTS_PER_BATCH, VERTS_PER_BATCH);
+}
+
+static void sceneExit(void)
+{
+	C3D_TexDelete(&checker_tex);
+	linearFree(vbo_data);
+	for (int c = 0; c < num_chunks; c++)
+	{
+		linearFree(chunks[c].verts);
+		linearFree(chunks[c].indices);
+		free(chunks[c].draws);
+	}
+	shaderProgramFree(&program);
+	DVLB_Free(vshader_dvlb);
+}
+
+int main()
+{
+	osSetSpeedupEnable(true); // New 3DS 804 MHz profile (scope ground rules)
+	gfxInitDefault();
+	consoleInit(GFX_BOTTOM, NULL);
+	C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
+
+	loadConfig();
+	int draws = cfg_draws;
+	loadRealData(); // sets real_mode if sdmc:/jakp0/<cfg_data> loads
+
+	// Log header: build number on line 1, config on line 2 (scope 2.5).
+	logFile = fopen("sdmc:/jakp0-s2-log.txt", "w");
+	if (logFile)
+	{
+		char buf[320];
+		snprintf(buf, sizeof(buf), "JakP0-Build %d\n", BUILD_NUM);
+		logLine(buf);
+		if (real_mode)
+			snprintf(buf, sizeof(buf), "config mode=real data=%s chunks=%d verts=%lu draws=%lu tris=%lu repeat=%d bench_seconds=%d\n",
+				cfg_data, num_chunks, real_total_verts, real_total_draws,
+				real_total_tris, cfg_repeat, cfg_bench_seconds);
+		else
+			snprintf(buf, sizeof(buf), "config mode=synthetic draws=%d bench_seconds=%d max_batches=%d tris_per_batch=%d vbo_bytes=%u\n",
+				cfg_draws, cfg_bench_seconds, MAX_BATCHES, TRIS_PER_BATCH,
+				(unsigned)(sizeof(vertex) * VERTS_PER_BATCH * MAX_BATCHES));
+		logLine(buf);
+	}
+
+	C3D_RenderTarget* target = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
+	C3D_RenderTargetSetOutput(target, GFX_TOP, GFX_LEFT, DISPLAY_TRANSFER_FLAGS);
+
+	sceneInit();
+
+	u64 prevTick = svcGetSystemTick();
+	u64 startTick = prevTick;
+	float t = 0.0f;
+
+	while (aptMainLoop())
+	{
+		hidScanInput();
+		u32 kDown = hidKeysDown();
+		if (kDown & KEY_START)
+			break;
+		if (real_mode)
+		{
+			if (kDown & KEY_DUP)   { cfg_repeat++; if (cfg_repeat > 40) cfg_repeat = 40; }
+			if (kDown & KEY_DDOWN) { cfg_repeat--; if (cfg_repeat < 1) cfg_repeat = 1; }
+		}
+		else
+		{
+			if (kDown & KEY_DUP)   { draws += 50; if (draws > MAX_BATCHES) draws = MAX_BATCHES; }
+			if (kDown & KEY_DDOWN) { draws -= 50; if (draws < 1) draws = 1; }
+		}
+
+		C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+			C3D_RenderTargetClear(target, C3D_CLEAR_ALL, CLEAR_COLOR, 0);
+			C3D_FrameDrawOn(target);
+			sceneRender(draws, t);
+		C3D_FrameEnd(0);
+
+		// One loop iteration = one distinct presented frame. Frame time
+		// is measured across the whole iteration (submit + sync/present).
+		u64 now = svcGetSystemTick();
+		double ms = (now - prevTick) / TICKS_PER_MS;
+		prevTick = now;
+		t += (float)(ms / 1000.0);
+
+		stat_frames++; stat_sum_ms += ms; if (ms > stat_max_ms) stat_max_ms = ms;
+		win_frames++;  win_sum_ms += ms;  if (ms > win_max_ms)  win_max_ms = ms;
+
+		if (win_frames >= 30)
+			printStats(draws, false);
+
+		if (cfg_bench_seconds > 0 &&
+		    (now - startTick) / TICKS_PER_MS >= (double)cfg_bench_seconds * 1000.0)
+			break;
+	}
+
+	printStats(draws, true);
+	if (logFile)
+		fclose(logFile);
+
+	sceneExit();
+	C3D_Fini();
+	gfxExit();
+	return 0;
+}
