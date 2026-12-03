@@ -73,3 +73,84 @@ in computed values. Rationale + revisit condition in COVERAGE.md.
   4 ms; ARMv6 check PASS/FAIL).
 - Int128 pair lowerings; FloatMath div-by-zero construction;
   goalc integration decision (object-writer vs static-link).
+
+---
+
+## Build 3 crash-sentinel investigation (post-verdict, Dec 3, 2026)
+
+**Artefacts Nate returned:** a COMPLETE `jakp0-s1-log.txt` (all 19
+correctness families PASS, soak 14.972 ms, ends in bench.c's own `END`
+line), the sentinel `jakp0-s1-crash.txt` still present ("build 3
+started, did not finish"), and `crash_dump_00000016.dmp` (312 B,
+process name `3dsx_app`). The parent verdict guessed "a crashed
+attempt plus a complete run". Source-level analysis says otherwise.
+
+### What the source does (device_main.c, Build 3 as shipped)
+
+1. Sentinel written first thing in `main()`.
+2. Log opened `"w"`, build number written + flushed, then the log is
+   `freopen`ed over **stdout** and `bench_main` runs entirely through
+   stdout. `device_main` explicitly `fflush(stdout)` after
+   `bench_main` returns.
+3. Only then does `armv6_check()` run, appending through a *second*
+   FILE* (`log2`, default fully-buffered stdio, ~1 KB buffer on
+   newlib/devkitPro). Its entire output — section header + 10 check
+   lines + summary, ≈0.9 KB — fits inside that one buffer; the only
+   flush is the `fflush(log)` at the function's very end.
+4. Sentinel is `remove()`d only after `armv6_check` returns.
+
+### The finding
+
+**The uploaded log contains NO armv6 section at all** — not the
+header, not one check line. Combined with the surviving sentinel and
+the crash dump, exactly one sequence explains all three artefacts
+with a single run:
+
+- bench ran to completion and was flushed (log complete through
+  `END` — bench.c prints `END` itself, bench.c:573);
+- the process then died **inside `armv6_check`**, while executing (or
+  immediately after returning from) one of the nine generated-code
+  calls — before the final `fflush`, so the section's buffered output
+  never reached the card;
+- `remove()` of the sentinel never executed → sentinel survived;
+- the fault produced the `3dsx_app` crash dump.
+
+The two-run story does not fit: a second run rewrites the sentinel
+and truncates the log (`"w"`) before bench starts, so a crashed
+second run leaves a *partial* log, and a successful second run
+removes the sentinel and appends the armv6 section. Neither matches.
+A crash inside bench is excluded (its output is complete AND the
+post-bench fflush in device_main is what put the tail on disk).
+A crash in the START-wait loop or at exit is excluded (the sentinel
+is removed before that loop).
+
+**Consequence that matters:** the ARMv6 backend's on-device check
+verdicts were never actually reported — they died in the buffer.
+Spike 1's "generated code runs on hardware" evidence is still
+outstanding; the 40/42 lowering claim rests on assembly/host checks
+only until a re-run reports.
+
+**Which function faulted is unknowable from these artefacts** — the
+breadcrumbs died with the buffer. Prime suspect mechanism: the call
+wrappers declared only d0–d7 clobbered, but the IGenARMv6 allocator
+treats the whole VFP file (s0–s31) as scratch; if generated code
+trashes a callee-saved VFP register (d8–d15), the surrounding C/libc
+state corrupts and the fault can surface inside stdio after the call
+"returns". A wild EE-offset write from one of the larger functions
+(matrix*!) is the runner-up.
+
+### Fix (in source now, verified compiling + linking)
+
+- `armv6_check`'s log stream is now **unbuffered** (`setvbuf
+  _IONBF`) and every generated-code call is preceded by a flushed
+  `ARMV6 calling <fn>` breadcrumb — a future fault names the exact
+  function on disk.
+- All five asm call sites now declare **d8–d15 clobbered** as well,
+  neutralising the prime-suspect ABI mechanism at zero cost here.
+- The sentinel is **rewritten at the phase boundary** ("bench
+  complete, armv6 check in progress") so any future sentinel says
+  where the run died, not just that it died.
+- Patched source rebuilt locally (`spike1-bench.3dsx` links clean)
+  as a compile check only — NOT numbered or shipped; the fix rides
+  the next Spike 1 device build, whose log will either show all 10
+  ARMV6 verdicts (case closed) or stop at a named breadcrumb.
