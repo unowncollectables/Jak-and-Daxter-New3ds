@@ -29,7 +29,10 @@ one hitch in every other window") is **not** what the log shows. The
 real pattern is more specific, and the correction matters because it is
 what identifies the cause:
 
-- 177 STAT windows of 30 frames + a FINAL window of 13 = 5,323 frames.
+- Line accounting for the 180-line log file: line 1 is the build
+  header, line 2 the config line, lines 3–179 are the 177 STAT windows,
+  and line 180 is the FINAL line. Frame accounting matches: 177 STAT
+  windows of 30 frames + the FINAL window's 13 = 5,323 frames.
 - Window 1 is warmup: AVG 16.23, MAX 16.75 (clean, and faster than the
   steady clean rate).
 - **Windows 2–14: all 13 windows hitch** (MAX 33.42–33.45, AVG 17.27).
@@ -156,8 +159,9 @@ Run the same config (repeat=1, bench_seconds=90, same data file):
   AVG 16.71 / MAX ≤ ~16.9x; `total_AVG` ≈ 16.71; `total_MAX` < 20 ms;
   total frames ≈ 5,390 (90 s at the clean rate, ~65 more frames than
   Build 2's 5,323 — the recovered hitches). The FINAL line and a
-  complete 177+ line log must still be present (regression check that
-  the exit flush works).
+  complete log must still be present — 180 lines at this bench length
+  (header + config + 177 STAT + FINAL), the regression check that the
+  exit flush works.
 - **Kill signature:** recurring MAX ≈ 33.4 windows at a 3–4-window
   cadence *with the fix applied* would kill this diagnosis and promote
   candidate 3 (present cadence) — but given the 50/50 byte-offset fit,
