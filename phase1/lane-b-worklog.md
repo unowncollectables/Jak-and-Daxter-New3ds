@@ -1,0 +1,112 @@
+# Lane B (Spike 2 — renderer) worklog — Phase 1 / Build 4
+
+Dec 3, 2026. Brief: grow the flight build from terrain-only toward the
+real scene (tie conversion, textures, Build 4, hitch diagnosis).
+Mid-run scope change from coordination: hitch split to a dedicated
+lane (apply their patch if it lands before freeze — it did), textures
+split to a sibling lane (consume their bundle per
+`phase1/textures/TEXTURE-SPEC.md` when it lands; checker stand-in
+otherwise, wiring point left clean).
+
+## Done
+
+- **Tie conversion (item 1) — DONE.** New sibling converter
+  `phase0/tools/fr3_to_j3d_v3.cpp` (v2 left untouched as the Build 2
+  record). It runs upstream `TieTree::unpack()` — the deinstancing is
+  upstream's own load-time algorithm (spec rule B2): the 3,774
+  instance matrices are applied to prototype vertices at convert
+  time, producing world-baked buffers, chunked ≤60k verts with 16-bit
+  indices exactly like the tfrag path. Output format bumped to
+  **J3DL v3** (draw records gain a DrawMode flags word: bit0 blend,
+  bit1 depth-write-off, bit2 alpha-test GEQUAL, bits 8–15 alpha ref;
+  header gains a texture section the loader can skip). Renderer
+  loader kept in sync.
+  - Tie geo0 result: trees 0+1 emitted (319,546 + 109,512 unpacked
+    verts), tree 2 SKIPPED by a bounds rule (centre ~3.5 km away,
+    radius ~8.2 km — the sky shell; logged by the converter).
+  - Wind draws NOT emitted: 3,024 tris in tree 1 (rule B5 — wind stays
+    per-instance upstream; deferred, not dropped silently).
+  - Bundle totals (tfrag geo0 + tie geo0): **504,276 verts,
+    407,276 tris, 243 draws, 13 chunks, 18,584,548 B** — host-side
+    parse validated byte-exact (consumed == file size; 113 distinct
+    texture ids referenced, all within the 667-texture table).
+  - Note vs census: census counted 161 tie static draws; 141 emitted
+    (+102 tfrag = 243). The gap is draws whose strips expand to zero
+    triangles plus the skipped sky tree's draws.
+
+- **Renderer (item 3) — DONE.** `phase1/spike2-b4/` (copy of spike2,
+  BUILD_NUM 4). Changes vs Build 2: v3 loader; per-draw render state
+  from the flags word (alpha blend SRC_ALPHA/INV_SRC_ALPHA or
+  ONE/ZERO, depth-write via C3D_DepthTest writemask, alpha test with
+  the packed ref); depth state pinned explicitly at init
+  (GPU_GREATER / WRITE_ALL) since per-draw writemask changes need a
+  known baseline; `bindDrawTexture(tex_id)` as the single texture
+  wiring point (binds the checker until the sibling lane's bundle
+  lands; early-outs when the id is unchanged). Same 75 s route, same
+  house logging, config `repeat=` ladder kept, default data file is
+  now `village1-full-geo0.bin`.
+  - Builds clean with devkitARM (one pre-existing strncpy warning
+    carried from Build 2). `.3dsx` only, as briefed for spike stage.
+
+- **Hitch (was item 4) — patch APPLIED.** The dedicated lane's
+  diagnosis (`phase1/hitch/diagnosis.md`) identifies the cause
+  exactly: `logLine()`'s per-line `fflush` — a flush crossing a
+  512-byte FatFs sector boundary did a physical SD write on the
+  render thread, charged to the next frame, costing exactly one
+  33.4 ms frame (model predicts 50/50 steady-state hitch windows).
+  Their `fix.patch` applied to Build 4's source: fflush removed,
+  `setvbuf(..., _IOFBF, 32768)` at fopen so the whole 90 s log
+  (~28 KB) stays in RAM until fclose at exit. Trade-off (theirs,
+  endorsed): a hard crash loses the SD log; bottom-screen stats are
+  the backup. Stated on the test card.
+
+## Textures (was item 2) — handed off mid-run, status reported honestly
+
+Before the scope split arrived I had built and run a full texture
+stage inside the v3 converter (ETC1 encoder with decode-verified
+error metric, ETC1A4, RGB565/RGBA5551 escapes, convert-time mip
+chains, PICA Morton tiling). Its measured results on village1, for
+the sibling lane's benefit: 667 textures; alpha is PS2-style
+(global max byte = 128 → ×2 scale); alpha classes opaque 443 /
+binary 66 / gradated 158; at an MSE>200 escape threshold the split
+was **ETC1 439, ETC1A4 222, RGB565 4, RGBA5551 2** (2 gradated
+high-error textures kept ETC1A4); total 2,528,304 B with mips.
+Per the scope change this is **not** Build 4's texture path and the
+shipped bundle is geometry-only (`--no-textures`, num_textures=0);
+the code remains in `fr3_to_j3d_v3.cpp` for the texture lane to mine
+(ETC1 block packing and the PICA tiling are the fiddly parts; the
+alpha-nibble order in ETC1A4 is my best-recollection layout and is
+flagged as unverified in the source lane notes). The sibling lane's
+`phase1/textures/` was still empty at Build 4 freeze time, so Build 4
+ships the checker stand-in, stated plainly on the test card.
+
+## Deferred (explicit, per brief)
+
+- **Shrub / merc: DEFERRED.** Tie landed cleanly but the texture
+  lane split consumed the integration window; shrub (21 draws,
+  101,419 tris) and merc (50 models) are the next build's work, not
+  silently dropped. Also deferred: wind tie (B5 per-instance path),
+  sky tree, LOD selection/culling (bundle is everything-visible —
+  frame rate will read as a floor), DrawMode bucket sorting.
+
+## Deliverables
+
+- `builds/JakP0-Build4.3dsx`
+- `builds/sdcard-b4/` — `3ds/JakP0-Build4.3dsx`,
+  `jakp0/config.txt`, `jakp0/village1-full-geo0.bin` (workspace only —
+  ISO-derived, never committed)
+- `builds/TEST-CARD-BUILD4.md` (also `phase1/TEST-CARD-BUILD4.md` for
+  the repo)
+
+## Walls / risks for the hardware run
+
+- RAM: 504k verts × 32 B ≈ 16.1 MB linear + 2.4 MB indices, allocated
+  per chunk at load. Expected to fit the New 3DS .3dsx heap; if load
+  fails the build falls back to synthetic ribbons (bottom screen says
+  so) — that outcome would be visible in the log header.
+- No culling: 407k tris/frame unculled is ~3.6× the census mean view;
+  a sub-60 number at repeat=1 is expected and is a floor, not a gate
+  failure.
+- First frame-rate read on per-draw state changes (≤243 draws, state
+  deduped by flags word) — if state changes cost more than modelled,
+  repeat=1 vs Build 2's repeat=3 (~44 fps) brackets it.
