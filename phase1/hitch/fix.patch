@@ -1,0 +1,49 @@
+--- a/phase0/spike2/source/main.c
++++ b/phase0/spike2/source/main.c
+@@ -37,8 +37,11 @@
+ // MAX ms counting DISTINCT presented frames only -- every loop iteration
+ // presents exactly one new frame under C3D_FRAME_SYNCDRAW, and re-shown
+ // frames are never counted. Log line 1 is the build number. The log is
+-// flushed periodically, not only at exit, so a crashed run is still a
+-// measurement.
++// written through a large stdio buffer and flushed only at exit
++// (Build 4 hitch fix -- see phase1/hitch/diagnosis.md: the old
++// flush-per-line put a physical SD write on the render thread every
++// time FatFs crossed a 512-byte sector boundary, costing exactly one
++// dropped frame per crossing).
+ //
+ // Build number: JakP0-Build 2 (Phase 0 numbering is shared across spikes,
+ // scope 2.5). Bump BUILD_NUM when this skeleton changes.
+@@ -264,11 +267,20 @@
+ 
+ static void logLine(const char* s)
+ {
++	// NO fflush here (Build 4 hitch fix, phase1/hitch/diagnosis.md).
++	// printStats runs AFTER the frame-timing snapshot, so this call's
++	// cost is charged to the NEXT frame's measured interval. With
++	// flush-per-line, every flush that pushed FatFs across a 512-byte
++	// sector boundary did a physical SD write on the render thread;
++	// clean frames already sit at 16.71 ms against the 16.67 ms vblank
++	// budget, so that write cost exactly one dropped frame (33.4 ms).
++	// The stdio buffer is sized 32 KB at fopen -- larger than a whole
++	// 90 s bench log (~28 KB) -- so no SD write happens inside the
++	// timed loop; fclose at exit flushes. Trade-off: a hard crash now
++	// loses the SD log (the bottom-screen console still shows live
++	// stats); that is the right trade for a frame-time measurement.
+ 	if (logFile)
+-	{
+ 		fputs(s, logFile);
+-		fflush(logFile); // flush-per-segment house rule: a crash keeps the data
+-	}
+ }
+ 
+ static void printStats(int draws, bool final)
+@@ -446,6 +458,8 @@
+ 	// Log header: build number on line 1, config on line 2 (scope 2.5).
+ 	logFile = fopen("sdmc:/jakp0-s2-log.txt", "w");
+ 	if (logFile)
++		setvbuf(logFile, NULL, _IOFBF, 32768); // all log writes stay in RAM until exit (hitch fix)
++	if (logFile)
+ 	{
+ 		char buf[320];
+ 		snprintf(buf, sizeof(buf), "JakP0-Build %d\n", BUILD_NUM);
