@@ -1,0 +1,128 @@
+//-----------------------------------------------------------------------------
+// texcache.h -- per-level J3DT v1 texture cache with tex_id remapping.
+//
+// Implements the core of phase1/streaming/streaming-design.md:
+//   * per-level bundles opened independently (up to TEXCACHE_MAX_BUNDLES),
+//     each keeping its own FR3-local tex_id space -- geometry is never
+//     rewritten and bundles are never merged;
+//   * a shared pool of texture entries; each bundle has a remap table
+//     (local tex_id -> pool index) so purge/reload is invisible to
+//     geometry;
+//   * payloads read from the bundle file ON DEMAND (header + records are
+//     parsed at open; the file is never loaded whole, unlike the Build
+//     5-14 harness loader);
+//   * residency policy: pinned bundles (GAME), one active (current)
+//     bundle protected from purge, LRU purge of everything else under a
+//     configurable byte budget;
+//   * neighbour pre-load: mip-0-only partial entries, upgraded to the
+//     full mip chain on first bind;
+//   * counters: hits / misses / loads / partial loads / upgrades /
+//     purges / bytes resident / peak bytes.
+//
+// Targets: define __3DS__ (devkitARM does) for the citro3d path, or
+// TEXCACHE_HOST for the host build used by test_texcache.c (payloads are
+// malloc'd and checksummed instead of uploaded to a C3D_Tex).
+//
+// Threading: single-threaded, like the harness. Loads are synchronous.
+//-----------------------------------------------------------------------------
+#ifndef TEXCACHE_H
+#define TEXCACHE_H
+
+#include <stdint.h>
+#include <stdbool.h>
+#include <stdio.h>
+
+#ifdef __3DS__
+#include <3ds.h>
+#include <citro3d.h>
+#endif
+
+#define TEXCACHE_MAX_BUNDLES 4
+#define TEXCACHE_MAX_ENTRIES 3072
+#define TEXCACHE_DEFAULT_BUDGET (16u * 1024u * 1024u)
+
+// J3DT v1 record, mirrored from phase1/textures/TEXTURE-SPEC.md (76 B).
+typedef struct {
+	uint32_t src_w, src_h;
+	uint32_t pad_w, pad_h;
+	uint32_t format;      // 0 ETC1, 1 ETC1A4, 2 RGB565, 3 RGBA5551, 4 RGBA8
+	uint32_t flags;       // bit0 load_to_pool, bit1 has_alpha, bit2 fallback
+	uint32_t mip_levels;
+	uint32_t data_offset; // from file start
+	uint32_t data_bytes;  // all mip levels concatenated
+	float    rmse;
+	uint32_t combo_id;
+	char     name[32];
+} TexCacheRecord;
+
+// Platform texture object.
+#ifdef TEXCACHE_HOST
+typedef struct {
+	uint32_t w, h, format;
+	uint8_t* data;        // stored payload bytes (full chain or mip 0)
+	uint32_t stored_bytes;
+	uint32_t checksum;    // FNV-1a over stored bytes (host validation)
+} TexCacheTex;
+#else
+typedef struct {
+	C3D_Tex  c3d;
+	bool     initialised;
+	uint32_t w, h, format;
+	uint32_t stored_bytes;
+} TexCacheTex;
+#endif
+
+typedef struct {
+	uint64_t hits;          // binds/gets served from a resident full entry
+	uint64_t misses;        // gets that had to load (or upgrade) from SD
+	uint64_t loads;         // full-chain loads performed
+	uint64_t partial_loads; // mip-0-only loads performed (neighbour stage 1)
+	uint64_t upgrades;      // partial entries upgraded to full on bind
+	uint64_t purges;        // entries evicted (LRU or explicit)
+	uint64_t bytes_resident;
+	uint64_t peak_bytes_resident;
+} TexCacheStats;
+
+// Initialise (or fully reset) the cache with a payload byte budget.
+// All bundles are closed and all entries freed.
+void texcache_init(uint32_t budget_bytes);
+
+// Open a per-level J3DT v1 bundle into a slot (0..TEXCACHE_MAX_BUNDLES-1).
+// Parses header + records only; no payload is read. Returns the texture
+// count, or -1 on error (bad magic/version, truncated records, slot busy).
+int texcache_open_bundle(int slot, const char* path);
+void texcache_close_bundle(int slot);
+int texcache_bundle_count(int slot); // -1 if slot empty
+
+// Residency policy.
+void texcache_set_pinned(int slot, bool pinned); // pinned: never purged
+int  texcache_activate(int slot);   // make slot the current level:
+                                    // demotes the previous current;
+                                    // full pre-load of the new current
+int  texcache_preload(int slot, bool mip0_only); // load every texture of
+                                    // the bundle (returns # loaded)
+void texcache_purge_bundle(int slot); // evict every entry of a bundle
+                                      // (pinned entries are kept)
+
+// Resolve (slot, local tex_id) -> texture, loading on miss. This is the
+// remap: the same local id in two bundles is two different textures.
+// Returns NULL for an invalid slot/id. A partial (mip-0-only) entry is
+// upgraded to the full chain before being returned.
+const TexCacheTex* texcache_get(int slot, int local_id);
+
+#ifdef __3DS__
+// Renderer convenience: bind (slot, local tex_id) to texture unit 0,
+// loading on miss. Returns false (bind nothing) on an invalid id -- the
+// caller falls back to its stand-in texture, as the harness does today.
+bool texcache_bind(int slot, int local_id);
+#endif
+
+void texcache_get_stats(TexCacheStats* out);
+uint32_t texcache_budget(void);
+
+// Shared J3DT size math (identical formulas to TEXTURE-SPEC.md and to
+// the Build 14 harness loader's j3dtLevelSize).
+uint32_t texcache_level_size(uint32_t fmt, uint32_t sw, uint32_t sh);
+uint32_t texcache_level0_bytes(const TexCacheRecord* rec);
+
+#endif // TEXCACHE_H

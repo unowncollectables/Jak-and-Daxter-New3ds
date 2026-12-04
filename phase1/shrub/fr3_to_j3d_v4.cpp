@@ -706,15 +706,49 @@ int main(int argc, char** argv) {
 
   // ------------------------------------------------------------ geometry
   u64 total_tris = 0;
+  // Level centre (xz, metres) from the tfrag trees' own bounds. The tie
+  // sky-tree skip below is measured from HERE, not from a fixed point:
+  // the original v3/v4 code measured from (36.6, 20.8) — a village1
+  // flight spot — which silently skipped EVERY tie tree of any level
+  // whose world-frame position is far from Sandover (village2's centre
+  // is ~(334,-1631), ~1.7 km away in the shared Jak world frame, so
+  // both of its real tie trees were dropped: 136 draws / 338,344 tris).
+  // Fix (Dec 4, 2026, village2 lane): relative-to-level heuristic;
+  // --all-tie disables the skip entirely. Village1 output verified
+  // byte-identical after the change (see phase1/village2/conversion.md).
+  // Anchor = bounds centre of the LARGEST tfrag tree (by tris). A plain
+  // all-tfrag bounds midpoint is NOT usable: the tfrag set itself
+  // contains far-flung sky/backdrop trees whose bounds drag the
+  // midpoint kilometres away (village1: midpoint (-1689,-2453) vs the
+  // real village at ~(11,21)). The main terrain tree dominates the tri
+  // count in every level checked (village1 62,284 of 64,404 tris;
+  // village2 37,100 of 37,864), so its centre is the level centre.
+  float lev_cx = 36.6f, lev_cz = 20.8f;  // fallback: original v3 point
+  u64 best_tfrag_tris = 0;
   for (auto& tree : lev.tfrag_trees[tfrag_geo]) {
     tree.unpack();
-    total_tris += emit_tree(tree.draws, tree.unpacked.vertices, tree.unpacked.indices,
-                            tree.colors, "tfrag");
+    float tmn[2] = {1e30f, 1e30f}, tmx[2] = {-1e30f, -1e30f};
+    for (auto& v : tree.unpacked.vertices) {
+      tmn[0] = std::min(tmn[0], v.x); tmx[0] = std::max(tmx[0], v.x);
+      tmn[1] = std::min(tmn[1], v.z); tmx[1] = std::max(tmx[1], v.z);
+    }
+    u64 t = emit_tree(tree.draws, tree.unpacked.vertices, tree.unpacked.indices,
+                      tree.colors, "tfrag");
+    total_tris += t;
+    if (t > best_tfrag_tris) {
+      best_tfrag_tris = t;
+      lev_cx = (tmn[0] + tmx[0]) / 2 / 4096.f;
+      lev_cz = (tmn[1] + tmx[1]) / 2 / 4096.f;
+    }
   }
+  bool all_tie = false;
+  for (int ai = 5; ai < argc; ai++)
+    if (std::string(argv[ai]) == "--all-tie") all_tie = true;
+  printf("level tfrag centre=(%.1f,%.1f) all_tie=%d\n", lev_cx, lev_cz, (int)all_tie);
   for (size_t ti2 = 0; ti2 < lev.tie_trees[tie_geo].size(); ti2++) {
     auto& tree = lev.tie_trees[tie_geo][ti2];
     tree.unpack();
-    // bounds check: skip far-flung sky trees (centred kilometres away)
+    // bounds check: skip far-flung sky trees (centred far from the level)
     float mn[3] = {1e30f, 1e30f, 1e30f}, mx[3] = {-1e30f, -1e30f, -1e30f};
     for (auto& v : tree.unpacked.vertices) {
       mn[0] = std::min(mn[0], v.x); mx[0] = std::max(mx[0], v.x);
@@ -724,10 +758,10 @@ int main(int argc, char** argv) {
     float cx = (mn[0] + mx[0]) / 2 / 4096.f, cz = (mn[2] + mx[2]) / 2 / 4096.f;
     float rad = 0.5f * std::sqrt((mx[0] - mn[0]) * (mx[0] - mn[0]) +
                                  (mx[2] - mn[2]) * (mx[2] - mn[2])) / 4096.f;
-    float dist = std::sqrt((cx - 36.6f) * (cx - 36.6f) + (cz - 20.8f) * (cz - 20.8f));
+    float dist = std::sqrt((cx - lev_cx) * (cx - lev_cx) + (cz - lev_cz) * (cz - lev_cz));
     printf("tie tree %zu: verts=%zu centre=(%.1f,%.1f) radius=%.1fm dist=%.1fm\n", ti2,
            tree.unpacked.vertices.size(), cx, cz, rad, dist);
-    if (dist > 300.f || rad > 300.f) {
+    if (!all_tie && (dist > 300.f || rad > 300.f)) {
       printf("  SKIPPED (sky/far tree, out of flight volume)\n");
       continue;
     }

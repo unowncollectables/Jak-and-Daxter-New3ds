@@ -71,11 +71,13 @@ numbers for his go / redefine / park call.
    ~26 fps in the full scene, but skinning measured 2.237 ms/frame
    — the 0.2–0.5 ms cost model falsified ~5–10×. Build 10 (below)
    is the optimisation pass answering it.
-2. **Texture streaming for the heavy levels.** Village1 is resident
-   whole (2.63 MB of textures) and that does not scale: Citadel's
-   texture set is ~35.4 MB and lavatube's geometry runs ~2.4×
-   village1's. Levels bigger than Sandover need a streaming/residency
-   policy designed before they can fly at all.
+2. **Texture streaming for the heavy levels.** DESIGNED + first
+   implementation landed in Build 15 (phase1/streaming/): per-level
+   bundles with a remap pool and a 16 MiB LRU budget; citadel's true
+   census is 1,216 textures / 35.4 MB source (~8.09 MiB ETC est.).
+   Still open inside this rock: async/DMA loads, neighbour
+   pre-load in a real multi-level harness, crossfade, and a citadel
+   conversion to prove the top of the range.
 3. **The ARM backend's last 2 IR ops.** `IR_Int128Math3Asm` /
    `IR_Int128Math2Asm` (GOAL's 128-bit integer ops, `.paddw` family)
    are stubbed — the math slice uses none, so the spike didn't need
@@ -176,7 +178,8 @@ flagged. Camera is a 5-shot tour (route/fields/explorer/Keira/
 hut). Census flight: per-character costs + frame total in the log
 price the full cast (Build 12 baseline: 3 chars ≈3.2 ms, frame
 39.63 ms). BUILD_NUM=13 verified in the compiled ELF at both
-banner sites. Awaiting Nate's hardware verdict.
+banner sites. **Hardware verdict (Dec 4): crashed before frame 1 —
+see Build 14.**
 
 **Build 14** — Build 13's census flight with its startup crash
 fixed (see `phase1/crash-analysis-build13.md`). Nate's Build 13 run
@@ -189,5 +192,27 @@ stages through an aligned stack copy via memcpy (verified in the
 Build 14 ELF), and mtxFromStorage got the same treatment for frame
 matrices. Content identical to Build 13 (13 characters, real
 placements, janim clips, 5-shot tour). BUILD_NUM=14 verified in
-the compiled ELF at both banner sites. Awaiting Nate's hardware
-verdict.
+the compiled ELF at both banner sites. **Hardware verdict
+(Dec 4, log side): alignment fix PROVEN — all 13 characters load
+and animate; full-cast frame total_AVG 53.61 ms (~18.7 fps).**
+
+**Build 15** — the second level + texture streaming (see
+`builds/TEST-CARD-BUILD15.md`, `phase1/build15-worklog.md`).
+Rock Village (village2) converted census-exact (269 draws /
+590,437 tris; 737 textures → 3,108,544 B payload, +18% over
+village1) after a real converter fix: the sky-tree skip's
+hard-coded village1 anchor silently dropped 57% of village2
+(fixed to a data-derived anchor; village1 reconversion
+byte-identical). The streaming design landed
+(`phase1/streaming/`): per-level J3DT v1 bundles + (slot, local
+id) remap into a shared pool, 16 MiB LRU budget — forced by the
+corrected census (citadel is 1,216 textures / ~8.09 MiB ETC,
+and VRAM is only 6 MiB total, so VRAM residency is arithmetically
+dead). texcache is host-verified byte-exact and integrated into
+the harness behind `texcache=1`; Build 15 flies village2's static
+scene through it (config-driven level select + generic orbit
+camera). Village2's cast is converted and placed on paper
+(169 actors, identity transform confirmed) but its J3DA clips are
+not extracted yet — characters are the named next step, not in
+this build. BUILD_NUM=15 verified in the compiled ELF at both
+banner sites. Awaiting Nate's hardware verdict.
