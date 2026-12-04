@@ -1,0 +1,630 @@
+==============================================================================
+SUBJECT assistant: assistant-lod0.j3da (jg assistant-lod0), file size 357026 B, joints=96, anims=7
+joint names: ['align', 'prejoint', 'main', 'chest', 'neck', 'head', 'lEar1', 'lEar2', 'rEar1', 'rEar2', 'backHair1', 'Lshoulder', 'Lelbow', 'Lhand', 'lTopStrap1', 'Rshoulder', 'Relbow', 'Rhand', 'hips', 'Lthigh', 'Lknee', 'Lankle', 'Lball', 'LtoeStrap', 'Rthigh', 'Rknee', 'Rankle', 'Rball', 'torch', 'torchTIP', 'camera', 'cameraB', 'flipR1', 'flipR2', 'flipR3', 'flipL1', 'flipL2', 'flipL3', 'Lhair1', 'Lhair2', 'Rhair1', 'Rhair2', 'backHair2', 'LthumbA', 'LthumbB', 'LthumbC', 'LindexA', 'LindexB', 'LindexC', 'LmiddleA', 'LmiddleB', 'LmiddleC', 'LringA', 'LringB', 'LringC', 'LpinkyA', 'LpinkyB', 'LpinkyC', 'lGlove', 'lTopStrap2', 'RthumbA', 'RthumbB', 'RthumbC', 'RindexA', 'RindexB', 'RindexC', 'RmiddleA', 'RmiddleB', 'RmiddleC', 'RringA', 'RringB', 'RringC', 'RpinkyA', 'RpinkyB', 'RpinkyC', 'rGlove', 'rTopStrap1', 'rTopStrap2', 'lBoob', 'rBoob', 'gogglesBase', 'gogglesMid', 'gogglesRight', 'gogglesLeft', 'LfootFlaps', 'lKneeFlap', 'RtoeStrap', 'RfootFlaps', 'rKneeFlap', 'lBotStrap1', 'lBotStrap2', 'rBotStrap1', 'rBotStrap2', 'LpantFlap', 'RpantFlap', 'belt']
+
+-- clip inventory --
+  assistant-idle-leaning-right: frames=16 K=94 speed=0.125000 fps=7.500 loop=2.133s mbits=0  <== CHOSEN (janim)
+  assistant-idle-transition-right-to-left: frames=9 K=94 speed=0.166667 fps=10.000 loop=0.900s mbits=0
+  assistant-idle-leaning-left: frames=16 K=94 speed=0.125000 fps=7.500 loop=2.133s mbits=0
+  assistant-idle-transition-left-to-right: frames=9 K=94 speed=0.166667 fps=10.000 loop=0.900s mbits=0
+  assistant-idle-wiping-brow: frames=17 K=94 speed=0.166668 fps=10.000 loop=1.700s mbits=0
+  assistant-idle-transition-to-welding: frames=11 K=94 speed=0.156250 fps=9.375 loop=1.173s mbits=0
+  assistant-idle-welding: frames=4 K=94 speed=0.125000 fps=7.500 loop=0.533s mbits=0
+
+-- runtime fit --
+  joints=96 vs ANIM_MAX_JOINTS=96: FITS (loader rejects jc > 96)
+  clip K=94 vs ANIM_MAX_JOINTS: FITS
+  palette needed = joints+1 = 97 vs MERC_MAX_BONES=128: FITS
+
+-- frame matrices (chosen clip) --
+  matrix_bits=0
+  M0 FIXED (constant):
+    [+1.000000 +0.000000 +0.000000 +0.000000]
+    [+0.000000 +1.000000 +0.000000 +0.000000]
+    [+0.000000 +0.000000 +1.000000 +0.000000]
+    [+0.000000 +0.000000 +0.000000 +1.000000]
+    basis row lengths: (1.0, 1.0, 1.0); translation: (0.0, 0.0, 0.0)
+  M1 FIXED (constant):
+    [+1.000000 +0.000000 +0.000000 +0.000000]
+    [+0.000000 +1.000000 +0.000000 +0.000000]
+    [+0.000000 +0.000000 +1.000000 +0.000000]
+    [+0.000000 +0.000000 +0.000000 +1.000000]
+    basis row lengths: (1.0, 1.0, 1.0); translation: (0.0, 0.0, 0.0)
+
+-- bind anatomy --
+  joint world Y span +0.0000..+2.6672 -> 2.6672 m
+  joint world X span -1.3272..+1.3272; Z span -0.0754..+0.4535
+  topmost jg40 Rhair1 y=+2.6672; lowest jg0 align y=+0.0000
+  main (jg2) bind world trans: (-0.0, 1.5304, 0.0585)
+  4/96 joints have non-unit bind basis row lengths:
+    jg59 lTopStrap2: (0.1033, 0.1033, 0.1033)
+    jg77 rTopStrap2: (0.1033, 0.1033, 0.1033)
+    jg90 lBotStrap2: (0.1033, 0.1033, 0.1033)
+    ... last: jg92 rBotStrap2: (0.1033, 0.1033, 0.1033)
+
+  skin assistant-lod0: 3981 verts max_bones=93 bind height 2.7434 m (y +0.0000..+2.7434)
+
+-- main channel (tq k=0 -> bone 3) --
+  frame  0: trans=(+3.6328,+1.4551,+4.4209) quat=(-0.6767,+0.0279,-0.7350,+0.0303) scale=(1.0000,1.0000,1.0000)
+  frame  1: trans=(+3.6328,+1.4551,+4.4209) quat=(-0.6767,+0.0277,-0.7350,+0.0305) scale=(1.0000,1.0000,1.0000)
+  frame  2: trans=(+3.6318,+1.4551,+4.4209) quat=(-0.6767,+0.0270,-0.7350,+0.0311) scale=(1.0000,1.0000,1.0000)
+  frame  3: trans=(+3.6318,+1.4551,+4.4209) quat=(-0.6767,+0.0262,-0.7351,+0.0319) scale=(1.0000,1.0000,1.0000)
+  frame  4: trans=(+3.6309,+1.4551,+4.4209) quat=(-0.6766,+0.0251,-0.7351,+0.0329) scale=(1.0000,1.0000,1.0000)
+  frame  5: trans=(+3.6299,+1.4551,+4.4209) quat=(-0.6766,+0.0239,-0.7352,+0.0340) scale=(1.0000,1.0000,1.0000)
+  frame  6: trans=(+3.6299,+1.4551,+4.4209) quat=(-0.6765,+0.0229,-0.7352,+0.0349) scale=(1.0000,1.0000,1.0000)
+  frame  7: trans=(+3.6289,+1.4551,+4.4209) quat=(-0.6765,+0.0220,-0.7352,+0.0358) scale=(1.0000,1.0000,1.0000)
+  frame  8: trans=(+3.6289,+1.4551,+4.4209) quat=(-0.6764,+0.0213,-0.7352,+0.0363) scale=(1.0000,1.0000,1.0000)
+  frame  9: trans=(+3.6289,+1.4551,+4.4209) quat=(-0.6764,+0.0211,-0.7352,+0.0366) scale=(1.0000,1.0000,1.0000)
+  frame 10: trans=(+3.6289,+1.4551,+4.4209) quat=(-0.6765,+0.0216,-0.7352,+0.0361) scale=(1.0000,1.0000,1.0000)
+  frame 11: trans=(+3.6299,+1.4551,+4.4209) quat=(-0.6765,+0.0229,-0.7352,+0.0349) scale=(1.0000,1.0000,1.0000)
+  frame 12: trans=(+3.6309,+1.4551,+4.4209) quat=(-0.6766,+0.0245,-0.7351,+0.0334) scale=(1.0000,1.0000,1.0000)
+  frame 13: trans=(+3.6318,+1.4551,+4.4209) quat=(-0.6767,+0.0262,-0.7351,+0.0319) scale=(1.0000,1.0000,1.0000)
+  frame 14: trans=(+3.6328,+1.4551,+4.4209) quat=(-0.6767,+0.0274,-0.7350,+0.0308) scale=(1.0000,1.0000,1.0000)
+  frame 15: trans=(+3.6328,+1.4551,+4.4209) quat=(-0.6767,+0.0279,-0.7350,+0.0303) scale=(1.0000,1.0000,1.0000)
+  trans span per axis: x +3.6289..+3.6328 (span 0.0039)  y +1.4551..+1.4551 (span 0.0000)  z +4.4209..+4.4209 (span 0.0000)
+  max |trans(f)-trans(0)|: 0.0039 m
+
+-- clip tq trans vs bind local trans (frame 0, 88 joints with |bind local| > 1 cm) --
+  ratio |clip|/|bind|: min=0.724 max=3.855 mean=1.029
+
+-- treatment (a) ident (bones 1/2 identity) --
+  [no comp] phase=  0.00 height=2.6701 ymin=-0.0316 ymax=+2.6385 dispRMS=  557.64 cm
+  [no comp] phase=  3.20 height=2.6721 ymin=-0.0316 ymax=+2.6405 dispRMS=  557.65 cm
+  [no comp] phase=  6.40 height=2.6788 ymin=-0.0316 ymax=+2.6472 dispRMS=  557.72 cm
+  [no comp] phase=  9.60 height=2.6833 ymin=-0.0316 ymax=+2.6518 dispRMS=  557.77 cm
+  [no comp] phase= 12.80 height=2.6746 ymin=-0.0316 ymax=+2.6430 dispRMS=  557.68 cm
+  [B11 comp] phase=  0.00 height=2.9581 ymin=-1.1697 ymax=+1.7884 dispRMS=  250.40 cm
+  [B11 comp] phase=  3.20 height=2.9624 ymin=-1.1740 ymax=+1.7884 dispRMS=  250.47 cm
+  [B11 comp] phase=  6.40 height=2.9691 ymin=-1.1807 ymax=+1.7884 dispRMS=  250.67 cm
+  [B11 comp] phase=  9.60 height=2.9708 ymin=-1.1824 ymax=+1.7884 dispRMS=  250.76 cm
+  [B11 comp] phase= 12.80 height=2.9624 ymin=-1.1740 ymax=+1.7884 dispRMS=  250.52 cm
+  loop seam (frame0 vs frame15, no comp): RMS=0.00 cm max=0.01 cm
+  lowest joints at phase 0 (no comp): jg31 cameraB y=-32.8507; jg30 camera y=-32.8507; jg27 Rball y=-0.0257; jg22 Lball y=-0.0252; jg86 RtoeStrap y=-0.0013; jg29 torchTIP y=+0.0000
+  comp-space landmark Y per phase: ph0: hips=+0.043, Lball=+1.434, Rball=+1.478, Lankle=+1.270, Rankle=+1.326 | ph3.2: hips=+0.043, Lball=+1.434, Rball=+1.478, Lankle=+1.270, Rankle=+1.326 | ph6.4: hips=+0.043, Lball=+1.434, Rball=+1.478, Lankle=+1.270, Rankle=+1.326 | ph9.6: hips=+0.043, Lball=+1.434, Rball=+1.478, Lankle=+1.270, Rankle=+1.326 | ph12.8: hips=+0.043, Lball=+1.434, Rball=+1.478, Lankle=+1.270, Rankle=+1.326
+
+-- treatment (b) FULL (M0/M1 applied) --
+  [no comp] phase=  0.00 height=2.6701 ymin=-0.0316 ymax=+2.6385 dispRMS=  557.64 cm
+  [no comp] phase=  3.20 height=2.6721 ymin=-0.0316 ymax=+2.6405 dispRMS=  557.65 cm
+  [no comp] phase=  6.40 height=2.6788 ymin=-0.0316 ymax=+2.6472 dispRMS=  557.72 cm
+  [no comp] phase=  9.60 height=2.6833 ymin=-0.0316 ymax=+2.6518 dispRMS=  557.77 cm
+  [no comp] phase= 12.80 height=2.6746 ymin=-0.0316 ymax=+2.6430 dispRMS=  557.68 cm
+  [B11 comp] phase=  0.00 height=2.9581 ymin=-1.1697 ymax=+1.7884 dispRMS=  250.40 cm
+  [B11 comp] phase=  3.20 height=2.9624 ymin=-1.1740 ymax=+1.7884 dispRMS=  250.47 cm
+  [B11 comp] phase=  6.40 height=2.9691 ymin=-1.1807 ymax=+1.7884 dispRMS=  250.67 cm
+  [B11 comp] phase=  9.60 height=2.9708 ymin=-1.1824 ymax=+1.7884 dispRMS=  250.76 cm
+  [B11 comp] phase= 12.80 height=2.9624 ymin=-1.1740 ymax=+1.7884 dispRMS=  250.52 cm
+  loop seam (frame0 vs frame15, no comp): RMS=0.00 cm max=0.01 cm
+  lowest joints at phase 0 (no comp): jg31 cameraB y=-32.8507; jg30 camera y=-32.8507; jg27 Rball y=-0.0257; jg22 Lball y=-0.0252; jg86 RtoeStrap y=-0.0013; jg29 torchTIP y=+0.0000
+  comp-space landmark Y per phase: ph0: hips=+0.043, Lball=+1.434, Rball=+1.478, Lankle=+1.270, Rankle=+1.326 | ph3.2: hips=+0.043, Lball=+1.434, Rball=+1.478, Lankle=+1.270, Rankle=+1.326 | ph6.4: hips=+0.043, Lball=+1.434, Rball=+1.478, Lankle=+1.270, Rankle=+1.326 | ph9.6: hips=+0.043, Lball=+1.434, Rball=+1.478, Lankle=+1.270, Rankle=+1.326 | ph12.8: hips=+0.043, Lball=+1.434, Rball=+1.478, Lankle=+1.270, Rankle=+1.326
+==============================================================================
+SUBJECT explorer: explorer-lod0.j3da (jg explorer-lod0), file size 169388 B, joints=58, anims=6
+joint names: ['align', 'prejoint', 'main', 'chest', 'neck', 'head', 'lEar1', 'lEar2', 'REar1', 'rEar2', 'Lshoulder', 'Lelbow', 'Lhand', 'LthumbA', 'LindexA', 'LindexB', 'LpinkyA', 'LpinkyB', 'caneTop', 'Rshoulder', 'Relbow', 'Rhand', 'RthumbA', 'RindexA', 'RindexB', 'RpinkyA', 'RpinkyB', 'pouch', 'Lcollar1', 'Lcollar2', 'Rcollar1', 'Rcollar2', 'hips', 'Lthigh', 'Lknee', 'Lankle', 'Lball', 'Rthigh', 'Rknee', 'Rankle', 'Rball', 'camera', 'cameraB', 'LthumbB', 'LmiddleA', 'LmiddleB', 'LringA', 'LringB', 'caneMID', 'lArmStrap', 'RthumbB', 'RmiddleA', 'RmiddleB', 'RringA', 'RringB', 'rArmStrap', 'LankleStrap', 'RankleStrap']
+
+-- clip inventory --
+  explorer-idle: frames=17 K=56 speed=0.125001 fps=7.500 loop=2.267s mbits=0  <== CHOSEN (janim)
+  explorer-idle2-look-at-map: frames=11 K=56 speed=0.125000 fps=7.500 loop=1.467s mbits=0
+  explorer-idle2-look-right-map: frames=5 K=56 speed=0.125000 fps=7.500 loop=0.667s mbits=0
+  explorer-idle3-step-right: frames=15 K=56 speed=0.250000 fps=15.000 loop=1.000s mbits=0
+  explorer-idle3-looking: frames=4 K=56 speed=0.125000 fps=7.500 loop=0.533s mbits=0
+  explorer-idle3-step-left: frames=11 K=56 speed=0.250000 fps=15.000 loop=0.733s mbits=0
+
+-- runtime fit --
+  joints=58 vs ANIM_MAX_JOINTS=96: FITS (loader rejects jc > 96)
+  clip K=56 vs ANIM_MAX_JOINTS: FITS
+  palette needed = joints+1 = 59 vs MERC_MAX_BONES=128: FITS
+
+-- frame matrices (chosen clip) --
+  matrix_bits=0
+  M0 FIXED (constant):
+    [+1.000000 +0.000000 +0.000000 +0.000000]
+    [+0.000000 +1.000000 +0.000000 +0.000000]
+    [+0.000000 +0.000000 +1.000000 +0.000000]
+    [+0.000000 +0.000000 +0.000000 +1.000000]
+    basis row lengths: (1.0, 1.0, 1.0); translation: (0.0, 0.0, 0.0)
+  M1 FIXED (constant):
+    [+1.000000 +0.000000 +0.000000 +0.000000]
+    [+0.000000 +1.000000 +0.000000 +0.000000]
+    [+0.000000 +0.000000 +1.000000 +0.000000]
+    [+0.000000 +0.000000 +0.000000 +1.000000]
+    basis row lengths: (1.0, 1.0, 1.0); translation: (0.0, 0.0, 0.0)
+
+-- bind anatomy --
+  joint world Y span +0.0000..+2.6845 -> 2.6845 m
+  joint world X span -1.3081..+1.4340; Z span -0.2582..+0.3127
+  topmost jg7 lEar2 y=+2.6845; lowest jg0 align y=+0.0000
+  main (jg2) bind world trans: (0.0, 1.3842, 0.0584)
+  all 58 bind worlds unit-scale (row lengths 1.000)
+
+  skin explorer-lod0: 2458 verts max_bones=58 bind height 2.7847 m (y -0.0116..+2.7731)
+
+-- main channel (tq k=0 -> bone 3) --
+  frame  0: trans=(+7.4473,+1.3486,-2.2510) quat=(+0.1009,+0.0553,-0.9929,+0.0293) scale=(1.0000,1.0000,1.0000)
+  frame  1: trans=(+7.4463,+1.3486,-2.2510) quat=(+0.1009,+0.0551,-0.9929,+0.0294) scale=(1.0000,1.0000,1.0000)
+  frame  2: trans=(+7.4434,+1.3486,-2.2520) quat=(+0.1009,+0.0544,-0.9929,+0.0296) scale=(1.0000,1.0000,1.0000)
+  frame  3: trans=(+7.4404,+1.3486,-2.2529) quat=(+0.1010,+0.0535,-0.9930,+0.0300) scale=(1.0000,1.0000,1.0000)
+  frame  4: trans=(+7.4355,+1.3486,-2.2549) quat=(+0.1010,+0.0525,-0.9930,+0.0305) scale=(1.0000,1.0000,1.0000)
+  frame  5: trans=(+7.4307,+1.3486,-2.2568) quat=(+0.1010,+0.0513,-0.9930,+0.0309) scale=(1.0000,1.0000,1.0000)
+  frame  6: trans=(+7.4268,+1.3486,-2.2578) quat=(+0.1011,+0.0503,-0.9931,+0.0314) scale=(1.0000,1.0000,1.0000)
+  frame  7: trans=(+7.4229,+1.3486,-2.2598) quat=(+0.1011,+0.0493,-0.9931,+0.0317) scale=(1.0000,1.0000,1.0000)
+  frame  8: trans=(+7.4209,+1.3486,-2.2607) quat=(+0.1011,+0.0487,-0.9931,+0.0320) scale=(1.0000,1.0000,1.0000)
+  frame  9: trans=(+7.4199,+1.3486,-2.2607) quat=(+0.1012,+0.0485,-0.9931,+0.0321) scale=(1.0000,1.0000,1.0000)
+  frame 10: trans=(+7.4209,+1.3486,-2.2598) quat=(+0.1011,+0.0489,-0.9931,+0.0320) scale=(1.0000,1.0000,1.0000)
+  frame 11: trans=(+7.4248,+1.3486,-2.2588) quat=(+0.1011,+0.0498,-0.9931,+0.0316) scale=(1.0000,1.0000,1.0000)
+  frame 12: trans=(+7.4307,+1.3486,-2.2568) quat=(+0.1010,+0.0512,-0.9930,+0.0310) scale=(1.0000,1.0000,1.0000)
+  frame 13: trans=(+7.4365,+1.3486,-2.2549) quat=(+0.1010,+0.0526,-0.9930,+0.0304) scale=(1.0000,1.0000,1.0000)
+  frame 14: trans=(+7.4414,+1.3486,-2.2529) quat=(+0.1009,+0.0540,-0.9930,+0.0298) scale=(1.0000,1.0000,1.0000)
+  frame 15: trans=(+7.4453,+1.3486,-2.2510) quat=(+0.1009,+0.0549,-0.9929,+0.0294) scale=(1.0000,1.0000,1.0000)
+  frame 16: trans=(+7.4473,+1.3486,-2.2510) quat=(+0.1009,+0.0553,-0.9929,+0.0293) scale=(1.0000,1.0000,1.0000)
+  trans span per axis: x +7.4199..+7.4473 (span 0.0273)  y +1.3486..+1.3486 (span 0.0000)  z -2.2607..-2.2510 (span 0.0098)
+  max |trans(f)-trans(0)|: 0.0290 m
+
+-- clip tq trans vs bind local trans (frame 0, 54 joints with |bind local| > 1 cm) --
+  ratio |clip|/|bind|: min=0.300 max=5.699 mean=1.073
+
+-- treatment (a) ident (bones 1/2 identity) --
+  [no comp] phase=  0.00 height=2.7630 ymin=-0.0155 ymax=+2.7476 dispRMS=  760.05 cm
+  [no comp] phase=  3.40 height=2.8399 ymin=-0.0558 ymax=+2.7841 dispRMS=  760.03 cm
+  [no comp] phase=  6.80 height=2.9589 ymin=-0.1216 ymax=+2.8372 dispRMS=  759.15 cm
+  [no comp] phase= 10.20 height=2.9708 ymin=-0.1308 ymax=+2.8400 dispRMS=  758.20 cm
+  [no comp] phase= 13.60 height=2.8278 ymin=-0.0505 ymax=+2.7773 dispRMS=  759.32 cm
+  [B11 comp] phase=  0.00 height=2.8451 ymin=-1.4725 ymax=+1.3725 dispRMS=  232.62 cm
+  [B11 comp] phase=  3.40 height=2.8854 ymin=-1.5129 ymax=+1.3725 dispRMS=  233.07 cm
+  [B11 comp] phase=  6.80 height=2.9677 ymin=-1.5727 ymax=+1.3950 dispRMS=  233.64 cm
+  [B11 comp] phase= 10.20 height=2.9830 ymin=-1.5803 ymax=+1.4027 dispRMS=  233.89 cm
+  [B11 comp] phase= 13.60 height=2.8812 ymin=-1.5087 ymax=+1.3726 dispRMS=  233.17 cm
+  loop seam (frame0 vs frame16, no comp): RMS=0.00 cm max=0.00 cm
+  lowest joints at phase 0 (no comp): jg42 cameraB y=-11.0023; jg0 align y=+0.0000; jg1 prejoint y=+0.0000; jg36 Lball y=+0.0014; jg40 Rball y=+0.0194; jg35 Lankle y=+0.1001
+  comp-space landmark Y per phase: ph0: hips=+0.082, Lball=+1.320, Rball=+1.340, Lankle=+1.203, Rankle=+1.212 | ph3.4: hips=+0.082, Lball=+1.320, Rball=+1.340, Lankle=+1.203, Rankle=+1.212 | ph6.8: hips=+0.081, Lball=+1.320, Rball=+1.340, Lankle=+1.203, Rankle=+1.212 | ph10.2: hips=+0.081, Lball=+1.320, Rball=+1.340, Lankle=+1.203, Rankle=+1.212 | ph13.6: hips=+0.082, Lball=+1.320, Rball=+1.340, Lankle=+1.203, Rankle=+1.212
+
+-- treatment (b) FULL (M0/M1 applied) --
+  [no comp] phase=  0.00 height=2.7630 ymin=-0.0155 ymax=+2.7476 dispRMS=  760.05 cm
+  [no comp] phase=  3.40 height=2.8399 ymin=-0.0558 ymax=+2.7841 dispRMS=  760.03 cm
+  [no comp] phase=  6.80 height=2.9589 ymin=-0.1216 ymax=+2.8372 dispRMS=  759.15 cm
+  [no comp] phase= 10.20 height=2.9708 ymin=-0.1308 ymax=+2.8400 dispRMS=  758.20 cm
+  [no comp] phase= 13.60 height=2.8278 ymin=-0.0505 ymax=+2.7773 dispRMS=  759.32 cm
+  [B11 comp] phase=  0.00 height=2.8451 ymin=-1.4725 ymax=+1.3725 dispRMS=  232.62 cm
+  [B11 comp] phase=  3.40 height=2.8854 ymin=-1.5129 ymax=+1.3725 dispRMS=  233.07 cm
+  [B11 comp] phase=  6.80 height=2.9677 ymin=-1.5727 ymax=+1.3950 dispRMS=  233.64 cm
+  [B11 comp] phase= 10.20 height=2.9830 ymin=-1.5803 ymax=+1.4027 dispRMS=  233.89 cm
+  [B11 comp] phase= 13.60 height=2.8812 ymin=-1.5087 ymax=+1.3726 dispRMS=  233.17 cm
+  loop seam (frame0 vs frame16, no comp): RMS=0.00 cm max=0.00 cm
+  lowest joints at phase 0 (no comp): jg42 cameraB y=-11.0023; jg0 align y=+0.0000; jg1 prejoint y=+0.0000; jg36 Lball y=+0.0014; jg40 Rball y=+0.0194; jg35 Lankle y=+0.1001
+  comp-space landmark Y per phase: ph0: hips=+0.082, Lball=+1.320, Rball=+1.340, Lankle=+1.203, Rankle=+1.212 | ph3.4: hips=+0.082, Lball=+1.320, Rball=+1.340, Lankle=+1.203, Rankle=+1.212 | ph6.8: hips=+0.081, Lball=+1.320, Rball=+1.340, Lankle=+1.203, Rankle=+1.212 | ph10.2: hips=+0.081, Lball=+1.320, Rball=+1.340, Lankle=+1.203, Rankle=+1.212 | ph13.6: hips=+0.082, Lball=+1.320, Rball=+1.340, Lankle=+1.203, Rankle=+1.212
+==============================================================================
+SUBJECT farmer: farmer-lod0.j3da (jg farmer-lod0), file size 112753 B, joints=63, anims=2
+joint names: ['align', 'prejoint', 'main', 'chest', 'neck', 'head', 'Lshoulder', 'Lelbow', 'Lhand', 'Rshoulder', 'Relbow', 'Rhand', 'fagMain', 'fagLeft', 'fagRight', 'hips', 'Lthigh', 'Lknee', 'Lankle', 'Lball', 'Rthigh', 'Rknee', 'Rankle', 'Rball', 'camera', 'cameraB', 'headEND', 'hat', 'hair', 'lEarEND', 'rEarEND', 'LthumbA', 'LthumbB', 'LthumbC', 'LindexA', 'LindexB', 'LmiddleA', 'LmiddleB', 'LringA', 'LringB', 'LpinkyA', 'LpinkyB', 'lMustache', 'rMustache', 'LindexC', 'LmiddleC', 'LringC', 'LpinkyC', 'RthumbA', 'RthumbB', 'RthumbC', 'RindexA', 'RindexB', 'RindexC', 'RmiddleA', 'RmiddleB', 'RmiddleC', 'RringA', 'RringB', 'RringC', 'RpinkyA', 'RpinkyB', 'RpinkyC']
+
+-- clip inventory --
+  farmer-sitting-cycle: frames=24 K=61 speed=0.041072 fps=2.464 loop=9.739s mbits=0  <== CHOSEN (janim)
+  farmer-standing-cycle: frames=14 K=61 speed=0.040881 fps=2.453 loop=5.708s mbits=0
+
+-- runtime fit --
+  joints=63 vs ANIM_MAX_JOINTS=96: FITS (loader rejects jc > 96)
+  clip K=61 vs ANIM_MAX_JOINTS: FITS
+  palette needed = joints+1 = 64 vs MERC_MAX_BONES=128: FITS
+
+-- frame matrices (chosen clip) --
+  matrix_bits=0
+  M0 FIXED (constant):
+    [+1.000000 +0.000000 +0.000000 +0.000000]
+    [+0.000000 +1.000000 +0.000000 +0.000000]
+    [+0.000000 +0.000000 +1.000000 +0.000000]
+    [+0.000000 +0.000000 +0.000000 +1.000000]
+    basis row lengths: (1.0, 1.0, 1.0); translation: (0.0, 0.0, 0.0)
+  M1 FIXED (constant):
+    [+1.000000 +0.000000 +0.000000 +0.000000]
+    [+0.000000 +1.000000 +0.000000 +0.000000]
+    [+0.000000 +0.000000 +1.000000 +0.000000]
+    [+0.000000 +0.000000 +0.000000 +1.000000]
+    basis row lengths: (1.0, 1.0, 1.0); translation: (0.0, 0.0, 0.0)
+
+-- bind anatomy --
+  joint world Y span -0.0053..+4.3388 -> 4.3441 m
+  joint world X span -2.0635..+2.0635; Z span -0.1505..+1.1765
+  topmost jg28 hair y=+4.3388; lowest jg23 Rball y=-0.0053
+  main (jg2) bind world trans: (0.0, 1.8121, 0.054)
+  all 63 bind worlds unit-scale (row lengths 1.000)
+
+  skin farmer-lod0: 3220 verts max_bones=42 bind height 5.1539 m (y -0.0072..+5.1467)
+
+-- main channel (tq k=0 -> bone 3) --
+  frame  0: trans=(+0.7051,+1.4629,-1.3135) quat=(+0.2275,+0.8930,+0.1101,+0.3725) scale=(1.0000,1.0000,1.0000)
+  frame  1: trans=(+0.7051,+1.4629,-1.3135) quat=(+0.2258,+0.8934,+0.1094,+0.3727) scale=(1.0000,1.0000,1.0000)
+  frame  2: trans=(+0.7051,+1.4629,-1.3135) quat=(+0.2223,+0.8943,+0.1079,+0.3731) scale=(1.0000,1.0000,1.0000)
+  frame  3: trans=(+0.7051,+1.4629,-1.3135) quat=(+0.2194,+0.8950,+0.1067,+0.3734) scale=(1.0000,1.0000,1.0000)
+  frame  4: trans=(+0.7051,+1.4629,-1.3135) quat=(+0.2183,+0.8953,+0.1062,+0.3736) scale=(1.0000,1.0000,1.0000)
+  frame  5: trans=(+0.7051,+1.4629,-1.3135) quat=(+0.2180,+0.8953,+0.1061,+0.3736) scale=(1.0000,1.0000,1.0000)
+  frame  6: trans=(+0.7051,+1.4629,-1.3135) quat=(+0.2185,+0.8952,+0.1063,+0.3736) scale=(1.0000,1.0000,1.0000)
+  frame  7: trans=(+0.7051,+1.4629,-1.3135) quat=(+0.2201,+0.8948,+0.1070,+0.3734) scale=(1.0000,1.0000,1.0000)
+  frame  8: trans=(+0.7051,+1.4629,-1.3135) quat=(+0.2233,+0.8940,+0.1083,+0.3730) scale=(1.0000,1.0000,1.0000)
+  frame  9: trans=(+0.7051,+1.4629,-1.3135) quat=(+0.2265,+0.8932,+0.1096,+0.3726) scale=(1.0000,1.0000,1.0000)
+  frame 10: trans=(+0.7051,+1.4629,-1.3135) quat=(+0.2275,+0.8930,+0.1101,+0.3725) scale=(1.0000,1.0000,1.0000)
+  frame 11: trans=(+0.7051,+1.4629,-1.3135) quat=(+0.2275,+0.8930,+0.1101,+0.3725) scale=(1.0000,1.0000,1.0000)
+  frame 12: trans=(+0.7051,+1.4629,-1.3135) quat=(+0.2275,+0.8930,+0.1101,+0.3725) scale=(1.0000,1.0000,1.0000)
+  frame 13: trans=(+0.7051,+1.4629,-1.3135) quat=(+0.2269,+0.8931,+0.1098,+0.3726) scale=(1.0000,1.0000,1.0000)
+  frame 14: trans=(+0.7051,+1.4619,-1.3135) quat=(+0.2241,+0.8938,+0.1086,+0.3729) scale=(1.0000,1.0000,1.0000)
+  frame 15: trans=(+0.7051,+1.4609,-1.3135) quat=(+0.2207,+0.8947,+0.1072,+0.3733) scale=(1.0000,1.0000,1.0000)
+  frame 16: trans=(+0.7061,+1.4600,-1.3154) quat=(+0.2188,+0.8951,+0.1064,+0.3735) scale=(1.0000,1.0000,1.0000)
+  frame 17: trans=(+0.7061,+1.4609,-1.3154) quat=(+0.2196,+0.8950,+0.1068,+0.3734) scale=(1.0000,1.0000,1.0000)
+  frame 18: trans=(+0.7041,+1.4629,-1.3125) quat=(+0.2192,+0.8951,+0.1066,+0.3735) scale=(1.0000,1.0000,1.0000)
+  frame 19: trans=(+0.7031,+1.4863,-1.3115) quat=(+0.1968,+0.9002,+0.0973,+0.3760) scale=(1.0000,1.0000,1.0000)
+  frame 20: trans=(+0.7041,+1.4629,-1.3115) quat=(+0.2247,+0.8937,+0.1089,+0.3728) scale=(1.0000,1.0000,1.0000)
+  frame 21: trans=(+0.7041,+1.4609,-1.3125) quat=(+0.2323,+0.8917,+0.1121,+0.3719) scale=(1.0000,1.0000,1.0000)
+  frame 22: trans=(+0.7041,+1.4619,-1.3135) quat=(+0.2299,+0.8923,+0.1111,+0.3722) scale=(1.0000,1.0000,1.0000)
+  frame 23: trans=(+0.7051,+1.4629,-1.3135) quat=(+0.2275,+0.8930,+0.1101,+0.3725) scale=(1.0000,1.0000,1.0000)
+  trans span per axis: x +0.7031..+0.7061 (span 0.0029)  y +1.4600..+1.4863 (span 0.0264)  z -1.3154..-1.3115 (span 0.0039)
+  max |trans(f)-trans(0)|: 0.0236 m
+
+-- clip tq trans vs bind local trans (frame 0, 59 joints with |bind local| > 1 cm) --
+  ratio |clip|/|bind|: min=0.975 max=1.152 mean=1.002
+
+-- treatment (a) ident (bones 1/2 identity) --
+  [no comp] phase=  0.00 height=4.8226 ymin=-0.1554 ymax=+4.6672 dispRMS=  214.86 cm
+  [no comp] phase=  4.80 height=4.9816 ymin=-0.2438 ymax=+4.7377 dispRMS=  211.93 cm
+  [no comp] phase=  9.60 height=4.8599 ymin=-0.1643 ymax=+4.6956 dispRMS=  214.49 cm
+  [no comp] phase= 14.40 height=4.9718 ymin=-0.2144 ymax=+4.7574 dispRMS=  213.57 cm
+  [no comp] phase= 19.20 height=5.2678 ymin=-0.4563 ymax=+4.8116 dispRMS=  212.12 cm
+  [B11 comp] phase=  0.00 height=4.2048 ymin=-1.0472 ymax=+3.1576 dispRMS=  239.78 cm
+  [B11 comp] phase=  4.80 height=4.3171 ymin=-1.0902 ymax=+3.2269 dispRMS=  239.15 cm
+  [B11 comp] phase=  9.60 height=4.2142 ymin=-1.0471 ymax=+3.1671 dispRMS=  239.78 cm
+  [B11 comp] phase= 14.40 height=4.3697 ymin=-1.0969 ymax=+3.2727 dispRMS=  237.68 cm
+  [B11 comp] phase= 19.20 height=4.1291 ymin=-1.2581 ymax=+2.8710 dispRMS=  244.47 cm
+  loop seam (frame0 vs frame23, no comp): RMS=0.02 cm max=0.09 cm
+  lowest joints at phase 0 (no comp): jg25 cameraB y=-1.6262; jg23 Rball y=-0.0049; jg19 Lball y=-0.0007; jg0 align y=+0.0000; jg1 prejoint y=+0.0000; jg22 Rankle y=+0.1478
+  comp-space landmark Y per phase: ph0: hips=-0.135, Lball=-0.738, Rball=-0.789, Lankle=-0.804, Rankle=-0.854 | ph4.8: hips=-0.134, Lball=-0.738, Rball=-0.789, Lankle=-0.804, Rankle=-0.853 | ph9.6: hips=-0.135, Lball=-0.738, Rball=-0.789, Lankle=-0.804, Rankle=-0.854 | ph14.4: hips=-0.136, Lball=-0.738, Rball=-0.789, Lankle=-0.804, Rankle=-0.853 | ph19.2: hips=-0.117, Lball=-0.585, Rball=-0.789, Lankle=-0.741, Rankle=-0.853
+
+-- treatment (b) FULL (M0/M1 applied) --
+  [no comp] phase=  0.00 height=4.8226 ymin=-0.1554 ymax=+4.6672 dispRMS=  214.86 cm
+  [no comp] phase=  4.80 height=4.9816 ymin=-0.2438 ymax=+4.7377 dispRMS=  211.93 cm
+  [no comp] phase=  9.60 height=4.8599 ymin=-0.1643 ymax=+4.6956 dispRMS=  214.49 cm
+  [no comp] phase= 14.40 height=4.9718 ymin=-0.2144 ymax=+4.7574 dispRMS=  213.57 cm
+  [no comp] phase= 19.20 height=5.2678 ymin=-0.4563 ymax=+4.8116 dispRMS=  212.12 cm
+  [B11 comp] phase=  0.00 height=4.2048 ymin=-1.0472 ymax=+3.1576 dispRMS=  239.78 cm
+  [B11 comp] phase=  4.80 height=4.3171 ymin=-1.0902 ymax=+3.2269 dispRMS=  239.15 cm
+  [B11 comp] phase=  9.60 height=4.2142 ymin=-1.0471 ymax=+3.1671 dispRMS=  239.78 cm
+  [B11 comp] phase= 14.40 height=4.3697 ymin=-1.0969 ymax=+3.2727 dispRMS=  237.68 cm
+  [B11 comp] phase= 19.20 height=4.1291 ymin=-1.2581 ymax=+2.8710 dispRMS=  244.47 cm
+  loop seam (frame0 vs frame23, no comp): RMS=0.02 cm max=0.09 cm
+  lowest joints at phase 0 (no comp): jg25 cameraB y=-1.6262; jg23 Rball y=-0.0049; jg19 Lball y=-0.0007; jg0 align y=+0.0000; jg1 prejoint y=+0.0000; jg22 Rankle y=+0.1478
+  comp-space landmark Y per phase: ph0: hips=-0.135, Lball=-0.738, Rball=-0.789, Lankle=-0.804, Rankle=-0.854 | ph4.8: hips=-0.134, Lball=-0.738, Rball=-0.789, Lankle=-0.804, Rankle=-0.853 | ph9.6: hips=-0.135, Lball=-0.738, Rball=-0.789, Lankle=-0.804, Rankle=-0.854 | ph14.4: hips=-0.136, Lball=-0.738, Rball=-0.789, Lankle=-0.804, Rankle=-0.853 | ph19.2: hips=-0.117, Lball=-0.585, Rball=-0.789, Lankle=-0.741, Rankle=-0.853
+==============================================================================
+SUBJECT yakow: yakow-lod0.j3da (jg yakow-lod0), file size 250622 B, joints=33, anims=8
+joint names: ['align', 'prejoint', 'main', 'chest', 'neck', 'head', 'Lshoulder', 'Lelbow', 'Lhand', 'Rshoulder', 'Relbow', 'Rhand', 'loSpine', 'hips', 'Lthigh', 'Lknee', 'Lankle', 'Lball', 'tail1', 'tail2', 'tail3', 'Rthigh', 'Rknee', 'Rankle', 'Rball', 'jaw', 'jawEND', 'leftEAR', 'leftEAREND', 'leftEAR1', 'rightEAREND', 'LmiddleA', 'RmiddleA']
+
+-- clip inventory --
+  yakow-idle: frames=16 K=31 speed=0.250000 fps=15.000 loop=1.067s mbits=0  <== CHOSEN (janim)
+  yakow-graze: frames=41 K=31 speed=0.125001 fps=7.500 loop=5.467s mbits=0
+  yakow-walk: frames=16 K=31 speed=0.250000 fps=15.000 loop=1.067s mbits=0
+  yakow-run: frames=16 K=31 speed=0.250000 fps=15.000 loop=1.067s mbits=0
+  yakow-kicked: frames=9 K=31 speed=0.250000 fps=15.000 loop=0.600s mbits=0
+  yakow-walk-right: frames=16 K=31 speed=0.250000 fps=15.000 loop=1.067s mbits=0
+  yakow-walk-left: frames=16 K=31 speed=0.250000 fps=15.000 loop=1.067s mbits=0
+  yakow-kicked-in-place: frames=31 K=31 speed=0.250000 fps=15.000 loop=2.067s mbits=0
+
+-- runtime fit --
+  joints=33 vs ANIM_MAX_JOINTS=96: FITS (loader rejects jc > 96)
+  clip K=31 vs ANIM_MAX_JOINTS: FITS
+  palette needed = joints+1 = 34 vs MERC_MAX_BONES=128: FITS
+
+-- frame matrices (chosen clip) --
+  matrix_bits=0
+  M0 FIXED (constant):
+    [+1.000000 +0.000000 +0.000000 +0.000000]
+    [+0.000000 +1.000000 +0.000000 +0.000000]
+    [+0.000000 +0.000000 +1.000000 +0.000000]
+    [+0.000000 +0.000000 +0.000000 +1.000000]
+    basis row lengths: (1.0, 1.0, 1.0); translation: (0.0, 0.0, 0.0)
+  M1 FIXED (constant):
+    [+1.000000 +0.000000 +0.000000 +0.000000]
+    [+0.000000 +1.000000 +0.000000 +0.000000]
+    [+0.000000 +0.000000 +1.000000 +0.000000]
+    [+0.000000 +0.000000 +0.000000 +1.000000]
+    basis row lengths: (1.0, 1.0, 1.0); translation: (0.0, 0.0, 0.0)
+
+-- bind anatomy --
+  joint world Y span +0.0000..+2.9049 -> 2.9049 m
+  joint world X span -0.7359..+0.7359; Z span -2.3504..+3.0647
+  topmost jg27 leftEAR y=+2.9049; lowest jg0 align y=+0.0000
+  main (jg2) bind world trans: (-0.0, 2.4686, -0.3029)
+  all 33 bind worlds unit-scale (row lengths 1.000)
+
+  skin yakow-lod0: 2325 verts max_bones=33 bind height 4.0948 m (y +0.0000..+4.0948)
+
+-- main channel (tq k=0 -> bone 3) --
+  frame  0: trans=(+0.0088,+2.4395,-0.3018) quat=(+0.7914,+0.0000,+0.0000,+0.6114) scale=(1.0000,1.0000,1.0000)
+  frame  1: trans=(-0.0078,+2.4404,-0.3018) quat=(+0.7914,+0.0000,+0.0000,+0.6114) scale=(1.0000,1.0000,1.0000)
+  frame  2: trans=(-0.0234,+2.4395,-0.3018) quat=(+0.7914,+0.0000,+0.0000,+0.6114) scale=(1.0000,1.0000,1.0000)
+  frame  3: trans=(-0.0342,+2.4355,-0.3018) quat=(+0.7914,+0.0000,+0.0000,+0.6114) scale=(1.0000,1.0000,1.0000)
+  frame  4: trans=(-0.0391,+2.4307,-0.3018) quat=(+0.7914,+0.0000,+0.0000,+0.6114) scale=(1.0000,1.0000,1.0000)
+  frame  5: trans=(-0.0352,+2.4248,-0.3018) quat=(+0.7914,+0.0000,+0.0000,+0.6114) scale=(1.0000,1.0000,1.0000)
+  frame  6: trans=(-0.0264,+2.4199,-0.3018) quat=(+0.7914,+0.0000,+0.0000,+0.6114) scale=(1.0000,1.0000,1.0000)
+  frame  7: trans=(-0.0137,+2.4170,-0.3018) quat=(+0.7914,+0.0000,+0.0000,+0.6114) scale=(1.0000,1.0000,1.0000)
+  frame  8: trans=(+0.0000,+2.4150,-0.3018) quat=(+0.7914,+0.0000,+0.0000,+0.6114) scale=(1.0000,1.0000,1.0000)
+  frame  9: trans=(+0.0146,+2.4170,-0.3018) quat=(+0.7914,+0.0000,+0.0000,+0.6114) scale=(1.0000,1.0000,1.0000)
+  frame 10: trans=(+0.0273,+2.4199,-0.3018) quat=(+0.7914,+0.0000,+0.0000,+0.6114) scale=(1.0000,1.0000,1.0000)
+  frame 11: trans=(+0.0361,+2.4248,-0.3018) quat=(+0.7914,+0.0000,+0.0000,+0.6114) scale=(1.0000,1.0000,1.0000)
+  frame 12: trans=(+0.0400,+2.4307,-0.3018) quat=(+0.7914,+0.0000,+0.0000,+0.6114) scale=(1.0000,1.0000,1.0000)
+  frame 13: trans=(+0.0352,+2.4355,-0.3018) quat=(+0.7914,+0.0000,+0.0000,+0.6114) scale=(1.0000,1.0000,1.0000)
+  frame 14: trans=(+0.0244,+2.4395,-0.3018) quat=(+0.7914,+0.0000,+0.0000,+0.6114) scale=(1.0000,1.0000,1.0000)
+  frame 15: trans=(+0.0088,+2.4404,-0.3018) quat=(+0.7914,+0.0000,+0.0000,+0.6114) scale=(1.0000,1.0000,1.0000)
+  trans span per axis: x -0.0391..+0.0400 (span 0.0791)  y +2.4150..+2.4404 (span 0.0254)  z -0.3018..-0.3018 (span 0.0000)
+  max |trans(f)-trans(0)|: 0.0487 m
+
+-- clip tq trans vs bind local trans (frame 0, 31 joints with |bind local| > 1 cm) --
+  ratio |clip|/|bind|: min=0.988 max=1.001 mean=0.999
+
+-- treatment (a) ident (bones 1/2 identity) --
+  [no comp] phase=  0.00 height=4.5128 ymin=+0.0004 ymax=+4.5132 dispRMS=   46.27 cm
+  [no comp] phase=  3.20 height=4.3516 ymin=+0.0001 ymax=+4.3517 dispRMS=   46.91 cm
+  [no comp] phase=  6.40 height=4.4296 ymin=+0.0003 ymax=+4.4299 dispRMS=   42.08 cm
+  [no comp] phase=  9.60 height=4.5343 ymin=+0.0003 ymax=+4.5345 dispRMS=   33.65 cm
+  [no comp] phase= 12.80 height=4.5586 ymin=+0.0001 ymax=+4.5587 dispRMS=   38.43 cm
+  [B11 comp] phase=  0.00 height=5.9581 ymin=-2.1328 ymax=+3.8254 dispRMS=  324.96 cm
+  [B11 comp] phase=  3.20 height=5.9931 ymin=-2.1196 ymax=+3.8735 dispRMS=  323.50 cm
+  [B11 comp] phase=  6.40 height=5.8748 ymin=-2.1174 ymax=+3.7574 dispRMS=  327.15 cm
+  [B11 comp] phase=  9.60 height=5.8657 ymin=-2.1261 ymax=+3.7396 dispRMS=  332.24 cm
+  [B11 comp] phase= 12.80 height=5.8877 ymin=-2.1122 ymax=+3.7755 dispRMS=  329.33 cm
+  loop seam (frame0 vs frame15, no comp): RMS=0.27 cm max=1.32 cm
+  lowest joints at phase 0 (no comp): jg0 align y=+0.0000; jg1 prejoint y=+0.0000; jg32 RmiddleA y=+0.3713; jg31 LmiddleA y=+0.3713; jg24 Rball y=+0.3789; jg17 Lball y=+0.3789
+  comp-space landmark Y per phase: ph0: hips=-1.290, Lball=-0.910, Rball=-0.909, Lankle=-1.327, Rankle=-1.327 | ph3.2: hips=-1.288, Lball=-0.909, Rball=-0.909, Lankle=-1.328, Rankle=-1.328 | ph6.4: hips=-1.284, Lball=-0.909, Rball=-0.909, Lankle=-1.334, Rankle=-1.334 | ph9.6: hips=-1.284, Lball=-0.909, Rball=-0.909, Lankle=-1.334, Rankle=-1.334 | ph12.8: hips=-1.288, Lball=-0.909, Rball=-0.909, Lankle=-1.328, Rankle=-1.328
+
+-- treatment (b) FULL (M0/M1 applied) --
+  [no comp] phase=  0.00 height=4.5128 ymin=+0.0004 ymax=+4.5132 dispRMS=   46.27 cm
+  [no comp] phase=  3.20 height=4.3516 ymin=+0.0001 ymax=+4.3517 dispRMS=   46.91 cm
+  [no comp] phase=  6.40 height=4.4296 ymin=+0.0003 ymax=+4.4299 dispRMS=   42.08 cm
+  [no comp] phase=  9.60 height=4.5343 ymin=+0.0003 ymax=+4.5345 dispRMS=   33.65 cm
+  [no comp] phase= 12.80 height=4.5586 ymin=+0.0001 ymax=+4.5587 dispRMS=   38.43 cm
+  [B11 comp] phase=  0.00 height=5.9581 ymin=-2.1328 ymax=+3.8254 dispRMS=  324.96 cm
+  [B11 comp] phase=  3.20 height=5.9931 ymin=-2.1196 ymax=+3.8735 dispRMS=  323.50 cm
+  [B11 comp] phase=  6.40 height=5.8748 ymin=-2.1174 ymax=+3.7574 dispRMS=  327.15 cm
+  [B11 comp] phase=  9.60 height=5.8657 ymin=-2.1261 ymax=+3.7396 dispRMS=  332.24 cm
+  [B11 comp] phase= 12.80 height=5.8877 ymin=-2.1122 ymax=+3.7755 dispRMS=  329.33 cm
+  loop seam (frame0 vs frame15, no comp): RMS=0.27 cm max=1.32 cm
+  lowest joints at phase 0 (no comp): jg0 align y=+0.0000; jg1 prejoint y=+0.0000; jg32 RmiddleA y=+0.3713; jg31 LmiddleA y=+0.3713; jg24 Rball y=+0.3789; jg17 Lball y=+0.3789
+  comp-space landmark Y per phase: ph0: hips=-1.290, Lball=-0.910, Rball=-0.909, Lankle=-1.327, Rankle=-1.327 | ph3.2: hips=-1.288, Lball=-0.909, Rball=-0.909, Lankle=-1.328, Rankle=-1.328 | ph6.4: hips=-1.284, Lball=-0.909, Rball=-0.909, Lankle=-1.334, Rankle=-1.334 | ph9.6: hips=-1.284, Lball=-0.909, Rball=-0.909, Lankle=-1.334, Rankle=-1.334 | ph12.8: hips=-1.288, Lball=-0.909, Rball=-0.909, Lankle=-1.328, Rankle=-1.328
+==============================================================================
+SUBJECT sharkey: sharkey-lod0.j3da (jg sharkey-lod0), file size 23379 B, joints=13, anims=2
+joint names: ['align', 'prejoint', 'main', 'head', 'jaw', 'LOneck', 'back', 'mid', 'tail', 'Lshoulder', 'LmidFin', 'Rshoulder', 'RmidFin']
+
+-- clip inventory --
+  sharkey-idle: frames=31 K=11 speed=0.250002 fps=15.000 loop=2.067s mbits=0  <== CHOSEN (janim)
+  sharkey-chomp: frames=8 K=11 speed=0.250000 fps=15.000 loop=0.533s mbits=0
+
+-- runtime fit --
+  joints=13 vs ANIM_MAX_JOINTS=96: FITS (loader rejects jc > 96)
+  clip K=11 vs ANIM_MAX_JOINTS: FITS
+  palette needed = joints+1 = 14 vs MERC_MAX_BONES=128: FITS
+
+-- frame matrices (chosen clip) --
+  matrix_bits=0
+  M0 FIXED (constant):
+    [+1.000000 +0.000000 +0.000000 +0.000000]
+    [+0.000000 +1.000000 +0.000000 +0.000000]
+    [+0.000000 +0.000000 +1.000000 +0.000000]
+    [+0.000000 +0.000000 +0.000000 +1.000000]
+    basis row lengths: (1.0, 1.0, 1.0); translation: (0.0, 0.0, 0.0)
+  M1 FIXED (constant):
+    [+1.000000 +0.000000 +0.000000 +0.000000]
+    [+0.000000 +1.000000 +0.000000 +0.000000]
+    [+0.000000 +0.000000 +1.000000 +0.000000]
+    [+0.000000 +0.000000 +0.000000 +1.000000]
+    basis row lengths: (1.0, 1.0, 1.0); translation: (0.0, 0.0, 0.0)
+
+-- bind anatomy --
+  joint world Y span -1.6055..+0.0000 -> 1.6055 m
+  joint world X span -2.0276..+2.0276; Z span -3.7053..+0.1169
+  topmost jg0 align y=+0.0000; lowest jg10 LmidFin y=-1.6055
+  main (jg2) bind world trans: (0.0, 0.0, -0.2609)
+  all 13 bind worlds unit-scale (row lengths 1.000)
+
+  skin sharkey-lod0: 1354 verts max_bones=13 bind height 5.5156 m (y -2.0057..+3.5099)
+
+-- main channel (tq k=0 -> bone 3) --
+  frame  0: trans=(+0.0312,+0.0000,-0.2598) quat=(+0.0000,-0.0992,+0.0000,+0.9951) scale=(1.0000,1.0000,1.0000)
+  frame  1: trans=(-0.1240,+0.0000,-0.2598) quat=(+0.0000,-0.1285,+0.0000,+0.9917) scale=(1.0000,1.0000,1.0000)
+  frame  2: trans=(-0.1992,+0.0000,-0.2598) quat=(+0.0000,-0.0669,+0.0000,+0.9978) scale=(1.0000,1.0000,1.0000)
+  frame  3: trans=(-0.1289,+0.0000,-0.2598) quat=(+0.0000,+0.0362,+0.0000,+0.9994) scale=(1.0000,1.0000,1.0000)
+  frame  4: trans=(+0.0195,+0.0000,-0.2598) quat=(+0.0000,+0.1175,+0.0000,+0.9931) scale=(1.0000,1.0000,1.0000)
+  frame  5: trans=(+0.1582,+0.0000,-0.2598) quat=(+0.0000,+0.1179,+0.0000,+0.9930) scale=(1.0000,1.0000,1.0000)
+  frame  6: trans=(+0.1943,+0.0000,-0.2598) quat=(+0.0000,+0.0387,+0.0000,+0.9992) scale=(1.0000,1.0000,1.0000)
+  frame  7: trans=(+0.0898,+0.0000,-0.2598) quat=(+0.0000,-0.0630,+0.0000,+0.9980) scale=(1.0000,1.0000,1.0000)
+  frame  8: trans=(-0.0703,+0.0000,-0.2598) quat=(+0.0000,-0.1272,+0.0000,+0.9919) scale=(1.0000,1.0000,1.0000)
+  frame  9: trans=(-0.1875,+0.0000,-0.2598) quat=(+0.0000,-0.1026,+0.0000,+0.9947) scale=(1.0000,1.0000,1.0000)
+  frame 10: trans=(-0.1689,+0.0000,-0.2598) quat=(+0.0000,-0.0099,+0.0000,+0.9999) scale=(1.0000,1.0000,1.0000)
+  frame 11: trans=(-0.0391,+0.0000,-0.2598) quat=(+0.0000,+0.0886,+0.0000,+0.9961) scale=(1.0000,1.0000,1.0000)
+  frame 12: trans=(+0.1133,+0.0000,-0.2598) quat=(+0.0000,+0.1303,+0.0000,+0.9915) scale=(1.0000,1.0000,1.0000)
+  frame 13: trans=(+0.1982,+0.0000,-0.2598) quat=(+0.0000,+0.0797,+0.0000,+0.9968) scale=(1.0000,1.0000,1.0000)
+  frame 14: trans=(+0.1416,+0.0000,-0.2598) quat=(+0.0000,-0.0195,+0.0000,+0.9998) scale=(1.0000,1.0000,1.0000)
+  frame 15: trans=(-0.0098,+0.0000,-0.2598) quat=(+0.0000,-0.1075,+0.0000,+0.9942) scale=(1.0000,1.0000,1.0000)
+  frame 16: trans=(-0.1543,+0.0000,-0.2598) quat=(+0.0000,-0.1252,+0.0000,+0.9921) scale=(1.0000,1.0000,1.0000)
+  frame 17: trans=(-0.1943,+0.0000,-0.2598) quat=(+0.0000,-0.0550,+0.0000,+0.9985) scale=(1.0000,1.0000,1.0000)
+  frame 18: trans=(-0.0957,+0.0000,-0.2598) quat=(+0.0000,+0.0488,+0.0000,+0.9988) scale=(1.0000,1.0000,1.0000)
+  frame 19: trans=(+0.0596,+0.0000,-0.2598) quat=(+0.0000,+0.1230,+0.0000,+0.9924) scale=(1.0000,1.0000,1.0000)
+  frame 20: trans=(+0.1807,+0.0000,-0.2598) quat=(+0.0000,+0.1113,+0.0000,+0.9938) scale=(1.0000,1.0000,1.0000)
+  frame 21: trans=(+0.1797,+0.0000,-0.2598) quat=(+0.0000,+0.0260,+0.0000,+0.9997) scale=(1.0000,1.0000,1.0000)
+  frame 22: trans=(+0.0508,+0.0000,-0.2598) quat=(+0.0000,-0.0742,+0.0000,+0.9972) scale=(1.0000,1.0000,1.0000)
+  frame 23: trans=(-0.1074,+0.0000,-0.2598) quat=(+0.0000,-0.1296,+0.0000,+0.9915) scale=(1.0000,1.0000,1.0000)
+  frame 24: trans=(-0.1973,+0.0000,-0.2598) quat=(+0.0000,-0.0935,+0.0000,+0.9956) scale=(1.0000,1.0000,1.0000)
+  frame 25: trans=(-0.1436,+0.0000,-0.2598) quat=(+0.0000,+0.0033,+0.0000,+1.0000) scale=(1.0000,1.0000,1.0000)
+  frame 26: trans=(+0.0000,+0.0000,-0.2598) quat=(+0.0000,+0.0982,+0.0000,+0.9952) scale=(1.0000,1.0000,1.0000)
+  frame 27: trans=(+0.1445,+0.0000,-0.2598) quat=(+0.0000,+0.1286,+0.0000,+0.9917) scale=(1.0000,1.0000,1.0000)
+  frame 28: trans=(+0.1982,+0.0000,-0.2598) quat=(+0.0000,+0.0687,+0.0000,+0.9977) scale=(1.0000,1.0000,1.0000)
+  frame 29: trans=(+0.1084,+0.0000,-0.2598) quat=(+0.0000,-0.0324,+0.0000,+0.9995) scale=(1.0000,1.0000,1.0000)
+  frame 30: trans=(-0.0498,+0.0000,-0.2598) quat=(+0.0000,-0.1147,+0.0000,+0.9934) scale=(1.0000,1.0000,1.0000)
+  trans span per axis: x -0.1992..+0.1982 (span 0.3975)  y +0.0000..+0.0000 (span 0.0000)  z -0.2598..-0.2598 (span 0.0000)
+  max |trans(f)-trans(0)|: 0.2305 m
+
+-- clip tq trans vs bind local trans (frame 0, 11 joints with |bind local| > 1 cm) --
+  ratio |clip|/|bind|: min=0.992 max=1.003 mean=0.999
+
+-- treatment (a) ident (bones 1/2 identity) --
+  [no comp] phase=  0.00 height=5.5819 ymin=-2.0720 ymax=+3.5099 dispRMS=   46.37 cm
+  [no comp] phase=  6.20 height=5.7849 ymin=-2.2750 ymax=+3.5099 dispRMS=   56.08 cm
+  [no comp] phase= 12.40 height=5.7072 ymin=-2.1973 ymax=+3.5099 dispRMS=   38.26 cm
+  [no comp] phase= 18.60 height=5.6112 ymin=-2.1012 ymax=+3.5099 dispRMS=   45.40 cm
+  [no comp] phase= 24.80 height=5.7571 ymin=-2.2472 ymax=+3.5099 dispRMS=   48.53 cm
+  [B11 comp] phase=  0.00 height=5.5819 ymin=-2.0720 ymax=+3.5099 dispRMS=   61.57 cm
+  [B11 comp] phase=  6.20 height=5.7849 ymin=-2.2750 ymax=+3.5099 dispRMS=   93.42 cm
+  [B11 comp] phase= 12.40 height=5.7072 ymin=-2.1973 ymax=+3.5099 dispRMS=   85.70 cm
+  [B11 comp] phase= 18.60 height=5.6112 ymin=-2.1012 ymax=+3.5099 dispRMS=   77.82 cm
+  [B11 comp] phase= 24.80 height=5.7571 ymin=-2.2472 ymax=+3.5099 dispRMS=   56.74 cm
+  loop seam (frame0 vs frame30, no comp): RMS=9.41 cm max=28.79 cm
+  lowest joints at phase 0 (no comp): jg10 LmidFin y=-1.6065; jg12 RmidFin y=-1.6062; jg9 Lshoulder y=-1.2168; jg11 Rshoulder y=-1.2168; jg4 jaw y=-0.1260; jg0 align y=+0.0000
+
+-- treatment (b) FULL (M0/M1 applied) --
+  [no comp] phase=  0.00 height=5.5819 ymin=-2.0720 ymax=+3.5099 dispRMS=   46.37 cm
+  [no comp] phase=  6.20 height=5.7849 ymin=-2.2750 ymax=+3.5099 dispRMS=   56.08 cm
+  [no comp] phase= 12.40 height=5.7072 ymin=-2.1973 ymax=+3.5099 dispRMS=   38.26 cm
+  [no comp] phase= 18.60 height=5.6112 ymin=-2.1012 ymax=+3.5099 dispRMS=   45.40 cm
+  [no comp] phase= 24.80 height=5.7571 ymin=-2.2472 ymax=+3.5099 dispRMS=   48.53 cm
+  [B11 comp] phase=  0.00 height=5.5819 ymin=-2.0720 ymax=+3.5099 dispRMS=   61.57 cm
+  [B11 comp] phase=  6.20 height=5.7849 ymin=-2.2750 ymax=+3.5099 dispRMS=   93.42 cm
+  [B11 comp] phase= 12.40 height=5.7072 ymin=-2.1973 ymax=+3.5099 dispRMS=   85.70 cm
+  [B11 comp] phase= 18.60 height=5.6112 ymin=-2.1012 ymax=+3.5099 dispRMS=   77.82 cm
+  [B11 comp] phase= 24.80 height=5.7571 ymin=-2.2472 ymax=+3.5099 dispRMS=   56.74 cm
+  loop seam (frame0 vs frame30, no comp): RMS=9.41 cm max=28.79 cm
+  lowest joints at phase 0 (no comp): jg10 LmidFin y=-1.6065; jg12 RmidFin y=-1.6062; jg9 Lshoulder y=-1.2168; jg11 Rshoulder y=-1.2168; jg4 jaw y=-0.1260; jg0 align y=+0.0000
+==============================================================================
+SUBJECT evilplant: evilplant-lod0.j3da (jg evilplant-lod0), file size 13593 B, joints=15, anims=1
+joint names: ['align', 'prejoint', 'main', 'mid', 'neck', 'head', 'leaf_lb', 'leaf_lt', 'leaf_rt', 'leaf_rb', 'jaw', 'bottomleafl', 'bottomleafr', 'bottomleaffront', 'bottomleafrear']
+
+-- clip inventory --
+  evilplant-idle: frames=17 K=13 speed=0.250000 fps=15.000 loop=1.133s mbits=0  <== CHOSEN (janim)
+
+-- runtime fit --
+  joints=15 vs ANIM_MAX_JOINTS=96: FITS (loader rejects jc > 96)
+  clip K=13 vs ANIM_MAX_JOINTS: FITS
+  palette needed = joints+1 = 16 vs MERC_MAX_BONES=128: FITS
+
+-- frame matrices (chosen clip) --
+  matrix_bits=0
+  M0 FIXED (constant):
+    [+1.000000 +0.000000 +0.000000 +0.000000]
+    [+0.000000 +1.000000 +0.000000 +0.000000]
+    [+0.000000 +0.000000 +1.000000 +0.000000]
+    [+0.000000 +0.000000 +0.000000 +1.000000]
+    basis row lengths: (1.0, 1.0, 1.0); translation: (0.0, 0.0, 0.0)
+  M1 FIXED (constant):
+    [+6.000000 +0.000000 +0.000000 +0.000000]
+    [+0.000000 +6.000000 +0.000000 +0.000000]
+    [+0.000000 +0.000000 +6.000000 +0.000000]
+    [+0.000000 +0.000000 +0.000000 +1.000000]
+    basis row lengths: (6.0, 6.0, 6.0); translation: (0.0, 0.0, 0.0)
+
+-- bind anatomy --
+  joint world Y span +0.0000..+0.5712 -> 0.5712 m
+  joint world X span -0.1932..+0.2690; Z span -0.1391..+0.1784
+  topmost jg8 leaf_rt y=+0.5712; lowest jg0 align y=+0.0000
+  main (jg2) bind world trans: (0.0, 0.0, 0.0)
+  all 15 bind worlds unit-scale (row lengths 1.000)
+
+  skin evilplant-lod0: 221 verts max_bones=15 bind height 0.6608 m (y +0.0026..+0.6634)
+
+-- main channel (tq k=0 -> bone 3) --
+  frame  0: trans=(+0.0000,+0.0000,+0.0000) quat=(+0.0004,+0.4315,-0.0002,+0.9021) scale=(1.0000,1.0000,1.0000)
+  frame  1: trans=(+0.0000,+0.0000,+0.0000) quat=(+0.0073,+0.4314,-0.0034,+0.9021) scale=(1.0000,1.0000,1.0000)
+  frame  2: trans=(+0.0000,+0.0000,+0.0000) quat=(+0.0042,+0.4315,-0.0020,+0.9021) scale=(1.0000,1.0000,1.0000)
+  frame  3: trans=(+0.0000,+0.0000,+0.0000) quat=(-0.0068,+0.4314,+0.0033,+0.9021) scale=(1.0000,1.0000,1.0000)
+  frame  4: trans=(+0.0000,+0.0000,+0.0000) quat=(-0.0230,+0.4313,+0.0110,+0.9019) scale=(1.0000,1.0000,1.0000)
+  frame  5: trans=(+0.0000,+0.0000,+0.0000) quat=(-0.0419,+0.4310,+0.0201,+0.9012) scale=(1.0000,1.0000,1.0000)
+  frame  6: trans=(+0.0000,+0.0000,+0.0000) quat=(-0.0615,+0.4305,+0.0294,+0.9000) scale=(1.0000,1.0000,1.0000)
+  frame  7: trans=(+0.0000,+0.0000,+0.0000) quat=(-0.0800,+0.4297,+0.0383,+0.8986) scale=(1.0000,1.0000,1.0000)
+  frame  8: trans=(+0.0000,+0.0000,+0.0000) quat=(-0.0944,+0.4291,+0.0452,+0.8972) scale=(1.0000,1.0000,1.0000)
+  frame  9: trans=(+0.0000,+0.0000,+0.0000) quat=(-0.0995,+0.4288,+0.0476,+0.8966) scale=(1.0000,1.0000,1.0000)
+  frame 10: trans=(+0.0000,+0.0000,+0.0000) quat=(-0.0941,+0.4291,+0.0450,+0.8972) scale=(1.0000,1.0000,1.0000)
+  frame 11: trans=(+0.0000,+0.0000,+0.0000) quat=(-0.0814,+0.4297,+0.0389,+0.8985) scale=(1.0000,1.0000,1.0000)
+  frame 12: trans=(+0.0000,+0.0000,+0.0000) quat=(-0.0650,+0.4303,+0.0311,+0.8998) scale=(1.0000,1.0000,1.0000)
+  frame 13: trans=(+0.0000,+0.0000,+0.0000) quat=(-0.0476,+0.4308,+0.0228,+0.9009) scale=(1.0000,1.0000,1.0000)
+  frame 14: trans=(+0.0000,+0.0000,+0.0000) quat=(-0.0305,+0.4312,+0.0146,+0.9016) scale=(1.0000,1.0000,1.0000)
+  frame 15: trans=(+0.0000,+0.0000,+0.0000) quat=(-0.0139,+0.4314,+0.0067,+0.9020) scale=(1.0000,1.0000,1.0000)
+  frame 16: trans=(+0.0000,+0.0000,+0.0000) quat=(+0.0004,+0.4315,-0.0002,+0.9021) scale=(1.0000,1.0000,1.0000)
+  trans span per axis: x +0.0000..+0.0000 (span 0.0000)  y +0.0000..+0.0000 (span 0.0000)  z +0.0000..+0.0000 (span 0.0000)
+  max |trans(f)-trans(0)|: 0.0000 m
+
+-- clip tq trans vs bind local trans (frame 0, 12 joints with |bind local| > 1 cm) --
+  ratio |clip|/|bind|: min=0.648 max=1.001 mean=0.969
+
+-- treatment (a) ident (bones 1/2 identity) --
+  [no comp] phase=  0.00 height=0.6255 ymin=+0.0026 ymax=+0.6281 dispRMS=   17.46 cm
+  [no comp] phase=  3.40 height=0.6165 ymin=+0.0035 ymax=+0.6200 dispRMS=   17.74 cm
+  [no comp] phase=  6.80 height=0.6622 ymin=-0.0136 ymax=+0.6486 dispRMS=   16.93 cm
+  [no comp] phase= 10.20 height=0.6765 ymin=+0.0062 ymax=+0.6827 dispRMS=   16.55 cm
+  [no comp] phase= 13.60 height=0.6447 ymin=+0.0050 ymax=+0.6497 dispRMS=   16.66 cm
+  [B11 comp] phase=  0.00 height=0.6253 ymin=+0.0026 ymax=+0.6280 dispRMS=    7.51 cm
+  [B11 comp] phase=  3.40 height=0.6164 ymin=+0.0035 ymax=+0.6199 dispRMS=    8.36 cm
+  [B11 comp] phase=  6.80 height=0.6623 ymin=-0.0134 ymax=+0.6489 dispRMS=    6.98 cm
+  [B11 comp] phase= 10.20 height=0.6765 ymin=+0.0064 ymax=+0.6829 dispRMS=    6.29 cm
+  [B11 comp] phase= 13.60 height=0.6449 ymin=+0.0050 ymax=+0.6499 dispRMS=    6.00 cm
+  loop seam (frame0 vs frame16, no comp): RMS=0.00 cm max=0.00 cm
+  lowest joints at phase 0 (no comp): jg0 align y=+0.0000; jg1 prejoint y=+0.0000; jg2 main y=+0.0000; jg13 bottomleaffront y=+0.0496; jg11 bottomleafl y=+0.1074; jg12 bottomleafr y=+0.1534
+
+-- treatment (b) FULL (M0/M1 applied) --
+  [no comp] phase=  0.00 height=3.7531 ymin=+0.0156 ymax=+3.7686 dispRMS=  221.76 cm
+  [no comp] phase=  3.40 height=3.6993 ymin=+0.0208 ymax=+3.7201 dispRMS=  222.90 cm
+  [no comp] phase=  6.80 height=3.9733 ymin=-0.0815 ymax=+3.8918 dispRMS=  236.31 cm
+  [no comp] phase= 10.20 height=4.0591 ymin=+0.0371 ymax=+4.0962 dispRMS=  245.97 cm
+  [no comp] phase= 13.60 height=3.8683 ymin=+0.0300 ymax=+3.8983 dispRMS=  235.36 cm
+  [B11 comp] phase=  0.00 height=3.7520 ymin=+0.0157 ymax=+3.7677 dispRMS=  218.37 cm
+  [B11 comp] phase=  3.40 height=3.6986 ymin=+0.0210 ymax=+3.7196 dispRMS=  219.59 cm
+  [B11 comp] phase=  6.80 height=3.9736 ymin=-0.0803 ymax=+3.8933 dispRMS=  233.27 cm
+  [B11 comp] phase= 10.20 height=4.0591 ymin=+0.0383 ymax=+4.0974 dispRMS=  243.09 cm
+  [B11 comp] phase= 13.60 height=3.8694 ymin=+0.0302 ymax=+3.8995 dispRMS=  232.25 cm
+  loop seam (frame0 vs frame16, no comp): RMS=0.00 cm max=0.00 cm
+  lowest joints at phase 0 (no comp): jg0 align y=+0.0000; jg1 prejoint y=+0.0000; jg2 main y=+0.0000; jg13 bottomleaffront y=+0.2979; jg11 bottomleafl y=+0.6441; jg12 bottomleafr y=+0.9204
+==============================================================================
+SUBJECT oracle: oracle-lod0.j3da (jg oracle-lod0), file size 1055 B, joints=6, anims=1
+joint names: ['align', 'prejoint', 'oracle', 'camera', 'oraclereye', 'oracleleye']
+
+-- clip inventory --
+  oracle-idle: frames=1 K=4 speed=0.500000 fps=30.000 loop=0.033s mbits=0  <== CHOSEN (janim)
+
+-- runtime fit --
+  joints=6 vs ANIM_MAX_JOINTS=96: FITS (loader rejects jc > 96)
+  clip K=4 vs ANIM_MAX_JOINTS: FITS
+  palette needed = joints+1 = 7 vs MERC_MAX_BONES=128: FITS
+
+-- frame matrices (chosen clip) --
+  matrix_bits=0
+  M0 FIXED (constant):
+    [+1.000000 +0.000000 +0.000000 +0.000000]
+    [+0.000000 +1.000000 +0.000000 +0.000000]
+    [+0.000000 +0.000000 +1.000000 +0.000000]
+    [+0.000000 +0.000000 +0.000000 +1.000000]
+    basis row lengths: (1.0, 1.0, 1.0); translation: (0.0, 0.0, 0.0)
+  M1 FIXED (constant):
+    [+1.000000 +0.000000 +0.000000 +0.000000]
+    [+0.000000 +1.000000 +0.000000 +0.000000]
+    [+0.000000 +0.000000 +1.000000 +0.000000]
+    [+0.000000 +0.000000 +0.000000 +1.000000]
+    basis row lengths: (1.0, 1.0, 1.0); translation: (0.0, 0.0, 0.0)
+
+-- bind anatomy --
+  joint world Y span +0.0000..+0.0000 -> 0.0000 m
+  joint world X span -0.0433..+0.0000; Z span -0.0629..+0.0000
+  topmost jg0 align y=+0.0000; lowest jg0 align y=+0.0000
+  main (jg2) bind world trans: (-0.0433, 0.0, -0.0629)
+  all 6 bind worlds unit-scale (row lengths 1.000)
+
+  skin oracle-lod0: 4 verts max_bones=3 bind height 0.4980 m (y -0.2500..+0.2480)
+
+-- main channel (tq k=0 -> bone 3) --
+  frame  0: trans=(+0.0000,+0.0000,+0.0000) quat=(+0.0000,+0.0000,+0.0000,+1.0000) scale=(1.0000,1.0000,1.0000)
+  trans span per axis: x +0.0000..+0.0000 (span 0.0000)  y +0.0000..+0.0000 (span 0.0000)  z +0.0000..+0.0000 (span 0.0000)
+  max |trans(f)-trans(0)|: 0.0000 m
+
+-- clip tq trans vs bind local trans (frame 0, 1 joints with |bind local| > 1 cm) --
+  ratio |clip|/|bind|: min=0.000 max=0.000 mean=0.000
+
+-- treatment (a) ident (bones 1/2 identity) --
+  [no comp] phase=  0.00 height=0.4980 ymin=-0.2500 ymax=+0.2480 dispRMS=    7.64 cm
+  [B11 comp] phase=  0.00 height=0.4980 ymin=-0.2500 ymax=+0.2480 dispRMS=    7.64 cm
+  loop seam (frame0 vs frame0, no comp): RMS=0.00 cm max=0.00 cm
+  lowest joints at phase 0 (no comp): jg0 align y=+0.0000; jg1 prejoint y=+0.0000; jg2 oracle y=+0.0000; jg4 oraclereye y=+7.3125; jg5 oracleleye y=+7.3125; jg3 camera y=+8.9316
+
+-- treatment (b) FULL (M0/M1 applied) --
+  [no comp] phase=  0.00 height=0.4980 ymin=-0.2500 ymax=+0.2480 dispRMS=    7.64 cm
+  [B11 comp] phase=  0.00 height=0.4980 ymin=-0.2500 ymax=+0.2480 dispRMS=    7.64 cm
+  loop seam (frame0 vs frame0, no comp): RMS=0.00 cm max=0.00 cm
+  lowest joints at phase 0 (no comp): jg0 align y=+0.0000; jg1 prejoint y=+0.0000; jg2 oracle y=+0.0000; jg4 oraclereye y=+7.3125; jg5 oracleleye y=+7.3125; jg3 camera y=+8.9316
+
+DONE

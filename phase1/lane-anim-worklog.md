@@ -435,3 +435,62 @@ village1.j3dt fallback, bundle name logged.
 `builds/jakp0-build12-sdcard.zip` (full: 3dsx + config + scene +
 combined/village1 bundles + both merc files + all three .j3da).
 Test card: `builds/TEST-CARD-BUILD12.md`. Awaiting Nate's verdict.
+
+## Build 13 — populate the village (Dec 4, 2026)
+
+Two parallel lanes + convergence, per the phase1-status gap "rest of
+the cast placed (needs actor positions)".
+
+**Lane A — placements** (`phase1/population/lane-a-placements.md`,
+scripts in the same folder). The game→harness transform is the
+IDENTITY: the bundle converter emits verts as (x,y,z)/4096 with no
+permutation/sign/scale and the harness places in the same space —
+verified against the retail entity dump
+(`decompiler_out/jak1/entities/village1-actors.json`): 10 ground
+anchors match the bundle support surface to ≤0.024 m. Support
+surface = highest surface ≤ trans.y (NOT topmost — roofs sit above
+the explorer and Keira). Yaw pinned by ropebridge-5. Yield: 11
+actor placements (sage, assistant, evilplant, explorer, farmer,
+yakow×5, sharkey) + 2 named non-placements (oracle-1: dummy-quad
+logic point inside its own baked-tfrag statue; warpgate-2: same
+species). **Build 12's Samos spot was 285.4 m from sage-23's real
+position** — Samos moves to the hut floor (−132.66, 46.20, 213.47).
+
+**Lane B — clips** (`phase1/population/lane-b-clips.md`,
+`validate_cast_anim.py`). Every choice is the art group's declared
+janim, inventories reconciled exactly against art-elts.gc. All six
+placeable cast members have a usable looping idle; oracle has none
+(1-frame no-op in a 1,055-byte file — bind pose, and per Lane A it
+isn't placed at all). Two new traps: (1) evilplant M1 = diag(6)
+FIXED with unit bind = Samos-pattern trap, measured exactly 6.00×
+under FULL → apply_mtx=false; (2) **the invmain fold itself** —
+Keira/explorer mains are ~176.5° flips, yakow's is a 104.6° X-pitch
+root frame; folding any of them inverts/pitches the character.
+Farmer/sharkey/evilplant folds measured safe. Keira sits exactly
+at ANIM_MAX_JOINTS (96 J3DA joints, palette 97 ≤ 128). Sharkey's
+janim loop seam doesn't close (9.41 cm RMS / 28.79 cm max) — kept
+and flagged, not substituted.
+
+**Convergence — harness changes (spike2-b13):** MAX_CHARS 3→13;
+per-char `fold_invmain` flag (loadAnimFor folds only when set);
+per-char feet-centre correction for the two fold-OFF humanoids
+(Keira feet (3.563, 4.656) facing −91.06°; explorer (7.410, −2.295)
+facing +179.50° — origin = actor − Ry(yaw)·feet_c, yaw = actor
+yaw − auth_face, computed in code via applyFeetCorr); placement-Y
+offsets per Lane B §5 (Keira +0.032, explorer +0.016, farmer +1.047
+sitting, yakow +0.000, evilplant +0.000, sharkey verbatim y=0).
+Jak re-paired at the hut: Samos + (+1.49, −0.15) on the probed
+46.203 floor plane (`population/probe_jak_hut.py`), placement Y
+46.203 + 1.033 = 47.236 (his Build 12 invariant), yaw 2.4249 facing
+the village centre; Daxter rides as before. Camera: 5-shot tour
+(route 0–23 / fields 25–46 / explorer 48–61 / Keira 63–76 / hut
+78–90, 2.5 s smoothstep blends) — sharkey gets no shot (260 m
+offshore), named on the card. Boot log per-char lines now carry
+fold=invmain/OFF alongside fmtx. BUILD_NUM=13 verified in the
+compiled ELF at both banner sites (mov r1, #13 → console printf;
+mov r3, #13 → log-header snprintf). Package:
+`builds/jakp0-build13-sdcard.zip` (full: 3dsx + config + scene +
+combined/village1 bundles + both merc files + all nine .j3da).
+Test card: `builds/TEST-CARD-BUILD13.md`. Census flight — the
+FINAL per-character lines price the full cast against Build 12's
+39.63 ms / ~3.2 ms cast baseline. Awaiting Nate's verdict.

@@ -143,4 +143,37 @@ stance is a perch pose (nothing plants at y=0, legs dangling,
 (−0.108, +0.003, +0.026). Jak's spot (34.09, −19.35), ground
 −0.355 m, placement Y +0.678, 1.5 m from Samos. Banner discipline:
 BUILD_NUM=12 verified in the compiled ELF at both banner sites.
-Awaiting Nate's hardware verdict.
+**Hardware verdict (Dec 4, log-filed):** all three heroes animate
+with real clips — cast all-in ≈3.2 ms (Samos skin 1.065 + anim
+0.258; Jak 0.928 + 0.284; Daxter 0.493 + 0.165), frame 39.63 ms
+(~25.2 fps) vs Build 11's 37.44; one 89 ms max frame. Nate's eye
+verdicts (Jak's size, Daxter's perch, foliage alpha) still open.
+
+**Build 13** — populate the village (see
+`builds/TEST-CARD-BUILD13.md`): every placeable Sandover character
+stands at its REAL actor position playing its REAL janim clip —
+13 characters in all. Lane A (`phase1/population/
+lane-a-placements.md`) proved the game→harness transform is
+IDENTITY (10 ground anchors ≤0.024 m) and produced the placement
+table from the retail entity dump; Lane B
+(`phase1/population/lane-b-clips.md`) chose clips by the heroes'
+janim method and measured per-character treatments. Headlines:
+**Samos moves to sage-23's real hut position** (−132.66, 46.20,
+213.47 — Build 12's spot was 285 m away); Jak + Daxter move with
+him (no actor trans; Jak keeps the +1.49/−0.15 offset and his
++1.033 placement-Y invariant on the hut floor). Keira on the hut's
+lower floor, evilplant on its ledge, explorer in his house, farmer
+(sitting janim) + 5 yakows in the fields, sharkey at its verbatim
+sea-surface swim origin. Two new traps measured and handled:
+evilplant's M1 = diag(6) is a Samos-pattern trap (apply_mtx=false),
+and the invmain fold itself traps Keira/explorer (~176° flip
+mains) and the yakow (104.6° pitch main) — the harness gained a
+per-character `fold_invmain` flag plus a feet-centre correction.
+Oracle is a named non-placement (dummy-quad model; the real statue
+is baked tfrag, already in the scene). Sharkey's janim loop seam
+doesn't close in the source data (9.4 cm RMS) — shipped as-is,
+flagged. Camera is a 5-shot tour (route/fields/explorer/Keira/
+hut). Census flight: per-character costs + frame total in the log
+price the full cast (Build 12 baseline: 3 chars ≈3.2 ms, frame
+39.63 ms). BUILD_NUM=13 verified in the compiled ELF at both
+banner sites. Awaiting Nate's hardware verdict.
