@@ -206,3 +206,96 @@ reconciled against them.
 **Awaiting Nate:** Build 6 run → `jakp0-s1-log.txt` either ends with
 the 10 ARMV6 verdicts + summary (case closed) or stops at the
 breadcrumb naming the faulting function.
+
+---
+
+## Build 7 — vector-cross fault root-caused; wrapper mechanism replaced (Dec 3, 2026)
+
+**Nate's Build 6 result** (filed in `hardware-verdict-build5.md`): SOAK-REAL
+**1.103 ms/frame, INSIDE budget — closed, no action.** The ARMv6 check died
+inside `goal_vector_cross` as Outcome B: last log line the breadcrumb
+`ARMV6 calling vector-cross`, sentinel at the phase boundary, dump
+`crash_dump_00000020.dmp` received. This pass is the fix.
+
+### Diagnosis — the generated code is innocent; the wrapper killed it
+
+Dump 00000020 parsed (Luma header v1.3: 40 B header + 92 B regs + 96 B code
++ 116 B stack + 16 B additional = 360 B, sums exact):
+
+- **DFSR = 0x00000005** — data abort, translation fault, section.
+- **PC = 0x00100178 = `goal_vector_cross`+0xC** — the *second* `vldmia`
+  (operand b), confirmed against the Build 6 map (cross @ 0x0010016c).
+- **FAR = 0x0040bc40 = r12/ip** — the faulting address.
+- Registers: r0 = 32 (dst ✓), r1 = 0 (a ✓), **r2 = 0x00205e20 (b ✗ — should
+  be 16)**, r10 = 0x00205e20 (EE base ✓), LR = 0x00104734 (return into the
+  check). ip = r10 + r2 = ee + ee. One argument arrived as the EE base
+  pointer itself; every other register is exactly right.
+
+Build 6 ELF disassembly of the cross call site (0x00104704–0x00104730)
+shows why, instruction by instruction:
+
+```
+104704: mov  sl, #16          @ GCC materialised b (=16) in sl (r10)
+10471c: push {sl}             @ wrapper: push {r10}
+104720: mov  sl, r4           @ wrapper: mov r10, %[ee]  -- b DESTROYED
+104724: mov  r0, r8           @ mov r0, %[d]   (32, fine)
+104728: mov  r1, r9           @ mov r1, %[a]   (0, fine)
+10472c: mov  r2, sl           @ mov r2, %[b]   -- reads sl = ee base!
+104730: blx  fp               @ -> goal_vector_cross
+```
+
+The inline-asm wrappers installed r10 **before** moving the operands, and
+nothing constrained GCC from allocating an operand to r10. Ranked-cause
+audit of the alternatives: register spill/allocatable-set overflow in the
+emitter (cross uses s0–s11, same as passing add-shaped functions — and the
+fault is in the *load address*, not the math), a stubbed/128-bit op (none
+in cross), stack alignment (cross touches no stack), the d8–d15 clobber
+fix's coverage (cross uses only d0–d5; and the fault PC is a load, not
+post-call corruption) — all dead ends. The wrapper operand aliasing is
+the only cause consistent with every dump field.
+
+**Class audit (uniformity):** all five `call_goal_3` sites in the Build 6
+ELF (cross, add, vector-matrix, quaternion-mul, matrix-mul) show the
+identical `mov r2, sl` shape, and `call_goal_madd`'s b operand also sat in
+sl (`mov r3, fp` for the scale was the only safe one). **Every
+multi-operand wrapper site was latently broken identically** — had cross
+alone been patched, add would have faulted next, then madd, and so on.
+dot survived by construction (immediate args, single input read first);
+length by allocation luck (its operands landed in r8/r9). The Build 3
+death inside `armv6_check` was in all likelihood this same mechanism at
+whichever site GCC's allocation bit first — unprovable now (Build 3's
+artefacts are gone), but the class explanation covers it without needing
+the d8–d15 theory.
+
+### Fix — replace the mechanism (Build 7)
+
+- New `source/goal_trampoline.s`: four real AAPCS trampolines
+  (`goal_call_1f/2f/3/4`) that install r10, shuffle the GOAL-convention
+  args, `blx` the generated function, and restore — each also
+  `vpush/vpop {d8-d15}`, so the generated code's whole-file VFP scratch
+  habit is contained structurally. No inline asm remains anywhere in
+  the call path; there is no register allocation left to go wrong.
+- `device_main.c`: all 10 checks (incl. dot's hand-rolled asm block)
+  now call through the trampolines; BUILD_NUM 6 → 7; comments updated
+  to the proven root cause.
+
+### Verification
+
+- **Execution proof before shipping:** `armv6_check` (same source,
+  compiled for ARM Linux) + trampoline + generated slice run under
+  `qemu-arm -cpu arm11mpcore`: **all 10 checks PASS, summary ALL-PASS**
+  — cross included, plus the 7 never-reached checks. (The old code's
+  fault is a devkitARM-GCC allocation artefact; the qemu run proves
+  the new path, it is not needed to re-prove the old one — the 3DS
+  ELF + dump already did.)
+- **In the compiled Build 7 artefact:** all 4 trampolines + all 9
+  `goal_*` functions linked; all 10 call sites are plain
+  `bl goal_call_*`; zero `push {sl}` wrapper sequences remain in main;
+  `goal_call_3` disassembly shows `ldr r2, [sp, #80]` (stack-passed b)
+  exactly as designed; `mov r1, #7` feeds the banner printf
+  (BUILD_NUM 7); 10 breadcrumb strings + summary format present.
+- Deliverables: `builds/JakP0-Build7.3dsx` (164,548 B),
+  `builds/TEST-CARD-BUILD7.md`.
+
+**Awaiting Nate:** Build 7 run → `jakp0-s1-log.txt` ending in the 10
+verdicts + `ARMV6 summary` closes Spike 1's on-device evidence for good.
