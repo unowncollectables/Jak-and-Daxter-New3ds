@@ -391,6 +391,20 @@ struct Chunk {
   std::unordered_map<u32, u32> remap;
 };
 static constexpr u32 kChunkVertCap = 60000;
+// --split-big-draws (Dec 4, 2026, lavatube lane): a single draw whose
+// fresh verts exceed kChunkVertCap otherwise stays whole in one chunk
+// (the shipped rule), which silently wraps its u16 indices when the
+// chunk passes 65,536 verts — measured in the SHIPPED bundles:
+// village1 chunk 8 (97,586 verts), village2 chunks 4/6/13, lavatube
+// chunks 4/10/11/14 all have exactly 65,536 distinct index values with
+// the rest unreachable/wrapped. With this flag, such a draw is split
+// at tri granularity across chunks (extra OutDraw records, same
+// tex/flags; tris unchanged, boundary verts duplicated per chunk).
+// DEFAULT OFF: flag-off output is byte-identical to the shipped
+// converter for village1 + village2 (regression gate,
+// phase1/lavatube/conversion.md). Enabling it for the shipped levels
+// is a deliberate re-issue decision for the port owner, not a default.
+static bool g_split_big_draws = false;
 static std::vector<Chunk> g_chunks;
 static Chunk* g_cur = nullptr;
 static void new_chunk() {
@@ -439,17 +453,14 @@ static u64 emit_tree(const std::vector<tfrag3::StripDraw>& draws,
         if (!g_cur->remap.count(gi) && !seen.count(gi)) { fresh++; seen[gi] = 1; }
     }
     if (!g_cur->draws.empty() && g_cur->verts.size() + fresh > kChunkVertCap) new_chunk();
-    OutDraw od{};
-    od.index_start = (u32)g_cur->indices.size();
-    od.tex_id = draw.tree_tex_id;
-    od.flags = 0;
-    if (draw.mode.get_alpha_blend() != DrawMode::AlphaBlend::DISABLED) od.flags |= 1;
-    if (!draw.mode.get_depth_write_enable()) od.flags |= 2;
+    u32 draw_flags = 0;
+    if (draw.mode.get_alpha_blend() != DrawMode::AlphaBlend::DISABLED) draw_flags |= 1;
+    if (!draw.mode.get_depth_write_enable()) draw_flags |= 2;
     if (draw.mode.get_alpha_test() == DrawMode::AlphaTest::GEQUAL) {
-      od.flags |= 4;
-      od.flags |= ((u32)draw.mode.get_aref()) << 8;  // alpha ref in bits 8-15
+      draw_flags |= 4;
+      draw_flags |= ((u32)draw.mode.get_aref()) << 8;  // alpha ref in bits 8-15
     }
-    for (u32 gi : tris_idx) {
+    auto emit_one = [&](u32 gi) {
       auto it = g_cur->remap.find(gi);
       u32 local;
       if (it == g_cur->remap.end()) {
@@ -469,10 +480,50 @@ static u64 emit_tree(const std::vector<tfrag3::StripDraw>& draws,
         local = it->second;
       }
       g_cur->indices.push_back((u16)local);
+    };
+    if (!g_split_big_draws) {
+      OutDraw od{};
+      od.index_start = (u32)g_cur->indices.size();
+      od.tex_id = draw.tree_tex_id;
+      od.flags = draw_flags;
+      for (u32 gi : tris_idx) emit_one(gi);
+      od.index_count = (u32)g_cur->indices.size() - od.index_start;
+      g_cur->draws.push_back(od);
+      tris += od.index_count / 3;
+    } else {
+      // Split path: close the current OutDraw and roll to a fresh
+      // chunk whenever the next tri would push the chunk past the
+      // vert cap (see g_split_big_draws note above).
+      OutDraw od{};
+      od.tex_id = draw.tree_tex_id;
+      od.flags = draw_flags;
+      od.index_start = (u32)g_cur->indices.size();
+      auto close_od = [&]() {
+        od.index_count = (u32)g_cur->indices.size() - od.index_start;
+        if (od.index_count) {
+          g_cur->draws.push_back(od);
+          tris += od.index_count / 3;
+        }
+      };
+      for (size_t t3 = 0; t3 + 2 < tris_idx.size(); t3 += 3) {
+        u32 fresh_tri = 0;
+        {
+          std::unordered_map<u32, char> seen;
+          for (int k = 0; k < 3; k++) {
+            u32 gi = tris_idx[t3 + k];
+            if (!g_cur->remap.count(gi) && !seen.count(gi)) { fresh_tri++; seen[gi] = 1; }
+          }
+        }
+        if (g_cur->indices.size() > od.index_start &&
+            g_cur->verts.size() + fresh_tri > kChunkVertCap) {
+          close_od();
+          new_chunk();
+          od.index_start = 0;  // indices.size() of the fresh chunk
+        }
+        for (int k = 0; k < 3; k++) emit_one(tris_idx[t3 + k]);
+      }
+      close_od();
     }
-    od.index_count = (u32)g_cur->indices.size() - od.index_start;
-    g_cur->draws.push_back(od);
-    tris += od.index_count / 3;
   }
   printf("  [%s] draws_so_far=%zu tris_total=%llu\n", tag, g_cur->draws.size(),
          (unsigned long long)tris);
@@ -523,17 +574,14 @@ static u64 emit_shrub_tree(tfrag3::ShrubTree& tree, const char* tag) {
         if (!g_cur->remap.count(gi) && !seen.count(gi)) { fresh++; seen[gi] = 1; }
     }
     if (!g_cur->draws.empty() && g_cur->verts.size() + fresh > kChunkVertCap) new_chunk();
-    OutDraw od{};
-    od.index_start = (u32)g_cur->indices.size();
-    od.tex_id = (s32)draw.tree_tex_id;
-    od.flags = 0;
-    if (draw.mode.get_alpha_blend() != DrawMode::AlphaBlend::DISABLED) od.flags |= 1;
-    if (!draw.mode.get_depth_write_enable()) od.flags |= 2;
+    u32 draw_flags = 0;
+    if (draw.mode.get_alpha_blend() != DrawMode::AlphaBlend::DISABLED) draw_flags |= 1;
+    if (!draw.mode.get_depth_write_enable()) draw_flags |= 2;
     if (draw.mode.get_alpha_test() == DrawMode::AlphaTest::GEQUAL) {
-      od.flags |= 4;
-      od.flags |= ((u32)draw.mode.get_aref()) << 8;  // alpha ref in bits 8-15
+      draw_flags |= 4;
+      draw_flags |= ((u32)draw.mode.get_aref()) << 8;  // alpha ref in bits 8-15
     }
-    for (u32 gi : tris_idx) {
+    auto emit_one = [&](u32 gi) {
       auto it = g_cur->remap.find(gi);
       u32 local;
       if (it == g_cur->remap.end()) {
@@ -554,10 +602,47 @@ static u64 emit_shrub_tree(tfrag3::ShrubTree& tree, const char* tag) {
         local = it->second;
       }
       g_cur->indices.push_back((u16)local);
+    };
+    if (!g_split_big_draws) {
+      OutDraw od{};
+      od.index_start = (u32)g_cur->indices.size();
+      od.tex_id = (s32)draw.tree_tex_id;
+      od.flags = draw_flags;
+      for (u32 gi : tris_idx) emit_one(gi);
+      od.index_count = (u32)g_cur->indices.size() - od.index_start;
+      g_cur->draws.push_back(od);
+      tris += od.index_count / 3;
+    } else {
+      OutDraw od{};
+      od.tex_id = (s32)draw.tree_tex_id;
+      od.flags = draw_flags;
+      od.index_start = (u32)g_cur->indices.size();
+      auto close_od = [&]() {
+        od.index_count = (u32)g_cur->indices.size() - od.index_start;
+        if (od.index_count) {
+          g_cur->draws.push_back(od);
+          tris += od.index_count / 3;
+        }
+      };
+      for (size_t t3 = 0; t3 + 2 < tris_idx.size(); t3 += 3) {
+        u32 fresh_tri = 0;
+        {
+          std::unordered_map<u32, char> seen;
+          for (int k = 0; k < 3; k++) {
+            u32 gi = tris_idx[t3 + k];
+            if (!g_cur->remap.count(gi) && !seen.count(gi)) { fresh_tri++; seen[gi] = 1; }
+          }
+        }
+        if (g_cur->indices.size() > od.index_start &&
+            g_cur->verts.size() + fresh_tri > kChunkVertCap) {
+          close_od();
+          new_chunk();
+          od.index_start = 0;
+        }
+        for (int k = 0; k < 3; k++) emit_one(tris_idx[t3 + k]);
+      }
+      close_od();
     }
-    od.index_count = (u32)g_cur->indices.size() - od.index_start;
-    g_cur->draws.push_back(od);
-    tris += od.index_count / 3;
   }
   printf("  [%s] draws_so_far=%zu tris_total=%llu\n", tag, g_cur->draws.size(),
          (unsigned long long)tris);
@@ -578,6 +663,8 @@ int main(int argc, char** argv) {
   // above was built before that scope split and is retained in-source
   // for reference/reuse by that lane; it is not Build 4's texture path.
   bool no_textures = argc > 5 && std::string(argv[5]) == "--no-textures";
+  for (int ai = 5; ai < argc; ai++)
+    if (std::string(argv[ai]) == "--split-big-draws") g_split_big_draws = true;
   auto data = file_util::read_binary_file(std::string(argv[1]));
   auto decomp = compression::decompress_zstd(data.data(), data.size());
   tfrag3::Level lev;
@@ -716,6 +803,17 @@ int main(int argc, char** argv) {
   // Fix (Dec 4, 2026, village2 lane): relative-to-level heuristic;
   // --all-tie disables the skip entirely. Village1 output verified
   // byte-identical after the change (see phase1/village2/conversion.md).
+  // Fix 2 (Dec 4, 2026, citadel lane): the skip is DISTANCE-ONLY. The
+  // original rule also skipped any tree with radius > 300 m, which is
+  // not a sky property: citadel's three main tie trees are centred
+  // 85 / 284 / 223 m from the level centre (i.e. ON the level) but
+  // sprawl to radii 335 / 503 / 442 m, so the radius rule silently
+  // dropped 617,486 of citadel's 620,766 tie tris. The one genuine
+  // sky tree on record (village1 tree 2) is caught by distance alone:
+  // centre 3,535 m away (its 8,210 m radius is a backdrop shell whose
+  // bounds contain the whole map, so a radius test can never be the
+  // discriminator for it). Village1 AND village2 output verified
+  // byte-identical after this change (see phase1/citadel/conversion.md).
   // Anchor = bounds centre of the LARGEST tfrag tree (by tris). A plain
   // all-tfrag bounds midpoint is NOT usable: the tfrag set itself
   // contains far-flung sky/backdrop trees whose bounds drag the
@@ -761,14 +859,64 @@ int main(int argc, char** argv) {
     float dist = std::sqrt((cx - lev_cx) * (cx - lev_cx) + (cz - lev_cz) * (cz - lev_cz));
     printf("tie tree %zu: verts=%zu centre=(%.1f,%.1f) radius=%.1fm dist=%.1fm\n", ti2,
            tree.unpacked.vertices.size(), cx, cz, rad, dist);
-    if (!all_tie && (dist > 300.f || rad > 300.f)) {
-      printf("  SKIPPED (sky/far tree, out of flight volume)\n");
-      continue;
-    }
+    // Emit-then-decide sky/far-tree skip. Reworked Dec 4, 2026
+    // (lavatube lane). The previous rule — skip if the tree's bounds
+    // CENTRE is > 300 m from the level centre — assumed a compact
+    // level, and lavatube (a ~1.5 km linear tube) trips it with BOTH
+    // of its real tie trees: tree 0 centre dist 1785.8 m (bounds
+    // inflated by unreferenced wind-instance verts), tree 1 dist
+    // 462.3 m and centred on the playable field. Skipping them
+    // deleted 1,016,528 of the level's 1,087,696 geo0 tris.
+    // Cheaper rules were tried and rejected with evidence, all
+    // measured on village1's tree 2 (the one genuine background tree
+    // in the shipped levels): nearest unpacked vert 13.6 m from the
+    // centre (stray vert); 87% of its UNPACKED verts within 300 m
+    // (its static draws never reference most of them); 88% of its
+    // emitted-tri CENTROIDS within 800 m (sky-dome tris are huge —
+    // areas to 75,730 m2 — so their centroids sit mid-sky). What
+    // actually separates it: it is a MIXED tree — local detail draws
+    // plus a background shell (draws at tex 293-298, verts to
+    // 8,674 m out) — while a pure level tree has essentially ALL of
+    // its emitted geometry in the level's neighbourhood. Rule: emit
+    // the tree, then roll its chunks back iff the bounds centre was
+    // far (dist > 300 m) AND < 99% of emitted tris have all three
+    // verts within 1200 m (xz) of the level centre. Measured:
+    // village1 tree 2 frac1200 ~= 0.92 -> skipped (as shipped);
+    // lavatube trees 0/1 frac1200 = 1.0000 -> emitted. Village1 +
+    // village2 output verified byte-identical after the change
+    // (phase1/lavatube/conversion.md). --all-tie disables the skip.
     char tag[32];
     snprintf(tag, sizeof(tag), "tie%zu", ti2);
-    total_tris += emit_tree(tree.static_draws, tree.unpacked.vertices,
-                            tree.unpacked.indices, tree.colors, tag);
+    size_t chunk_mark = g_chunks.size();
+    u64 tree_tris = emit_tree(tree.static_draws, tree.unpacked.vertices,
+                              tree.unpacked.indices, tree.colors, tag);
+    if (!all_tie && dist > 300.f && tree_tris > 0) {
+      u64 near_tris = 0;
+      for (size_t ci = chunk_mark; ci < g_chunks.size(); ci++) {
+        auto& ch = g_chunks[ci];
+        for (auto& dr : ch.draws) {
+          for (u32 ii = dr.index_start; ii + 2 < dr.index_start + dr.index_count; ii += 3) {
+            bool all_near = true;
+            for (int k = 0; k < 3 && all_near; k++) {
+              const auto& v = ch.verts[ch.indices[ii + k]];
+              float dx = v.pos[0] - lev_cx, dz = v.pos[2] - lev_cz;
+              if (dx * dx + dz * dz > 1200.f * 1200.f) all_near = false;
+            }
+            if (all_near) near_tris++;
+          }
+        }
+      }
+      float frac_near = (float)near_tris / (float)tree_tris;
+      printf("  tie tree %zu: emitted tris=%llu near1200=%llu frac=%.4f\n", ti2,
+             (unsigned long long)tree_tris, (unsigned long long)near_tris, frac_near);
+      if (frac_near < 0.99f) {
+        printf("  SKIPPED (sky/far tree, out of flight volume) — chunks rolled back\n");
+        g_chunks.resize(chunk_mark);
+        g_cur = g_chunks.empty() ? nullptr : &g_chunks.back();
+        tree_tris = 0;
+      }
+    }
+    total_tris += tree_tris;
     u32 wind_tris = 0;
     for (auto& wd : tree.instanced_wind_draws) wind_tris += wd.num_triangles;
     if (wind_tris)
