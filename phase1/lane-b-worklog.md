@@ -171,3 +171,21 @@ Dec 3, 2026. Brief: wire the sibling lane's J3DT texture bundle
   cutouts; swapped = colours right but transparency scrambled in
   blocky 4×4 patches. His one-line verdict settles it for the
   texture lane.
+
+---
+
+# Lane B addendum — Shrub conversion (post-Build 5)
+
+Dec 3, 2026. The deferred shrub layer is now converted:
+`phase1/shrub/` holds `fr3_to_j3d_v4.cpp` (v3 + a shrub stage),
+the combined bundle `village1-full-shrub-geo0.bin` (tfrag+tie+shrub,
+264 draws / 508,695 tris / 650,215 verts / 16 chunks — Build 5's
+243 / 407,276 / 504,276 plus shrub's 21 / 101,419 / 145,939, with
+the tfrag+tie chunks byte-identical to the Build 5 bundle), a host
+validator, and `shrub-conversion.md` with the full account (shrub
+has no visgroups — explicit strip ranges + restarts instead; UVs
+are 4096-fixed-point, unlike tfrag; all 21 draws are alpha-test
+GEQUAL aref=38 with blend on). No loader change is needed: a future
+build just ships the new bundle and points config `data=` at it.
+**Merc/characters remain parked for the animation lane** — not
+attempted here.

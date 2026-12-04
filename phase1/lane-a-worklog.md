@@ -154,3 +154,55 @@ state corrupts and the fault can surface inside stdio after the call
   as a compile check only — NOT numbered or shipped; the fix rides
   the next Spike 1 device build, whose log will either show all 10
   ARMV6 verdicts (case closed) or stop at a named breadcrumb.
+
+---
+
+## Build 6 — Spike 1 rerun shipped (Dec 3, 2026)
+
+The fix described above is now numbered and shipped as **JakP0 Build 6**
+(`builds/JakP0-Build6.3dsx`, card `builds/TEST-CARD-BUILD6.md`).
+`BUILD_NUM` 3 → 6 in `device_main.c` (numbering shared with Spike 2;
+Builds 4/5 were Spike 2's).
+
+**Fix verified in the compiled artefact** (not just in source):
+- `armv6_check` inlines into `main` at -O2; its disassembly shows the
+  exact sequence after the append-mode fopen of the log: EE buffer
+  memset, then `mov r2, #2` (_IONBF), `mov r1, #0`, `mov r0, <log2>` →
+  `bl setvbuf`. Unbuffered stream confirmed in the binary.
+- All **10** `ARMV6 calling …` breadcrumb strings and the
+  `ARMV6 summary fails=%d` line are present in the .elf.
+- All **9** `goal_*` generated functions are linked as text symbols
+  (goal_vector_dot/length/cross/add/madd/normalize/matrix,
+  goal_quaternion_mul, goal_matrix_mul).
+- `mov r2, #6` precedes both the crash-sentinel fprintf and the log's
+  first-line fprintf — line 1 of `jakp0-s1-log.txt` will read `6`.
+- Host build of the same sources runs clean end-to-end (x86 numbers
+  meaningless; it proves the new code path executes and prints).
+
+**SOAK-REAL added to the harness.** Build 6's bench runs, in the same
+log, a second soak with the re-derived village1 mix from
+`soak-rederived.md` — the harness had no mix switch (the invented mix
+was hard-coded in `soak()`), so a `soak_real()` was added rather than
+replacing the original (the original stays as the Round 2 reference
+point and Build 3 comparability anchor).
+
+*Finding while doing this:* `soak-rederived.md`'s §4 mix table does not
+exist — the file on disk (and the copy pushed to GitHub) ends mid-§3
+with a literal truncation marker at 11,954 bytes; §§4–6 were lost in
+the original write. The SOAK-REAL counts were therefore reconstructed
+from the surviving §§1–3 derivations, typical case (~370 joints):
+825 matrix*! (740 joint compose+skinning + 85 Tier B root composes),
+382 quaternion-normalize!, 467 quaternion->matrix, 1100 vector+*!
+(decompression blending ≈3/joint), 72 quaternion*!, 545 vector+!,
+110 sphere-box + 100 box-inside? (collide, §3 midpoints), 300 dot,
+100 cross, 100 vector-normalize!, 100 vector-length, 1 slerp (the
+camera). vector-matrix*! and transform-vectors! are carried at 0 on
+purpose (§1.3: renderer/GPU work). Linear pricing off Build 3's stream
+rates gives ≈1.13 ms; the doc's headline range is 0.9/1.8/3.3 ms —
+Build 6's hardware SOAK-REAL line settles which. If §§4–6 are ever
+recovered or rewritten, the counts in `bench.c:soak_real()` should be
+reconciled against them.
+
+**Awaiting Nate:** Build 6 run → `jakp0-s1-log.txt` either ends with
+the 10 ARMV6 verdicts + summary (case closed) or stops at the
+breadcrumb naming the faulting function.

@@ -539,6 +539,55 @@ static void soak(long scale) {
          ms, frames, ms <= 4.0 ? "INSIDE" : "OVER");
 }
 
+/* soak-real: the re-derived village1 per-frame math load
+ * (phase1/soak-rederived.md secs.1-3; that doc's sec.4 mix table was lost
+ * to a truncated write, so these counts are reconstructed from its
+ * secs.1-3 derivations — see phase1/lane-a-worklog.md, Build 6 entry).
+ * Typical case, ~370 animated joints across ~12 skeletons:
+ *   matrix*! 825   = 740 joint compose+skinning (2/joint) + 85 Tier B roots
+ *   quat-norm 382  = 370 joints + 12 skeleton roots
+ *   quat->matrix 467 = 370 joints + 12 roots + 85 Tier B roots
+ *   vector+*! 1100 = animation decompression blending (~3/joint)
+ *   quaternion*! 72, vector+! 545 = root composes + Tier B handfuls
+ *   sphere-box 110, box 100 = collide prim/volume tests (sec.3 midpoints)
+ *   dot 300, cross 100, vec-normalize 100, length 100 = gameplay misc
+ *   slerp 1        = the camera (the invented mix's 2000 was fiction)
+ *   vector-matrix*! and transform-vectors! carried at 0 ON PURPOSE:
+ *   renderer/GPU work, not CPU math (soak-rederived sec.1.3).
+ * Linear pricing from Build 3's stream rates predicts ~1.1-1.8 ms; the
+ * doc's range for the real load is 0.9 low / 1.8 typical / 3.3 high
+ * against the 4.0 ms allowance (a worst-case cap, not a typical budget).
+ */
+static void soak_real(void) {
+  const long frames = 1000;
+  uint64_t t0 = bench_now_ticks();
+  for (long f = 0; f < frames; f++) {
+    k_mat_mul(825);
+    k_quat_norm(382);
+    k_quat2mat(467);
+    k_vec_madd(1100);
+    k_quat_mul(72);
+    k_vec_add(545);
+    k_sphere_box(110);
+    k_box(100);
+    k_dot(300);
+    k_cross(100);
+    k_normalize(100);
+    k_length(100);
+    k_slerp(1);
+  }
+  uint64_t t1 = bench_now_ticks();
+  double ms = bench_ticks_to_ns(t1 - t0) / 1e6 / (double)frames;
+  printf("SOAK-REAL mix=825 matrix* + 382 quat-norm + 467 quat->matrix + 1100 vec-madd + "
+         "72 quat* + 545 vec-add + 110 sphere-box + 100 box + 300 dot + 100 cross + "
+         "100 vec-normalize + 100 length + 1 slerp per frame (village1 typical, "
+         "soak-rederived secs.1-3; vec-matrix/transform = 0, renderer work)\n");
+  printf("SOAK-REAL ms_per_frame=%.3f frames_measured=%ld budget_ms=4.0 verdict_vs_budget=%s "
+         "(C baseline; candidate scoring per soak-rederived sec.6: PASS <= ~2x this "
+         "typical mix AND candidate high-mix <= 4.0 ms; STOP-AND-DECIDE 3-6x)\n",
+         ms, frames, ms <= 4.0 ? "INSIDE" : "OVER");
+}
+
 #if defined(JAK_ON_3DS)
 int bench_main(int argc, char **argv) { /* device_main.c provides main() */
 #else
@@ -564,6 +613,7 @@ int main(int argc, char **argv) {
   correctness();
   timing(scale);
   soak(scale);
+  soak_real();
   printf("BANDS scope-1.5: this run IS the C baseline, so per-family ratios "
          "are 1.00x by construction. A candidate (Route A/B GOAL-compiled) "
          "run of this harness scores: PASS median ratio <=3x and no family "

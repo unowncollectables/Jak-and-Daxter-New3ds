@@ -16,7 +16,7 @@
 #include <3ds.h>
 #include <stdio.h>
 
-#define BUILD_NUM 3 /* JakP0 Build 3 — Spike 1 math soak (numbering shared with Spike 2) */
+#define BUILD_NUM 6 /* JakP0 Build 6 — Spike 1 rerun: math soak (incl. SOAK-REAL) + ARMv6 check with the Build 3 crash fix (numbering shared with Spike 2) */
 
 extern int bench_main(int argc, char **argv);
 static void armv6_check(FILE *log);
