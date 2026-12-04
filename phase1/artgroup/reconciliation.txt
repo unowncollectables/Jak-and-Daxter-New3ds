@@ -1,0 +1,173 @@
+Reconciliation: simulated stream cursors vs available bytes.
+Method: for each block (fixed + every frame), walk the control-bit
+nibbles exactly as decompress_anim does and count consumed bytes per
+stream (data64/data32/data16). data64/data32 must be consumed exactly;
+data16 may retain 0..15 bytes of quadword tail padding (it is the last
+stream in each qwc-sized block; see SUMMARY). Scope: every art group
+whose key contains 'sage' is detailed per block; all other groups are
+checked identically and counted in the SUMMARY.
+
+sage-lod0 / sage-idle-cannon K=72 fixed: consumed 432/536/266 available 432/536/280 pad16=14 EXACT
+  frame 0: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 1: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 2: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 3: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 4: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 5: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 6: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 7: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 8: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 9: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 10: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 11: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 12: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 13: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 14: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 15: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 16: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 17: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 18: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 19: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 20: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 21: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+  frame 22: consumed 280/40/20 available 280/40/32 pad16=12 EXACT
+sage-lod0 / sage-idle-ecorocks-breathe K=72 fixed: consumed 584/560/278 available 584/560/280 pad16=2 EXACT
+  frame 0: consumed 128/16/8 available 128/16/16 pad16=8 EXACT
+  frame 1: consumed 128/16/8 available 128/16/16 pad16=8 EXACT
+  frame 2: consumed 128/16/8 available 128/16/16 pad16=8 EXACT
+  frame 3: consumed 128/16/8 available 128/16/16 pad16=8 EXACT
+  frame 4: consumed 128/16/8 available 128/16/16 pad16=8 EXACT
+  frame 5: consumed 128/16/8 available 128/16/16 pad16=8 EXACT
+  frame 6: consumed 128/16/8 available 128/16/16 pad16=8 EXACT
+sage-lod0 / sage-idle-ecorocks-peer K=72 fixed: consumed 568/560/278 available 568/560/280 pad16=2 EXACT
+  frame 0: consumed 144/16/8 available 144/16/16 pad16=8 EXACT
+  frame 1: consumed 144/16/8 available 144/16/16 pad16=8 EXACT
+  frame 2: consumed 144/16/8 available 144/16/16 pad16=8 EXACT
+  frame 3: consumed 144/16/8 available 144/16/16 pad16=8 EXACT
+  frame 4: consumed 144/16/8 available 144/16/16 pad16=8 EXACT
+  frame 5: consumed 144/16/8 available 144/16/16 pad16=8 EXACT
+  frame 6: consumed 144/16/8 available 144/16/16 pad16=8 EXACT
+  frame 7: consumed 144/16/8 available 144/16/16 pad16=8 EXACT
+  frame 8: consumed 144/16/8 available 144/16/16 pad16=8 EXACT
+  frame 9: consumed 144/16/8 available 144/16/16 pad16=8 EXACT
+  frame 10: consumed 144/16/8 available 144/16/16 pad16=8 EXACT
+  frame 11: consumed 144/16/8 available 144/16/16 pad16=8 EXACT
+  frame 12: consumed 144/16/8 available 144/16/16 pad16=8 EXACT
+sage-lod0 / sage-idle-levitate K=72 fixed: consumed 520/548/272 available 520/548/276 pad16=4 EXACT
+  frame 0: consumed 192/28/14 available 192/28/20 pad16=6 EXACT
+  frame 1: consumed 192/28/14 available 192/28/20 pad16=6 EXACT
+  frame 2: consumed 192/28/14 available 192/28/20 pad16=6 EXACT
+  frame 3: consumed 192/28/14 available 192/28/20 pad16=6 EXACT
+  frame 4: consumed 192/28/14 available 192/28/20 pad16=6 EXACT
+  frame 5: consumed 192/28/14 available 192/28/20 pad16=6 EXACT
+  frame 6: consumed 192/28/14 available 192/28/20 pad16=6 EXACT
+  frame 7: consumed 192/28/14 available 192/28/20 pad16=6 EXACT
+sage-lod0 / sage-idle-levitate-backward K=72 fixed: consumed 504/548/272 available 504/548/276 pad16=4 EXACT
+  frame 0: consumed 208/28/14 available 208/28/20 pad16=6 EXACT
+  frame 1: consumed 208/28/14 available 208/28/20 pad16=6 EXACT
+  frame 2: consumed 208/28/14 available 208/28/20 pad16=6 EXACT
+  frame 3: consumed 208/28/14 available 208/28/20 pad16=6 EXACT
+  frame 4: consumed 208/28/14 available 208/28/20 pad16=6 EXACT
+  frame 5: consumed 208/28/14 available 208/28/20 pad16=6 EXACT
+  frame 6: consumed 208/28/14 available 208/28/20 pad16=6 EXACT
+  frame 7: consumed 208/28/14 available 208/28/20 pad16=6 EXACT
+sagesail-lod0 / sagesail-idle K=1 fixed: consumed 136/8/4 available 136/8/16 pad16=12 EXACT
+  frame 0: consumed 0/0/0 available 0/0/0 pad16=0 EXACT
+
+SUMMARY: 4162/4162 blocks reconciled across ALL dumped art groups; sage groups detailed above.
+A block reconciles iff data64 and data32 are consumed EXACTLY and the
+data16 residual is 0..15 bytes: data16 is the last stream in each block
+and its extracted size is the remainder of the qwc-sized (16-byte
+multiple) block, so the block's quadword tail padding lands entirely
+in data16. The game's own decompressor (goal_src jak1 joint.gc
+decomp-fixed/decomp-frame) consumes data16 exactly as simulated here.
+VERDICT: EXACT everywhere with K = hdr num_joints (data64/data32 byte-exact; data16 exact up to <16 B quadword tail padding per block).
+
+--- sage-idle-ecorocks-breathe-ja sanity ---
+(extracted object name: sage-idle-ecorocks-breathe; the -ja suffix is the GOAL art-element name)
+found in art group 'sage-lod0'
+frames=7 speed=0.0625001 framerate=3.75001 fps duration=1.867 s
+trans magnitude range: [0.0576, 170.3607] metres (expect max < ~3)
+stored quat length range: [0.9999, 1.0000] (expect ~1 +/- 0.05)
+scale range: [0.6667, 1.7241] (expect ~1 +/- 0.5)
+note: max trans is transformq 38 (jg position 40, joint 'cameraB') at frame 0 -- a camera/helper joint with a large constant authored offset (identical across frames), not a body bone and not a decode error (streams reconcile byte-exactly and all quats are unit length).
+
+--- frame matrices M0/M1 (bone 1 align / bone 2 prejoint) ---
+fixed.mat[i]==true means matrix i comes from the FIXED block; false means
+it comes from each FRAME's data64 head. Translations shown after /4096
+(metres). dev3x3 = max |element - identity| over the 3x3 part.
+sage-lod0 / sage-idle-cannon: matrix_bits=0 mat[0]=FIXED mat[1]=FIXED
+  M0 (fixed): diag=(1.5000, 1.5000, 1.5000) trans=(0.0000, 0.0000, 0.0000) m |trans|=0.0000 m dev3x3=0.50000
+  M1 (fixed): diag=(1.5000, 1.5000, 1.5000) trans=(0.0000, 0.0000, 0.0000) m |trans|=0.0000 m dev3x3=0.50000
+sage-lod0 / sage-idle-ecorocks-breathe: matrix_bits=0 mat[0]=FIXED mat[1]=FIXED
+  M0 (fixed): diag=(1.5000, 1.5000, 1.5000) trans=(0.0000, 0.0000, 0.0000) m |trans|=0.0000 m dev3x3=0.50000
+  M1 (fixed): diag=(1.5000, 1.5000, 1.5000) trans=(0.0000, 0.0000, 0.0000) m |trans|=0.0000 m dev3x3=0.50000
+sage-lod0 / sage-idle-ecorocks-peer: matrix_bits=0 mat[0]=FIXED mat[1]=FIXED
+  M0 (fixed): diag=(1.5000, 1.5000, 1.5000) trans=(0.0000, 0.0000, 0.0000) m |trans|=0.0000 m dev3x3=0.50000
+  M1 (fixed): diag=(1.5000, 1.5000, 1.5000) trans=(0.0000, 0.0000, 0.0000) m |trans|=0.0000 m dev3x3=0.50000
+sage-lod0 / sage-idle-levitate: matrix_bits=0 mat[0]=FIXED mat[1]=FIXED
+  M0 (fixed): diag=(1.5000, 1.5000, 1.5000) trans=(0.0000, 0.0000, 0.0000) m |trans|=0.0000 m dev3x3=0.50000
+  M1 (fixed): diag=(1.5000, 1.5000, 1.5000) trans=(0.0000, 0.0000, 0.0000) m |trans|=0.0000 m dev3x3=0.50000
+sage-lod0 / sage-idle-levitate-backward: matrix_bits=0 mat[0]=FIXED mat[1]=FIXED
+  M0 (fixed): diag=(1.5000, 1.5000, 1.5000) trans=(0.0000, 0.0000, 0.0000) m |trans|=0.0000 m dev3x3=0.50000
+  M1 (fixed): diag=(1.5000, 1.5000, 1.5000) trans=(0.0000, 0.0000, 0.0000) m |trans|=0.0000 m dev3x3=0.50000
+sagesail-lod0 / sagesail-idle: matrix_bits=0 mat[0]=FIXED mat[1]=FIXED
+  M0 (fixed): diag=(1.0000, 1.0000, 1.0000) trans=(0.0000, 0.0000, 0.0000) m |trans|=0.0000 m dev3x3=0.00000
+  M1 (fixed): diag=(1.0000, 1.0000, 1.0000) trans=(0.0000, 0.0000, 0.0000) m |trans|=0.0000 m dev3x3=0.00000
+
+J3DA files:
+  sage-lod0.j3da 200428 bytes
+  sagesail-lod0.j3da 653 bytes
+  assistant-lod0.j3da 357026 bytes
+  buzzer-lod0.j3da 14527 bytes
+  crate-barrel-lod0.j3da 295 bytes
+  crate-bucket-lod0.j3da 296 bytes
+  crate-darkeco-lod0.j3da 296 bytes
+  crate-iron-lod0.j3da 293 bytes
+  crate-steel-lod0.j3da 294 bytes
+  crate-wood-lod0.j3da 293 bytes
+  deathcam-lod0.j3da 788 bytes
+  ecovalve-geo.j3da 296 bytes
+  eichar-lod0.j3da 6102668 bytes
+  evilplant-lod0.j3da 13593 bytes
+  explorer-lod0.j3da 169388 bytes
+  farmer-lod0.j3da 112753 bytes
+  fishermans-boat-lod0.j3da 936 bytes
+  fuel-cell-lod0.j3da 14149 bytes
+  fuelcell-naked-lod0.j3da 12047 bytes
+  hutlamp-lod0.j3da 649 bytes
+  mayorgears-geo.j3da 301 bytes
+  medres-beach-lod0.j3da 665 bytes
+  medres-beach1-lod0.j3da 668 bytes
+  medres-beach2-lod0.j3da 668 bytes
+  medres-beach3-lod0.j3da 668 bytes
+  medres-jungle-lod0.j3da 668 bytes
+  medres-jungle1-lod0.j3da 2545 bytes
+  medres-jungle2-lod0.j3da 671 bytes
+  medres-misty-lod0.j3da 665 bytes
+  medres-training-lod0.j3da 674 bytes
+  medres-village11-lod0.j3da 1305 bytes
+  medres-village12-lod0.j3da 677 bytes
+  medres-village13-lod0.j3da 677 bytes
+  money-lod0.j3da 640 bytes
+  oracle-lod0.j3da 1055 bytes
+  orb-cache-top-lod0.j3da 668 bytes
+  reflector-middle-geo.j3da 311 bytes
+  revcycle-geo.j3da 295 bytes
+  revcycleprop-lod0.j3da 665 bytes
+  ropebridge-32-lod0.j3da 3014 bytes
+  sharkey-lod0.j3da 23379 bytes
+  sidekick-lod0.j3da 2878636 bytes
+  speaker-lod0.j3da 3198 bytes
+  villa-starfish-lod0.j3da 798 bytes
+  village-cam-lod0.j3da 60040 bytes
+  village1cam-lod0.j3da 3804 bytes
+  warp-gate-switch-lod0.j3da 2263 bytes
+  warpgate-lod0.j3da 374 bytes
+  water-anim-village1-fountain-lod0.j3da 327 bytes
+  water-anim-village1-rice-paddy-lod0.j3da 329 bytes
+  water-anim-village1-rice-paddy-mid-lod0.j3da 333 bytes
+  water-anim-village1-rice-paddy-top-lod0.j3da 333 bytes
+  windmill-sail-lod0.j3da 668 bytes
+  windspinner-lod0.j3da 662 bytes
+  yakow-lod0.j3da 250622 bytes

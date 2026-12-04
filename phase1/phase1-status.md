@@ -107,3 +107,16 @@ bit-identical to Build 9, asm bit-identical to the C path under
 qemu-arm, positions within 7.6e-06 m of Build 9 over the full idle
 cycle. Modelled skinning ≈0.37–0.45 ms vs Build 9's measured
 2.237 ms; Nate's run is the verdict.
+
+**Build 11** — the first REAL animation (see
+`builds/TEST-CARD-BUILD11.md`): the art-group extractor spike landed
+(`phase1/artgroup/` — census, J3DA format, 4,162/4,162-block
+reconciliation), the playback design was resolved against real data
+(`phase1/merc/real-anim-runtime-design.md` §7: bones 1/2 identity —
+the clips' constant 1.5× frame matrices stay out of the walk;
+placement compensated in the palette fold), host-validated for pose
+coherence (`artgroup/validate_sage_anim.py`, PASS; C evaluator
+agrees to 0.001 mm). Samos plays `sage-idle-ecorocks-breathe`, his
+real 1.87 s default idle, through Build 10's skinning slot; anim
+eval is timed separately (`anim_total_avg`). Awaiting Nate's
+hardware verdict.

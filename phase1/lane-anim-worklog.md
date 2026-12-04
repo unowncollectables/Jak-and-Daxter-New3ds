@@ -164,3 +164,95 @@ divides/streaming). Honest floor ~0.55–0.6 ms if stalls run 1.5×
 worse than modelled. Frame average should drop ~1.8 ms to
 ≈36.7 ms if the model holds. Awaiting Nate's hardware verdict —
 `skin_total_avg` in the Build 10 log is the A/B number.
+
+---
+
+# Art-group extractor spike (Dec 4, 2026) — REAL clips extracted, Build 11
+
+Goal: pull REAL skeleton + animation data from the disc's DGO art
+groups (which the FR3 extractor never captured), finish the playback
+design against real data, and ship a build playing a genuine clip.
+Outcome: **all three landed** — extractor, resolved design, and
+Build 11 (Samos playing `sage-idle-ecorocks-breathe`, his real
+default idle). Crew fanned out per Nate's Dec 3 standing order:
+census-prediction lane, playback-design lane, extractor lane, then
+integration + host validation + Build 11 by the lead.
+
+## Census (prediction vs extraction — every must-match item matched)
+
+- **Sage** (`sage-ag`, carrier **VI1.DGO**): 8 elements, **74
+  joints**, default janim `sage-idle-ecorocks-breathe-ja` (*sage-sg*).
+  Clips: cannon 23f, **ecorocks-breathe 7f**, ecorocks-peer 13f,
+  levitate 8f, levitate-backward 8f. Breathe: speed 0.0625 →
+  3.75 fps → **1.867 s loop**. Extracted names carry **no `-ja`
+  suffix** (that's only the GOAL art-element name).
+- **Jak is `eichar-ag`, not jak-ag** (*jchar-sg*): `eichar-lod0-jg`,
+  83 joints, 156 elements, carrier **GAME.CGO**. Daxter =
+  `sidekick-ag`, also GAME.CGO. `jak-white-ag` is a final-boss trap.
+  (An early extractor summary mislabeled the sidekick dump as Jak's
+  — corrected: `sidekick-lod0.j3da` is Daxter; Jak's is
+  `eichar-lod0.j3da`.)
+
+## Extractor + reconciliation
+
+New `artdump` tool in the jak-project clone writes one `.j3da` per
+art group (skeleton + all clips, compressed streams verbatim plus a
+decompressed transformq section mirroring `decompress_anim`);
+format in `artgroup/J3DA-FORMAT.md`. 55 groups extracted (~11 MB,
+workspace only). **Reconciliation EXACT: 4,162/4,162 blocks** across
+all 61 art groups at K = header num_joints; data16 residual
+(0–14 B/block) proven quadword tail padding.
+
+## The M0/M1 investigation (the one hard problem)
+
+Measured facts: (a) sage's bind worlds are clean (row lengths 1.000
+except belly's authored 1.500; height 2.983 m). (b) Every sage
+clip's frame matrices are **M0 = M1 = diag(1.5, 1.5, 1.5, 1)**,
+constant (sagesail's are identity, for contrast). (c) The clip's
+transformq translations match bind locals at ratio ≈ 1.000 — the
+clip is authored in unscaled space. (d) Applying M1 at bone 2 (the
+straight source reading) yields height 4.492 m = 2.983 × 1.506.
+
+Resolution by pose coherence: **bones 1/2 = identity**, all
+transformqs verbatim → staff planted (bottom y = +0.009, tilt
+≤ 1.2°), left hand resting 22 cm from the staff head, landmarks
+anatomical, loop motion ≤ 7 cm, at every phase. Pinning `main` to
+bind instead tears the hand 1.1 m off the staff: main's channel
+carries authored placement (1.11 m offset, 66° yaw, ≤ 1.8 cm of
+motion) and the prejoint-parented prop joints are placed in the
+same root frame. What the game itself does with M0/M1 stays an open
+game-fidelity question (the accumulator provably holds 1.5·I; the
+game provably doesn't render him at 1.5×) — the port's treatment is
+empirical and proven; same record in the design doc §7.
+Corrections: `merc-ctrl.num-joints` = **72** for sage (not 71;
+closes design O-7); design §3.3's column-scale closed form was
+wrong (GOAL scales basis *rows*; fixed in place).
+
+## Host validation
+
+`artgroup/validate_sage_anim.py`: bind anatomy exact; resolved
+treatment **PASS** at all phases (coherence metrics above;
+displacement-vs-bind is not a validity metric for clips with baked
+placement). Only 18 of 72 channels move in the breathe clip — a
+subtle idle, as authored. The shipped C evaluator cross-checked
+against the validator: skinned verts agree to **0.001 mm max**,
+height identical.
+
+## Build 11
+
+`phase1/spike2-b11/` = Build 10 + real playback (J3DA loader,
+evaluator replacing the procedural `composeBones`, placement
+compensated by inv(main frame-0) in the palette fold, anim eval
+timed as `anim_total_avg` vs the ~0.15 ms design price;
+`skin_total_avg` stays A/B-comparable). Missing .j3da → bind pose +
+`anim=NONE` in the log. Package: `builds/jakp0-build11-sdcard.zip`,
+card: `builds/TEST-CARD-BUILD11.md`. Nate's hardware verdict pending.
+
+## Next (named, not hidden)
+
+- Jak (`eichar-ag`) + Daxter (`sidekick-ag`) playback: data
+  extracted; needs their J3DM merc conversions + a default-clip
+  choice (their janim is −1 in sources).
+- Locomotion clips exercise root motion (design O-6); the placement
+  compensation is calibrated for a standing idle.
+- blerc (faces) and eye animation remain out of scope (O-1/O-3).

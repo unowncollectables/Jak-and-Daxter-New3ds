@@ -1,0 +1,2916 @@
+Jak 1 art-group census (artdump, upstream extract_joint_group + extract_animations)
+Sources: VI1.DGO and GAME.CGO from iso_data/jak1
+
+================================================================
+art group file: sage-ag  (DGO: VI1.DGO)
+jg name (map key): sage-lod0
+art_name: sage-lod0
+joint count: 74
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	main	parent=1
+  3	chest	parent=2
+  4	head	parent=3
+  5	headLog	parent=4
+  6	Llog	parent=5
+  7	Rlog	parent=5
+  8	LhairBASE	parent=4
+  9	Lhair	parent=8
+  10	LearBASE	parent=4
+  11	LearMID	parent=10
+  12	RearBASE	parent=4
+  13	RearMID	parent=12
+  14	beard_lip	parent=4
+  15	beard	parent=14
+  16	Lshoulder	parent=3
+  17	Lelbow	parent=16
+  18	Lhand	parent=17
+  19	Rshoulder	parent=3
+  20	Relbow	parent=19
+  21	Rhand	parent=20
+  22	RthumbA	parent=21
+  23	RindexA	parent=21
+  24	RindexB	parent=23
+  25	RpinkyA	parent=21
+  26	RpinkyB	parent=25
+  27	hips	parent=2
+  28	Lthigh	parent=27
+  29	Lknee	parent=28
+  30	Lankle	parent=29
+  31	Rthigh	parent=27
+  32	Rknee	parent=31
+  33	Rankle	parent=32
+  34	staffMAIN	parent=1
+  35	staffUpA	parent=34
+  36	staffDownA	parent=34
+  37	staffDownB	parent=36
+  38	staffBOTTOM	parent=37
+  39	camera	parent=1
+  40	cameraB	parent=1
+  41	BIRDfeet1	parent=7
+  42	BIRD1	parent=41
+  43	BIRDhead1	parent=42
+  44	BIRDR1	parent=42
+  45	BIRDL1	parent=42
+  46	ponytailBASE	parent=4
+  47	ponytailMID	parent=46
+  48	LthumbA	parent=18
+  49	LthumbB	parent=48
+  50	LthumbC	parent=49
+  51	LindexA	parent=18
+  52	LindexB	parent=51
+  53	LmiddleA	parent=18
+  54	LmiddleB	parent=53
+  55	LringA	parent=18
+  56	LringB	parent=55
+  57	LpinkyA	parent=18
+  58	LpinkyB	parent=57
+  59	RthumbB	parent=22
+  60	RthumbC	parent=59
+  61	RmiddleA	parent=21
+  62	RmiddleB	parent=61
+  63	RringA	parent=21
+  64	RringB	parent=63
+  65	Lfootball	parent=30
+  66	Ltoes	parent=65
+  67	Lbigtoe	parent=65
+  68	Lball	parent=30
+  69	Rfootball	parent=33
+  70	Rtoes	parent=69
+  71	Rbigtoe	parent=69
+  72	Rball	parent=33
+  73	belly	parent=2
+anim count: 5
+  anim: sage-idle-cannon
+    speed=0.0611116 num_frames=23 fixed_qwc=83 frame_qwc=23
+    hdr num_joints=72 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=432 data32=536 data16=280 bytes
+    frame streams (frame 0): data64=280 data32=40 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=9792 streams=9344
+  anim: sage-idle-ecorocks-breathe
+    speed=0.0625001 num_frames=7 fixed_qwc=94 frame_qwc=11
+    hdr num_joints=72 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=584 data32=560 data16=280 bytes
+    frame streams (frame 0): data64=128 data32=16 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2736 streams=2544
+  anim: sage-idle-ecorocks-peer
+    speed=0.125 num_frames=13 fixed_qwc=93 frame_qwc=12
+    hdr num_joints=72 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=568 data32=560 data16=280 bytes
+    frame streams (frame 0): data64=144 data32=16 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3984 streams=3696
+  anim: sage-idle-levitate
+    speed=0.0291668 num_frames=8 fixed_qwc=89 frame_qwc=16
+    hdr num_joints=72 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=520 data32=548 data16=276 bytes
+    frame streams (frame 0): data64=192 data32=28 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3472 streams=3264
+  anim: sage-idle-levitate-backward
+    speed=0.0291668 num_frames=8 fixed_qwc=88 frame_qwc=17
+    hdr num_joints=72 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=504 data32=548 data16=276 bytes
+    frame streams (frame 0): data64=208 data32=28 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 272
+    total compressed bytes: control=3584 streams=3376
+
+================================================================
+art group file: sagesail-ag  (DGO: VI1.DGO)
+jg name (map key): sagesail-lod0
+art_name: sagesail-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 1
+  anim: sagesail-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: assistant-ag  (DGO: VI1.DGO)
+jg name (map key): assistant-lod0
+art_name: assistant-lod0
+joint count: 96
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	main	parent=1
+  3	chest	parent=2
+  4	neck	parent=3
+  5	head	parent=4
+  6	lEar1	parent=5
+  7	lEar2	parent=6
+  8	rEar1	parent=5
+  9	rEar2	parent=8
+  10	backHair1	parent=5
+  11	Lshoulder	parent=3
+  12	Lelbow	parent=11
+  13	Lhand	parent=12
+  14	lTopStrap1	parent=11
+  15	Rshoulder	parent=3
+  16	Relbow	parent=15
+  17	Rhand	parent=16
+  18	hips	parent=2
+  19	Lthigh	parent=18
+  20	Lknee	parent=19
+  21	Lankle	parent=20
+  22	Lball	parent=21
+  23	LtoeStrap	parent=21
+  24	Rthigh	parent=18
+  25	Rknee	parent=24
+  26	Rankle	parent=25
+  27	Rball	parent=26
+  28	torch	parent=1
+  29	torchTIP	parent=28
+  30	camera	parent=1
+  31	cameraB	parent=1
+  32	flipR1	parent=5
+  33	flipR2	parent=32
+  34	flipR3	parent=33
+  35	flipL1	parent=5
+  36	flipL2	parent=35
+  37	flipL3	parent=36
+  38	Lhair1	parent=5
+  39	Lhair2	parent=38
+  40	Rhair1	parent=5
+  41	Rhair2	parent=40
+  42	backHair2	parent=10
+  43	LthumbA	parent=13
+  44	LthumbB	parent=43
+  45	LthumbC	parent=44
+  46	LindexA	parent=13
+  47	LindexB	parent=46
+  48	LindexC	parent=47
+  49	LmiddleA	parent=13
+  50	LmiddleB	parent=49
+  51	LmiddleC	parent=50
+  52	LringA	parent=13
+  53	LringB	parent=52
+  54	LringC	parent=53
+  55	LpinkyA	parent=13
+  56	LpinkyB	parent=55
+  57	LpinkyC	parent=56
+  58	lGlove	parent=12
+  59	lTopStrap2	parent=14
+  60	RthumbA	parent=17
+  61	RthumbB	parent=60
+  62	RthumbC	parent=61
+  63	RindexA	parent=17
+  64	RindexB	parent=63
+  65	RindexC	parent=64
+  66	RmiddleA	parent=17
+  67	RmiddleB	parent=66
+  68	RmiddleC	parent=67
+  69	RringA	parent=17
+  70	RringB	parent=69
+  71	RringC	parent=70
+  72	RpinkyA	parent=17
+  73	RpinkyB	parent=72
+  74	RpinkyC	parent=73
+  75	rGlove	parent=16
+  76	rTopStrap1	parent=15
+  77	rTopStrap2	parent=76
+  78	lBoob	parent=3
+  79	rBoob	parent=3
+  80	gogglesBase	parent=3
+  81	gogglesMid	parent=80
+  82	gogglesRight	parent=81
+  83	gogglesLeft	parent=81
+  84	LfootFlaps	parent=20
+  85	lKneeFlap	parent=20
+  86	RtoeStrap	parent=26
+  87	RfootFlaps	parent=25
+  88	rKneeFlap	parent=25
+  89	lBotStrap1	parent=18
+  90	lBotStrap2	parent=89
+  91	rBotStrap1	parent=18
+  92	rBotStrap2	parent=91
+  93	LpantFlap	parent=20
+  94	RpantFlap	parent=25
+  95	belt	parent=18
+anim count: 7
+  anim: assistant-idle-leaning-right
+    speed=0.125 num_frames=16 fixed_qwc=116 frame_qwc=17
+    hdr num_joints=94 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=744 data32=684 data16=348 bytes
+    frame streams (frame 0): data64=152 data32=68 data16=36 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=6208 streams=5872
+  anim: assistant-idle-transition-right-to-left
+    speed=0.166667 num_frames=9 fixed_qwc=109 frame_qwc=24
+    hdr num_joints=94 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=640 data32=684 data16=340 bytes
+    frame streams (frame 0): data64=256 data32=68 data16=44 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5200 streams=4976
+  anim: assistant-idle-leaning-left
+    speed=0.125 num_frames=16 fixed_qwc=117 frame_qwc=16
+    hdr num_joints=94 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=768 data32=684 data16=340 bytes
+    frame streams (frame 0): data64=128 data32=68 data16=44 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5968 streams=5632
+  anim: assistant-idle-transition-left-to-right
+    speed=0.166667 num_frames=9 fixed_qwc=113 frame_qwc=20
+    hdr num_joints=94 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=632 data32=732 data16=364 bytes
+    frame streams (frame 0): data64=264 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4688 streams=4464
+  anim: assistant-idle-wiping-brow
+    speed=0.166668 num_frames=17 fixed_qwc=112 frame_qwc=21
+    hdr num_joints=94 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=608 data32=732 data16=372 bytes
+    frame streams (frame 0): data64=288 data32=20 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=7504 streams=7152
+  anim: assistant-idle-transition-to-welding
+    speed=0.15625 num_frames=11 fixed_qwc=100 frame_qwc=34
+    hdr num_joints=94 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=448 data32=708 data16=364 bytes
+    frame streams (frame 0): data64=448 data32=44 data16=36 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=7584 streams=7328
+  anim: assistant-idle-welding
+    speed=0.125 num_frames=4 fixed_qwc=120 frame_qwc=13
+    hdr num_joints=94 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=744 data32=728 data16=368 bytes
+    frame streams (frame 0): data64=152 data32=24 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2752 streams=2608
+
+================================================================
+art group file: buzzer-ag  (DGO: GAME.CGO)
+jg name (map key): buzzer-lod0
+art_name: buzzer-lod0
+joint count: 15
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	main	parent=1
+  3	head	parent=2
+  4	lANT1	parent=3
+  5	lANT2	parent=4
+  6	rANT1	parent=3
+  7	rANT2	parent=6
+  8	rLens	parent=3
+  9	focus	parent=8
+  10	lLens	parent=3
+  11	lower	parent=2
+  12	lLegs	parent=11
+  13	rLegs	parent=11
+  14	wings	parent=2
+anim count: 1
+  anim: buzzer-idle
+    speed=0.242859 num_frames=18 fixed_qwc=19 frame_qwc=12
+    hdr num_joints=13 matrix_bits=2 mat[0]=1 mat[1]=0
+    fixed streams: data64=80 data32=96 data16=48 bytes
+    frame streams (frame 0): data64=152 data32=8 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3760 streams=3392
+
+================================================================
+art group file: crate-ag  (DGO: GAME.CGO)
+jg name (map key): crate-barrel-lod0
+art_name: crate-barrel-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	crate	parent=1
+anim count: 0
+
+================================================================
+art group file: crate-ag  (DGO: GAME.CGO)
+jg name (map key): crate-bucket-lod0
+art_name: crate-bucket-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	bucket	parent=1
+anim count: 0
+
+================================================================
+art group file: crate-ag  (DGO: GAME.CGO)
+jg name (map key): crate-darkeco-lod0
+art_name: crate-darkeco-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	crate	parent=1
+anim count: 0
+
+================================================================
+art group file: crate-ag  (DGO: GAME.CGO)
+jg name (map key): crate-iron-lod0
+art_name: crate-iron-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	crate	parent=1
+anim count: 0
+
+================================================================
+art group file: crate-ag  (DGO: GAME.CGO)
+jg name (map key): crate-lod0
+art_name: 
+joint count: 0
+joints (index, name, parent index [jg position, -1 = none]):
+anim count: 3
+  anim: crate-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+  anim: crate-barrel-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+  anim: crate-bucket-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: crate-ag  (DGO: GAME.CGO)
+jg name (map key): crate-steel-lod0
+art_name: crate-steel-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	crate	parent=1
+anim count: 0
+
+================================================================
+art group file: crate-ag  (DGO: GAME.CGO)
+jg name (map key): crate-wood-lod0
+art_name: crate-wood-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	crate	parent=1
+anim count: 0
+
+================================================================
+art group file: deathcam-ag  (DGO: GAME.CGO)
+jg name (map key): deathcam-lod0
+art_name: deathcam-lod0
+joint count: 4
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	deathcam	parent=1
+  3	camera	parent=1
+anim count: 1
+  anim: deathcam-idle
+    speed=1 num_frames=1 fixed_qwc=16 frame_qwc=1
+    hdr num_joints=2 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=152 data32=16 data16=8 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=272 streams=176
+
+================================================================
+art group file: ecovalve-ag  (DGO: GAME.CGO)
+jg name (map key): ecovalve-geo
+art_name: ecovalve-geo
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 0
+
+================================================================
+art group file: ecovalve-ag  (DGO: GAME.CGO)
+jg name (map key): ecovalve-lod0
+art_name: 
+joint count: 0
+joints (index, name, parent index [jg position, -1 = none]):
+anim count: 1
+  anim: ecovalve-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: eichar-ag  (DGO: GAME.CGO)
+jg name (map key): eichar-lod0
+art_name: eichar-lod0
+joint count: 83
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	main	parent=1
+  3	upper_body	parent=2
+  4	chest	parent=3
+  5	neckA	parent=4
+  6	neckB	parent=5
+  7	MhairA	parent=6
+  8	MhairB	parent=7
+  9	Learbase	parent=6
+  10	Learmid	parent=9
+  11	Rearbase	parent=6
+  12	Rearmid	parent=11
+  13	Lshould	parent=4
+  14	Larm	parent=13
+  15	Lforarm	parent=14
+  16	sk_lhand	parent=15
+  17	handLStrapTopTop	parent=16
+  18	handLStrapTopMid	parent=17
+  19	Rshould	parent=4
+  20	Rarm	parent=19
+  21	Rforarm	parent=20
+  22	sk_rhand	parent=21
+  23	handRStrapTopTop	parent=22
+  24	handRStrapTopMid	parent=23
+  25	hips	parent=2
+  26	Lthigh	parent=25
+  27	Lknee	parent=26
+  28	Lankle	parent=27
+  29	ankleLStrap	parent=27
+  30	Rthigh	parent=25
+  31	Rknee	parent=30
+  32	Rankle	parent=31
+  33	ankleRStrap	parent=31
+  34	shirtLthigh	parent=25
+  35	shirtRthigh	parent=25
+  36	mouth	parent=6
+  37	browL	parent=6
+  38	browR	parent=6
+  39	lthumA	parent=16
+  40	lthumB	parent=39
+  41	lindA	parent=16
+  42	lindB	parent=41
+  43	lmidA	parent=16
+  44	lmidB	parent=43
+  45	lringA	parent=16
+  46	lringB	parent=45
+  47	lpinkA	parent=16
+  48	lpinkB	parent=47
+  49	handLStrapBotTop	parent=16
+  50	handLStrapBotMid	parent=49
+  51	rthumA	parent=22
+  52	rthumB	parent=51
+  53	rindA	parent=22
+  54	rindB	parent=53
+  55	rmidA	parent=22
+  56	rmidB	parent=55
+  57	rringA	parent=22
+  58	rringB	parent=57
+  59	rpinkA	parent=22
+  60	rpinkB	parent=59
+  61	handRStrapBotTop	parent=22
+  62	handRStrapBotMid	parent=61
+  63	LshoulderPad	parent=4
+  64	collarL	parent=4
+  65	collarR	parent=4
+  66	packStrapTop	parent=3
+  67	packStrapMid	parent=66
+  68	Lball	parent=28
+  69	LbigToe	parent=68
+  70	Ltoes	parent=68
+  71	footLStrap	parent=28
+  72	Rball	parent=32
+  73	RbigToe	parent=72
+  74	Rtoes	parent=72
+  75	footRStrap	parent=32
+  76	pantsRthigh	parent=25
+  77	pantsRknee	parent=76
+  78	pantsLthigh	parent=25
+  79	pantsLknee	parent=78
+  80	belt	parent=2
+  81	eyeL	parent=6
+  82	eyeR	parent=6
+anim count: 95
+  anim: eichar-run-to-stance
+    speed=0.123533 num_frames=43 fixed_qwc=78 frame_qwc=38
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=232 data32=624 data16=312 bytes
+    frame streams (frame 0): data64=544 data32=24 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=27392 streams=26624
+  anim: eichar-run-to-stance-loop
+    speed=0.12 num_frames=7 fixed_qwc=88 frame_qwc=28
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=384 data32=628 data16=316 bytes
+    frame streams (frame 0): data64=392 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4544 streams=4352
+  anim: eichar-stance-loop
+    speed=0.123458 num_frames=11 fixed_qwc=88 frame_qwc=28
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=392 data32=624 data16=312 bytes
+    frame streams (frame 0): data64=384 data32=24 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=6336 streams=6080
+  anim: eichar-run-to-stance-left
+    speed=0.123533 num_frames=43 fixed_qwc=78 frame_qwc=38
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=232 data32=624 data16=312 bytes
+    frame streams (frame 0): data64=544 data32=24 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=27392 streams=26624
+  anim: eichar-run-to-stance-loop-left
+    speed=0.12 num_frames=7 fixed_qwc=89 frame_qwc=27
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=392 data32=628 data16=324 bytes
+    frame streams (frame 0): data64=384 data32=20 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4448 streams=4256
+  anim: eichar-stance-loop-left
+    speed=0.123458 num_frames=11 fixed_qwc=88 frame_qwc=28
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=392 data32=624 data16=312 bytes
+    frame streams (frame 0): data64=384 data32=24 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=6336 streams=6080
+  anim: eichar-run-to-stance-right
+    speed=0.123533 num_frames=43 fixed_qwc=78 frame_qwc=38
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=232 data32=624 data16=312 bytes
+    frame streams (frame 0): data64=544 data32=24 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=27392 streams=26624
+  anim: eichar-run-to-stance-loop-right
+    speed=0.12 num_frames=7 fixed_qwc=89 frame_qwc=27
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=392 data32=628 data16=324 bytes
+    frame streams (frame 0): data64=384 data32=20 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4448 streams=4256
+  anim: eichar-stance-loop-right
+    speed=0.123458 num_frames=11 fixed_qwc=89 frame_qwc=27
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=408 data32=624 data16=312 bytes
+    frame streams (frame 0): data64=368 data32=24 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=6176 streams=5920
+  anim: eichar-run-to-stance-up
+    speed=0.123533 num_frames=43 fixed_qwc=78 frame_qwc=38
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=232 data32=624 data16=312 bytes
+    frame streams (frame 0): data64=544 data32=24 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=27392 streams=26624
+  anim: eichar-run-to-stance-loop-up
+    speed=0.12 num_frames=7 fixed_qwc=89 frame_qwc=27
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=392 data32=628 data16=324 bytes
+    frame streams (frame 0): data64=384 data32=20 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4448 streams=4256
+  anim: eichar-stance-loop-up
+    speed=0.123458 num_frames=11 fixed_qwc=89 frame_qwc=27
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=408 data32=624 data16=312 bytes
+    frame streams (frame 0): data64=368 data32=24 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=6176 streams=5920
+  anim: eichar-run-to-stance-down
+    speed=0.123533 num_frames=43 fixed_qwc=78 frame_qwc=38
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=232 data32=624 data16=312 bytes
+    frame streams (frame 0): data64=544 data32=24 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=27392 streams=26624
+  anim: eichar-run-to-stance-loop-down
+    speed=0.12 num_frames=7 fixed_qwc=89 frame_qwc=27
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=400 data32=628 data16=316 bytes
+    frame streams (frame 0): data64=376 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4448 streams=4256
+  anim: eichar-stance-loop-down
+    speed=0.123458 num_frames=11 fixed_qwc=89 frame_qwc=27
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=400 data32=624 data16=320 bytes
+    frame streams (frame 0): data64=376 data32=24 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=6176 streams=5920
+  anim: eichar-run
+    speed=0.250001 num_frames=16 fixed_qwc=78 frame_qwc=38
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=256 data32=608 data16=304 bytes
+    frame streams (frame 0): data64=520 data32=40 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=10976 streams=10640
+  anim: eichar-run-up
+    speed=0.250001 num_frames=16 fixed_qwc=79 frame_qwc=37
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=256 data32=612 data16=316 bytes
+    frame streams (frame 0): data64=520 data32=36 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=10736 streams=10400
+  anim: eichar-run-down
+    speed=0.250001 num_frames=16 fixed_qwc=78 frame_qwc=38
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=256 data32=608 data16=304 bytes
+    frame streams (frame 0): data64=520 data32=40 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=10976 streams=10640
+  anim: eichar-run-right
+    speed=0.250001 num_frames=16 fixed_qwc=78 frame_qwc=38
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=256 data32=608 data16=304 bytes
+    frame streams (frame 0): data64=520 data32=40 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=10976 streams=10640
+  anim: eichar-run-left
+    speed=0.250001 num_frames=16 fixed_qwc=78 frame_qwc=38
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=256 data32=608 data16=304 bytes
+    frame streams (frame 0): data64=520 data32=40 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=10976 streams=10640
+  anim: eichar-walk
+    speed=0.250001 num_frames=16 fixed_qwc=91 frame_qwc=25
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=432 data32=628 data16=316 bytes
+    frame streams (frame 0): data64=344 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=7856 streams=7520
+  anim: eichar-walk-up
+    speed=0.250001 num_frames=16 fixed_qwc=91 frame_qwc=25
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=432 data32=628 data16=316 bytes
+    frame streams (frame 0): data64=344 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=7856 streams=7520
+  anim: eichar-walk-down
+    speed=0.250001 num_frames=16 fixed_qwc=91 frame_qwc=25
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=432 data32=628 data16=316 bytes
+    frame streams (frame 0): data64=344 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=7856 streams=7520
+  anim: eichar-walk-right
+    speed=0.250001 num_frames=16 fixed_qwc=91 frame_qwc=25
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=432 data32=628 data16=316 bytes
+    frame streams (frame 0): data64=344 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=7856 streams=7520
+  anim: eichar-walk-left
+    speed=0.250001 num_frames=16 fixed_qwc=91 frame_qwc=25
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=432 data32=628 data16=316 bytes
+    frame streams (frame 0): data64=344 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=7856 streams=7520
+  anim: eichar-run-squash
+    speed=0.250001 num_frames=9 fixed_qwc=77 frame_qwc=39
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=240 data32=600 data16=312 bytes
+    frame streams (frame 0): data64=536 data32=48 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=6848 streams=6624
+  anim: eichar-run-squash-weak
+    speed=0.233334 num_frames=8 fixed_qwc=77 frame_qwc=39
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=240 data32=600 data16=312 bytes
+    frame streams (frame 0): data64=536 data32=48 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=6224 streams=6016
+  anim: eichar-stance-to-duck
+    speed=0.25 num_frames=5 fixed_qwc=82 frame_qwc=34
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=288 data32=624 data16=320 bytes
+    frame streams (frame 0): data64=488 data32=24 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4032 streams=3872
+  anim: eichar-duck-stance
+    speed=0.125001 num_frames=11 fixed_qwc=96 frame_qwc=20
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=512 data32=628 data16=316 bytes
+    frame streams (frame 0): data64=264 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5056 streams=4800
+  anim: eichar-duck-walk
+    speed=0.250001 num_frames=16 fixed_qwc=92 frame_qwc=24
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=440 data32=632 data16=320 bytes
+    frame streams (frame 0): data64=336 data32=16 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=7616 streams=7280
+  anim: eichar-turn-around
+    speed=0.500002 num_frames=19 fixed_qwc=83 frame_qwc=33
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=296 data32=628 data16=324 bytes
+    frame streams (frame 0): data64=480 data32=20 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=11360 streams=10976
+  anim: eichar-jump
+    speed=1 num_frames=41 fixed_qwc=67 frame_qwc=49
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=112 data32=584 data16=296 bytes
+    frame streams (frame 0): data64=664 data32=64 data16=40 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=33216 streams=32480
+  anim: eichar-jump-land
+    speed=0.238808 num_frames=17 fixed_qwc=77 frame_qwc=39
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=240 data32=600 data16=312 bytes
+    frame streams (frame 0): data64=536 data32=48 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=11840 streams=11488
+  anim: eichar-painful-land
+    speed=0.164475 num_frames=26 fixed_qwc=76 frame_qwc=40
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=224 data32=604 data16=308 bytes
+    frame streams (frame 0): data64=552 data32=44 data16=28 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=17856 streams=17360
+  anim: eichar-painful-land-end
+    speed=0.5 num_frames=23 fixed_qwc=80 frame_qwc=36
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=272 data32=612 data16=316 bytes
+    frame streams (frame 0): data64=504 data32=36 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=14528 streams=14080
+  anim: eichar-jump-loop
+    speed=0.25 num_frames=8 fixed_qwc=84 frame_qwc=32
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=304 data32=632 data16=328 bytes
+    frame streams (frame 0): data64=472 data32=16 data16=8 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5440 streams=5232
+  anim: eichar-jump-short-land
+    speed=0.2 num_frames=3 fixed_qwc=79 frame_qwc=37
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=272 data32=600 data16=312 bytes
+    frame streams (frame 0): data64=504 data32=48 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3040 streams=2912
+  anim: eichar-jump-forward
+    speed=1 num_frames=41 fixed_qwc=67 frame_qwc=49
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=112 data32=584 data16=296 bytes
+    frame streams (frame 0): data64=664 data32=64 data16=40 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=33216 streams=32480
+  anim: eichar-duck-high-jump
+    speed=0.250001 num_frames=16 fixed_qwc=66 frame_qwc=50
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=96 data32=584 data16=296 bytes
+    frame streams (frame 0): data64=680 data32=64 data16=40 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=13856 streams=13520
+  anim: eichar-launch-jump
+    speed=0.246581 num_frames=37 fixed_qwc=66 frame_qwc=50
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=88 data32=584 data16=304 bytes
+    frame streams (frame 0): data64=688 data32=64 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=30656 streams=29984
+  anim: eichar-launch-jump-loop
+    speed=0.375001 num_frames=11 fixed_qwc=92 frame_qwc=24
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=472 data32=608 data16=312 bytes
+    frame streams (frame 0): data64=304 data32=40 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5696 streams=5440
+  anim: eichar-edge-grab-stance0
+    speed=0.025 num_frames=2 fixed_qwc=115 frame_qwc=1
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=776 data32=648 data16=336 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=1872 streams=1760
+  anim: eichar-edge-grab-stance1
+    speed=0.246992 num_frames=42 fixed_qwc=95 frame_qwc=21
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=488 data32=632 data16=320 bytes
+    frame streams (frame 0): data64=288 data32=16 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=15632 streams=14880
+  anim: eichar-falling-to-edge-grab
+    speed=0.246379 num_frames=18 fixed_qwc=92 frame_qwc=24
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=480 data32=600 data16=312 bytes
+    frame streams (frame 0): data64=296 data32=48 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=8384 streams=8016
+  anim: eichar-edge-grab-swing-left
+    speed=0.115943 num_frames=9 fixed_qwc=79 frame_qwc=37
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=272 data32=600 data16=312 bytes
+    frame streams (frame 0): data64=504 data32=48 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=6592 streams=6368
+  anim: eichar-edge-grab-swing-right
+    speed=0.115943 num_frames=9 fixed_qwc=79 frame_qwc=37
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=272 data32=600 data16=312 bytes
+    frame streams (frame 0): data64=504 data32=48 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=6592 streams=6368
+  anim: eichar-edge-grab-to-jump
+    speed=0.25 num_frames=6 fixed_qwc=83 frame_qwc=33
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=304 data32=624 data16=320 bytes
+    frame streams (frame 0): data64=472 data32=24 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4496 streams=4320
+  anim: eichar-edge-grab-off
+    speed=0.25 num_frames=7 fixed_qwc=91 frame_qwc=25
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=432 data32=628 data16=316 bytes
+    frame streams (frame 0): data64=344 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4256 streams=4064
+  anim: eichar-attack-from-stance
+    speed=0.478262 num_frames=12 fixed_qwc=91 frame_qwc=25
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=440 data32=620 data16=316 bytes
+    frame streams (frame 0): data64=336 data32=28 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=6256 streams=5984
+  anim: eichar-attack-from-stance-end
+    speed=0.323946 num_frames=24 fixed_qwc=67 frame_qwc=49
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=96 data32=592 data16=304 bytes
+    frame streams (frame 0): data64=680 data32=56 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=19888 streams=19424
+  anim: eichar-attack-from-stance-alt-end
+    speed=0.323946 num_frames=24 fixed_qwc=67 frame_qwc=50
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=96 data32=588 data16=308 bytes
+    frame streams (frame 0): data64=680 data32=60 data16=44 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=20272 streams=19808
+  anim: eichar-attack-from-stance-run-end
+    speed=0.240002 num_frames=19 fixed_qwc=75 frame_qwc=41
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=224 data32=596 data16=300 bytes
+    frame streams (frame 0): data64=552 data32=52 data16=36 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=13664 streams=13280
+  anim: eichar-attack-from-stance-run-alt-end
+    speed=0.247314 num_frames=24 fixed_qwc=75 frame_qwc=41
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=224 data32=596 data16=300 bytes
+    frame streams (frame 0): data64=552 data32=52 data16=36 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=16944 streams=16480
+  anim: eichar-attack-from-jump
+    speed=1 num_frames=15 fixed_qwc=66 frame_qwc=50
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=128 data32=564 data16=284 bytes
+    frame streams (frame 0): data64=648 data32=84 data16=52 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=13056 streams=12736
+  anim: eichar-attack-from-jump-loop
+    speed=0.2 num_frames=3 fixed_qwc=88 frame_qwc=28
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=408 data32=612 data16=308 bytes
+    frame streams (frame 0): data64=368 data32=36 data16=28 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2752 streams=2624
+  anim: eichar-attack-from-jump-end
+    speed=0.222223 num_frames=5 fixed_qwc=65 frame_qwc=51
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=112 data32=564 data16=284 bytes
+    frame streams (frame 0): data64=664 data32=84 data16=52 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5120 streams=4960
+  anim: eichar-attack-punch
+    speed=0.476191 num_frames=11 fixed_qwc=81 frame_qwc=35
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=328 data32=584 data16=304 bytes
+    frame streams (frame 0): data64=448 data32=64 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=7456 streams=7200
+  anim: eichar-attack-punch-end
+    speed=0.2449 num_frames=25 fixed_qwc=77 frame_qwc=39
+    hdr num_joints=81 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=256 data32=592 data16=304 bytes
+    frame streams (frame 0): data64=520 data32=56 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=16832 streams=16352
+  anim: eichar-attack-punch-alt-end
+    speed=0.2449 num_frames=25 fixed_qwc=77 frame_qwc=39
+    hdr num_joints=81 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=256 data32=592 data16=304 bytes
+    frame streams (frame 0): data64=520 data32=56 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=16832 streams=16352
+  anim: eichar-attack-uppercut
+    speed=0.488891 num_frames=23 fixed_qwc=65 frame_qwc=51
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=72 data32=584 data16=304 bytes
+    frame streams (frame 0): data64=704 data32=64 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=19808 streams=19360
+  anim: eichar-flop-down
+    speed=0.466667 num_frames=8 fixed_qwc=70 frame_qwc=46
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=128 data32=608 data16=304 bytes
+    frame streams (frame 0): data64=648 data32=40 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=7008 streams=6800
+  anim: eichar-flop-down-loop
+    speed=1 num_frames=3 fixed_qwc=70 frame_qwc=46
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=128 data32=608 data16=304 bytes
+    frame streams (frame 0): data64=648 data32=40 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3328 streams=3200
+  anim: eichar-flop-down-land
+    speed=0.250001 num_frames=11 fixed_qwc=69 frame_qwc=47
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=112 data32=608 data16=304 bytes
+    frame streams (frame 0): data64=664 data32=40 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=9376 streams=9120
+  anim: eichar-moving-flop-down
+    speed=0.466667 num_frames=8 fixed_qwc=70 frame_qwc=46
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=128 data32=608 data16=304 bytes
+    frame streams (frame 0): data64=648 data32=40 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=7008 streams=6800
+  anim: eichar-moving-flop-down-loop
+    speed=1 num_frames=3 fixed_qwc=70 frame_qwc=46
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=128 data32=604 data16=308 bytes
+    frame streams (frame 0): data64=648 data32=44 data16=28 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3328 streams=3200
+  anim: eichar-moving-flop-down-land
+    speed=0.23077 num_frames=10 fixed_qwc=68 frame_qwc=48
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=112 data32=596 data16=300 bytes
+    frame streams (frame 0): data64=664 data32=52 data16=36 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=8768 streams=8528
+  anim: eichar-duck-roll
+    speed=0.25 num_frames=7 fixed_qwc=72 frame_qwc=44
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=136 data32=616 data16=320 bytes
+    frame streams (frame 0): data64=640 data32=32 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=6080 streams=5888
+  anim: eichar-duck-roll-end
+    speed=0.243903 num_frames=11 fixed_qwc=75 frame_qwc=41
+    hdr num_joints=81 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=192 data32=616 data16=312 bytes
+    frame streams (frame 0): data64=584 data32=32 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=8416 streams=8160
+  anim: eichar-wheel-flip
+    speed=0.487181 num_frames=20 fixed_qwc=69 frame_qwc=47
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=120 data32=600 data16=304 bytes
+    frame streams (frame 0): data64=656 data32=48 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=16144 streams=15744
+  anim: eichar-wheel-flip-land
+    speed=0.246379 num_frames=18 fixed_qwc=76 frame_qwc=40
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=240 data32=596 data16=300 bytes
+    frame streams (frame 0): data64=536 data32=52 data16=36 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=12736 streams=12368
+  anim: eichar-hit-from-front
+    speed=0.228572 num_frames=9 fixed_qwc=91 frame_qwc=25
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=448 data32=616 data16=312 bytes
+    frame streams (frame 0): data64=328 data32=32 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5056 streams=4832
+  anim: eichar-hit-from-back
+    speed=0.24138 num_frames=8 fixed_qwc=90 frame_qwc=26
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=400 data32=640 data16=320 bytes
+    frame streams (frame 0): data64=376 data32=8 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4768 streams=4560
+  anim: eichar-hit-up
+    speed=0.24138 num_frames=8 fixed_qwc=95 frame_qwc=21
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=464 data32=644 data16=332 bytes
+    frame streams (frame 0): data64=312 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4208 streams=4000
+  anim: eichar-deatha
+    speed=0.248652 num_frames=47 fixed_qwc=92 frame_qwc=24
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=448 data32=628 data16=316 bytes
+    frame streams (frame 0): data64=328 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=19520 streams=18688
+  anim: eichar-death-painful-land
+    speed=0.125001 num_frames=26 fixed_qwc=76 frame_qwc=40
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=224 data32=604 data16=308 bytes
+    frame streams (frame 0): data64=552 data32=44 data16=28 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=17856 streams=17360
+  anim: eichar-smack-surface
+    speed=0.2 num_frames=4 fixed_qwc=88 frame_qwc=28
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=384 data32=628 data16=316 bytes
+    frame streams (frame 0): data64=392 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3200 streams=3056
+  anim: eichar-smack-surface-end
+    speed=0.245615 num_frames=15 fixed_qwc=88 frame_qwc=28
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=384 data32=628 data16=316 bytes
+    frame streams (frame 0): data64=392 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=8128 streams=7808
+  anim: eichar-yellow-running-blast
+    speed=0.5 num_frames=6 fixed_qwc=74 frame_qwc=42
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=288 data32=544 data16=272 bytes
+    frame streams (frame 0): data64=488 data32=104 data16=64 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5216 streams=5040
+  anim: eichar-yellow-running-blast-end
+    speed=0.244446 num_frames=23 fixed_qwc=69 frame_qwc=47
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=208 data32=544 data16=272 bytes
+    frame streams (frame 0): data64=568 data32=104 data16=64 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=18400 streams=17952
+  anim: eichar-yellow-jumping-blast
+    speed=0.222223 num_frames=5 fixed_qwc=93 frame_qwc=23
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=480 data32=612 data16=316 bytes
+    frame streams (frame 0): data64=296 data32=36 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3328 streams=3168
+  anim: eichar-powerup
+    speed=0.250001 num_frames=19 fixed_qwc=82 frame_qwc=34
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=272 data32=632 data16=328 bytes
+    frame streams (frame 0): data64=504 data32=16 data16=8 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=11648 streams=11264
+  anim: eichar-shocked
+    speed=0.25 num_frames=16 fixed_qwc=100 frame_qwc=16
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=560 data32=632 data16=328 bytes
+    frame streams (frame 0): data64=216 data32=16 data16=8 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5696 streams=5360
+  anim: eichar-wade-shallow-walk
+    speed=0.250001 num_frames=16 fixed_qwc=94 frame_qwc=22
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=480 data32=624 data16=320 bytes
+    frame streams (frame 0): data64=296 data32=24 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=7136 streams=6800
+  anim: eichar-wade-deep-walk
+    speed=0.250001 num_frames=16 fixed_qwc=94 frame_qwc=22
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=480 data32=628 data16=316 bytes
+    frame streams (frame 0): data64=296 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=7136 streams=6800
+  anim: eichar-swim-stance
+    speed=0.244446 num_frames=23 fixed_qwc=82 frame_qwc=34
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=288 data32=628 data16=316 bytes
+    frame streams (frame 0): data64=488 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=13824 streams=13376
+  anim: eichar-swim-walk
+    speed=0.250001 num_frames=16 fixed_qwc=76 frame_qwc=40
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=184 data32=628 data16=324 bytes
+    frame streams (frame 0): data64=592 data32=20 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=11456 streams=11120
+  anim: eichar-swim-walk-to-down
+    speed=0.233334 num_frames=8 fixed_qwc=74 frame_qwc=42
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=168 data32=616 data16=320 bytes
+    frame streams (frame 0): data64=608 data32=32 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=6560 streams=6352
+  anim: eichar-swim-down
+    speed=0.250001 num_frames=16 fixed_qwc=77 frame_qwc=39
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=216 data32=620 data16=316 bytes
+    frame streams (frame 0): data64=560 data32=28 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=11216 streams=10880
+  anim: eichar-swim-down-to-up
+    speed=0.250002 num_frames=26 fixed_qwc=73 frame_qwc=43
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=152 data32=616 data16=320 bytes
+    frame streams (frame 0): data64=624 data32=32 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=19056 streams=18560
+  anim: eichar-swim-up
+    speed=0.250001 num_frames=16 fixed_qwc=94 frame_qwc=22
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=464 data32=636 data16=324 bytes
+    frame streams (frame 0): data64=312 data32=12 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=7136 streams=6800
+  anim: eichar-swim-up-to-stance
+    speed=0.250004 num_frames=51 fixed_qwc=85 frame_qwc=31
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=344 data32=624 data16=312 bytes
+    frame streams (frame 0): data64=432 data32=24 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=26656 streams=25760
+  anim: eichar-swim-jump
+    speed=0.210527 num_frames=5 fixed_qwc=83 frame_qwc=33
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=296 data32=628 data16=324 bytes
+    frame streams (frame 0): data64=480 data32=20 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3968 streams=3808
+  anim: eichar-periscope-grab
+    speed=0.237289 num_frames=15 fixed_qwc=96 frame_qwc=20
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=480 data32=644 data16=332 bytes
+    frame streams (frame 0): data64=296 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=6336 streams=6016
+  anim: eichar-trip
+    speed=0.166667 num_frames=8 fixed_qwc=71 frame_qwc=45
+    hdr num_joints=81 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=128 data32=612 data16=316 bytes
+    frame streams (frame 0): data64=648 data32=36 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=6896 streams=6688
+  anim: eichar-fuel-cell-victory-9
+    speed=0.5 num_frames=1 fixed_qwc=115 frame_qwc=1
+    hdr num_joints=81 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=776 data32=648 data16=336 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=1856 streams=1760
+
+================================================================
+art group file: evilplant-ag  (DGO: VI1.DGO)
+jg name (map key): evilplant-lod0
+art_name: evilplant-lod0
+joint count: 15
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	main	parent=1
+  3	mid	parent=2
+  4	neck	parent=3
+  5	head	parent=4
+  6	leaf_lb	parent=5
+  7	leaf_lt	parent=5
+  8	leaf_rt	parent=5
+  9	leaf_rb	parent=5
+  10	jaw	parent=5
+  11	bottomleafl	parent=2
+  12	bottomleafr	parent=2
+  13	bottomleaffront	parent=2
+  14	bottomleafrear	parent=2
+anim count: 1
+  anim: evilplant-idle
+    speed=0.25 num_frames=17 fixed_qwc=20 frame_qwc=11
+    hdr num_joints=13 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=128 data32=72 data16=40 bytes
+    frame streams (frame 0): data64=104 data32=32 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3312 streams=2960
+
+================================================================
+art group file: explorer-ag  (DGO: VI1.DGO)
+jg name (map key): explorer-lod0
+art_name: explorer-lod0
+joint count: 58
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	main	parent=1
+  3	chest	parent=2
+  4	neck	parent=3
+  5	head	parent=4
+  6	lEar1	parent=5
+  7	lEar2	parent=6
+  8	REar1	parent=5
+  9	rEar2	parent=8
+  10	Lshoulder	parent=3
+  11	Lelbow	parent=10
+  12	Lhand	parent=11
+  13	LthumbA	parent=12
+  14	LindexA	parent=12
+  15	LindexB	parent=14
+  16	LpinkyA	parent=12
+  17	LpinkyB	parent=16
+  18	caneTop	parent=12
+  19	Rshoulder	parent=3
+  20	Relbow	parent=19
+  21	Rhand	parent=20
+  22	RthumbA	parent=21
+  23	RindexA	parent=21
+  24	RindexB	parent=23
+  25	RpinkyA	parent=21
+  26	RpinkyB	parent=25
+  27	pouch	parent=3
+  28	Lcollar1	parent=3
+  29	Lcollar2	parent=28
+  30	Rcollar1	parent=3
+  31	Rcollar2	parent=30
+  32	hips	parent=2
+  33	Lthigh	parent=32
+  34	Lknee	parent=33
+  35	Lankle	parent=34
+  36	Lball	parent=35
+  37	Rthigh	parent=32
+  38	Rknee	parent=37
+  39	Rankle	parent=38
+  40	Rball	parent=39
+  41	camera	parent=1
+  42	cameraB	parent=1
+  43	LthumbB	parent=13
+  44	LmiddleA	parent=12
+  45	LmiddleB	parent=44
+  46	LringA	parent=12
+  47	LringB	parent=46
+  48	caneMID	parent=18
+  49	lArmStrap	parent=11
+  50	RthumbB	parent=22
+  51	RmiddleA	parent=21
+  52	RmiddleB	parent=51
+  53	RringA	parent=21
+  54	RringB	parent=53
+  55	rArmStrap	parent=20
+  56	LankleStrap	parent=34
+  57	RankleStrap	parent=38
+anim count: 6
+  anim: explorer-idle
+    speed=0.125001 num_frames=17 fixed_qwc=68 frame_qwc=17
+    hdr num_joints=56 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=368 data32=424 data16=216 bytes
+    frame streams (frame 0): data64=216 data32=24 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5712 streams=5360
+  anim: explorer-idle2-look-at-map
+    speed=0.125 num_frames=11 fixed_qwc=70 frame_qwc=16
+    hdr num_joints=56 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=368 data32=440 data16=232 bytes
+    frame streams (frame 0): data64=216 data32=8 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3936 streams=3680
+  anim: explorer-idle2-look-right-map
+    speed=0.125 num_frames=5 fixed_qwc=74 frame_qwc=12
+    hdr num_joints=56 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=432 data32=440 data16=232 bytes
+    frame streams (frame 0): data64=152 data32=8 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2144 streams=1984
+  anim: explorer-idle3-step-right
+    speed=0.25 num_frames=15 fixed_qwc=68 frame_qwc=17
+    hdr num_joints=56 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=352 data32=436 data16=220 bytes
+    frame streams (frame 0): data64=232 data32=12 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5168 streams=4848
+  anim: explorer-idle3-looking
+    speed=0.125 num_frames=4 fixed_qwc=74 frame_qwc=11
+    hdr num_joints=56 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=440 data32=440 data16=224 bytes
+    frame streams (frame 0): data64=144 data32=8 data16=8 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=1888 streams=1744
+  anim: explorer-idle3-step-left
+    speed=0.25 num_frames=11 fixed_qwc=69 frame_qwc=16
+    hdr num_joints=56 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=368 data32=436 data16=220 bytes
+    frame streams (frame 0): data64=216 data32=12 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3920 streams=3664
+
+================================================================
+art group file: farmer-ag  (DGO: VI1.DGO)
+jg name (map key): farmer-lod0
+art_name: farmer-lod0
+joint count: 63
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	main	parent=1
+  3	chest	parent=2
+  4	neck	parent=3
+  5	head	parent=4
+  6	Lshoulder	parent=3
+  7	Lelbow	parent=6
+  8	Lhand	parent=7
+  9	Rshoulder	parent=3
+  10	Relbow	parent=9
+  11	Rhand	parent=10
+  12	fagMain	parent=3
+  13	fagLeft	parent=12
+  14	fagRight	parent=12
+  15	hips	parent=2
+  16	Lthigh	parent=15
+  17	Lknee	parent=16
+  18	Lankle	parent=17
+  19	Lball	parent=18
+  20	Rthigh	parent=15
+  21	Rknee	parent=20
+  22	Rankle	parent=21
+  23	Rball	parent=22
+  24	camera	parent=1
+  25	cameraB	parent=1
+  26	headEND	parent=5
+  27	hat	parent=26
+  28	hair	parent=27
+  29	lEarEND	parent=26
+  30	rEarEND	parent=26
+  31	LthumbA	parent=8
+  32	LthumbB	parent=31
+  33	LthumbC	parent=32
+  34	LindexA	parent=8
+  35	LindexB	parent=34
+  36	LmiddleA	parent=8
+  37	LmiddleB	parent=36
+  38	LringA	parent=8
+  39	LringB	parent=38
+  40	LpinkyA	parent=8
+  41	LpinkyB	parent=40
+  42	lMustache	parent=5
+  43	rMustache	parent=5
+  44	LindexC	parent=35
+  45	LmiddleC	parent=37
+  46	LringC	parent=39
+  47	LpinkyC	parent=41
+  48	RthumbA	parent=11
+  49	RthumbB	parent=48
+  50	RthumbC	parent=49
+  51	RindexA	parent=11
+  52	RindexB	parent=51
+  53	RindexC	parent=52
+  54	RmiddleA	parent=11
+  55	RmiddleB	parent=54
+  56	RmiddleC	parent=55
+  57	RringA	parent=11
+  58	RringB	parent=57
+  59	RringC	parent=58
+  60	RpinkyA	parent=11
+  61	RpinkyB	parent=60
+  62	RpinkyC	parent=61
+anim count: 2
+  anim: farmer-sitting-cycle
+    speed=0.0410724 num_frames=24 fixed_qwc=71 frame_qwc=21
+    hdr num_joints=61 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=360 data32=460 data16=236 bytes
+    frame streams (frame 0): data64=264 data32=28 data16=28 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=9200 streams=8736
+  anim: farmer-standing-cycle
+    speed=0.040881 num_frames=14 fixed_qwc=72 frame_qwc=19
+    hdr num_joints=61 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=360 data32=472 data16=240 bytes
+    frame streams (frame 0): data64=264 data32=16 data16=8 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5408 streams=5104
+
+================================================================
+art group file: fishermans-boat-ag  (DGO: VI1.DGO)
+jg name (map key): fishermans-boat-lod0
+art_name: fishermans-boat-lod0
+joint count: 5
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	main	parent=1
+  3	prop	parent=2
+  4	camera	parent=1
+anim count: 1
+  anim: fishermans-boat-idle
+    speed=1 num_frames=1 fixed_qwc=17 frame_qwc=1
+    hdr num_joints=3 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=152 data32=24 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=288 streams=192
+
+================================================================
+art group file: fuel-cell-ag  (DGO: GAME.CGO)
+jg name (map key): fuel-cell-lod0
+art_name: fuel-cell-lod0
+joint count: 10
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	main	parent=1
+  3	piece1	parent=2
+  4	piece2	parent=2
+  5	piece3	parent=2
+  6	piece4	parent=2
+  7	orbit	parent=1
+  8	orbitEND	parent=7
+  9	camera	parent=1
+anim count: 2
+  anim: fuel-cell-idle
+    speed=1 num_frames=31 fixed_qwc=20 frame_qwc=4
+    hdr num_joints=8 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=144 data32=64 data16=32 bytes
+    frame streams (frame 0): data64=48 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2304 streams=1728
+  anim: fuel-cell-fuel-cell-victory-9
+    speed=0.5 num_frames=1 fixed_qwc=23 frame_qwc=1
+    hdr num_joints=8 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=192 data32=64 data16=32 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=384 streams=288
+
+================================================================
+art group file: fuelcell-naked-ag  (DGO: GAME.CGO)
+jg name (map key): fuelcell-naked-lod0
+art_name: fuelcell-naked-lod0
+joint count: 9
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	main	parent=1
+  3	piece1	parent=2
+  4	piece2	parent=2
+  5	piece3	parent=2
+  6	piece4	parent=2
+  7	orbit	parent=2
+  8	orbit2	parent=7
+anim count: 1
+  anim: fuelcell-naked-idle
+    speed=0.5 num_frames=31 fixed_qwc=19 frame_qwc=4
+    hdr num_joints=7 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=56 data16=32 bytes
+    frame streams (frame 0): data64=48 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2288 streams=1712
+
+================================================================
+art group file: hutlamp-ag  (DGO: VI1.DGO)
+jg name (map key): hutlamp-lod0
+art_name: hutlamp-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	hutlamp	parent=1
+anim count: 1
+  anim: hutlamp-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: mayorgears-ag  (DGO: VI1.DGO)
+jg name (map key): mayorgears-geo
+art_name: mayorgears-geo
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	mayorgears	parent=1
+anim count: 0
+
+================================================================
+art group file: mayorgears-ag  (DGO: VI1.DGO)
+jg name (map key): mayorgears-lod0
+art_name: 
+joint count: 0
+joints (index, name, parent index [jg position, -1 = none]):
+anim count: 1
+  anim: mayorgears-idle
+    speed=0.0250002 num_frames=4 fixed_qwc=14 frame_qwc=2
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=128 data32=8 data16=8 bytes
+    frame streams (frame 0): data64=8 data32=0 data16=8 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=352 streams=208
+
+================================================================
+art group file: medres-beach-ag  (DGO: VI1.DGO)
+jg name (map key): medres-beach-lod0
+art_name: medres-beach-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 1
+  anim: medres-beach-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: medres-beach1-ag  (DGO: VI1.DGO)
+jg name (map key): medres-beach1-lod0
+art_name: medres-beach1-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 1
+  anim: medres-beach1-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: medres-beach2-ag  (DGO: VI1.DGO)
+jg name (map key): medres-beach2-lod0
+art_name: medres-beach2-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 1
+  anim: medres-beach2-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: medres-beach3-ag  (DGO: VI1.DGO)
+jg name (map key): medres-beach3-lod0
+art_name: medres-beach3-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 1
+  anim: medres-beach3-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: medres-jungle-ag  (DGO: VI1.DGO)
+jg name (map key): medres-jungle-lod0
+art_name: medres-jungle-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 1
+  anim: medres-jungle-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: medres-jungle1-ag  (DGO: VI1.DGO)
+jg name (map key): medres-jungle1-lod0
+art_name: medres-jungle1-lod0
+joint count: 8
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	master	parent=1
+  3	innersphere	parent=2
+  4	innerR	parent=2
+  5	outerR	parent=2
+  6	planetR	parent=2
+  7	planet	parent=2
+anim count: 1
+  anim: medres-jungle1-idle
+    speed=0.00416691 num_frames=5 fixed_qwc=19 frame_qwc=3
+    hdr num_joints=6 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=152 data32=48 data16=24 bytes
+    frame streams (frame 0): data64=32 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=544 streams=384
+
+================================================================
+art group file: medres-jungle2-ag  (DGO: VI1.DGO)
+jg name (map key): medres-jungle2-lod0
+art_name: medres-jungle2-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 1
+  anim: medres-jungle2-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: medres-misty-ag  (DGO: VI1.DGO)
+jg name (map key): medres-misty-lod0
+art_name: medres-misty-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 1
+  anim: medres-misty-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: medres-training-ag  (DGO: VI1.DGO)
+jg name (map key): medres-training-lod0
+art_name: medres-training-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 1
+  anim: medres-training-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: medres-village11-ag  (DGO: VI1.DGO)
+jg name (map key): medres-village11-lod0
+art_name: medres-village11-lod0
+joint count: 4
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	main	parent=1
+  3	windmill	parent=2
+anim count: 1
+  anim: medres-village11-idle
+    speed=0.00781274 num_frames=5 fixed_qwc=16 frame_qwc=2
+    hdr num_joints=2 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=144 data32=16 data16=16 bytes
+    frame streams (frame 0): data64=8 data32=0 data16=8 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=416 streams=256
+
+================================================================
+art group file: medres-village12-ag  (DGO: VI1.DGO)
+jg name (map key): medres-village12-lod0
+art_name: medres-village12-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 1
+  anim: medres-village12-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: medres-village13-ag  (DGO: VI1.DGO)
+jg name (map key): medres-village13-lod0
+art_name: medres-village13-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 1
+  anim: medres-village13-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: money-ag  (DGO: GAME.CGO)
+jg name (map key): money-lod0
+art_name: money-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	egg	parent=1
+anim count: 1
+  anim: money-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: oracle-ag  (DGO: VI1.DGO)
+jg name (map key): oracle-lod0
+art_name: oracle-lod0
+joint count: 6
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	oracle	parent=1
+  3	camera	parent=1
+  4	oraclereye	parent=1
+  5	oracleleye	parent=1
+anim count: 1
+  anim: oracle-idle
+    speed=0.5 num_frames=1 fixed_qwc=18 frame_qwc=1
+    hdr num_joints=4 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=160 data32=32 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=304 streams=208
+
+================================================================
+art group file: orb-cache-top-ag  (DGO: VI1.DGO)
+jg name (map key): orb-cache-top-lod0
+art_name: orb-cache-top-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 1
+  anim: orb-cache-top-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: reflector-middle-ag  (DGO: VI1.DGO)
+jg name (map key): reflector-middle-geo
+art_name: reflector-middle-geo
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 0
+
+================================================================
+art group file: reflector-middle-ag  (DGO: VI1.DGO)
+jg name (map key): reflector-middle-lod0
+art_name: 
+joint count: 0
+joints (index, name, parent index [jg position, -1 = none]):
+anim count: 1
+  anim: reflector-middle-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: revcycle-ag  (DGO: VI1.DGO)
+jg name (map key): revcycle-geo
+art_name: revcycle-geo
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	revcycle	parent=1
+anim count: 0
+
+================================================================
+art group file: revcycle-ag  (DGO: VI1.DGO)
+jg name (map key): revcycle-lod0
+art_name: 
+joint count: 0
+joints (index, name, parent index [jg position, -1 = none]):
+anim count: 1
+  anim: revcycle-idle
+    speed=0.0583336 num_frames=8 fixed_qwc=14 frame_qwc=2
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=128 data32=4 data16=12 bytes
+    frame streams (frame 0): data64=8 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=480 streams=272
+
+================================================================
+art group file: revcycleprop-ag  (DGO: VI1.DGO)
+jg name (map key): revcycleprop-lod0
+art_name: revcycleprop-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 1
+  anim: revcycleprop-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: ropebridge-32-ag  (DGO: VI1.DGO)
+jg name (map key): ropebridge-32-lod0
+art_name: ropebridge-32-lod0
+joint count: 20
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	head	parent=1
+  3	board1	parent=2
+  4	board2	parent=3
+  5	board3	parent=4
+  6	board4	parent=5
+  7	board5	parent=6
+  8	board6	parent=7
+  9	board7	parent=8
+  10	board8	parent=9
+  11	board9	parent=10
+  12	board10	parent=11
+  13	board11	parent=12
+  14	board12	parent=13
+  15	board13	parent=14
+  16	board14	parent=15
+  17	board15	parent=16
+  18	board16	parent=17
+  19	board17	parent=18
+anim count: 1
+  anim: ropebridge-32-idle
+    speed=1 num_frames=1 fixed_qwc=36 frame_qwc=1
+    hdr num_joints=18 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=272 data32=144 data16=80 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=592 streams=496
+
+================================================================
+art group file: sharkey-ag  (DGO: VI1.DGO)
+jg name (map key): sharkey-lod0
+art_name: sharkey-lod0
+joint count: 13
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	main	parent=1
+  3	head	parent=2
+  4	jaw	parent=3
+  5	LOneck	parent=2
+  6	back	parent=5
+  7	mid	parent=6
+  8	tail	parent=7
+  9	Lshoulder	parent=6
+  10	LmidFin	parent=9
+  11	Rshoulder	parent=6
+  12	RmidFin	parent=11
+anim count: 2
+  anim: sharkey-idle
+    speed=0.250002 num_frames=31 fixed_qwc=22 frame_qwc=7
+    hdr num_joints=11 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=84 data16=52 bytes
+    frame streams (frame 0): data64=80 data32=4 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3824 streams=3248
+  anim: sharkey-chomp
+    speed=0.25 num_frames=8 fixed_qwc=25 frame_qwc=4
+    hdr num_joints=11 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=200 data32=72 data16=48 bytes
+    frame streams (frame 0): data64=16 data32=16 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=912 streams=704
+
+================================================================
+art group file: sidekick-ag  (DGO: GAME.CGO)
+jg name (map key): sidekick-lod0
+art_name: sidekick-lod0
+joint count: 49
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	main	parent=1
+  3	upper_body	parent=2
+  4	upper_bodyB	parent=3
+  5	chest	parent=4
+  6	neckA	parent=5
+  7	neckB	parent=6
+  8	head	parent=7
+  9	earBaseL	parent=8
+  10	earMidL	parent=9
+  11	flapBaseL	parent=8
+  12	flapMidL	parent=11
+  13	flapBaseR	parent=8
+  14	flapMidR	parent=13
+  15	earBaseR	parent=8
+  16	earMidR	parent=15
+  17	Lshoulder	parent=5
+  18	Lelbow	parent=17
+  19	Lhand	parent=18
+  20	LmiddleA	parent=19
+  21	LmiddleB	parent=20
+  22	LindexA	parent=19
+  23	LindexB	parent=22
+  24	Rshoulder	parent=5
+  25	Relbow	parent=24
+  26	Rhand	parent=25
+  27	RmiddleA	parent=26
+  28	RmiddleB	parent=27
+  29	RindexA	parent=26
+  30	RindexB	parent=29
+  31	hips	parent=2
+  32	Lthigh	parent=31
+  33	Lknee	parent=32
+  34	Lankle	parent=33
+  35	Lball	parent=34
+  36	tailBase	parent=31
+  37	tailMid	parent=36
+  38	tailEnd	parent=37
+  39	Rthigh	parent=31
+  40	Rknee	parent=39
+  41	Rankle	parent=40
+  42	Rball	parent=41
+  43	LthumbA	parent=19
+  44	LthumbB	parent=43
+  45	RthumbA	parent=26
+  46	RthumbB	parent=45
+  47	Leye	parent=8
+  48	Reye	parent=8
+anim count: 80
+  anim: sidekick-run-to-stance
+    speed=0.123533 num_frames=43 fixed_qwc=45 frame_qwc=29
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=152 data32=320 data16=168 bytes
+    frame streams (frame 0): data64=352 data32=56 data16=40 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=20672 streams=19904
+  anim: sidekick-run-to-stance-loop
+    speed=0.12 num_frames=7 fixed_qwc=56 frame_qwc=18
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=248 data32=372 data16=196 bytes
+    frame streams (frame 0): data64=256 data32=4 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2912 streams=2720
+  anim: sidekick-stance-loop
+    speed=0.123458 num_frames=11 fixed_qwc=51 frame_qwc=23
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=208 data32=344 data16=184 bytes
+    frame streams (frame 0): data64=296 data32=32 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4864 streams=4608
+  anim: sidekick-run
+    speed=0.250001 num_frames=16 fixed_qwc=55 frame_qwc=18
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=240 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=264 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5488 streams=5152
+  anim: sidekick-run-up
+    speed=0.250001 num_frames=16 fixed_qwc=56 frame_qwc=18
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=248 data32=372 data16=196 bytes
+    frame streams (frame 0): data64=256 data32=4 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5504 streams=5168
+  anim: sidekick-run-down
+    speed=0.250001 num_frames=16 fixed_qwc=55 frame_qwc=18
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=240 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=264 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5488 streams=5152
+  anim: sidekick-walk
+    speed=0.250001 num_frames=16 fixed_qwc=55 frame_qwc=18
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=240 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=264 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5488 streams=5152
+  anim: sidekick-walk-up
+    speed=0.250001 num_frames=16 fixed_qwc=55 frame_qwc=18
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=240 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=264 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5488 streams=5152
+  anim: sidekick-walk-down
+    speed=0.250001 num_frames=16 fixed_qwc=55 frame_qwc=18
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=240 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=264 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5488 streams=5152
+  anim: sidekick-run-squash
+    speed=0.250001 num_frames=9 fixed_qwc=55 frame_qwc=18
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=240 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=264 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3472 streams=3248
+  anim: sidekick-run-squash-weak
+    speed=0.233334 num_frames=8 fixed_qwc=55 frame_qwc=18
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=240 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=264 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3184 streams=2976
+  anim: sidekick-stance-to-duck
+    speed=0.25 num_frames=5 fixed_qwc=47 frame_qwc=26
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=120 data32=368 data16=184 bytes
+    frame streams (frame 0): data64=384 data32=8 data16=8 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2832 streams=2672
+  anim: sidekick-duck-stance
+    speed=0.125001 num_frames=11 fixed_qwc=63 frame_qwc=11
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=376 data32=360 data16=192 bytes
+    frame streams (frame 0): data64=128 data32=16 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2944 streams=2688
+  anim: sidekick-duck-walk
+    speed=0.250001 num_frames=16 fixed_qwc=61 frame_qwc=13
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=344 data32=364 data16=188 bytes
+    frame streams (frame 0): data64=160 data32=12 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4304 streams=3968
+  anim: sidekick-turn-around
+    speed=0.500002 num_frames=19 fixed_qwc=60 frame_qwc=13
+    hdr num_joints=47 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=320 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=184 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4912 streams=4528
+  anim: sidekick-jump
+    speed=1 num_frames=41 fixed_qwc=55 frame_qwc=19
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=256 data32=356 data16=188 bytes
+    frame streams (frame 0): data64=248 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=13344 streams=12608
+  anim: sidekick-jump-land
+    speed=0.238808 num_frames=17 fixed_qwc=47 frame_qwc=26
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=168 data32=336 data16=168 bytes
+    frame streams (frame 0): data64=336 data32=40 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=7824 streams=7472
+  anim: sidekick-painful-land
+    speed=0.164475 num_frames=26 fixed_qwc=57 frame_qwc=17
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=336 data32=324 data16=172 bytes
+    frame streams (frame 0): data64=168 data32=52 data16=36 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=7984 streams=7488
+  anim: sidekick-painful-land-end
+    speed=0.5 num_frames=23 fixed_qwc=45 frame_qwc=29
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=160 data32=312 data16=168 bytes
+    frame streams (frame 0): data64=344 data32=64 data16=40 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=11392 streams=10944
+  anim: sidekick-jump-loop
+    speed=0.25 num_frames=8 fixed_qwc=50 frame_qwc=24
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=176 data32=356 data16=188 bytes
+    frame streams (frame 0): data64=328 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3872 streams=3664
+  anim: sidekick-jump-short-land
+    speed=0.2 num_frames=3 fixed_qwc=55 frame_qwc=18
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=240 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=264 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=1744 streams=1616
+  anim: sidekick-jump-forward
+    speed=1 num_frames=41 fixed_qwc=58 frame_qwc=15
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=288 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=216 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=10768 streams=10032
+  anim: sidekick-duck-high-jump
+    speed=0.250001 num_frames=16 fixed_qwc=58 frame_qwc=15
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=288 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=216 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4768 streams=4432
+  anim: sidekick-launch-jump
+    speed=0.246581 num_frames=37 fixed_qwc=50 frame_qwc=24
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=176 data32=356 data16=188 bytes
+    frame streams (frame 0): data64=328 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=15008 streams=14336
+  anim: sidekick-launch-jump-loop
+    speed=0.375001 num_frames=11 fixed_qwc=50 frame_qwc=24
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=176 data32=356 data16=188 bytes
+    frame streams (frame 0): data64=328 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5024 streams=4768
+  anim: sidekick-edge-grab-stance0
+    speed=0.025 num_frames=2 fixed_qwc=72 frame_qwc=1
+    hdr num_joints=47 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=504 data32=376 data16=192 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=1184 streams=1072
+  anim: sidekick-edge-grab-stance1
+    speed=0.246992 num_frames=42 fixed_qwc=44 frame_qwc=29
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=152 data32=312 data16=160 bytes
+    frame streams (frame 0): data64=352 data32=64 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=20192 streams=19440
+  anim: sidekick-edge-grab-stance1-alt
+    speed=0.120484 num_frames=21 fixed_qwc=58 frame_qwc=16
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=280 data32=372 data16=196 bytes
+    frame streams (frame 0): data64=224 data32=4 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=6304 streams=5888
+  anim: sidekick-falling-to-edge-grab
+    speed=0.246379 num_frames=18 fixed_qwc=55 frame_qwc=19
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=272 data32=344 data16=184 bytes
+    frame streams (frame 0): data64=232 data32=32 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=6352 streams=5984
+  anim: sidekick-edge-grab-swing-left
+    speed=0.115943 num_frames=9 fixed_qwc=54 frame_qwc=19
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=264 data32=344 data16=176 bytes
+    frame streams (frame 0): data64=240 data32=32 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3600 streams=3376
+  anim: sidekick-edge-grab-swing-right
+    speed=0.115943 num_frames=9 fixed_qwc=54 frame_qwc=19
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=264 data32=344 data16=176 bytes
+    frame streams (frame 0): data64=240 data32=32 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3600 streams=3376
+  anim: sidekick-edge-grab-to-jump
+    speed=0.25 num_frames=6 fixed_qwc=59 frame_qwc=15
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=320 data32=356 data16=188 bytes
+    frame streams (frame 0): data64=184 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2384 streams=2208
+  anim: sidekick-edge-grab-off
+    speed=0.25 num_frames=7 fixed_qwc=53 frame_qwc=21
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=240 data32=348 data16=180 bytes
+    frame streams (frame 0): data64=264 data32=28 data16=28 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3200 streams=3008
+  anim: sidekick-attack-from-stance
+    speed=0.478262 num_frames=12 fixed_qwc=47 frame_qwc=27
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=168 data32=332 data16=172 bytes
+    frame streams (frame 0): data64=336 data32=44 data16=36 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5936 streams=5664
+  anim: sidekick-attack-from-stance-end
+    speed=0.323946 num_frames=24 fixed_qwc=46 frame_qwc=28
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=152 data32=328 data16=176 bytes
+    frame streams (frame 0): data64=352 data32=48 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=11488 streams=11024
+  anim: sidekick-attack-from-stance-alt-end
+    speed=0.323946 num_frames=24 fixed_qwc=46 frame_qwc=28
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=152 data32=332 data16=172 bytes
+    frame streams (frame 0): data64=352 data32=44 data16=36 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=11488 streams=11024
+  anim: sidekick-attack-from-stance-run-end
+    speed=0.240002 num_frames=19 fixed_qwc=46 frame_qwc=28
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=152 data32=332 data16=172 bytes
+    frame streams (frame 0): data64=352 data32=44 data16=36 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=9248 streams=8864
+  anim: sidekick-attack-from-stance-run-alt-end
+    speed=0.247314 num_frames=24 fixed_qwc=51 frame_qwc=23
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=232 data32=328 data16=176 bytes
+    frame streams (frame 0): data64=272 data32=48 data16=32 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=9648 streams=9184
+  anim: sidekick-attack-from-jump
+    speed=1 num_frames=15 fixed_qwc=67 frame_qwc=6
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=432 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=72 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2512 streams=2192
+  anim: sidekick-attack-from-jump-loop
+    speed=0.2 num_frames=3 fixed_qwc=67 frame_qwc=6
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=432 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=72 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=1360 streams=1232
+  anim: sidekick-attack-from-jump-end
+    speed=0.222223 num_frames=5 fixed_qwc=64 frame_qwc=9
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=432 data32=340 data16=172 bytes
+    frame streams (frame 0): data64=72 data32=36 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=1744 streams=1584
+  anim: sidekick-attack-punch
+    speed=0.476191 num_frames=11 fixed_qwc=49 frame_qwc=25
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=176 data32=344 data16=184 bytes
+    frame streams (frame 0): data64=328 data32=32 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5184 streams=4928
+  anim: sidekick-attack-punch-end
+    speed=0.2449 num_frames=25 fixed_qwc=47 frame_qwc=26
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=152 data32=344 data16=176 bytes
+    frame streams (frame 0): data64=352 data32=32 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=11152 streams=10672
+  anim: sidekick-attack-punch-alt-end
+    speed=0.2449 num_frames=25 fixed_qwc=48 frame_qwc=26
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=160 data32=344 data16=184 bytes
+    frame streams (frame 0): data64=344 data32=32 data16=24 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=11168 streams=10688
+  anim: sidekick-attack-uppercut
+    speed=0.488891 num_frames=23 fixed_qwc=50 frame_qwc=23
+    hdr num_joints=47 matrix_bits=3 mat[0]=0 mat[1]=0
+    fixed streams: data64=200 data32=344 data16=176 bytes
+    frame streams (frame 0): data64=304 data32=32 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=9264 streams=8816
+  anim: sidekick-flop-down
+    speed=0.466667 num_frames=8 fixed_qwc=60 frame_qwc=14
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=360 data32=340 data16=180 bytes
+    frame streams (frame 0): data64=144 data32=36 data16=28 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2752 streams=2544
+  anim: sidekick-flop-down-loop
+    speed=1 num_frames=3 fixed_qwc=60 frame_qwc=13
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=368 data32=340 data16=172 bytes
+    frame streams (frame 0): data64=136 data32=36 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=1584 streams=1456
+  anim: sidekick-flop-down-land
+    speed=0.250001 num_frames=11 fixed_qwc=55 frame_qwc=18
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=288 data32=340 data16=172 bytes
+    frame streams (frame 0): data64=216 data32=36 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4048 streams=3792
+  anim: sidekick-moving-flop-down
+    speed=0.466667 num_frames=8 fixed_qwc=60 frame_qwc=14
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=360 data32=340 data16=180 bytes
+    frame streams (frame 0): data64=144 data32=36 data16=28 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2752 streams=2544
+  anim: sidekick-moving-flop-down-loop
+    speed=1 num_frames=3 fixed_qwc=60 frame_qwc=13
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=368 data32=340 data16=172 bytes
+    frame streams (frame 0): data64=136 data32=36 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=1584 streams=1456
+  anim: sidekick-moving-flop-down-land
+    speed=0.23077 num_frames=10 fixed_qwc=55 frame_qwc=18
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=288 data32=340 data16=172 bytes
+    frame streams (frame 0): data64=216 data32=36 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3760 streams=3520
+  anim: sidekick-duck-roll
+    speed=0.25 num_frames=7 fixed_qwc=60 frame_qwc=14
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=344 data32=348 data16=188 bytes
+    frame streams (frame 0): data64=160 data32=28 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2528 streams=2336
+  anim: sidekick-duck-roll-end
+    speed=0.243903 num_frames=11 fixed_qwc=51 frame_qwc=23
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=216 data32=340 data16=180 bytes
+    frame streams (frame 0): data64=288 data32=36 data16=28 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4864 streams=4608
+  anim: sidekick-wheel-flip
+    speed=0.487181 num_frames=20 fixed_qwc=53 frame_qwc=20
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=248 data32=344 data16=176 bytes
+    frame streams (frame 0): data64=256 data32=32 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=7248 streams=6848
+  anim: sidekick-wheel-flip-land
+    speed=0.246379 num_frames=18 fixed_qwc=47 frame_qwc=27
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=168 data32=332 data16=172 bytes
+    frame streams (frame 0): data64=336 data32=44 data16=36 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=8528 streams=8160
+  anim: sidekick-hit-from-front
+    speed=0.228572 num_frames=9 fixed_qwc=63 frame_qwc=10
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=368 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=136 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2448 streams=2224
+  anim: sidekick-hit-from-back
+    speed=0.24138 num_frames=8 fixed_qwc=62 frame_qwc=12
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=344 data32=372 data16=196 bytes
+    frame streams (frame 0): data64=160 data32=4 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2528 streams=2320
+  anim: sidekick-hit-up
+    speed=0.24138 num_frames=8 fixed_qwc=67 frame_qwc=6
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=432 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=72 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=1840 streams=1632
+  anim: sidekick-deatha
+    speed=0.248652 num_frames=47 fixed_qwc=57 frame_qwc=17
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=280 data32=360 data16=192 bytes
+    frame streams (frame 0): data64=224 data32=16 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=13696 streams=12864
+  anim: sidekick-death-painful-land
+    speed=0.125001 num_frames=26 fixed_qwc=57 frame_qwc=17
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=336 data32=324 data16=172 bytes
+    frame streams (frame 0): data64=168 data32=52 data16=36 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=7984 streams=7488
+  anim: sidekick-yellow-running-blast
+    speed=0.5 num_frames=6 fixed_qwc=55 frame_qwc=18
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=248 data32=368 data16=184 bytes
+    frame streams (frame 0): data64=256 data32=8 data16=8 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2608 streams=2432
+  anim: sidekick-yellow-running-blast-end
+    speed=0.244446 num_frames=23 fixed_qwc=47 frame_qwc=26
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=152 data32=344 data16=176 bytes
+    frame streams (frame 0): data64=352 data32=32 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=10320 streams=9872
+  anim: sidekick-yellow-jumping-blast
+    speed=0.222223 num_frames=5 fixed_qwc=72 frame_qwc=1
+    hdr num_joints=47 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=504 data32=376 data16=192 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=1232 streams=1072
+  anim: sidekick-powerup
+    speed=0.250001 num_frames=19 fixed_qwc=59 frame_qwc=15
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=304 data32=364 data16=196 bytes
+    frame streams (frame 0): data64=200 data32=12 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5504 streams=5120
+  anim: sidekick-shocked
+    speed=0.25 num_frames=16 fixed_qwc=68 frame_qwc=6
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=440 data32=372 data16=196 bytes
+    frame streams (frame 0): data64=64 data32=4 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2624 streams=2288
+  anim: sidekick-wade-shallow-walk
+    speed=0.250001 num_frames=16 fixed_qwc=56 frame_qwc=18
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=248 data32=372 data16=196 bytes
+    frame streams (frame 0): data64=256 data32=4 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5504 streams=5168
+  anim: sidekick-wade-deep-walk
+    speed=0.250001 num_frames=16 fixed_qwc=54 frame_qwc=19
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=224 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=280 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5728 streams=5392
+  anim: sidekick-swim-stance
+    speed=0.244446 num_frames=23 fixed_qwc=58 frame_qwc=15
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=288 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=216 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=6448 streams=6000
+  anim: sidekick-swim-walk
+    speed=0.250001 num_frames=16 fixed_qwc=61 frame_qwc=12
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=336 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=168 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4048 streams=3712
+  anim: sidekick-swim-walk-to-down
+    speed=0.233334 num_frames=8 fixed_qwc=54 frame_qwc=20
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=216 data32=372 data16=196 bytes
+    frame streams (frame 0): data64=288 data32=4 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3424 streams=3216
+  anim: sidekick-swim-down
+    speed=0.250001 num_frames=16 fixed_qwc=56 frame_qwc=18
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=248 data32=372 data16=196 bytes
+    frame streams (frame 0): data64=256 data32=4 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5504 streams=5168
+  anim: sidekick-swim-down-to-up
+    speed=0.250002 num_frames=26 fixed_qwc=55 frame_qwc=18
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=240 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=264 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=8368 streams=7872
+  anim: sidekick-swim-up
+    speed=0.250001 num_frames=16 fixed_qwc=57 frame_qwc=17
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=264 data32=372 data16=196 bytes
+    frame streams (frame 0): data64=240 data32=4 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5264 streams=4928
+  anim: sidekick-swim-up-to-stance
+    speed=0.250004 num_frames=51 fixed_qwc=44 frame_qwc=29
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=104 data32=344 data16=176 bytes
+    frame streams (frame 0): data64=400 data32=32 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=24368 streams=23472
+  anim: sidekick-swim-jump
+    speed=0.210527 num_frames=5 fixed_qwc=55 frame_qwc=18
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=264 data32=356 data16=180 bytes
+    frame streams (frame 0): data64=240 data32=20 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2320 streams=2160
+  anim: sidekick-trip
+    speed=0.166667 num_frames=8 fixed_qwc=55 frame_qwc=18
+    hdr num_joints=47 matrix_bits=1 mat[0]=0 mat[1]=1
+    fixed streams: data64=240 data32=372 data16=188 bytes
+    frame streams (frame 0): data64=264 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3184 streams=2976
+  anim: sidekick-fuel-cell-victory-9
+    speed=0.5 num_frames=1 fixed_qwc=72 frame_qwc=1
+    hdr num_joints=47 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=504 data32=376 data16=192 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=1168 streams=1072
+  anim: sidekick-free-run
+    speed=0.25 num_frames=5 fixed_qwc=52 frame_qwc=22
+    hdr num_joints=47 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=200 data32=360 data16=192 bytes
+    frame streams (frame 0): data64=304 data32=16 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2592 streams=2432
+  anim: sidekick-free-jog
+    speed=0.250001 num_frames=11 fixed_qwc=59 frame_qwc=14
+    hdr num_joints=47 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=312 data32=368 data16=184 bytes
+    frame streams (frame 0): data64=192 data32=8 data16=8 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3408 streams=3152
+  anim: sidekick-free-walk
+    speed=0.250001 num_frames=11 fixed_qwc=56 frame_qwc=18
+    hdr num_joints=47 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=256 data32=364 data16=196 bytes
+    frame streams (frame 0): data64=248 data32=12 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4064 streams=3808
+
+================================================================
+art group file: speaker-ag  (DGO: GAME.CGO)
+jg name (map key): speaker-lod0
+art_name: speaker-lod0
+joint count: 4
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	main	parent=1
+  3	speaker	parent=2
+anim count: 1
+  anim: speaker-idle
+    speed=1 num_frames=21 fixed_qwc=16 frame_qwc=2
+    hdr num_joints=2 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=144 data32=12 data16=20 bytes
+    frame streams (frame 0): data64=0 data32=4 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=928 streams=512
+
+================================================================
+art group file: villa-starfish-ag  (DGO: VI1.DGO)
+jg name (map key): villa-starfish-lod0
+art_name: villa-starfish-lod0
+joint count: 4
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	main	parent=1
+  3	bod	parent=2
+anim count: 1
+  anim: villa-starfish-idle
+    speed=1 num_frames=1 fixed_qwc=16 frame_qwc=1
+    hdr num_joints=2 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=144 data32=16 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=272 streams=176
+
+================================================================
+art group file: village-cam-ag  (DGO: VI1.DGO)
+jg name (map key): village-cam-lod0
+art_name: village-cam-lod0
+joint count: 4
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	beachcam	parent=1
+  3	camera	parent=1
+anim count: 4
+  anim: village-cam-firecanyon-cam
+    speed=0.249405 num_frames=208 fixed_qwc=15 frame_qwc=3
+    hdr num_joints=2 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=144 data32=12 data16=4 bytes
+    frame streams (frame 0): data64=16 data32=4 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=10224 streams=6816
+  anim: village-cam-firecanyon-alt-cam
+    speed=0.250004 num_frames=102 fixed_qwc=15 frame_qwc=3
+    hdr num_joints=2 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=144 data32=12 data16=4 bytes
+    frame streams (frame 0): data64=16 data32=4 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5136 streams=3424
+  anim: village-cam-vi2-button-cam
+    speed=0.250004 num_frames=71 fixed_qwc=15 frame_qwc=2
+    hdr num_joints=2 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=144 data32=12 data16=4 bytes
+    frame streams (frame 0): data64=8 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2512 streams=1296
+  anim: village-cam-vi3-button-cam
+    speed=0.250002 num_frames=57 fixed_qwc=15 frame_qwc=3
+    hdr num_joints=2 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=144 data32=8 data16=8 bytes
+    frame streams (frame 0): data64=8 data32=8 data16=16 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=2976 streams=1984
+
+================================================================
+art group file: village1cam-ag  (DGO: VI1.DGO)
+jg name (map key): village1cam-lod0
+art_name: village1cam-lod0
+joint count: 4
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	beachcam	parent=1
+  3	camera	parent=1
+anim count: 1
+  anim: village1cam-anim
+    speed=0.122223 num_frames=23 fixed_qwc=15 frame_qwc=3
+    hdr num_joints=2 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=144 data32=12 data16=4 bytes
+    frame streams (frame 0): data64=16 data32=4 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=1344 streams=896
+
+================================================================
+art group file: warp-gate-switch-ag  (DGO: VI1.DGO)
+jg name (map key): warp-gate-switch-lod0
+art_name: warp-gate-switch-lod0
+joint count: 4
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	main	parent=1
+  3	button	parent=2
+anim count: 1
+  anim: warp-gate-switch-down
+    speed=1 num_frames=13 fixed_qwc=16 frame_qwc=2
+    hdr num_joints=2 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=144 data32=12 data16=20 bytes
+    frame streams (frame 0): data64=0 data32=4 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=672 streams=384
+
+================================================================
+art group file: warpgate-ag  (DGO: VI1.DGO)
+jg name (map key): warpgate-lod0
+art_name: warpgate-lod0
+joint count: 4
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	beachcam	parent=1
+  3	camera	parent=1
+anim count: 0
+
+================================================================
+art group file: water-anim-village1-ag  (DGO: VI1.DGO)
+jg name (map key): water-anim-village1-fountain-lod0
+art_name: water-anim-village1-fountain-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 0
+
+================================================================
+art group file: water-anim-village1-ag  (DGO: VI1.DGO)
+jg name (map key): water-anim-village1-lod0
+art_name: 
+joint count: 0
+joints (index, name, parent index [jg position, -1 = none]):
+anim count: 1
+  anim: water-anim-village1-idle
+    speed=0.5 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: water-anim-village1-ag  (DGO: VI1.DGO)
+jg name (map key): water-anim-village1-rice-paddy-lod0
+art_name: water-anim-village1-rice-paddy-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 0
+
+================================================================
+art group file: water-anim-village1-ag  (DGO: VI1.DGO)
+jg name (map key): water-anim-village1-rice-paddy-mid-lod0
+art_name: water-anim-village1-rice-paddy-mid-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 0
+
+================================================================
+art group file: water-anim-village1-ag  (DGO: VI1.DGO)
+jg name (map key): water-anim-village1-rice-paddy-top-lod0
+art_name: water-anim-village1-rice-paddy-top-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 0
+
+================================================================
+art group file: windmill-sail-ag  (DGO: VI1.DGO)
+jg name (map key): windmill-sail-lod0
+art_name: windmill-sail-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 1
+  anim: windmill-sail-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: windspinner-ag  (DGO: VI1.DGO)
+jg name (map key): windspinner-lod0
+art_name: windspinner-lod0
+joint count: 3
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	boneless	parent=1
+anim count: 1
+  anim: windspinner-idle
+    speed=1 num_frames=1 fixed_qwc=15 frame_qwc=1
+    hdr num_joints=1 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=136 data32=8 data16=16 bytes
+    frame streams (frame 0): data64=0 data32=0 data16=0 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=256 streams=160
+
+================================================================
+art group file: yakow-ag  (DGO: VI1.DGO)
+jg name (map key): yakow-lod0
+art_name: yakow-lod0
+joint count: 33
+joints (index, name, parent index [jg position, -1 = none]):
+  0	align	parent=-1
+  1	prejoint	parent=-1
+  2	main	parent=1
+  3	chest	parent=2
+  4	neck	parent=3
+  5	head	parent=4
+  6	Lshoulder	parent=3
+  7	Lelbow	parent=6
+  8	Lhand	parent=7
+  9	Rshoulder	parent=3
+  10	Relbow	parent=9
+  11	Rhand	parent=10
+  12	loSpine	parent=2
+  13	hips	parent=12
+  14	Lthigh	parent=13
+  15	Lknee	parent=14
+  16	Lankle	parent=15
+  17	Lball	parent=16
+  18	tail1	parent=13
+  19	tail2	parent=18
+  20	tail3	parent=19
+  21	Rthigh	parent=13
+  22	Rknee	parent=21
+  23	Rankle	parent=22
+  24	Rball	parent=23
+  25	jaw	parent=5
+  26	jawEND	parent=25
+  27	leftEAR	parent=5
+  28	leftEAREND	parent=27
+  29	leftEAR1	parent=5
+  30	rightEAREND	parent=29
+  31	LmiddleA	parent=8
+  32	RmiddleA	parent=11
+anim count: 8
+  anim: yakow-idle
+    speed=0.25 num_frames=16 fixed_qwc=40 frame_qwc=14
+    hdr num_joints=31 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=208 data32=228 data16=124 bytes
+    frame streams (frame 0): data64=168 data32=20 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4224 streams=3888
+  anim: yakow-graze
+    speed=0.125001 num_frames=41 fixed_qwc=38 frame_qwc=16
+    hdr num_joints=31 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=152 data32=244 data16=132 bytes
+    frame streams (frame 0): data64=224 data32=4 data16=12 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=11104 streams=10368
+  anim: yakow-walk
+    speed=0.25 num_frames=16 fixed_qwc=37 frame_qwc=16
+    hdr num_joints=31 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=144 data32=244 data16=124 bytes
+    frame streams (frame 0): data64=232 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4688 streams=4352
+  anim: yakow-run
+    speed=0.25 num_frames=16 fixed_qwc=36 frame_qwc=18
+    hdr num_joints=31 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=152 data32=220 data16=124 bytes
+    frame streams (frame 0): data64=224 data32=28 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=5184 streams=4848
+  anim: yakow-kicked
+    speed=0.25 num_frames=9 fixed_qwc=37 frame_qwc=17
+    hdr num_joints=31 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=152 data32=236 data16=124 bytes
+    frame streams (frame 0): data64=224 data32=12 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=3040 streams=2816
+  anim: yakow-walk-right
+    speed=0.25 num_frames=16 fixed_qwc=37 frame_qwc=16
+    hdr num_joints=31 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=144 data32=244 data16=124 bytes
+    frame streams (frame 0): data64=232 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4688 streams=4352
+  anim: yakow-walk-left
+    speed=0.25 num_frames=16 fixed_qwc=37 frame_qwc=16
+    hdr num_joints=31 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=144 data32=244 data16=124 bytes
+    frame streams (frame 0): data64=232 data32=4 data16=4 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=4688 streams=4352
+  anim: yakow-kicked-in-place
+    speed=0.25 num_frames=31 fixed_qwc=37 frame_qwc=17
+    hdr num_joints=31 matrix_bits=0 mat[0]=1 mat[1]=1
+    fixed streams: data64=152 data32=236 data16=124 bytes
+    frame streams (frame 0): data64=224 data32=12 data16=20 bytes; uniform across frames: yes
+    blerc bytes: 0
+    total compressed bytes: control=9024 streams=8448
+
