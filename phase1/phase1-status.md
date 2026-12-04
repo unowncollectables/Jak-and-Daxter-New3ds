@@ -216,3 +216,21 @@ camera). Village2's cast is converted and placed on paper
 not extracted yet — characters are the named next step, not in
 this build. BUILD_NUM=15 verified in the compiled ELF at both
 banner sites. Awaiting Nate's hardware verdict.
+
+**Build 16** — the re-issue + Rock Village populated (see
+`builds/TEST-CARD-BUILD16.md`, `phase1/build16-worklog.md`,
+`phase1/reissue/`). Nate approved re-issuing the shipped bundles
+with the converter's `--split-big-draws` fix: village1 chunk 8 had
+25,862 corrupt tris on disk, village2 chunks 4/6/13 were wrapped
+(210,252 tris in affected chunks). Both bundles re-issued and
+census-proven (tri totals exact, soup equality vs the unwrapped
+originals, every chunk ≤ 60,000 verts with distinct_indices ==
+vcount); the split is now the converter DEFAULT with five
+byte-exact regression gates. Village2's cast integrated per
+`phase1/village2/cast-integration.md` (additive
+setupCharsVillage2, cast=village2 config key, texcache force-off
+lifted for this cast only): 9 characters with real janim clips at
+retail placements. One binary, two runs (village1 A/B vs Build 14,
+village2 + cast vs Build 15). BUILD_NUM=16 verified in the
+compiled ELF at both banner sites. Awaiting Nate's hardware
+verdict.

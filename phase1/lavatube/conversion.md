@@ -341,3 +341,12 @@ per chunk, hard reject if `num_chunks > MAX_CHUNKS 40`.
 - Nothing else: textures and merc converted with the shipped
   tools unmodified; placements ran with the village1 method
   unmodified.
+
+**Decision update (Dec 4, 2026, Build 16):** the port owner
+approved the re-issue ("do what you must to make it right"). The
+village1 and village2 bundles were re-issued with
+`--split-big-draws` and census-proven (phase1/reissue/), the split
+became the converter default (`--no-split-big-draws` restores the
+old behaviour; five byte-exact regression gates), and the
+re-issued bundles shipped in Build 16 for their reflight. §7.3's
+open question is closed.

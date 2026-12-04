@@ -400,11 +400,20 @@ static constexpr u32 kChunkVertCap = 60000;
 // the rest unreachable/wrapped. With this flag, such a draw is split
 // at tri granularity across chunks (extra OutDraw records, same
 // tex/flags; tris unchanged, boundary verts duplicated per chunk).
-// DEFAULT OFF: flag-off output is byte-identical to the shipped
-// converter for village1 + village2 (regression gate,
-// phase1/lavatube/conversion.md). Enabling it for the shipped levels
-// is a deliberate re-issue decision for the port owner, not a default.
-static bool g_split_big_draws = false;
+// DEFAULT ON since Build 16 (Dec 4, 2026): the port owner approved
+// the re-issue ("do what you must to make it right"), the shipped
+// village1 + village2 bundles were re-issued with the split
+// (phase1/reissue/), and this flag became the default so future
+// levels cannot silently wrap. --no-split-big-draws restores the
+// pre-Build-16 behaviour; regression gates for the flip (all run
+// Dec 4, 2026, recorded in phase1/reissue/README.md): village1
+// default == re-issued bundle, village1 --no-split == the original
+// shipped bundle, same pair for village2, and lavatube default ==
+// its shipped (split) bundle. Chunks/draws under the cap are
+// untouched by the split path by construction (it only engages on
+// an over-cap draw), so levels with no over-cap draw convert
+// byte-identically under either setting.
+static bool g_split_big_draws = true;
 static std::vector<Chunk> g_chunks;
 static Chunk* g_cur = nullptr;
 static void new_chunk() {
@@ -663,8 +672,10 @@ int main(int argc, char** argv) {
   // above was built before that scope split and is retained in-source
   // for reference/reuse by that lane; it is not Build 4's texture path.
   bool no_textures = argc > 5 && std::string(argv[5]) == "--no-textures";
-  for (int ai = 5; ai < argc; ai++)
+  for (int ai = 5; ai < argc; ai++) {
     if (std::string(argv[ai]) == "--split-big-draws") g_split_big_draws = true;
+    if (std::string(argv[ai]) == "--no-split-big-draws") g_split_big_draws = false;
+  }
   auto data = file_util::read_binary_file(std::string(argv[1]));
   auto decomp = compression::decompress_zstd(data.data(), data.size());
   tfrag3::Level lev;
