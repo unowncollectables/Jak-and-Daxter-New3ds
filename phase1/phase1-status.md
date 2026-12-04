@@ -8,6 +8,54 @@ go / redefine / park. This page is the programme state in one
 read; the evidence lives in the verdict files and work logs it
 points at.
 
+**Build 19 hardware verdict landed Dec 4, 2026** (log side;
+`hardware-verdict-build5.md`, Build 19 section): Sandover 50.02 ms
+with the round-2 skinning priced at ~8.1 ms all-in for 13 chars;
+Rock Village 49.61 ms with a **5-of-9 cast (defect — fix lane
+open)**; Citadel/Lavatube and the cull A/B still unflown.
+
+**Build 21 hardware verdict landed Dec 4, 2026** (same file,
+Build 21 section; log + Nate's Citadel photo): Sandover
+unchanged (50.01 ms, 13/13). **The village2 drain is
+convicted byte-exact** — geometry 27.84 MB + **texcache
+payload 3.11 MB, which is LINEAR, disproving Build 20's
+"VRAM-backed" correction** + 583 KB of characters; warrior
+misses by 13,640 B of pure arithmetic, no staging waste
+anywhere. Fix: a ~1 MiB texcache budget trim (Build 22).
+The pool itself is the deeper story: entry lfree is
+31,660,032 B at every level, but only ~1.3 MB of the
+~18.7 MB held against the 48 MiB header has a source
+candidate — the effective linear region behaves as
+~32 MiB; Build 22 carries the init-step trace that finds
+the clamp. Lavatube GEOFAIL'd exactly as designed
+(lfree=291,456 after 20 chunks; residency crew's tree is
+the fix). **Citadel: pool exhaustion convicted** — its
+geometry (30.65 MB) leaves 1.01 MB, textures fail from
+~#81 of 1,216, and the photo's "Characters 14/14" counts
+attempts, not successes (cast reality ≤9 of 14); the
+bottom-screen static's writer is below the harness, and
+the hang's live suspect is a GPU/SYNCDRAW stall on frame
+0 at ≤5 KB free. Build 22 (spike2-b22) carries the
+convicted set: budget trim, preload reserve, negative
+cache, success counting, load-phase flush gating
+(class 7) + failure-log retention (class 67), and the
+discriminator instrumentation.
+
+**Build 20 hardware verdict landed Dec 4, 2026** (same file,
+Build 20 section): all four levels selected in one launch.
+Sandover identical (50.02 ms); Rock Village got its clean-exit
+FINAL (50.26 ms, texcache exact) but the cast is **6 of 9 — the
+48 MiB heap raise did NOT close the defect**, and the exhaustion
+theory is revised (effective ceiling behaves like ~32 MiB; the
+runtime grant is unproven). **Lavatube cannot load at all**:
+its geometry alone is 48.43 MiB of linear memory, more than
+the whole heap — a residency redesign lane, not a heap bump
+(`phase1/build21-lane.md`). Citadel's capture truncated
+mid-cast-load (no verdict). The cull A/B is now BLOCKED on
+lavatube loading, not merely unflown. Build 21 source
+(spike2-b21) carries the pool telemetry + split LOADFAIL stages
+that settle the grant question; packaging is the parent step.
+
 ## Spike 1 — GOAL compiler (ARMv6 backend): CLOSED ✅
 
 GOAL-compiled code runs correctly on Nate's real New 3DS.
@@ -42,14 +90,20 @@ hardware, in the from-scratch renderer:
 | 8 | + shrub layer, 264 draws / 508,695 tris | **~27.9 fps** (AVG 35.88 ms, MAX 39.88) — the vegetation price is ~7.4 ms vs Build 5 |
 | 15 | village2 static via texcache, 590,437 tris | ~23.7 fps (AVG 42.12 ms), texcache hardware-proven exact |
 | 17 | selector: village1 (13-char cast) then village2 (9-char cast), one launch | village1 FINAL AVG 53.53 ms; village2 FINAL AVG 50.02 ms — selector hardware-proven |
+| 19 | village1 + village2 (cull off), corrected ETC1A4 bundles, skinning round 2 | village1 FINAL AVG **50.02 ms** (−3.51 vs B17, same cast — the round-2 dividend); village2 STAT AVG 49.61 ms with a partial cast. **Defect: village2 cast 5 of 9** (warrior/gambler/geologist/sharkey FALLBACK, fix lane open). Citadel/Lavatube flights and the cull=on A/B from the B19 card were NOT exercised |
+| 20 | all 4 levels in one launch; 48 MiB linear heap + LOADFAIL stages + leak plugs | village1 FINAL **50.02 ms** (13/13); village2 FINAL **50.26 ms**, texcache exact, cast **6 of 9** (sharkey gained; warrior/gambler/geologist still fail — heap raise insufficient, theory revised); **lavatube LOAD FAILED** (geometry 48.43 MiB > heap — residency defect); citadel capture truncated mid-load (no verdict); cull A/B blocked on lavatube |
 
 Texture pipeline proven end to end: 667 textures → 2.63 MB
 (ETC1 412 / ETC1A4 220 / fallback formats 35). One item still rides on
 Nate's eyes: the **ETC1A4 alpha byte-order verdict** (smooth fades /
 clean cutouts vs blocky scrambled transparency) — asked on the Build 5
-and later cards, still not answered as of Dec 4. It changes nothing
-structural: wrong = one converter byte-order flip. A host-side audit
-(Lane F) is in flight on night shift 1.
+and later cards, still not answered as of Dec 4. Night shift 1
+closed it host-side: the converter had packed alpha nibbles
+transposed with flipped polarity (witness pixels decode at the
+intended values after a one-loop fix), and all bundles were
+re-issued — Build 19's hardware log confirms the corrected bundles
+load and fly on both village levels. What remains open is only
+Nate's eyes confirming the fades/cutouts now *look* as authored.
 
 Nate's gate stands, and the exit report grades it exactly that
 way: 60 fps is the pass bar; solid-30 is a stop-and-decide, not a
