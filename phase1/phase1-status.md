@@ -177,3 +177,17 @@ hut). Census flight: per-character costs + frame total in the log
 price the full cast (Build 12 baseline: 3 chars ≈3.2 ms, frame
 39.63 ms). BUILD_NUM=13 verified in the compiled ELF at both
 banner sites. Awaiting Nate's hardware verdict.
+
+**Build 14** — Build 13's census flight with its startup crash
+fixed (see `phase1/crash-analysis-build13.md`). Nate's Build 13 run
+crashed before the first frame (crash_dump_00000025): alignment
+fault in loadAnimFor's invbind transpose — J3DA joint records are
+packed without alignment padding, most matrices in every cast file
+sit at non-4-aligned offsets, and Build 13's compile read them with
+vldr where Builds 11/12 happened to use scalar ldr. Fix: the matrix
+stages through an aligned stack copy via memcpy (verified in the
+Build 14 ELF), and mtxFromStorage got the same treatment for frame
+matrices. Content identical to Build 13 (13 characters, real
+placements, janim clips, 5-shot tour). BUILD_NUM=14 verified in
+the compiled ELF at both banner sites. Awaiting Nate's hardware
+verdict.
