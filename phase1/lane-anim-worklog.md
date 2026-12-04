@@ -100,3 +100,67 @@ pipeline honestly supports it.
   he may float or sink by a few cm on the real ground surface.
 - Phase B's close-up assumes he is at his placement spot; if the
   placement is off, Phase A still prices the scene + skinning.
+
+---
+
+# Animation lane worklog — Phase 1 / Build 10 (skinning optimisation)
+
+Dec 3, 2026. Brief: Build 9's verdict priced skinning at
+**2.237 ms/frame** for Samos (design model: 0.2–0.5 ms) — profile
+the pass, optimise toward ≤0.5 ms, ship a pure A/B Build 10.
+Full write-up: `phase1/merc/skin-optimisation.md`; bench + sources:
+`phase1/merc/skin/`.
+
+## Profile (where the 2.237 ms went)
+
+Cross-compiled Build 9's loop with the device flags and read the
+disassembly. ~97 dynamic instructions/vertex at ~4.5 cycles each —
+stall-bound, not flop-bound:
+- per influence: a `vcmp`+`vmrs`+branch zero-weight test (vmrs
+  serialises the pipelines), 12 individual `vldr`s for the bone
+  matrix, serial row chains;
+- per vertex: the world matrix applied per vertex, uv/colour
+  re-derived per frame including **three `vdiv.f32`** (blocking,
+  ~15–20+ cycles each) for `rgba/255`;
+- memory: 216 KB AoS source streamed + 133 KB output written and
+  flushed per frame;
+- composeBones recomputing `sway*rise` / `(sway*rise)*rock` per
+  bone (~170 matmuls where ~68 suffice).
+
+## What Build 10 does
+
+- Load-time conversion to a bucket-ordered SoA layout
+  (`skin_opt.h`): vertices sorted by influence count (k order
+  preserved), positions in one tight stream, index buffer remapped
+  by the same permutation. Bundle untouched (md5 = Build 9's).
+- Precomposed 3x4 palette (`(W·B)` rows 0–2, once per frame);
+  per-vertex world transform gone; palette is 3.6 KB, L1-resident.
+- Split buffers: positions only (12 B/vert, 49.9 KB flush/frame);
+  uv+colour written once at load with Build 9's exact expressions.
+- Hand-written **VFP assembly** for buckets 1+2 (98.3% of verts;
+  `skin_asm.s`): batch `vldmia` matrix loads, interleaved row
+  chains — ~27/~49 instructions per vertex vs GCC's ~64/~74.
+  (The ARM11 has no NEON; VFPv2 is the whole story.)
+- composeBones hoisting of the two shared products — bit-identical
+  output, ~170 → ~68 matmuls.
+
+## Correctness evidence (host bench, full 90 s idle cycle)
+
+- Bone palettes, Build 10 compose vs Build 9: 6,481,200 floats,
+  **0 differ**.
+- Asm buckets vs C buckets under `qemu-arm -cpu arm11mpcore`:
+  67,339,668 floats, **0 differ**.
+- Build 10 vs Build 9 positions: 75.95% bitwise identical, max
+  deviation **7.629e-06 m**, zero floats off by >1e-5 m.
+- Shipped ELF verified: asm symbol present, one call site,
+  BUILD_NUM 10 in the binary; only the pre-existing strncpy
+  warning (carried since Build 2).
+
+## Expectation
+
+Modelled device cost ≈ **0.37–0.45 ms** (from instruction counts +
+VFPv2 latencies; host x86 ratio 2.40× under-weights the removed
+divides/streaming). Honest floor ~0.55–0.6 ms if stalls run 1.5×
+worse than modelled. Frame average should drop ~1.8 ms to
+≈36.7 ms if the model holds. Awaiting Nate's hardware verdict —
+`skin_total_avg` in the Build 10 log is the A/B number.

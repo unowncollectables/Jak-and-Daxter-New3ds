@@ -67,7 +67,10 @@ numbers for his go / redefine / park call.
    actor positions), blerc faces, envmap effects — and Jak/Daxter
    themselves: their art groups are NOT in the FR3 merc data at
    all (named finding; an art-group extraction problem, not a
-   conversion gap). Awaiting Nate's hardware verdict on Build 9.
+   conversion gap). Build 9's hardware verdict: Samos flies at
+   ~26 fps in the full scene, but skinning measured 2.237 ms/frame
+   — the 0.2–0.5 ms cost model falsified ~5–10×. Build 10 (below)
+   is the optimisation pass answering it.
 2. **Texture streaming for the heavy levels.** Village1 is resident
    whole (2.63 MB of textures) and that does not scale: Citadel's
    texture set is ~35.4 MB and lavatube's geometry runs ~2.4×
@@ -94,3 +97,13 @@ Build 8's full scene (508,695 tris) + Samos skinned and idling in the
 village (5,163 tris), with a Phase B close-up camera on him after
 45 s. It prices CPU skinning on device and re-asks the alpha
 question. Build 8 (full vegetation) remains the scene-cost baseline.
+
+**Build 10** — the skinning A/B (see `builds/TEST-CARD-BUILD10.md`):
+Build 9 with only the skinning implementation replaced — load-time
+SoA bucket layout, precomposed 3x4 palette, split position/static
+buffers, VFP assembly for the hot buckets, hoisted composeBones
+(`phase1/merc/skin-optimisation.md`). Host evidence: bone palettes
+bit-identical to Build 9, asm bit-identical to the C path under
+qemu-arm, positions within 7.6e-06 m of Build 9 over the full idle
+cycle. Modelled skinning ≈0.37–0.45 ms vs Build 9's measured
+2.237 ms; Nate's run is the verdict.
