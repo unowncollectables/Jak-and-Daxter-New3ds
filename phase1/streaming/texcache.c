@@ -45,6 +45,8 @@ static int    g_active = -1;
 static uint32_t g_budget = TEXCACHE_DEFAULT_BUDGET;
 static uint64_t g_tick = 0;
 static TexCacheStats g_stats;
+static TexCacheProgressCb g_progress_cb = NULL; // default: no callback
+static void*  g_progress_ctx = NULL;
 
 static uint32_t rd32(const uint8_t* p) { uint32_t v; memcpy(&v, p, 4); return v; }
 
@@ -442,25 +444,44 @@ const TexCacheTex* texcache_get(int slot, int local_id)
 	return entry_install(slot, local_id, false);
 }
 
+void texcache_set_progress_cb(TexCacheProgressCb cb, void* ctx)
+{
+	g_progress_cb = cb;
+	g_progress_ctx = ctx;
+}
+
 int texcache_preload(int slot, bool mip0_only)
 {
 	if (slot < 0 || slot >= TEXCACHE_MAX_BUNDLES || !g_bundles[slot].open)
 		return -1;
 	Bundle* b = &g_bundles[slot];
 	int loaded = 0;
+	uint32_t last_reported = 0;
 	for (uint32_t i = 0; i < b->count; i++) {
 		int idx = b->remap[i];
-		if (idx >= 0 && !g_pool[idx].partial)
-			continue; // already fully resident
-		if (idx >= 0 && mip0_only)
-			continue; // partial already satisfies a mip0 preload
-		if (idx >= 0) {
+		if (idx >= 0 && !g_pool[idx].partial) {
+			// already fully resident: counts as processed below
+		} else if (idx >= 0 && mip0_only) {
+			// partial already satisfies a mip0 preload: also processed
+		} else if (idx >= 0) {
 			if (texcache_get(slot, (int)i))
 				loaded++;
 		} else if (entry_install(slot, (int32_t)i, mip0_only)) {
 			loaded++;
 		}
+		// Progress: `done` is entries processed so far (resident skips
+		// included). Throttled to one call per 8 entries; the final
+		// (count, count) call after the loop tops it up.
+		if (g_progress_cb) {
+			uint32_t done = i + 1;
+			if ((done % 8u) == 0) {
+				g_progress_cb(g_progress_ctx, done, b->count);
+				last_reported = done;
+			}
+		}
 	}
+	if (g_progress_cb && last_reported != b->count)
+		g_progress_cb(g_progress_ctx, b->count, b->count);
 	return loaded;
 }
 

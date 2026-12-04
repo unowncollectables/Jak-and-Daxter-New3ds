@@ -232,5 +232,23 @@ setupCharsVillage2, cast=village2 config key, texcache force-off
 lifted for this cast only): 9 characters with real janim clips at
 retail placements. One binary, two runs (village1 A/B vs Build 14,
 village2 + cast vs Build 15). BUILD_NUM=16 verified in the
-compiled ELF at both banner sites. Awaiting Nate's hardware
-verdict.
+compiled ELF at both banner sites. **Hardware verdict (Dec 4, run
+1 log): re-issued Sandover flew exactly (chunks=17, 508,695 tris,
+13 mercs, 53.49 ms). Nate's UX feedback in the same message —
+no config swapping; wants a loading bar — became Build 17.**
+
+**Build 17** — self-selecting levels + the loading bar (see
+`builds/TEST-CARD-BUILD17.md`, `phase1/build17-worklog.md`,
+`phase1/build17/`). Nate's rules landed: the harness scans
+sdmc:/jakp0/ for level bundles and offers what it finds in a
+boot selector (D-Pad + A; START after a flight returns to the
+selector, so all levels are visitable in one launch / one log);
+config.txt is defaults-only. Every load stage reports real work
+units (geometry chunks, textures converted, texcache entries via
+the new progress callback, characters) to a top-screen bar filled
+by exactly done/total, throttled to ~120 ms presents, mirrored as
+LOADPROGRESS log lines. Lavatube (34 chunks / 1,087,696 tris) and
+citadel (17 chunks / 666,996 tris) join the package and the
+selector as first flights — static scenes, no casts yet, orbits
+derived from their bundles' vertex bounds. BUILD_NUM=17.
+Awaiting Nate's hardware verdict.

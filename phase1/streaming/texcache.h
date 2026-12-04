@@ -96,6 +96,21 @@ int texcache_bundle_count(int slot); // -1 if slot empty
 
 // Residency policy.
 void texcache_set_pinned(int slot, bool pinned); // pinned: never purged
+
+// Optional progress reporting for the synchronous full pre-load done by
+// texcache_preload(). Set a callback before texcache_activate() and it
+// fires during the pre-load that activate performs (activate itself is
+// unchanged). `done` counts entries processed so far -- including
+// entries skipped because they were already resident -- out of `total`
+// bundle entries, so the final invocation is always exactly
+// (total, total). Invocations are throttled to at most one per 8
+// entries, plus the final one. Passing a NULL callback (the default)
+// disables reporting; stats, residency and return values are identical
+// either way. The callback is a registration, not cache state:
+// texcache_init() does not clear it.
+typedef void (*TexCacheProgressCb)(void* ctx, uint32_t done, uint32_t total);
+void texcache_set_progress_cb(TexCacheProgressCb cb, void* ctx);
+
 int  texcache_activate(int slot);   // make slot the current level:
                                     // demotes the previous current;
                                     // full pre-load of the new current
