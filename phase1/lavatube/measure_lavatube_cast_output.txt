@@ -1,0 +1,151 @@
+======================================================================
+assistant-lavatube-start: assistant-lavatube-start-lod0.j3da clip=assistant-lavatube-start-idle frames=13 fps=3.673 loop=3.539s joints=94 K=92 palette=95 mbits=0
+  M0 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  M1 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  bind non-unit: 4/94 e.g. [('lTopStrap2', (0.103, 0.103, 0.103)), ('rTopStrap2', (0.103, 0.103, 0.103)), ('lBotStrap2', (0.103, 0.103, 0.103)), ('rBotStrap2', (0.103, 0.103, 0.103))]
+  tq/bind local ratio f0: min=0.978 max=5.209 mean=1.047 n=88
+  main f0: trans=(4.9199, 2.5039, 5.7588) rot=178.4 deg about (-0.024,-0.021,+0.999) scale=(1.0, 1.0, 1.0)
+  main drift: max|t-t0|=0.0147 m; span x=0.0146 y=0.0000 z=0.0010
+  skin: 3880 verts max_bones=91 bind height=2.7434 (y +0.0000..+2.7434)
+  [ident nocomp] height 2.7599..2.7796  ymin +0.9762..+0.9765
+  [ident fold] height 2.7627..2.7866  ymin -1.2530..-1.2288
+  [FULL nocomp] height 2.7599..2.7796  ymin +0.9762..+0.9765
+  [FULL fold] height 2.7627..2.7866  ymin -1.2530..-1.2288
+  loop seam f0 vs f12 (ident): RMS=0.24 cm max=0.82 cm
+  landmarks f0 (ident): main=(+4.920,+2.504,+5.759); hips=(+4.919,+2.461,+5.757); head=(+4.946,+3.254,+5.768); Lball=(+4.689,+0.992,+5.777); Rball=(+4.919,+0.991,+5.657); Lankle=(+4.672,+1.199,+5.842); Rankle=(+4.919,+1.140,+5.816)
+  feet centre f0: (+4.804,+0.991,+5.717); authored facing L/R: +165.64/-180.00 deg (atan2(x,z))
+======================================================================
+energyhub: energyhub-lod0.j3da clip=energyhub-idle frames=1 fps=15.000 loop=0.067s joints=3 K=1 palette=4 mbits=0
+  M0 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  M1 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  bind non-unit: 0/3 (all unit)
+  main f0: trans=(0.0, 0.0, 0.0) rot=0.0 deg about (+0.000,+0.000,+0.000) scale=(1.0, 1.0, 1.0)
+  main drift: max|t-t0|=0.0000 m; span x=0.0000 y=0.0000 z=0.0000
+  skin: 582 verts max_bones=3 bind height=13.8795 (y -5.7998..+8.0797)
+  [ident nocomp] height 13.8795..13.8795  ymin -5.7998..-5.7998
+  [ident fold] height 13.8795..13.8795  ymin -5.7998..-5.7998
+  [FULL nocomp] height 13.8795..13.8795  ymin -5.7998..-5.7998
+  [FULL fold] height 13.8795..13.8795  ymin -5.7998..-5.7998
+  loop seam f0 vs f0 (ident): RMS=0.00 cm max=0.00 cm
+  landmarks f0 (ident): 
+======================================================================
+energybase: energybase-lod0.j3da clip=energybase-idle frames=31 fps=7.500 loop=4.133s joints=24 K=22 palette=25 mbits=0
+  M0 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  M1 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  bind non-unit: 0/24 (all unit)
+  tq/bind local ratio f0: min=0.997 max=1.000 mean=1.000 n=22
+  main f0: trans=(-0.0947, 18.5762, -0.0752) rot=0.0 deg about (+0.000,+0.000,+0.000) scale=(1.0, 1.0, 1.0)
+  main drift: max|t-t0|=0.0000 m; span x=0.0000 y=0.0000 z=0.0000
+  skin: 5607 verts max_bones=24 bind height=39.4175 (y +7.6509..+47.0684)
+  [ident nocomp] height 39.5786..40.0366  ymin +7.0321..+7.4901
+  [ident fold] height 39.5786..40.0366  ymin -11.5441..-11.0861
+  [FULL nocomp] height 39.5786..40.0366  ymin +7.0321..+7.4901
+  [FULL fold] height 39.5786..40.0366  ymin -11.5441..-11.0861
+  loop seam f0 vs f30 (ident): RMS=4.42 cm max=14.52 cm
+  landmarks f0 (ident): main=(-0.095,+18.576,-0.075)
+======================================================================
+energydoor: energydoor-lod0.j3da clip=energydoor-idle frames=32 fps=15.000 loop=2.133s joints=8 K=6 palette=9 mbits=0
+  M0 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  M1 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  bind non-unit: 0/8 (all unit)
+  tq/bind local ratio f0: min=1.000 max=1.082 mean=1.027 n=3
+  main f0: trans=(0.0, 0.0, 0.0) rot=0.0 deg about (+0.000,+0.000,+0.000) scale=(1.0, 1.0, 1.0)
+  main drift: max|t-t0|=0.0000 m; span x=0.0000 y=0.0000 z=0.0000
+  skin: 2501 verts max_bones=8 bind height=42.9391 (y -21.4695..+21.4695)
+  [ident nocomp] height 38.8440..60.8763  ymin -20.3331..-16.0811
+  [ident fold] height 38.8440..60.8763  ymin -20.3331..-16.0811
+  [FULL nocomp] height 38.8440..60.8763  ymin -20.3331..-16.0811
+  [FULL fold] height 38.8440..60.8763  ymin -20.3331..-16.0811
+  loop seam f0 vs f31 (ident): RMS=2388.13 cm max=3049.75 cm
+  landmarks f0 (ident): main=(+0.000,+0.000,+0.000)
+======================================================================
+chainmine: chainmine-lod0.j3da clip=chainmine-idle frames=61 fps=15.000 loop=4.067s joints=6 K=4 palette=7 mbits=0
+  M0 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  M1 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  bind non-unit: 0/6 (all unit)
+  tq/bind local ratio f0: min=1.000 max=1.000 mean=1.000 n=3
+  main f0: trans=(0.0, 0.0, 0.0) rot=0.0 deg about (+0.000,+0.000,+0.000) scale=(1.0, 1.0, 1.0)
+  main drift: max|t-t0|=0.0000 m; span x=0.0000 y=0.0000 z=0.0000
+  skin: 1945 verts max_bones=6 bind height=24.5616 (y -23.0010..+1.5606)
+  [ident nocomp] height 24.4288..24.5492  ymin -22.9886..-22.8682
+  [ident fold] height 24.4288..24.5492  ymin -22.9886..-22.8682
+  [FULL nocomp] height 24.4288..24.5492  ymin -22.9886..-22.8682
+  [FULL fold] height 24.4288..24.5492  ymin -22.9886..-22.8682
+  loop seam f0 vs f60 (ident): RMS=0.00 cm max=0.00 cm
+  landmarks f0 (ident): main=(+0.000,+0.000,+0.000)
+======================================================================
+lavaballoon: lavaballoon-lod0.j3da clip=lavaballoon-idle frames=31 fps=15.000 loop=2.067s joints=9 K=7 palette=10 mbits=0
+  M0 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  M1 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  bind non-unit: 5/9 e.g. [('main', (0.75, 0.75, 0.75)), ('lefttop', (0.75, 0.75, 0.75)), ('righttop', (0.75, 0.75, 0.75)), ('leftbot', (0.75, 0.75, 0.75))]
+  tq/bind local ratio f0: min=0.998 max=1.000 mean=0.999 n=6
+  main f0: trans=(0.0, 0.0, 0.0) rot=0.0 deg about (+0.000,+0.000,+0.000) scale=(0.7488, 0.7488, 0.75)
+  main drift: max|t-t0|=0.0000 m; span x=0.0000 y=0.0000 z=0.0000
+  skin: 165 verts max_bones=9 bind height=5.5967 (y -1.3290..+4.2677)
+  [ident nocomp] height 4.6267..4.8429  ymin -0.6027..-0.4244
+  [ident fold] height 6.1790..6.4678  ymin -0.8049..-0.5668
+  [FULL nocomp] height 4.6267..4.8429  ymin -0.6027..-0.4244
+  [FULL fold] height 6.1790..6.4678  ymin -0.8049..-0.5668
+  loop seam f0 vs f30 (ident): RMS=0.00 cm max=0.00 cm
+  landmarks f0 (ident): main=(+0.000,+0.000,+0.000)
+======================================================================
+lavabase: lavabase-lod0.j3da clip=lavabase-idle frames=31 fps=15.000 loop=2.067s joints=9 K=7 palette=10 mbits=0
+  M0 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  M1 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  bind non-unit: 0/9 (all unit)
+  tq/bind local ratio f0: min=1.000 max=1.004 mean=1.001 n=7
+  main f0: trans=(-1.0254, 0.0, -3.4023) rot=0.0 deg about (+0.000,+0.000,+0.000) scale=(1.0, 1.0, 1.0)
+  main drift: max|t-t0|=0.0000 m; span x=0.0000 y=0.0000 z=0.0000
+  skin: 156 verts max_bones=6 bind height=6.0579 (y -1.1899..+4.8680)
+  [ident nocomp] height 6.0204..6.6642  ymin -1.1899..-1.1899
+  [ident fold] height 6.0204..6.6642  ymin -1.1899..-1.1899
+  [FULL nocomp] height 6.0204..6.6642  ymin -1.1899..-1.1899
+  [FULL fold] height 6.0204..6.6642  ymin -1.1899..-1.1899
+  loop seam f0 vs f30 (ident): RMS=0.00 cm max=0.00 cm
+  landmarks f0 (ident): main=(-1.025,+0.000,-3.402)
+======================================================================
+lavafall: lavafall-lod0.j3da clip=lavafall-idle frames=31 fps=15.000 loop=2.067s joints=8 K=6 palette=9 mbits=0
+  M0 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  M1 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  bind non-unit: 0/8 (all unit)
+  tq/bind local ratio f0: min=0.999 max=4.156 mean=1.527 n=6
+  main f0: trans=(0.0, -0.4072, 0.4189) rot=0.0 deg about (+0.000,+0.000,+0.000) scale=(1.0, 1.0, 1.0)
+  main drift: max|t-t0|=0.0000 m; span x=0.0000 y=0.0000 z=0.0000
+  skin: 168 verts max_bones=8 bind height=21.7319 (y +0.0000..+21.7319)
+  [ident nocomp] height 21.5290..21.7331  ymin -0.0021..+0.0042
+  [ident fold] height 21.5290..21.7331  ymin +0.4052..+0.4114
+  [FULL nocomp] height 21.5290..21.7331  ymin -0.0021..+0.0042
+  [FULL fold] height 21.5290..21.7331  ymin +0.4052..+0.4114
+  loop seam f0 vs f30 (ident): RMS=0.00 cm max=0.00 cm
+  landmarks f0 (ident): main=(+0.000,-0.407,+0.419)
+======================================================================
+lavayellowtarp: lavayellowtarp-lod0.j3da clip=lavayellowtarp-idle frames=31 fps=15.000 loop=2.067s joints=6 K=4 palette=7 mbits=0
+  M0 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  M1 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  bind non-unit: 0/6 (all unit)
+  tq/bind local ratio f0: min=1.000 max=1.000 mean=1.000 n=4
+  main f0: trans=(0.0, 3.1553, 0.0) rot=91.0 deg about (-0.129,-0.129,-0.983) scale=(1.0, 1.0, 1.0)
+  main drift: max|t-t0|=0.0000 m; span x=0.0000 y=0.0000 z=0.0000
+  skin: 43 verts max_bones=6 bind height=7.5830 (y -3.7172..+3.8659)
+  [ident nocomp] height 4.7352..7.0833  ymin -3.2223..-0.8815
+  [ident fold] height 2.7500..4.0962  ymin -1.7092..-1.3792
+  [FULL nocomp] height 4.7352..7.0833  ymin -3.2223..-0.8815
+  [FULL fold] height 2.7500..4.0962  ymin -1.7092..-1.3792
+  loop seam f0 vs f30 (ident): RMS=0.00 cm max=0.00 cm
+  landmarks f0 (ident): main=(+0.000,+3.155,+0.000)
+======================================================================
+darkecobarrel: darkecobarrel-lod0.j3da clip=darkecobarrel-idle frames=1 fps=15.000 loop=0.067s joints=4 K=2 palette=5 mbits=0
+  M0 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  M1 FIXED diag=(1.0000,1.0000,1.0000) trans=(0.0, 0.0, 0.0)
+  bind non-unit: 0/4 (all unit)
+  main f0: trans=(0.0, 0.0, 0.0) rot=0.0 deg about (+0.000,+0.000,+0.000) scale=(1.0, 1.0, 1.0)
+  main drift: max|t-t0|=0.0000 m; span x=0.0000 y=0.0000 z=0.0000
+  skin: 1181 verts max_bones=4 bind height=14.9028 (y -14.8154..+0.0875)
+  [ident nocomp] height 14.9004..14.9004  ymin -14.8129..-14.8129
+  [ident fold] height 14.9004..14.9004  ymin -14.8129..-14.8129
+  [FULL nocomp] height 14.9004..14.9004  ymin -14.8129..-14.8129
+  [FULL fold] height 14.9004..14.9004  ymin -14.8129..-14.8129
+  loop seam f0 vs f0 (ident): RMS=0.00 cm max=0.00 cm
+  landmarks f0 (ident): main=(+0.000,+0.000,+0.000)
+
+DONE

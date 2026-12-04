@@ -1,0 +1,65 @@
+lavatube-merc.j3dm: 22 models
+  assistant-lavatube-start-lod0: max_bones=91 verts=3880 tris=5156 draws=21
+  chainmine-lod0: max_bones=6 verts=1945 tris=1650 draws=4
+  darkecobarrel-lod0: max_bones=4 verts=1181 tris=1096 draws=4
+  ecovalve-geo: max_bones=3 verts=142 tris=208 draws=2
+  ef-plane-lod0: max_bones=3 verts=4 tris=2 draws=1
+  energyarm-lod0: max_bones=3 verts=5475 tris=3842 draws=4
+  energyarm-lod1: max_bones=3 verts=960 tris=554 draws=3
+  energyball-lod0: max_bones=3 verts=382 tris=198 draws=3
+  energybase-lod0: max_bones=24 verts=5607 tris=3092 draws=10
+  energydoor-lod0: max_bones=8 verts=2501 tris=1686 draws=13
+  energyhub-lod0: max_bones=3 verts=582 tris=308 draws=4
+  lavaballoon-lod0: max_bones=9 verts=165 tris=224 draws=2
+  lavaballoon-lod1: max_bones=5 verts=66 tris=88 draws=2
+  lavabase-lod0: max_bones=6 verts=156 tris=160 draws=1
+  lavafall-lod0: max_bones=8 verts=168 tris=160 draws=1
+  lavafallsewera-lod0: max_bones=3 verts=720 tris=640 draws=1
+  lavafallsewerb-lod0: max_bones=3 verts=443 tris=384 draws=1
+  lavashortcut-lod0: max_bones=3 verts=902 tris=454 draws=1
+  lavayellowtarp-lod0: max_bones=6 verts=43 tris=54 draws=1
+  racer-explode-lod0: max_bones=18 verts=1945 tris=1630 draws=18
+  racer-geo: max_bones=16 verts=3126 tris=2631 draws=24
+  water-anim-lavatube-energy-lava-lod0: max_bones=3 verts=380 tris=380 draws=1
+
+assistant-lavatube-start-lod0.j3da: jg=assistant-lavatube-start-lod0 joints=94 in_merc=True placed_rows=1
+    clip assistant-lavatube-start-idle: frames=13 K=92 fps=3.673 loop=3.539s mbits=0
+    clip assistant-lavatube-start-idle-b: frames=10 K=92 fps=3.553 loop=2.815s mbits=0
+chainmine-lod0.j3da: jg=chainmine-lod0 joints=6 in_merc=True placed_rows=24
+    clip chainmine-idle: frames=61 K=4 fps=15.000 loop=4.067s mbits=0
+darkecobarrel-lod0.j3da: jg=darkecobarrel-lod0 joints=4 in_merc=True placed_rows=5
+    clip darkecobarrel-idle: frames=1 K=2 fps=15.000 loop=0.067s mbits=0
+ecovalve-geo.j3da: jg=ecovalve-geo joints=3 in_merc=True placed_rows=0
+ef-plane-lod0.j3da: jg=ef-plane-lod0 joints=3 in_merc=True placed_rows=0
+    clip ef-plane-idle: frames=1 K=1 fps=60.000 loop=0.017s mbits=0
+energyarm-lod0.j3da: jg=energyarm-lod0 joints=6 in_merc=True placed_rows=0
+    clip energyarm-idle: frames=61 K=4 fps=15.000 loop=4.067s mbits=0
+energyball-lod0.j3da: jg=energyball-lod0 joints=3 in_merc=True placed_rows=0
+    clip energyball-idle: frames=31 K=1 fps=15.000 loop=2.067s mbits=0
+energybase-lod0.j3da: jg=energybase-lod0 joints=24 in_merc=True placed_rows=1
+    clip energybase-idle: frames=31 K=22 fps=7.500 loop=4.133s mbits=0
+energydoor-lod0.j3da: jg=energydoor-lod0 joints=8 in_merc=True placed_rows=2
+    clip energydoor-idle: frames=32 K=6 fps=15.000 loop=2.133s mbits=0
+energyhub-lod0.j3da: jg=energyhub-lod0 joints=3 in_merc=True placed_rows=1
+    clip energyhub-idle: frames=1 K=1 fps=15.000 loop=0.067s mbits=0
+lavaballoon-lod0.j3da: jg=lavaballoon-lod0 joints=9 in_merc=True placed_rows=29
+    clip lavaballoon-idle: frames=31 K=7 fps=15.000 loop=2.067s mbits=0
+lavabase-lod0.j3da: jg=lavabase-lod0 joints=9 in_merc=True placed_rows=12
+    clip lavabase-idle: frames=31 K=7 fps=15.000 loop=2.067s mbits=0
+lavafall-lod0.j3da: jg=lavafall-lod0 joints=8 in_merc=True placed_rows=11
+    clip lavafall-idle: frames=31 K=6 fps=15.000 loop=2.067s mbits=0
+lavafallsewera-lod0.j3da: jg=lavafallsewera-lod0 joints=3 in_merc=True placed_rows=1
+    clip lavafallsewera-idle: frames=31 K=1 fps=15.000 loop=2.067s mbits=0
+lavafallsewerb-lod0.j3da: jg=lavafallsewerb-lod0 joints=3 in_merc=True placed_rows=1
+    clip lavafallsewerb-idle: frames=31 K=1 fps=15.000 loop=2.067s mbits=0
+lavashortcut-lod0.j3da: jg=lavashortcut-lod0 joints=3 in_merc=True placed_rows=1
+    clip lavashortcut-idle: frames=31 K=1 fps=15.000 loop=2.067s mbits=0
+lavayellowtarp-lod0.j3da: jg=lavayellowtarp-lod0 joints=6 in_merc=True placed_rows=2
+    clip lavayellowtarp-idle: frames=31 K=4 fps=15.000 loop=2.067s mbits=0
+racer-explode-lod0.j3da: jg=racer-explode-lod0 joints=18 in_merc=True placed_rows=0
+racer-geo.j3da: jg=racer-geo joints=16 in_merc=True placed_rows=4
+water-anim-lavatube-energy-lava-lod0.j3da: jg=water-anim-lavatube-energy-lava-lod0 joints=3 in_merc=True placed_rows=0
+
+merc models with NO j3da (no joint group extracted):
+  energyarm-lod1
+  lavaballoon-lod1
