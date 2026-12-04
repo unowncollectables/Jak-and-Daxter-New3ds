@@ -1,0 +1,5712 @@
+//-----------------------------------------------------------------------------
+// Jak 1 Phase 0 -- Spike 2 (citro3d reality check)
+//
+// Build 14: Build 13's content, ONE fix. Build 13 crashed on Nate's
+// hardware before the first frame (crash_dump_00000025): a data abort
+// (alignment fault) inside loadAnimFor, on sage's joint 3, because the
+// J3DA joint records are packed without alignment padding and the
+// invbind transpose dereferenced the packed file bytes as float* --
+// GCC lowered the copy to vldr, which faults on the unaligned address
+// (FAR = file offset 297, 'chest'). The matrix now stages through an
+// aligned stack copy via memcpy (see the joint loop in loadAnimFor and
+// phase1/crash-analysis-build13.md). Nothing else changes: same cast,
+// same placements, same clips, same 5-shot tour -- this build exists
+// so the census flight Build 13 was supposed to be can finally run.
+//
+// Build 13: POPULATE THE VILLAGE -- a census flight. Every character
+// actor in the retail village1 entity dump now stands at its REAL
+// position (Lane A, phase1/population/lane-a-placements.md: the
+// game->harness transform is IDENTITY, verified to <=0.024 m on 10
+// ground anchors) playing its REAL janim clip (Lane B,
+// phase1/population/lane-b-clips.md): Keira on the hut's lower floor,
+// the evilplant on its planter ledge, the explorer in his house, the
+// farmer (sitting cycle) and five yakows in the fields, sharkey at
+// its sea-surface swim origin offshore. The oracle is a named
+// non-placement (its statue is baked tfrag, already in the scene).
+// SAMOS MOVES to sage-23's real trans on the hut floor (Build 12's
+// spot was a hand-probed patch 285 m away); Jak + Daxter move with
+// him -- they have no actor trans (player characters), so Jak keeps
+// his Build 12 relative offset from Samos on the same floor plane,
+// with his +1.033 placement-Y invariant preserved. Two per-character
+// switches join apply_mtx: fold_invmain (Keira/explorer/yakow mains
+// are flipped/pitched root frames -- folding inv(main frame-0) would
+// stand them on their heads / pitch the animal; Lane B SS2) and the
+// feet-centre correction (Keira/explorer carry authored horizontal
+// offsets + facings in uncompensated space; the harness subtracts
+// the rotated feet centre so they stand ON their actor spots).
+// Evilplant is the cast's Samos-pattern trap (M1 = diag(6), measured
+// 6.00x under FULL) -- apply_mtx=false. The camera becomes a 5-shot
+// tour (route / fields / explorer / Keira / hut) so the whole cast
+// is on screen at some point in the 90 s; frame stats stay
+// camera-independent (no culling), so FINAL totals remain
+// comparable to Build 12's 39.63 ms. This is a census flight, not a
+// shippable frame rate: per-character skin/anim lines price the
+// full cast honestly.
+// Build 12: the hero lane -- Build 11's flight and Samos (still playing
+// his real breathe clip) PLUS Jak and Daxter, converted from GAME.fr3's
+// merc data (phase1/merc/game-merc.j3dm, Lane A) and playing their REAL
+// stance clips (eichar-stance-loop / sidekick-stance-loop from the
+// art-group extraction, phase1/artgroup/). The character system is
+// generalised from Build 11's single-character globals into per-char
+// state (Char): each character loads its own J3DM model + J3DA clip,
+// composes its own bone palette, and is timed separately in the log
+// (one merc= STAT/FINAL line per character; Samos's line is byte-for-
+// byte the Build 11 format, so skin_total_avg stays A/B-comparable).
+// Textures: the harness now loads sdmc:/jak3ds/combined.j3dt (village1's
+// 667 records followed by GAME's 346; GAME merc tex_ids were offset by
+// +667 at conversion) and falls back to village1.j3dt if it is absent.
+// Jak stands on a measured ground spot near Samos (Lane B ground
+// probe); Daxter's placement (Jak's shoulder vs beside him) follows
+// Lane B's clip analysis -- see the placement constants at the Char
+// setup in main() and phase1/artgroup/hero-anim-validation.md.
+// BUILD_NUM discipline: Build 11's log banner read "Build 10" because
+// the define was not bumped; this build's is 12 and the artefact is
+// disassembly-checked for it before packaging.
+// Build 11: Build 10's flight, scene and skinning path, but the
+// PROCEDURAL idle is gone: Samos now plays a REAL animation clip --
+// sage-idle-ecorocks-breathe, extracted from the disc's sage-ag art
+// group (phase1/artgroup/, sage-lod0.j3da on the SD card) and played
+// through the playback semantics proven on host
+// (validate_sage_anim.py): transformq k -> bone 3+k verbatim, bones
+// 1/2 identity (the clip's 1.5x frame matrices stay out of the walk),
+// placement compensated by inv(main frame-0) folded into W so he
+// stands exactly on the Build 9/10 spot. 7 frames at 3.75 fps =
+// a 1.87 s breathing loop (chest/head rise, arms, planted staff,
+// the bird's wings). The anim evaluation is timed separately
+// (anim_avg in the log) against the design price of ~0.15 ms; the
+// skinning A/B number (skin_total_avg) stays directly comparable
+// to Build 10's 0.927 ms. If sage-lod0.j3da is missing he renders
+// in bind pose and the log says anim=NONE.
+// Build 10: Build 9, byte-for-byte the same flight, scene, character
+// and choreography -- the ONLY change is the skinning implementation,
+// as a pure A/B against Build 9's measured 2.237 ms/frame. Build 9
+// streamed the 52 B AoS source record per vertex per frame, skipped
+// zero weights by branch, applied the model->world matrix per vertex,
+// and re-derived uv/colour (three float divides per vertex) every
+// frame into a 32 B interleaved buffer it then flushed whole
+// (133 KB). Build 10 converts the source ONCE at load into a
+// bucket-ordered SoA layout (skin_opt.h, shared verbatim with the
+// host correctness bench): vertices sorted by influence count
+// (1/2/3), bone palette precomposed to 3x4 with the world matrix
+// folded in, uv/colour written once into a static buffer, positions
+// in their own 12 B/vertex buffer (49.9 KB flush). The two hot
+// buckets (1- and 2-influence, 98.3% of verts) run hand-written VFP
+// assembly (skin_asm.s -- the ARM11 has no NEON; batch vldmia loads
+// + interleaved row chains), verified bit-identical to the C loops
+// under qemu-arm. composeBones is
+// also restructured -- the sway*rise and sway*rise*rock products are
+// hoisted out of the per-bone loop; same operations on the same
+// values, so the bone matrices are bit-identical to Build 9 (the
+// host bench memcmps them over the whole idle cycle). Skinned
+// positions differ from Build 9 only by the palette fold's float
+// rounding: max deviation 7.6e-06 m over 67.3M compared floats
+// (phase1/merc/skin-optimisation.md). The log format is unchanged;
+// skin_total_avg is the A/B number.
+// Build 9: Build 8's flight PLUS the first character: Samos (sage-lod0)
+// from the converted merc layer (phase1/merc/, bundle village1-merc.j3dm),
+// CPU-skinned every frame from procedurally composed bone matrices -- a
+// breathing/swaying idle (the pipeline is the real merc skinning path:
+// per-vertex mats[3] + weights[3] against a per-bone matrix palette;
+// the choreography is a labelled stand-in until art-group joint-anim
+// extraction lands -- see phase1/merc/animation-design.md). He stands
+// at (32.6, -0.52, -19.2) in the village. Camera: the standard route
+// for the first 45 s (scene numbers comparable to Build 8), then a
+// close-up orbit on Samos for the remaining 45 s. The skinning pass is
+// timed on-device and logged (skin_ms), pricing the animation lane's
+// cost model in the same run. Merc is drawn once per frame, OUTSIDE
+// the repeat= loop, so its cost stays separable from the scene probe.
+// Build 8: Build 5's flight harness, unchanged, pointed at the combined
+// bundle village1-full-shrub-geo0.bin (phase1/shrub/): tfrag + tie PLUS
+// the shrub layer -- 264 draws / 508,695 tris / 650,215 verts / 16
+// chunks, the Build 5 bundle's bytes byte-identical in the first 13
+// chunks with 3 shrub chunks appended (fr3_to_j3d_v4). Shrub is the
+// alpha-tested cutout vegetation (all 21 draws: blend on, alpha test
+// GEQUAL aref=38, texture ids 106-129 into the same 667-texture J3DT).
+// NO loader change: same J3DL v3 format, MAX_CHUNKS 40 >= 16; the only
+// differences from Build 5 are BUILD_NUM, the config data= line, and
+// the bundle file itself. The questions this build answers: the frame
+// cost of +101,419 tris of alpha-tested vegetation drawn UNCULLLED
+// (worst case -- the harness draws everything, as always), and whether
+// the log/hitch behaviour stays as clean as Build 5's.
+// Build 5: Build 4's full static scene (tfrag + tie, 243 draws) with
+// REAL TEXTURES wired in. The J3DT texture bundle (667 village1
+// textures, phase1/textures/TEXTURE-SPEC.md) is loaded from the SD
+// card at boot (sdmc:/jak3ds/village1.j3dt, NOT embedded in the .3dsx);
+// payloads are pre-tiled for the PICA, so they are uploaded verbatim.
+// bindDrawTexture() binds the draw's real bundle texture, falling back
+// to the procedural checker for a bad id or a missing bundle -- the
+// build is never a black screen. Mip levels are uploaded for every
+// level citro3d's own size math agrees with the bundle on (in
+// practice all levels up to citro3d's maxLevel; the bundle's extra
+// sub-8px tail levels are skipped).
+// Build 4: the flight build grows from terrain-only to the real scene's
+// two static layers. It loads a J3DL v3 bundle (tools/fr3_to_j3d_v3.cpp)
+// carrying village1 tfrag geo0 PLUS the tie layer: the converter
+// deinstances tie's 3,774 instance matrices into world-baked
+// per-prototype buffers at convert time (upstream TieTree::unpack(),
+// spec rule B2), chunked to <=60k verts per buffer for 16-bit indices.
+// Draws carry their upstream texture id and DrawMode flags (alpha blend,
+// depth write, alpha test); the renderer applies blend/depth-write state
+// per draw.
+// Merc/wind-tie/sky-tree are NOT in this build (see test card);
+// shrub joined in Build 8 (above).
+// Build 2 notes (still true): real per-vertex time-of-day colours
+// (midday palette-4 bake), one indexed draw per upstream StripDraw,
+// scripted ~75 s circular route around the village centre.
+// If the data file is missing, it falls back to Build 1's synthetic
+// ribbons, so the build is never a black screen.
+// Config key "repeat=N" redraws the whole scene N times per frame: an
+// honest submission-cost probe for the 1,000+ visible-group frames the
+// extractor census predicts, labelled as such in the log.
+//
+// Build 1 proved, on the skeleton side, the exact submission shape tfrag
+// will use:
+//
+//   * geometry is PRE-BATCHED at load time into ONE static VBO in linear
+//     memory (the FR3-preserved batching model: zero per-frame CPU vertex
+//     work, the CPU's per-frame job is draw submission only);
+//   * each batch is ONE textured triangle-strip draw call
+//     (C3D_DrawArrays with GPU_TRIANGLE_STRIP) -- a tfragment stand-in;
+//   * one small texture, bound once, modulated by baked per-vertex colour
+//     on TEV stage 0 (texture x vertex colour = tfrag's whole fragment
+//     feature set at midday bake, scope 2.4 knob 6);
+//   * ONE camera uniform update per frame (projection x modelView pair);
+//   * the draw-call load is CONFIG-DRIVEN (sdmc:/jak3ds/config.txt,
+//     "draws=N") so one build serves every hardware test tier:
+//     200 / 600 / 2000 draws. D-Pad Up/Down also adjusts it live (+/-50).
+//
+// House style (scope 2.5): bottom screen + SD log report FPS / AVG ms /
+// MAX ms counting DISTINCT presented frames only -- every loop iteration
+// presents exactly one new frame under C3D_FRAME_SYNCDRAW, and re-shown
+// frames are never counted. Log line 1 is the build number. The log is
+// flushed periodically, not only at exit, so a crashed run is still a
+// measurement.
+//
+// Build number: JakP0-Build 2 (Phase 0 numbering is shared across spikes,
+// scope 2.5). Bump BUILD_NUM when this skeleton changes.
+//-----------------------------------------------------------------------------
+#include <3ds.h>
+#include <citro3d.h>
+#include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+#include "vshader_shbin.h"
+#include "skin_opt.h" // Build 10: optimised merc skinning (phase1/merc/skin/)
+#include "texcache.h" // Build 15: streaming texture cache (phase1/streaming/)
+
+// Build 16: THE RE-ISSUE + ROCK VILLAGE GETS ITS PEOPLE. Two payloads.
+// (1) The geometry bundles for BOTH shipped levels are re-issued
+// with the converter's --split-big-draws fix (Nate approved the
+// re-issue Dec 4, 2026; phase1/reissue/): the shipped bundles
+// silently wrapped u16 indices in every chunk over 65,536 verts --
+// village1 chunk 8 (25,862 of its 79,672 tris corrupt on disk) and
+// village2 chunks 4/6/13 (210,252 tris in wrapped chunks). The
+// re-issued bundles are census-proven tri-for-tri the intended
+// geometry (village1 508,695 tris, village2 590,437, triangle-soup
+// equality against the unwrapped originals) with every chunk
+// <= 60,000 verts and distinct_indices == vcount throughout. The
+// converter now splits by DEFAULT (--no-split-big-draws restores
+// the old behaviour; five byte-exact regression gates recorded in
+// phase1/reissue/README.md). Bundle file names are unchanged, so
+// each run is a clean A/B against its previous build.
+// (2) The village2 cast lands (phase1/village2/cast-integration.md):
+// setupCharsVillage2(), selected by config cast=village2 -- sage of
+// the blue hut, Keira x2 (blue hut + levitator), flutflut, warrior,
+// gambler, geologist, the oracle at bind pose, sharkey offshore --
+// playing their real janim clips at their retail placements with
+// per-character trap treatments measured in the spec. The texcache
+// force-off no longer applies to this cast: its merc tex_ids index
+// village2's own J3DT, the bundle in the texcache slot (the village1
+// cast's ids live in combined.j3dt space and it stays forced off).
+// Run 1 of the package is village1 exactly as Build 14 (re-issued
+// geometry is the only change); run 2 is village2 with cast.
+// Build 15: SECOND LEVEL (village2 / Rock Village) + first texcache
+// integration (phase1/streaming/). The level is selected entirely by
+// config.txt: data=<geometry bundle>, texbundle=<J3DT bundle>,
+// chars=0/1, and a generic orbit camera (camcx/camcz/camr/camey/camly/
+// camperiod) that replaces the village1 tour when camr is set.
+// texcache=1 routes static-scene texture binds through the streaming
+// cache (per-level bundle, on-demand load, LRU under a 16 MiB budget;
+// stats in the FINAL log line) instead of the whole-bundle loader;
+// chars are forced off in texcache mode (their tex_ids live in
+// combined.j3dt space, not the level bundle's -- named in the log).
+// Build 17: NATE'S UX RULES (Dec 4, 2026) -- no config swapping, and
+// no black-screen loads. (1) SELF-SELECTING LEVELS: the harness scans
+// sdmc:/jak3ds/ for the level geometry bundles actually present and
+// offers them in a boot-time selector (bottom-screen list, D-Pad +
+// A); after a flight, START returns to the selector instead of
+// exiting, so both villages (and lavatube / citadel when their
+// bundles are on the card) are visitable in ONE launch with zero
+// file swapping. config.txt now carries only defaults (repeat,
+// bench_seconds, draws); its data=/texbundle=/cast=/cam* keys are
+// parsed for compatibility but the selector's choice overrides them.
+// (2) LOADING BAR: every load stage reports real work units through
+// loadProgress() -- geometry chunks read, textures converted /
+// texcache entries installed, characters loaded -- and the top
+// screen presents a bar filled by exactly that fraction (presents
+// throttled to ~120 ms; the fraction is never animated or faked).
+// Design + level table: phase1/build17/selector-and-loading-bar.md.
+//
+// Lane C skin round 2 (Build 19 convergence): per-character sub-timers in
+// the FINAL log (sub_tq/sub_walk/sub_fold/sub_bucket/sub_flush),
+// unchanged-pose skin skip (bit-exact), half-rate evaluation for
+// background cast (rate_div=2, tradeoff named in skin-round2.md),
+// bucket-1 unit-weight asm path (b1_unit, bit-exact), 1-frame clips
+// evaluated at frac=0, and a config autofirst=1 test hook for
+// unattended emulator smoke runs. Full record:
+// phase1/merc/skin-round2.md.
+// Build 19 convergence also carries Lane B's Build 18 work:
+// LAVATUBE CAST + FRAME-COST ROAD. (1) setupCharsLavatube(): the
+// tube's cast lands via a CastEntry table
+// (phase1/lavatube/cast-integration.md) -- Keira at the tube
+// entrance (assistant-lavatube-start: flip main -> fold OFF +
+// feet-centre correction, measured) and the energy-hub set-piece
+// (hub at bind pose, base playing its idle with fold OFF, both
+// doors at bind pose -- their janim is a one-shot open/close seek
+// cycle, not a loop). Mass-instance animated props are measured in
+// the spec and named non-placements (future instanced-prop lane).
+// (2) SPATIAL-CELL FRUSTUM CULLING for cull-enabled levels (the
+// level table's cull flag; lavatube only): indices re-partitioned
+// per draw into 100 m XZ grid cells at load; config cull=0/1
+// overrides the level default for the A/B; the FINAL log line
+// carries cull= + drawn_tris_avg / drawn_draws_avg. Host bench:
+// 100 m cells draw 54.1% (phase1/lavatube/culling.md).
+// Build 20: VILLAGE2 CAST FIX (phase1/village2/fallback-investigation.md).
+// Builds 17+19 dropped warrior/gambler/geologist/sharkey on the
+// village2 cast load: loadMercFor() hit an allocation failure partway
+// through the cast because village2's residency (27.84 MB geometry +
+// 3.11 MB texcache textures, both in linear memory) leaves the
+// 32 MiB .3dsx linear heap with less room than the cast's remaining
+// ~367 KB of linear buffers (the 4-vert oracle still fitted in the
+// scraps; sharkey's 54 KB did not). Three changes, nothing else:
+// (1) the .3dsx linear heap is raised 32 -> 48 MiB by the post-build
+// patch step (patch_linear_heap.py, wired into the Makefile's all
+// target -- the sizes are strong crt0 symbols, so the two header
+// words in the built .3dsx are patched and verified instead);
+// (2) loadMercFor() logs a merc LOADFAIL line naming the exact
+// failing stage, so a recurrence convicts itself in the log;
+// (3) loadMercFor()'s failure branches no longer leak the partial
+// allocations (idx/draws/layout/pos/sbuf), which previously made
+// every character after the first failure even less likely to fit.
+#define BUILD_NUM 25
+
+#define CLEAR_COLOR 0x203040FF
+
+// Build 25 (bug-class: GPU command-buffer exhaustion -- B24's
+// killer, hardware-verdict-build5.md Build 24 section; the same
+// panic class as Sam Build 17's dump 00000030): the harness ran
+// citro3d at C3D_DEFAULT_CMDBUF_SIZE (0x40000 B = 65,536 words of
+// GPU commands). B24's enlarged lavatube resident set (40 tiles
+// at frame 0, D_load 300 m, horizon 4-8 s) produced more than
+// 65,536 words inside a single frame and GPUCMD_AddInternal
+// svcBreak-panicked on the draw path (dump 00000031) within ~30
+// frames of flight. Sizing: B23 hardware flew lavatube at
+// 637->826+ drawn draws/frame and climbing with residency; B24's
+// frame-0 set is wider still (~900-1,200 draws). At citro3d's
+// per-draw emission (~75-150 words with Jak's texture/TEV/depth
+// churn), a worst frame prices at ~90k-180k words. The buffer is
+// raised 16x to 4 MiB = 1,048,576 words (~6-12x that worst frame;
+// the cmdbuf is one linearAlloc -- 4 MiB against the CIA grant's
+// ~83 MB level-entry lfree is 5%). Sam's port runs 262,144 words
+// (C3D_Init(0x100000)) with a high-water gauge; Jak takes the
+// bigger buffer AND the gauge AND Sam B18's mid-frame split: the
+// guard in sceneRender checks the live fill (libctru's public
+// gpuCmdBufOffset) per chunk and calls C3D_FrameSplit at 75%
+// (786,432 words). One chunk's draws (~<=200 draws, <=~30k words)
+// cannot jump the 25% headroom (262,144 words) in a single step,
+// so the panic is structurally unreachable; cmdbuf_splits in the
+// STAT line proves whether the split ever has to fire.
+#define CMDBUF_BYTES       0x400000 // 4 MiB -> 1,048,576 words
+#define CMDBUF_WORDS       (CMDBUF_BYTES / 4)
+#define CMDBUF_SPLIT_WORDS (CMDBUF_WORDS - CMDBUF_WORDS / 4) // 75%
+
+// Gauge state (defined here, used by printStats/sceneRender/
+// flightLoop below): banked segment words for the frame being
+// built, window + run high-waters of total per-frame production,
+// the largest single segment, and the guard's split count.
+static u32 cmdbuf_frame_words = 0;
+static u32 cmdbuf_hw_window = 0;
+static u32 cmdbuf_hw_run = 0;
+static u32 cmdbuf_seg_max = 0;
+static u32 cmdbuf_splits = 0;
+
+#define DISPLAY_TRANSFER_FLAGS \
+	(GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
+	GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8) | \
+	GX_TRANSFER_SCALING(GX_TRANSFER_SCALE_NO))
+
+// ---- Batch geometry -------------------------------------------------------
+// One batch = one ribbon strip: STRIP_SEGS segments, 2 verts per segment,
+// STRIP_SEGS*2 vertices, STRIP_SEGS*2-2 triangles. A tfragment is "a few
+// KB of vertex data" (scope 0.3); at 32 bytes/vertex this batch is 448 B,
+// the small end of that range -- deliberately draw-call-bound, not
+// vertex-bound, because scope unknown R6 (citro3d submission overhead) is
+// the one this skeleton exists to measure first.
+#define STRIP_SEGS     6
+#define VERTS_PER_BATCH (2 * (STRIP_SEGS + 1))
+#define TRIS_PER_BATCH  (2 * STRIP_SEGS)
+#define MAX_BATCHES     2000
+#define DEFAULT_DRAWS   600
+
+typedef struct { float position[3]; float texcoord[2]; float color[3]; } vertex;
+
+static vertex* vbo_data = NULL; // one static buffer, built once at load
+
+// ---- Texture --------------------------------------------------------------
+// 64x64 RGBA8 checker, generated procedurally at boot (no assets, nothing
+// from any game -- this skeleton ships zero extracted material by design).
+// Written directly in the PICA's 8x8-tiled (Morton) layout.
+#define TEX_W 64
+#define TEX_H 64
+static C3D_Tex checker_tex;
+
+static u32 tileOffset(u32 x, u32 y, u32 w)
+{
+	u32 i = 0;
+	for (u32 j = 0; j < 3; j++)
+	{
+		i |= ((x >> j) & 1) << (2 * j + 0);
+		i |= ((y >> j) & 1) << (2 * j + 1);
+	}
+	return i + ((x >> 3) + (y >> 3) * (w >> 3)) * 64;
+}
+
+static void makeCheckerTexture(void)
+{
+	if (!C3D_TexInit(&checker_tex, TEX_W, TEX_H, GPU_RGBA8))
+		svcBreak(USERBREAK_PANIC);
+	u32* data = (u32*)checker_tex.data;
+	for (u32 y = 0; y < TEX_H; y++)
+		for (u32 x = 0; x < TEX_W; x++)
+		{
+			bool on = ((x >> 3) + (y >> 3)) & 1;
+			// RGBA8 in PICA memory order (A,B,G,R byte order as u32)
+			data[tileOffset(x, y, TEX_W)] = on ? 0xFFFFFFFFu : 0xFF2040C0u;
+		}
+	C3D_TexSetFilter(&checker_tex, GPU_LINEAR, GPU_LINEAR);
+	C3D_TexSetWrap(&checker_tex, GPU_REPEAT, GPU_REPEAT);
+}
+
+// ---- Batch construction ---------------------------------------------------
+// Ribbons laid out on a ground-plane grid in front of the camera path,
+// gentle sine height variation, per-batch colour from a small palette
+// (the baked time-of-day vertex colour stand-in). World transforms are
+// BAKED into the vertices -- exactly the scope 2.2 static-batching rule
+// for tie, and the reason the per-frame CPU cost is submission only.
+static const float palette[][3] = {
+	{0.95f, 0.80f, 0.45f}, // sand
+	{0.45f, 0.75f, 0.40f}, // grass
+	{0.55f, 0.60f, 0.85f}, // water-side blue
+	{0.85f, 0.55f, 0.40f}, // clay
+	{0.70f, 0.70f, 0.65f}, // stone
+};
+
+static void buildBatches(void)
+{
+	vbo_data = (vertex*)linearAlloc(sizeof(vertex) * VERTS_PER_BATCH * MAX_BATCHES);
+	if (!vbo_data)
+		svcBreak(USERBREAK_PANIC);
+
+	const int cols = 45; // 45 x 45 grid = 2025 slots >= MAX_BATCHES
+	for (int b = 0; b < MAX_BATCHES; b++)
+	{
+		float ox = ((b % cols) - cols / 2) * 1.6f;
+		float oz = -4.0f - (b / cols) * 1.6f;
+		const float* c = palette[b % 5];
+		float shade = 0.75f + 0.25f * ((b * 37) % 10) / 9.0f;
+		vertex* v = &vbo_data[b * VERTS_PER_BATCH];
+		for (int s = 0; s <= STRIP_SEGS; s++)
+		{
+			float t = (float)s / STRIP_SEGS;
+			float y = 0.35f * sinf(b * 0.7f + t * 4.0f);
+			v[2 * s + 0] = (vertex){ { ox,        y,        oz - t * 1.4f }, { t * 3.0f, 0.0f }, { c[0] * shade, c[1] * shade, c[2] * shade } };
+			v[2 * s + 1] = (vertex){ { ox + 1.4f, y + 0.1f, oz - t * 1.4f }, { t * 3.0f, 1.0f }, { c[0] * shade, c[1] * shade, c[2] * shade } };
+		}
+	}
+}
+
+// ---- Boot UI (Build 17): loading bar + selector splash ----------------------
+// The shader program / render target live here (not in the scene
+// section) because the loaders below present progress on the top
+// screen WHILE they work: bootGfxInit() runs before any load, and
+// loadProgress() presents one frame per throttled update. The flight
+// code re-uses the same program and target; sceneInitFlight() only
+// (re)applies the flight state (projection lives in `projection`,
+// set once in bootGfxInit; the UI passes identity matrices instead
+// and never touches it).
+static DVLB_s* vshader_dvlb;
+static shaderProgram_s program;
+static int uLoc_projection, uLoc_modelView;
+static C3D_Mtx projection;
+static C3D_RenderTarget* boot_target = NULL;
+
+static FILE* logFile = NULL;
+
+// Build 22 (flush spec, phase1/build22-flush-spec.md SS4): true only
+// inside loadLevelData()'s dynamic extent and during
+// printStats(final=true) -- see the toggles in main() and
+// printStats(). While true, logLine flushes per line so a hard hang
+// during a load cannot take the evidence with it (Builds 20/21 both
+// froze at exactly 14 x 32768 B, losing the whole citadel cast +
+// death window).
+static bool log_flush_load = false;
+
+static void logLine(const char* s)
+{
+	// Flight regime (flag false) is the Build 4 hitch fix, unchanged
+	// (phase1/hitch/diagnosis.md): NO fflush. printStats runs AFTER
+	// the frame-timing snapshot, so this call's cost is charged to
+	// the NEXT frame's measured interval. With flush-per-line, every
+	// flush that pushed FatFs across a 512-byte sector boundary did
+	// a physical SD write on the render thread; clean frames already
+	// sit at 16.71 ms against the 16.67 ms vblank budget, so that
+	// write cost exactly one dropped frame (33.4 ms). The stdio
+	// buffer is sized 32 KB at fopen -- larger than a whole 90 s
+	// bench log (~28 KB) -- so no SD write happens inside the timed
+	// loop; fclose at exit flushes.
+	// Load regime (flag true): loads are not timed and a hang loses
+	// everything unflushed, so flush per line; cost is ~122 flushes
+	// / ~15 physical sector writes per citadel load
+	// (phase1/build22-flush-spec.md SS2).
+	if (logFile)
+	{
+		fputs(s, logFile);
+		if (log_flush_load)
+			fflush(logFile);
+	}
+}
+
+// Build 22 (F-2): the Characters progress stage counts SUCCESSES,
+// not attempts. All four setupChars*() load strictly in index
+// order, so successes among the first `attempts` chars is exact.
+// Defined after chars[] (Char section); declared here for
+// loadProgress().
+static int castLoadedSoFar(int attempts);
+
+// Build 22 (I-2): largest allocatable linear block, by halving
+// probe -- try linearAlloc at lfree, lfree/2, lfree/4, ... and
+// free each success; the first success is lmax (within 2x of the
+// true largest block). Called only on failure paths (once per
+// LOADFAIL), never per frame.
+static u32 linearLargestBlock(void)
+{
+	u32 lfree = linearSpaceFree();
+	for (u32 size = lfree; size >= 4096; size >>= 1)
+	{
+		void* p = linearAlloc(size);
+		if (p)
+		{
+			linearFree(p);
+			return size;
+		}
+	}
+	return 0;
+}
+
+// Build 22 (I-3): bottom-framebuffer canary. The bottom FB lives
+// in the SAME linear pool as geometry/textures/cast
+// (gfxInitDefault passes vrambuffers=false), so pool exhaustion
+// is the prime suspect for the citadel rainbow static. Checksum
+// of console rows 0-5 (memory rows; the console owns them and
+// nothing in a load should rewrite them) at each stage boundary:
+// the first stage whose sum moves names the stomping stage.
+static u32 fbChecksumBottom(void)
+{
+	u16 w = 0, h = 0;
+	u8* fb = gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, &w, &h);
+	if (!fb || w == 0)
+		return 0;
+	u32 sum = 0;
+	const u32 row_bytes = (u32)w * 3; // GSP_BGR8_OES
+	for (u32 r = 0; r < 6; r++)
+		for (u32 i = 0; i < row_bytes; i++)
+			sum += fb[r * row_bytes + i];
+	return sum;
+}
+
+// Build 22 (I-2 + I-3): stage-boundary probe pair, logged at each
+// load stage boundary in loadLevelData().
+static void stageProbe(const char* stage)
+{
+	char buf[160];
+	snprintf(buf, sizeof(buf), "STAGE %s done lfree=%lu vfree=%lu\n",
+		stage, (unsigned long)linearSpaceFree(),
+		(unsigned long)vramSpaceFree());
+	logLine(buf);
+	snprintf(buf, sizeof(buf), "FBCK %s sum=%lu\n",
+		stage, (unsigned long)fbChecksumBottom());
+	logLine(buf);
+}
+
+// UI quads: vertex-colour only (TEV stage 0 = REPLACE primary colour
+// while the UI owns the screen; sceneInitFlight restores MODULATE).
+// Coordinates are built directly in NDC: x = px/200-1, y = 1-py/120
+// for a 400x240 top screen.
+#define UI_MAX_VERTS 96
+static vertex* ui_vbo = NULL;
+static int ui_vcount = 0;
+
+static void uiQuad(float px0, float py0, float px1, float py1,
+	float r, float g, float b)
+{
+	if (ui_vcount + 6 > UI_MAX_VERTS)
+		return;
+	float x0 = px0 / 200.0f - 1.0f, x1 = px1 / 200.0f - 1.0f;
+	float y0 = 1.0f - py0 / 120.0f, y1 = 1.0f - py1 / 120.0f;
+	const float tri[6][2] = {
+		{ x0, y0 }, { x1, y0 }, { x0, y1 },
+		{ x1, y0 }, { x1, y1 }, { x0, y1 },
+	};
+	for (int i = 0; i < 6; i++)
+	{
+		vertex* v = &ui_vbo[ui_vcount++];
+		v->position[0] = tri[i][0]; v->position[1] = tri[i][1]; v->position[2] = 0.0f;
+		v->texcoord[0] = 0.0f; v->texcoord[1] = 0.0f;
+		v->color[0] = r; v->color[1] = g; v->color[2] = b;
+	}
+}
+
+// Present one UI frame. frac in [0,1] fills the bar by exactly that
+// fraction; frac < 0 draws the selector's indeterminate pulse (a
+// block sweeping the track -- a menu idle, never presented as load
+// progress). The bar geometry: panel centred, track 280x26 px.
+static void uiPresent(float frac, float pulse_t)
+{
+	if (!boot_target || !ui_vbo)
+		return;
+	ui_vcount = 0;
+	// Panel.
+	uiQuad(40, 62, 360, 178, 0.10f, 0.13f, 0.18f);
+	uiQuad(40, 62, 360, 66, 0.85f, 0.75f, 0.45f); // top rule, Jak gold
+	// Bar track + border.
+	uiQuad(60, 108, 340, 134, 0.55f, 0.58f, 0.62f);
+	uiQuad(62, 110, 338, 132, 0.05f, 0.06f, 0.08f);
+	if (frac >= 0.0f)
+	{
+		if (frac > 1.0f) frac = 1.0f;
+		if (frac > 0.0f)
+			uiQuad(62, 110, 62 + 276.0f * frac, 132, 0.30f, 0.75f, 0.35f);
+		// Coarse blocks under the bar: 20 cells, filled by fraction.
+		for (int i = 0; i < 20; i++)
+		{
+			float c = (frac >= (i + 1) / 20.0f) ? 0.85f : 0.22f;
+			uiQuad(62 + i * 13.8f, 142, 62 + (i + 1) * 13.8f - 3.0f, 152,
+				c, c * 0.88f, c * 0.55f);
+		}
+	}
+	else
+	{
+		float p = pulse_t - floorf(pulse_t); // 0..1 sweep
+		float bx = 62 + p * (276 - 46);
+		uiQuad(bx, 110, bx + 46, 132, 0.30f, 0.75f, 0.35f);
+	}
+
+	C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+	C3D_RenderTargetClear(boot_target, C3D_CLEAR_ALL, 0x0B0E14FF, 0);
+	C3D_FrameDrawOn(boot_target);
+	{
+		C3D_Mtx identity;
+		Mtx_Identity(&identity);
+		C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uLoc_projection, &identity);
+		C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uLoc_modelView, &identity);
+		C3D_TexEnv* env = C3D_GetTexEnv(0);
+		C3D_TexEnvInit(env);
+		C3D_TexEnvSrc(env, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
+		C3D_TexEnvFunc(env, C3D_Both, GPU_REPLACE);
+		C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
+		C3D_AlphaTest(false, GPU_ALWAYS, 0);
+		C3D_BufInfo* bufInfo = C3D_GetBufInfo();
+		BufInfo_Init(bufInfo);
+		BufInfo_Add(bufInfo, ui_vbo, sizeof(vertex), 3, 0x210);
+		if (ui_vcount > 0)
+			C3D_DrawArrays(GPU_TRIANGLES, 0, ui_vcount);
+	}
+	C3D_FrameEnd(0);
+}
+
+// The one progress entry point every load stage reports through.
+// done/total are REAL work units (chunks read, textures converted,
+// texcache entries processed, characters loaded). Presents are
+// throttled to ~120 ms (plus the first and final update of a stage)
+// so the bar never becomes the load's bottleneck; the fraction shown
+// is always done/total of work actually completed. Stage changes
+// reset the throttle so each stage's 0% and 100% are both shown.
+static u64 prog_last_tick = 0;
+static char prog_last_stage[32] = "";
+static void loadProgress(const char* stage, u32 done, u32 total)
+{
+	if (total == 0)
+		return;
+	// Build 22 (F-2): callers pass ATTEMPTS for the Characters
+	// stage; the bar and the log count SUCCESSES (Build 21's photo
+	// read "Characters 14/14" over a cast the pool arithmetic says
+	// mostly failed). raw_done==total still forces the stage's
+	// final emit even when the last attempt failed.
+	u32 raw_done = done;
+	if (strcmp(stage, "Characters") == 0)
+		done = (u32)castLoadedSoFar((int)raw_done);
+	bool new_stage = strcmp(stage, prog_last_stage) != 0;
+	u64 now = svcGetSystemTick();
+	double since_ms = (now - prog_last_tick) / 268123.480;
+	if (!new_stage && done != 0 && done != total && raw_done != total && since_ms < 120.0)
+		return;
+	prog_last_tick = now;
+	strncpy(prog_last_stage, stage, sizeof(prog_last_stage) - 1);
+	prog_last_stage[sizeof(prog_last_stage) - 1] = 0;
+
+	float frac = (float)done / (float)total;
+	printf("\x1b[21;0H%-18s %lu/%lu (%3.0f%%)   \n", stage,
+		(unsigned long)done, (unsigned long)total, frac * 100.0f);
+	uiPresent(frac, 0.0f);
+	char buf[96];
+	snprintf(buf, sizeof(buf), "LOADPROGRESS %s %lu/%lu\n", stage,
+		(unsigned long)done, (unsigned long)total);
+	logLine(buf);
+}
+
+// texcache preload adapter (Lane B API, texcache.h): ctx is unused,
+// the cache reports (entries processed, bundle count).
+static void tcProgressCb(void* ctx, u32 done, u32 total)
+{
+	(void)ctx;
+	loadProgress("Textures", done, total);
+}
+
+// Early graphics setup: shader program, attribute layout, projection
+// and the render target must exist BEFORE the first load so the
+// loading bar can present. far900 picks the real-scene far plane
+// (900 m) when any real level is on the card, else the synthetic
+// scene's 200 m. Called once; sceneInitFlight() re-applies the
+// per-flight state on top of this.
+static void bootGfxInit(bool far900)
+{
+	vshader_dvlb = DVLB_ParseFile((u32*)vshader_shbin, vshader_shbin_size);
+	shaderProgramInit(&program);
+	shaderProgramSetVsh(&program, &vshader_dvlb->DVLE[0]);
+	C3D_BindProgram(&program);
+
+	uLoc_projection = shaderInstanceGetUniformLocation(program.vertexShader, "projection");
+	uLoc_modelView  = shaderInstanceGetUniformLocation(program.vertexShader, "modelView");
+
+	C3D_AttrInfo* attrInfo = C3D_GetAttrInfo();
+	AttrInfo_Init(attrInfo);
+	AttrInfo_AddLoader(attrInfo, 0, GPU_FLOAT, 3); // v0=position
+	AttrInfo_AddLoader(attrInfo, 1, GPU_FLOAT, 2); // v1=texcoord
+	AttrInfo_AddLoader(attrInfo, 2, GPU_FLOAT, 3); // v2=colour
+
+	// Mono 400x240, scope 2: the pass bar is 60 fps MONO.
+	// Real mode needs the far plane past the village diagonal (~475 m).
+	Mtx_PerspTilt(&projection, C3D_AngleFromDegrees(60.0f), C3D_AspectRatioTop, 0.5f,
+		far900 ? 900.0f : 200.0f, false);
+
+	boot_target = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
+	C3D_RenderTargetSetOutput(boot_target, GFX_TOP, GFX_LEFT, DISPLAY_TRANSFER_FLAGS);
+
+	ui_vbo = (vertex*)linearAlloc(sizeof(vertex) * UI_MAX_VERTS);
+}
+
+// ---- Real data (J3DL v3 bundles from the Phase 1 converter) ----------------
+// One chunk = one vertex buffer (<=60k verts, 16-bit indices) plus the
+// StripDraw ranges that live in it. Vertices use the same layout as the
+// synthetic `vertex` struct: position[3], texcoord[2], color[3] (32 B).
+// v3 draws add a flags word decoded from the upstream DrawMode:
+//   bit0 alpha blend on, bit1 depth write off, bit2 alpha-test GEQUAL,
+//   bits 8-15 alpha-test reference value.
+// The v3 header also carries a texture section (count, then per-texture
+// records + tiled mip data). Build 4 bundles ship with zero textures:
+// the texture bundle is the sibling lane's format (phase1/textures/
+// TEXTURE-SPEC.md) and will be consumed through bindDrawTexture() when
+// it lands; the loader skips any texture section present so a combined
+// bundle still loads.
+typedef struct { u32 index_start; u32 index_count; s32 tex_id; u32 flags; } j3d_draw;
+// Build 18: one spatial cell of a chunk -- a contiguous run of one
+// draw's indices (in the chunk's re-partitioned index buffer) whose
+// triangles' centroids share one XZ grid cell, with the tight AABB
+// of those triangles. tex/state come from draws[draw].
+typedef struct {
+	u32 draw;           // parent draw index (texture + flags)
+	u32 index_start;    // into the chunk's (re-partitioned) indices
+	u32 index_count;
+	float bmin[3], bmax[3];
+} j3d_cell;
+typedef struct {
+	vertex* verts;      // linear memory
+	u16* indices;       // linear memory
+	j3d_draw* draws;    // regular memory
+	u32 vcount, icount, dcount;
+	j3d_cell* cells;    // regular memory, NULL unless partitioned
+	u32 cell_count;
+	bool resident;      // residency lane: false = window tile not
+	                    // currently installed (verts/indices NULL);
+	                    // always true on the non-window load path
+} j3d_chunk;
+
+// Lavatube residency lane (phase1/lavatube-residency-design.md):
+// MAX_CHUNKS 40 -> 128 -- a loader constant, not a format field;
+// the re-tiled lavatube bundle carries 71+ tile-chunks.
+#define MAX_CHUNKS 128
+static j3d_chunk chunks[MAX_CHUNKS];
+static int num_chunks = 0;
+static u32 real_total_draws = 0, real_total_tris = 0, real_total_verts = 0;
+static u32 bundle_textures = 0;
+static bool real_mode = false;
+static char cfg_data[64] = "village1-full-geo0.bin";
+static int cfg_repeat = 1;
+
+// Build 18: spatial-cell culling knobs. cfg_cull is the config.txt
+// override (-1 = use the level table's default); applyLevel()
+// resolves cfg_cull_active and cfg_cell_size before loadRealData().
+static int cfg_cull = -1;
+static bool cfg_cull_active = false;
+static float cfg_cell_size = 0.0f;
+
+// Residency lane knobs (design SS5): cfg_window is the config.txt
+// override (-1 = level table); cfg_window_active is resolved by
+// applyLevel(); cfg_far_clamp is the orbit-mode far-plane clamp in
+// metres (0 = unclamped 900). fr_far is the live far plane the
+// cell test and the window visibility test both use.
+static int cfg_window = -1;
+static bool cfg_window_active = false;
+static float cfg_far_clamp = 0.0f;
+static float fr_far = 900.0f;
+
+// Build 18: re-partition one chunk's index buffer per draw into XZ
+// grid cells (see the j3d_cell comment). The re-partitioned buffer
+// is a permutation of the original indices grouped by (draw, cell),
+// so each draw's indices stay contiguous (in cell order) and the
+// cull-OFF path renders identical geometry through the updated
+// draws[].index_start values. Returns false on allocation failure
+// (the chunk then renders unpartitioned, unculled).
+typedef struct { u64 key; u32 src; } cell_tri_sort;
+static int cellTriCmp(const void* a, const void* b)
+{
+	const cell_tri_sort* x = (const cell_tri_sort*)a;
+	const cell_tri_sort* y = (const cell_tri_sort*)b;
+	if (x->key != y->key)
+		return x->key < y->key ? -1 : 1;
+	return x->src < y->src ? -1 : (x->src > y->src ? 1 : 0);
+}
+
+static bool buildCellPartition(j3d_chunk* ch, float cell_size)
+{
+	u32 ntri = ch->icount / 3;
+	if (ntri == 0)
+		return false;
+	cell_tri_sort* ts = (cell_tri_sort*)malloc(sizeof(cell_tri_sort) * ntri);
+	u16* newidx = (u16*)linearAlloc(sizeof(u16) * ch->icount);
+	if (!ts || !newidx)
+	{
+		free(ts);
+		if (newidx) linearFree(newidx);
+		return false;
+	}
+	u32 t = 0;
+	for (u32 d = 0; d < ch->dcount; d++)
+	{
+		u32 start = ch->draws[d].index_start, cnt = ch->draws[d].index_count;
+		for (u32 i = start; i + 2 < start + cnt; i += 3, t++)
+		{
+			float cx = 0.0f, cz = 0.0f;
+			for (int k = 0; k < 3; k++)
+			{
+				const vertex* v = &ch->verts[ch->indices[i + k]];
+				cx += v->position[0];
+				cz += v->position[2];
+			}
+			s32 gx = (s32)floorf(cx / 3.0f / cell_size);
+			s32 gz = (s32)floorf(cz / 3.0f / cell_size);
+			ts[t].key = ((u64)d << 48) |
+				((u64)(u32)(gx + 65536) << 24) |
+				(u64)(u32)(gz + 65536);
+			ts[t].src = i;
+		}
+	}
+	ntri = t; // exact tri count walked (draw counts are %3==0 in
+	          // validated bundles; never sort an uninitialised tail)
+	qsort(ts, ntri, sizeof(cell_tri_sort), cellTriCmp);
+	u32 ncells = 0;
+	for (u32 i = 0; i < ntri; i++)
+		if (i == 0 || ts[i].key != ts[i - 1].key)
+			ncells++;
+	j3d_cell* cells = (j3d_cell*)malloc(sizeof(j3d_cell) * ncells);
+	if (!cells)
+	{
+		free(ts);
+		linearFree(newidx);
+		return false;
+	}
+	u32 out_tri = 0, ci = 0;
+	for (u32 i = 0; i < ntri; )
+	{
+		u32 j = i;
+		while (j < ntri && ts[j].key == ts[i].key)
+			j++;
+		j3d_cell* cell = &cells[ci++];
+		cell->draw = (u32)(ts[i].key >> 48);
+		cell->index_start = out_tri * 3;
+		cell->index_count = (j - i) * 3;
+		for (int a = 0; a < 3; a++)
+		{
+			cell->bmin[a] = 1e30f;
+			cell->bmax[a] = -1e30f;
+		}
+		for (u32 k = i; k < j; k++, out_tri++)
+		{
+			for (int e = 0; e < 3; e++)
+			{
+				u16 vi = ch->indices[ts[k].src + e];
+				newidx[out_tri * 3 + e] = vi;
+				const float* p = ch->verts[vi].position;
+				for (int a = 0; a < 3; a++)
+				{
+					if (p[a] < cell->bmin[a]) cell->bmin[a] = p[a];
+					if (p[a] > cell->bmax[a]) cell->bmax[a] = p[a];
+				}
+			}
+		}
+		i = j;
+	}
+	// Draw ranges in the new buffer: each draw's first cell starts
+	// its (unchanged-length) range.
+	for (u32 c = 0; c < ncells; c++)
+	{
+		j3d_cell* cell = &cells[c];
+		if (c == 0 || cells[c - 1].draw != cell->draw)
+			ch->draws[cell->draw].index_start = cell->index_start;
+	}
+	linearFree(ch->indices);
+	ch->indices = newidx;
+	ch->cells = cells;
+	ch->cell_count = ncells;
+	free(ts);
+	return true;
+}
+
+// ---- Residency window (lavatube lane, design SS4/SS5/SS7) ------------------
+// The bundle's chunks ARE 100 m spatial tiles (converter re-tile,
+// tools/retile_j3dl.py; J3DL v3 format unchanged). The loader:
+//   * builds a per-tile offset table (+ AABBs/centroids) by ONE
+//     sequential scan at level open -- no payload is installed by
+//     the scan;
+//   * installs tiles into a FIXED SLOT ARENA: one 20 MiB linear
+//     allocation carved into blocks by a first-fit free list with
+//     coalescing. Tiles never touch linearAlloc/linearFree again --
+//     the design (SS7) convicted allocator churn as a fragmentation
+//     generator, and the arena is the fix;
+//   * reads tile payloads OFF the frame thread (a loader thread
+//     filling a malloc staging buffer); the frame thread installs
+//     (memcpy staging -> arena) capped at 256 KiB/frame;
+//   * policy: in-level D_load 300 m / D_evict 300 m (the streaming
+//     far plane IS D_evict in that regime); harness-orbit regime =
+//     visibility-driven window with the far plane clamped to
+//     cfg_far_clamp (600 m for lavatube), plus an orbit-phase
+//     lookahead prefetch whose horizon adapts to miss pressure
+//     (Build 24 prefetch v2: 4 s base, up to 8 s under misses);
+//   * a drawable-but-not-resident tile is simply not drawn and a
+//     GEOMISS counter records it -- clamp, never stall: no
+//     synchronous load ever happens on a draw path.
+//
+// Build 24 prefetch v2 (the B23 hardware verdict, Build 23 section
+// of phase1/hardware-verdict-build5.md): B23 read GEOMISS 9,434
+// tiles / 1,063 of 3,031 frames (35.1%) on hardware while Azahar
+// read 0 -- the policy was tuned to emulator timing. The miss
+// pattern in the B23 log (per-window deltas): zero through ~frame
+// 90, then ~30 miss-frames per 30-frame window for ~23 windows
+// (~9 tiles/frame), a ~330-frame clean plateau, sporadic singles,
+// then a second sustained leg from ~frame 2100 to the end. Misses
+// cluster in SUSTAINED-MOTION legs into unstreamed territory, and
+// through both legs the resident set sat pinned at 17-19.7 MB of
+// the 20 MiB arena while the loader completed only ~26 loads in
+// ~690 frames (~0.85 s/tile). Three structural causes, all fixed
+// here:
+//   (1) CAPACITY: the wanted set in dense stretches exceeds the
+//       20 MiB arena (peak resident 19,773 KiB = 96.6% of it), so
+//       wanted tiles could not even reserve a block. The pool
+//       verdict repriced everything: level-entry lfree is
+//       82,741,248 under the CIA grant, the whole tiled level is
+//       39.74 MiB -- the arena is now 40 MiB (priced in the
+//       WINDOW open line's aftermath: ~37 MB still free at
+//       flight), so capacity misses are impossible once a tile
+//       has streamed in once.
+//   (2) SERIAL PIPELINE: one staging slot meant read and install
+//       never overlapped, and the queue held exactly one tile.
+//       Two staging slots now: the loader reads tile B while the
+//       frame thread installs tile A.
+//   (3) READ STARVATION: the loader thread shared core 0 with the
+//       frame thread, which never yields in flight (the drain
+//       yields 1 ms per iteration -- which is why the drain moved
+//       18.8 MiB quickly and flight reads crawled). The loader
+//       now runs on core 1 (fallback: the old placement, logged).
+// Plus: the install cap adapts (256 KiB base, 1 MiB under miss
+// pressure, 2 MiB sustained), the lookahead horizon adapts with
+// it, GEOMISS now counts visible && !resident (B23 counted
+// !has_block, which excused reserved-but-still-loading tiles --
+// holes the counters never saw; B24's numbers are the honest
+// ones and are NOT directly comparable to B23's), per-window
+// miss/load/read deltas ride the STAT line, and a SPIKE line
+// names the window state on any frame over 100 ms.
+#define WIN_ARENA_BYTES   (40u * 1024u * 1024u)
+#define WIN_INSTALL_CAP   (256u * 1024u) // base per frame, design SS5.4
+#define WIN_INSTALL_CAP_MAX (2048u * 1024u) // adaptive ceiling (B24)
+#define WIN_STAGE_BYTES   (1536u * 1024u + 64u * 1024u)
+#define WIN_SLOTS         2 // staging slots (B24: read/install overlap)
+// Forward declarations: the cfg_cam_* globals live in the texture
+// section below (tentative definitions here, initialised there),
+// and winMarkWanted is defined after geoWindowLoad.
+static float cfg_cam_cx, cfg_cam_cz, cfg_cam_r;
+static float cfg_cam_ey, cfg_cam_ly, cfg_cam_period;
+static bool win_loading;
+static void winMarkWanted(float t);
+
+#define WIN_D_LOAD        300.0f // B24: 200 -> 300 (= D_evict; the
+                                 // pool-era arena holds the margin)
+#define WIN_D_EVICT       300.0f
+#define WIN_MAX_BLOCKS    512
+
+typedef struct {
+	u32 vc, ic, dc;
+	long payload_off;   // file offset of the vc*32 verts block
+	u32 payload_bytes;  // verts + indices + draws + 12 B header
+	u32 geom_bytes;     // verts + indices (the residency measure)
+	float bmin[3], bmax[3], cen[3];
+	u32 arena_off;      // resident tile's range inside the arena
+	u32 arena_size;     // (rounded allocation size)
+	bool has_block;     // arena_off/arena_size are live
+	u32 lru;            // frame counter of last want
+	bool wanted;
+} win_tile;
+
+static win_tile* win_tiles = NULL;
+static int win_ntiles = 0;
+static u8* win_arena = NULL;
+static struct { u32 off, size; int tile; } win_blocks[WIN_MAX_BLOCKS];
+static int win_nblocks = 0;
+// Build 24: WIN_SLOTS staging slots. Slot states: 0 idle,
+// 4 queued (frame thread reserved a block, read wanted),
+// 1 reading (loader thread owns the buffer), 2 ready (install
+// pending/in slices), 3 read failed. The frame thread writes
+// win_slot_tile BEFORE setting state 4; the loader publishes
+// 2/3 last -- the same handshake discipline as B23's single
+// request word, per slot.
+static u8* win_stage[WIN_SLOTS] = { NULL, NULL };
+static volatile int win_slot_tile[WIN_SLOTS] = { -1, -1 };
+static volatile int win_slot_state[WIN_SLOTS] = { 0, 0 };
+static u32 win_slot_off[WIN_SLOTS] = { 0, 0 }; // install offset per slot
+static Thread win_thread = NULL;
+static volatile bool win_thread_run = false;
+static int win_thread_core = -2; // core the loader actually got (logged)
+static char win_path[128] = "";
+static u32 win_frame_no = 0;
+static u32 win_resident_bytes = 0, win_peak_bytes = 0;
+static u64 win_streamed_bytes = 0, win_install_bytes = 0;
+static u64 win_loads = 0, win_evicts = 0;
+static u64 win_geomiss_tiles = 0, win_geomiss_frames = 0;
+static double win_install_ms_sum = 0.0, win_install_ms_max = 0.0;
+static u64 win_install_frames = 0;
+static float win_cam_eye[3] = { 0, 0, 0 };
+static float win_cam_eye2[3] = { 0, 0, 0 }; // lookahead eye (B24)
+static bool win_cam_valid = false;
+// Build 24 prefetch-v2 adaptation state + per-frame evidence.
+// win_horizon: orbit-phase lookahead in seconds (4 base, +2 per
+// missed 30-frame window to 8, -1 per clean window to 4).
+// win_cap_now: the install cap geoWindowUpdate last used.
+// win_frame_*: what the window did during the most recent
+// geoWindowUpdate (the SPIKE discriminator reads these).
+// win_read_*: loader-thread read completions (its own counters).
+static float win_horizon = 4.0f;
+static bool win_miss_in_window = false;
+static bool win_miss_this_frame = false;
+static u32 win_cap_now = WIN_INSTALL_CAP;
+static u64 win_frame_loads = 0, win_frame_evicts = 0;
+static u64 win_frame_install_bytes = 0;
+static double win_frame_cell_ms = 0.0;
+static u64 win_read_count = 0;
+static double win_read_ms_sum = 0.0;
+
+static bool winTileInFlight(int t)
+{
+	for (int s = 0; s < WIN_SLOTS; s++)
+		if (win_slot_state[s] != 0 && win_slot_tile[s] == t)
+			return true;
+	return false;
+}
+
+// The free list contains only FREE ranges and nothing outside this
+// section references its indices, so splits/coalesces may reorder
+// it freely. A resident tile owns its (off, size) in its win_tile.
+static int winArenaAlloc(u32 size, u32* out_off)
+{
+	size = (size + 127u) & ~127u;
+	for (int i = 0; i < win_nblocks; i++)
+	{
+		if (win_blocks[i].size < size)
+			continue;
+		*out_off = win_blocks[i].off;
+		if (win_blocks[i].size - size >= 4096)
+		{
+			win_blocks[i].off += size;
+			win_blocks[i].size -= size;
+		}
+		else
+		{
+			size = win_blocks[i].size; // hand out the whole range
+			memmove(&win_blocks[i], &win_blocks[i + 1],
+				sizeof(win_blocks[0]) * (size_t)(win_nblocks - i - 1));
+			win_nblocks--;
+		}
+		return (int)size;
+	}
+	return -1;
+}
+
+static void winArenaFree(u32 off, u32 size)
+{
+	if (win_nblocks >= WIN_MAX_BLOCKS)
+		return; // list full: range leaks until level close (bounded,
+		        // logged via arena_free_blocks; cannot corrupt)
+	win_blocks[win_nblocks].off = off;
+	win_blocks[win_nblocks].size = size;
+	win_blocks[win_nblocks].tile = -1;
+	win_nblocks++;
+	// coalesce any adjacent pair (free list is unordered)
+	for (int i = 0; i < win_nblocks; i++)
+		for (int j = 0; j < win_nblocks; j++)
+		{
+			if (i == j)
+				continue;
+			if (win_blocks[i].off + win_blocks[i].size == win_blocks[j].off)
+			{
+				win_blocks[i].size += win_blocks[j].size;
+				memmove(&win_blocks[j], &win_blocks[j + 1],
+					sizeof(win_blocks[0]) * (size_t)(win_nblocks - j - 1));
+				win_nblocks--;
+				i = -1; // restart the scan after a merge
+				break;
+			}
+		}
+}
+
+// In-place cell partition for window tiles: the re-tiler emits each
+// draw's triangles already grouped by sub-cell, so cells are built
+// by scanning consecutive same-cell runs -- NO index permutation
+// and NO second index buffer (the Build 18 partition's linearAlloc
+// would be exactly the churn the arena exists to avoid). Runs of
+// the same cell key that recur non-consecutively simply become
+// separate cell records; culling stays conservative and correct.
+static bool buildCellPartitionInPlace(j3d_chunk* ch, float cell_size)
+{
+	u32 cap = 64, n = 0;
+	j3d_cell* cells = (j3d_cell*)malloc(sizeof(j3d_cell) * cap);
+	if (!cells)
+		return false;
+	for (u32 d = 0; d < ch->dcount; d++)
+	{
+		u32 start = ch->draws[d].index_start, cnt = ch->draws[d].index_count;
+		u32 i = start;
+		while (i < start + cnt)
+		{
+			// centroid cell key of the run's first triangle
+			float cx = 0.0f, cz = 0.0f;
+			for (int k = 0; k < 3; k++)
+			{
+				const vertex* v = &ch->verts[ch->indices[i + k]];
+				cx += v->position[0];
+				cz += v->position[2];
+			}
+			s32 gx = (s32)floorf(cx / 3.0f / cell_size);
+			s32 gz = (s32)floorf(cz / 3.0f / cell_size);
+			u32 j = i;
+			float bmin[3] = { 1e30f, 1e30f, 1e30f };
+			float bmax[3] = { -1e30f, -1e30f, -1e30f };
+			while (j < start + cnt)
+			{
+				float tx = 0.0f, tz = 0.0f;
+				for (int k = 0; k < 3; k++)
+				{
+					const vertex* v = &ch->verts[ch->indices[j + k]];
+					tx += v->position[0];
+					tz += v->position[2];
+				}
+				if ((s32)floorf(tx / 3.0f / cell_size) != gx ||
+				    (s32)floorf(tz / 3.0f / cell_size) != gz)
+					break;
+				for (int k = 0; k < 3; k++)
+				{
+					const float* p = ch->verts[ch->indices[j + k]].position;
+					for (int a = 0; a < 3; a++)
+					{
+						if (p[a] < bmin[a]) bmin[a] = p[a];
+						if (p[a] > bmax[a]) bmax[a] = p[a];
+					}
+				}
+				j += 3;
+			}
+			if (n == cap)
+			{
+				cap *= 2;
+				j3d_cell* nc = (j3d_cell*)realloc(cells, sizeof(j3d_cell) * cap);
+				if (!nc) { free(cells); return false; }
+				cells = nc;
+			}
+			j3d_cell* cell = &cells[n++];
+			cell->draw = d;
+			cell->index_start = i;
+			cell->index_count = j - i;
+			memcpy(cell->bmin, bmin, sizeof(bmin));
+			memcpy(cell->bmax, bmax, sizeof(bmax));
+			i = j;
+		}
+	}
+	ch->cells = cells;
+	ch->cell_count = n;
+	return true;
+}
+
+static void winLoaderThreadFn(void* arg)
+{
+	(void)arg;
+	FILE* f = fopen(win_path, "rb");
+	while (win_thread_run)
+	{
+		// Build 24: serve any queued slot (state 4). One read at
+		// a time (single FILE*), but the frame thread installs
+		// from the other slot meanwhile -- the overlap is the
+		// point of the second slot.
+		int slot = -1;
+		for (int s = 0; s < WIN_SLOTS; s++)
+			if (win_slot_state[s] == 4)
+			{
+				slot = s;
+				break;
+			}
+		if (slot < 0)
+		{
+			svcSleepThread(1000000); // 1 ms
+			continue;
+		}
+		int t = win_slot_tile[slot];
+		win_slot_state[slot] = 1;
+		u64 r0 = svcGetSystemTick();
+		bool ok = false;
+		if (f && t >= 0 &&
+		    win_tiles[t].payload_bytes <= WIN_STAGE_BYTES &&
+		    fseek(f, win_tiles[t].payload_off - 12, SEEK_SET) == 0 &&
+		    fread(win_stage[slot], 1, win_tiles[t].payload_bytes, f) ==
+			win_tiles[t].payload_bytes)
+			ok = true;
+		win_read_ms_sum += (svcGetSystemTick() - r0) / 268123.480;
+		win_read_count++;
+		win_slot_state[slot] = ok ? 2 : 3;
+		static bool diag_done = false;
+		if (!diag_done)
+		{
+			diag_done = true;
+			char dbuf[128];
+			snprintf(dbuf, sizeof(dbuf),
+				"WINDOW thread first read tile=%d ok=%d bytes=%lu f=%p\n",
+				t, (int)ok, (unsigned long)win_tiles[t].payload_bytes,
+				(void*)f);
+			logLine(dbuf);
+		}
+	}
+	if (f)
+		fclose(f);
+}
+
+static void winEvictTile(int t)
+{
+	win_tile* ti = &win_tiles[t];
+	j3d_chunk* ch = &chunks[t];
+	if (!ti->has_block)
+		return;
+	winArenaFree(ti->arena_off, ti->arena_size);
+	ti->has_block = false;
+	free(ch->draws);
+	free(ch->cells);
+	ch->draws = NULL; ch->cells = NULL; ch->cell_count = 0;
+	ch->verts = NULL; ch->indices = NULL;
+	ch->resident = false;
+	win_resident_bytes -= ti->geom_bytes;
+	win_evicts++;
+}
+
+// Complete one staged tile's install (its final slice has just
+// been copied into its arena block): wire the chunk to the arena,
+// flush, mark resident, build the cell partition if culling is
+// on. Build 24: extracted from B23's inline block so both staging
+// slots share it; the cell build is timed separately into
+// win_frame_cell_ms (a named suspect for the B23 826 ms spike --
+// install_max was 59 ms and set during the drain, so the spike's
+// owner was never identified; B24's SPIKE line reads this).
+static void winFinishInstall(int slot)
+{
+	int t = win_slot_tile[slot];
+	win_tile* ti = &win_tiles[t];
+	u8* stage = win_stage[slot];
+	u8* dst = win_arena + ti->arena_off;
+	j3d_chunk* ch = &chunks[t];
+	u32 vc, ic, dc;
+	memcpy(&vc, stage, 4);
+	memcpy(&ic, stage + 4, 4);
+	memcpy(&dc, stage + 8, 4);
+	ch->vcount = vc; ch->icount = ic; ch->dcount = dc;
+	ch->verts = (vertex*)dst;
+	ch->indices = (u16*)(dst + (size_t)vc * 32);
+	ch->draws = (j3d_draw*)malloc(sizeof(j3d_draw) * (dc ? dc : 1));
+	if (ch->draws)
+		memcpy(ch->draws, stage + 12 + (size_t)vc * 32 +
+			(size_t)ic * 2, sizeof(j3d_draw) * dc);
+	GSPGPU_FlushDataCache(ch->verts, (size_t)vc * 32);
+	GSPGPU_FlushDataCache(ch->indices, (size_t)ic * 2);
+	ch->resident = true;
+	win_resident_bytes += ti->geom_bytes;
+	if (win_resident_bytes > win_peak_bytes)
+		win_peak_bytes = win_resident_bytes;
+	win_streamed_bytes += ti->payload_bytes;
+	win_loads++;
+	if (cfg_cull_active && cfg_cell_size > 0.0f)
+	{
+		u64 c0 = svcGetSystemTick();
+		buildCellPartitionInPlace(ch, cfg_cell_size);
+		win_frame_cell_ms += (svcGetSystemTick() - c0) / 268123.480;
+	}
+	win_slot_state[slot] = 0;
+	win_slot_tile[slot] = -1;
+	win_slot_off[slot] = 0;
+	if (win_loading)
+		loadProgress("Geometry", (u32)win_loads, (u32)win_ntiles);
+}
+
+// One frame-thread service step: finish staged installs (in
+// budget-sized slices across frames when called per-frame; the
+// level-load caller passes budget = 0xFFFFFFFF to drain), drop
+// failed reads, then queue reads for the best wanted non-resident
+// tiles into any idle staging slots. Never stalls: a tile that
+// cannot get a block stays a GEOMISS candidate.
+static void geoWindowService(u32 budget, const float* eye)
+{
+	u64 t0 = svcGetSystemTick();
+	u64 loads0 = win_loads, evicts0 = win_evicts, ibytes0 = win_install_bytes;
+	win_frame_cell_ms = 0.0;
+	// installs from ready slots, budget shared across slots
+	u32 budget_left = budget;
+	for (int s = 0; s < WIN_SLOTS; s++)
+	{
+		if (win_slot_state[s] == 3) // read failed: drop, free block
+		{
+			int t = win_slot_tile[s];
+			if (t >= 0 && win_tiles[t].has_block)
+			{
+				winArenaFree(win_tiles[t].arena_off,
+					win_tiles[t].arena_size);
+				win_tiles[t].has_block = false;
+			}
+			win_slot_state[s] = 0;
+			win_slot_tile[s] = -1;
+			win_slot_off[s] = 0;
+		}
+		if (win_slot_state[s] != 2)
+			continue;
+		int t = win_slot_tile[s];
+		win_tile* ti = &win_tiles[t];
+		if (!ti->has_block)
+		{
+			win_slot_state[s] = 0;
+			win_slot_tile[s] = -1;
+			win_slot_off[s] = 0;
+			continue;
+		}
+		if (budget_left == 0)
+			continue;
+		u32 total = ti->payload_bytes - 12;
+		u32 slice = total - win_slot_off[s];
+		if (slice > budget_left)
+			slice = budget_left;
+		u8* dst = win_arena + ti->arena_off;
+		memcpy(dst + win_slot_off[s],
+			win_stage[s] + 12 + win_slot_off[s], slice);
+		win_slot_off[s] += slice;
+		win_install_bytes += slice;
+		budget_left -= slice;
+		if (win_slot_off[s] >= total)
+			winFinishInstall(s);
+	}
+	// queue reads into idle slots: the tile needed soonest first
+	// (nearest to the nearer of the current and lookahead eyes)
+	for (int s = 0; s < WIN_SLOTS; s++)
+	{
+		if (win_slot_state[s] != 0)
+			continue;
+		int best = -1;
+		float bestd = 1e30f;
+		for (int t = 0; t < win_ntiles; t++)
+		{
+			win_tile* ti = &win_tiles[t];
+			if (!ti->wanted || ti->has_block)
+				continue;
+			float dx = ti->cen[0] - eye[0], dz = ti->cen[2] - eye[2];
+			float d = dx * dx + dz * dz;
+			float ex = ti->cen[0] - win_cam_eye2[0],
+			      ez = ti->cen[2] - win_cam_eye2[2];
+			float d2 = ex * ex + ez * ez;
+			if (d2 < d) d = d2;
+			if (d < bestd) { bestd = d; best = t; }
+		}
+		if (best < 0)
+			break;
+		u32 boff = 0;
+		int b = winArenaAlloc(win_tiles[best].geom_bytes, &boff);
+		if (b < 0)
+		{
+			// LRU pressure: evict the least-recently-wanted
+			// resident tile that is not wanted now, then retry.
+			int victim = -1;
+			u32 oldest = 0xFFFFFFFFu;
+			for (int t = 0; t < win_ntiles; t++)
+				if (win_tiles[t].has_block && !win_tiles[t].wanted &&
+				    !winTileInFlight(t) &&
+				    win_tiles[t].lru < oldest)
+				{
+					oldest = win_tiles[t].lru;
+					victim = t;
+				}
+			if (victim >= 0)
+			{
+				winEvictTile(victim);
+				b = winArenaAlloc(win_tiles[best].geom_bytes, &boff);
+			}
+		}
+		if (b >= 0)
+		{
+			win_tiles[best].arena_off = boff;
+			win_tiles[best].arena_size = (u32)b;
+			win_tiles[best].has_block = true;
+			win_slot_tile[s] = best;
+			win_slot_off[s] = 0;
+			win_slot_state[s] = 4; // queued: loader picks it up
+		}
+		// else: no room even after eviction -- the tile stays a
+		// GEOMISS candidate this frame; never a stall.
+	}
+	win_frame_loads = win_loads - loads0;
+	win_frame_evicts = win_evicts - evicts0;
+	win_frame_install_bytes = win_install_bytes - ibytes0;
+	double ms = (svcGetSystemTick() - t0) / 268123.480;
+	win_install_ms_sum += ms;
+	if (ms > win_install_ms_max)
+		win_install_ms_max = ms;
+	win_install_frames++;
+}
+
+// Window load: scan (offsets + bounds), arena, loader thread, then
+// install the t=0 wanted set before the flight starts (level-load
+// servicing is allowed to drain; the no-stall rule binds frames).
+static bool geoWindowLoad(void)
+{
+	char path[128];
+	snprintf(path, sizeof(path), "sdmc:/jak3ds/%s", cfg_data);
+	snprintf(win_path, sizeof(win_path), "%s", path);
+	FILE* f = fopen(path, "rb");
+	if (!f)
+		return false;
+	char magic[4];
+	u32 version = 0, ntex = 0, nch = 0;
+	if (fread(magic, 1, 4, f) != 4 || memcmp(magic, "J3DL", 4) != 0 ||
+	    fread(&version, 4, 1, f) != 1 || version != 3 ||
+	    fread(&ntex, 4, 1, f) != 1)
+	{
+		fclose(f);
+		return false;
+	}
+	bundle_textures = ntex;
+	for (u32 t = 0; t < ntex; t++)
+	{
+		u16 w, h;
+		u8 fmt, max_level;
+		u32 tb;
+		if (fread(&w, 2, 1, f) != 1 || fread(&h, 2, 1, f) != 1 ||
+		    fread(&fmt, 1, 1, f) != 1 || fread(&max_level, 1, 1, f) != 1 ||
+		    fread(&tb, 4, 1, f) != 1 || fseek(f, tb, SEEK_CUR) != 0)
+		{
+			fclose(f);
+			return false;
+		}
+	}
+	if (fread(&nch, 4, 1, f) != 1 || nch == 0 || nch > MAX_CHUNKS)
+	{
+		fclose(f);
+		return false;
+	}
+	win_tiles = (win_tile*)calloc(nch, sizeof(win_tile));
+	vertex* scratch = (vertex*)malloc(sizeof(vertex) * 60000);
+	if (!win_tiles || !scratch)
+	{
+		free(win_tiles); win_tiles = NULL;
+		free(scratch);
+		fclose(f);
+		return false;
+	}
+	win_ntiles = (int)nch;
+	num_chunks = (int)nch;
+	for (u32 c = 0; c < nch; c++)
+	{
+		win_tile* ti = &win_tiles[c];
+		ti->has_block = false;
+		if (fread(&ti->vc, 4, 1, f) != 1 || fread(&ti->ic, 4, 1, f) != 1 ||
+		    fread(&ti->dc, 4, 1, f) != 1 ||
+		    ti->vc > 60000)
+			goto scanfail;
+		ti->payload_off = ftell(f);
+		ti->payload_bytes = 12 + ti->vc * 32 + ti->ic * 2 + ti->dc * 16;
+		ti->geom_bytes = ti->vc * 32 + ti->ic * 2;
+		if (fread(scratch, sizeof(vertex), ti->vc, f) != ti->vc)
+			goto scanfail;
+		for (int a = 0; a < 3; a++)
+		{
+			ti->bmin[a] = 1e30f;
+			ti->bmax[a] = -1e30f;
+			ti->cen[a] = 0.0f;
+		}
+		for (u32 v = 0; v < ti->vc; v++)
+			for (int a = 0; a < 3; a++)
+			{
+				float p = scratch[v].position[a];
+				if (p < ti->bmin[a]) ti->bmin[a] = p;
+				if (p > ti->bmax[a]) ti->bmax[a] = p;
+				ti->cen[a] += p;
+			}
+		if (ti->vc)
+			for (int a = 0; a < 3; a++)
+				ti->cen[a] /= (float)ti->vc;
+		if (fseek(f, (long)ti->ic * 2 + (long)ti->dc * 16, SEEK_CUR) != 0)
+			goto scanfail;
+		j3d_chunk* ch = &chunks[c];
+		ch->vcount = ti->vc; ch->icount = ti->ic; ch->dcount = ti->dc;
+		ch->resident = false;
+		real_total_verts += ti->vc;
+		real_total_draws += ti->dc;
+		real_total_tris += ti->ic / 3;
+	}
+	free(scratch);
+	fclose(f);
+	win_arena = (u8*)linearAlloc(WIN_ARENA_BYTES);
+	for (int s = 0; s < WIN_SLOTS; s++)
+		win_stage[s] = (u8*)malloc(WIN_STAGE_BYTES);
+	if (!win_arena || !win_stage[0] || !win_stage[1])
+	{
+		char fbuf[160];
+		snprintf(fbuf, sizeof(fbuf),
+			"GEOFAIL window arena/stage alloc failed lfree=%lu\n",
+			(unsigned long)linearSpaceFree());
+		logLine(fbuf);
+		if (win_arena) linearFree(win_arena);
+		win_arena = NULL;
+		for (int s = 0; s < WIN_SLOTS; s++)
+		{
+			free(win_stage[s]);
+			win_stage[s] = NULL;
+		}
+		free(win_tiles); win_tiles = NULL; win_ntiles = 0; num_chunks = 0;
+		return false;
+	}
+	win_nblocks = 1;
+	win_blocks[0].off = 0;
+	win_blocks[0].size = WIN_ARENA_BYTES;
+	win_blocks[0].tile = -1;
+	win_resident_bytes = 0; win_peak_bytes = 0;
+	win_streamed_bytes = 0; win_install_bytes = 0;
+	win_loads = 0; win_evicts = 0;
+	win_geomiss_tiles = 0; win_geomiss_frames = 0;
+	win_install_ms_sum = 0.0; win_install_ms_max = 0.0; win_install_frames = 0;
+	win_frame_no = 0;
+	win_horizon = 4.0f;
+	win_miss_in_window = false; win_miss_this_frame = false;
+	win_cap_now = WIN_INSTALL_CAP;
+	win_read_count = 0; win_read_ms_sum = 0.0;
+	win_frame_loads = 0; win_frame_evicts = 0;
+	win_frame_install_bytes = 0; win_frame_cell_ms = 0.0;
+	fr_far = cfg_far_clamp > 0.0f ? cfg_far_clamp : 900.0f;
+	win_thread_run = true;
+	for (int s = 0; s < WIN_SLOTS; s++)
+	{
+		win_slot_tile[s] = -1;
+		win_slot_state[s] = 0;
+		win_slot_off[s] = 0;
+	}
+	// Build 24: the loader runs on core 1, off the frame thread's
+	// core (B23's core-(-2) placement starved reads in flight --
+	// the frame thread never yields there). Fallback keeps the
+	// old placement if core 1 refuses; the WINDOW open line logs
+	// which one the build actually got.
+	win_thread = threadCreate(winLoaderThreadFn, NULL, 64 * 1024, 0x30, 1, false);
+	win_thread_core = 1;
+	if (!win_thread)
+	{
+		win_thread = threadCreate(winLoaderThreadFn, NULL, 64 * 1024,
+			0x30, -2, false);
+		win_thread_core = -2;
+	}
+	{
+		char wbuf[224];
+		snprintf(wbuf, sizeof(wbuf),
+			"WINDOW open tiles=%d arena=%u KiB far=%.0f D_load=%.0f D_evict=%.0f install_cap=%u..%u KiB/frame slots=%d thread_core=%d horizon=%.0f..8s\n",
+			win_ntiles, WIN_ARENA_BYTES / 1024, fr_far,
+			WIN_D_LOAD, WIN_D_EVICT, WIN_INSTALL_CAP / 1024,
+			WIN_INSTALL_CAP_MAX / 1024, WIN_SLOTS, win_thread_core,
+			win_horizon);
+		logLine(wbuf);
+	}
+	// Initial drain: install the t=0 wanted set before the flight
+	// (level-load servicing may drain uncapped; the no-stall rule
+	// binds frames, not the loading screen). Tiles that cannot be
+	// arena-resident even here stay GEOMISS candidates in flight.
+	win_loading = true;
+	winMarkWanted(0.0f);
+	for (int iter = 0; iter < 20000; iter++)
+	{
+		// a wanted tile without a completed install is pending
+		// (queued, reading, or still waiting for a block)
+		bool pending = false;
+		for (int i = 0; i < win_ntiles; i++)
+			if (win_tiles[i].wanted && !chunks[i].resident)
+				pending = true;
+		if (!pending)
+			break;
+		u64 before = win_loads;
+		geoWindowService(0xFFFFFFFFu, win_cam_eye);
+		// Yield EVERY iteration: on the fallback core placement
+		// the loader thread shares this core, and a busy drain
+		// loop starves the very thread it waits for (run-3
+		// Azahar log: wanted=28, loads=0, the thread never
+		// completed one read in 20000 iterations). Harmless on
+		// core 1, so the drain keeps it unconditionally.
+		svcSleepThread(1000000);
+		// no install completed and nothing in flight: the remaining
+		// wanted tiles do not fit the arena -- stop draining (they
+		// stream in / GEOMISS in flight, per the design)
+		bool busy = false;
+		for (int s = 0; s < WIN_SLOTS; s++)
+			if (win_slot_state[s] != 0)
+				busy = true;
+		if (win_loads == before && !busy)
+			break;
+	}
+	win_loading = false;
+	{
+		int nwanted = 0;
+		for (int i = 0; i < win_ntiles; i++)
+			if (win_tiles[i].wanted)
+				nwanted++;
+		char wbuf[192];
+		snprintf(wbuf, sizeof(wbuf),
+			"WINDOW drain wanted=%d resident_tiles=%llu resident=%lu KiB lfree=%lu\n",
+			nwanted, (unsigned long long)win_loads,
+			(unsigned long)(win_resident_bytes / 1024),
+			(unsigned long)linearSpaceFree());
+		logLine(wbuf);
+	}
+	{
+		char wbuf[160];
+		snprintf(wbuf, sizeof(wbuf),
+			"WINDOW initial resident=%lu KiB loads=%llu lfree=%lu\n",
+			(unsigned long)(win_resident_bytes / 1024),
+			(unsigned long long)win_loads,
+			(unsigned long)linearSpaceFree());
+		logLine(wbuf);
+	}
+	if (logFile)
+		fflush(logFile); // drain evidence survives an emulator kill
+	real_mode = true;
+	return true;
+scanfail:
+	free(scratch);
+	free(win_tiles); win_tiles = NULL; win_ntiles = 0; num_chunks = 0;
+	real_total_verts = 0; real_total_draws = 0; real_total_tris = 0;
+	fclose(f);
+	return false;
+}
+
+// AABB-vs-frustum test with an explicit camera (the window policy
+// cannot use cellVisible(): it is defined later in this file and
+// reads the shared fr_* basis). Same conservative extent-test math
+// as cellVisible / the host bench, parameterised by eye + far.
+static bool winVisibleFrom(const float* bmin, const float* bmax,
+	const float* eye, float ly, float far)
+{
+	float fwd[3] = { cfg_cam_cx - eye[0], ly - eye[1], cfg_cam_cz - eye[2] };
+	float fl = sqrtf(fwd[0] * fwd[0] + fwd[1] * fwd[1] + fwd[2] * fwd[2]);
+	fwd[0] /= fl; fwd[1] /= fl; fwd[2] /= fl;
+	float rgt[3] = { -fwd[2], 0.0f, fwd[0] };
+	float rl = sqrtf(rgt[0] * rgt[0] + rgt[2] * rgt[2]);
+	rgt[0] /= rl; rgt[2] /= rl;
+	float up[3] = {
+		rgt[1] * fwd[2] - rgt[2] * fwd[1],
+		rgt[2] * fwd[0] - rgt[0] * fwd[2],
+		rgt[0] * fwd[1] - rgt[1] * fwd[0] };
+	static bool consts_done = false;
+	static float cosH, sinH, cosV, sinV;
+	if (!consts_done)
+	{
+		float tanV = tanf(30.0f * (float)M_PI / 180.0f);
+		float tanH = tanV * (400.0f / 240.0f);
+		cosV = cosf(30.0f * (float)M_PI / 180.0f);
+		sinV = sinf(30.0f * (float)M_PI / 180.0f);
+		cosH = 1.0f / sqrtf(1.0f + tanH * tanH);
+		sinH = tanH * cosH;
+		consts_done = true;
+	}
+	float c[3], e[3], d[3];
+	for (int a = 0; a < 3; a++)
+	{
+		c[a] = (bmin[a] + bmax[a]) * 0.5f;
+		e[a] = (bmax[a] - bmin[a]) * 0.5f;
+		d[a] = c[a] - eye[a];
+	}
+	float vx = d[0] * rgt[0] + d[1] * rgt[1] + d[2] * rgt[2];
+	float vy = d[0] * up[0] + d[1] * up[1] + d[2] * up[2];
+	float vz = -(d[0] * fwd[0] + d[1] * fwd[1] + d[2] * fwd[2]);
+	float ex = fabsf(rgt[0]) * e[0] + fabsf(rgt[1]) * e[1] + fabsf(rgt[2]) * e[2];
+	float ey = fabsf(up[0]) * e[0] + fabsf(up[1]) * e[1] + fabsf(up[2]) * e[2];
+	float ez = fabsf(fwd[0]) * e[0] + fabsf(fwd[1]) * e[1] + fabsf(fwd[2]) * e[2];
+	if (vz - ez > -0.5f) return false;
+	if (vz + ez < -far) return false;
+	if (-vx * cosH - vz * sinH + (ex * cosH + ez * sinH) < 0.0f) return false;
+	if ( vx * cosH - vz * sinH + (ex * cosH + ez * sinH) < 0.0f) return false;
+	if (-vy * cosV - vz * sinV + (ey * cosV + ez * sinV) < 0.0f) return false;
+	if ( vy * cosV - vz * sinV + (ey * cosV + ez * sinV) < 0.0f) return false;
+	return true;
+}
+
+static bool win_loading = false; // suppresses GEOMISS during the drain
+
+// Mark the wanted set for orbit time t (frustum-visible at fr_far,
+// OR visible from the camera win_horizon seconds of orbit phase
+// ahead -- the deterministic-orbit lookahead prefetch, adaptive
+// in Build 24 -- OR centroid within D_load of either eye), refresh
+// LRU stamps, count GEOMISS for visible tiles that are not
+// resident, and (unless win_loading) evict residents that are
+// neither wanted nor within D_evict. Build 24: GEOMISS counts
+// visible && !resident -- the tile is a hole on screen whether or
+// not a block is already reserved for it (B23's !has_block test
+// excused exactly the still-loading tiles).
+static void winMarkWanted(float t)
+{
+	float th = t * (2.0f * (float)M_PI / cfg_cam_period);
+	float eye[3] = {
+		cfg_cam_cx + cfg_cam_r * sinf(th),
+		cfg_cam_ey + 2.0f * sinf(t * 0.23f),
+		cfg_cam_cz + cfg_cam_r * cosf(th) };
+	float th2 = (t + win_horizon) * (2.0f * (float)M_PI / cfg_cam_period);
+	float eye2[3] = {
+		cfg_cam_cx + cfg_cam_r * sinf(th2),
+		cfg_cam_ey + 2.0f * sinf((t + win_horizon) * 0.23f),
+		cfg_cam_cz + cfg_cam_r * cosf(th2) };
+	win_cam_eye[0] = eye[0]; win_cam_eye[1] = eye[1]; win_cam_eye[2] = eye[2];
+	win_cam_eye2[0] = eye2[0]; win_cam_eye2[1] = eye2[1];
+	win_cam_eye2[2] = eye2[2];
+	win_cam_valid = true;
+	bool any_miss = false;
+	for (int i = 0; i < win_ntiles; i++)
+	{
+		win_tile* ti = &win_tiles[i];
+		bool vis = winVisibleFrom(ti->bmin, ti->bmax, eye, cfg_cam_ly, fr_far);
+		float dx = ti->cen[0] - eye[0], dz = ti->cen[2] - eye[2];
+		float dist = sqrtf(dx * dx + dz * dz);
+		float ex = ti->cen[0] - eye2[0], ez = ti->cen[2] - eye2[2];
+		float dist2 = sqrtf(ex * ex + ez * ez);
+		bool want = vis || dist <= WIN_D_LOAD || dist2 <= WIN_D_LOAD ||
+			winVisibleFrom(ti->bmin, ti->bmax, eye2, cfg_cam_ly, fr_far);
+		ti->wanted = want;
+		if (want)
+			ti->lru = win_frame_no;
+		if (!win_loading && vis && !chunks[i].resident)
+		{
+			win_geomiss_tiles++;
+			any_miss = true;
+		}
+		if (!win_loading && ti->has_block && !want && dist > WIN_D_EVICT &&
+		    !winTileInFlight(i))
+			winEvictTile(i);
+	}
+	win_miss_this_frame = any_miss;
+	if (!win_loading && any_miss)
+		win_geomiss_frames++;
+}
+
+// Per-frame window service (called from flightLoop BEFORE the frame
+// renders, with the flight's orbit time): mark + evict, then
+// service installs under the adaptive per-frame cap. Build 24
+// adaptation, evaluated on 30-frame window boundaries (the STAT
+// cadence): a window with any miss widens the lookahead horizon
+// (+2 s, to 8) and raises the install cap a tier; a clean window
+// relaxes both a step toward base. The cap tiers: 256 KiB base,
+// 1 MiB once the horizon has widened, 2 MiB at the 8 s ceiling.
+static void geoWindowUpdate(float t)
+{
+	if (!cfg_window_active || !win_tiles)
+		return;
+	win_frame_no++;
+	winMarkWanted(t);
+	if (win_miss_this_frame)
+		win_miss_in_window = true;
+	if (win_frame_no % 30 == 0)
+	{
+		if (win_miss_in_window)
+		{
+			win_horizon += 2.0f;
+			if (win_horizon > 8.0f)
+				win_horizon = 8.0f;
+		}
+		else
+		{
+			win_horizon -= 1.0f;
+			if (win_horizon < 4.0f)
+				win_horizon = 4.0f;
+		}
+		win_miss_in_window = false;
+	}
+	win_cap_now = WIN_INSTALL_CAP;
+	if (win_horizon >= 8.0f)
+		win_cap_now = WIN_INSTALL_CAP_MAX;
+	else if (win_horizon > 4.0f)
+		win_cap_now = 1024u * 1024u;
+	geoWindowService(win_cap_now, win_cam_eye);
+}
+
+static void geoWindowClose(void)
+{
+	if (win_thread)
+	{
+		win_thread_run = false;
+		threadJoin(win_thread, 2000000000ULL);
+		threadFree(win_thread);
+		win_thread = NULL;
+	}
+	if (win_arena)
+		linearFree(win_arena);
+	win_arena = NULL;
+	for (int s = 0; s < WIN_SLOTS; s++)
+	{
+		free(win_stage[s]);
+		win_stage[s] = NULL;
+		win_slot_tile[s] = -1;
+		win_slot_state[s] = 0;
+		win_slot_off[s] = 0;
+	}
+	for (int i = 0; i < win_ntiles; i++)
+	{
+		free(chunks[i].draws);
+		free(chunks[i].cells);
+		chunks[i].draws = NULL; chunks[i].cells = NULL;
+		chunks[i].verts = NULL; chunks[i].indices = NULL;
+		chunks[i].resident = false;
+	}
+	free(win_tiles);
+	win_tiles = NULL;
+	win_ntiles = 0;
+	win_cam_valid = false;
+	fr_far = 900.0f;
+}
+
+static bool loadRealData(void)
+{
+	if (cfg_window_active)
+		return geoWindowLoad();
+	char path[128];
+	snprintf(path, sizeof(path), "sdmc:/jak3ds/%s", cfg_data);
+	FILE* f = fopen(path, "rb");
+	if (!f)
+		return false;
+	char magic[4];
+	u32 version = 0, ntex = 0, nch = 0;
+	if (fread(magic, 1, 4, f) != 4 || memcmp(magic, "J3DL", 4) != 0 ||
+	    fread(&version, 4, 1, f) != 1 || version != 3 ||
+	    fread(&ntex, 4, 1, f) != 1)
+	{
+		fclose(f);
+		return false;
+	}
+	bundle_textures = ntex;
+	for (u32 t = 0; t < ntex; t++)
+	{
+		u16 w, h;
+		u8 fmt, max_level;
+		u32 tb;
+		if (fread(&w, 2, 1, f) != 1 || fread(&h, 2, 1, f) != 1 ||
+		    fread(&fmt, 1, 1, f) != 1 || fread(&max_level, 1, 1, f) != 1 ||
+		    fread(&tb, 4, 1, f) != 1 || fseek(f, tb, SEEK_CUR) != 0)
+		{
+			fclose(f);
+			return false;
+		}
+	}
+	if (fread(&nch, 4, 1, f) != 1 || nch == 0 || nch > MAX_CHUNKS)
+	{
+		fclose(f);
+		return false;
+	}
+	loadProgress("Geometry", 0, nch); // Build 17: unit = geometry chunks
+	for (u32 c = 0; c < nch; c++)
+	{
+		j3d_chunk* ch = &chunks[num_chunks];
+		if (fread(&ch->vcount, 4, 1, f) != 1 || fread(&ch->icount, 4, 1, f) != 1 ||
+		    fread(&ch->dcount, 4, 1, f) != 1)
+			goto fail;
+		ch->verts = (vertex*)linearAlloc(sizeof(vertex) * ch->vcount);
+		ch->indices = (u16*)linearAlloc(sizeof(u16) * ch->icount);
+		ch->draws = (j3d_draw*)malloc(sizeof(j3d_draw) * ch->dcount);
+		if (!ch->verts || !ch->indices || !ch->draws)
+			goto fail;
+		if (fread(ch->verts, sizeof(vertex), ch->vcount, f) != ch->vcount ||
+		    fread(ch->indices, sizeof(u16), ch->icount, f) != ch->icount ||
+		    fread(ch->draws, sizeof(j3d_draw), ch->dcount, f) != ch->dcount)
+			goto fail;
+		ch->resident = true;
+		real_total_verts += ch->vcount;
+		real_total_draws += ch->dcount;
+		for (u32 d = 0; d < ch->dcount; d++)
+			real_total_tris += ch->draws[d].index_count / 3;
+		num_chunks++;
+		loadProgress("Geometry", (u32)num_chunks, nch);
+	}
+	fclose(f);
+	// Build 18: spatial-cell partition for cull-enabled levels.
+	// A failed partition leaves the chunk unculled (never a failed
+	// load); the log names how many chunks partitioned.
+	if (cfg_cull_active && cfg_cell_size > 0.0f)
+	{
+		int part = 0;
+		u32 total_cells = 0;
+		for (int c = 0; c < num_chunks; c++)
+			if (buildCellPartition(&chunks[c], cfg_cell_size))
+			{
+				part++;
+				total_cells += chunks[c].cell_count;
+			}
+		char pbuf[128];
+		snprintf(pbuf, sizeof(pbuf),
+			"CULL partition cell=%.0fm chunks=%d/%d cells=%lu (config cull override=%d)\n",
+			cfg_cell_size, part, num_chunks,
+			(unsigned long)total_cells, cfg_cull);
+		logLine(pbuf);
+	}
+	real_mode = true;
+	return true;
+fail:
+	// Build 21: release the in-flight chunk before returning.
+	// num_chunks only advances after a chunk fully loads, so
+	// unloadLevel's loop never sees this slot -- pre-21 every
+	// failed geometry load leaked up to a full chunk (~2 MiB)
+	// of linear memory into the next level's pool. Also log
+	// the heap state: the Build 20 lavatube failure (chunk
+	// 21/34 at 29.91 MiB cumulative) needs the lfree reading
+	// to separate pool size from fragmentation.
+	{
+		j3d_chunk* ch = &chunks[num_chunks];
+		if (ch->verts) linearFree(ch->verts);
+		if (ch->indices) linearFree(ch->indices);
+		free(ch->draws);
+		ch->verts = NULL; ch->indices = NULL; ch->draws = NULL;
+		char fbuf[160];
+		snprintf(fbuf, sizeof(fbuf),
+			"GEOFAIL after %d chunks lfree=%lu\n",
+			num_chunks, (unsigned long)linearSpaceFree());
+		logLine(fbuf);
+	}
+	fclose(f);
+	return false;
+}
+
+// ---- Texture bundle (J3DT v1, phase1/textures/TEXTURE-SPEC.md) -------------
+// Loaded from sdmc:/jak3ds/village1.j3dt at boot -- a separate SD file,
+// never embedded in the .3dsx. Header 24 B ("J3DT", version 1), then
+// tex_count records of 76 B in FR3 texture order (record index == the
+// tex_id geometry draws carry), then the payloads. Payloads are
+// pre-tiled for the PICA: uploaded verbatim, no on-device transcode.
+// If the file is missing or malformed, textures_loaded stays false and
+// every draw falls back to the checker stand-in (logged as
+// bundle_textures=0) -- never a black screen.
+#define MAX_TEXTURES 1024
+static C3D_Tex bundle_tex[MAX_TEXTURES]; // static: ~667 textures, not stack
+static u32 tex_count_loaded = 0;
+static bool textures_loaded = false;
+
+static u32 rd32(const u8* p) { u32 v; memcpy(&v, p, 4); return v; }
+
+// Per-level byte size from STORED dims (spec: level dims padded to a
+// multiple of 8, minimum 8), for one J3DT format value.
+static u32 j3dtLevelSize(u32 fmt, u32 sw, u32 sh)
+{
+	switch (fmt)
+	{
+		case 0: return (sw / 4) * (sh / 4) * 8;   // ETC1
+		case 1: return (sw / 4) * (sh / 4) * 16;  // ETC1A4
+		case 2: case 3: return sw * sh * 2;       // RGB565 / RGBA5551
+		case 4: return sw * sh * 4;               // RGBA8
+	}
+	return 0;
+}
+
+static const GPU_TEXCOLOR j3dt_gpu_fmt[5] = {
+	GPU_ETC1, GPU_ETC1A4, GPU_RGB565, GPU_RGBA5551, GPU_RGBA8
+};
+
+// Build 25 (TEXUP census): names for both sides of the upload --
+// the format the converter declared in the J3DT record and the
+// GPU_TEXCOLOR actually handed to C3D_TexInit. The B24 verdict's
+// texture-colour discriminator needs the two on record per
+// texture: the bundles verify perfectly against the converter,
+// so if the picture is wrong the remaining suspects are the
+// decoder, the format flag, or colour space -- and the flag is
+// only exonerated by logging what was really passed.
+static const char* j3dt_fmt_name(u32 fmt)
+{
+	static const char* names[5] = {
+		"ETC1", "ETC1A4", "RGB565", "RGBA5551", "RGBA8"
+	};
+	return fmt < 5 ? names[fmt] : "?";
+}
+
+static const char* gpu_fmt_name(GPU_TEXCOLOR f)
+{
+	switch (f)
+	{
+		case GPU_ETC1:     return "GPU_ETC1";
+		case GPU_ETC1A4:   return "GPU_ETC1A4";
+		case GPU_RGB565:   return "GPU_RGB565";
+		case GPU_RGBA5551: return "GPU_RGBA5551";
+		case GPU_RGBA8:    return "GPU_RGBA8";
+		default:           return "GPU_?";
+	}
+}
+
+// Build 25: TEXUP census sink for the texcache path, registered
+// next to the progress callback in loadLevelData (the legacy
+// bundle loader logs its own TEXUP lines inline).
+static void tcCensusCb(void* ctx, int slot, int32_t local_id,
+	const char* bundle, const TexCacheRecord* rec, uint32_t gpu_format)
+{
+	(void)ctx;
+	char buf[224];
+	snprintf(buf, sizeof(buf),
+		"TEXUP bundle=%s slot=%d i=%ld name=%s declared=%s passed=%s pad=%lux%lu mips=%lu\n",
+		bundle, slot, (long)local_id, rec->name,
+		j3dt_fmt_name(rec->format), gpu_fmt_name((GPU_TEXCOLOR)gpu_format),
+		(unsigned long)rec->pad_w, (unsigned long)rec->pad_h,
+		(unsigned long)rec->mip_levels);
+	logLine(buf);
+}
+
+static char tex_bundle_name[32] = "village1.j3dt";
+
+// Build 15 config: level/texture selection + streaming mode.
+static char cfg_texbundle[64] = ""; // empty = legacy combined/village1 chain
+static int cfg_chars = 1;           // 0 = static scene only (no merc cast)
+static char cfg_cast[16] = "";      // Build 16: "" = village1 cast (setupChars);
+                                    // "village2" = Rock Village cast (setupCharsVillage2)
+static int cfg_texcache = 0;        // 1 = bind via phase1/streaming texcache
+// Generic orbit camera (any level): active when cfg_cam_r > 0.
+static float cfg_cam_cx = 0.0f, cfg_cam_cz = 0.0f, cfg_cam_r = 0.0f;
+static float cfg_cam_ey = 9.0f, cfg_cam_ly = 3.0f, cfg_cam_period = 75.0f;
+
+static bool loadTextureBundle(void)
+{
+	// Build 12: combined.j3dt (village1 667 + GAME 346 = 1013 records)
+	// first; village1.j3dt as the fallback so Build 11 SD packages
+	// still run (GAME characters then get the checker stand-in).
+	// Build 15: an explicit texbundle= config names the level's own
+	// J3DT first (per-level residency: the streaming design's unit).
+	FILE* f = NULL;
+	if (cfg_texbundle[0])
+	{
+		char path[128];
+		snprintf(path, sizeof(path), "sdmc:/jak3ds/%s", cfg_texbundle);
+		f = fopen(path, "rb");
+		if (f)
+			strncpy(tex_bundle_name, cfg_texbundle, sizeof(tex_bundle_name) - 1);
+	}
+	if (!f)
+	{
+		f = fopen("sdmc:/jak3ds/combined.j3dt", "rb");
+		if (f)
+			strncpy(tex_bundle_name, "combined.j3dt", sizeof(tex_bundle_name) - 1);
+	}
+	if (!f)
+	{
+		f = fopen("sdmc:/jak3ds/village1.j3dt", "rb");
+		if (f)
+			strncpy(tex_bundle_name, "village1.j3dt", sizeof(tex_bundle_name) - 1);
+	}
+	if (!f)
+		return false;
+	fseek(f, 0, SEEK_END);
+	long fsize = ftell(f);
+	fseek(f, 0, SEEK_SET);
+	if (fsize < 24)
+	{
+		fclose(f);
+		return false;
+	}
+	u8* filebuf = (u8*)malloc((size_t)fsize);
+	if (!filebuf || fread(filebuf, 1, (size_t)fsize, f) != (size_t)fsize)
+	{
+		free(filebuf);
+		fclose(f);
+		return false;
+	}
+	fclose(f);
+
+	if (memcmp(filebuf, "J3DT", 4) != 0 || rd32(filebuf + 4) != 1)
+	{
+		free(filebuf);
+		return false;
+	}
+	u32 count = rd32(filebuf + 8);
+	if (count == 0 || count > MAX_TEXTURES ||
+	    24 + (size_t)count * 76 > (size_t)fsize)
+	{
+		free(filebuf);
+		return false;
+	}
+
+	loadProgress("Textures", 0, count); // Build 17: unit = textures converted
+	for (u32 i = 0; i < count; i++)
+	{
+		const u8* rec = filebuf + 24 + (size_t)i * 76;
+		u32 pad_w = rd32(rec + 8), pad_h = rd32(rec + 12);
+		u32 fmt = rd32(rec + 16);
+		u32 mip_levels = rd32(rec + 24);
+		u32 data_offset = rd32(rec + 28);
+		u32 data_bytes = rd32(rec + 32);
+		if (fmt > 4 || pad_w == 0 || pad_h == 0 || mip_levels == 0 ||
+		    data_offset + data_bytes > (size_t)fsize)
+			goto fail;
+
+		C3D_Tex* tex = &bundle_tex[i];
+		bool ok;
+		if (mip_levels > 1)
+			ok = C3D_TexInitMipmap(tex, (u16)pad_w, (u16)pad_h, j3dt_gpu_fmt[fmt]);
+		else
+			ok = C3D_TexInit(tex, (u16)pad_w, (u16)pad_h, j3dt_gpu_fmt[fmt]);
+		if (!ok)
+			goto fail;
+
+		// Copy levels while the bundle's stored-dims size math and
+		// citro3d's own level-size math agree (they do for every level
+		// up to citro3d's maxLevel; the bundle's extra sub-8px tail
+		// levels past that are skipped). Level 0 always copies.
+		const u8* src = filebuf + data_offset;
+		u32 bundle_off = 0;
+		bool any_mip = false;
+		for (u32 lvl = 0; lvl < mip_levels; lvl++)
+		{
+			u32 w = pad_w >> lvl; if (w == 0) w = 1;
+			u32 h = pad_h >> lvl; if (h == 0) h = 1;
+			u32 sw = w < 8 ? 8 : ((w + 7) & ~7u);
+			u32 sh = h < 8 ? 8 : ((h + 7) & ~7u);
+			u32 bsz = j3dtLevelSize(fmt, sw, sh);
+			if (bundle_off + bsz > data_bytes)
+				break;
+			if (lvl == 0)
+			{
+				memcpy(tex->data, src, bsz);
+			}
+			else
+			{
+				if ((int)lvl > tex->maxLevel)
+					break;
+				if (C3D_TexCalcLevelSize(tex->size, lvl) != bsz)
+					break;
+				memcpy(C3D_TexGetImagePtr(tex, tex->data, lvl, NULL),
+					src + bundle_off, bsz);
+				any_mip = true;
+			}
+			bundle_off += bsz;
+		}
+		C3D_TexSetWrap(tex, GPU_REPEAT, GPU_REPEAT);
+		if (any_mip)
+		{
+			C3D_TexSetFilter(tex, GPU_LINEAR, GPU_LINEAR);
+			C3D_TexSetFilterMipmap(tex, GPU_LINEAR);
+		}
+		else
+		{
+			C3D_TexSetFilter(tex, GPU_LINEAR, GPU_LINEAR);
+		}
+		{
+			// Build 25: per-texture upload census (see j3dt_fmt_name).
+			char tname[33];
+			memcpy(tname, rec + 44, 32);
+			tname[32] = 0;
+			char cbuf[192];
+			snprintf(cbuf, sizeof(cbuf),
+				"TEXUP bundle=%s i=%lu name=%s declared=%s passed=%s pad=%lux%lu mips=%lu\n",
+				tex_bundle_name, (unsigned long)i, tname,
+				j3dt_fmt_name(fmt), gpu_fmt_name(j3dt_gpu_fmt[fmt]),
+				(unsigned long)pad_w, (unsigned long)pad_h,
+				(unsigned long)mip_levels);
+			logLine(cbuf);
+		}
+		tex_count_loaded++;
+		loadProgress("Textures", tex_count_loaded, count);
+	}
+	free(filebuf);
+	textures_loaded = true;
+	bundle_textures = tex_count_loaded;
+	return true;
+fail:
+	for (u32 i = 0; i < tex_count_loaded; i++)
+		C3D_TexDelete(&bundle_tex[i]);
+	tex_count_loaded = 0;
+	free(filebuf);
+	return false;
+}
+
+// ---- Texture wiring point ---------------------------------------------------
+// Build 5: bind the draw's real bundle texture when the J3DT bundle
+// loaded and the id is in range; otherwise bind the checker stand-in
+// (Builds 1-4 behaviour). Per-draw geometry state (blend / depth-write
+// / alpha test) is applied by the caller from the draw's flags and is
+// unchanged from Build 4.
+static s32 bound_tex_id = -2; // -2 = nothing bound yet
+static int tc_slot = -1; // Build 15: texcache slot holding the level bundle
+static void bindDrawTexture(s32 tex_id)
+{
+	if (cfg_texcache && tc_slot >= 0)
+	{
+		// Streaming path: no bound-id cache -- a purge+reload may move
+		// the payload, so every draw re-resolves through the cache.
+		if (!texcache_bind(tc_slot, tex_id))
+			C3D_TexBind(0, &checker_tex);
+		bound_tex_id = -2;
+		return;
+	}
+	if (tex_id == bound_tex_id)
+		return;
+	bound_tex_id = tex_id;
+	if (textures_loaded && tex_id >= 0 && (u32)tex_id < tex_count_loaded)
+		C3D_TexBind(0, &bundle_tex[tex_id]);
+	else
+		C3D_TexBind(0, &checker_tex);
+}
+
+// ---- Config ---------------------------------------------------------------
+// sdmc:/jak3ds/config.txt, one key=value per line. Unknown keys are
+// ignored; bad values fall back to defaults. Same one-build-many-
+// configs rule as scope 2.1.5.
+// Keys read (18): draws, bench_seconds, autofirst, repeat, data,
+// texbundle, chars, cast, texcache, cull, window, farclamp, camcx,
+// camcz, camr, camey, camly, camperiod. Of these, data/texbundle/
+// chars/cast/texcache/cam* are parsed for back-compat only -- the
+// level selector's applyLevel() overrides them from LEVELS[].
+// Config genuinely owns: draws, bench_seconds, repeat, autofirst,
+// cull, window, farclamp.
+// Build 23 (bug-class 59, programme-support/audit-class59.md):
+// bench_seconds compiled default is 90 -- every test card since
+// phase0 promises a 90 s auto-exit, and until now only the shipped
+// config's explicit bench_seconds=90 made that true (a fresh or
+// trimmed config silently ran until START). bench_seconds=0 in
+// config remains the explicit run-until-START opt-out.
+static int cfg_draws = DEFAULT_DRAWS;
+static int cfg_bench_seconds = 90;
+static int cfg_autofirst = 0; // Lane C test hook: skip the selector,
+                              // fly the first available level once,
+                              // then exit (Azahar smoke runs).
+
+static void loadConfig(void)
+{
+	const char* paths[] = { "sdmc:/jak3ds/config.txt", "sdmc:/config.txt", "config.txt" };
+	FILE* f = NULL;
+	for (int i = 0; i < 3 && !f; i++)
+		f = fopen(paths[i], "r");
+	if (!f)
+		return;
+	char line[160];
+	while (fgets(line, sizeof(line), f))
+	{
+		int v;
+		char s[64];
+		if (sscanf(line, "draws=%d", &v) == 1)
+			cfg_draws = v;
+		else if (sscanf(line, "bench_seconds=%d", &v) == 1)
+			cfg_bench_seconds = v;
+		else if (sscanf(line, "autofirst=%d", &v) == 1)
+			cfg_autofirst = v;
+		else if (sscanf(line, "repeat=%d", &v) == 1)
+			cfg_repeat = v;
+		else if (sscanf(line, "data=%63s", s) == 1)
+			strncpy(cfg_data, s, sizeof(cfg_data) - 1);
+		else if (sscanf(line, "texbundle=%63s", s) == 1)
+			strncpy(cfg_texbundle, s, sizeof(cfg_texbundle) - 1);
+		else if (sscanf(line, "chars=%d", &v) == 1)
+			cfg_chars = v;
+		else if (sscanf(line, "cast=%15s", s) == 1)
+			strncpy(cfg_cast, s, sizeof(cfg_cast) - 1);
+		else if (sscanf(line, "texcache=%d", &v) == 1)
+			cfg_texcache = v;
+		else if (sscanf(line, "cull=%d", &v) == 1)
+			cfg_cull = v; // Build 18: -1/0/1 (level default / off / on)
+		else if (sscanf(line, "window=%d", &v) == 1)
+			cfg_window = v; // residency lane: -1/0/1 (level default / off / on)
+		else if (sscanf(line, "farclamp=%f", &cfg_far_clamp) == 1) { }
+		else if (sscanf(line, "camcx=%f", &cfg_cam_cx) == 1) { }
+		else if (sscanf(line, "camcz=%f", &cfg_cam_cz) == 1) { }
+		else if (sscanf(line, "camr=%f", &cfg_cam_r) == 1) { }
+		else if (sscanf(line, "camey=%f", &cfg_cam_ey) == 1) { }
+		else if (sscanf(line, "camly=%f", &cfg_cam_ly) == 1) { }
+		else if (sscanf(line, "camperiod=%f", &cfg_cam_period) == 1) { }
+	}
+	fclose(f);
+	if (cfg_repeat < 1) cfg_repeat = 1;
+	if (cfg_repeat > 40) cfg_repeat = 40;
+	if (cfg_draws < 1) cfg_draws = 1;
+	if (cfg_draws > MAX_BATCHES) cfg_draws = MAX_BATCHES;
+	if (cfg_bench_seconds < 0) cfg_bench_seconds = 0;
+}
+
+// ---- Merc layer (J3DM v1, phase1/merc/) -----------------------------------
+// Models are loaded from J3DM bundles, CPU-skinned per frame, and
+// drawn with the same texture/state machinery as the static layers.
+// Source vertex record (52 B) matches the converter's OutVert:
+// pos[3] metres, normal[3], uv[2], rgba[4], mats[3], pad, weights[3].
+// Build 10: the source is converted once at load into the optimised
+// layout of skin_opt.h (bucket-ordered SoA). Per frame only positions
+// are produced, into the char's pos buffer (12 B/vertex, linear
+// memory, flushed per frame); uv/colour are written once into the
+// static buffer (20 B/vertex, flushed once at load). The index buffer
+// is remapped to the bucket order with the same permutation, so the
+// draws are untouched.
+// Build 12: THREE characters share this one code path (the Char
+// struct below): Samos from village1-merc.j3dm, Jak + Daxter from
+// game-merc.j3dm (GAME.fr3; their draw tex_ids were offset +667 into
+// combined.j3dt at conversion time -- phase1/merc/game-merc-conversion.md).
+typedef struct {
+	float pos[3], normal[3], uv[2];
+	u8 rgba[4], mats[3], pad;
+	float weights[3];
+} merc_vert;
+typedef struct { u32 index_start, index_count; s32 tex_id; u32 flags; s32 eye_id; } merc_draw;
+typedef struct { float uv[2]; float color[3]; } merc_static_vert;
+
+#define MERC_MAX_BONES 128
+#define ANIM_MAX_JOINTS 96 // eichar: 83 joints, K=81 -> palette 84
+
+// One skinned character: a J3DM model plus (optionally) a J3DA clip.
+// Timing is per char: skin_* = compose+skin ms (windowed + total,
+// the A/B-comparable number), anim_*_tk = the clip-eval subset in
+// svc ticks (converted to ms where printed).
+typedef struct {
+	const char* name;        // J3DM model name; also the log label
+	// merc model
+	skinopt_layout layout;
+	float* pos;              // skinned positions, bucket order (linear)
+	merc_static_vert* sbuf;  // uv + colour, bucket order (linear)
+	u16* idx;                // indices, bucket order (linear)
+	merc_draw* draws;
+	u32 vcount, icount, dcount, tris;
+	int bones;               // palette size: max(J3DM max_bones+1, joints+1)
+	bool loaded;
+	// animation (J3DA)
+	int joints;              // joint-group length (jg positions)
+	int parent[ANIM_MAX_JOINTS]; // parent BONE index per jg pos, 0 = none
+	float invbind[ANIM_MAX_JOINTS][16];
+	float* tq;               // frames * K * 10 decompressed transformqs
+	int K, frames;
+	float fps;
+	char clip[64];
+	float invmain[16];       // inv(main frame-0 local); identity if no clip
+	// frame matrices M0/M1 (drive bones 1/2), resolved from the clip's
+	// data64 stream heads per matrix_bits (see extractFrameMats)
+	float fm_fixed[2][16];
+	bool fm_have_fixed[2];
+	float* fm_frame[2];      // per-frame (frames x 16) when the bit is set
+	bool apply_mtx;          // treatment (b): bones 1/2 = M0/M1 (Jak);
+	                         // false = Build 11 treatment (a) identity
+	bool fold_invmain;       // Build 13: true = invmain folds
+	                         // inv(main frame-0 local) (the Build 11/12
+	                         // behaviour); false = invmain stays identity.
+	                         // Keira/explorer mains are ~176.5 deg flips
+	                         // and the yakow's is a 104.6 deg X-pitch root
+	                         // frame -- folding those stands the character
+	                         // on its head (Lane B, lane-b-clips.md SS2).
+	// Build 24 (skinning round 3, WALK stage): per-palette-bone
+	// compose class for the palette loop in composeBonesFor --
+	// 0 generic mMul, 1 invbind row 3 exactly (0,0,0,1) (affine
+	// fast path when the walk is affine), 2 invbind exactly the
+	// identity (memcpy), 3 no vertex references the bone (compose
+	// skipped, identity written). pal_flags is finalised by
+	// loadAnimFor from the invbind classes + pal_referenced, which
+	// loadMercFor builds from the layout's bucket bone arrays.
+	// walk_inv_affine / walk_fm_affine are the two load-time
+	// proofs the affine hierarchy multiply needs; composeBonesFor
+	// combines them with apply_mtx per call (apply_mtx is set by
+	// the setup functions, not the loaders, so the combination
+	// must not be baked at load time).
+	unsigned char pal_flags[MERC_MAX_BONES];
+	unsigned char pal_referenced[MERC_MAX_BONES];
+	int walk_inv_affine;     // every invbind is class 1 or 2
+	int walk_fm_affine;      // every fm_fixed/fm_frame row 3 is (0,0,0,1)
+	bool feet_corr;          // Build 13: uncompensated space carries an
+	                         // authored horizontal offset: feet centre
+	                         // (feet_cx, feet_cz) and authored facing
+	                         // auth_face (atan2(x,z) convention). setup
+	                         // rotates the actor yaw by -auth_face and
+	                         // subtracts Ry(yaw)*(feet_c) from the actor
+	                         // spot so the character stands ON the spot
+	                         // facing the actor's yaw (Keira, explorer).
+	float feet_cx, feet_cz, auth_face;
+	bool anim_loaded;
+	float world[MERC_MAX_BONES][16]; // bone worlds, model space (this frame)
+	float pal[MERC_MAX_BONES][16];   // skin matrices = world x invbind
+	// placement
+	float pos3[3];
+	float yaw;
+	int attach;              // char index this one rides, or -1 (ground)
+	int attach_bone;         // palette bone index in the parent char
+	float attach_off[16];    // constant offset in the parent's model space
+	// timing
+	double skin_win_sum, skin_win_max; u64 skin_win_n;
+	double skin_tot_sum, skin_tot_max; u64 skin_tot_n;
+	double anim_win_tk, anim_win_maxtk; u64 anim_win_n;
+	double anim_tot_tk, anim_tot_maxtk; u64 anim_tot_n;
+	// Lane C skin round 2 (phase1/merc/skin-round2.md): sub-timers in
+	// svc ticks. sub_tq = transformq blend, sub_walk = hierarchy walk +
+	// pal compose (composeBonesFor minus tq), sub_fold = skinopt_palette,
+	// sub_bucket = bucket loops, sub_flush = position-buffer cache flush.
+	// Denominators: tq/walk per anim eval (anim_tot_n), fold/bucket/flush
+	// per skinChar call (sub_n).
+	double sub_tq_tk, sub_walk_tk, sub_fold_tk, sub_bucket_tk, sub_flush_tk;
+	u64 sub_n;
+	u64 skip_pose_n;   // frames skipped by the unchanged-pose check
+	u64 skip_rate_n;   // frames skipped by half-rate evaluation
+	int rate_div;      // 1 = evaluate every frame, 2 = every other frame
+	bool skinned_once; // pos buffer holds a valid skinned pose
+	float prev_pal[MERC_MAX_BONES][16]; // last skinned palette (pose check)
+	float prev_Wf[16];                  // last skinned world matrix
+} Char;
+
+#define MAX_CHARS 16 // Build 18: citadel cast is 14 (village1's 13 still fits)
+static bool skin_rate_init = false; // Lane C: reset per cast setup
+static Char chars[MAX_CHARS];
+static int num_chars = 0;
+
+// Build 22 (F-2): successes among the first `attempts` cast slots
+// (setup functions load strictly in index order). Used by
+// loadProgress() so the Characters stage counts successes.
+static int castLoadedSoFar(int attempts)
+{
+	int n = 0;
+	if (attempts > num_chars)
+		attempts = num_chars;
+	for (int i = 0; i < attempts; i++)
+		if (chars[i].loaded)
+			n++;
+	return n;
+}
+
+// Camera shot for the current frame (Build 13 tour, see sceneRender):
+// 1 = village route, 2 = fields, 3 = explorer, 4 = Keira, 5 = hut.
+static int cam_phase = 1;
+static const char* SHOT_NAMES[5] = {
+	"A village route", "B fields (farmer + yakow herd)",
+	"C explorer house", "D Keira (hut lower floor)", "E hut trio",
+};
+
+// ---- Build 13 placements -------------------------------------------------
+// Lane A (phase1/population/lane-a-placements.md): the game->harness
+// transform is IDENTITY (verified <=0.024 m on 10 ground anchors), so
+// actor trans values are used verbatim; pos Y = the probed support
+// surface (groundY) + Lane B's per-clip offset (lane-b-clips.md SS5).
+// Harness yaw = atan2(f.x, f.z), f = R(quat)*(0,0,1).
+
+// Samos: sage-23's REAL actor position -- the hut floor at y=46.203
+// (support surface; trans.y 46.198). Build 12's (32.6,-0.52,-19.2)
+// was a hand-probed patch 285 m away and is retired. Identity quat
+// -> yaw 0 (faces +z, toward the warp gate, as authored).
+static const float SAGE_POS[3] = { -132.659f, 46.203f, 213.468f };
+static const float SAGE_YAW = 0.0f;
+
+// Jak + Daxter: no actor trans exists (player characters). Jak keeps
+// his Build 12 composition relative to Samos -- the same (+1.49,
+// -0.15) xz offset, now on the hut floor (the 46.203 plane is present
+// at that (x,z); probed, phase1/population/probe_jak_hut.py). His
+// placement-Y invariant is preserved: with the invmain fold his feet
+// sit at -1.033 vs the origin, so origin Y = 46.203 + 1.033 = 47.236.
+// Yaw 2.4249 = atan2(36.6-(-131.17), 20.8-213.32): faces the village
+// centre, as in Build 12. Daxter rides Jak's left shoulder exactly
+// as in Build 12 (attach bone 14, offset (-0.108,+0.003,+0.026));
+// DAX_POS is only the fallback if Jak himself fails to load.
+static const float JAK_POS[3] = { -131.169f, 47.236f, 213.318f };
+static const float JAK_YAW = 2.4249f;
+static const float DAX_POS[3] = { -131.169f, 47.236f, 213.318f };
+static const float DAX_YAW = 2.4249f;
+
+// The cast (Lane A table SS4 + Lane B SS5). ACTOR xz are the raw
+// actor trans; groundY is Lane A's probed support surface.
+static const float KEIRA_ACTOR[2]  = { -134.468f, 202.410f }; // assistant-11
+static const float KEIRA_GROUND    = 34.141f;  // hut lower floor (+0.032 clip offset)
+static const float EXPL_ACTOR[2]   = { -58.901f, 33.158f };   // explorer-4
+static const float EXPL_GROUND     = 11.000f;  // house floor (+0.016 clip offset)
+static const float FARMER_POS[3]   = { -4.160f, 2.676f, -66.099f }; // ground 1.629 + 1.047 sitting offset
+static const float EVIL_POS[3]     = { -137.789f, 47.030f, 215.282f }; // planter ledge
+static const float EVIL_YAW        = 1.5800f;
+static const float SHARK_POS[3]    = { -221.194f, 0.0f, 58.491f }; // sea-surface swim origin, verbatim
+// yakow-8..12: (x, groundY, z, yaw) -- fields herd, all ground-probed.
+static const float YAKOW_SPOTS[5][4] = {
+	{ -21.531f, 1.499f, -47.486f, -2.1948f },
+	{  25.400f, 1.846f, -59.908f,  1.4114f },
+	{  81.050f, 0.752f, -68.507f,  3.0014f },
+	{  74.780f, 1.781f, -99.331f, -0.5103f },
+	{  38.212f, 0.686f, -119.033f, -0.6423f },
+};
+
+// Build 20: every loadMercFor failure path logs its stage (the
+// Builds 17/19 village2 FALLBACK lines named the character but not
+// the reason; the reason is what convicted the linear-heap ceiling,
+// see the BUILD_NUM banner). vc/ic/dc are the model's J3DM header
+// counts (0 when the failure precedes the model walk).
+static bool mercLoadFail(const char* modelname, const char* stage,
+	u32 vc, u32 ic, u32 dc)
+{
+	char buf[224];
+	// Build 21: every LOADFAIL carries the linear heap's free-space
+	// reading at the moment of failure (linearSpaceFree) -- the
+	// Build 20 run proved stage names alone cannot separate total
+	// exhaustion from a fragmented / smaller-than-granted pool.
+	// Build 22 (I-2): lmax= is the largest allocatable linear block
+	// at the moment of failure (halving probe, once per failure) --
+	// lfree alone cannot separate total exhaustion from
+	// fragmentation; lmax can.
+	snprintf(buf, sizeof(buf),
+		"merc LOADFAIL: %s stage=%s vc=%lu ic=%lu dc=%lu lfree=%lu lmax=%lu\n",
+		modelname, stage, vc, ic, dc, (unsigned long)linearSpaceFree(),
+		(unsigned long)linearLargestBlock());
+	logLine(buf);
+	return false;
+}
+
+static bool loadMercFor(Char* ch, const char* path, const char* modelname)
+{
+	FILE* f = fopen(path, "rb");
+	if (!f)
+		return mercLoadFail(modelname, "open", 0, 0, 0);
+	fseek(f, 0, SEEK_END);
+	long fsize = ftell(f);
+	fseek(f, 0, SEEK_SET);
+	u8* buf = (u8*)malloc((size_t)fsize);
+	if (!buf || fread(buf, 1, (size_t)fsize, f) != (size_t)fsize)
+	{
+		free(buf);
+		fclose(f);
+		return mercLoadFail(modelname, "filebuf", 0, 0, 0);
+	}
+	fclose(f);
+	if (fsize < 12 || memcmp(buf, "J3DM", 4) != 0 || rd32(buf + 4) != 1)
+	{
+		free(buf);
+		return mercLoadFail(modelname, "header", 0, 0, 0);
+	}
+	u32 nmodels = rd32(buf + 8);
+	size_t off = 12;
+	bool found = false;
+	for (u32 mi = 0; mi < nmodels && !found; mi++)
+	{
+		u16 name_len;
+		memcpy(&name_len, buf + off, 2);
+		off += 2;
+		const char* name = (const char*)(buf + off);
+		off += name_len;
+		u32 max_bones = rd32(buf + off), vc = rd32(buf + off + 4);
+		u32 ic = rd32(buf + off + 8), dc = rd32(buf + off + 12);
+		off += 16;
+		char namebuf[64];
+		size_t nn = name_len < sizeof(namebuf) - 1 ? name_len : sizeof(namebuf) - 1;
+		memcpy(namebuf, name, nn);
+		namebuf[nn] = 0;
+		if (strcmp(namebuf, modelname) == 0)
+		{
+			merc_vert* src = (merc_vert*)malloc(sizeof(merc_vert) * vc);
+			ch->idx = (u16*)linearAlloc(sizeof(u16) * ic);
+			ch->draws = (merc_draw*)malloc(sizeof(merc_draw) * dc);
+			if (!src || !ch->idx || !ch->draws)
+			{
+				// Build 20: release the partial allocations (the
+				// pre-Build 20 branch leaked idx/draws, shrinking
+				// the room left for every later character).
+				free(src);
+				if (ch->idx) linearFree(ch->idx);
+				ch->idx = NULL;
+				free(ch->draws);
+				ch->draws = NULL;
+				free(buf);
+				return mercLoadFail(modelname, "alloc-src-idx-draws",
+					vc, ic, dc);
+			}
+			memcpy(src, buf + off, sizeof(merc_vert) * vc);
+			memcpy(ch->idx, buf + off + sizeof(merc_vert) * vc, sizeof(u16) * ic);
+			memcpy(ch->draws, buf + off + sizeof(merc_vert) * vc + sizeof(u16) * ic,
+				sizeof(merc_draw) * dc);
+			ch->vcount = vc;
+			ch->icount = ic;
+			ch->dcount = dc;
+			ch->tris = ic / 3;
+			ch->bones = (int)max_bones + 1; // FR3 field is the max index (Merc2 rule)
+			if (ch->bones > MERC_MAX_BONES)
+				ch->bones = MERC_MAX_BONES;
+			// Build 10 one-time conversion to the optimised layout
+			// (see the section header): static attributes in bucket
+			// order, index buffer remapped by the same permutation,
+			// source array released -- the layout owns what the
+			// per-frame path reads.
+			if (skinopt_layout_build(&ch->layout, (const skinopt_srcvert*)src,
+					(int)vc) != 0)
+			{
+				// Build 20: release idx/draws too (leaked pre-20).
+				free(src);
+				if (ch->idx) linearFree(ch->idx);
+				ch->idx = NULL;
+				free(ch->draws);
+				ch->draws = NULL;
+				free(buf);
+				return mercLoadFail(modelname, "layout", vc, ic, dc);
+			}
+			// Build 24 (skinning round 3, BUCKET stage): bone-sort
+			// the layout's segments and build the run tables the
+			// run loops consume. MUST precede the perm consumers
+			// below (sbuf placement + index remap), which read the
+			// final permutation. Also derive the referenced-bone
+			// set for the WALK stage's pal_flags (a palette bone no
+			// vertex references never needs its compose).
+			skinopt_layout_sort_runs(&ch->layout);
+			memset(ch->pal_referenced, 0, sizeof(ch->pal_referenced));
+			for (int s = 0; s < ch->layout.n1; s++)
+				if (ch->layout.b1[s] < MERC_MAX_BONES)
+					ch->pal_referenced[ch->layout.b1[s]] = 1;
+			for (int s = 0; s < 2 * ch->layout.n2; s++)
+				if (ch->layout.b2[s] < MERC_MAX_BONES)
+					ch->pal_referenced[ch->layout.b2[s]] = 1;
+			for (int s = 0; s < 3 * ch->layout.n3; s++)
+				if (ch->layout.b3[s] < MERC_MAX_BONES)
+					ch->pal_referenced[ch->layout.b3[s]] = 1;
+			// Build 21: the Build 20 combined "alloc-pos-sbuf"
+			// stage is split -- pos (linear), sbuf (linear) and
+			// newslot (malloc heap) are three different pools,
+			// and the combined check could not say which one
+			// failed. Each stage now fails under its own name
+			// (with the lfree telemetry in mercLoadFail) and
+			// releases everything acquired so far, exactly as
+			// the Build 20 combined branch did.
+			ch->pos = (float*)linearAlloc(sizeof(float) * 3 * vc);
+			if (!ch->pos)
+			{
+				free(src);
+				if (ch->idx) linearFree(ch->idx);
+				ch->idx = NULL;
+				free(ch->draws);
+				ch->draws = NULL;
+				skinopt_layout_free(&ch->layout);
+				free(buf);
+				return mercLoadFail(modelname, "alloc-pos",
+					vc, ic, dc);
+			}
+			ch->sbuf = (merc_static_vert*)linearAlloc(sizeof(merc_static_vert) * vc);
+			if (!ch->sbuf)
+			{
+				free(src);
+				linearFree(ch->pos);
+				ch->pos = NULL;
+				if (ch->idx) linearFree(ch->idx);
+				ch->idx = NULL;
+				free(ch->draws);
+				ch->draws = NULL;
+				skinopt_layout_free(&ch->layout);
+				free(buf);
+				return mercLoadFail(modelname, "alloc-sbuf",
+					vc, ic, dc);
+			}
+			u32* newslot = (u32*)malloc(sizeof(u32) * vc);
+			if (!newslot)
+			{
+				free(src);
+				linearFree(ch->pos);
+				ch->pos = NULL;
+				linearFree(ch->sbuf);
+				ch->sbuf = NULL;
+				if (ch->idx) linearFree(ch->idx);
+				ch->idx = NULL;
+				free(ch->draws);
+				ch->draws = NULL;
+				skinopt_layout_free(&ch->layout);
+				free(buf);
+				return mercLoadFail(modelname, "alloc-newslot",
+					vc, ic, dc);
+			}
+			for (u32 s = 0; s < vc; s++)
+			{
+				const merc_vert* v = &src[ch->layout.perm[s]];
+				ch->sbuf[s].uv[0] = v->uv[0];
+				ch->sbuf[s].uv[1] = v->uv[1];
+				ch->sbuf[s].color[0] = v->rgba[0] / 255.0f;
+				ch->sbuf[s].color[1] = v->rgba[1] / 255.0f;
+				ch->sbuf[s].color[2] = v->rgba[2] / 255.0f;
+				newslot[ch->layout.perm[s]] = s;
+			}
+			for (u32 ii = 0; ii < ic; ii++)
+				ch->idx[ii] = (u16)newslot[ch->idx[ii]];
+			free(newslot);
+			GSPGPU_FlushDataCache(ch->sbuf, sizeof(merc_static_vert) * vc);
+			GSPGPU_FlushDataCache(ch->idx, sizeof(u16) * ic);
+			free(src);
+			found = true;
+		}
+		off += sizeof(merc_vert) * vc + sizeof(u16) * ic + sizeof(merc_draw) * dc;
+	}
+	free(buf);
+	ch->loaded = found;
+	if (!found)
+		return mercLoadFail(modelname, "notfound", 0, 0, 0);
+	return found;
+}
+// ---- Small mat4 helpers (row-major, v' = M v, column vectors) --------------
+static void mIdent(float* m)
+{
+	memset(m, 0, 16 * sizeof(float));
+	m[0] = m[5] = m[10] = m[15] = 1.0f;
+}
+static void mMul(float* o, const float* a, const float* b) // o = a * b (b applied first)
+{
+	float r[16];
+	for (int i = 0; i < 4; i++)
+		for (int j = 0; j < 4; j++)
+		{
+			float s = 0.0f;
+			for (int k = 0; k < 4; k++)
+				s += a[i * 4 + k] * b[k * 4 + j];
+			r[i * 4 + j] = s;
+		}
+	memcpy(o, r, sizeof(r));
+}
+// Build 24 (skinning round 3, WALK stage): affine fast paths,
+// verbatim from skinning-r3/walk_r3.h. Rows 0..2 use the SAME
+// 4-term accumulation order as mMul; row 3 is written as the
+// constant (0,0,0,1). Valid only under the caller's load-time
+// proof that both operands' row 3 is exactly (0,0,0,1) -- then
+// rows 0..2 of the product are what mMul computes and row 3 of
+// the product is (0,0,0,1) * b = row 3 of b = (0,0,0,1). The
+// lane's host gate (gate-walk) memcmp-verifies these against
+// mMul over the cast's real matrices.
+static void mMul_affine_aL(float* o, const float* a, const float* b)
+{
+	float r[16];
+	for (int i = 0; i < 3; i++)
+		for (int j = 0; j < 4; j++)
+		{
+			float s = 0.0f;
+			for (int k = 0; k < 4; k++)
+				s += a[i * 4 + k] * b[k * 4 + j];
+			r[i * 4 + j] = s;
+		}
+	r[12] = 0.0f; r[13] = 0.0f; r[14] = 0.0f; r[15] = 1.0f;
+	memcpy(o, r, sizeof(r));
+}
+static void mMul_affine_full(float* o, const float* a, const float* b)
+{
+	// Same body: valid when BOTH operands have row 3 == (0,0,0,1).
+	mMul_affine_aL(o, a, b);
+}
+static void mTrans(float* m, float x, float y, float z)
+{
+	mIdent(m);
+	m[3] = x; m[7] = y; m[11] = z;
+}
+static void mRotX(float* m, float a)
+{
+	mIdent(m);
+	float c = cosf(a), s = sinf(a);
+	m[5] = c; m[6] = -s; m[9] = s; m[10] = c;
+}
+static void mRotY(float* m, float a)
+{
+	mIdent(m);
+	float c = cosf(a), s = sinf(a);
+	m[0] = c; m[2] = s; m[8] = -s; m[10] = c;
+}
+static void mRotZ(float* m, float a)
+{
+	mIdent(m);
+	float c = cosf(a), s = sinf(a);
+	m[0] = c; m[1] = -s; m[4] = s; m[5] = c;
+}
+// Rotation about an arbitrary pivot: T(p) * R * T(-p), axis 0=X,1=Y,2=Z.
+static void mRotPivot(float* m, const float* pivot, int axis, float a)
+{
+	float T[16], R[16], Ti[16], tmp[16];
+	mTrans(T, pivot[0], pivot[1], pivot[2]);
+	mTrans(Ti, -pivot[0], -pivot[1], -pivot[2]);
+	if (axis == 0) mRotX(R, a); else if (axis == 1) mRotY(R, a); else mRotZ(R, a);
+	mMul(tmp, T, R);
+	mMul(m, tmp, Ti);
+}
+
+// ---- Real animation (J3DA art-group playback) -------------------------------
+// Each character's skeleton + clips come from its own .j3da on the SD
+// card (phase1/artgroup/: artdump extraction of the art groups).
+// Playback semantics were proven on host against the extracted data
+// for Samos (validate_sage_anim.py, all phases of the clip) and are
+// re-measured per character by Lane B (hero-anim-validation.md):
+//   * transformq k drives bone 3+k; bone 0 = actor root (the harness's
+//     W fold), bones 1/2 = identity -- the clip's frame matrices M0/M1
+//     do NOT enter the skinned walk (for sage's breathe clip they are
+//     a constant 1.5 scale: with them the pose is exactly 1.5x too
+//     large and the hand leaves the staff; without them every
+//     coherence check passes). Lane B measured eichar's and
+//     sidekick's stance-loop matrices before this build flew.
+//   * local matrix from a transformq: basis row i scaled by scale[i]
+//     (transformq.gc matrix<-transformq!), translation in metres.
+//   * main and the prejoint-parented prop joints keep their clip
+//     values verbatim -- they carry authored placement relative to
+//     the actor root. The placement compensation in the W fold
+//     (W * inv(main frame-0)) keeps each ground-placed character on
+//     its surveyed spot with its surveyed facing.
+//   * single channel: blend the two bracketing decompressed frames
+//     (hemisphere-corrected normalised lerp), phase advances at
+//     speed * 60 frames/sec.
+// If a char's .j3da is absent it renders in bind pose and the log
+// says anim=NONE for it -- no silent procedural fallback.
+
+// Local matrix (harness row-major, column-vector) from one transformq
+// row: trans[3], quat[4] (x,y,z,w), scale[3]; basis row i scaled by
+// scale[i] (matrix<-transformq! scales rows, transformq.gc:171).
+static void tqLocal(float* L, const float* tq)
+{
+	float x = tq[3], y = tq[4], z = tq[5], w = tq[6];
+	float R[9];
+	R[0] = 1 - 2 * (y * y + z * z); R[1] = 2 * (x * y - z * w);     R[2] = 2 * (x * z + y * w);
+	R[3] = 2 * (x * y + z * w);     R[4] = 1 - 2 * (x * x + z * z); R[5] = 2 * (y * z - x * w);
+	R[6] = 2 * (x * z - y * w);     R[7] = 2 * (y * z + x * w);     R[8] = 1 - 2 * (x * x + y * y);
+	memset(L, 0, 16 * sizeof(float));
+	for (int i = 0; i < 3; i++)
+		for (int j = 0; j < 3; j++)
+			L[i * 4 + j] = R[i * 3 + j] * tq[7 + i];
+	L[3] = tq[0]; L[7] = tq[1]; L[11] = tq[2];
+	L[15] = 1.0f;
+}
+
+// Inverse of an affine matrix [A t; 0 1] (general 3x3 inverse).
+static void mAffineInverse(float* o, const float* m)
+{
+	float a = m[0], b = m[1], c = m[2];
+	float d = m[4], e = m[5], f = m[6];
+	float g = m[8], h = m[9], i = m[10];
+	float det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+	float s = det != 0.0f ? 1.0f / det : 0.0f;
+	float A[9];
+	A[0] = (e * i - f * h) * s; A[1] = (c * h - b * i) * s; A[2] = (b * f - c * e) * s;
+	A[3] = (f * g - d * i) * s; A[4] = (a * i - c * g) * s; A[5] = (c * d - a * f) * s;
+	A[6] = (d * h - e * g) * s; A[7] = (b * g - a * h) * s; A[8] = (a * e - b * d) * s;
+	memset(o, 0, 16 * sizeof(float));
+	for (int r = 0; r < 3; r++)
+		for (int cc = 0; cc < 3; cc++)
+			o[r * 4 + cc] = A[r * 3 + cc];
+	o[3]  = -(A[0] * m[3] + A[1] * m[7] + A[2] * m[11]);
+	o[7]  = -(A[3] * m[3] + A[4] * m[7] + A[5] * m[11]);
+	o[11] = -(A[6] * m[3] + A[7] * m[7] + A[8] * m[11]);
+	o[15] = 1.0f;
+}
+
+static const u8* jpStr(const u8* p, char* out, int outsz)
+{
+	u32 len = rd32(p);
+	p += 4;
+	int n = (int)len < outsz - 1 ? (int)len : outsz - 1;
+	memcpy(out, p, (size_t)n);
+	out[n] = 0;
+	return p + len;
+}
+static const u8* jpSkipStream(const u8* p)
+{
+	u64 n;
+	memcpy(&n, p, 8);
+	return p + 8 + (size_t)n;
+}
+
+// Walk one anim record; on entry p is at the record start. Fills the
+// meta fields and points *tq at the decompressed transformq data.
+// Returns the pointer just past the record.
+// Storage -> row-major matrix, same conversion as the invbind parse
+// (Matrix4f storage: element (r,c) at raw[r + 4c]; translation x4096).
+static void mtxFromStorage(float* dst, const u8* rawp)
+{
+	// Build 14: rawp points into the packed J3DA file buffer (a fixed
+	// or per-frame stream head) and is NOT guaranteed 4-aligned --
+	// stream heads land at arbitrary file offsets (sage's own clips
+	// sit at mod-4 offsets 0,1,2,3 across the file). Stage the 64
+	// bytes through an aligned local before transposing: the same
+	// alignment class as the invbind fix in loadAnimFor
+	// (crash_dump_00000025). Build 13's compile of this loop used
+	// scalar ldr (which does not fault but returns rotated data on
+	// unaligned addresses) -- luck, not a contract.
+	float raw[16];
+	memcpy(raw, rawp, 64);
+	for (int r = 0; r < 4; r++)
+		for (int c = 0; c < 4; c++)
+			dst[r * 4 + c] = raw[r + 4 * c];
+	dst[3] /= 4096.0f; dst[7] /= 4096.0f; dst[11] /= 4096.0f;
+}
+
+// Frame matrices M0/M1 for one clip record, resolved from matrix_bits
+// exactly as the host validator does (validate_hero_anim.py,
+// frame_matrices): bit i clear -> matrix i sits at the FIXED block's
+// data64 head (index order among clear bits); bit i set -> matrix i
+// sits at the head of EVERY frame's data64 stream (index order among
+// set bits). `p` points at the record start (the clip name string).
+static void extractFrameMats(const u8* p, u32 nf, Char* ch)
+{
+	char tmp[128];
+	p = jpStr(p, tmp, sizeof(tmp)); // clip name
+	p += 4 + 4 + 8;                 // speed, num_frames, fixed/frame qwc
+	p += 4;                         // K
+	u32 mbits = rd32(p); p += 4;    // matrix_bits
+	p += 14 * 4;                    // control_bits[14]
+	u64 n0;
+	memcpy(&n0, p, 8);
+	const u8* fixed64 = p + 8;
+	p += 8 + (size_t)n0;
+	for (int s = 1; s < 3; s++) p = jpSkipStream(p); // fixed 32/16
+	const u8** fr64 = (const u8**)malloc(sizeof(const u8*) * (nf ? nf : 1));
+	if (!fr64)
+		return;
+	for (u32 f = 0; f < nf; f++)
+	{
+		u64 n;
+		memcpy(&n, p, 8);
+		fr64[f] = p + 8;
+		p += 8 + (size_t)n;
+		for (int s = 1; s < 3; s++) p = jpSkipStream(p); // frame 32/16
+	}
+	int fidx = 0;
+	for (int i = 0; i < 2; i++)
+	{
+		if (!(mbits & (1u << i)))
+		{
+			mtxFromStorage(ch->fm_fixed[i],
+				fixed64 + (size_t)fidx * 64);
+			ch->fm_have_fixed[i] = true;
+			fidx++;
+		}
+	}
+	int ridx = 0;
+	for (int i = 0; i < 2; i++)
+	{
+		if (mbits & (1u << i))
+		{
+			float* dst = (float*)malloc((size_t)nf * 16 * sizeof(float));
+			if (dst)
+			{
+				for (u32 f = 0; f < nf; f++)
+					mtxFromStorage(dst + (size_t)f * 16,
+						fr64[f] + (size_t)ridx * 64);
+				ch->fm_frame[i] = dst;
+			}
+			ridx++;
+		}
+	}
+	free(fr64);
+}
+
+static const u8* animRecord(const u8* p, char* name, int namesz,
+	float* speed, u32* nf, u32* K, const float** tq)
+{
+	p = jpStr(p, name, namesz);
+	memcpy(speed, p, 4); p += 4;
+	*nf = rd32(p); p += 4;
+	p += 8;                    // fixed_qwc, frame_qwc
+	*K = rd32(p); p += 4;
+	p += 4 + 14 * 4;           // matrix_bits, control_bits[14]
+	for (int s = 0; s < 3; s++) p = jpSkipStream(p);            // fixed
+	for (u32 fr = 0; fr < *nf; fr++)
+		for (int s = 0; s < 3; s++) p = jpSkipStream(p);        // frames
+	u32 blerc = rd32(p); p += 4 + blerc;
+	p += 8;                    // decompressed K, num_frames (== header)
+	*tq = (const float*)p;
+	return p + (size_t)(*nf) * (*K) * 10 * sizeof(float);
+}
+
+static bool loadAnimFor(Char* ch, const char* path, const char* clipname)
+{
+	FILE* f = fopen(path, "rb");
+	if (!f)
+		return false;
+	fseek(f, 0, SEEK_END);
+	long fsize = ftell(f);
+	fseek(f, 0, SEEK_SET);
+	u8* buf = (u8*)malloc((size_t)fsize);
+	if (!buf || fread(buf, 1, (size_t)fsize, f) != (size_t)fsize)
+	{
+		free(buf);
+		fclose(f);
+		return false;
+	}
+	fclose(f);
+	if (fsize < 20 || memcmp(buf, "J3DA", 4) != 0 || rd32(buf + 4) != 1)
+	{
+		free(buf);
+		return false;
+	}
+	const u8* p = buf + 8;
+	u32 jc = rd32(p), ac = rd32(p + 4);
+	p += 8;
+	char tmp[128];
+	p = jpStr(p, tmp, sizeof(tmp)); // joint-group name
+	p = jpStr(p, tmp, sizeof(tmp)); // art-group file
+	p = jpStr(p, tmp, sizeof(tmp)); // dgo name
+	if (jc == 0 || jc > ANIM_MAX_JOINTS)
+	{
+		free(buf);
+		return false;
+	}
+	for (u32 j = 0; j < jc; j++)
+	{
+		p = jpStr(p, tmp, sizeof(tmp));
+		s32 par;
+		memcpy(&par, p, 4);
+		p += 4;
+		ch->parent[j] = (int)par; // parent BONE index (parent jg pos + 1)
+		// Build 14 fix (crash_dump_00000025): J3DA joint records are
+		// packed with NO alignment padding -- the name string is an
+		// arbitrary length, so this 64-byte matrix routinely sits at
+		// a non-4-aligned file offset (sage joint 3 'chest': offset
+		// 297; most of the cast's matrices are misaligned). Casting
+		// p to float* and copying through it let GCC emit vldr,
+		// which takes an alignment fault on ARM11 (DFSR=1, FAR =
+		// buf+297 exactly) -- Build 13 died in the FIRST loadAnimFor
+		// call, on sage's joint 3, before any character loaded.
+		// Build 12 survived only because its compile happened to
+		// lower this same loop through memcpy into stack. Stage the
+		// matrix through an aligned stack copy (memcpy, exactly like
+		// the parent read above) so the transpose never dereferences
+		// the packed file bytes as floats.
+		float rawbuf[16];
+		memcpy(rawbuf, p, 64);
+		const float* raw = rawbuf;
+		p += 64;
+		float* inv = ch->invbind[j];
+		for (int r = 0; r < 4; r++)
+			for (int c = 0; c < 4; c++)
+				inv[r * 4 + c] = raw[r + 4 * c]; // Matrix4f: (r,c) at r + 4c
+		inv[3] /= 4096.0f; inv[7] /= 4096.0f; inv[11] /= 4096.0f;
+	}
+	ch->joints = (int)jc;
+	// The palette must cover the whole walk (bones 0..joints), even
+	// where the J3DM's own max_bones field is smaller (eichar: the
+	// merc field is 81 but the walk spans 84 bones; the top bones
+	// carry no vertices, they just must not be read out of range).
+	if (ch->bones < (int)jc + 1)
+		ch->bones = (int)jc + 1;
+	if (ch->bones > MERC_MAX_BONES)
+		ch->bones = MERC_MAX_BONES;
+	// Find the requested clip by exact name. Fall back to the first
+	// usable anim (logged under its real name, never silently).
+	const float* sel_tq = NULL;
+	const u8* sel_rec = NULL;
+	float sel_speed = 0.0f;
+	u32 sel_nf = 0, sel_K = 0;
+	char sel_name[128] = "";
+	for (u32 a = 0; a < ac; a++)
+	{
+		char name[128];
+		float speed;
+		u32 nf, K;
+		const float* tq;
+		const u8* rec = p;
+		p = animRecord(p, name, sizeof(name), &speed, &nf, &K, &tq);
+		if (strcmp(name, clipname) == 0 ||
+			(sel_tq == NULL && nf > 0 && K > 0 && K <= ANIM_MAX_JOINTS))
+		{
+			sel_tq = tq;
+			sel_rec = rec;
+			sel_speed = speed;
+			sel_nf = nf;
+			sel_K = K;
+			strncpy(sel_name, name, sizeof(sel_name) - 1);
+			if (strcmp(name, clipname) == 0)
+				break;
+		}
+	}
+	if (!sel_tq || sel_K > ANIM_MAX_JOINTS)
+	{
+		free(buf);
+		return false;
+	}
+	ch->tq = (float*)malloc((size_t)sel_nf * sel_K * 10 * sizeof(float));
+	if (!ch->tq)
+	{
+		free(buf);
+		return false;
+	}
+	memcpy(ch->tq, sel_tq, (size_t)sel_nf * sel_K * 10 * sizeof(float));
+	ch->K = (int)sel_K;
+	ch->frames = (int)sel_nf;
+	ch->fps = sel_speed > 0.0f ? sel_speed * 60.0f : 30.0f;
+	strncpy(ch->clip, sel_name, sizeof(ch->clip) - 1);
+	// Placement compensation: main's frame-0 local (its world -- the
+	// parents are identity in the walk) inverted once, here -- but
+	// only for characters whose main is a placement transform.
+	// fold_invmain=false (Keira/explorer/yakow, Lane B SS2): invmain
+	// stays the identity setupChars initialised; their mains are
+	// flipped/pitched root frames, not placements.
+	if (ch->fold_invmain)
+	{
+		float L0[16];
+		tqLocal(L0, ch->tq);
+		mAffineInverse(ch->invmain, L0);
+	}
+	if (sel_rec)
+		extractFrameMats(sel_rec, sel_nf, ch);
+	// Build 24 (skinning round 3, WALK stage): classify every
+	// invbind once, here where the data is in hand. Class 2 =
+	// exactly the identity, 1 = row 3 exactly (0,0,0,1), 0 =
+	// general. Exact float equality is the point: these are
+	// load-time proofs about the authored data, not tolerances.
+	// pal_flags combines the class with loadMercFor's referenced
+	// set (unreferenced bones become class 3 = compose skipped).
+	// The frame matrices get the same row-3 audit for the affine
+	// hierarchy proof. apply_mtx is NOT consulted here (the setup
+	// functions own it); composeBonesFor combines per call.
+	{
+		unsigned char invclass[ANIM_MAX_JOINTS];
+		int all_affine = 1;
+		for (int j = 0; j < ch->joints; j++)
+		{
+			const float* m = ch->invbind[j];
+			int ident = (m[0] == 1.0f && m[5] == 1.0f && m[10] == 1.0f &&
+				m[15] == 1.0f && m[1] == 0.0f && m[2] == 0.0f &&
+				m[3] == 0.0f && m[4] == 0.0f && m[6] == 0.0f &&
+				m[7] == 0.0f && m[8] == 0.0f && m[9] == 0.0f &&
+				m[11] == 0.0f && m[12] == 0.0f && m[13] == 0.0f &&
+				m[14] == 0.0f);
+			int affine = (m[12] == 0.0f && m[13] == 0.0f &&
+				m[14] == 0.0f && m[15] == 1.0f);
+			invclass[j] = ident ? 2 : (affine ? 1 : 0);
+			if (!affine)
+				all_affine = 0;
+		}
+		ch->walk_inv_affine = all_affine;
+		int fm_affine = 1;
+		for (int i = 0; i < 2; i++)
+		{
+			if (ch->fm_frame[i])
+			{
+				for (int fr = 0; fr < ch->frames; fr++)
+				{
+					const float* m = ch->fm_frame[i] + (size_t)fr * 16;
+					if (!(m[12] == 0.0f && m[13] == 0.0f &&
+					      m[14] == 0.0f && m[15] == 1.0f))
+						fm_affine = 0;
+				}
+			}
+			else if (ch->fm_have_fixed[i])
+			{
+				const float* m = ch->fm_fixed[i];
+				if (!(m[12] == 0.0f && m[13] == 0.0f &&
+				      m[14] == 0.0f && m[15] == 1.0f))
+					fm_affine = 0;
+			}
+		}
+		ch->walk_fm_affine = fm_affine;
+		ch->pal_flags[0] = 0;
+		for (int b = 1; b < MERC_MAX_BONES; b++)
+		{
+			if (b - 1 < ch->joints)
+				ch->pal_flags[b] = ch->pal_referenced[b] ?
+					invclass[b - 1] : 3;
+			else
+				ch->pal_flags[b] = 3;
+		}
+	}
+	free(buf);
+	ch->anim_loaded = true;
+	return true;
+}
+
+// Compose the char's bone worlds + skin palette from its clip (see
+// the section header for the proven semantics). With no clip loaded
+// this yields identity skin matrices = the bind pose.
+static void composeBonesFor(Char* ch, float t)
+{
+	if (!ch->anim_loaded)
+	{
+		for (int i = 0; i < ch->bones; i++)
+		{
+			mIdent(ch->world[i]);
+			mIdent(ch->pal[i]);
+		}
+		return;
+	}
+	u64 a0 = svcGetSystemTick();
+	float phase = fmodf(t * ch->fps, (float)ch->frames);
+	if (phase < 0.0f)
+		phase += (float)ch->frames;
+	int n0 = (int)floorf(phase);
+	int n1 = (n0 + 1) % ch->frames;
+	float frac = phase - floorf(phase);
+	if (ch->frames == 1)
+		frac = 0.0f; // Lane C: a 1-frame clip blends its only frame with
+		             // itself; frac=0 reproduces the stored frame exactly
+		             // and makes the pose bit-stable across frames, which
+		             // is what lets the unchanged-pose skip engage for
+		             // statue characters (oracle). Deviation vs the old
+		             // varying-frac blend: <=1 ULP in tq space (host-
+		             // measured, skin-round2.md).
+	const float* A = ch->tq + (size_t)n0 * ch->K * 10;
+	const float* B = ch->tq + (size_t)n1 * ch->K * 10;
+	static float btq[MERC_MAX_BONES * 10];
+	for (int k = 0; k < ch->K; k++)
+	{
+		const float* qa = A + k * 10;
+		const float* qb = B + k * 10;
+		float* o = btq + k * 10;
+		float dot = qa[3] * qb[3] + qa[4] * qb[4] + qa[5] * qb[5] + qa[6] * qb[6];
+		float s = dot < 0.0f ? -1.0f : 1.0f;
+		for (int c = 0; c < 10; c++)
+			o[c] = qa[c] * (1.0f - frac) + (c >= 3 && c < 7 ? qb[c] * s : qb[c]) * frac;
+		float qn = sqrtf(o[3] * o[3] + o[4] * o[4] + o[5] * o[5] + o[6] * o[6]);
+		if (qn > 1e-12f)
+			for (int c = 3; c < 7; c++)
+				o[c] /= qn;
+	}
+	u64 a1 = svcGetSystemTick();
+	ch->sub_tq_tk += (double)(a1 - a0);
+	mIdent(ch->world[0]);
+	if (ch->apply_mtx)
+	{
+		// Treatment (b), full walk: bones 1/2 = the clip's frame
+		// matrices M0/M1. REQUIRED for Jak (Lane B,
+		// hero-anim-validation.md): his bind skeleton itself
+		// carries the 1.4 scale the matrices cancel; identity
+		// here shrinks him to 0.714x. Fixed matrices are
+		// constant; per-frame ones blend like the transformqs
+		// (validator's blend_mats: no wrap-blend off the last
+		// frame).
+		for (int i = 0; i < 2; i++)
+		{
+			float* w = ch->world[1 + i];
+			if (ch->fm_frame[i])
+			{
+				const float* A = ch->fm_frame[i] + (size_t)n0 * 16;
+				if (frac == 0.0f || n0 >= ch->frames - 1)
+					memcpy(w, A, 16 * sizeof(float));
+				else
+				{
+					const float* B = ch->fm_frame[i] + (size_t)n1 * 16;
+					for (int e = 0; e < 16; e++)
+						w[e] = A[e] * (1.0f - frac) + B[e] * frac;
+				}
+			}
+			else if (ch->fm_have_fixed[i])
+				memcpy(w, ch->fm_fixed[i], 16 * sizeof(float));
+			else
+				mIdent(w);
+		}
+	}
+	else
+	{
+		// Build 11 treatment (a): bones 1/2 identity. Samos's
+		// 1.5x frame matrices are a trap in HIS data (unit-scale
+		// bind); Daxter's are a measured no-op (M1 = identity,
+		// M0 sways only the childless align bone). Lane B.
+		mIdent(ch->world[1]);
+		mIdent(ch->world[2]);
+	}
+	// Build 24 (skinning round 3, WALK stage): the affine proof,
+	// combined per call (apply_mtx is setup-owned). When it
+	// holds, every world[b] has row 3 exactly (0,0,0,1) by
+	// induction -- world[0] is the identity, world[1..2] are fm
+	// matrices (audited affine) or the identity, and every
+	// tqLocal output is affine by construction -- so the
+	// hierarchy multiply and the class-1 palette compose can
+	// skip row 3. Classes 2/3 are exact by definition (memcpy /
+	// unobserved). Anything unproven takes the generic mMul:
+	// the fast paths are pure functions of load-time proofs,
+	// never of tolerances. Host-gated bit-exact (gate-walk).
+	const int walk_affine = ch->walk_inv_affine &&
+		(!ch->apply_mtx || ch->walk_fm_affine);
+	for (int b = 3; b <= ch->joints && b < MERC_MAX_BONES; b++)
+	{
+		float L[16];
+		tqLocal(L, btq + (b - 3) * 10);
+		int par = ch->parent[b - 1];
+		if (par <= 0 || par >= MERC_MAX_BONES)
+			memcpy(ch->world[b], L, sizeof(L));
+		else if (walk_affine)
+			mMul_affine_aL(ch->world[b], ch->world[par], L);
+		else
+			mMul(ch->world[b], ch->world[par], L);
+	}
+	mIdent(ch->pal[0]);
+	for (int b = 1; b < ch->bones; b++)
+	{
+		if (b <= ch->joints)
+		{
+			unsigned char f = ch->pal_flags[b];
+			if (f == 3)
+				mIdent(ch->pal[b]);
+			else if (f == 2)
+				memcpy(ch->pal[b], ch->world[b], sizeof(float) * 16);
+			else if (f == 1 && walk_affine)
+				mMul_affine_full(ch->pal[b], ch->world[b],
+					ch->invbind[b - 1]);
+			else
+				mMul(ch->pal[b], ch->world[b], ch->invbind[b - 1]);
+		}
+		else
+			mIdent(ch->pal[b]);
+	}
+	u64 a2 = svcGetSystemTick();
+	ch->sub_walk_tk += (double)(a2 - a1);
+	double tk = (double)(a2 - a0);
+	ch->anim_win_tk += tk; if (tk > ch->anim_win_maxtk) ch->anim_win_maxtk = tk; ch->anim_win_n++;
+	ch->anim_tot_tk += tk; if (tk > ch->anim_tot_maxtk) ch->anim_tot_maxtk = tk; ch->anim_tot_n++;
+}
+
+// Skin one character with the Build 10 optimised path (skin_opt.h):
+// fold the (already placement-compensated) world matrix Wf into a
+// 3x4 bone palette, run the bucket loops into the char's position
+// buffer, and flush it (12 B/vertex).
+static void skinChar(Char* ch, const float* Wf)
+{
+	u64 s0 = svcGetSystemTick();
+	skinopt_palette(&ch->pal[0][0], ch->bones, Wf);
+	u64 s1 = svcGetSystemTick();
+	if (ch->layout.b1_unit && ch->layout.has_runs)
+	{
+		// Build 24 (skinning round 3, BUCKET stage): run loops
+		// over the bone-sorted layout -- each run's palette
+		// matrix is loaded once and kept in VFP registers
+		// across the run instead of re-loaded per vertex.
+		// Same per-vertex instruction sequences as the round-2
+		// loops below, so output is bit-identical (host-gated,
+		// bench_r3.c). Bucket 3 stays the C loop, on the
+		// sorted layout.
+		skinr3_b1_unit_asm(&ch->layout, skinopt_pal, ch->pos);
+		skinr3_b2_asm(&ch->layout, skinopt_pal, ch->pos);
+	}
+	else if (ch->layout.b1_unit)
+	{
+		// Every bucket-1 weight in this model is exactly 1.0f (checked
+		// at load): the unit path drops the weight load + 3 multiplies.
+		// Multiplication by 1.0f is exact, so output is bit-identical
+		// (qemu-verified, skin-round2.md).
+		skinopt_bucket1_unit_asm(&ch->layout, skinopt_pal, ch->pos);
+		skinopt_bucket2_asm(&ch->layout, skinopt_pal, ch->pos);
+	}
+	else
+		skinopt_buckets12_asm(&ch->layout, skinopt_pal, ch->pos);
+	skinopt_bucket3_c(&ch->layout, ch->pos);
+	u64 s2 = svcGetSystemTick();
+	GSPGPU_FlushDataCache(ch->pos, sizeof(float) * 3 * ch->vcount);
+	u64 s3 = svcGetSystemTick();
+	ch->sub_fold_tk += (double)(s1 - s0);
+	ch->sub_bucket_tk += (double)(s2 - s1);
+	ch->sub_flush_tk += (double)(s3 - s2);
+	ch->sub_n++;
+}
+
+// Apply Lane B's feet-centre correction (SS2/SS5) to a fold-OFF
+// character: in uncompensated space the body stands at model-space
+// feet centre (feet_cx, feet_cz) facing auth_face; the actor wants
+// it standing ON (actor_x, actor_z) facing actor_yaw. So the harness
+// yaw becomes actor_yaw - auth_face and the origin shifts back by
+// the rotated feet centre: origin = actor - Ry(yaw) * feet_c.
+static void applyFeetCorr(Char* ch, float actor_x, float actor_z, float actor_yaw)
+{
+	ch->yaw = actor_yaw - ch->auth_face;
+	float c = cosf(ch->yaw), s = sinf(ch->yaw);
+	float rx = c * ch->feet_cx + s * ch->feet_cz;   // Ry(yaw) * feet_c, x
+	float rz = -s * ch->feet_cx + c * ch->feet_cz; // Ry(yaw) * feet_c, z
+	ch->pos3[0] = actor_x - rx;
+	ch->pos3[2] = actor_z - rz;
+}
+
+// Character setup (Build 13): the whole village cast. Each loads its
+// J3DM model and its real J3DA clip independently; a missing file
+// drops only that character (the boot log names it). Order matters:
+// a riding character must come AFTER its parent (Daxter after Jak).
+// Defaults for every character: attach=-1, apply_mtx=false,
+// fold_invmain=true (the Build 11/12 behaviour), feet_corr=false;
+// the exceptions below are all Lane A/B measured (see the placement
+// constants and phase1/population/).
+static void setupChars(void)
+{
+	num_chars = 13;
+	skin_rate_init = false;
+	for (int i = 0; i < num_chars; i++)
+	{
+		Char* ch = &chars[i];
+		ch->attach = -1;
+		ch->rate_div = 1; ch->skinned_once = false;
+		ch->sub_tq_tk = ch->sub_walk_tk = ch->sub_fold_tk = 0.0;
+		ch->sub_bucket_tk = ch->sub_flush_tk = 0.0; ch->sub_n = 0;
+		ch->skip_pose_n = 0; ch->skip_rate_n = 0;
+		ch->attach_bone = 0;
+		ch->apply_mtx = false;
+		ch->fold_invmain = true;
+		ch->feet_corr = false;
+		ch->feet_cx = 0.0f; ch->feet_cz = 0.0f; ch->auth_face = 0.0f;
+		mIdent(ch->invmain);
+		mIdent(ch->attach_off);
+	}
+
+	Char* sage = &chars[0];
+	sage->name = "sage-lod0";
+	sage->pos3[0] = SAGE_POS[0]; sage->pos3[1] = SAGE_POS[1]; sage->pos3[2] = SAGE_POS[2];
+	sage->yaw = SAGE_YAW;
+	// apply_mtx=false (Build 11: his 1.5x is a trap), fold ON.
+
+	Char* jak = &chars[1];
+	jak->name = "eichar-lod0";
+	jak->pos3[0] = JAK_POS[0]; jak->pos3[1] = JAK_POS[1]; jak->pos3[2] = JAK_POS[2];
+	jak->yaw = JAK_YAW;
+	jak->apply_mtx = true;   // treatment (b): his 1.4 cancels his bind scale
+
+	Char* dax = &chars[2];
+	dax->name = "sidekick-lod0";
+	dax->pos3[0] = DAX_POS[0]; dax->pos3[1] = DAX_POS[1]; dax->pos3[2] = DAX_POS[2];
+	dax->yaw = DAX_YAW;
+	dax->attach = 1;        // rides Jak (chars[1])
+	dax->attach_bone = 14;  // palette bone 14 = Lshould (jg 13)
+	// Lane B shoulder offset in bone-14 space: seat drop + 0.06 m
+	// surface clearance (hero-anim-validation.md). W_dax = Wf_jak x
+	// world_jak[14] x T(offset) x invmain_dax (drawAllChars).
+	mTrans(dax->attach_off, -0.108f, 0.003f, 0.026f);
+
+	// Keira (assistant-11): hut lower floor. Fold OFF (176.5 deg flip
+	// main) + feet-centre correction; clip offset +0.032 (Lane B SS5).
+	Char* keira = &chars[3];
+	keira->name = "assistant-lod0";
+	keira->fold_invmain = false;
+	keira->feet_corr = true;
+	keira->feet_cx = 3.563f; keira->feet_cz = 4.656f;
+	keira->auth_face = -1.58933f; // -91.06 deg authored facing
+	keira->pos3[1] = KEIRA_GROUND + 0.032f;
+	applyFeetCorr(keira, KEIRA_ACTOR[0], KEIRA_ACTOR[1], 0.0f);
+
+	// Explorer (explorer-4): his house floor. Fold OFF (176.6 deg
+	// flip main) + feet-centre correction; clip offset +0.016.
+	Char* expl = &chars[4];
+	expl->name = "explorer-lod0";
+	expl->fold_invmain = false;
+	expl->feet_corr = true;
+	expl->feet_cx = 7.410f; expl->feet_cz = -2.295f;
+	expl->auth_face = 3.13287f; // +179.50 deg authored facing
+	expl->pos3[1] = EXPL_GROUND + 0.016f;
+	applyFeetCorr(expl, EXPL_ACTOR[0], EXPL_ACTOR[1], 0.0f);
+
+	// Farmer (farmer-3): sitting cycle (the janim), fold ON
+	// (yaw-dominant main, safe), +1.047 sitting offset.
+	Char* farmer = &chars[5];
+	farmer->name = "farmer-lod0";
+	farmer->pos3[0] = FARMER_POS[0]; farmer->pos3[1] = FARMER_POS[1]; farmer->pos3[2] = FARMER_POS[2];
+	farmer->yaw = -0.0002f;
+
+	// The yakow herd (yakow-8..12): fold OFF (104.6 deg X-pitch root
+	// frame), no horizontal correction (body centred on origin).
+	// Distinct log labels (name is a label only; lookups use the
+	// loadMercFor/loadAnimFor string args) so each animal's cost
+	// line is separable in the census log.
+	static const char* YAKOW_LABELS[5] = {
+		"yakow-lod0(8)", "yakow-lod0(9)", "yakow-lod0(10)",
+		"yakow-lod0(11)", "yakow-lod0(12)",
+	};
+	for (int k = 0; k < 5; k++)
+	{
+		Char* y = &chars[6 + k];
+		y->name = YAKOW_LABELS[k];
+		y->fold_invmain = false;
+		y->pos3[0] = YAKOW_SPOTS[k][0];
+		y->pos3[1] = YAKOW_SPOTS[k][1];
+		y->pos3[2] = YAKOW_SPOTS[k][2];
+		y->yaw = YAKOW_SPOTS[k][3];
+	}
+
+	// Sharkey (sharkey-12): sea-surface swim origin, verbatim --
+	// no ground exists at its (x,z). Fold either-way safe (11.4 deg
+	// yaw main); standard fold ON. His janim loop does NOT close
+	// (9.4 cm RMS seam) -- flagged on the test card, not substituted.
+	Char* shark = &chars[11];
+	shark->name = "sharkey-lod0";
+	shark->pos3[0] = SHARK_POS[0]; shark->pos3[1] = SHARK_POS[1]; shark->pos3[2] = SHARK_POS[2];
+	shark->yaw = 0.0f;
+
+	// Evilplant (evilplant-2): rooted on the planter ledge by the
+	// hut. apply_mtx=FALSE -- its M1 = diag(6) is a Samos-pattern
+	// trap (measured exactly 6.00x under FULL, Lane B SS4). Fold ON
+	// (pure-yaw main, zero translation).
+	Char* evil = &chars[12];
+	evil->name = "evilplant-lod0";
+	evil->pos3[0] = EVIL_POS[0]; evil->pos3[1] = EVIL_POS[1]; evil->pos3[2] = EVIL_POS[2];
+	evil->yaw = EVIL_YAW;
+
+	// Build 17: progress unit = characters loaded (13 in this cast).
+	loadProgress("Characters", 0, 13);
+	loadMercFor(sage, "sdmc:/jak3ds/village1-merc.j3dm", "sage-lod0");
+	loadAnimFor(sage, "sdmc:/jak3ds/sage-lod0.j3da", "sage-idle-ecorocks-breathe");
+	loadProgress("Characters", 1, 13);
+	loadMercFor(jak, "sdmc:/jak3ds/game-merc.j3dm", "eichar-lod0");
+	loadAnimFor(jak, "sdmc:/jak3ds/eichar-lod0.j3da", "eichar-stance-loop");
+	loadProgress("Characters", 2, 13);
+	loadMercFor(dax, "sdmc:/jak3ds/game-merc.j3dm", "sidekick-lod0");
+	loadAnimFor(dax, "sdmc:/jak3ds/sidekick-lod0.j3da", "sidekick-stance-loop");
+	loadProgress("Characters", 3, 13);
+	loadMercFor(keira, "sdmc:/jak3ds/village1-merc.j3dm", "assistant-lod0");
+	loadAnimFor(keira, "sdmc:/jak3ds/assistant-lod0.j3da", "assistant-idle-leaning-right");
+	loadProgress("Characters", 4, 13);
+	loadMercFor(expl, "sdmc:/jak3ds/village1-merc.j3dm", "explorer-lod0");
+	loadAnimFor(expl, "sdmc:/jak3ds/explorer-lod0.j3da", "explorer-idle");
+	loadProgress("Characters", 5, 13);
+	loadMercFor(farmer, "sdmc:/jak3ds/village1-merc.j3dm", "farmer-lod0");
+	loadAnimFor(farmer, "sdmc:/jak3ds/farmer-lod0.j3da", "farmer-sitting-cycle");
+	loadProgress("Characters", 6, 13);
+	for (int k = 0; k < 5; k++)
+	{
+		loadMercFor(&chars[6 + k], "sdmc:/jak3ds/village1-merc.j3dm", "yakow-lod0");
+		loadAnimFor(&chars[6 + k], "sdmc:/jak3ds/yakow-lod0.j3da", "yakow-idle");
+		loadProgress("Characters", 7 + (u32)k, 13);
+	}
+	loadMercFor(shark, "sdmc:/jak3ds/village1-merc.j3dm", "sharkey-lod0");
+	loadAnimFor(shark, "sdmc:/jak3ds/sharkey-lod0.j3da", "sharkey-idle");
+	loadProgress("Characters", 12, 13);
+	loadMercFor(evil, "sdmc:/jak3ds/village1-merc.j3dm", "evilplant-lod0");
+	loadAnimFor(evil, "sdmc:/jak3ds/evilplant-lod0.j3da", "evilplant-idle");
+	loadProgress("Characters", 13, 13);
+}
+
+// Build 16: the village2 (Rock Village) cast -- additive counterpart
+// of setupChars(), selected by config cast=village2. Every constant
+// is from the measured spec (phase1/village2/cast-integration.md SS5):
+// placements are retail entity-dump trans + probed bundle support,
+// clips are the defskelgroup janims, and the per-character traps were
+// measured per character (sage-bluehut carries the Samos 1.5x frame-
+// matrix trap; assistant-village2 / warrior / geologist carry flip
+// mains -> fold OFF + feet-centre correction; flutflut's authored
+// offset comes out via the toe-centre correction). Ogreboss is
+// EXCLUDED (no support surface exists -- no honest ground to plant
+// him on). Village2 merc tex_ids index village2's OWN J3DT (its
+// conversion used no --tex-offset), so this cast is correct in
+// texcache mode, where the village1 cast is not (its GAME ids live
+// in combined.j3dt space) -- see the force-off condition in main().
+static void setupCharsVillage2(void)
+{
+	num_chars = 9;
+	skin_rate_init = false;
+	for (int i = 0; i < num_chars; i++)
+	{
+		Char* ch = &chars[i];
+		ch->attach = -1;
+		ch->rate_div = 1; ch->skinned_once = false;
+		ch->sub_tq_tk = ch->sub_walk_tk = ch->sub_fold_tk = 0.0;
+		ch->sub_bucket_tk = ch->sub_flush_tk = 0.0; ch->sub_n = 0;
+		ch->skip_pose_n = 0; ch->skip_rate_n = 0;
+		ch->attach_bone = 0;
+		ch->apply_mtx = false; // every village2 char: measured false
+		ch->fold_invmain = true;
+		ch->feet_corr = false;
+		ch->feet_cx = 0.0f; ch->feet_cz = 0.0f; ch->auth_face = 0.0f;
+		mIdent(ch->invmain);
+		mIdent(ch->attach_off);
+	}
+
+	// Sage of the blue hut (sage-bluehut-1): the Samos trap, second
+	// instance -- M0 = M1 = diag(1.5) FIXED, authored in bind space,
+	// so apply_mtx=false; fold ON (yaw-dominant placement main) with
+	// the +1.057 comp offset. 74 joints.
+	Char* sage2 = &chars[0];
+	sage2->name = "sage-bluehut-lod0";
+	sage2->pos3[0] = 387.204f; sage2->pos3[1] = 22.375f + 1.057f; sage2->pos3[2] = -1550.083f;
+	sage2->yaw = 0.0f;
+
+	// Keira of the blue hut (assistant-bluehut-1): fold OFF -- her
+	// main is a 176.9 deg flip (the village1 Keira rig family) -- +
+	// feet-centre correction. 96 joints: exactly ANIM_MAX_JOINTS.
+	Char* kei_hut = &chars[1];
+	kei_hut->name = "assistant-village2-lod0(hut)";
+	kei_hut->fold_invmain = false;
+	kei_hut->feet_corr = true;
+	kei_hut->feet_cx = -0.386f; kei_hut->feet_cz = 0.110f;
+	kei_hut->auth_face = -1.34457f; // -77.04 deg authored facing
+	kei_hut->pos3[1] = 22.375f + 0.006f;
+	applyFeetCorr(kei_hut, 383.239f, -1550.181f, 0.0f);
+
+	// Keira at the levitator (assistant-levitator-1): same rig, same
+	// clip, same treatment; her own support floor.
+	Char* kei_lev = &chars[2];
+	kei_lev->name = "assistant-village2-lod0(lev)";
+	kei_lev->fold_invmain = false;
+	kei_lev->feet_corr = true;
+	kei_lev->feet_cx = -0.386f; kei_lev->feet_cz = 0.110f;
+	kei_lev->auth_face = -1.34457f;
+	kei_lev->pos3[1] = 7.777f + 0.006f;
+	applyFeetCorr(kei_lev, 355.185f, -1768.879f, 0.0f);
+
+	// Flutflut (flutflut-bluehut-1): shares Keira's blue-hut trans in
+	// the dump (retail data -- the bird stands beside her). Fold OFF
+	// + TOE-centre correction: his body is authored 7.6 m from his
+	// origin, so the offset comes out via the correction path, not
+	// the fold. His tail feathers sit 0.17-0.22 m below the toe plane
+	// in every treatment (authored pose; do not plant by the tail).
+	Char* flut = &chars[3];
+	flut->name = "flutflut-bluehut-lod0";
+	flut->fold_invmain = false;
+	flut->feet_corr = true;
+	flut->feet_cx = -5.555f; flut->feet_cz = 5.118f;
+	flut->auth_face = 2.24350f; // +128.54 deg authored facing
+	flut->pos3[1] = 22.375f + 0.000f;
+	applyFeetCorr(flut, 383.239f, -1550.181f, 0.0f);
+
+	// Warrior (warrior-1): fold OFF (158 deg flip main -- folding
+	// stands him on his head) + feet-centre correction. His janim is
+	// a slow deep bow, his only clip.
+	Char* warr = &chars[4];
+	warr->name = "warrior-lod0";
+	warr->fold_invmain = false;
+	warr->feet_corr = true;
+	warr->feet_cx = -0.160f; warr->feet_cz = -0.061f;
+	warr->auth_face = -1.93732f; // -111.00 deg authored facing
+	warr->pos3[1] = 9.406f + 0.006f;
+	applyFeetCorr(warr, 319.160f, -1620.295f, 0.0f);
+
+	// Gambler (gambler-1): fold ON (58.2 deg yaw-dominant main,
+	// comp-space landmarks rock-stable) with the +1.431 offset.
+	Char* gamb = &chars[5];
+	gamb->name = "gambler-lod0";
+	gamb->pos3[0] = 315.238f; gamb->pos3[1] = 9.406f + 1.431f; gamb->pos3[2] = -1644.594f;
+	gamb->yaw = 0.0f;
+
+	// Geologist (geologist-1): fold OFF -- his main is a pure
+	// 180.0 deg flip about the horizontal diagonal, the cleanest
+	// flip trap in either village -- + feet-centre correction.
+	Char* geo = &chars[6];
+	geo->name = "geologist-lod0";
+	geo->fold_invmain = false;
+	geo->feet_corr = true;
+	geo->feet_cx = 0.114f; geo->feet_cz = 0.154f;
+	geo->auth_face = 1.36332f; // +78.11 deg authored facing
+	geo->pos3[1] = 10.292f + 0.003f;
+	applyFeetCorr(geo, 189.744f, -1605.137f, 0.0f);
+
+	// Oracle (oracle-2): BIND POSE. Its j3da's only anim is a single
+	// 1-frame clip whose frame is exact identity (1,055-byte file;
+	// spec SS4 proves playing it is indistinguishable from bind
+	// pose), so the clip is loaded for its skeleton and the statue
+	// stands at the DUMP trans -- its pedestal is not a probed
+	// floor, so support_y does not apply (err +0.677 is the
+	// pedestal, not an error).
+	Char* orac = &chars[7];
+	orac->name = "oracle-lod0";
+	orac->fold_invmain = false;
+	orac->pos3[0] = 240.547f; orac->pos3[1] = 12.383f; orac->pos3[2] = -1530.380f;
+	orac->yaw = 0.0f;
+
+	// Sharkey (sharkey-25): open water, no ground exists -- verbatim
+	// dump trans + dump yaw, fold ON (11.4 deg pure-yaw main). His
+	// janim loop does NOT close (9.41 cm RMS seam pop every 2.067 s)
+	// -- flagged on the test card, not substituted.
+	Char* shrk = &chars[8];
+	shrk->name = "sharkey-lod0";
+	shrk->pos3[0] = 354.610f; shrk->pos3[1] = 0.000f; shrk->pos3[2] = -1697.115f;
+	shrk->yaw = 1.4156f;
+
+	// Build 17: progress unit = characters loaded (9 in this cast).
+	loadProgress("Characters", 0, 9);
+	loadMercFor(sage2, "sdmc:/jak3ds/village2-merc.j3dm", "sage-bluehut-lod0");
+	loadAnimFor(sage2, "sdmc:/jak3ds/sage-bluehut-lod0.j3da", "sage-bluehut-idle");
+	loadProgress("Characters", 1, 9);
+	loadMercFor(kei_hut, "sdmc:/jak3ds/village2-merc.j3dm", "assistant-village2-lod0");
+	loadAnimFor(kei_hut, "sdmc:/jak3ds/assistant-village2-lod0.j3da", "assistant-village2-idle-a");
+	loadProgress("Characters", 2, 9);
+	loadMercFor(kei_lev, "sdmc:/jak3ds/village2-merc.j3dm", "assistant-village2-lod0");
+	loadAnimFor(kei_lev, "sdmc:/jak3ds/assistant-village2-lod0.j3da", "assistant-village2-idle-a");
+	loadProgress("Characters", 3, 9);
+	loadMercFor(flut, "sdmc:/jak3ds/village2-merc.j3dm", "flutflut-bluehut-lod0");
+	loadAnimFor(flut, "sdmc:/jak3ds/flutflut-bluehut-lod0.j3da", "flutflut-bluehut-idle-breathe");
+	loadProgress("Characters", 4, 9);
+	loadMercFor(warr, "sdmc:/jak3ds/village2-merc.j3dm", "warrior-lod0");
+	loadAnimFor(warr, "sdmc:/jak3ds/warrior-lod0.j3da", "warrior-idle");
+	loadProgress("Characters", 5, 9);
+	loadMercFor(gamb, "sdmc:/jak3ds/village2-merc.j3dm", "gambler-lod0");
+	loadAnimFor(gamb, "sdmc:/jak3ds/gambler-lod0.j3da", "gambler-idle-tiptoe");
+	loadProgress("Characters", 6, 9);
+	loadMercFor(geo, "sdmc:/jak3ds/village2-merc.j3dm", "geologist-lod0");
+	loadAnimFor(geo, "sdmc:/jak3ds/geologist-lod0.j3da", "geologist-idle");
+	loadProgress("Characters", 7, 9);
+	loadMercFor(orac, "sdmc:/jak3ds/village2-merc.j3dm", "oracle-lod0");
+	loadAnimFor(orac, "sdmc:/jak3ds/oracle-lod0.j3da", "oracle-idle");
+	loadProgress("Characters", 8, 9);
+	loadMercFor(shrk, "sdmc:/jak3ds/village2-merc.j3dm", "sharkey-lod0");
+	loadAnimFor(shrk, "sdmc:/jak3ds/sharkey-lod0.j3da", "sharkey-idle");
+	loadProgress("Characters", 9, 9);
+}
+// Build 18 (Lane A): the citadel cast -- additive counterpart of
+// setupCharsVillage2(), selected by level-table cast=3. Every
+// constant is measured in phase1/citadel/cast-integration.md
+// (measure_citadel_cast.py): placements are retail entity-dump trans
+// + probed bundle support, clips are the defskelgroup janims (babak's
+// idle is code-driven: babak.gc's nav-enemy idle plays babak-idle-ja;
+// its defskelgroup janim is -1). The citadel cast is mostly SUSPENDED
+// by design: the four sages hang in their cages ~8 m below the cage
+// origin (cage bind spans y -12.38..+0.08), so sages and cages alike
+// take fold OFF and the DUMP TRANS VERBATIM -- folding flips the
+// cage above its origin and lifts the sage out of the cage. Sage
+// facing is corrected by yaw only (actor_yaw - authored facing,
+// rotation about the hang origin; NO feet-centre translation -- the
+// dangling offset is authored, not a standing offset). Green sage
+// carries the SAMOS TRAP (M0 = M1 = diag(1.5) FIXED, 74 joints,
+// authored in bind space): apply_mtx=false. Assistant-lavatube-end
+// is the Keira rig family (94 joints, strap joints at 0.1033, 175.3
+// deg flip main): fold OFF + feet-centre correction, planted on the
+// dump trans.y (no support surface exists at the level exit; the
+// warpgate actor shares trans.y -39.49). EXCLUDED, measured and
+// named in the spec: evilbro/evil sis (no actor rows -- cutscene
+// spawns; their only idles are 1-frame bind poses), citb-robotboss
+// (9-model assembly, 1-frame idle, no support), citb-bunny (no
+// actor row -- citadelcam event spawn).
+static void setupCharsCitadel(void)
+{
+	num_chars = 14;
+	skin_rate_init = false; // Build 19 merge: Lane C skin fields, per-cast reset
+	for (int i = 0; i < num_chars; i++)
+	{
+		Char* ch = &chars[i];
+		ch->rate_div = 1; ch->skinned_once = false;
+		ch->sub_tq_tk = ch->sub_walk_tk = ch->sub_fold_tk = 0.0;
+		ch->sub_bucket_tk = ch->sub_flush_tk = 0.0; ch->sub_n = 0;
+		ch->skip_pose_n = 0; ch->skip_rate_n = 0;
+		ch->attach = -1;
+		ch->attach_bone = 0;
+		ch->apply_mtx = false; // every citadel char: measured false
+		ch->fold_invmain = false; // every citadel char: measured OFF
+		ch->feet_corr = false;
+		ch->feet_cx = 0.0f; ch->feet_cz = 0.0f; ch->auth_face = 0.0f;
+		mIdent(ch->invmain);
+		mIdent(ch->attach_off);
+	}
+
+	// The babak patrol (babak-391/392/393/394/396): the level's
+	// ground anchors. M0 = M1 = identity, bind all unit; main is a
+	// 95 deg quadruped pitch frame -- fold OFF (fold buries him at
+	// ymin -1.37); ident plants his balls at +0.002 with phase-0
+	// skin ymin -0.070, so posY = support_y + 0.070. No feet-centre
+	// correction (yakow pattern: quadruped body centred, authored
+	// facing L/R splay +/-20 deg about 0). babak-392's trans sits
+	// +0.780 above its probed support (prop/slope not in the static
+	// bundle -- spec SS2); he is planted on the support like the
+	// others. All dump yaws are 0.
+	static const char* BABAK_LABELS[5] = {
+		"babak-lod0(391)", "babak-lod0(392)", "babak-lod0(393)",
+		"babak-lod0(394)", "babak-lod0(396)",
+	};
+	static const float BABAK_POS[5][3] = {
+		{ 2826.851f, -25.097f + 0.070f, -4677.759f },
+		{ 2821.868f, -30.740f + 0.070f, -4641.403f },
+		{ 2759.858f, -30.019f + 0.070f, -4651.238f },
+		{ 2875.688f, -30.335f + 0.070f, -4706.103f },
+		{ 2793.388f, -30.052f + 0.070f, -4760.795f },
+	};
+	for (int k = 0; k < 5; k++)
+	{
+		Char* b = &chars[k];
+		b->name = BABAK_LABELS[k];
+		b->pos3[0] = BABAK_POS[k][0]; b->pos3[1] = BABAK_POS[k][1]; b->pos3[2] = BABAK_POS[k][2];
+		b->yaw = 0.0f;
+	}
+
+	// Keira at the lavatube exit (assistant-lavatube-end-3): fold
+	// OFF + feet-centre correction (the village1/village2 Keira
+	// treatment, same rig family). Ident skin ymin is a constant
+	// -0.0122, so the clip offset is +0.012 on the dump trans.y.
+	Char* asst = &chars[5];
+	asst->name = "assistant-lavatube-end-lod0";
+	asst->feet_corr = true;
+	asst->feet_cx = -1.510f; asst->feet_cz = 2.852f;
+	asst->auth_face = 2.8293f; // +162.10 deg authored facing (L/R mean)
+	asst->pos3[1] = -39.494f + 0.012f;
+	applyFeetCorr(asst, 2793.829f, -4443.381f, 0.0f);
+
+	// The four sage cages (the actual sagecage actors) and the four
+	// sages inside them (child processes at the same trans in the
+	// game; no actor rows of their own). Cage clips are the per-sage
+	// citb-sagecage-<sage>-idle anims, frame-count-synced with the
+	// sages' own idles (151 f coloured, 92 f green). Cage and sage
+	// both: fold OFF, dump trans verbatim, cage yaw = dump yaw.
+	// Sage yaw = actor_yaw - authored facing (rotation about the
+	// hang origin only): blue 0.384 - 0.00, red 0 - (-1.075),
+	// yellow 0 - (+1.247), green 0 - ~0.
+	Char* cageB = &chars[6];
+	cageB->name = "citb-sagecage-lod0(blue)";
+	cageB->pos3[0] = 2758.945f; cageB->pos3[1] = 4.721f; cageB->pos3[2] = -4767.751f;
+	cageB->yaw = 0.3840f;
+	Char* sageB = &chars[7];
+	sageB->name = "bluesage-lod0";
+	sageB->pos3[0] = 2758.945f; sageB->pos3[1] = 4.721f; sageB->pos3[2] = -4767.751f;
+	sageB->yaw = 0.3840f; // authored facing 0.00 deg
+
+	Char* cageR = &chars[8];
+	cageR->name = "citb-sagecage-lod0(red)";
+	cageR->pos3[0] = 2872.709f; cageR->pos3[1] = 3.453f; cageR->pos3[2] = -4749.356f;
+	cageR->yaw = 0.0f;
+	Char* sageR = &chars[9];
+	sageR->name = "redsage-lod0";
+	sageR->pos3[0] = 2872.709f; sageR->pos3[1] = 3.453f; sageR->pos3[2] = -4749.356f;
+	sageR->yaw = 1.0750f; // authored facing -61.59 deg
+
+	Char* cageY = &chars[10];
+	cageY->name = "citb-sagecage-lod0(yellow)";
+	cageY->pos3[0] = 2718.630f; cageY->pos3[1] = -11.548f; cageY->pos3[2] = -4753.499f;
+	cageY->yaw = 0.0f;
+	Char* sageY = &chars[11];
+	sageY->name = "yellowsage-lod0";
+	sageY->pos3[0] = 2718.630f; sageY->pos3[1] = -11.548f; sageY->pos3[2] = -4753.499f;
+	sageY->yaw = -1.2470f; // authored facing +71.45 deg
+
+	Char* cageG = &chars[12];
+	cageG->name = "citb-sagecage-lod0(green)";
+	cageG->pos3[0] = 2794.537f; cageG->pos3[1] = 2.767f; cageG->pos3[2] = -4626.441f;
+	cageG->yaw = 0.0f;
+	// The green sage IS Samos's rig (74 joints, beard detail): the
+	// SAMOS TRAP, third instance -- apply_mtx stays false (set in
+	// the defaults above); FULL would blow him to 4.42-4.52 m
+	// against the 2.98 m bind. His authored facing splays
+	// +8.6/-9.3 deg about ~0, so yaw = dump yaw.
+	Char* sageG = &chars[13];
+	sageG->name = "green-sagecage-lod0";
+	sageG->pos3[0] = 2794.537f; sageG->pos3[1] = 2.767f; sageG->pos3[2] = -4626.441f;
+	sageG->yaw = 0.0f;
+
+	// Build 17 pattern: progress unit = characters loaded (14).
+	loadProgress("Characters", 0, 14);
+	for (int k = 0; k < 5; k++)
+	{
+		loadMercFor(&chars[k], "sdmc:/jak3ds/citadel-merc.j3dm", "babak-lod0");
+		loadAnimFor(&chars[k], "sdmc:/jak3ds/babak-lod0.j3da", "babak-idle");
+		loadProgress("Characters", 1 + (u32)k, 14);
+	}
+	loadMercFor(asst, "sdmc:/jak3ds/citadel-merc.j3dm", "assistant-lavatube-end-lod0");
+	loadAnimFor(asst, "sdmc:/jak3ds/assistant-lavatube-end-lod0.j3da", "assistant-lavatube-end-idle");
+	loadProgress("Characters", 6, 14);
+	loadMercFor(cageB, "sdmc:/jak3ds/citadel-merc.j3dm", "citb-sagecage-lod0");
+	loadAnimFor(cageB, "sdmc:/jak3ds/citb-sagecage-lod0.j3da", "citb-sagecage-bluesage-idle");
+	loadProgress("Characters", 7, 14);
+	loadMercFor(sageB, "sdmc:/jak3ds/citadel-merc.j3dm", "bluesage-lod0");
+	loadAnimFor(sageB, "sdmc:/jak3ds/bluesage-lod0.j3da", "bluesage-bluesage-idle");
+	loadProgress("Characters", 8, 14);
+	loadMercFor(cageR, "sdmc:/jak3ds/citadel-merc.j3dm", "citb-sagecage-lod0");
+	loadAnimFor(cageR, "sdmc:/jak3ds/citb-sagecage-lod0.j3da", "citb-sagecage-redsage-idle");
+	loadProgress("Characters", 9, 14);
+	loadMercFor(sageR, "sdmc:/jak3ds/citadel-merc.j3dm", "redsage-lod0");
+	loadAnimFor(sageR, "sdmc:/jak3ds/redsage-lod0.j3da", "redsage-redsage-idle");
+	loadProgress("Characters", 10, 14);
+	loadMercFor(cageY, "sdmc:/jak3ds/citadel-merc.j3dm", "citb-sagecage-lod0");
+	loadAnimFor(cageY, "sdmc:/jak3ds/citb-sagecage-lod0.j3da", "citb-sagecage-yellowsage-idle");
+	loadProgress("Characters", 11, 14);
+	loadMercFor(sageY, "sdmc:/jak3ds/citadel-merc.j3dm", "yellowsage-lod0");
+	loadAnimFor(sageY, "sdmc:/jak3ds/yellowsage-lod0.j3da", "yellowsage-yellowsage-idle");
+	loadProgress("Characters", 12, 14);
+	loadMercFor(cageG, "sdmc:/jak3ds/citadel-merc.j3dm", "citb-sagecage-lod0");
+	loadAnimFor(cageG, "sdmc:/jak3ds/citb-sagecage-lod0.j3da", "citb-sagecage-green-sagecage-idle");
+	loadProgress("Characters", 13, 14);
+	loadMercFor(sageG, "sdmc:/jak3ds/citadel-merc.j3dm", "green-sagecage-lod0");
+	loadAnimFor(sageG, "sdmc:/jak3ds/green-sagecage-lod0.j3da", "green-sagecage-green-sagecage-idle");
+	loadProgress("Characters", 14, 14);
+}
+
+// ---- Build 18: CastEntry table + the lavatube cast --------------------------
+// The village2 lane's CastEntry design (phase1/village2/
+// cast-integration.md SS5), adopted for lavatube: one static table
+// per level, one loader loop. clip == NULL means BIND POSE (the
+// .j3da is not loaded at all; the character renders from the J3DM
+// bind pose and the log says anim=NONE -- deliberate where noted).
+typedef struct {
+	const char* label;      // log label (ch->name)
+	const char* merc_file;  // bundle in sdmc:/jak3ds/
+	const char* model;      // J3DM model name
+	const char* j3da_file;  // .j3da in sdmc:/jak3ds/ (may be NULL if clip is)
+	const char* clip;       // clip name, NULL = bind pose
+	float pos[3];           // final pos3 (support_y + offset applied);
+	                        // with feet_corr, pos[0]/pos[2] are the ACTOR
+	                        // xz and applyFeetCorr rewrites them
+	float yaw;              // actor yaw before feet-correction
+	bool  apply_mtx;
+	bool  fold_invmain;
+	bool  feet_corr;
+	float feet_cx, feet_cz; // model-space feet centre
+	float auth_face;        // radians
+} CastEntry;
+
+// Lavatube cast (phase1/lavatube/cast-integration.md -- every number
+// measured there from the LAV.DGO extraction + placements.csv):
+// Keira at the tube entrance is the level's one character actor;
+// the energy-hub set-piece (hub / base / doors) completes the cast.
+// Mass-instance animated props are measured non-placements (spec
+// SS4), not cast rows.
+static const CastEntry CAST_LAVATUBE[] = {
+	// Keira (assistant-lavatube-start-1): the village Keira rig
+	// family -- M0 = M1 = identity (apply_mtx=false); main f0 is a
+	// 178.4 deg Z-flip, so fold OFF + feet-centre correction
+	// (feet_c stable to +-0.001 across all phases and both clips;
+	// skin ymin +0.976 ankle-boned -> offset -0.976 off the probed
+	// support 32.312). 94 joints / K=92, inside ANIM_MAX_JOINTS 96.
+	{ "assistant-lavatube-start-lod0", "lavatube-merc.j3dm",
+	  "assistant-lavatube-start-lod0",
+	  "assistant-lavatube-start-lod0.j3da",
+	  "assistant-lavatube-start-idle",
+	  { 1335.821f, 32.312f - 0.976f, -3560.399f }, 0.0f,
+	  false, false, true, 4.804f, 5.717f, 3.01593f },
+	// Energy hub (energyhub-1): its only clip is 1 frame at exact
+	// identity -- bind pose by the oracle rule, clip loaded for the
+	// skeleton. No static support exists (the hub floor is the
+	// set-piece's own merc geometry): dump trans verbatim.
+	{ "energyhub-lod0", "lavatube-merc.j3dm", "energyhub-lod0",
+	  "energyhub-lod0.j3da", "energyhub-idle",
+	  { 2386.344f, -9.964f, -3445.385f }, 0.0090f,
+	  false, false, false, 0.0f, 0.0f, 0.0f },
+	// Energy base (energybase-2): real 31-frame idle; main is a
+	// pure +18.576 m Y translation (authored placement of the base
+	// under the hub) -- fold OFF (folding buries it at ymin -11.5).
+	// Dump trans + dump yaw, no support exists.
+	{ "energybase-lod0", "lavatube-merc.j3dm", "energybase-lod0",
+	  "energybase-lod0.j3da", "energybase-idle",
+	  { 2386.327f, -10.041f, -3445.427f }, -3.1170f,
+	  false, false, false, 0.0f, 0.0f, 0.0f },
+	// Energy doors (energydoor-3/-4): BIND POSE, no clip loaded.
+	// The janim energydoor-idle-ja is a one-shot open/close cycle
+	// the game seeks through (lavatube-energy.gc states); looped
+	// it would slam every 2.133 s (measured seam RMS 23.88 m).
+	// The doors' resting state is closed = bind pose. Dump trans.
+	{ "energydoor-lod0(3)", "lavatube-merc.j3dm", "energydoor-lod0",
+	  NULL, NULL,
+	  { 2391.444f, 0.795f, -3539.443f }, -1.6126f,
+	  false, false, false, 0.0f, 0.0f, 0.0f },
+	{ "energydoor-lod0(4)", "lavatube-merc.j3dm", "energydoor-lod0",
+	  NULL, NULL,
+	  { 2292.417f, -2.662f, -3445.490f }, 0.0044f,
+	  false, false, false, 0.0f, 0.0f, 0.0f },
+};
+#define NUM_CAST_LAVATUBE ((int)(sizeof(CAST_LAVATUBE) / sizeof(CAST_LAVATUBE[0])))
+
+static void setupCharsLavatube(void)
+{
+	num_chars = NUM_CAST_LAVATUBE;
+	skin_rate_init = false; // Build 19 merge: Lane C skin fields, per-cast reset
+	loadProgress("Characters", 0, (u32)num_chars);
+	for (int i = 0; i < num_chars; i++)
+	{
+		const CastEntry* e = &CAST_LAVATUBE[i];
+		Char* ch = &chars[i];
+		ch->rate_div = 1; ch->skinned_once = false;
+		ch->sub_tq_tk = ch->sub_walk_tk = ch->sub_fold_tk = 0.0;
+		ch->sub_bucket_tk = ch->sub_flush_tk = 0.0; ch->sub_n = 0;
+		ch->skip_pose_n = 0; ch->skip_rate_n = 0;
+		ch->attach = -1;
+		ch->attach_bone = 0;
+		ch->apply_mtx = e->apply_mtx;
+		ch->fold_invmain = e->fold_invmain;
+		ch->feet_corr = e->feet_corr;
+		ch->feet_cx = e->feet_cx; ch->feet_cz = e->feet_cz;
+		ch->auth_face = e->auth_face;
+		mIdent(ch->invmain);
+		mIdent(ch->attach_off);
+		ch->name = e->label;
+		ch->pos3[0] = e->pos[0]; ch->pos3[1] = e->pos[1]; ch->pos3[2] = e->pos[2];
+		ch->yaw = e->yaw;
+		if (e->feet_corr)
+			applyFeetCorr(ch, e->pos[0], e->pos[2], e->yaw);
+		char path[128];
+		snprintf(path, sizeof(path), "sdmc:/jak3ds/%s", e->merc_file);
+		loadMercFor(ch, path, e->model);
+		if (e->clip)
+		{
+			snprintf(path, sizeof(path), "sdmc:/jak3ds/%s", e->j3da_file);
+			loadAnimFor(ch, path, e->clip);
+		}
+		loadProgress("Characters", (u32)(i + 1), (u32)num_chars);
+	}
+}
+// ---- Stats (house style: distinct frames only) -----------------------------
+#define TICKS_PER_MS 268123.480 // svcGetSystemTick runs at 268123480 Hz
+// Build 18: defined with the frustum block in the Scene section;
+// declared here (tentative) because printStats reports them.
+static bool frustum_valid;
+static u64 cull_stat_frames, cull_stat_tris, cull_stat_draws;
+static u64 stat_frames = 0;       // distinct presented frames, total
+static double stat_sum_ms = 0.0;  // sum of distinct-frame times
+static double stat_max_ms = 0.0;  // worst distinct frame
+static u64 win_frames = 0;        // rolling window (reset on each print)
+static double win_sum_ms = 0.0, win_max_ms = 0.0;
+
+// logFile + logLine live in the Boot UI section (Build 17 moved them
+// up: the loaders report progress -- and log it -- before printStats
+// ever runs). The no-flush discipline documented there still applies.
+
+static void printStats(int draws, bool final)
+{
+	// Build 22 (flush spec SS4.3): the FINAL block is emitted after
+	// the flight loop breaks -- no timed frame follows -- so it
+	// flushes per line and survives a later hang. STAT calls (final
+	// == false) keep the Build 4 buffered discipline exactly.
+	bool saved_flush = log_flush_load;
+	if (final)
+		log_flush_load = true;
+	double fps = win_sum_ms > 0 ? (win_frames * 1000.0 / win_sum_ms) : 0.0;
+	double avg = win_frames ? (win_sum_ms / win_frames) : 0.0;
+	printf("\x1b[1;0HJakP0-Build %d  spike2\n", BUILD_NUM);
+	if (real_mode)
+	{
+		printf("mode        : REAL %s\n", cfg_data);
+		printf("scene draws : %lu x repeat %d = %lu/frame\n",
+			real_total_draws, cfg_repeat, real_total_draws * cfg_repeat);
+		printf("tris/frame  : %lu\n", real_total_tris * cfg_repeat);
+		printf("textures    : %lu %s\n", bundle_textures,
+			textures_loaded ? "(real, see log)" : "(CHECKER fallback)");
+	}
+	else
+	{
+		printf("mode        : synthetic (no data file)\n");
+		printf("draws/frame : %d (strips of %d tris)\n", draws, TRIS_PER_BATCH);
+		printf("tris/frame  : %d\n", draws * TRIS_PER_BATCH);
+	}
+	printf("FPS         : %.1f  (distinct frames)\n", fps);
+	printf("AVG ms      : %.2f\n", avg);
+	printf("MAX ms      : %.2f\n", win_max_ms);
+	printf("frames total: %llu\n", stat_frames);
+	{
+		bool any_char = false;
+		for (int i = 0; i < num_chars; i++)
+		{
+			Char* ch = &chars[i];
+			if (!ch->loaded)
+				continue;
+			any_char = true;
+			double skin_avg = ch->skin_win_n ? ch->skin_win_sum / ch->skin_win_n : 0.0;
+			printf("merc        : %s %lu verts %lu tris %lu draws %d bones\n",
+				ch->name, ch->vcount, ch->tris, ch->dcount, ch->bones);
+			printf("skin ms     : avg %.3f  max %.3f  (window)\n", skin_avg, ch->skin_win_max);
+			printf("anim        : %s  eval avg %.3f ms (window)\n",
+				ch->anim_loaded ? ch->clip : "NONE (bind pose)",
+				ch->anim_win_n ? ch->anim_win_tk / ch->anim_win_n / TICKS_PER_MS : 0.0);
+		}
+		if (any_char)
+			printf("cam shot    : %s\n", SHOT_NAMES[cam_phase - 1]);
+	}
+	if (real_mode)
+		printf("\nD-Up/D-Down: repeat +/-1\nSTART: exit (log -> sdmc:/jak3ds/jakp0-s2-log.txt)\n");
+	else
+		printf("\nD-Up/D-Down: draws +/-50\nSTART: exit (log -> sdmc:/jak3ds/jakp0-s2-log.txt)\n");
+
+	char buf[1024]; // Build 24: 448 -> 768 (the window line grew);
+	                // Build 25: -> 1024 (the cmdbuf fields)
+	snprintf(buf, sizeof(buf),
+		"%s mode=%s draws=%lu repeat=%d tris=%lu win_frames=%llu FPS=%.1f AVG=%.2f MAX=%.2f total_frames=%llu total_AVG=%.2f total_MAX=%.2f cull=%s drawn_tris_avg=%.0f drawn_draws_avg=%.1f cmdbuf_hw=%lu cmdbuf_run=%lu cmdbuf_seg=%lu cmdbuf_splits=%lu cmdbuf_cap=%lu\n",
+		final ? "FINAL" : "STAT", real_mode ? cfg_data : "synthetic",
+		real_mode ? real_total_draws : (u32)draws, cfg_repeat,
+		real_mode ? real_total_tris * cfg_repeat : (u32)(draws * TRIS_PER_BATCH),
+		win_frames, fps, avg, win_max_ms,
+		stat_frames, stat_frames ? stat_sum_ms / stat_frames : 0.0, stat_max_ms,
+		(cfg_cull_active && frustum_valid) ? "on" : "off",
+		cull_stat_frames ? (double)cull_stat_tris / (double)cull_stat_frames : 0.0,
+		cull_stat_frames ? (double)cull_stat_draws / (double)cull_stat_frames : 0.0,
+		(unsigned long)cmdbuf_hw_window, (unsigned long)cmdbuf_hw_run,
+		(unsigned long)cmdbuf_seg_max, (unsigned long)cmdbuf_splits,
+		(unsigned long)CMDBUF_WORDS);
+	logLine(buf);
+
+	if (cfg_window_active && win_tiles)
+	{
+		double secs = stat_sum_ms / 1000.0;
+		// Build 24: per-window deltas ride the same line (the
+		// B23 verdict had to be reconstructed by differencing
+		// cumulative counters across 30-frame windows by hand).
+		// reads_win/read_avg isolate the loader thread's pace --
+		// the core-1 move's measurable effect. cap/horizon print
+		// the adaptation state the NEXT window will run under.
+		static u64 pw_miss_tiles = 0, pw_miss_frames = 0;
+		static u64 pw_loads = 0, pw_evicts = 0, pw_reads = 0;
+		static double pw_read_ms = 0.0;
+		// deltas are guarded: a fresh window open resets the
+		// cumulative counters but not these snapshots, so a
+		// counter that went backwards reports itself whole
+		// instead of wrapping.
+		u64 d_reads = win_read_count >= pw_reads ?
+			win_read_count - pw_reads : win_read_count;
+		double d_read_ms = win_read_ms_sum >= pw_read_ms ?
+			win_read_ms_sum - pw_read_ms : win_read_ms_sum;
+		u64 d_miss_tiles = win_geomiss_tiles >= pw_miss_tiles ?
+			win_geomiss_tiles - pw_miss_tiles : win_geomiss_tiles;
+		u64 d_miss_frames = win_geomiss_frames >= pw_miss_frames ?
+			win_geomiss_frames - pw_miss_frames : win_geomiss_frames;
+		u64 d_loads = win_loads >= pw_loads ? win_loads - pw_loads : win_loads;
+		u64 d_evicts = win_evicts >= pw_evicts ?
+			win_evicts - pw_evicts : win_evicts;
+		snprintf(buf, sizeof(buf),
+			"%s window resident=%lu KiB peak=%lu KiB loads=%llu evicts=%llu streamed=%.2f MiB (%.2f MiB/s) geomiss_tiles=%llu geomiss_frames=%llu install_avg=%.3f ms install_max=%.3f ms arena_free_blocks=%d geomiss_win_tiles=%llu geomiss_win_frames=%llu loads_win=%llu evicts_win=%llu reads_win=%llu read_avg=%.2f ms cap=%u horizon=%.0f\n",
+			final ? "FINAL" : "STAT",
+			(unsigned long)(win_resident_bytes / 1024),
+			(unsigned long)(win_peak_bytes / 1024),
+			(unsigned long long)win_loads, (unsigned long long)win_evicts,
+			win_streamed_bytes / 1048576.0,
+			secs > 0.0 ? win_streamed_bytes / 1048576.0 / secs : 0.0,
+			(unsigned long long)win_geomiss_tiles,
+			(unsigned long long)win_geomiss_frames,
+			win_install_frames ? win_install_ms_sum / (double)win_install_frames : 0.0,
+			win_install_ms_max, win_nblocks,
+			(unsigned long long)d_miss_tiles,
+			(unsigned long long)d_miss_frames,
+			(unsigned long long)d_loads,
+			(unsigned long long)d_evicts,
+			(unsigned long long)d_reads,
+			d_reads ? d_read_ms / (double)d_reads : 0.0,
+			(unsigned)win_cap_now, (double)win_horizon);
+		logLine(buf);
+		pw_miss_tiles = win_geomiss_tiles;
+		pw_miss_frames = win_geomiss_frames;
+		pw_loads = win_loads;
+		pw_evicts = win_evicts;
+		pw_reads = win_read_count;
+		pw_read_ms = win_read_ms_sum;
+	}
+
+	if (final && cfg_texcache)
+	{
+		TexCacheStats st;
+		texcache_get_stats(&st);
+		snprintf(buf, sizeof(buf),
+			"FINAL texcache hits=%llu misses=%llu loads=%llu partial=%llu upgrades=%llu purges=%llu resident=%llu peak=%llu budget=%lu\n",
+			(unsigned long long)st.hits, (unsigned long long)st.misses,
+			(unsigned long long)st.loads, (unsigned long long)st.partial_loads,
+			(unsigned long long)st.upgrades, (unsigned long long)st.purges,
+			(unsigned long long)st.bytes_resident,
+			(unsigned long long)st.peak_bytes_resident,
+			(unsigned long)texcache_budget());
+		logLine(buf);
+	}
+
+	for (int i = 0; i < num_chars; i++)
+	{
+		Char* ch = &chars[i];
+		if (!ch->loaded)
+			continue;
+		double skin_avg = ch->skin_win_n ? ch->skin_win_sum / ch->skin_win_n : 0.0;
+		double skin_tot_avg = ch->skin_tot_n ? ch->skin_tot_sum / ch->skin_tot_n : 0.0;
+		double anim_avg = ch->anim_win_n ? ch->anim_win_tk / ch->anim_win_n / TICKS_PER_MS : 0.0;
+		double anim_tot_avg = ch->anim_tot_n ? ch->anim_tot_tk / ch->anim_tot_n / TICKS_PER_MS : 0.0;
+		snprintf(buf, sizeof(buf),
+			"%s merc=%s phase=%c skin_avg=%.3f skin_max=%.3f skin_total_avg=%.3f skin_total_max=%.3f skin_frames=%llu anim=%s anim_avg=%.3f anim_max=%.3f anim_total_avg=%.3f\n",
+			final ? "FINAL" : "STAT", ch->name, 'A' + cam_phase - 1,
+			skin_avg, ch->skin_win_max, skin_tot_avg, ch->skin_tot_max, ch->skin_tot_n,
+			ch->anim_loaded ? ch->clip : "NONE",
+			anim_avg, ch->anim_win_maxtk / TICKS_PER_MS, anim_tot_avg);
+		logLine(buf);
+		// Lane C sub-timer decomposition (totals; appended line so the
+		// A/B-comparable line above stays byte-stable). tq+walk = the
+		// anim eval; fold+bucket+flush = skinChar. skin_total_avg is
+		// amortised: half-rate skipped frames count as 0-cost samples.
+		snprintf(buf, sizeof(buf),
+			"%s merc=%s sub_tq=%.3f sub_walk=%.3f sub_fold=%.3f sub_bucket=%.3f sub_flush=%.3f evals=%llu skins=%llu skip_pose=%llu skip_rate=%llu rate_div=%d b1_unit=%d\n",
+			final ? "FINAL" : "STAT", ch->name,
+			ch->anim_tot_n ? ch->sub_tq_tk / ch->anim_tot_n / TICKS_PER_MS : 0.0,
+			ch->anim_tot_n ? ch->sub_walk_tk / ch->anim_tot_n / TICKS_PER_MS : 0.0,
+			ch->sub_n ? ch->sub_fold_tk / ch->sub_n / TICKS_PER_MS : 0.0,
+			ch->sub_n ? ch->sub_bucket_tk / ch->sub_n / TICKS_PER_MS : 0.0,
+			ch->sub_n ? ch->sub_flush_tk / ch->sub_n / TICKS_PER_MS : 0.0,
+			(unsigned long long)ch->anim_tot_n, (unsigned long long)ch->sub_n,
+			(unsigned long long)ch->skip_pose_n, (unsigned long long)ch->skip_rate_n,
+			ch->rate_div, ch->layout.b1_unit);
+		logLine(buf);
+		ch->skin_win_sum = 0.0; ch->skin_win_max = 0.0; ch->skin_win_n = 0;
+		ch->anim_win_tk = 0.0; ch->anim_win_maxtk = 0.0; ch->anim_win_n = 0;
+	}
+	win_frames = 0; win_sum_ms = 0.0; win_max_ms = 0.0;
+	cmdbuf_hw_window = 0; // Build 25: window high-water resets with it
+	log_flush_load = saved_flush; // Build 22: restore caller's regime
+}
+
+// ---- Scene ------------------------------------------------------------------
+// Shader program / uniforms / projection globals live in the Boot UI
+// section (Build 17): bootGfxInit() creates them before the first
+// load so the loading bar can present. What remains here is the
+// per-flight state, re-applied before every flight (the boot UI and
+// the selector leave TEV/depth/BufInfo in UI configurations).
+static bool checker_made = false;
+
+static void sceneInitFlight(void)
+{
+	if (!real_mode)
+	{
+		if (!vbo_data)
+			buildBatches();
+		C3D_BufInfo* bufInfo = C3D_GetBufInfo();
+		BufInfo_Init(bufInfo);
+		BufInfo_Add(bufInfo, vbo_data, sizeof(vertex), 3, 0x210);
+	}
+
+	if (!checker_made)
+	{
+		makeCheckerTexture();
+		checker_made = true;
+	}
+	C3D_TexBind(0, &checker_tex);
+	bound_tex_id = -2;
+
+	// Known depth state (Build 4 applies per-draw depth-write from the
+	// bundle flags, so the default is pinned explicitly instead of
+	// relying on citro3d's implicit one).
+	C3D_DepthTest(true, GPU_GREATER, GPU_WRITE_ALL);
+	C3D_AlphaTest(false, GPU_GREATER, 0);
+
+	// TEV stage 0: texture x vertex colour (tfrag at baked midday).
+	C3D_TexEnv* env = C3D_GetTexEnv(0);
+	C3D_TexEnvInit(env);
+	C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+	C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
+}
+
+// Per-draw render state from the v3 flags word. Only touches the GPU
+// state that actually changed since the previous draw.
+static u32 applied_state = 0xFFFFFFFFu;
+static void applyDrawState(u32 flags)
+{
+	u32 key = flags & 0xFF07u; // blend, depth-write, atest on/off + aref
+	if (key == applied_state)
+		return;
+	applied_state = key;
+	if (flags & 1)
+		C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD,
+			GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA,
+			GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA);
+	else
+		C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD,
+			GPU_ONE, GPU_ZERO, GPU_ONE, GPU_ZERO);
+	C3D_DepthTest(true, GPU_GREATER, (flags & 2) ? GPU_WRITE_COLOR : GPU_WRITE_ALL);
+	if (flags & 4)
+		C3D_AlphaTest(true, GPU_GREATER, (int)((flags >> 8) & 0xFF));
+	else
+		C3D_AlphaTest(false, GPU_GREATER, 0);
+}
+
+// Build 12: skin + draw every loaded character once per frame
+// (outside the repeat loop). Each char's compose+skin is timed into
+// its own skin_* counters (the anim-eval subset is timed separately
+// inside composeBonesFor), NOT hidden inside the frame time (it is
+// inside the frame interval too -- the log reports both, so the
+// price is visible either way).
+static u64 skin_frame_no = 0; // frames since boot (half-rate phase)
+
+static void drawChar(Char* ch, int idx, float t, const float* Wf)
+{
+	// Lane C half-rate evaluation for background cast (rate_div=2,
+	// assigned in drawAllChars): on off frames the character keeps the
+	// previously evaluated pose verbatim -- anim eval AND skinning are
+	// both skipped. TRADEOFF (named): background idle motion updates
+	// at half the frame rate (~10-13 Hz at current frame times);
+	// heroes (indices 0-2), riders and rider-parents stay full-rate.
+	bool rate_skip = ch->rate_div > 1 && ch->skinned_once &&
+		((skin_frame_no + (u64)idx) % (u64)ch->rate_div) != 0;
+	if (!rate_skip)
+	{
+		u64 t0 = svcGetSystemTick();
+		composeBonesFor(ch, t);
+		// Lane C unchanged-pose skip (bit-exact): skinChar is a pure
+		// function of (pal, Wf, layout); if both are bit-identical to
+		// the last skinned frame, the position buffer already holds
+		// exactly what skinChar would write (and was already flushed),
+		// so palette fold + buckets + flush are all skipped.
+		bool pose_same = ch->skinned_once &&
+			memcmp(ch->pal, ch->prev_pal, sizeof(float) * 16 * (size_t)ch->bones) == 0 &&
+			memcmp(Wf, ch->prev_Wf, sizeof(float) * 16) == 0;
+		if (pose_same)
+			ch->skip_pose_n++;
+		else
+		{
+			skinChar(ch, Wf);
+			memcpy(ch->prev_pal, ch->pal, sizeof(float) * 16 * (size_t)ch->bones);
+			memcpy(ch->prev_Wf, Wf, sizeof(float) * 16);
+			ch->skinned_once = true;
+		}
+		double ms = (svcGetSystemTick() - t0) / TICKS_PER_MS;
+		ch->skin_win_sum += ms; if (ms > ch->skin_win_max) ch->skin_win_max = ms; ch->skin_win_n++;
+		ch->skin_tot_sum += ms; if (ms > ch->skin_tot_max) ch->skin_tot_max = ms; ch->skin_tot_n++;
+	}
+	else
+	{
+		// Amortised accounting: a skipped frame costs ~0, and the
+		// per-frame averages in the FINAL line should say so.
+		ch->skip_rate_n++;
+		ch->skin_win_n++;
+		ch->skin_tot_n++;
+	}
+
+	C3D_BufInfo* bufInfo = C3D_GetBufInfo();
+	BufInfo_Init(bufInfo);
+	// Build 10 split buffers: positions (v0) from the dynamic buffer,
+	// texcoord (v1) + colour (v2) from the static one.
+	BufInfo_Add(bufInfo, ch->pos, sizeof(float) * 3, 1, 0x0);
+	BufInfo_Add(bufInfo, ch->sbuf, sizeof(merc_static_vert), 2, 0x21);
+	for (u32 d = 0; d < ch->dcount; d++)
+	{
+		bindDrawTexture(ch->draws[d].tex_id);
+		applyDrawState(ch->draws[d].flags);
+		C3D_DrawElements(GPU_TRIANGLES, ch->draws[d].index_count,
+			C3D_UNSIGNED_SHORT, ch->idx + ch->draws[d].index_start);
+	}
+}
+
+// Folded world matrix for a ground-placed char: T(pos) * Ry(yaw) *
+// invmain (the clip's authored placement folded out, Build 11).
+static void groundWf(const Char* ch, float* Wf)
+{
+	float W[16], Ry[16], Tp[16];
+	mRotY(Ry, ch->yaw);
+	mTrans(Tp, ch->pos3[0], ch->pos3[1], ch->pos3[2]);
+	mMul(W, Tp, Ry);
+	mMul(Wf, W, ch->invmain);
+}
+
+static void drawAllChars(float t)
+{
+	if (!skin_rate_init)
+	{
+		// Lane C: full rate for the heroes (indices 0-2), any rider,
+		// and any char a rider attaches to; half rate for the rest of
+		// the background cast.
+		for (int i = 0; i < num_chars; i++)
+		{
+			Char* ch = &chars[i];
+			ch->rate_div = 1;
+			if (i >= 3 && ch->attach < 0)
+			{
+				bool is_parent = false;
+				for (int j = 0; j < num_chars; j++)
+					if (chars[j].attach == i)
+						is_parent = true;
+				if (!is_parent)
+					ch->rate_div = 2;
+			}
+		}
+		skin_rate_init = true;
+	}
+	skin_frame_no++;
+	float Wf[MAX_CHARS][16];
+	bool have[MAX_CHARS] = { false, false, false };
+	for (int i = 0; i < num_chars; i++)
+	{
+		Char* ch = &chars[i];
+		if (!ch->loaded)
+			continue;
+		if (ch->attach >= 0 && have[ch->attach])
+		{
+			// Riding the parent char's bone: the parent's bone worlds
+			// for THIS frame were composed during its drawChar above
+			// (chars are ordered parent-before-rider).
+			// Wf = parent Wf x parent world[bone] x attach_off x invmain.
+			Char* par = &chars[ch->attach];
+			float tmp[16], tmp2[16];
+			mMul(tmp, Wf[ch->attach], par->world[ch->attach_bone]);
+			mMul(tmp2, tmp, ch->attach_off);
+			mMul(Wf[i], tmp2, ch->invmain);
+		}
+		else
+		{
+			groundWf(ch, Wf[i]);
+		}
+		have[i] = true;
+		drawChar(ch, i, t, Wf[i]);
+	}
+}
+// ---- Build 18: CPU frustum for spatial-cell culling -------------------------
+// Plain-math replica of the flight camera (the same formulas as the
+// host bench, phase1/lavatube/host_culling_bench.py): view space
+// x=right, y=up, z=-forward; a cell is culled only if its AABB is
+// fully outside one plane (extent test). Set by sceneRender's
+// generic-orbit branch each frame; invalid elsewhere (the village1
+// tour never culls -- its levels carry no partition). Projection
+// constants are bootGfxInit's: 60 deg vertical FOV, 400/240 aspect,
+// near 0.5, far 900.
+static float fr_eye[3], fr_fwd[3], fr_rgt[3], fr_up[3];
+static float fr_cosH, fr_sinH, fr_cosV, fr_sinV;
+static bool frustum_consts_done = false;
+// Submitted-work counters (cull_stat_*, declared in the Stats
+// section): counted in BOTH cull modes -- the OFF flight's drawn
+// totals are the A/B baseline. Reset per flight in flightLoop().
+
+static bool cellVisible(const float* bmin, const float* bmax)
+{
+	if (!frustum_consts_done)
+	{
+		float tanV = tanf(30.0f * (float)M_PI / 180.0f);
+		float tanH = tanV * (400.0f / 240.0f);
+		fr_cosV = cosf(30.0f * (float)M_PI / 180.0f);
+		fr_sinV = sinf(30.0f * (float)M_PI / 180.0f);
+		fr_cosH = 1.0f / sqrtf(1.0f + tanH * tanH);
+		fr_sinH = tanH * fr_cosH;
+		frustum_consts_done = true;
+	}
+	float c[3], e[3], d[3];
+	for (int a = 0; a < 3; a++)
+	{
+		c[a] = (bmin[a] + bmax[a]) * 0.5f;
+		e[a] = (bmax[a] - bmin[a]) * 0.5f;
+		d[a] = c[a] - fr_eye[a];
+	}
+	float vx = d[0] * fr_rgt[0] + d[1] * fr_rgt[1] + d[2] * fr_rgt[2];
+	float vy = d[0] * fr_up[0] + d[1] * fr_up[1] + d[2] * fr_up[2];
+	float vz = -(d[0] * fr_fwd[0] + d[1] * fr_fwd[1] + d[2] * fr_fwd[2]);
+	float ex = fabsf(fr_rgt[0]) * e[0] + fabsf(fr_rgt[1]) * e[1] + fabsf(fr_rgt[2]) * e[2];
+	float ey = fabsf(fr_up[0]) * e[0] + fabsf(fr_up[1]) * e[1] + fabsf(fr_up[2]) * e[2];
+	float ez = fabsf(fr_fwd[0]) * e[0] + fabsf(fr_fwd[1]) * e[1] + fabsf(fr_fwd[2]) * e[2];
+	if (vz - ez > -0.5f) return false;   // fully behind the near plane
+	if (vz + ez < -fr_far) return false; // fully beyond the far plane (residency lane: fr_far)
+	if (-vx * fr_cosH - vz * fr_sinH + (ex * fr_cosH + ez * fr_sinH) < 0.0f) return false;
+	if ( vx * fr_cosH - vz * fr_sinH + (ex * fr_cosH + ez * fr_sinH) < 0.0f) return false;
+	if (-vy * fr_cosV - vz * fr_sinV + (ey * fr_cosV + ez * fr_sinV) < 0.0f) return false;
+	if ( vy * fr_cosV - vz * fr_sinV + (ey * fr_cosV + ez * fr_sinV) < 0.0f) return false;
+	return true;
+}
+
+// Build 13 camera tour helpers (see sceneRender). Shot indices:
+// 0 route, 1 fields, 2 explorer, 3 Keira, 4 hut. Blend windows start
+// at 23/46/61/76 s and run 2.5 s; shotAt counts completed blends.
+static int shotAt(float t)
+{
+	static const float BLEND_END[4] = { 25.5f, 48.5f, 63.5f, 78.5f };
+	int s = 0;
+	for (int i = 0; i < 4; i++)
+		if (t >= BLEND_END[i])
+			s = i + 1;
+	return s;
+}
+static void shotPose(int shot, float t, float* ex, float* ey, float* ez,
+	float* tx, float* ty, float* tz)
+{
+	if (shot == 0)
+	{
+		// The Build 9-12 route: ~75 s circular flight around the
+		// village1 centre (36.6, 20.8), radius 55 m, height ~9 m.
+		float th = t * (2.0f * (float)M_PI / 75.0f);
+		*ex = 36.6f + 55.0f * sinf(th);
+		*ez = 20.8f + 55.0f * cosf(th);
+		*ey = 9.0f + 2.0f * sinf(t * 0.23f);
+		*tx = 36.6f; *ty = 3.0f; *tz = 20.8f;
+		return;
+	}
+	// Orbit shots: centre, radius, eye Y, look point, period.
+	static const float ORB[4][8] = {
+		// cx, cy, cz, r, eyeY, lookY, period, (pad)
+		{ 35.0f, 1.5f, -78.0f, 22.0f, 7.0f, 1.2f, 30.0f, 0.0f },        // fields
+		{ -58.901f, 11.0f, 33.158f, 3.2f, 12.55f, 12.35f, 18.0f, 0.0f }, // explorer
+		{ -134.468f, 34.141f, 202.410f, 3.4f, 35.74f, 35.45f, 18.0f, 0.0f }, // Keira
+		{ 0.0f, 0.0f, 0.0f, 5.5f, 0.0f, 0.0f, 22.0f, 0.0f },            // hut (SAGE_POS below)
+	};
+	const float* o = ORB[shot - 1];
+	float cx = o[0], cy = o[1], cz = o[2], eyv = o[4], ly = o[5];
+	if (shot == 4)
+	{
+		cx = SAGE_POS[0]; cy = SAGE_POS[1]; cz = SAGE_POS[2];
+		eyv = SAGE_POS[1] + 1.7f; ly = SAGE_POS[1] + 1.45f;
+	}
+	float th = t * (2.0f * (float)M_PI / o[6]);
+	*ex = cx + o[3] * sinf(th);
+	*ez = cz + o[3] * cosf(th);
+	*ey = eyv;
+	*tx = cx; *ty = ly; *tz = cz;
+	(void)cy;
+}
+
+// Build 25: GPU command-buffer gauge + mid-frame split guard
+// (see CMDBUF_BYTES; state declared with the defines). The guard
+// runs per chunk inside sceneRender: when the live fill crosses
+// 75% of capacity it banks the segment's words into the frame
+// accumulator and splits, so one frame's production is the SUM
+// of its segments and the STAT high-water is honest. Sampling
+// point for the final segment is flightLoop, right after
+// sceneRender returns.
+static void cmdbufGuard(void)
+{
+	if (gpuCmdBufOffset >= CMDBUF_SPLIT_WORDS)
+	{
+		cmdbuf_frame_words += gpuCmdBufOffset;
+		if (gpuCmdBufOffset > cmdbuf_seg_max)
+			cmdbuf_seg_max = gpuCmdBufOffset;
+		C3D_FrameSplit(0);
+		cmdbuf_splits++;
+	}
+}
+
+// Called by flightLoop after sceneRender: fold the frame's last
+// segment into the totals and update the high-waters.
+static void cmdbufFrameDone(void)
+{
+	u32 total = cmdbuf_frame_words + gpuCmdBufOffset;
+	if (gpuCmdBufOffset > cmdbuf_seg_max)
+		cmdbuf_seg_max = gpuCmdBufOffset;
+	if (total > cmdbuf_hw_window)
+		cmdbuf_hw_window = total;
+	if (total > cmdbuf_hw_run)
+		cmdbuf_hw_run = total;
+	cmdbuf_frame_words = 0;
+}
+
+static void sceneRender(int draws, float t)
+{
+	C3D_Mtx modelView;
+	frustum_valid = false; // Build 18: the orbit branch re-arms it
+	if (real_mode)
+	{
+		// Build 13 camera: a 5-shot tour so the whole cast is on
+		// screen at some point (the cast now spans the whole level;
+		// Build 12's route + Samos close-up would miss most of it).
+		//   A route   0-23 s   the Build 9-12 village route, unchanged
+		//   B fields 25-46 s   orbit on the farmer/yakow paddock
+		//   C expl.  48-61 s   close orbit INSIDE the explorer's house
+		//   D Keira  63-76 s   close orbit on the hut's lower floor
+		//   E hut    78-90 s   close orbit on Samos/Jak/Daxter (+plant)
+		// Blends run 2.5 s before each hold (smoothstep on eye+target).
+		// Sharkey gets no shot: his swim origin is 260 m offshore and
+		// a 20 s detour for one 1.4k-vert swimmer is not worth a cast
+		// member's slot; he is placed and priced in the log regardless.
+		// Frame cost is camera-independent (no culling), so the FINAL
+		// totals stay comparable with Build 12.
+		float ex, ey, ez, tx, ty, tz;
+		if (cfg_cam_r > 0.0f)
+		{
+			// Build 15 generic orbit (any level, config-driven):
+			// circle the configured centre at the configured height.
+			float th = t * (2.0f * (float)M_PI / cfg_cam_period);
+			ex = cfg_cam_cx + cfg_cam_r * sinf(th);
+			ez = cfg_cam_cz + cfg_cam_r * cosf(th);
+			ey = cfg_cam_ey + 2.0f * sinf(t * 0.23f);
+			tx = cfg_cam_cx; ty = cfg_cam_ly; tz = cfg_cam_cz;
+			cam_phase = 1;
+			// Build 18: arm the CPU frustum from this frame's
+			// orbit camera (basis formulas = the host bench's).
+			fr_eye[0] = ex; fr_eye[1] = ey; fr_eye[2] = ez;
+			{
+				float fx = tx - ex, fy = ty - ey, fz = tz - ez;
+				float fl = sqrtf(fx * fx + fy * fy + fz * fz);
+				fr_fwd[0] = fx / fl; fr_fwd[1] = fy / fl; fr_fwd[2] = fz / fl;
+				// right = normalize(cross(fwd, +Y)) = (-fz, 0, fx)/n
+				float rx = -fr_fwd[2], rz = fr_fwd[0];
+				float rl = sqrtf(rx * rx + rz * rz);
+				fr_rgt[0] = rx / rl; fr_rgt[1] = 0.0f; fr_rgt[2] = rz / rl;
+				// up = cross(right, fwd)
+				fr_up[0] = fr_rgt[1] * fr_fwd[2] - fr_rgt[2] * fr_fwd[1];
+				fr_up[1] = fr_rgt[2] * fr_fwd[0] - fr_rgt[0] * fr_fwd[2];
+				fr_up[2] = fr_rgt[0] * fr_fwd[1] - fr_rgt[1] * fr_fwd[0];
+			}
+			frustum_valid = true;
+		}
+		else
+		{
+		shotPose(shotAt(t), t, &ex, &ey, &ez, &tx, &ty, &tz);
+		{
+			// blend into the next shot during its window, if any
+			static const float BLEND_T[4] = { 23.0f, 46.0f, 61.0f, 76.0f };
+			for (int i = 0; i < 4; i++)
+			{
+				float b = (t - BLEND_T[i]) / 2.5f;
+				if (b > 0.0f && b < 1.0f)
+				{
+					float e2, e2y, e2z, t2x, t2y, t2z;
+					shotPose(i + 1, t, &e2, &e2y, &e2z, &t2x, &t2y, &t2z);
+					b = b * b * (3.0f - 2.0f * b); // smoothstep
+					ex += (e2 - ex) * b; ey += (e2y - ey) * b; ez += (e2z - ez) * b;
+					tx += (t2x - tx) * b; ty += (t2y - ty) * b; tz += (t2z - tz) * b;
+				}
+			}
+		}
+		cam_phase = shotAt(t) + 1;
+		} // end village1 tour (else)
+		Mtx_LookAt(&modelView,
+			FVec4_New(ex, ey, ez, 1.0f),
+			FVec4_New(tx, ty, tz, 1.0f),
+			FVec4_New(0.0f, 1.0f, 0.0f, 0.0f),
+			false);
+	}
+	else
+	{
+		// Free camera: slow orbit + bob, rebuilt from scratch every frame.
+		float ex = 14.0f * sinf(t * 0.11f);
+		float ez = -20.0f + 14.0f * cosf(t * 0.11f);
+		float ey = 6.0f + 2.0f * sinf(t * 0.23f);
+		Mtx_LookAt(&modelView,
+			FVec4_New(ex, ey, ez, 1.0f),
+			FVec4_New(0.0f, 0.0f, -30.0f, 1.0f),
+			FVec4_New(0.0f, 1.0f, 0.0f, 0.0f),
+			false);
+	}
+
+	C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uLoc_projection, &projection);
+	C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uLoc_modelView, &modelView);
+
+	if (real_mode)
+	{
+		// Real StripDraw batching: per chunk, bind its vertex buffer once,
+		// then one indexed draw per upstream StripDraw, with the draw's
+		// texture (wiring point) and DrawMode state applied. repeat=N
+		// redraws the whole scene N times (submission-cost probe).
+		applied_state = 0xFFFFFFFFu; // state re-applied from draw 0 each frame
+		cull_stat_frames++;
+		// Build 18: cell-culled submission only when the level
+		// enabled culling, the partition exists and this frame's
+		// camera armed the frustum; otherwise the original loop.
+		bool use_cull = cfg_cull_active && frustum_valid;
+		for (int rep = 0; rep < cfg_repeat; rep++)
+		{
+			for (int c = 0; c < num_chunks; c++)
+			{
+				j3d_chunk* ch = &chunks[c];
+				if (cfg_window_active && !ch->resident)
+					continue; // GEOMISS: counted by the window policy;
+					          // the tile is simply not drawn (no stall)
+				cmdbufGuard(); // Build 25: split before this chunk's
+				               // draws can fill the command buffer
+				C3D_BufInfo* bufInfo = C3D_GetBufInfo();
+				BufInfo_Init(bufInfo);
+				BufInfo_Add(bufInfo, ch->verts, sizeof(vertex), 3, 0x210);
+				if (use_cull && ch->cells)
+				{
+					for (u32 ci = 0; ci < ch->cell_count; ci++)
+					{
+						j3d_cell* cell = &ch->cells[ci];
+						if (!cellVisible(cell->bmin, cell->bmax))
+							continue;
+						const j3d_draw* dr = &ch->draws[cell->draw];
+						bindDrawTexture(dr->tex_id);
+						applyDrawState(dr->flags);
+						C3D_DrawElements(GPU_TRIANGLES, cell->index_count,
+							C3D_UNSIGNED_SHORT, ch->indices + cell->index_start);
+						cull_stat_tris += cell->index_count / 3;
+						cull_stat_draws++;
+					}
+				}
+				else
+				{
+					for (u32 d = 0; d < ch->dcount; d++)
+					{
+						bindDrawTexture(ch->draws[d].tex_id);
+						applyDrawState(ch->draws[d].flags);
+						C3D_DrawElements(GPU_TRIANGLES, ch->draws[d].index_count,
+							C3D_UNSIGNED_SHORT, ch->indices + ch->draws[d].index_start);
+						cull_stat_tris += ch->draws[d].index_count / 3;
+						cull_stat_draws++;
+					}
+				}
+			}
+		}
+		cmdbufGuard(); // Build 25: the cast draws behind the same guard
+		drawAllChars(t);
+		return;
+	}
+
+	// The tfrag stand-in loop: N independent strip draws out of the one
+	// static buffer. No buffer re-upload, no per-frame vertex work.
+	for (int i = 0; i < draws; i++)
+		C3D_DrawArrays(GPU_TRIANGLE_STRIP, i * VERTS_PER_BATCH, VERTS_PER_BATCH);
+}
+
+// ---- Level table + selector (Build 17) --------------------------------------
+// Nate's rule: the harness picks the level, never a config swap. A
+// level is offered iff its geometry bundle is actually on the card
+// (sdmc:/jak3ds/<geo>); the table below carries everything else the
+// level needs (texture route, cast, camera) so one launch can visit
+// every level present. Camera values: village1 flies its 5-shot tour
+// (cam_r = 0); village2's orbit is the Build 16 config's, verbatim;
+// lavatube/citadel orbits are first approximations derived from the
+// bundles' own vertex bounds (phase1/build17/level-bounds.md) -- the
+// scene is drawn unculled, so any orbit frames the level; Nate's
+// eyes verdict tunes them, as village2's were tuned before.
+// cast: 0 = no cast integrated yet (named, not hidden), 1 = village1
+// cast (setupChars), 2 = village2 cast (setupCharsVillage2),
+// 3 = citadel cast (setupCharsCitadel, Build 18 Lane A),
+// 4 = lavatube cast (setupCharsLavatube, Build 18 Lane B).
+// cull/cell (Build 18 Lane B): cull != 0 partitions the level's
+// geometry into cell-metre spatial cells at load and frustum-culls
+// them in flight (config cull=0/1 overrides per run for the A/B).
+typedef struct {
+	const char* id;        // log/selector id
+	const char* title;     // selector display name
+	const char* geo;       // geometry bundle in sdmc:/jak3ds/
+	const char* texbundle; // J3DT for texcache levels ("" = legacy chain)
+	int use_texcache;
+	int cast;
+	float cam_cx, cam_cz, cam_r, cam_ey, cam_ly, cam_period;
+	int cull;
+	float cell;
+	int window;     // residency lane: 1 = stream this level's tiles
+	float farclamp; // residency lane: orbit far-plane clamp (0 = none)
+} LevelDef;
+
+#define NUM_LEVELS 4
+static const LevelDef LEVELS[NUM_LEVELS] = {
+	{ "village1", "Sandover Village", "village1-full-shrub-geo0.bin",
+	  "", 0, 1, 0.0f, 0.0f, 0.0f, 9.0f, 3.0f, 75.0f, 0, 0.0f, 0, 0.0f },
+	{ "village2", "Rock Village", "village2-full-shrub-geo0.bin",
+	  "village2.j3dt", 1, 2, 300.0f, -1640.0f, 85.0f, 26.0f, 10.0f, 75.0f, 0, 0.0f, 0, 0.0f },
+	{ "lavatube", "Lavatube", "lavatube-full-shrub-geo0.bin",
+	  "lavatube.j3dt", 1, 4, 2075.0f, -3928.0f, 619.0f, 10.0f, -6.0f, 75.0f, 1, 100.0f, 1, 600.0f },
+	{ "citadel", "The Citadel", "citadel-full-shrub-geo0.bin",
+	  "citadel.j3dt", 1, 3, 2556.0f, -4712.0f, 324.0f, -14.0f, -30.0f, 75.0f, 0, 0.0f, 0, 0.0f },
+};
+#define SEL_SYNTHETIC NUM_LEVELS // extra selector entry: the dev fallback
+
+static bool levelAvailable(const LevelDef* lv)
+{
+	char path[128];
+	snprintf(path, sizeof(path), "sdmc:/jak3ds/%s", lv->geo);
+	FILE* f = fopen(path, "rb");
+	if (!f)
+		return false;
+	fclose(f);
+	return true;
+}
+
+// Point every cfg_* global at the chosen level. config.txt values
+// for these keys are parsed (back-compat) but always overridden
+// here -- the selector is the single source of level truth.
+static void applyLevel(const LevelDef* lv)
+{
+	strncpy(cfg_data, lv->geo, sizeof(cfg_data) - 1);
+	cfg_data[sizeof(cfg_data) - 1] = 0;
+	strncpy(cfg_texbundle, lv->texbundle, sizeof(cfg_texbundle) - 1);
+	cfg_texbundle[sizeof(cfg_texbundle) - 1] = 0;
+	cfg_texcache = lv->use_texcache;
+	cfg_chars = lv->cast != 0;
+	strncpy(cfg_cast, lv->cast == 2 ? "village2" : lv->cast == 3 ? "citadel" : lv->cast == 4 ? "lavatube" : "",
+		sizeof(cfg_cast) - 1);
+	cfg_cast[sizeof(cfg_cast) - 1] = 0;
+	// Build 18: culling resolution (config cull= wins over the table).
+	cfg_cull_active = cfg_cull >= 0 ? (cfg_cull != 0) : (lv->cull != 0);
+	cfg_cell_size = lv->cell;
+	// Residency lane: window resolution (config window= wins).
+	cfg_window_active = cfg_window >= 0 ? (cfg_window != 0) : (lv->window != 0);
+	if (cfg_far_clamp <= 0.0f)
+		cfg_far_clamp = lv->farclamp;
+	cfg_cam_cx = lv->cam_cx; cfg_cam_cz = lv->cam_cz; cfg_cam_r = lv->cam_r;
+	cfg_cam_ey = lv->cam_ey; cfg_cam_ly = lv->cam_ly;
+	cfg_cam_period = lv->cam_period;
+}
+
+// Free everything one level's load allocated and reset the globals
+// the next load/flight reads. The shader program, render target,
+// checker texture and synthetic VBO are app-lifetime and stay.
+static void unloadLevel(void)
+{
+	if (cfg_texcache && tc_slot >= 0)
+	{
+		texcache_purge_bundle(tc_slot);
+		texcache_close_bundle(tc_slot);
+		tc_slot = -1;
+	}
+	for (u32 i = 0; i < tex_count_loaded; i++)
+		C3D_TexDelete(&bundle_tex[i]);
+	tex_count_loaded = 0;
+	textures_loaded = false;
+	bundle_textures = 0;
+	bound_tex_id = -2;
+	bool was_window = cfg_window_active && win_tiles != NULL;
+	if (was_window)
+		geoWindowClose(); // frees the arena once + tile draws/cells;
+		                  // chunk verts/indices point INTO the arena
+	for (int c = 0; c < num_chunks; c++)
+	{
+		if (!was_window)
+		{
+			linearFree(chunks[c].verts);
+			linearFree(chunks[c].indices);
+		}
+		free(chunks[c].draws);
+		free(chunks[c].cells); // Build 18 partition (NULL when none)
+		chunks[c].verts = NULL; chunks[c].indices = NULL; chunks[c].draws = NULL;
+		chunks[c].cells = NULL; chunks[c].cell_count = 0;
+	}
+	num_chunks = 0;
+	real_total_draws = 0; real_total_tris = 0; real_total_verts = 0;
+	real_mode = false;
+	for (int i = 0; i < num_chars; i++)
+	{
+		Char* ch = &chars[i];
+		// Build 22 (item 11, bug-class registry #38 --
+		// programme-support/audit-class38.md SS2.2/SS2.3): the anim
+		// block is reset for EVERY slot, not only loaded ones.
+		// Before this fix, free(ch->tq) left the pointer dangling
+		// and anim_loaded/K/frames stale, and fm_frame[] was never
+		// freed at all: on the next level, a char whose merc loaded
+		// but whose .j3da failed would skin from its predecessor's
+		// freed, likely-reused tq block (composeBonesFor gates on
+		// anim_loaded alone), and a fixed-matrix clip would be posed
+		// by the previous char's fm_frame matrices. NULL + reset
+		// here makes a failed anim load land on the identity/bind
+		// pose path instead.
+		free(ch->tq);
+		ch->tq = NULL;
+		free(ch->fm_frame[0]);
+		free(ch->fm_frame[1]);
+		ch->fm_frame[0] = NULL;
+		ch->fm_frame[1] = NULL;
+		ch->fm_have_fixed[0] = false;
+		ch->fm_have_fixed[1] = false;
+		ch->anim_loaded = false;
+		ch->K = 0;
+		ch->frames = 0;
+		// Build 24 (skinning round 3): the WALK stage's load-time
+		// proofs reset with the rest of the anim block (same
+		// class-38 reasoning: a later char whose anim load fails
+		// must not inherit its predecessor's pal_flags -- with
+		// anim_loaded false composeBonesFor takes the identity
+		// path anyway, but the flags are per-slot state and are
+		// reset like everything else they describe).
+		ch->walk_inv_affine = 0;
+		ch->walk_fm_affine = 0;
+		memset(ch->pal_flags, 0, sizeof(ch->pal_flags));
+		memset(ch->pal_referenced, 0, sizeof(ch->pal_referenced));
+		if (!ch->loaded)
+			continue;
+		linearFree(ch->pos);
+		linearFree(ch->sbuf);
+		linearFree(ch->idx);
+		skinopt_layout_free(&ch->layout);
+		free(ch->draws);
+		ch->loaded = false;
+	}
+	num_chars = 0;
+}
+
+// Build 22 (F-1) preload reserve: during a level's texture
+// preload, texcache stops installing once linearSpaceFree() falls
+// below this many bytes, so the cast always attempts against a
+// non-empty pool; the rest loads on demand via the miss path.
+// Priced from the cast audits (per-char linear = idx 2*ic + pos
+// 12*vc + sbuf 20*vc):
+//   citadel full cast (Lane E table, build22-citadel-cast-audit.md
+//     SS4): 5*131,908 (babak) + 155,096 (assistant) + 4*31,312
+//     (cages) + 129,010 (bluesage) + 157,626 (redsage) + 159,174
+//     (yellowsage) + 163,970 (green sage)        = 1,549,664 B
+//   village2 full cast (build22-village2-drain.md SS1):
+//     583,072 (chars 0-3) + 367,276 (chars 4-8)  =   950,348 B
+// Worst cast demand = 1,549,664 (citadel). Reserve = worst +
+// 512 KiB margin (524,288) = 2,073,952 B.
+//
+// Build 24 RETIRES the latch (budget re-statement at the real
+// pool): the reserve was priced against the .3dsx-era pool of
+// 31,660,032 B at level entry, where 2,073,952 was 6.5% of
+// everything. The B23 hardware verdict convicted the launcher
+// grant as the clamp -- under the CIA exheader, level-entry
+// lfree is 82,741,248, and the priced worst case (citadel:
+// geometry 30,648,504 + full texture residency 8,798,944 + cast
+// 1,549,664 = 40,997,112) leaves 41,744,136 B free, 27x the cast
+// demand the latch protected. Its only remaining effect would
+// be stopping citadel's preload early and forcing on-demand
+// reload churn (B23: preload installed all 1216/1216 anyway --
+// the latch never bound, because geometry loads first and the
+// check reads lfree, which stayed ~43 MB). The call sites now
+// pass 0, which retires the latch with the hook machinery
+// intact (texcache.c: reserve 0 = never stop); the define stays
+// as the pricing record. TEXBUDGET prints reserve=0 from B24 on.
+#define CAST_RESERVE_BYTES 2073952u // retired in Build 24 (see above)
+
+// Load the selected level with the loading bar live. Returns false
+// (selector stays in charge) when the geometry bundle fails to load.
+static bool loadLevelData(const LevelDef* lv)
+{
+	char buf[320];
+	snprintf(buf, sizeof(buf), "SELECT level=%s geo=%s\n", lv->id, lv->geo);
+	logLine(buf);
+	// Build 21: linear-heap free space at every level entry --
+	// the baseline the Build 20 verdict lacked (is the pool a
+	// fresh ~48 MiB at a cold first level, and how much does a
+	// previous level's residency cost the next one?).
+	snprintf(buf, sizeof(buf), "HEAP level=%s lfree=%lu\n",
+		lv->id, (unsigned long)linearSpaceFree());
+	logLine(buf);
+	printf("\x1b[19;0HLoading %s...          \n", lv->title);
+
+	if (!loadRealData()) // sets real_mode; geometry progress inside
+	{
+		snprintf(buf, sizeof(buf), "LOAD FAILED: %s did not load -- back to selector\n", lv->geo);
+		logLine(buf);
+		printf("\x1b[19;0H%s failed to load.      \n", lv->title);
+		return false;
+	}
+	stageProbe("Geometry"); // Build 22 (I-2/I-3)
+
+	bool tex_ok;
+	if (cfg_texcache)
+	{
+		// Streaming path (Builds 15/16): open the level's own bundle
+		// in the texcache and activate it (full pre-load; the Build 17
+		// progress callback fires inside the preload loop -- Lane B).
+		// Cast validity in texcache mode is a property of the LEVEL
+		// (village2's cast ids are local to its own J3DT; village1's
+		// live in combined.j3dt space), already encoded in the table.
+		texcache_init(TEXCACHE_DEFAULT_BUDGET);
+		// Build 22 (Fix C): where does the pool go? texcache init
+		// step of the init-step lfree series (see main()).
+		snprintf(buf, sizeof(buf), "INITSTEP texcache lfree=%lu\n",
+			(unsigned long)linearSpaceFree());
+		logLine(buf);
+		texcache_set_progress_cb(tcProgressCb, NULL);
+		texcache_set_census_cb(tcCensusCb, NULL); // Build 25: TEXUP
+		// Build 22 (F-1): preload stops at the cast reserve.
+		// Build 24: reserve 0 -- the latch is retired (see the
+		// CAST_RESERVE_BYTES pricing block above); the hook and
+		// its lfree callback stay wired so re-arming it is a
+		// one-line change if a future level ever prices tight.
+		const u32 tc_reserve = 0;
+		texcache_set_preload_reserve(tc_reserve, linearSpaceFree);
+		char tcpath[128];
+		snprintf(tcpath, sizeof(tcpath), "sdmc:/jak3ds/%s",
+			cfg_texbundle[0] ? cfg_texbundle : "village1.j3dt");
+		int n = texcache_open_bundle(1, tcpath);
+		if (n < 0)
+		{
+			tc_slot = -1;
+			textures_loaded = false;
+			tex_ok = false;
+		}
+		else
+		{
+			tc_slot = 1;
+			// Build 22 (Fix A, build22-village2-drain.md SS4): cap
+			// the budget 1 MiB below this bundle's full residency
+			// so LRU eviction frees real linear room before the
+			// cast loads (the 16 MiB default never binds: village2
+			// residency is 3,108,544 B, so its budget becomes
+			// 3,108,544 - 1,048,576 = 2,059,968 B). Evicted
+			// textures reload on demand via the miss path.
+			//
+			// Build 24 (budget re-statement at the real pool):
+			// the trim is RETIRED -- budget = the bundle's full
+			// residency. B23 hardware evidence: village2
+			// residented 737/737 and citadel 1216/1216 DESPITE
+			// the trim (the pool had room for everything; the
+			// trim only bought LRU churn against on-demand
+			// reloads), and at the CIA pool the priced worst
+			// case leaves ~41.7 MB free (see the reserve block
+			// above). The LRU machinery stays fully armed --
+			// texcache_set_budget still bounds the cache to
+			// this bundle's own total, and the negative cache
+			// (TC_REMAP_FAILED) is untouched -- it just no
+			// longer evicts below full residency. Before/after:
+			// village2 budget 2,059,968 -> 3,108,544; citadel
+			// 7,750,368 -> 8,798,944; lavatube 310,368 ->
+			// 1,358,944. TEXBUDGET's format is unchanged so the
+			// line stays comparable across builds.
+			u32 tc_total = texcache_bundle_total_bytes(1);
+			u32 tc_budget = tc_total;
+			texcache_set_budget(tc_budget);
+			snprintf(buf, sizeof(buf),
+				"TEXBUDGET total=%lu budget=%lu reserve=%lu\n",
+				(unsigned long)tc_total, (unsigned long)tc_budget,
+				(unsigned long)tc_reserve);
+			logLine(buf);
+			int act = texcache_activate(1);
+			// Build 22 (F-2): textures_loaded derives from the
+			// activate result (Build 21 set it unconditionally).
+			textures_loaded = (act > 0);
+			// Build 22 (F-2): the preload's true residency, in
+			// the log -- progress counts entries processed.
+			snprintf(buf, sizeof(buf), "TEX resident=%d/%d\n",
+				texcache_resident_count(1), n);
+			logLine(buf);
+			bundle_textures = (u32)n;
+			strncpy(tex_bundle_name,
+				cfg_texbundle[0] ? cfg_texbundle : "village1.j3dt",
+				sizeof(tex_bundle_name) - 1);
+			tex_ok = true;
+		}
+	}
+	else
+	{
+		tex_ok = loadTextureBundle(); // combined.j3dt (village1.j3dt fallback); checker if absent
+	}
+	stageProbe("Textures"); // Build 22 (I-2/I-3)
+	if (cfg_chars)
+	{
+		if (strcmp(cfg_cast, "village2") == 0)
+			setupCharsVillage2(); // Rock Village cast
+		else if (strcmp(cfg_cast, "lavatube") == 0)
+			setupCharsLavatube(); // Build 18: lavatube cast (CastEntry table)
+		else if (strcmp(cfg_cast, "citadel") == 0)
+			setupCharsCitadel(); // Citadel cast (Build 18 Lane A)
+		else
+			setupChars(); // village1 cast: J3DM models + real J3DA clips
+		// Build 22 (F-2): the cast's true success count, in the log.
+		{
+			int loaded_n = 0;
+			for (int i = 0; i < num_chars; i++)
+				if (chars[i].loaded)
+					loaded_n++;
+			snprintf(buf, sizeof(buf), "CAST loaded=%d/%d\n",
+				loaded_n, num_chars);
+			logLine(buf);
+		}
+		stageProbe("Characters"); // Build 22 (I-2/I-3)
+	}
+
+	// Per-level log header (the pre-Build 17 main() block, verbatim
+	// formats: config line, level cfg line, merc lines).
+	if (real_mode)
+		snprintf(buf, sizeof(buf), "config mode=real data=%s chunks=%d verts=%lu draws=%lu tris=%lu repeat=%d bench_seconds=%d bundle_textures=%lu (real count loaded from %s; 0 = bundle missing/failed, checker stand-in everywhere)\n",
+			cfg_data, num_chunks, real_total_verts, real_total_draws,
+			real_total_tris, cfg_repeat, cfg_bench_seconds, bundle_textures,
+			tex_bundle_name);
+	else
+		snprintf(buf, sizeof(buf), "config mode=synthetic draws=%d bench_seconds=%d max_batches=%d tris_per_batch=%d vbo_bytes=%u bundle_textures=%lu\n",
+			cfg_draws, cfg_bench_seconds, MAX_BATCHES, TRIS_PER_BATCH,
+			(unsigned)(sizeof(vertex) * VERTS_PER_BATCH * MAX_BATCHES), bundle_textures);
+	logLine(buf);
+	snprintf(buf, sizeof(buf), "build15 level cfg data=%s texbundle=%s chars=%d texcache=%d orbit centre=(%.1f,%.1f) r=%.1f ey=%.1f ly=%.1f period=%.1f\n",
+		cfg_data, tex_bundle_name, cfg_chars, cfg_texcache,
+		cfg_cam_cx, cfg_cam_cz, cfg_cam_r, cfg_cam_ey, cfg_cam_ly,
+		cfg_cam_period);
+	logLine(buf);
+	if (!tex_ok)
+	{
+		snprintf(buf, sizeof(buf), "textures FALLBACK: sdmc:/jak3ds/combined.j3dt / village1.j3dt not loaded -- checker stand-in on every draw (setup issue, not a renderer failure)\n");
+		logLine(buf);
+	}
+	for (int i = 0; i < num_chars; i++)
+	{
+		Char* ch = &chars[i];
+		if (ch->loaded)
+		{
+			snprintf(buf, sizeof(buf), "merc model=%s verts=%lu tris=%lu draws=%lu bones=%d pos=(%.1f,%.2f,%.1f) anim=%s fps=%.2f loop=%.2fs placement=%s fmtx=%s fold=%s tour=A route 0-23s B fields 25-46s C explorer 48-61s D keira 63-76s E hut 78-90s\n",
+				ch->name, ch->vcount, ch->tris, ch->dcount, ch->bones,
+				ch->pos3[0], ch->pos3[1], ch->pos3[2],
+				ch->anim_loaded ? ch->clip : "NONE (j3da not loaded -- bind pose; setup issue, not a renderer failure)",
+				ch->fps,
+				(ch->frames > 0 && ch->fps > 0.0f) ? ch->frames / ch->fps : 0.0f,
+				ch->attach >= 0 ? "shoulder" : "ground",
+				ch->apply_mtx ? "FULL" : "ident",
+				ch->fold_invmain ? "invmain" : "OFF");
+			logLine(buf);
+		}
+		else
+		{
+			snprintf(buf, sizeof(buf), "merc FALLBACK: %s not loaded -- character absent this run (setup issue, not a renderer failure)\n",
+				ch->name);
+			logLine(buf);
+		}
+	}
+	return true;
+}
+
+// One flight (the pre-Build 17 main loop, unchanged): bench_seconds
+// or START ends the flight and returns to the selector.
+static void flightLoop(void)
+{
+	int draws = cfg_draws;
+	stat_frames = 0; stat_sum_ms = 0.0; stat_max_ms = 0.0;
+	win_frames = 0; win_sum_ms = 0.0; win_max_ms = 0.0;
+	// Build 25: the cmdbuf gauge is per-flight, like the rest.
+	cmdbuf_frame_words = 0; cmdbuf_hw_window = 0; cmdbuf_hw_run = 0;
+	cmdbuf_seg_max = 0; cmdbuf_splits = 0;
+	cull_stat_frames = 0; cull_stat_tris = 0; cull_stat_draws = 0; // Build 18
+	cam_phase = 1;
+
+	u64 prevTick = svcGetSystemTick();
+	u64 startTick = prevTick;
+	float t = 0.0f;
+	int prev_phase = 1;
+	int frame_no = 0; // Build 22 (I-5): flight-local frame index
+	u64 spike_prev_mretry = 0; // Build 24: SPIKE discriminator state
+
+	while (aptMainLoop())
+	{
+		hidScanInput();
+		u32 kDown = hidKeysDown();
+		if (kDown & KEY_START)
+			break;
+		if (real_mode)
+		{
+			if (kDown & KEY_DUP)   { cfg_repeat++; if (cfg_repeat > 40) cfg_repeat = 40; }
+			if (kDown & KEY_DDOWN) { cfg_repeat--; if (cfg_repeat < 1) cfg_repeat = 1; }
+		}
+		else
+		{
+			if (kDown & KEY_DUP)   { draws += 50; if (draws > MAX_BATCHES) draws = MAX_BATCHES; }
+			if (kDown & KEY_DDOWN) { draws -= 50; if (draws < 1) draws = 1; }
+		}
+
+		// Build 22 (I-5): first-frame brackets on frames 0,1,2,5,10
+		// -- flushed logLines around FrameBegin / sceneRender /
+		// FrameEnd, plus the texcache miss-retry counters, so a
+		// first-frame hang names the exact call it died in and the
+		// miss-storm question is answered by fbinds/mretry (the
+		// citadel discriminator, build22-citadel-audit.md SS3).
+		// These frames only; the flight's buffered discipline is
+		// otherwise untouched.
+		bool bracket = (frame_no == 0 || frame_no == 1 || frame_no == 2 ||
+			frame_no == 5 || frame_no == 10);
+		if (bracket)
+		{
+			char fbuf[128];
+			snprintf(fbuf, sizeof(fbuf), "FRAME%d begin mretry=%llu fbinds=%llu\n",
+				frame_no, (unsigned long long)texcache_miss_retries(),
+				(unsigned long long)texcache_fail_binds());
+			logLine(fbuf);
+			if (logFile)
+				fflush(logFile);
+		}
+		if (cfg_window_active)
+			geoWindowUpdate(t); // residency lane: mark/evict/install
+			                    // (<=256 KiB) before this frame renders
+		C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+			C3D_RenderTargetClear(boot_target, C3D_CLEAR_ALL, CLEAR_COLOR, 0);
+			C3D_FrameDrawOn(boot_target);
+			sceneRender(draws, t);
+			cmdbufFrameDone(); // Build 25: fold this frame's command
+			                   // production into the gauge
+		if (bracket)
+		{
+			char fbuf[128];
+			snprintf(fbuf, sizeof(fbuf), "FRAME%d rendered mretry=%llu fbinds=%llu\n",
+				frame_no, (unsigned long long)texcache_miss_retries(),
+				(unsigned long long)texcache_fail_binds());
+			logLine(fbuf);
+			if (logFile)
+				fflush(logFile);
+		}
+		C3D_FrameEnd(0);
+		if (bracket)
+		{
+			char fbuf[128];
+			snprintf(fbuf, sizeof(fbuf), "FRAME%d end mretry=%llu fbinds=%llu\n",
+				frame_no, (unsigned long long)texcache_miss_retries(),
+				(unsigned long long)texcache_fail_binds());
+			logLine(fbuf);
+			if (logFile)
+				fflush(logFile);
+		}
+		frame_no++;
+
+		// One loop iteration = one distinct presented frame. Frame time
+		// is measured across the whole iteration (submit + sync/present).
+		u64 now = svcGetSystemTick();
+		double ms = (now - prevTick) / TICKS_PER_MS;
+		prevTick = now;
+		t += (float)(ms / 1000.0);
+
+		stat_frames++; stat_sum_ms += ms; if (ms > stat_max_ms) stat_max_ms = ms;
+		win_frames++;  win_sum_ms += ms;  if (ms > win_max_ms)  win_max_ms = ms;
+
+		// Build 24 SPIKE discriminator: B23's flight carried one
+		// 826.40 ms frame (~frame 480) and the log could not say
+		// what the window was doing on it (install_max, 59 ms,
+		// was set during the drain). Any frame over 100 ms now
+		// logs, flushed, what the window service did on THIS
+		// frame -- installs completed, evictions, bytes, cell-
+		// partition time, slot states -- plus the texcache
+		// miss-retry delta, so the next spike names its owner
+		// (or acquits the window entirely).
+		if (ms > 100.0 && cfg_window_active && win_tiles)
+		{
+			char sbuf[384];
+			snprintf(sbuf, sizeof(sbuf),
+				"SPIKE frame=%d ms=%.2f win_loads=%llu win_evicts=%llu win_install_bytes=%llu cell_ms=%.2f slots=%d/%d:%d/%d resident=%lu KiB geomiss_tiles=%llu tex_mretry_delta=%llu\n",
+				frame_no - 1, ms,
+				(unsigned long long)win_frame_loads,
+				(unsigned long long)win_frame_evicts,
+				(unsigned long long)win_frame_install_bytes,
+				win_frame_cell_ms,
+				win_slot_state[0], win_slot_tile[0],
+				win_slot_state[1], win_slot_tile[1],
+				(unsigned long)(win_resident_bytes / 1024),
+				(unsigned long long)win_geomiss_tiles,
+				(unsigned long long)(texcache_miss_retries() -
+					spike_prev_mretry));
+			logLine(sbuf);
+			if (logFile)
+				fflush(logFile);
+		}
+		spike_prev_mretry = texcache_miss_retries();
+
+		if (cam_phase != prev_phase)
+		{
+			char sbuf[96];
+			snprintf(sbuf, sizeof(sbuf), "SHOT %s begins (camera blended over 2.5 s)\n",
+				SHOT_NAMES[cam_phase - 1]);
+			logLine(sbuf);
+			prev_phase = cam_phase;
+		}
+
+		if (win_frames >= 30)
+			printStats(draws, false);
+
+		if (cfg_bench_seconds > 0 &&
+		    (now - startTick) / TICKS_PER_MS >= (double)cfg_bench_seconds * 1000.0)
+			break;
+	}
+
+	printStats(draws, true);
+}
+
+// The selector: bottom screen lists the levels found on the card,
+// top screen shows the (idle, pulsing) bar panel so neither screen
+// is ever black. D-Pad moves, A loads, START exits the app.
+// Returns a LEVELS index, SEL_SYNTHETIC, or -1 for exit.
+static int runSelector(const bool* avail, int n_avail)
+{
+	// Entries: available levels in table order, then synthetic.
+	int entries[NUM_LEVELS + 1];
+	int n_entries = 0;
+	for (int i = 0; i < NUM_LEVELS; i++)
+		if (avail[i])
+			entries[n_entries++] = i;
+	entries[n_entries++] = SEL_SYNTHETIC;
+
+	int sel = 0;
+	bool redraw = true;
+	u64 sel_start = svcGetSystemTick();
+	while (aptMainLoop())
+	{
+		hidScanInput();
+		u32 kDown = hidKeysDown();
+		if (kDown & KEY_START)
+			return -1;
+		if (kDown & KEY_DDOWN) { sel = (sel + 1) % n_entries; redraw = true; }
+		if (kDown & KEY_DUP)   { sel = (sel + n_entries - 1) % n_entries; redraw = true; }
+		if (kDown & KEY_A)
+			return entries[sel];
+		if (redraw)
+		{
+			consoleClear();
+			printf("JakP0-Build %d -- LEVEL SELECT\n\n", BUILD_NUM);
+			if (n_avail == 0)
+				printf("No level bundles found in sdmc:/jak3ds/.\n\n");
+			for (int e = 0; e < n_entries; e++)
+			{
+				const char* mark = (e == sel) ? ">" : " ";
+				if (entries[e] == SEL_SYNTHETIC)
+					printf("%s Synthetic test scene (no data)\n", mark);
+				else
+					printf("%s %s\n", mark, LEVELS[entries[e]].title);
+			}
+			printf("\nD-Pad: choose    A: load level\n");
+			printf("START: exit\n");
+			printf("\nAfter a flight, START returns here --\n");
+			printf("no config swapping, ever.\n");
+			redraw = false;
+		}
+		double pulse = (svcGetSystemTick() - sel_start) / 268123480.0 * 0.35;
+		uiPresent(-1.0f, (float)pulse);
+	}
+	return -1;
+}
+
+static void appExit(void)
+{
+	C3D_TexDelete(&checker_tex);
+	linearFree(vbo_data);
+	linearFree(ui_vbo);
+	C3D_RenderTargetDelete(boot_target);
+	shaderProgramFree(&program);
+	DVLB_Free(vshader_dvlb);
+}
+
+// ---- Build 25: TEXPROBE stage --------------------------------------
+// Nate's oldest open eyes item (B23 + B24 verdicts): scene textures
+// render "rainbowy or dark or not right" on hardware while every
+// bundle verifies perfectly against the converter and Azahar never
+// reproduces it -- registry class 42's shape (bytes perfect,
+// picture wrong). TEXPROBE is the named discriminator: synthetic
+// known-answer images (solids, hue ramp, grey ramp, checker,
+// colour bars with an alpha ramp) encoded by the SAME converter
+// codec as ETC1 and as ETC1A4 (phase1/textures/texprobe_gen.cpp),
+// drawn 1:1 (NEAREST, clamp, one mip) over a magenta backdrop
+// before the selector. One photo against the converter's software
+// decode of the same payloads (texprobe-reference.png in the
+// worklog) separates the suspects: block-structured hue shift ->
+// ETC1 endpoint/modifier interpretation; uniform darkening ->
+// intensity/gamma; one format clean, the other wrong -> the
+// format-specific path. All patterns vary along X only (or are
+// symmetric), so the result is invariant to texture V orientation.
+// Runs iff sdmc:/jak3ds/probe.j3dt is on the card; holds until
+// A/START (or ~180 s), or 120 frames under autofirst (emulator).
+#define PROBE_MAX_TEX 32
+static C3D_Tex probe_tex[PROBE_MAX_TEX];
+static char probe_names[PROBE_MAX_TEX][33];
+static int probe_count = 0;
+
+static void probeQuad(vertex* vbo, int* vc, float px0, float py0,
+	float px1, float py1, float r, float g, float b, bool textured)
+{
+	// Same winding/NDC convention as uiQuad.
+	float x0 = px0 / 200.0f - 1.0f, x1 = px1 / 200.0f - 1.0f;
+	float y0 = 1.0f - py0 / 120.0f, y1 = 1.0f - py1 / 120.0f;
+	const float tri[6][4] = { // x, y, u, v
+		{ x0, y0, 0.0f, 0.0f }, { x1, y0, 1.0f, 0.0f },
+		{ x0, y1, 0.0f, 1.0f },
+		{ x1, y0, 1.0f, 0.0f }, { x1, y1, 1.0f, 1.0f },
+		{ x0, y1, 0.0f, 1.0f },
+	};
+	for (int i = 0; i < 6; i++)
+	{
+		vertex* v = &vbo[(*vc)++];
+		v->position[0] = tri[i][0]; v->position[1] = tri[i][1];
+		v->position[2] = 0.0f;
+		v->texcoord[0] = textured ? tri[i][2] : 0.0f;
+		v->texcoord[1] = textured ? tri[i][3] : 0.0f;
+		v->color[0] = r; v->color[1] = g; v->color[2] = b;
+	}
+}
+
+static void probeStage(void)
+{
+	FILE* f = fopen("sdmc:/jak3ds/probe.j3dt", "rb");
+	if (!f)
+	{
+		logLine("TEXPROBE absent: no probe.j3dt on card -- stage skipped\n");
+		return;
+	}
+	fseek(f, 0, SEEK_END);
+	long fsize = ftell(f);
+	fseek(f, 0, SEEK_SET);
+	u8* filebuf = NULL;
+	bool ok = false;
+	if (fsize >= 24)
+	{
+		filebuf = (u8*)malloc((size_t)fsize);
+		if (filebuf && fread(filebuf, 1, (size_t)fsize, f) == (size_t)fsize)
+			ok = true;
+	}
+	fclose(f);
+	if (!ok || memcmp(filebuf, "J3DT", 4) != 0 || rd32(filebuf + 4) != 1)
+	{
+		free(filebuf);
+		logLine("TEXPROBE failed: probe.j3dt unreadable or not a J3DT v1 bundle\n");
+		return;
+	}
+	u32 count = rd32(filebuf + 8);
+	if (count == 0 || count > PROBE_MAX_TEX ||
+	    24 + (size_t)count * 76 > (size_t)fsize)
+	{
+		free(filebuf);
+		logLine("TEXPROBE failed: probe.j3dt record count out of range\n");
+		return;
+	}
+
+	probe_count = 0;
+	for (u32 i = 0; i < count; i++)
+	{
+		const u8* rec = filebuf + 24 + (size_t)i * 76;
+		u32 pad_w = rd32(rec + 8), pad_h = rd32(rec + 12);
+		u32 fmt = rd32(rec + 16);
+		u32 mip_levels = rd32(rec + 24);
+		u32 data_offset = rd32(rec + 28);
+		u32 data_bytes = rd32(rec + 32);
+		float rmse;
+		memcpy(&rmse, rec + 36, 4);
+		if (fmt > 4 || pad_w == 0 || pad_h == 0 || mip_levels == 0 ||
+		    data_offset + data_bytes > (size_t)fsize)
+			break;
+		C3D_Tex* tex = &probe_tex[probe_count];
+		bool tok;
+		if (mip_levels > 1)
+			tok = C3D_TexInitMipmap(tex, (u16)pad_w, (u16)pad_h,
+				j3dt_gpu_fmt[fmt]);
+		else
+			tok = C3D_TexInit(tex, (u16)pad_w, (u16)pad_h,
+				j3dt_gpu_fmt[fmt]);
+		if (!tok)
+			break;
+		const u8* src = filebuf + data_offset;
+		u32 bundle_off = 0;
+		for (u32 lvl = 0; lvl < mip_levels; lvl++)
+		{
+			u32 w = pad_w >> lvl; if (w == 0) w = 1;
+			u32 h = pad_h >> lvl; if (h == 0) h = 1;
+			u32 sw = w < 8 ? 8 : ((w + 7) & ~7u);
+			u32 sh = h < 8 ? 8 : ((h + 7) & ~7u);
+			u32 bsz = j3dtLevelSize(fmt, sw, sh);
+			if (bundle_off + bsz > data_bytes)
+				break;
+			if (lvl == 0)
+				memcpy(tex->data, src, bsz);
+			else
+			{
+				if ((int)lvl > tex->maxLevel)
+					break;
+				if (C3D_TexCalcLevelSize(tex->size, lvl) != bsz)
+					break;
+				memcpy(C3D_TexGetImagePtr(tex, tex->data, lvl, NULL),
+					src + bundle_off, bsz);
+			}
+			bundle_off += bsz;
+		}
+		C3D_TexSetWrap(tex, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
+		C3D_TexSetFilter(tex, GPU_NEAREST, GPU_NEAREST);
+		char* tname = probe_names[probe_count];
+		memcpy(tname, rec + 44, 32);
+		tname[32] = 0;
+		char cbuf[224];
+		snprintf(cbuf, sizeof(cbuf),
+			"TEXPROBE i=%lu name=%s declared=%s passed=%s pad=%lux%lu mips=%lu rmse=%.2f\n",
+			(unsigned long)probe_count, tname, j3dt_fmt_name(fmt),
+			gpu_fmt_name(j3dt_gpu_fmt[fmt]),
+			(unsigned long)pad_w, (unsigned long)pad_h,
+			(unsigned long)mip_levels, (double)rmse);
+		logLine(cbuf);
+		probe_count++;
+	}
+	free(filebuf);
+	if (probe_count == 0)
+	{
+		logLine("TEXPROBE failed: no probe textures installed\n");
+		return;
+	}
+	if (logFile)
+		fflush(logFile);
+
+	// Quads: backdrop (magenta, vertex colour) then one 1:1 quad
+	// per texture, record order, 4 columns of 64x32 cells.
+	vertex* vbo = (vertex*)linearAlloc(sizeof(vertex) * 6 * (PROBE_MAX_TEX + 1));
+	int vc = 0;
+	probeQuad(vbo, &vc, 0, 0, 400, 240, 1.0f, 0.0f, 1.0f, false);
+	for (int i = 0; i < probe_count; i++)
+	{
+		float qx = 72.0f + (i % 4) * 64.0f;
+		float qy = 56.0f + (i / 4) * 32.0f;
+		probeQuad(vbo, &vc, qx, qy, qx + 64.0f, qy + 32.0f,
+			1.0f, 1.0f, 1.0f, true);
+	}
+
+	// Bottom-screen map: which cell is which texture.
+	consoleClear();
+	printf("TEXPROBE -- top screen is the test card.\n");
+	printf("Photo it, then A or START to continue.\n\n");
+	for (int i = 0; i < probe_count; i++)
+		printf("[%2d] %s\n", i, probe_names[i]);
+	printf("\nOrder matches texprobe-reference.png\n");
+	printf("(grid map is in the log too).\n");
+	{
+		char cbuf[128];
+		snprintf(cbuf, sizeof(cbuf),
+			"TEXPROBE showing count=%d grid=4 cols, record order L-to-R, top-to-bottom\n",
+			probe_count);
+		logLine(cbuf);
+		if (logFile)
+			fflush(logFile);
+	}
+
+	u64 start = svcGetSystemTick();
+	int frames = 0;
+	while (aptMainLoop())
+	{
+		hidScanInput();
+		u32 kd = hidKeysDown();
+		if (kd & (KEY_A | KEY_START))
+			break;
+		C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+		C3D_RenderTargetClear(boot_target, C3D_CLEAR_ALL, 0x000000FF, 0);
+		C3D_FrameDrawOn(boot_target);
+		{
+			C3D_Mtx identity;
+			Mtx_Identity(&identity);
+			C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uLoc_projection, &identity);
+			C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uLoc_modelView, &identity);
+			C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
+			C3D_AlphaTest(false, GPU_ALWAYS, 0);
+			C3D_BufInfo* bufInfo = C3D_GetBufInfo();
+			BufInfo_Init(bufInfo);
+			BufInfo_Add(bufInfo, vbo, sizeof(vertex), 3, 0x210);
+			C3D_TexEnv* env = C3D_GetTexEnv(0);
+			C3D_TexEnvInit(env);
+			// Backdrop: flat magenta (the A4 alpha composite base).
+			C3D_TexEnvSrc(env, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
+			C3D_TexEnvFunc(env, C3D_Both, GPU_REPLACE);
+			C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD,
+				GPU_ONE, GPU_ZERO, GPU_ONE, GPU_ZERO);
+			C3D_DrawArrays(GPU_TRIANGLES, 0, 6);
+			// Textures: passthrough (texture x white), blend on so
+			// the ETC1A4 alpha ramp composites over the magenta.
+			C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+			C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
+			C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD,
+				GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA,
+				GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA);
+			for (int i = 0; i < probe_count; i++)
+			{
+				C3D_TexBind(0, &probe_tex[i]);
+				C3D_DrawArrays(GPU_TRIANGLES, 6 + i * 6, 6);
+			}
+		}
+		C3D_FrameEnd(0);
+		frames++;
+		if (cfg_autofirst && frames >= 120)
+			break;
+		if ((svcGetSystemTick() - start) / TICKS_PER_MS > 180000.0)
+			break;
+	}
+	{
+		char cbuf[96];
+		snprintf(cbuf, sizeof(cbuf), "TEXPROBE done frames=%d\n", frames);
+		logLine(cbuf);
+		if (logFile)
+			fflush(logFile);
+	}
+	for (int i = 0; i < probe_count; i++)
+		C3D_TexDelete(&probe_tex[i]);
+	probe_count = 0;
+	linearFree(vbo);
+}
+
+// Build 22 (log retention, bug-class 67 --
+// phase1/build22-logretention-spec.md): chunked scan of the
+// previous run's log for the clean-exit marker. The marker is the
+// last line of a clean run; a full scan of a <=1 MB log at boot is
+// acceptable per the spec. The tail carry keeps a marker that
+// straddles a chunk boundary findable.
+static bool scanFileForMarker(FILE* f, const char* marker)
+{
+	size_t mlen = strlen(marker);
+	char buf[4096 + 32];
+	size_t tail = 0;
+	size_t n;
+	while ((n = fread(buf + tail, 1, 4096, f)) > 0)
+	{
+		size_t total = tail + n;
+		buf[total] = 0;
+		if (strstr(buf, marker))
+			return true;
+		tail = total > mlen - 1 ? mlen - 1 : total;
+		memmove(buf, buf + total - tail, tail);
+	}
+	return false;
+}
+
+int main()
+{
+	osSetSpeedupEnable(true); // New 3DS 804 MHz profile (scope ground rules)
+	// Build 22 (Fix C, recovery completion): the pre-init baseline,
+	// captured before any init step runs -- the drain spec asks for
+	// linearSpaceFree() as the first statement of main() so the
+	// series brackets gfxInitDefault itself.
+	u32 initstep_pre = linearSpaceFree();
+	gfxInitDefault();
+	consoleInit(GFX_BOTTOM, NULL);
+	// Build 22 (Fix C): init-step linear-free captures -- the values
+	// are taken HERE, at the actual steps; they are written to the
+	// log after the header block (the banner stays line 1). The
+	// question: the 48 MiB header leaves only ~31.66 MB free at
+	// level entry and app source prices ~1.30 MB of the hold
+	// (build22-village2-drain.md SS5) -- which step eats the rest?
+	u32 initstep_gfx = linearSpaceFree();
+	u16 fb_w = 0, fb_h = 0;
+	u8* fb_bottom = gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, &fb_w, &fb_h);
+	C3D_Init(CMDBUF_BYTES); // Build 25: 4 MiB, see CMDBUF_BYTES
+	u32 initstep_c3d = linearSpaceFree();
+
+	loadConfig(); // defaults only in Build 17 (repeat/bench/draws);
+	              // level choice belongs to the selector, below.
+
+	// Scan the card: a level is offered iff its bundle is present.
+	bool avail[NUM_LEVELS];
+	int n_avail = 0;
+	for (int i = 0; i < NUM_LEVELS; i++)
+	{
+		avail[i] = levelAvailable(&LEVELS[i]);
+		if (avail[i])
+			n_avail++;
+	}
+
+	u32 initstep_scan = linearSpaceFree(); // Build 22 (Fix C): after selector scan
+
+	// Graphics (program, target, UI buffer) BEFORE any load, so the
+	// loading bar can present from the first chunk read.
+	bootGfxInit(n_avail > 0);
+	u32 initstep_bootgfx = linearSpaceFree(); // Build 22 (Fix C): after bootGfxInit
+
+	// Build 22 (log retention, class 67): BEFORE the truncating
+	// fopen, classify the previous run. No "EXIT clean" marker =
+	// it hung or was power-held; preserve its log under the crash
+	// name (replacing any older preserved log) so this launch does
+	// not destroy the evidence.
+	bool preserved_prev = false;
+	{
+		FILE* prev = fopen("sdmc:/jak3ds/jakp0-s2-log.txt", "r");
+		if (prev)
+		{
+			bool clean = scanFileForMarker(prev, "EXIT clean");
+			fclose(prev);
+			if (!clean &&
+			    rename("sdmc:/jak3ds/jakp0-s2-log.txt",
+				"sdmc:/jak3ds/jakp0-s2-log-crash.txt") == 0)
+				preserved_prev = true;
+		}
+	}
+
+	// Log header: build number on line 1 (scope 2.5). One log per
+	// app launch; every level visit appends its own SELECT + config
+	// + FINAL sections, so a two-village session is one file.
+	logFile = fopen("sdmc:/jak3ds/jakp0-s2-log.txt", "w");
+	if (logFile)
+		setvbuf(logFile, NULL, _IOFBF, 32768); // all log writes stay in RAM until exit (hitch fix)
+	{
+		char buf[320];
+		snprintf(buf, sizeof(buf), "JakP0-Build %d\n", BUILD_NUM);
+		logLine(buf);
+		snprintf(buf, sizeof(buf), "selector levels found=%d (", n_avail);
+		logLine(buf);
+		for (int i = 0; i < NUM_LEVELS; i++)
+			if (avail[i])
+			{
+				snprintf(buf, sizeof(buf), "%s ", LEVELS[i].id);
+				logLine(buf);
+			}
+		logLine(")\n");
+		if (preserved_prev)
+			logLine("preserved previous run as jakp0-s2-log-crash.txt (no clean exit)\n");
+		// Build 22 (Fix C): the init-step series, values captured at
+		// the steps themselves (the texcache step logs from inside
+		// loadLevelData, where texcache_init actually runs).
+		snprintf(buf, sizeof(buf), "INITSTEP pre lfree=%lu\n",
+			(unsigned long)initstep_pre);
+		logLine(buf);
+		snprintf(buf, sizeof(buf), "INITSTEP gfx lfree=%lu\n",
+			(unsigned long)initstep_gfx);
+		logLine(buf);
+		snprintf(buf, sizeof(buf), "INITSTEP c3d lfree=%lu\n",
+			(unsigned long)initstep_c3d);
+		logLine(buf);
+		snprintf(buf, sizeof(buf), "INITSTEP scan lfree=%lu\n",
+			(unsigned long)initstep_scan);
+		logLine(buf);
+		snprintf(buf, sizeof(buf), "INITSTEP bootgfx lfree=%lu\n",
+			(unsigned long)initstep_bootgfx);
+		logLine(buf);
+		// Build 22 (I-3): bottom framebuffer base, for the FBCK
+		// stage checksums (address change vs content change
+		// separates a GSP/FB reconfiguration from an overwrite).
+		snprintf(buf, sizeof(buf), "FB bottom=0x%08lx\n",
+			(unsigned long)(uintptr_t)fb_bottom);
+		logLine(buf);
+		if (logFile)
+			fflush(logFile); // Build 22 (flush spec SS4.4): banner on card before any load
+	}
+
+	// Build 25: TEXPROBE stage (texture-colour discriminator) --
+	// runs before the selector iff probe.j3dt is on the card.
+	probeStage();
+
+	bool auto_done = false;
+	while (aptMainLoop())
+	{
+		int sel;
+		if (cfg_autofirst)
+		{
+			if (auto_done)
+				break;
+			auto_done = true;
+			sel = -1;
+			for (int i = 0; i < NUM_LEVELS; i++)
+				if (avail[i]) { sel = i; break; }
+			if (sel < 0)
+				break;
+		}
+		else
+			sel = runSelector(avail, n_avail);
+		if (sel < 0)
+			break;
+		if (sel == SEL_SYNTHETIC)
+		{
+			// Dev fallback (Build 1's ribbons): never a black screen,
+			// even with no data on the card.
+			real_mode = false;
+			cfg_texcache = 0;
+			num_chars = 0;
+			sceneInitFlight();
+			flightLoop();
+			continue;
+		}
+		const LevelDef* lv = &LEVELS[sel];
+		applyLevel(lv);
+		// Build 22 (flush spec SS4.2): the load window -- every
+		// load-phase and failure-marker line falls inside this
+		// call's dynamic extent and flushes per line. Flight
+		// logging stays buffered (Build 4 hitch fix).
+		log_flush_load = true;
+		bool loaded = loadLevelData(lv);
+		log_flush_load = false;
+		if (!loaded)
+		{
+			unloadLevel();
+			continue;
+		}
+		sceneInitFlight();
+		flightLoop();
+		unloadLevel();
+	}
+
+	// Build 23 (bug-class 44, programme-support/audit-class44.md
+	// SS3.3): the teardown tail. Until now "EXIT clean" was written
+	// BEFORE appExit()/C3D_Fini()/gfxExit() -- but each of those is
+	// an unbounded gxCmdQueueWait(-1)/VBlank wait on GSP delivery,
+	// so a teardown hang on a starved queue would still have been
+	// classified clean by the Build 22 retention scan and its log
+	// destroyed. The marker now comes AFTER gfxExit() returns, the
+	// steps are bracketed with flushed lines so a hang names its
+	// step in the preserved crash log, and a parked exit (the
+	// outer loop ended because aptMainLoop() went false -- HOME /
+	// APT, GSP already starved) skips the library teardown whole:
+	// the OS reclaims the GPU state at process exit.
+	bool parked = !aptMainLoop();
+	if (parked)
+	{
+		if (logFile)
+		{
+			logLine("TEARDOWN SKIPPED appExit (parked)\n");
+			fflush(logFile);
+			logLine("TEARDOWN SKIPPED C3D_Fini (parked)\n");
+			fflush(logFile);
+			logLine("TEARDOWN SKIPPED gfxExit (parked)\n");
+			fflush(logFile);
+			// Build 22 (log retention, class 67): the clean-exit
+			// marker -- the next launch preserves this log as a
+			// crash log iff this line is absent.
+			logLine("EXIT clean\n");
+			fflush(logFile);
+			fclose(logFile);
+		}
+		return 0;
+	}
+	if (logFile)
+	{
+		logLine("TEARDOWN begin\n");
+		fflush(logFile);
+	}
+	appExit();
+	if (logFile)
+	{
+		logLine("TEARDOWN appExit done\n");
+		fflush(logFile);
+	}
+	C3D_Fini();
+	if (logFile)
+	{
+		logLine("TEARDOWN C3D_Fini done\n");
+		fflush(logFile);
+	}
+	gfxExit();
+	if (logFile)
+	{
+		logLine("TEARDOWN gfxExit done\n");
+		// Build 22 (log retention, class 67): the clean-exit
+		// marker, written only now that the teardown it certifies
+		// has actually completed -- the next launch preserves this
+		// log as a crash log iff this line is absent.
+		logLine("EXIT clean\n");
+		fflush(logFile);
+		fclose(logFile);
+	}
+	return 0;
+}

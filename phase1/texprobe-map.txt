@@ -1,0 +1,19 @@
+TEXPROBE reference sheet map (record order = harness grid order,
+4 columns, left-to-right, top-to-bottom; sheet 276x148):
+
+[ 0] col 0 row 0  probe:red:etc1           fmt=ETC1 rmse=1.15 payload=1024 B
+[ 1] col 1 row 0  probe:red:etc1a4         fmt=ETC1A4 rmse=1.00 payload=2048 B
+[ 2] col 2 row 0  probe:green:etc1         fmt=ETC1 rmse=1.15 payload=1024 B
+[ 3] col 3 row 0  probe:green:etc1a4       fmt=ETC1A4 rmse=1.00 payload=2048 B
+[ 4] col 0 row 1  probe:blue:etc1          fmt=ETC1 rmse=1.15 payload=1024 B
+[ 5] col 1 row 1  probe:blue:etc1a4        fmt=ETC1A4 rmse=1.00 payload=2048 B
+[ 6] col 2 row 1  probe:magenta:etc1       fmt=ETC1 rmse=1.15 payload=1024 B
+[ 7] col 3 row 1  probe:magenta:etc1a4     fmt=ETC1A4 rmse=1.00 payload=2048 B
+[ 8] col 0 row 2  probe:hueramp:etc1       fmt=ETC1 rmse=5.45 payload=1024 B
+[ 9] col 1 row 2  probe:hueramp:etc1a4     fmt=ETC1A4 rmse=4.72 payload=2048 B
+[10] col 2 row 2  probe:greyramp:etc1      fmt=ETC1 rmse=1.35 payload=1024 B
+[11] col 3 row 2  probe:greyramp:etc1a4    fmt=ETC1A4 rmse=1.17 payload=2048 B
+[12] col 0 row 3  probe:checker:etc1       fmt=ETC1 rmse=0.00 payload=1024 B
+[13] col 1 row 3  probe:checker:etc1a4     fmt=ETC1A4 rmse=0.00 payload=2048 B
+[14] col 2 row 3  probe:barsalpha:etc1     fmt=ETC1 rmse=1.00 payload=1024 B
+[15] col 3 row 3  probe:barsalpha:etc1a4   fmt=ETC1A4 rmse=3.10 payload=2048 B
