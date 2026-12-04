@@ -1,0 +1,15 @@
+bundle: 34 chunks, 1383066 verts, 1087696 tris, linear total 48.43 MiB
+chunk linear MiB: min 0.155 median 1.755 max 2.148
+re-tiled @ 100 m: 71 tiles, total 48.96 MiB, tile MiB min 0.001 median 0.455 max 2.704
+scenario A (harness orbit, visibility window):
+  orbit lookahead  0s: peak resident 30.40 MiB, streamed 1.24 MiB/s, miss frames 0/1500
+  orbit lookahead  5s: peak resident 35.99 MiB, streamed 1.29 MiB/s, miss frames 0/1500
+scenario B (in-level path, distance window 300/400 m):
+  path 6449 m @15 m/s: peak resident 25.75 MiB, mean 12.57 MiB, streamed 0.17 MiB/s, max single-frame load 2983 KiB
+scenario B variant D_load=200 D_evict=300:
+  path 6449 m @15 m/s: peak resident 19.64 MiB, mean 7.55 MiB, streamed 0.15 MiB/s, max single-frame load 2769 KiB
+scenario B variant D_load=250 D_evict=350:
+  path 6449 m @15 m/s: peak resident 23.09 MiB, mean 9.99 MiB, streamed 0.17 MiB/s, max single-frame load 2769 KiB
+orbit visible set far=500: peak 19.73 MiB mean 6.90 MiB
+orbit visible set far=600: peak 21.49 MiB mean 9.11 MiB
+orbit visible set far=700: peak 25.08 MiB mean 11.82 MiB
