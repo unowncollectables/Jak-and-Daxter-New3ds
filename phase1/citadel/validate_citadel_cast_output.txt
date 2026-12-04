@@ -1,0 +1,16 @@
+OK   babak(391): model=babak-lod0 bones=41 joints=47 clip=babak-idle frames=15 loop=1.571s
+OK   babak(392): model=babak-lod0 bones=41 joints=47 clip=babak-idle frames=15 loop=1.571s
+OK   babak(393): model=babak-lod0 bones=41 joints=47 clip=babak-idle frames=15 loop=1.571s
+OK   babak(394): model=babak-lod0 bones=41 joints=47 clip=babak-idle frames=15 loop=1.571s
+OK   babak(396): model=babak-lod0 bones=41 joints=47 clip=babak-idle frames=15 loop=1.571s
+OK   assistant-lavatube-end: model=assistant-lavatube-end-lod0 bones=91 joints=94 clip=assistant-lavatube-end-idle frames=8 loop=2.133s
+OK   cage(blue): model=citb-sagecage-lod0 bones=3 joints=3 clip=citb-sagecage-bluesage-idle frames=151 loop=10.067s
+OK   bluesage: model=bluesage-lod0 bones=92 joints=92 clip=bluesage-bluesage-idle frames=151 loop=10.067s
+OK   cage(red): model=citb-sagecage-lod0 bones=3 joints=3 clip=citb-sagecage-redsage-idle frames=151 loop=10.067s
+OK   redsage: model=redsage-lod0 bones=68 joints=69 clip=redsage-redsage-idle frames=151 loop=10.067s
+OK   cage(yellow): model=citb-sagecage-lod0 bones=3 joints=3 clip=citb-sagecage-yellowsage-idle frames=151 loop=10.067s
+OK   yellowsage: model=yellowsage-lod0 bones=79 joints=79 clip=yellowsage-yellowsage-idle frames=151 loop=10.067s
+OK   cage(green): model=citb-sagecage-lod0 bones=3 joints=3 clip=citb-sagecage-green-sagecage-idle frames=92 loop=6.133s
+OK   green-sagecage (Samos trap): model=green-sagecage-lod0 bones=74 joints=74 clip=green-sagecage-green-sagecage-idle frames=92 loop=6.133s
+
+PASS: 14/14 cast rows valid
