@@ -53,12 +53,21 @@ numbers for his go / redefine / park call.
 
 ## What Phase 1 still has on the table (the big rocks)
 
-1. **Characters: the merc layer + animation.** Everything static in
-   Sandover now renders (tfrag + tie + shrub). What has never been
-   converted or drawn: merc — the skinned-actor bucket (Jak, Daxter,
-   NPCs) — and the animation system that drives it. Deliberately
-   parked for the animation lane; it is the largest single remaining
-   renderer rock and the gate to anything that moves.
+1. **Characters: the merc layer + animation.** OPENED by Build 9
+   (Dec 3, animation lane): the whole village1 merc layer is
+   converted census-exact (50 models, 44,080 real tris, full
+   skinning data) into `village1-merc.j3dm`, and Samos renders and
+   animates for the first time — CPU skinning (design + cost model
+   in `phase1/merc/animation-design.md`; modelled 0.2–0.5 ms per
+   character per frame, device-timed by the build itself), with a
+   procedural idle standing in for real joint-anim clips, whose
+   extraction path (DGO `-jg`/`-ja` art groups) is mapped in
+   `phase1/merc/real-animation-path.md`. Still inside this rock:
+   real animation playback, the rest of the cast placed (needs
+   actor positions), blerc faces, envmap effects — and Jak/Daxter
+   themselves: their art groups are NOT in the FR3 merc data at
+   all (named finding; an art-group extraction problem, not a
+   conversion gap). Awaiting Nate's hardware verdict on Build 9.
 2. **Texture streaming for the heavy levels.** Village1 is resident
    whole (2.63 MB of textures) and that does not scale: Citadel's
    texture set is ~35.4 MB and lavatube's geometry runs ~2.4×
@@ -80,7 +89,8 @@ numbers for his go / redefine / park call.
 
 ## Current test
 
-**Build 8** — the full-vegetation flight (see
-`builds/TEST-CARD-BUILD8.md`): Build 5's harness + the shrub layer,
-508,695 tris unculled. It prices the greenery and re-asks the alpha
-question with a scene full of cutout foliage as witnesses.
+**Build 9** — the first character (see `builds/TEST-CARD-BUILD9.md`):
+Build 8's full scene (508,695 tris) + Samos skinned and idling in the
+village (5,163 tris), with a Phase B close-up camera on him after
+45 s. It prices CPU skinning on device and re-asks the alpha
+question. Build 8 (full vegetation) remains the scene-cost baseline.

@@ -1,0 +1,60 @@
+FR3 merc: models=50 group_verts=50764 group_indices=102047
+  note: assistant-lod0 has 4 draws whose strip expansion != num_triangles
+model assistant-lod0               bones= 93 verts=  3981 idx= 15708 draws= 23
+model evilplant-lod0               bones= 15 verts=   221 idx=   504 draws=  5
+  note: explorer-lod0 has 6 draws whose strip expansion != num_triangles
+model explorer-lod0                bones= 58 verts=  2458 idx=  8970 draws= 20
+  note: farmer-lod0 has 4 draws whose strip expansion != num_triangles
+model farmer-lod0                  bones= 42 verts=  3220 idx= 10620 draws= 21
+model farmer-lod1                  bones= 23 verts=   924 idx=  2157 draws= 17
+model fishermans-boat-lod0         bones=  4 verts=  3140 idx=  5754 draws= 17
+model fishermans-boat-lod1         bones=  4 verts=   964 idx=  1623 draws= 16
+model hutlamp-lod0                 bones=  3 verts=   107 idx=   384 draws=  3
+model mayorgears-geo               bones=  3 verts=   204 idx=   360 draws=  4
+model medres-beach-lod0            bones=  3 verts=  1268 idx=  2064 draws=  9
+model medres-beach1-lod0           bones=  3 verts=  1308 idx=  2823 draws=  6
+model medres-beach2-lod0           bones=  3 verts=  1513 idx=  2868 draws=  7
+model medres-beach3-lod0           bones=  3 verts=  1477 idx=  3012 draws=  5
+model medres-jungle-lod0           bones=  3 verts=   171 idx=   270 draws=  4
+model medres-jungle1-lod0          bones=  8 verts=  1999 idx=  3471 draws= 10
+model medres-jungle2-lod0          bones=  3 verts=   467 idx=   834 draws=  2
+model medres-misty-lod0            bones=  3 verts=  4884 idx=  8304 draws=  6
+model medres-training-lod0         bones=  3 verts=  1373 idx=  2436 draws=  4
+model medres-village11-lod0        bones=  4 verts=  1032 idx=  1650 draws=  9
+model medres-village12-lod0        bones=  3 verts=   999 idx=  1512 draws=  8
+model medres-village13-lod0        bones=  3 verts=  1793 idx=  3600 draws=  4
+model oracle-lod0                  bones=  3 verts=     4 idx=     6 draws=  1
+model orb-cache-top-lod0           bones=  3 verts=   316 idx=   714 draws=  5
+model orb-cache-top-lod1           bones=  3 verts=   130 idx=   306 draws=  4
+model reflector-middle-geo         bones=  3 verts=   343 idx=   876 draws=  6
+model revcycle-geo                 bones=  3 verts=  1321 idx=  3309 draws= 16
+model revcycleprop-lod0            bones=  3 verts=   343 idx=   894 draws=  4
+model ropebridge-32-lod0           bones= 20 verts=   592 idx=  1500 draws=  2
+model ropebridge-32-lod1           bones= 20 verts=   128 idx=   192 draws=  1
+  note: sage-lod0 has 10 draws whose strip expansion != num_triangles
+model sage-lod0                    bones= 74 verts=  4156 idx= 15489 draws= 32
+model sagesail-lod0                bones=  3 verts=   209 idx=   432 draws=  5
+model sagesail-lod1                bones=  3 verts=   120 idx=   276 draws=  5
+model sagesail-lod2                bones=  3 verts=    80 idx=   162 draws=  5
+model sharkey-lod0                 bones= 13 verts=  1354 idx=  5562 draws= 11
+model villa-starfish-lod0          bones=  4 verts=    28 idx=    90 draws=  2
+model village-cam-lod0             bones=  3 verts=     4 idx=     6 draws=  1
+model village1cam-lod0             bones=  3 verts=     4 idx=     6 draws=  1
+model warp-gate-switch-lod0        bones=  4 verts=    99 idx=   180 draws=  3
+model warpgate-lod0                bones=  3 verts=     4 idx=     6 draws=  1
+model water-anim-village1-rice-paddy-lod0 bones=  3 verts=  1105 idx=  3948 draws=  1
+model water-anim-village1-rice-paddy-mid-lod0 bones=  3 verts=  1427 idx=  5217 draws=  1
+model water-anim-village1-rice-paddy-top-lod0 bones=  3 verts=  1055 idx=  3843 draws=  1
+model water-anim-village1-fountain-lod0 bones=  3 verts=    89 idx=   276 draws=  1
+model windmill-sail-lod0           bones=  3 verts=   586 idx=  1284 draws=  4
+model windmill-sail-lod1           bones=  3 verts=   220 idx=   528 draws=  4
+model windmill-sail-lod2           bones=  3 verts=   164 idx=   336 draws=  3
+model windspinner-lod0             bones=  3 verts=   282 idx=   816 draws=  4
+model windspinner-lod1             bones=  3 verts=   128 idx=   204 draws=  4
+model yakow-lod0                   bones= 33 verts=  2325 idx=  5424 draws= 10
+model yakow-lod1                   bones= 33 verts=   633 idx=  1440 draws=  7
+TOTAL: models=50 verts_out=50752 (group had 50764; mod-effect verts are emitted per effect, so out >= referenced)
+TOTAL: draws=345 indices=132246 tris=44082
+census (phase0): models=50 verts=50764 indices=102047 tris=34015 effects_draws=333
+weights: checked=50752 bad(sum err>0.01)=0 max_err=0.0000
+draws with negative tex_id=0, eye draws=7, envmap effects=24 (envmap not rendered in Build 9; base draws only)

@@ -1,0 +1,1212 @@
+//-----------------------------------------------------------------------------
+// Jak 1 Phase 0 -- Spike 2 (citro3d reality check)
+//
+// Build 9: Build 8's flight PLUS the first character: Samos (sage-lod0)
+// from the converted merc layer (phase1/merc/, bundle village1-merc.j3dm),
+// CPU-skinned every frame from procedurally composed bone matrices -- a
+// breathing/swaying idle (the pipeline is the real merc skinning path:
+// per-vertex mats[3] + weights[3] against a per-bone matrix palette;
+// the choreography is a labelled stand-in until art-group joint-anim
+// extraction lands -- see phase1/merc/animation-design.md). He stands
+// at (32.6, -0.52, -19.2) in the village. Camera: the standard route
+// for the first 45 s (scene numbers comparable to Build 8), then a
+// close-up orbit on Samos for the remaining 45 s. The skinning pass is
+// timed on-device and logged (skin_ms), pricing the animation lane's
+// cost model in the same run. Merc is drawn once per frame, OUTSIDE
+// the repeat= loop, so its cost stays separable from the scene probe.
+// Build 8: Build 5's flight harness, unchanged, pointed at the combined
+// bundle village1-full-shrub-geo0.bin (phase1/shrub/): tfrag + tie PLUS
+// the shrub layer -- 264 draws / 508,695 tris / 650,215 verts / 16
+// chunks, the Build 5 bundle's bytes byte-identical in the first 13
+// chunks with 3 shrub chunks appended (fr3_to_j3d_v4). Shrub is the
+// alpha-tested cutout vegetation (all 21 draws: blend on, alpha test
+// GEQUAL aref=38, texture ids 106-129 into the same 667-texture J3DT).
+// NO loader change: same J3DL v3 format, MAX_CHUNKS 40 >= 16; the only
+// differences from Build 5 are BUILD_NUM, the config data= line, and
+// the bundle file itself. The questions this build answers: the frame
+// cost of +101,419 tris of alpha-tested vegetation drawn UNCULLLED
+// (worst case -- the harness draws everything, as always), and whether
+// the log/hitch behaviour stays as clean as Build 5's.
+// Build 5: Build 4's full static scene (tfrag + tie, 243 draws) with
+// REAL TEXTURES wired in. The J3DT texture bundle (667 village1
+// textures, phase1/textures/TEXTURE-SPEC.md) is loaded from the SD
+// card at boot (sdmc:/jakp0/village1.j3dt, NOT embedded in the .3dsx);
+// payloads are pre-tiled for the PICA, so they are uploaded verbatim.
+// bindDrawTexture() binds the draw's real bundle texture, falling back
+// to the procedural checker for a bad id or a missing bundle -- the
+// build is never a black screen. Mip levels are uploaded for every
+// level citro3d's own size math agrees with the bundle on (in
+// practice all levels up to citro3d's maxLevel; the bundle's extra
+// sub-8px tail levels are skipped).
+// Build 4: the flight build grows from terrain-only to the real scene's
+// two static layers. It loads a J3DL v3 bundle (tools/fr3_to_j3d_v3.cpp)
+// carrying village1 tfrag geo0 PLUS the tie layer: the converter
+// deinstances tie's 3,774 instance matrices into world-baked
+// per-prototype buffers at convert time (upstream TieTree::unpack(),
+// spec rule B2), chunked to <=60k verts per buffer for 16-bit indices.
+// Draws carry their upstream texture id and DrawMode flags (alpha blend,
+// depth write, alpha test); the renderer applies blend/depth-write state
+// per draw.
+// Merc/wind-tie/sky-tree are NOT in this build (see test card);
+// shrub joined in Build 8 (above).
+// Build 2 notes (still true): real per-vertex time-of-day colours
+// (midday palette-4 bake), one indexed draw per upstream StripDraw,
+// scripted ~75 s circular route around the village centre.
+// If the data file is missing, it falls back to Build 1's synthetic
+// ribbons, so the build is never a black screen.
+// Config key "repeat=N" redraws the whole scene N times per frame: an
+// honest submission-cost probe for the 1,000+ visible-group frames the
+// extractor census predicts, labelled as such in the log.
+//
+// Build 1 proved, on the skeleton side, the exact submission shape tfrag
+// will use:
+//
+//   * geometry is PRE-BATCHED at load time into ONE static VBO in linear
+//     memory (the FR3-preserved batching model: zero per-frame CPU vertex
+//     work, the CPU's per-frame job is draw submission only);
+//   * each batch is ONE textured triangle-strip draw call
+//     (C3D_DrawArrays with GPU_TRIANGLE_STRIP) -- a tfragment stand-in;
+//   * one small texture, bound once, modulated by baked per-vertex colour
+//     on TEV stage 0 (texture x vertex colour = tfrag's whole fragment
+//     feature set at midday bake, scope 2.4 knob 6);
+//   * ONE camera uniform update per frame (projection x modelView pair);
+//   * the draw-call load is CONFIG-DRIVEN (sdmc:/jakp0/config.txt,
+//     "draws=N") so one build serves every hardware test tier:
+//     200 / 600 / 2000 draws. D-Pad Up/Down also adjusts it live (+/-50).
+//
+// House style (scope 2.5): bottom screen + SD log report FPS / AVG ms /
+// MAX ms counting DISTINCT presented frames only -- every loop iteration
+// presents exactly one new frame under C3D_FRAME_SYNCDRAW, and re-shown
+// frames are never counted. Log line 1 is the build number. The log is
+// flushed periodically, not only at exit, so a crashed run is still a
+// measurement.
+//
+// Build number: JakP0-Build 2 (Phase 0 numbering is shared across spikes,
+// scope 2.5). Bump BUILD_NUM when this skeleton changes.
+//-----------------------------------------------------------------------------
+#include <3ds.h>
+#include <citro3d.h>
+#include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+#include "vshader_shbin.h"
+
+#define BUILD_NUM 9
+
+#define CLEAR_COLOR 0x203040FF
+
+#define DISPLAY_TRANSFER_FLAGS \
+	(GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
+	GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8) | \
+	GX_TRANSFER_SCALING(GX_TRANSFER_SCALE_NO))
+
+// ---- Batch geometry -------------------------------------------------------
+// One batch = one ribbon strip: STRIP_SEGS segments, 2 verts per segment,
+// STRIP_SEGS*2 vertices, STRIP_SEGS*2-2 triangles. A tfragment is "a few
+// KB of vertex data" (scope 0.3); at 32 bytes/vertex this batch is 448 B,
+// the small end of that range -- deliberately draw-call-bound, not
+// vertex-bound, because scope unknown R6 (citro3d submission overhead) is
+// the one this skeleton exists to measure first.
+#define STRIP_SEGS     6
+#define VERTS_PER_BATCH (2 * (STRIP_SEGS + 1))
+#define TRIS_PER_BATCH  (2 * STRIP_SEGS)
+#define MAX_BATCHES     2000
+#define DEFAULT_DRAWS   600
+
+typedef struct { float position[3]; float texcoord[2]; float color[3]; } vertex;
+
+static vertex* vbo_data = NULL; // one static buffer, built once at load
+
+// ---- Texture --------------------------------------------------------------
+// 64x64 RGBA8 checker, generated procedurally at boot (no assets, nothing
+// from any game -- this skeleton ships zero extracted material by design).
+// Written directly in the PICA's 8x8-tiled (Morton) layout.
+#define TEX_W 64
+#define TEX_H 64
+static C3D_Tex checker_tex;
+
+static u32 tileOffset(u32 x, u32 y, u32 w)
+{
+	u32 i = 0;
+	for (u32 j = 0; j < 3; j++)
+	{
+		i |= ((x >> j) & 1) << (2 * j + 0);
+		i |= ((y >> j) & 1) << (2 * j + 1);
+	}
+	return i + ((x >> 3) + (y >> 3) * (w >> 3)) * 64;
+}
+
+static void makeCheckerTexture(void)
+{
+	if (!C3D_TexInit(&checker_tex, TEX_W, TEX_H, GPU_RGBA8))
+		svcBreak(USERBREAK_PANIC);
+	u32* data = (u32*)checker_tex.data;
+	for (u32 y = 0; y < TEX_H; y++)
+		for (u32 x = 0; x < TEX_W; x++)
+		{
+			bool on = ((x >> 3) + (y >> 3)) & 1;
+			// RGBA8 in PICA memory order (A,B,G,R byte order as u32)
+			data[tileOffset(x, y, TEX_W)] = on ? 0xFFFFFFFFu : 0xFF2040C0u;
+		}
+	C3D_TexSetFilter(&checker_tex, GPU_LINEAR, GPU_LINEAR);
+	C3D_TexSetWrap(&checker_tex, GPU_REPEAT, GPU_REPEAT);
+}
+
+// ---- Batch construction ---------------------------------------------------
+// Ribbons laid out on a ground-plane grid in front of the camera path,
+// gentle sine height variation, per-batch colour from a small palette
+// (the baked time-of-day vertex colour stand-in). World transforms are
+// BAKED into the vertices -- exactly the scope 2.2 static-batching rule
+// for tie, and the reason the per-frame CPU cost is submission only.
+static const float palette[][3] = {
+	{0.95f, 0.80f, 0.45f}, // sand
+	{0.45f, 0.75f, 0.40f}, // grass
+	{0.55f, 0.60f, 0.85f}, // water-side blue
+	{0.85f, 0.55f, 0.40f}, // clay
+	{0.70f, 0.70f, 0.65f}, // stone
+};
+
+static void buildBatches(void)
+{
+	vbo_data = (vertex*)linearAlloc(sizeof(vertex) * VERTS_PER_BATCH * MAX_BATCHES);
+	if (!vbo_data)
+		svcBreak(USERBREAK_PANIC);
+
+	const int cols = 45; // 45 x 45 grid = 2025 slots >= MAX_BATCHES
+	for (int b = 0; b < MAX_BATCHES; b++)
+	{
+		float ox = ((b % cols) - cols / 2) * 1.6f;
+		float oz = -4.0f - (b / cols) * 1.6f;
+		const float* c = palette[b % 5];
+		float shade = 0.75f + 0.25f * ((b * 37) % 10) / 9.0f;
+		vertex* v = &vbo_data[b * VERTS_PER_BATCH];
+		for (int s = 0; s <= STRIP_SEGS; s++)
+		{
+			float t = (float)s / STRIP_SEGS;
+			float y = 0.35f * sinf(b * 0.7f + t * 4.0f);
+			v[2 * s + 0] = (vertex){ { ox,        y,        oz - t * 1.4f }, { t * 3.0f, 0.0f }, { c[0] * shade, c[1] * shade, c[2] * shade } };
+			v[2 * s + 1] = (vertex){ { ox + 1.4f, y + 0.1f, oz - t * 1.4f }, { t * 3.0f, 1.0f }, { c[0] * shade, c[1] * shade, c[2] * shade } };
+		}
+	}
+}
+
+// ---- Real data (J3DL v3 bundles from the Phase 1 converter) ----------------
+// One chunk = one vertex buffer (<=60k verts, 16-bit indices) plus the
+// StripDraw ranges that live in it. Vertices use the same layout as the
+// synthetic `vertex` struct: position[3], texcoord[2], color[3] (32 B).
+// v3 draws add a flags word decoded from the upstream DrawMode:
+//   bit0 alpha blend on, bit1 depth write off, bit2 alpha-test GEQUAL,
+//   bits 8-15 alpha-test reference value.
+// The v3 header also carries a texture section (count, then per-texture
+// records + tiled mip data). Build 4 bundles ship with zero textures:
+// the texture bundle is the sibling lane's format (phase1/textures/
+// TEXTURE-SPEC.md) and will be consumed through bindDrawTexture() when
+// it lands; the loader skips any texture section present so a combined
+// bundle still loads.
+typedef struct { u32 index_start; u32 index_count; s32 tex_id; u32 flags; } j3d_draw;
+typedef struct {
+	vertex* verts;      // linear memory
+	u16* indices;       // linear memory
+	j3d_draw* draws;    // regular memory
+	u32 vcount, icount, dcount;
+} j3d_chunk;
+
+#define MAX_CHUNKS 40
+static j3d_chunk chunks[MAX_CHUNKS];
+static int num_chunks = 0;
+static u32 real_total_draws = 0, real_total_tris = 0, real_total_verts = 0;
+static u32 bundle_textures = 0;
+static bool real_mode = false;
+static char cfg_data[64] = "village1-full-geo0.bin";
+static int cfg_repeat = 1;
+
+static bool loadRealData(void)
+{
+	char path[128];
+	snprintf(path, sizeof(path), "sdmc:/jakp0/%s", cfg_data);
+	FILE* f = fopen(path, "rb");
+	if (!f)
+		return false;
+	char magic[4];
+	u32 version = 0, ntex = 0, nch = 0;
+	if (fread(magic, 1, 4, f) != 4 || memcmp(magic, "J3DL", 4) != 0 ||
+	    fread(&version, 4, 1, f) != 1 || version != 3 ||
+	    fread(&ntex, 4, 1, f) != 1)
+	{
+		fclose(f);
+		return false;
+	}
+	bundle_textures = ntex;
+	for (u32 t = 0; t < ntex; t++)
+	{
+		u16 w, h;
+		u8 fmt, max_level;
+		u32 tb;
+		if (fread(&w, 2, 1, f) != 1 || fread(&h, 2, 1, f) != 1 ||
+		    fread(&fmt, 1, 1, f) != 1 || fread(&max_level, 1, 1, f) != 1 ||
+		    fread(&tb, 4, 1, f) != 1 || fseek(f, tb, SEEK_CUR) != 0)
+		{
+			fclose(f);
+			return false;
+		}
+	}
+	if (fread(&nch, 4, 1, f) != 1 || nch == 0 || nch > MAX_CHUNKS)
+	{
+		fclose(f);
+		return false;
+	}
+	for (u32 c = 0; c < nch; c++)
+	{
+		j3d_chunk* ch = &chunks[num_chunks];
+		if (fread(&ch->vcount, 4, 1, f) != 1 || fread(&ch->icount, 4, 1, f) != 1 ||
+		    fread(&ch->dcount, 4, 1, f) != 1)
+			goto fail;
+		ch->verts = (vertex*)linearAlloc(sizeof(vertex) * ch->vcount);
+		ch->indices = (u16*)linearAlloc(sizeof(u16) * ch->icount);
+		ch->draws = (j3d_draw*)malloc(sizeof(j3d_draw) * ch->dcount);
+		if (!ch->verts || !ch->indices || !ch->draws)
+			goto fail;
+		if (fread(ch->verts, sizeof(vertex), ch->vcount, f) != ch->vcount ||
+		    fread(ch->indices, sizeof(u16), ch->icount, f) != ch->icount ||
+		    fread(ch->draws, sizeof(j3d_draw), ch->dcount, f) != ch->dcount)
+			goto fail;
+		real_total_verts += ch->vcount;
+		real_total_draws += ch->dcount;
+		for (u32 d = 0; d < ch->dcount; d++)
+			real_total_tris += ch->draws[d].index_count / 3;
+		num_chunks++;
+	}
+	fclose(f);
+	real_mode = true;
+	return true;
+fail:
+	fclose(f);
+	return false;
+}
+
+// ---- Texture bundle (J3DT v1, phase1/textures/TEXTURE-SPEC.md) -------------
+// Loaded from sdmc:/jakp0/village1.j3dt at boot -- a separate SD file,
+// never embedded in the .3dsx. Header 24 B ("J3DT", version 1), then
+// tex_count records of 76 B in FR3 texture order (record index == the
+// tex_id geometry draws carry), then the payloads. Payloads are
+// pre-tiled for the PICA: uploaded verbatim, no on-device transcode.
+// If the file is missing or malformed, textures_loaded stays false and
+// every draw falls back to the checker stand-in (logged as
+// bundle_textures=0) -- never a black screen.
+#define MAX_TEXTURES 1024
+static C3D_Tex bundle_tex[MAX_TEXTURES]; // static: ~667 textures, not stack
+static u32 tex_count_loaded = 0;
+static bool textures_loaded = false;
+
+static u32 rd32(const u8* p) { u32 v; memcpy(&v, p, 4); return v; }
+
+// Per-level byte size from STORED dims (spec: level dims padded to a
+// multiple of 8, minimum 8), for one J3DT format value.
+static u32 j3dtLevelSize(u32 fmt, u32 sw, u32 sh)
+{
+	switch (fmt)
+	{
+		case 0: return (sw / 4) * (sh / 4) * 8;   // ETC1
+		case 1: return (sw / 4) * (sh / 4) * 16;  // ETC1A4
+		case 2: case 3: return sw * sh * 2;       // RGB565 / RGBA5551
+		case 4: return sw * sh * 4;               // RGBA8
+	}
+	return 0;
+}
+
+static const GPU_TEXCOLOR j3dt_gpu_fmt[5] = {
+	GPU_ETC1, GPU_ETC1A4, GPU_RGB565, GPU_RGBA5551, GPU_RGBA8
+};
+
+static bool loadTextureBundle(void)
+{
+	FILE* f = fopen("sdmc:/jakp0/village1.j3dt", "rb");
+	if (!f)
+		return false;
+	fseek(f, 0, SEEK_END);
+	long fsize = ftell(f);
+	fseek(f, 0, SEEK_SET);
+	if (fsize < 24)
+	{
+		fclose(f);
+		return false;
+	}
+	u8* filebuf = (u8*)malloc((size_t)fsize);
+	if (!filebuf || fread(filebuf, 1, (size_t)fsize, f) != (size_t)fsize)
+	{
+		free(filebuf);
+		fclose(f);
+		return false;
+	}
+	fclose(f);
+
+	if (memcmp(filebuf, "J3DT", 4) != 0 || rd32(filebuf + 4) != 1)
+	{
+		free(filebuf);
+		return false;
+	}
+	u32 count = rd32(filebuf + 8);
+	if (count == 0 || count > MAX_TEXTURES ||
+	    24 + (size_t)count * 76 > (size_t)fsize)
+	{
+		free(filebuf);
+		return false;
+	}
+
+	for (u32 i = 0; i < count; i++)
+	{
+		const u8* rec = filebuf + 24 + (size_t)i * 76;
+		u32 pad_w = rd32(rec + 8), pad_h = rd32(rec + 12);
+		u32 fmt = rd32(rec + 16);
+		u32 mip_levels = rd32(rec + 24);
+		u32 data_offset = rd32(rec + 28);
+		u32 data_bytes = rd32(rec + 32);
+		if (fmt > 4 || pad_w == 0 || pad_h == 0 || mip_levels == 0 ||
+		    data_offset + data_bytes > (size_t)fsize)
+			goto fail;
+
+		C3D_Tex* tex = &bundle_tex[i];
+		bool ok;
+		if (mip_levels > 1)
+			ok = C3D_TexInitMipmap(tex, (u16)pad_w, (u16)pad_h, j3dt_gpu_fmt[fmt]);
+		else
+			ok = C3D_TexInit(tex, (u16)pad_w, (u16)pad_h, j3dt_gpu_fmt[fmt]);
+		if (!ok)
+			goto fail;
+
+		// Copy levels while the bundle's stored-dims size math and
+		// citro3d's own level-size math agree (they do for every level
+		// up to citro3d's maxLevel; the bundle's extra sub-8px tail
+		// levels past that are skipped). Level 0 always copies.
+		const u8* src = filebuf + data_offset;
+		u32 bundle_off = 0;
+		bool any_mip = false;
+		for (u32 lvl = 0; lvl < mip_levels; lvl++)
+		{
+			u32 w = pad_w >> lvl; if (w == 0) w = 1;
+			u32 h = pad_h >> lvl; if (h == 0) h = 1;
+			u32 sw = w < 8 ? 8 : ((w + 7) & ~7u);
+			u32 sh = h < 8 ? 8 : ((h + 7) & ~7u);
+			u32 bsz = j3dtLevelSize(fmt, sw, sh);
+			if (bundle_off + bsz > data_bytes)
+				break;
+			if (lvl == 0)
+			{
+				memcpy(tex->data, src, bsz);
+			}
+			else
+			{
+				if ((int)lvl > tex->maxLevel)
+					break;
+				if (C3D_TexCalcLevelSize(tex->size, lvl) != bsz)
+					break;
+				memcpy(C3D_TexGetImagePtr(tex, tex->data, lvl, NULL),
+					src + bundle_off, bsz);
+				any_mip = true;
+			}
+			bundle_off += bsz;
+		}
+		C3D_TexSetWrap(tex, GPU_REPEAT, GPU_REPEAT);
+		if (any_mip)
+		{
+			C3D_TexSetFilter(tex, GPU_LINEAR, GPU_LINEAR);
+			C3D_TexSetFilterMipmap(tex, GPU_LINEAR);
+		}
+		else
+		{
+			C3D_TexSetFilter(tex, GPU_LINEAR, GPU_LINEAR);
+		}
+		tex_count_loaded++;
+	}
+	free(filebuf);
+	textures_loaded = true;
+	bundle_textures = tex_count_loaded;
+	return true;
+fail:
+	for (u32 i = 0; i < tex_count_loaded; i++)
+		C3D_TexDelete(&bundle_tex[i]);
+	tex_count_loaded = 0;
+	free(filebuf);
+	return false;
+}
+
+// ---- Texture wiring point ---------------------------------------------------
+// Build 5: bind the draw's real bundle texture when the J3DT bundle
+// loaded and the id is in range; otherwise bind the checker stand-in
+// (Builds 1-4 behaviour). Per-draw geometry state (blend / depth-write
+// / alpha test) is applied by the caller from the draw's flags and is
+// unchanged from Build 4.
+static s32 bound_tex_id = -2; // -2 = nothing bound yet
+static void bindDrawTexture(s32 tex_id)
+{
+	if (tex_id == bound_tex_id)
+		return;
+	bound_tex_id = tex_id;
+	if (textures_loaded && tex_id >= 0 && (u32)tex_id < tex_count_loaded)
+		C3D_TexBind(0, &bundle_tex[tex_id]);
+	else
+		C3D_TexBind(0, &checker_tex);
+}
+
+// ---- Config ---------------------------------------------------------------
+// sdmc:/jakp0/config.txt, one key=value per line. Keys: draws, bench_seconds
+// (0 = run until START). Unknown keys ignored; bad values fall back to
+// defaults. Same one-build-many-configs rule as scope 2.1.5.
+static int cfg_draws = DEFAULT_DRAWS;
+static int cfg_bench_seconds = 0;
+
+static void loadConfig(void)
+{
+	const char* paths[] = { "sdmc:/jakp0/config.txt", "sdmc:/config.txt", "config.txt" };
+	FILE* f = NULL;
+	for (int i = 0; i < 3 && !f; i++)
+		f = fopen(paths[i], "r");
+	if (!f)
+		return;
+	char line[160];
+	while (fgets(line, sizeof(line), f))
+	{
+		int v;
+		char s[64];
+		if (sscanf(line, "draws=%d", &v) == 1)
+			cfg_draws = v;
+		else if (sscanf(line, "bench_seconds=%d", &v) == 1)
+			cfg_bench_seconds = v;
+		else if (sscanf(line, "repeat=%d", &v) == 1)
+			cfg_repeat = v;
+		else if (sscanf(line, "data=%63s", s) == 1)
+			strncpy(cfg_data, s, sizeof(cfg_data) - 1);
+	}
+	fclose(f);
+	if (cfg_repeat < 1) cfg_repeat = 1;
+	if (cfg_repeat > 40) cfg_repeat = 40;
+	if (cfg_draws < 1) cfg_draws = 1;
+	if (cfg_draws > MAX_BATCHES) cfg_draws = MAX_BATCHES;
+	if (cfg_bench_seconds < 0) cfg_bench_seconds = 0;
+}
+
+// ---- Merc layer (J3DM v1, phase1/merc/) -----------------------------------
+// One model (sage-lod0) is loaded from sdmc:/jakp0/village1-merc.j3dm,
+// CPU-skinned per frame into a dynamic vertex buffer in the harness's
+// own 32 B vertex format, and drawn with the same texture/state
+// machinery as the static layers. Source vertex record (52 B) matches
+// the converter's OutVert: pos[3] metres, normal[3], uv[2], rgba[4],
+// mats[3], pad, weights[3].
+typedef struct {
+	float pos[3], normal[3], uv[2];
+	u8 rgba[4], mats[3], pad;
+	float weights[3];
+} merc_vert;
+typedef struct { u32 index_start, index_count; s32 tex_id; u32 flags; s32 eye_id; } merc_draw;
+
+#define MERC_MAX_BONES 128
+static merc_vert* merc_src = NULL;     // bind-pose source verts (regular memory)
+static vertex* merc_dyn = NULL;        // skinned output (linear memory)
+static u16* merc_idx = NULL;           // indices (linear memory)
+static merc_draw* merc_draws = NULL;
+static u32 merc_vcount = 0, merc_icount = 0, merc_dcount = 0, merc_tris = 0;
+static int merc_bones = 0;             // palette size = max_bones + 1
+static bool merc_loaded = false;
+
+// Skinning cost accounting (windowed like the frame stats).
+static double skin_win_sum_ms = 0.0, skin_win_max_ms = 0.0;
+static u64 skin_win_frames = 0;
+static double skin_tot_sum_ms = 0.0, skin_tot_max_ms = 0.0;
+static u64 skin_tot_frames = 0;
+
+// Camera phase for Build 9: 1 = standard route, 2 = Samos close-up.
+static int cam_phase = 1;
+
+// Samos placement (measured ground patch, phase1/merc/animation-design.md).
+static const float SAGE_POS[3] = { 32.6f, -0.52f, -19.2f };
+static const float SAGE_YAW = 0.0997f; // atan2(36.6-32.6, 20.8-(-19.2)): faces village centre
+
+static bool loadMerc(void)
+{
+	FILE* f = fopen("sdmc:/jakp0/village1-merc.j3dm", "rb");
+	if (!f)
+		return false;
+	fseek(f, 0, SEEK_END);
+	long fsize = ftell(f);
+	fseek(f, 0, SEEK_SET);
+	u8* buf = (u8*)malloc((size_t)fsize);
+	if (!buf || fread(buf, 1, (size_t)fsize, f) != (size_t)fsize)
+	{
+		free(buf);
+		fclose(f);
+		return false;
+	}
+	fclose(f);
+	if (fsize < 12 || memcmp(buf, "J3DM", 4) != 0 || rd32(buf + 4) != 1)
+	{
+		free(buf);
+		return false;
+	}
+	u32 nmodels = rd32(buf + 8);
+	size_t off = 12;
+	bool found = false;
+	for (u32 mi = 0; mi < nmodels && !found; mi++)
+	{
+		u16 name_len;
+		memcpy(&name_len, buf + off, 2);
+		off += 2;
+		const char* name = (const char*)(buf + off);
+		off += name_len;
+		u32 max_bones = rd32(buf + off), vc = rd32(buf + off + 4);
+		u32 ic = rd32(buf + off + 8), dc = rd32(buf + off + 12);
+		off += 16;
+		if ((size_t)name_len == 9 && memcmp(name, "sage-lod0", 9) == 0)
+		{
+			merc_src = (merc_vert*)malloc(sizeof(merc_vert) * vc);
+			merc_dyn = (vertex*)linearAlloc(sizeof(vertex) * vc);
+			merc_idx = (u16*)linearAlloc(sizeof(u16) * ic);
+			merc_draws = (merc_draw*)malloc(sizeof(merc_draw) * dc);
+			if (!merc_src || !merc_dyn || !merc_idx || !merc_draws)
+			{
+				free(buf);
+				return false;
+			}
+			memcpy(merc_src, buf + off, sizeof(merc_vert) * vc);
+			memcpy(merc_idx, buf + off + sizeof(merc_vert) * vc, sizeof(u16) * ic);
+			memcpy(merc_draws, buf + off + sizeof(merc_vert) * vc + sizeof(u16) * ic,
+				sizeof(merc_draw) * dc);
+			merc_vcount = vc;
+			merc_icount = ic;
+			merc_dcount = dc;
+			merc_tris = ic / 3;
+			merc_bones = (int)max_bones + 1; // FR3 field is the max index (Merc2 rule)
+			if (merc_bones > MERC_MAX_BONES)
+				merc_bones = MERC_MAX_BONES;
+			found = true;
+		}
+		off += sizeof(merc_vert) * vc + sizeof(u16) * ic + sizeof(merc_draw) * dc;
+	}
+	free(buf);
+	merc_loaded = found;
+	return found;
+}
+
+// ---- Small mat4 helpers (row-major, v' = M v, column vectors) --------------
+static void mIdent(float* m)
+{
+	memset(m, 0, 16 * sizeof(float));
+	m[0] = m[5] = m[10] = m[15] = 1.0f;
+}
+static void mMul(float* o, const float* a, const float* b) // o = a * b (b applied first)
+{
+	float r[16];
+	for (int i = 0; i < 4; i++)
+		for (int j = 0; j < 4; j++)
+		{
+			float s = 0.0f;
+			for (int k = 0; k < 4; k++)
+				s += a[i * 4 + k] * b[k * 4 + j];
+			r[i * 4 + j] = s;
+		}
+	memcpy(o, r, sizeof(r));
+}
+static void mTrans(float* m, float x, float y, float z)
+{
+	mIdent(m);
+	m[3] = x; m[7] = y; m[11] = z;
+}
+static void mRotX(float* m, float a)
+{
+	mIdent(m);
+	float c = cosf(a), s = sinf(a);
+	m[5] = c; m[6] = -s; m[9] = s; m[10] = c;
+}
+static void mRotY(float* m, float a)
+{
+	mIdent(m);
+	float c = cosf(a), s = sinf(a);
+	m[0] = c; m[2] = s; m[8] = -s; m[10] = c;
+}
+static void mRotZ(float* m, float a)
+{
+	mIdent(m);
+	float c = cosf(a), s = sinf(a);
+	m[0] = c; m[1] = -s; m[4] = s; m[5] = c;
+}
+// Rotation about an arbitrary pivot: T(p) * R * T(-p), axis 0=X,1=Y,2=Z.
+static void mRotPivot(float* m, const float* pivot, int axis, float a)
+{
+	float T[16], R[16], Ti[16], tmp[16];
+	mTrans(T, pivot[0], pivot[1], pivot[2]);
+	mTrans(Ti, -pivot[0], -pivot[1], -pivot[2]);
+	if (axis == 0) mRotX(R, a); else if (axis == 1) mRotY(R, a); else mRotZ(R, a);
+	mMul(tmp, T, R);
+	mMul(m, tmp, Ti);
+}
+
+// ---- Procedural idle (animation-design.md SS4) ------------------------------
+// Pivots in metres, model space, estimated from the FR3 vertex clusters.
+static const float PIV_LSH[3] = { 0.325f, 1.540f, -0.170f };
+static const float PIV_LEL[3] = { 0.576f, 1.545f, -0.187f };
+static const float PIV_LHA[3] = { 0.920f, 1.533f, -0.160f };
+static const float PIV_RSH[3] = { -0.272f, 1.537f, -0.173f };
+static const float PIV_REL[3] = { -0.613f, 1.546f, -0.186f };
+static const float PIV_RHA[3] = { -0.911f, 1.534f, -0.166f };
+static const float PIV_NECK[3] = { 0.062f, 1.443f, 0.068f };
+static const float PIV_CHEST[3] = { 0.0f, 1.294f, 0.0f };
+static const float PIV_BIRD[3] = { -0.337f, 2.246f, -0.293f };
+static const float DEG = 0.0174532925f;
+
+static float bones[MERC_MAX_BONES][16];
+
+static bool boneIn(int i, int lo, int hi) { return i >= lo && i <= hi; }
+
+static void composeBones(float t)
+{
+	// Sway: whole body about the ground origin (feet are at the pivot).
+	float sway[16], rx[16], rz[16];
+	mRotZ(rz, 0.35f * DEG * sinf(t * (2.0f * (float)M_PI / 4.7f) + 1.1f));
+	mRotX(rx, 0.50f * DEG * sinf(t * (2.0f * (float)M_PI / 5.9f)));
+	mMul(sway, rz, rx);
+
+	// Breath: b in [0,1], 3.6 s cycle.
+	float b = 0.5f - 0.5f * cosf(t * (2.0f * (float)M_PI / 3.6f));
+	float rise[16];
+	mTrans(rise, 0.0f, 0.010f * b, 0.0f);
+	float rock[16];
+	mRotPivot(rock, PIV_CHEST, 0, 0.6f * DEG * b);
+
+	// Arm chains (bind-space composition: elbow total = Rsh * Rel,
+	// hand total = Rsh * Rel * Rha; rightmost applies first).
+	float phR = t * (2.0f * (float)M_PI / 4.0f);
+	float Rsh[16], Rel[16], Rha[16], tmp[16];
+	mRotPivot(Rsh, PIV_RSH, 2, 2.2f * DEG * sinf(phR));
+	mRotPivot(tmp, PIV_RSH, 0, 0.8f * DEG * sinf(phR + 0.7f));
+	mMul(Rsh, Rsh, tmp); // shoulder total = Rz * Rx (Rx applied first)
+	mRotPivot(Rel, PIV_REL, 2, 1.5f * DEG * sinf(phR - 0.6f));
+	mRotPivot(Rha, PIV_RHA, 2, 1.0f * DEG * sinf(phR - 1.1f));
+	float Relbow[16], Rhand[16];
+	mMul(Relbow, Rsh, Rel);
+	mMul(Rhand, Relbow, Rha);
+	float Lsh[16], Lel[16], Lha[16], Lelbow[16], Lhand[16];
+	float phL = phR + 0.4f;
+	mRotPivot(Lsh, PIV_LSH, 2, 0.55f * DEG * sinf(phL));
+	mRotPivot(Lel, PIV_LEL, 2, 0.38f * DEG * sinf(phL - 0.6f));
+	mRotPivot(Lha, PIV_LHA, 2, 0.25f * DEG * sinf(phL - 1.1f));
+	mMul(Lelbow, Lsh, Lel);
+	mMul(Lhand, Lelbow, Lha);
+
+	// Head: nod + tilt about the neck; lagged copy for hair/ponytail.
+	float hnod = 0.8f * DEG * sinf(t * (2.0f * (float)M_PI / 5.1f) + 0.5f);
+	float htilt = 1.2f * DEG * sinf(t * (2.0f * (float)M_PI / 6.7f));
+	float Head[16], ha[16], hb[16];
+	mRotPivot(ha, PIV_NECK, 0, hnod);
+	mRotPivot(hb, PIV_NECK, 2, htilt);
+	mMul(Head, hb, ha);
+	float tl = t - 0.33f; // secondary-motion lag
+	float hnod2 = 0.8f * DEG * sinf(tl * (2.0f * (float)M_PI / 5.1f) + 0.5f) * 1.2f;
+	float htilt2 = 1.2f * DEG * sinf(tl * (2.0f * (float)M_PI / 6.7f)) * 1.2f;
+	float HeadLag[16];
+	mRotPivot(ha, PIV_NECK, 0, hnod2);
+	mRotPivot(hb, PIV_NECK, 2, htilt2);
+	mMul(HeadLag, hb, ha);
+	// Bird: rides the head, plus its own sway about its base.
+	float Bird[16];
+	mRotPivot(ha, PIV_BIRD, 2, 1.5f * DEG * sinf(t * (2.0f * (float)M_PI / 2.3f) + 2.0f));
+	mRotPivot(hb, PIV_BIRD, 0, 1.0f * DEG * sinf(t * (2.0f * (float)M_PI / 3.1f)));
+	mMul(Bird, ha, hb);
+	mMul(Bird, Head, Bird); // Bird = Head * (bird-local sway)
+
+	for (int i = 0; i < merc_bones; i++)
+	{
+		float* B = bones[i];
+		// Base: sway for everything (staff included -- it is planted at
+		// the sway pivot, so its base slides by millimetres at most).
+		memcpy(B, sway, sizeof(sway));
+		bool staff = boneIn(i, 35, 39);
+		bool riseSet = (i == 4 || i == 74 || boneIn(i, 5, 27) || boneIn(i, 42, 65));
+		bool rockSet = (boneIn(i, 4, 27) || boneIn(i, 42, 65));
+		if (!staff)
+		{
+			if (riseSet)
+				mMul(B, sway, rise); // B = sway * rise
+			if (rockSet)
+			{
+				mMul(tmp, B, rock);
+				memcpy(B, tmp, sizeof(tmp));
+			}
+		}
+		// Articulation (rightmost = applied first, in bind space).
+		const float* chain = NULL;
+		if (i == 20) chain = Rsh;
+		else if (i == 21) chain = Relbow;
+		else if (i == 22 || boneIn(i, 60, 65)) chain = Rhand;
+		else if (i == 17) chain = Lsh;
+		else if (i == 18) chain = Lelbow;
+		else if (i == 19 || boneIn(i, 49, 59)) chain = Lhand;
+		else if (boneIn(i, 5, 8) || i == 15 || i == 16) chain = Head;
+		else if (boneIn(i, 9, 14) || i == 47 || i == 48) chain = HeadLag;
+		else if (boneIn(i, 42, 46)) chain = Bird;
+		if (chain)
+		{
+			mMul(tmp, B, chain);
+			memcpy(B, tmp, sizeof(tmp));
+		}
+	}
+}
+
+// Skin the model into merc_dyn (harness vertex format), then apply the
+// model->world placement (yaw + translation). Timed by the caller.
+static void skinMerc(void)
+{
+	// Model->world: T(SAGE_POS) * Ry(SAGE_YAW)
+	float W[16], Ry[16], Tp[16];
+	mRotY(Ry, SAGE_YAW);
+	mTrans(Tp, SAGE_POS[0], SAGE_POS[1], SAGE_POS[2]);
+	mMul(W, Tp, Ry);
+
+	for (u32 vi = 0; vi < merc_vcount; vi++)
+	{
+		const merc_vert* v = &merc_src[vi];
+		float px = 0.0f, py = 0.0f, pz = 0.0f;
+		for (int k = 0; k < 3; k++)
+		{
+			float w = v->weights[k];
+			if (w == 0.0f)
+				continue;
+			const float* M = bones[v->mats[k]];
+			px += w * (M[0] * v->pos[0] + M[1] * v->pos[1] + M[2] * v->pos[2] + M[3]);
+			py += w * (M[4] * v->pos[0] + M[5] * v->pos[1] + M[6] * v->pos[2] + M[7]);
+			pz += w * (M[8] * v->pos[0] + M[9] * v->pos[1] + M[10] * v->pos[2] + M[11]);
+		}
+		vertex* o = &merc_dyn[vi];
+		o->position[0] = W[0] * px + W[1] * py + W[2] * pz + W[3];
+		o->position[1] = W[4] * px + W[5] * py + W[6] * pz + W[7];
+		o->position[2] = W[8] * px + W[9] * py + W[10] * pz + W[11];
+		o->texcoord[0] = v->uv[0];
+		o->texcoord[1] = v->uv[1];
+		o->color[0] = v->rgba[0] / 255.0f;
+		o->color[1] = v->rgba[1] / 255.0f;
+		o->color[2] = v->rgba[2] / 255.0f;
+	}
+	GSPGPU_FlushDataCache(merc_dyn, sizeof(vertex) * merc_vcount);
+}
+
+// ---- Stats (house style: distinct frames only) -----------------------------
+#define TICKS_PER_MS 268123.480 // svcGetSystemTick runs at 268123480 Hz
+static u64 stat_frames = 0;       // distinct presented frames, total
+static double stat_sum_ms = 0.0;  // sum of distinct-frame times
+static double stat_max_ms = 0.0;  // worst distinct frame
+static u64 win_frames = 0;        // rolling window (reset on each print)
+static double win_sum_ms = 0.0, win_max_ms = 0.0;
+
+static FILE* logFile = NULL;
+
+static void logLine(const char* s)
+{
+	// NO fflush here (Build 4 hitch fix, phase1/hitch/diagnosis.md).
+	// printStats runs AFTER the frame-timing snapshot, so this call's
+	// cost is charged to the NEXT frame's measured interval. With
+	// flush-per-line, every flush that pushed FatFs across a 512-byte
+	// sector boundary did a physical SD write on the render thread;
+	// clean frames already sit at 16.71 ms against the 16.67 ms vblank
+	// budget, so that write cost exactly one dropped frame (33.4 ms).
+	// The stdio buffer is sized 32 KB at fopen -- larger than a whole
+	// 90 s bench log (~28 KB) -- so no SD write happens inside the
+	// timed loop; fclose at exit flushes. Trade-off: a hard crash now
+	// loses the SD log (the bottom-screen console still shows live
+	// stats); that is the right trade for a frame-time measurement.
+	if (logFile)
+		fputs(s, logFile);
+}
+
+static void printStats(int draws, bool final)
+{
+	double fps = win_sum_ms > 0 ? (win_frames * 1000.0 / win_sum_ms) : 0.0;
+	double avg = win_frames ? (win_sum_ms / win_frames) : 0.0;
+	printf("\x1b[1;0HJakP0-Build %d  spike2\n", BUILD_NUM);
+	if (real_mode)
+	{
+		printf("mode        : REAL %s\n", cfg_data);
+		printf("scene draws : %lu x repeat %d = %lu/frame\n",
+			real_total_draws, cfg_repeat, real_total_draws * cfg_repeat);
+		printf("tris/frame  : %lu\n", real_total_tris * cfg_repeat);
+		printf("textures    : %lu %s\n", bundle_textures,
+			textures_loaded ? "(real, village1.j3dt)" : "(CHECKER fallback)");
+	}
+	else
+	{
+		printf("mode        : synthetic (no data file)\n");
+		printf("draws/frame : %d (strips of %d tris)\n", draws, TRIS_PER_BATCH);
+		printf("tris/frame  : %d\n", draws * TRIS_PER_BATCH);
+	}
+	printf("FPS         : %.1f  (distinct frames)\n", fps);
+	printf("AVG ms      : %.2f\n", avg);
+	printf("MAX ms      : %.2f\n", win_max_ms);
+	printf("frames total: %llu\n", stat_frames);
+	if (merc_loaded)
+	{
+		double skin_avg = skin_win_frames ? skin_win_sum_ms / skin_win_frames : 0.0;
+		printf("merc        : sage-lod0 %lu verts %lu tris %lu draws %d bones\n",
+			merc_vcount, merc_tris, merc_dcount, merc_bones);
+		printf("skin ms     : avg %.3f  max %.3f  (window)\n", skin_avg, skin_win_max_ms);
+		printf("cam phase   : %s\n", cam_phase == 2 ? "B close-up on Samos" : "A village route");
+	}
+	if (real_mode)
+		printf("\nD-Up/D-Down: repeat +/-1\nSTART: exit (log -> sdmc:/jakp0-s2-log.txt)\n");
+	else
+		printf("\nD-Up/D-Down: draws +/-50\nSTART: exit (log -> sdmc:/jakp0-s2-log.txt)\n");
+
+	char buf[320];
+	snprintf(buf, sizeof(buf),
+		"%s mode=%s draws=%lu repeat=%d tris=%lu win_frames=%llu FPS=%.1f AVG=%.2f MAX=%.2f total_frames=%llu total_AVG=%.2f total_MAX=%.2f\n",
+		final ? "FINAL" : "STAT", real_mode ? cfg_data : "synthetic",
+		real_mode ? real_total_draws : (u32)draws, cfg_repeat,
+		real_mode ? real_total_tris * cfg_repeat : (u32)(draws * TRIS_PER_BATCH),
+		win_frames, fps, avg, win_max_ms,
+		stat_frames, stat_frames ? stat_sum_ms / stat_frames : 0.0, stat_max_ms);
+	logLine(buf);
+
+	if (merc_loaded)
+	{
+		double skin_avg = skin_win_frames ? skin_win_sum_ms / skin_win_frames : 0.0;
+		double skin_tot_avg = skin_tot_frames ? skin_tot_sum_ms / skin_tot_frames : 0.0;
+		snprintf(buf, sizeof(buf),
+			"%s merc=sage-lod0 phase=%c skin_avg=%.3f skin_max=%.3f skin_total_avg=%.3f skin_total_max=%.3f skin_frames=%llu\n",
+			final ? "FINAL" : "STAT", cam_phase == 2 ? 'B' : 'A',
+			skin_avg, skin_win_max_ms, skin_tot_avg, skin_tot_max_ms, skin_tot_frames);
+		logLine(buf);
+		skin_win_sum_ms = 0.0; skin_win_max_ms = 0.0; skin_win_frames = 0;
+	}
+
+	win_frames = 0; win_sum_ms = 0.0; win_max_ms = 0.0;
+}
+
+// ---- Scene ------------------------------------------------------------------
+static DVLB_s* vshader_dvlb;
+static shaderProgram_s program;
+static int uLoc_projection, uLoc_modelView;
+static C3D_Mtx projection;
+
+static void sceneInit(void)
+{
+	vshader_dvlb = DVLB_ParseFile((u32*)vshader_shbin, vshader_shbin_size);
+	shaderProgramInit(&program);
+	shaderProgramSetVsh(&program, &vshader_dvlb->DVLE[0]);
+	C3D_BindProgram(&program);
+
+	uLoc_projection = shaderInstanceGetUniformLocation(program.vertexShader, "projection");
+	uLoc_modelView  = shaderInstanceGetUniformLocation(program.vertexShader, "modelView");
+
+	C3D_AttrInfo* attrInfo = C3D_GetAttrInfo();
+	AttrInfo_Init(attrInfo);
+	AttrInfo_AddLoader(attrInfo, 0, GPU_FLOAT, 3); // v0=position
+	AttrInfo_AddLoader(attrInfo, 1, GPU_FLOAT, 2); // v1=texcoord
+	AttrInfo_AddLoader(attrInfo, 2, GPU_FLOAT, 3); // v2=colour
+
+	// Mono 400x240, scope 2: the pass bar is 60 fps MONO.
+	// Real mode needs the far plane past the village diagonal (~475 m).
+	Mtx_PerspTilt(&projection, C3D_AngleFromDegrees(60.0f), C3D_AspectRatioTop, 0.5f,
+		real_mode ? 900.0f : 200.0f, false);
+
+	if (!real_mode)
+	{
+		buildBatches();
+		C3D_BufInfo* bufInfo = C3D_GetBufInfo();
+		BufInfo_Init(bufInfo);
+		BufInfo_Add(bufInfo, vbo_data, sizeof(vertex), 3, 0x210);
+	}
+
+	makeCheckerTexture();
+	C3D_TexBind(0, &checker_tex);
+	bound_tex_id = -2;
+
+	// Known depth state (Build 4 applies per-draw depth-write from the
+	// bundle flags, so the default is pinned explicitly instead of
+	// relying on citro3d's implicit one).
+	C3D_DepthTest(true, GPU_GREATER, GPU_WRITE_ALL);
+	C3D_AlphaTest(false, GPU_GREATER, 0);
+
+	// TEV stage 0: texture x vertex colour (tfrag at baked midday).
+	C3D_TexEnv* env = C3D_GetTexEnv(0);
+	C3D_TexEnvInit(env);
+	C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+	C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
+}
+
+// Per-draw render state from the v3 flags word. Only touches the GPU
+// state that actually changed since the previous draw.
+static u32 applied_state = 0xFFFFFFFFu;
+static void applyDrawState(u32 flags)
+{
+	u32 key = flags & 0xFF07u; // blend, depth-write, atest on/off + aref
+	if (key == applied_state)
+		return;
+	applied_state = key;
+	if (flags & 1)
+		C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD,
+			GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA,
+			GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA);
+	else
+		C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD,
+			GPU_ONE, GPU_ZERO, GPU_ONE, GPU_ZERO);
+	C3D_DepthTest(true, GPU_GREATER, (flags & 2) ? GPU_WRITE_COLOR : GPU_WRITE_ALL);
+	if (flags & 4)
+		C3D_AlphaTest(true, GPU_GREATER, (int)((flags >> 8) & 0xFF));
+	else
+		C3D_AlphaTest(false, GPU_GREATER, 0);
+}
+
+// Build 9: skin + draw Samos once per frame (outside the repeat loop).
+// The skinning pass is timed here and charged to the skin_* counters,
+// NOT hidden inside the frame time (it is inside the frame interval
+// too -- the log reports both, so the price is visible either way).
+static void drawMerc(float t)
+{
+	if (!merc_loaded)
+		return;
+	u64 t0 = svcGetSystemTick();
+	composeBones(t);
+	skinMerc();
+	double ms = (svcGetSystemTick() - t0) / TICKS_PER_MS;
+	skin_win_sum_ms += ms; if (ms > skin_win_max_ms) skin_win_max_ms = ms; skin_win_frames++;
+	skin_tot_sum_ms += ms; if (ms > skin_tot_max_ms) skin_tot_max_ms = ms; skin_tot_frames++;
+
+	C3D_BufInfo* bufInfo = C3D_GetBufInfo();
+	BufInfo_Init(bufInfo);
+	BufInfo_Add(bufInfo, merc_dyn, sizeof(vertex), 3, 0x210);
+	for (u32 d = 0; d < merc_dcount; d++)
+	{
+		bindDrawTexture(merc_draws[d].tex_id);
+		applyDrawState(merc_draws[d].flags);
+		C3D_DrawElements(GPU_TRIANGLES, merc_draws[d].index_count,
+			C3D_UNSIGNED_SHORT, merc_idx + merc_draws[d].index_start);
+	}
+}
+
+static void sceneRender(int draws, float t)
+{
+	C3D_Mtx modelView;
+	if (real_mode)
+	{
+		// Scripted route (scope 2.3): ~75 s circular flight around the
+		// village1 centre (36.6, 20.8 in metres, from the FR3 bounds),
+		// radius 55 m, height ~9 m, looking at the village centre.
+		// One full loop = 75 s; the route then repeats.
+		// Build 9: this is PHASE A (t < 45 s). PHASE B blends over 2 s
+		// into a close-up orbit on Samos (see drawMerc / SAGE_POS).
+		float th = t * (2.0f * (float)M_PI / 75.0f);
+		float ex = 36.6f + 55.0f * sinf(th);
+		float ez = 20.8f + 55.0f * cosf(th);
+		float ey = 9.0f + 2.0f * sinf(t * 0.23f);
+		float tx = 36.6f, ty = 3.0f, tz = 20.8f;
+
+		float blend = (t - 45.0f) / 2.0f;
+		if (blend < 0.0f) blend = 0.0f;
+		if (blend > 1.0f) blend = 1.0f;
+		blend = blend * blend * (3.0f - 2.0f * blend); // smoothstep
+		cam_phase = (t >= 45.0f) ? 2 : 1;
+		if (blend > 0.0f)
+		{
+			float phi = SAGE_YAW + 0.9f * sinf((t - 45.0f) * (2.0f * (float)M_PI / 22.0f));
+			float cx = SAGE_POS[0] + 5.5f * sinf(phi);
+			float cz = SAGE_POS[2] + 5.5f * cosf(phi);
+			float cy = SAGE_POS[1] + 1.7f;
+			ex += (cx - ex) * blend;
+			ey += (cy - ey) * blend;
+			ez += (cz - ez) * blend;
+			tx += (SAGE_POS[0] - tx) * blend;
+			ty += ((SAGE_POS[1] + 1.45f) - ty) * blend;
+			tz += (SAGE_POS[2] - tz) * blend;
+		}
+		Mtx_LookAt(&modelView,
+			FVec4_New(ex, ey, ez, 1.0f),
+			FVec4_New(tx, ty, tz, 1.0f),
+			FVec4_New(0.0f, 1.0f, 0.0f, 0.0f),
+			false);
+	}
+	else
+	{
+		// Free camera: slow orbit + bob, rebuilt from scratch every frame.
+		float ex = 14.0f * sinf(t * 0.11f);
+		float ez = -20.0f + 14.0f * cosf(t * 0.11f);
+		float ey = 6.0f + 2.0f * sinf(t * 0.23f);
+		Mtx_LookAt(&modelView,
+			FVec4_New(ex, ey, ez, 1.0f),
+			FVec4_New(0.0f, 0.0f, -30.0f, 1.0f),
+			FVec4_New(0.0f, 1.0f, 0.0f, 0.0f),
+			false);
+	}
+
+	C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uLoc_projection, &projection);
+	C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uLoc_modelView, &modelView);
+
+	if (real_mode)
+	{
+		// Real StripDraw batching: per chunk, bind its vertex buffer once,
+		// then one indexed draw per upstream StripDraw, with the draw's
+		// texture (wiring point) and DrawMode state applied. repeat=N
+		// redraws the whole scene N times (submission-cost probe).
+		applied_state = 0xFFFFFFFFu; // state re-applied from draw 0 each frame
+		for (int rep = 0; rep < cfg_repeat; rep++)
+		{
+			for (int c = 0; c < num_chunks; c++)
+			{
+				j3d_chunk* ch = &chunks[c];
+				C3D_BufInfo* bufInfo = C3D_GetBufInfo();
+				BufInfo_Init(bufInfo);
+				BufInfo_Add(bufInfo, ch->verts, sizeof(vertex), 3, 0x210);
+				for (u32 d = 0; d < ch->dcount; d++)
+				{
+					bindDrawTexture(ch->draws[d].tex_id);
+					applyDrawState(ch->draws[d].flags);
+					C3D_DrawElements(GPU_TRIANGLES, ch->draws[d].index_count,
+						C3D_UNSIGNED_SHORT, ch->indices + ch->draws[d].index_start);
+				}
+			}
+		}
+		drawMerc(t);
+		return;
+	}
+
+	// The tfrag stand-in loop: N independent strip draws out of the one
+	// static buffer. No buffer re-upload, no per-frame vertex work.
+	for (int i = 0; i < draws; i++)
+		C3D_DrawArrays(GPU_TRIANGLE_STRIP, i * VERTS_PER_BATCH, VERTS_PER_BATCH);
+}
+
+static void sceneExit(void)
+{
+	for (u32 i = 0; i < tex_count_loaded; i++)
+		C3D_TexDelete(&bundle_tex[i]);
+	C3D_TexDelete(&checker_tex);
+	linearFree(vbo_data);
+	for (int c = 0; c < num_chunks; c++)
+	{
+		linearFree(chunks[c].verts);
+		linearFree(chunks[c].indices);
+		free(chunks[c].draws);
+	}
+	if (merc_loaded)
+	{
+		linearFree(merc_dyn);
+		linearFree(merc_idx);
+		free(merc_src);
+		free(merc_draws);
+	}
+	shaderProgramFree(&program);
+	DVLB_Free(vshader_dvlb);
+}
+
+int main()
+{
+	osSetSpeedupEnable(true); // New 3DS 804 MHz profile (scope ground rules)
+	gfxInitDefault();
+	consoleInit(GFX_BOTTOM, NULL);
+	C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
+
+	loadConfig();
+	int draws = cfg_draws;
+	loadRealData(); // sets real_mode if sdmc:/jakp0/<cfg_data> loads
+	bool tex_ok = loadTextureBundle(); // sdmc:/jakp0/village1.j3dt; checker fallback if absent
+	bool merc_ok = loadMerc(); // sdmc:/jakp0/village1-merc.j3dm; no character if absent
+
+	// Log header: build number on line 1, config on line 2 (scope 2.5).
+	logFile = fopen("sdmc:/jakp0-s2-log.txt", "w");
+	if (logFile)
+		setvbuf(logFile, NULL, _IOFBF, 32768); // all log writes stay in RAM until exit (hitch fix)
+	if (logFile)
+	{
+		char buf[320];
+		snprintf(buf, sizeof(buf), "JakP0-Build %d\n", BUILD_NUM);
+		logLine(buf);
+		if (real_mode)
+			snprintf(buf, sizeof(buf), "config mode=real data=%s chunks=%d verts=%lu draws=%lu tris=%lu repeat=%d bench_seconds=%d bundle_textures=%lu (real count loaded from village1.j3dt; 0 = bundle missing/failed, checker stand-in everywhere)\n",
+				cfg_data, num_chunks, real_total_verts, real_total_draws,
+				real_total_tris, cfg_repeat, cfg_bench_seconds, bundle_textures);
+		else
+			snprintf(buf, sizeof(buf), "config mode=synthetic draws=%d bench_seconds=%d max_batches=%d tris_per_batch=%d vbo_bytes=%u bundle_textures=%lu\n",
+				cfg_draws, cfg_bench_seconds, MAX_BATCHES, TRIS_PER_BATCH,
+				(unsigned)(sizeof(vertex) * VERTS_PER_BATCH * MAX_BATCHES), bundle_textures);
+		logLine(buf);
+		if (!tex_ok)
+		{
+			snprintf(buf, sizeof(buf), "textures FALLBACK: sdmc:/jakp0/village1.j3dt not loaded -- checker stand-in on every draw (setup issue, not a renderer failure)\n");
+			logLine(buf);
+		}
+		if (merc_ok)
+		{
+			snprintf(buf, sizeof(buf), "merc model=sage-lod0 verts=%lu tris=%lu draws=%lu bones=%d pos=(%.1f,%.2f,%.1f) idle=procedural (animation-design.md) phaseA=route 0-45s phaseB=closeup 45-90s\n",
+				merc_vcount, merc_tris, merc_dcount, merc_bones,
+				SAGE_POS[0], SAGE_POS[1], SAGE_POS[2]);
+			logLine(buf);
+		}
+		else
+		{
+			snprintf(buf, sizeof(buf), "merc FALLBACK: sdmc:/jakp0/village1-merc.j3dm not loaded -- no character this run (setup issue, not a renderer failure)\n");
+			logLine(buf);
+		}
+	}
+
+	C3D_RenderTarget* target = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
+	C3D_RenderTargetSetOutput(target, GFX_TOP, GFX_LEFT, DISPLAY_TRANSFER_FLAGS);
+
+	sceneInit();
+
+	u64 prevTick = svcGetSystemTick();
+	u64 startTick = prevTick;
+	float t = 0.0f;
+	int prev_phase = 1;
+
+	while (aptMainLoop())
+	{
+		hidScanInput();
+		u32 kDown = hidKeysDown();
+		if (kDown & KEY_START)
+			break;
+		if (real_mode)
+		{
+			if (kDown & KEY_DUP)   { cfg_repeat++; if (cfg_repeat > 40) cfg_repeat = 40; }
+			if (kDown & KEY_DDOWN) { cfg_repeat--; if (cfg_repeat < 1) cfg_repeat = 1; }
+		}
+		else
+		{
+			if (kDown & KEY_DUP)   { draws += 50; if (draws > MAX_BATCHES) draws = MAX_BATCHES; }
+			if (kDown & KEY_DDOWN) { draws -= 50; if (draws < 1) draws = 1; }
+		}
+
+		C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+			C3D_RenderTargetClear(target, C3D_CLEAR_ALL, CLEAR_COLOR, 0);
+			C3D_FrameDrawOn(target);
+			sceneRender(draws, t);
+		C3D_FrameEnd(0);
+
+		// One loop iteration = one distinct presented frame. Frame time
+		// is measured across the whole iteration (submit + sync/present).
+		u64 now = svcGetSystemTick();
+		double ms = (now - prevTick) / TICKS_PER_MS;
+		prevTick = now;
+		t += (float)(ms / 1000.0);
+
+		stat_frames++; stat_sum_ms += ms; if (ms > stat_max_ms) stat_max_ms = ms;
+		win_frames++;  win_sum_ms += ms;  if (ms > win_max_ms)  win_max_ms = ms;
+
+		if (cam_phase != prev_phase)
+		{
+			logLine("PHASE B closeup on Samos begins (camera blends over 2 s)\n");
+			prev_phase = cam_phase;
+		}
+
+		if (win_frames >= 30)
+			printStats(draws, false);
+
+		if (cfg_bench_seconds > 0 &&
+		    (now - startTick) / TICKS_PER_MS >= (double)cfg_bench_seconds * 1000.0)
+			break;
+	}
+
+	printStats(draws, true);
+	if (logFile)
+		fclose(logFile);
+
+	sceneExit();
+	C3D_Fini();
+	gfxExit();
+	return 0;
+}
