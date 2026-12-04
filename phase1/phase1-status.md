@@ -1,0 +1,86 @@
+# Jak 1 New 3DS — Phase 1 status at a glance
+
+Dec 3, 2026. Both Phase 0 spikes are **closed with hardware verdicts**.
+This page is the programme state in one read; the evidence lives in
+the verdict files and work logs it points at.
+
+## Spike 1 — GOAL compiler (ARMv6 backend): CLOSED ✅
+
+GOAL-compiled code runs correctly on Nate's real New 3DS.
+
+- Build 7 (Dec 3, 2026): **ARMV6 summary fails=0, verdict=ALL-PASS** —
+  all 10 generated-code checks pass on hardware (vector dot / length /
+  cross, vector+!, vector+*, normalize incl. the zero-NaN policy,
+  vector-matrix*, quaternion*, matrix*). Evidence:
+  `hardware-verdict-build5.md` (Build 7 section).
+- The road there: Build 3 died silently in the check section; Build 6's
+  breadcrumbs named the faulting function (`vector-cross`); the root
+  cause was the C inline-asm call wrapper clobbering a register before
+  reading its operands — a class bug in all 5 multi-operand call sites,
+  fixed as a class with real AAPCS trampolines (`goal_trampoline.s`).
+- Real-mix performance: SOAK-REAL (re-derived Sandover frame math mix)
+  = **1.103 ms/frame on hardware**, inside the 4.0 ms budget — the
+  game's actual math load is cheap; the scary 14.9 ms figure was an
+  invented mix and is retired.
+- Backend coverage: 40 of 42 IR ops lowered. The 2 stubs are named
+  below as a remaining rock, not a surprise.
+
+## Spike 2 — citro3d renderer: numbers stand ✅
+
+Sandover Village (village1) renders from real extracted data on
+hardware, in the from-scratch renderer:
+
+| Build | Scene | Result |
+|---|---|---|
+| 2 | terrain only, 102 draws / 64,404 tris | repeat=1 **~59 fps**; repeat=3 ~44; repeat=6 ~22.5 |
+| 4 | full static scene (tfrag+tie), 407,276 tris, checker | ~25 fps, no hitch spikes |
+| 5 | same scene, **667 real textures** | **~35 fps** (AVG 28.52 ms, MAX 32.54) — real textures+mips are *cheaper* than the pathological checker |
+| 8 | + shrub layer, 264 draws / 508,695 tris | **awaiting Nate's run** — the vegetation price |
+
+Texture pipeline proven end to end: 667 textures → 2.63 MB
+(ETC1 412 / ETC1A4 220 / fallback formats 35). One item still rides on
+Nate's eyes: the **ETC1A4 alpha byte-order verdict** (smooth fades /
+clean cutouts vs blocky scrambled transparency) — asked on the Build 5
+and Build 8 cards, not yet answered. It changes nothing structural:
+wrong = one converter byte-order flip.
+
+Re-graded odds after real data (Dec 3, 2026): Sandover locked-60
+~60%, whole-game locked-60 ~15%, locked-30 ~90%. Nate's gate stands:
+60 fps is the pass bar; solid-30 is a stop-and-decide, not a pass.
+The formal Phase 0 exit report (scope §4) — verdicts page, fidelity
+ledger, re-priced Phase 1 — is still to be written up from these
+numbers for his go / redefine / park call.
+
+## What Phase 1 still has on the table (the big rocks)
+
+1. **Characters: the merc layer + animation.** Everything static in
+   Sandover now renders (tfrag + tie + shrub). What has never been
+   converted or drawn: merc — the skinned-actor bucket (Jak, Daxter,
+   NPCs) — and the animation system that drives it. Deliberately
+   parked for the animation lane; it is the largest single remaining
+   renderer rock and the gate to anything that moves.
+2. **Texture streaming for the heavy levels.** Village1 is resident
+   whole (2.63 MB of textures) and that does not scale: Citadel's
+   texture set is ~35.4 MB and lavatube's geometry runs ~2.4×
+   village1's. Levels bigger than Sandover need a streaming/residency
+   policy designed before they can fly at all.
+3. **The ARM backend's last 2 IR ops.** `IR_Int128Math3Asm` /
+   `IR_Int128Math2Asm` (GOAL's 128-bit integer ops, `.paddw` family)
+   are stubbed — the math slice uses none, so the spike didn't need
+   them. Lane-wise 32-bit adds/subs over register pairs; estimated
+   small. Implement only when real game code reaches for them, and
+   let a failing check name the day.
+4. **Carried debts, named in the scope and still open:** dynamic
+   time-of-day (lighting is baked at midday; restoring the cycle is a
+   measured Phase 1 cost, not yet paid), VIS culling (the flight
+   harness still draws everything unculled — the 60 fps road runs
+   through it), the GOAL process model (Spike 1's stretch slice —
+   suspend/resume processes — was not needed to close the spike and
+   remains unconfronted), and audio (untouched by Phase 0 entirely).
+
+## Current test
+
+**Build 8** — the full-vegetation flight (see
+`builds/TEST-CARD-BUILD8.md`): Build 5's harness + the shrub layer,
+508,695 tris unculled. It prices the greenery and re-asks the alpha
+question with a scene full of cutout foliage as witnesses.

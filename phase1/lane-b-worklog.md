@@ -189,3 +189,35 @@ GEQUAL aref=38 with blend on). No loader change is needed: a future
 build just ships the new bundle and points config `data=` at it.
 **Merc/characters remain parked for the animation lane** — not
 attempted here.
+
+---
+
+# Lane B addendum — Build 8: the full-vegetation flight
+
+Dec 3, 2026. Both spikes closed (Spike 1: Build 7 ARMV6 ALL-PASS on
+hardware; Spike 2: Build 5's numbers stand), so the flight line takes
+the converted shrub layer up:
+
+- `phase1/spike2-b8/` — Build 5's harness copied verbatim; the ONLY
+  source changes are `BUILD_NUM` 5→8 and the header comment (Build 8
+  block added, stale "Shrub NOT in this build" line corrected). No
+  loader change, per the shrub conversion's assessment (J3DL v3
+  unchanged, MAX_CHUNKS 40 ≥ 16).
+- Verified in the compiled artefact: `mov r3, #8` feeds main's
+  log-header snprintf, `mov r1, #8` the console banner. Build is
+  clean (only the pre-existing strncpy warning carried since Build 2).
+- `builds/JakP0-Build8.3dsx`; `builds/sdcard-b8/` — `3ds/` 3dsx,
+  `jakp0/config.txt` (data=village1-full-shrub-geo0.bin, repeat=1,
+  bench_seconds=90), the combined bundle (md5 matches
+  `phase1/shrub/`'s validated copy), `village1.j3dt` carried over
+  from sdcard-b5 unchanged.
+- `builds/TEST-CARD-BUILD8.md` (also `phase1/TEST-CARD-BUILD8.md`).
+  The card states the expectation honestly: +101,419 tris (+24.9%)
+  and +145,939 verts (+28.9%) of alpha-tested, blended vegetation,
+  drawn unculled — a real dip from Build 5's ~35 fps is expected,
+  plausibly high-20s fps; the log prices it exactly. The ETC1A4
+  alpha verdict is re-asked with the shrub foliage (all cutout)
+  as fresh witnesses.
+- `phase1/phase1-status.md` written alongside: spike closures and
+  Phase 1's remaining big rocks (merc+animation, texture streaming,
+  the 2 stubbed 128-bit IR ops, carried debts) in one page.
