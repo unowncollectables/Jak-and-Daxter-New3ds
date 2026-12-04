@@ -1,8 +1,12 @@
 # Jak 1 New 3DS — Phase 1 status at a glance
 
-Dec 3, 2026. Both Phase 0 spikes are **closed with hardware verdicts**.
-This page is the programme state in one read; the evidence lives in
-the verdict files and work logs it points at.
+Updated Dec 4, 2026 (night shift 1). Both Phase 0 spikes are
+**closed with hardware verdicts**, and the formal Phase 0 exit
+report is written: `phase1/phase0-exit-report.md` — Spike 1 PASS,
+Spike 2 STOP-AND-DECIDE on Nate's 60 fps gate, decision asked:
+go / redefine / park. This page is the programme state in one
+read; the evidence lives in the verdict files and work logs it
+points at.
 
 ## Spike 1 — GOAL compiler (ARMv6 backend): CLOSED ✅
 
@@ -35,62 +39,86 @@ hardware, in the from-scratch renderer:
 | 2 | terrain only, 102 draws / 64,404 tris | repeat=1 **~59 fps**; repeat=3 ~44; repeat=6 ~22.5 |
 | 4 | full static scene (tfrag+tie), 407,276 tris, checker | ~25 fps, no hitch spikes |
 | 5 | same scene, **667 real textures** | **~35 fps** (AVG 28.52 ms, MAX 32.54) — real textures+mips are *cheaper* than the pathological checker |
-| 8 | + shrub layer, 264 draws / 508,695 tris | **awaiting Nate's run** — the vegetation price |
+| 8 | + shrub layer, 264 draws / 508,695 tris | **~27.9 fps** (AVG 35.88 ms, MAX 39.88) — the vegetation price is ~7.4 ms vs Build 5 |
+| 15 | village2 static via texcache, 590,437 tris | ~23.7 fps (AVG 42.12 ms), texcache hardware-proven exact |
+| 17 | selector: village1 (13-char cast) then village2 (9-char cast), one launch | village1 FINAL AVG 53.53 ms; village2 FINAL AVG 50.02 ms — selector hardware-proven |
 
 Texture pipeline proven end to end: 667 textures → 2.63 MB
 (ETC1 412 / ETC1A4 220 / fallback formats 35). One item still rides on
 Nate's eyes: the **ETC1A4 alpha byte-order verdict** (smooth fades /
 clean cutouts vs blocky scrambled transparency) — asked on the Build 5
-and Build 8 cards, not yet answered. It changes nothing structural:
-wrong = one converter byte-order flip.
+and later cards, still not answered as of Dec 4. It changes nothing
+structural: wrong = one converter byte-order flip. A host-side audit
+(Lane F) is in flight on night shift 1.
 
-Re-graded odds after real data (Dec 3, 2026): Sandover locked-60
-~60%, whole-game locked-60 ~15%, locked-30 ~90%. Nate's gate stands:
-60 fps is the pass bar; solid-30 is a stop-and-decide, not a pass.
-The formal Phase 0 exit report (scope §4) — verdicts page, fidelity
-ledger, re-priced Phase 1 — is still to be written up from these
-numbers for his go / redefine / park call.
+Nate's gate stands, and the exit report grades it exactly that
+way: 60 fps is the pass bar; solid-30 is a stop-and-decide, not a
+pass. **No full-scene configuration has met the 60 fps pass bar,
+and none of the flights culls yet** — every number above is
+unculled. The earlier re-graded odds (Sandover locked-60 ~60%,
+whole-game ~15%, locked-30 ~90%) are **retired**: they were a
+Dec 3 judgement with no record behind them, and the exit report
+replaces them with the measured position — sub-30 with casts,
+~25–35 fps static unculled, 60 unproven with the culling road
+unbuilt. The go / redefine / park call is Nate's, on the exit
+report.
 
 ## What Phase 1 still has on the table (the big rocks)
 
-1. **Characters: the merc layer + animation.** OPENED by Build 9
-   (Dec 3, animation lane): the whole village1 merc layer is
-   converted census-exact (50 models, 44,080 real tris, full
-   skinning data) into `village1-merc.j3dm`, and Samos renders and
-   animates for the first time — CPU skinning (design + cost model
-   in `phase1/merc/animation-design.md`; modelled 0.2–0.5 ms per
-   character per frame, device-timed by the build itself), with a
-   procedural idle standing in for real joint-anim clips, whose
-   extraction path (DGO `-jg`/`-ja` art groups) is mapped in
-   `phase1/merc/real-animation-path.md`. Still inside this rock:
-   real animation playback, the rest of the cast placed (needs
-   actor positions), blerc faces, envmap effects — and Jak/Daxter
-   themselves: their art groups are NOT in the FR3 merc data at
-   all (named finding; an art-group extraction problem, not a
-   conversion gap). Build 9's hardware verdict: Samos flies at
-   ~26 fps in the full scene, but skinning measured 2.237 ms/frame
-   — the 0.2–0.5 ms cost model falsified ~5–10×. Build 10 (below)
-   is the optimisation pass answering it.
-2. **Texture streaming for the heavy levels.** DESIGNED + first
-   implementation landed in Build 15 (phase1/streaming/): per-level
-   bundles with a remap pool and a 16 MiB LRU budget; citadel's true
-   census is 1,216 textures / 35.4 MB source (~8.09 MiB ETC est.).
-   Still open inside this rock: async/DMA loads, neighbour
-   pre-load in a real multi-level harness, crossfade, and a citadel
-   conversion to prove the top of the range.
-3. **The ARM backend's last 2 IR ops.** `IR_Int128Math3Asm` /
+1. **Culling / LOD — now the centre of gravity.** The flight
+   harness still draws everything unculled; VIS traversal, tfrag
+   LOD bias, lowres-tree substitution and fog-as-cap (scope
+   §2.4 knobs) are unbuilt. Lavatube's host bench shows
+   chunk-level culling alone barely helps there (99.4% of tris
+   still drawn on the orbit), so this is tfragment-granularity
+   VIS work. It is the only item that can move the 60 fps gate.
+   Lane B (lavatube cast + culling) is in flight on night
+   shift 1 — no results claimed yet.
+2. **Characters: the merc layer + animation.** The village1 merc
+   layer is converted census-exact (50 models, 44,080 real tris,
+   full skinning data), and **real animation playback is done**:
+   the art-group path is extracted and reconciled (4,162/4,162
+   blocks village1), Samos plays his real idle (Build 11, seen
+   by Nate), and Jak + Daxter — whose art groups turned out to
+   live in GAME.fr3, converted in Build 12 with the merc
+   converter's `--tex-offset` — animate with real clips at real
+   placements alongside the full 13-character village1 cast
+   (Build 14) and village2's 9-character cast (Builds 16–17).
+   Citadel's cast landed on night shift 1 (Lane A: 14 rows,
+   host-validated PASS 14/14, `citadel/cast-integration.md`),
+   awaiting convergence + hardware. Still inside this rock:
+   skinning cost at cast scale (Build 9 measured 2.237 ms/char;
+   Build 10's optimisation brought the class to ~0.93 ms/char —
+   still ~+14 ms for a 13-char cast over the empty scene;
+   round 2 is Lane C, in flight), blerc faces (converted
+   nowhere yet — faces stay neutral, eyes render but blinking
+   does not happen), and envmap effects (24 in the layer, base
+   draws only).
+3. **Texture streaming for the heavy levels.** LANDED in
+   Build 15 and hardware-proven (`phase1/streaming/`): per-level
+   J3DT bundles with a (slot, local id) remap pool and a 16 MiB
+   LRU budget; texcache exact on hardware twice (Builds 15, 17:
+   737 loads, 0 misses, 3,108,544 B resident on village2).
+   Citadel is converted (1,216 textures / 35.4 MB source,
+   ~8.09 MiB ETC est.; 666,996 tris) and lavatube too
+   (1,087,696 tris) — both flew as static first flights in
+   Build 17's package, with no hardware FINAL logged for either
+   yet. Still open inside this rock: async/DMA loads, texture
+   crossfade, and neighbour pre-load / prediction in a real
+   multi-level harness.
+4. **The ARM backend's last 2 IR ops.** `IR_Int128Math3Asm` /
    `IR_Int128Math2Asm` (GOAL's 128-bit integer ops, `.paddw` family)
    are stubbed — the math slice uses none, so the spike didn't need
    them. Lane-wise 32-bit adds/subs over register pairs; estimated
    small. Implement only when real game code reaches for them, and
    let a failing check name the day.
-4. **Carried debts, named in the scope and still open:** dynamic
-   time-of-day (lighting is baked at midday; restoring the cycle is a
-   measured Phase 1 cost, not yet paid), VIS culling (the flight
-   harness still draws everything unculled — the 60 fps road runs
-   through it), the GOAL process model (Spike 1's stretch slice —
-   suspend/resume processes — was not needed to close the spike and
-   remains unconfronted), and audio (untouched by Phase 0 entirely).
+5. **Carried debts, named in the scope and still open:** dynamic
+   time-of-day (lighting is baked at midday; restoring the cycle is
+   a Phase 1 cost, not yet measured or paid), the GOAL process
+   model (Spike 1's stretch slice — suspend/resume processes — was
+   not needed to close the spike and remains unconfronted),
+   collision/gameplay logic (no GOAL game code runs yet), and
+   audio (untouched by Phase 0 entirely).
 
 ## Current test
 
@@ -99,6 +127,8 @@ Build 8's full scene (508,695 tris) + Samos skinned and idling in the
 village (5,163 tris), with a Phase B close-up camera on him after
 45 s. It prices CPU skinning on device and re-asks the alpha
 question. Build 8 (full vegetation) remains the scene-cost baseline.
+**Hardware verdict (Dec 3): ~26 fps, skinning 2.237 ms/frame — the
+cost model falsified; Build 10 is the answer.**
 
 **Build 10** — the skinning A/B (see `builds/TEST-CARD-BUILD10.md`):
 Build 9 with only the skinning implementation replaced — load-time
@@ -107,8 +137,8 @@ buffers, VFP assembly for the hot buckets, hoisted composeBones
 (`phase1/merc/skin-optimisation.md`). Host evidence: bone palettes
 bit-identical to Build 9, asm bit-identical to the C path under
 qemu-arm, positions within 7.6e-06 m of Build 9 over the full idle
-cycle. Modelled skinning ≈0.37–0.45 ms vs Build 9's measured
-2.237 ms; Nate's run is the verdict.
+cycle. **Hardware verdict (Dec 3): skin_total_avg 0.927 ms — 2.4×
+faster, above the modelled 0.37–0.45; frame 37.32 ms.**
 
 **Build 11** — the first REAL animation (see
 `builds/TEST-CARD-BUILD11.md`): the art-group extractor spike landed
@@ -195,6 +225,9 @@ placements, janim clips, 5-shot tour). BUILD_NUM=14 verified in
 the compiled ELF at both banner sites. **Hardware verdict
 (Dec 4, log side): alignment fix PROVEN — all 13 characters load
 and animate; full-cast frame total_AVG 53.61 ms (~18.7 fps).**
+Nate's eyes (Dec 4): general visual pass — "the rest looked good
+to me"; Keira/evilplant trap-checks not individually watched, so
+they stand as no-anomaly-reported; foliage alpha still open.
 
 **Build 15** — the second level + texture streaming (see
 `builds/TEST-CARD-BUILD15.md`, `phase1/build15-worklog.md`).
@@ -215,7 +248,12 @@ camera). Village2's cast is converted and placed on paper
 (169 actors, identity transform confirmed) but its J3DA clips are
 not extracted yet — characters are the named next step, not in
 this build. BUILD_NUM=15 verified in the compiled ELF at both
-banner sites. Awaiting Nate's hardware verdict.
+banner sites. **Hardware verdict (Dec 4): TEXCACHE PROVEN —
+737 loads, 0 misses, resident 3,108,544 B, purges 0; frame
+AVG 42.12 ms (~23.7 fps), MAX 44.20, tightest pacing yet.**
+Nate's eyes: colours "starting to be right but not everything
+was there" — most plausibly the empty village (chars=0) plus
+per-surface colour gaps, not missing texture loads.
 
 **Build 16** — the re-issue + Rock Village populated (see
 `builds/TEST-CARD-BUILD16.md`, `phase1/build16-worklog.md`,
@@ -251,4 +289,28 @@ LOADPROGRESS log lines. Lavatube (34 chunks / 1,087,696 tris) and
 citadel (17 chunks / 666,996 tris) join the package and the
 selector as first flights — static scenes, no casts yet, orbits
 derived from their bundles' vertex bounds. BUILD_NUM=17.
-Awaiting Nate's hardware verdict.
+**Hardware verdict (Dec 4, Nate's log): SELECTOR PROVEN — both
+villages flew in ONE launch, no config swapping. village1 FINAL
+total_AVG 53.53 ms (in line with Build 14's 53.61), village2
+FINAL total_AVG 50.02 ms populated. Texcache exact again:
+737 loads, 0 misses, resident 3,108,544 B. No FINAL lines for
+lavatube/citadel in the log — his tries on those, and the
+loading-bar / selector-feel eyes items, stay open.**
+
+## Night shift 1 (Dec 4, from ~02:41 EST)
+
+- **Lane A — citadel cast: LANDED.** CIT.DGO extracted
+  (2,434/2,434 blocks exact), 14-row cast integrated in
+  `spike2-b18-citadel`, host validator PASS 14/14
+  (`citadel/cast-integration.md`). Awaiting convergence into a
+  numbered build + Nate's hardware verdict.
+- **Lane B — lavatube cast + culling: IN FLIGHT** at status
+  write time. No results claimed.
+- **Lane C — skinning cost round 2: IN FLIGHT.** No results
+  claimed.
+- **Lane E — Phase 0 exit report: WRITTEN**
+  (`phase1/phase0-exit-report.md`); this status refresh is
+  part of the same lane.
+- **Lane F — ETC1A4 alpha host-side audit: IN FLIGHT.**
+- Queue item 4 (selector/bar polish from Nate's Build 17
+  comments) stays armed for his eyes verdicts when they land.
