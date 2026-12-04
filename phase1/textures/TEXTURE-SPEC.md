@@ -146,17 +146,23 @@ for each level compute its size from the current dims, advance.
   the block).
 - **ETC1A4:** same block tiling as ETC1; each block is 16 bytes =
   **8 bytes alpha first, then the 8-byte ETC1 colour block**. Alpha
-  bytes hold 16 4-bit values, one per pixel in row-major order within
-  the 4×4 block, high nibble first; decoded alpha = `nibble * 17`
-  (alpha was normalised to 0–255 by the converter, §3 above).
+  bytes hold 16 4-bit values in the PICA hardware sequence: pixel
+  `(x, y)` sits at sequence index `n = x*4 + y` (**column-major**),
+  in byte `n/2`, **low nibble if `n` is even, high nibble if odd**
+  (equivalently nibble `n` = bits `4n..4n+3` of the little-endian
+  alpha u64); decoded alpha = `nibble * 17` (alpha was normalised
+  to 0–255 by the converter, §3 above).
 
-> ⚠️ **One hardware-verification item for Build 4:** the ETC1A4 alpha-
-> block convention above (alpha-half first, nibbles row-major) is the
-> documented PICA/ETC1A4 layout as implemented by common 3DS tooling,
-> but it has not yet been confirmed on Nate's hardware. If alpha looks
-> scrambled while colour is right, this block order is the first suspect
-> — colour-only (ETC1) textures are unaffected either way. Flag the
-> verdict back to the texture lane.
+> ✅ **Hardware-verification item CLOSED (Dec 4, 2026, Lane F audit +
+> Lane G fix):** the original packing (alpha-half first, nibbles
+> row-major, high nibble first) was proven WRONG against Azahar's
+> hardware-validated PICA decoder and FR3 ground truth — hardware
+> decoded shipped alpha as a per-block permutation (transpose +
+> adjacent-pair swap), binary witnesses at RMSE 67–103 vs source.
+> The converter now packs column-major, low-nibble-first as above,
+> and all six bundles were re-issued. Full evidence:
+> `etc1a4-alpha-audit.md`; re-issue record: `etc1a4-reissue.md`.
+> Colour-only (ETC1) textures were never affected.
 
 ## Loading recipe (citro3d)
 

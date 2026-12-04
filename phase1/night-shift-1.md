@@ -31,9 +31,50 @@ verdicts land via the parent agent and get folded in when they arrive.
 5. Convergence builds (numbered, full zips) after lanes report
 
 ## Iterations
+- Lane H (Build 19 convergence) DONE: `phase1/spike2-b19/` merges
+  all three B18 trees (citadel base + skin round 2 + lavatube
+  cast/culling); hand-resolved collisions: BUILD_NUM banner block,
+  Char/MAX_CHARS 16, LEVELS[] (citadel cast=3 kept, lavatube
+  cast=4 + cull=1/cell=100), applyLevel cast chain; one
+  merge-introduced fix (Lane C skin-field init added to the citadel
+  + lavatube cast setups). Builds clean; BUILD_NUM=19 verified in
+  the ELF at all three banner sites (disassembly). Citadel
+  validator PASS 14/14; lavatube census clean. **qemu-arm STILL
+  absent — Lane C's bucket-1 bit-exact qemu check remains owed.**
+  Package: builds/jakp0-build19-sdcard.zip (44 files, ~174 MB);
+  all five .j3dt md5s match Lane G's corrected values; lavatube
+  cast files added — plus `lavatube-merc.j3dm`, which was NOT in
+  sdcard-b18 despite the brief (cast cannot load without it;
+  flagged in phase1/build19-merge.md). Card:
+  builds/TEST-CARD-BUILD19.md; manifest:
+  phase1/build19-push-manifest.md.
 - 02:41 shift opened; lanes A/B/C dispatched in parallel. Each lane
   works in its own tree copy (spike2-b18-*) so main.c edits never
   collide; convergence merges.
+- Lane C (skinning round 2) reported: tree `spike2-b18-skin/`
+  (builds clean, banner 18). Decomposition from B12 hardware FINALs:
+  anim eval is 24–34% of per-char cost, skinChar ≈156 cycles/vert;
+  the inside-compose / inside-skinChar split was not measurable from
+  records, so the lane build adds per-char sub-timers (sub_tq /
+  sub_walk / sub_fold / sub_bucket / sub_flush + skip counters) to
+  the FINAL lines — the next hardware run prices everything.
+  Landed: (1) unchanged-pose skip (bit-exact, host-simulated over
+  the full idle cycle, 0 diffs; 1-frame clips now evaluate at
+  frac=0, ≤1 ULP, so statues engage it); (2) half-rate anim+skin
+  for background cast (heroes/riders/parents full rate; tradeoff
+  named: background idle updates at ~10–13 Hz); (3) bucket-1
+  unit-weight asm path — census shows EVERY model in all three
+  bundles has all bucket-1 weights exactly 1.0f; new asm loop is
+  23 vs 28 instr/vert, bit-exact (disassembly-diff + C-mirror
+  proof; qemu vanished from the VM mid-task, re-run at
+  convergence). Modelled cast effect: 13-char cast ≈13.98 →
+  ≈9.4 ms, frame ≈53.6 → ≈49.0 ms — MODELLED, hardware decides.
+  Azahar smoke blocked in-lane (app produced no log in 120 s in
+  two GL configs); an `autofirst=1` config hook was added so the
+  next attempt needs no input injection. Full record:
+  phase1/merc/skin-round2.md. Remaining: bucket-3 asm (yakow is
+  41% bucket-3 in C), 2-verts/iteration interleave, distance-based
+  rate policy, partial flush.
 - Lane A (citadel cast) DONE: CIT.DGO extracted (2,434/2,434 blocks
   exact), 14-row cast integrated in spike2-b18-citadel (5 babak,
   Keira-at-exit, 4 cages + 4 sages — green sage is the Samos 1.5×
@@ -98,6 +139,28 @@ verdicts land via the parent agent and get folded in when they arrive.
   re-graded odds retired and flagged in the report). Record
   gaps named in the report: no screenshot evidence pack on
   disk; dynamic time-of-day price never measured.
+- Lane G (ETC1A4 alpha fix + full texture-bundle re-issue) DONE:
+  the audit's prescribed packing fix applied to `fr3_to_tex.cpp`
+  `encode_level()` (column-major sequence `n = x*4 + y`,
+  low-nibble-first; pre-fix source kept as `fr3_to_tex.cpp.prefix`;
+  TEXTURE-SPEC.md ETC1A4 paragraph updated, its hardware warning
+  closed). ALL SIX bundles re-issued from the same FR3s (combined
+  via merge_j3dt.py, MERGE VERIFY PASS): sizes, texture counts and
+  manifests byte-identical to pre-fix. Scope verified per bundle:
+  header + all records identical, non-ETC1A4 payloads identical,
+  diffs confined to ETC1A4 alpha halves (colour halves identical,
+  per-block alpha nibble multisets preserved) — 1,275 ETC1A4
+  textures, 2,228,575 alpha bytes changed, no scope escapes.
+  Witnesses re-decoded under hardware semantics vs FR3 ground
+  truth now match the audit's INTENDED column exactly (Tex 38 /
+  293 / shrub-112 → RMSE 0.00, 100% exact; Tex 13 → 7.11
+  quantisation-only; shrub-107 → 3.33); control decode of the old
+  bundle reproduced the audit's hardware RMSEs to the digit.
+  Re-issued bundles staged into phase1 level dirs +
+  builds/sdcard-b17 + builds/sdcard-b18 (b5–b16 staging and
+  shipped zips untouched — frozen build records). No package
+  built; Build 19 convergence lane packages. Full record with
+  old/new md5s: phase1/textures/etc1a4-reissue.md.
 
 ## Lane D — Build 18 convergence (Dec 4, night shift 1)
 
@@ -132,3 +195,48 @@ verdicts land via the parent agent and get folded in when they arrive.
 - Test card: builds/TEST-CARD-BUILD18.md. Push manifest (code +
   docs only, no game data): phase1/build18-push-manifest.md.
   Nothing pushed — coordinator's call.
+- ~03:00 Coordinator convergence: Build 18 PUSHED (commit
+  0bed02bc — spike2-b18-citadel tree, citadel cast docs/scripts,
+  TEST-CARD-BUILD18, this log) and Lane E docs PUSHED (commit
+  0af5ee9a — phase0-exit-report.md + refreshed phase1-status.md).
+  Sync records appended (18 entries). Build 18 zip is Nate's
+  first test of the morning queue.
+- Lane B (lavatube cast + culling): DONE. Cast: LAV.DGO extracted
+  (25 art groups, reconciliation EXACT 1,687/1,687); lavatube has
+  exactly ONE character actor — Keira (assistant-lavatube-start,
+  flip main 178.4° → fold OFF + feet-corr (4.804, 5.717),
+  auth_face +172.80°, offset −0.976 off support 32.312, K=92) —
+  plus the energy-hub set-piece (hub bind pose; base idle, fold
+  OFF, main is a +18.576 m translation; both doors BIND POSE —
+  their janim is a one-shot open/close seek cycle, seam RMS
+  23.88 m). All 90 mass-prop instances measured per type and
+  named non-placements (spec: phase1/lavatube/cast-integration.md).
+  CastEntry table + setupCharsLavatube() in spike2-b18-lavatube
+  (cast code 4 — Lane A took 3 for citadel), builds clean.
+  Culling: bundle carries NO visgroups (format has no section —
+  named wall). Plain chunk/draw AABB frustum culling is a dead
+  end on the orbit camera (host bench: 99.4% / 97.8% drawn —
+  instancing-inflated AABBs). Shipped instead: load-time
+  spatial-cell partition (100 m XZ cells, tight AABBs, index
+  buffer re-permuted per draw so cull-OFF renders identical
+  geometry), frustum-culled in flight; host bench draws 54.1%
+  of tris (588k of 1,088k) for ~990 draws/frame. LOD honestly
+  NOT implemented (geo0-only bundle; geo2/geo3 potential
+  measured for a future bundle lane). STAT/FINAL lines carry
+  cull= + drawn_tris_avg/drawn_draws_avg for the hardware A/B
+  (config cull=0/1). Azahar: selector driven headless (xctl
+  XTest works — A selected, bar ran, START exited, log
+  flushed), BUT lavatube cannot load in Azahar: LOAD FAILED at
+  chunk 20/34 on BOTH Build 18 and unmodified Build 17
+  (Azahar's 3dsx linear heap exhausts ~30 MiB into the 48.4 MiB
+  geometry) — emulator limit, not a regression; no Azahar frame
+  numbers exist for this level. Hardware A/B is the verdict.
+  Records: phase1/lavatube/cast-integration.md + culling.md.
+- ~03:35 Coordinator: Lane G push (converter fix + audit docs +
+  skin-round2 record) hit the runtime approval gate and the card
+  TIMED OUT unanswered — the push did NOT execute. Staged and
+  ready to re-run in one step: paths file
+  ~/workspace/repo-push/jak-etc1a4.paths-nul (7 code/doc paths,
+  no game data). Flagged to the parent as needing approval; per
+  shift rules the queue continues around it (Build 19 convergence
+  does not depend on this push).

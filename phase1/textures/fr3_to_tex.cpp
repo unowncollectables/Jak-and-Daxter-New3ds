@@ -479,11 +479,20 @@ static EncodedLevel encode_level(const std::vector<uint8_t>& rgba, int w, int h,
           }
         uint8_t* dst = &blocks[((size_t)by * (pw / 4) + bx) * block_bytes];
         if (fmt == FMT_ETC1A4) {
-          // alpha first: 16 nibbles, pixel i (row-major) -> nibble i,
-          // high nibble first within each byte (PICA ETC1A4 layout).
-          for (int i = 0; i < 16; i += 2) {
-            uint8_t hi = (uint8_t)(ablk[i] >> 4), lo = (uint8_t)(ablk[i + 1] >> 4);
-            dst[i / 2] = (uint8_t)((hi << 4) | lo);
+          // alpha first: 16 nibbles in the PICA hardware sequence —
+          // pixel (x,y) -> sequence index n = x*4 + y (column-major),
+          // byte n/2, LOW nibble if n is even, high if odd (Azahar/
+          // PICA200 ETC1A4 decode: nibble n = bits 4n..4n+3 of the
+          // little-endian alpha u64). Fixed per etc1a4-alpha-audit.md
+          // (Lane F): the previous row-major, high-nibble-first packing
+          // permuted alpha inside every block on hardware.
+          for (int n = 0; n < 16; n++) {
+            int x = n / 4, y = n % 4;  // column-major sequence
+            uint8_t nib = (uint8_t)(ablk[y * 4 + x] >> 4);
+            if (n & 1)
+              dst[n / 2] |= (uint8_t)(nib << 4);
+            else
+              dst[n / 2] = nib;  // low nibble first
           }
           encode_etc1_block(blk, dst + 8);
         } else {
