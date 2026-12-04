@@ -118,5 +118,29 @@ placement compensated in the palette fold), host-validated for pose
 coherence (`artgroup/validate_sage_anim.py`, PASS; C evaluator
 agrees to 0.001 mm). Samos plays `sage-idle-ecorocks-breathe`, his
 real 1.87 s default idle, through Build 10's skinning slot; anim
-eval is timed separately (`anim_total_avg`). Awaiting Nate's
-hardware verdict.
+eval is timed separately (`anim_total_avg`). **Nate's verdict
+(Dec 3): he saw the animation** — anim 0.260 ms, skinning ~1.07 ms,
+frame 37.44 ms, all inside budget. (Its log banner wrongly read
+"Build 10" — BUILD_NUM wasn't bumped; fixed in Build 12.)
+
+**Build 12** — the heroes (see `builds/TEST-CARD-BUILD12.md`):
+Build 11's flight + Jak standing in Sandover playing
+`eichar-stance-loop` (11 f, 1.485 s), Daxter riding his left
+shoulder playing `sidekick-stance-loop`, Samos still breathing.
+Lane A converted eichar/sidekick geometry from GAME.fr3 (new
+`--tex-offset` in the merc converter; Jak 3,328 verts / 3,593 tris,
+Daxter 1,311 / 1,296, census-reconciled in
+`phase1/merc/game-merc-conversion.md`) and merged a combined
+1,013-texture bundle (`phase1/textures/combined.j3dt`). Lane B
+(`phase1/artgroup/hero-anim-validation.md`) measured the frame
+matrices instead of assuming Samos's trap: Jak's M0/M1 = diag(1.4)
+are REAL (his bind skeleton carries the 1.4; identity treatment
+shrinks him to 0.714×), so the harness gained per-character frame-
+matrix support (`fmtx=FULL` for Jak, `ident` for Samos/Daxter —
+extraction byte-verified against Lane B's numbers); Daxter's
+stance is a perch pose (nothing plants at y=0, legs dangling,
+39.7° lean), so he attaches to Jak's Lshould bone 14 with offset
+(−0.108, +0.003, +0.026). Jak's spot (34.09, −19.35), ground
+−0.355 m, placement Y +0.678, 1.5 m from Samos. Banner discipline:
+BUILD_NUM=12 verified in the compiled ELF at both banner sites.
+Awaiting Nate's hardware verdict.

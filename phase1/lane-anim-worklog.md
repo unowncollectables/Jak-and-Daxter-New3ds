@@ -256,3 +256,182 @@ card: `builds/TEST-CARD-BUILD11.md`. Nate's hardware verdict pending.
 - Locomotion clips exercise root motion (design O-6); the placement
   compensation is calibrated for a standing idle.
 - blerc (faces) and eye animation remain out of scope (O-1/O-3).
+
+## Lane A — GAME.fr3 conversion + textures (Dec 3, 2026, hero lane)
+
+Jak + Daxter for the flight build. Full write-up:
+`phase1/merc/game-merc-conversion.md`. Correction to an earlier
+line in this log: eichar-lod0 and sidekick-lod0 **are** in
+GAME.fr3's merc data (27 models; `merc_inspect` lists both) — the
+old "NOT in the FR3 merc data" line was wrong.
+
+- **`--tex-offset N` added to `fr3_to_j3dm.cpp`** (default 0, added
+  to every draw's tex_id). Regression gate PASS: village1.fr3
+  reconversion is byte-identical to `village1-merc.j3dm`
+  (md5 8278f32b1d85f8531f98af6bac81a5f8).
+- **`game-merc.j3dm` converted** (GAME.fr3, `--tex-offset 667`;
+  574,881 B, 27 models, 9,942 verts, 9,124 tris, 113 device draws
+  from 107 all_draws). `validate_j3dm.py game-merc.j3dm 1013` all
+  green. eichar-lod0: 3,328 verts / 3,593 tris / 16 draws /
+  82-slot palette (mats_used 80). sidekick-lod0: 1,311 verts /
+  1,296 tris / 17 draws / 48-slot palette (mats_used 46). Weight
+  sums exact (max err 0.0000) for both.
+- **Reconciliation exact, deltas named** (new probe
+  `merc_effect_probe.cpp`, per-effect and index-space-correct):
+  merc_inspect's touched counts for both characters are inflated
+  by mod-space indices read as group indices (eichar +400,
+  sidekick +280 spurious verts — they land on fuel-cell-lod0's
+  group verts, which is also why inspect's eichar bbox y-min
+  −1660.05 and z-min −1934.04 match fuel-cell's exactly). GAME
+  has 0 orphan group verts; the 898 group verts referenced only
+  by replaced all_draws are displaced 1:1 by mod-array copies.
+- **eichar tall bbox resolved:** y-max 13293.54 FR3 (3.245 m) is
+  genuine — effect 3, Jak's **hair + right-ear base** (primary
+  bones MhairA/MhairB/Rearbase, tex 327 'eichar' 128×64 ETC1A4,
+  envmap 314). Body top is 2.868 m; hair starts at the crown
+  (2.426 m) and spikes ~0.38 m above it. No effect in either
+  model is non-body equipment; nothing was excluded — all 33
+  character draws are in the bundle. Per-effect tables (draws,
+  fix/mod split, textures, envmaps, bboxes, bone evidence) are
+  in the conversion doc; effects carry no names in the FR3, so
+  identifications rest on textures/eye_id/blerc/bone weights.
+  Eyes: eichar effect 1 (2 eye draws), sidekick effect 2
+  (2 eye draws).
+- **Textures:** `fr3_to_tex` on GAME.fr3 → `game.j3dt` +
+  `game-manifest.csv`: 346 textures, 0 index textures, payload
+  1,614,400 B (ETC1 102 / ETC1A4 225 / RGB565 10 / RGBA8 9),
+  19 fallbacks. All eichar/sidekick draw tex_ids (raw) < 346
+  (eichar 315–327, sidekick 331–344).
+- **Merged bundle:** new tool `phase1/textures/merge_j3dt.py` →
+  `combined.j3dt` (4,325,336 B, 1,013 records = village1 667 +
+  GAME 346; index_tex_count 0 — both sources are 0, and
+  spike2-b11's `loadTextureBundle` never reads header offset 12,
+  verified in main.c). Host verify PASS (loader-mirror checks:
+  count ≤ 1024, bounds, per-level size math; both halves re-parse
+  to source-identical records/payloads). One deviation, named in
+  the doc: village1 data_offsets shift +26,296 (346×76 record
+  growth) — a zero-shift merge is impossible in J3DT layout;
+  village1 payload bytes and all other record fields are
+  byte-identical, GAME records shift only in data_offset
+  (+2,684,616).
+
+---
+
+# Lane B — hero animation validation (Jak + Daxter), Dec 4, 2026
+
+Brief: generalize the Samos validator to the heroes, measure M0/M1
+for their stance loops, decide treatments, Daxter placement, and
+Jak's ground spot. Full write-up:
+`phase1/artgroup/hero-anim-validation.md`; tool:
+`phase1/artgroup/validate_hero_anim.py` (parameterized j3da/clip,
+optional J3DM skinning). Lane A's `phase1/merc/game-merc.j3dm`
+landed during the run, so the A/B is fully skinned (eichar 3,328
+verts, sidekick 1,311 verts) — no landmark fallback needed.
+
+## M0/M1 — the two heroes are opposite cases
+
+- **Jak (`eichar-stance-loop`, matrix_bits=0): M0 = M1 =
+  diag(1.4, 1.4, 1.4, 1), constant.** Looks like Samos's 1.5 trap but
+  ISN'T: Jak's bind skeleton itself carries the 1.4 (81/83 bind
+  worlds have row lengths exactly 1.4). Full walk (b) reproduces the
+  authored mesh: height 3.165–3.207 m vs bind 3.2455 m, feet at
+  y = −0.010. The B11 identity treatment (a) shrinks him to
+  2.26–2.29 m (0.714×) — shorter than Keira (2.743 m, same metre
+  space), visibly wrong. **Jak's treatment: (b), M0/M1 applied.**
+  With the B11 invmain-local fold his feet sit at −1.033 m vs the
+  placement origin at every phase → placement Y = ground + 1.033.
+- **Daxter (`sidekick-stance-loop`, matrix_bits=1): M1 = identity
+  (fixed); M0 per-frame is identity rotation/scale with a pure
+  translation sway, 0 at frames 0/10, peaking at frame 5
+  (+0.0018, −0.0427, +0.0022) — max 4.3 cm.** Bone 1 (align) has no
+  children in his jg, so M0 cannot touch the body walk: treatments
+  (a) and (b) are bit-identical (height 1.611–1.694 m across the
+  loop). **Daxter's treatment: (a) for uniformity; no trap exists.**
+
+## Anatomy (bind, invbind chain + skin cross-check)
+
+- Jak: joint span 2.9443 m (MhairB top), skin 3.2455 m. Lshould
+  (jg13) bind (+0.224, +2.037, −0.070); neckB (jg6) bind
+  (0, +2.310, +0.056); main bind (0, +1.442, 0).
+- Daxter: joint span 1.4455 m (earMidR top, tailEnd bottom), skin
+  1.8913 m (ears/tail past joints), no bind scale. Bind origin at
+  feet level (balls y +0.019) — but the stance clip does not keep
+  him there (below).
+
+## Daxter placement: SHOULDER (decided on evidence)
+
+- Main channel: near-identity placement — trans (0.115, 0.661,
+  0.048), max loop deviation 3.4 cm, no authored offset/yaw (contrast
+  Samos's 1.11 m / 66°). It carries a constant 39.7° perch lean
+  (quat axis (0.39, −0.01, 0.92)).
+- Decisive: the stance plants **nothing** at y=0 in his own model
+  space — feet (balls) at +0.126/+0.140, ankles +0.222, tail +0.062
+  (frame 0; frame 5 higher). Ground-authored clips plant at 0
+  (Jak −0.010, Samos's staff +0.009); Daxter's clip is authored
+  against an attach frame.
+- Legs: extension ratio 0.993/1.000 (fully straight), dangling
+  down-forward past the seat (comp space: balls y −0.465/−0.494,
+  z +0.264/+0.252; hips −0.096) — a perch dangle, not a stand.
+- Attach: Jak's **Lshould jg13 / bone 14** (neckB rejected: midline,
+  under the hair). `W_dax = W_jak · invmain_jak · world_jak[14] ·
+  T(offset)`; bone-14 comp-space translation (0.138, 1.089, −0.215);
+  Daxter's origin = his main joint, seat 0.096 below it, so target
+  origin (0.138, 1.245, −0.215) in Jak comp space; **offset =
+  (−0.108, +0.003, +0.026)** (R⁻¹·(0, 0.156, 0): seat drop 0.096 +
+  0.06 shoulder-surface clearance; zero-clearance variant
+  (−0.067, +0.002, +0.016)). His own invmain fold stays inside his
+  palette compose as usual.
+
+## Jak's ground spot (shrub bundle probe)
+
+Parsed `village1-full-shrub-geo0.bin` (508,695 tris, near-horizontal
+only, barycentric surface-Y sampling over r=0.5 m discs). The
+toward-centre line is uneven (spread 0.10–0.14 m); the +x
+perpendicular strip is flat (spread 0.026 m). **Jak: (34.09, −19.35),
+ground Y = −0.355 m** (1.5 m from Samos; placement origin Y = +0.678
+with the B11 fold). Facing yaw to village centre 0.0624 rad.
+Flagged: the same probe measures Samos's own surface at −0.418 vs
+his harness −0.52 (Δ0.10, unresolved — Jak's patch is +0.063 relative
+to Samos's measured surface, the robust carry-over number).
+
+
+## Integration — Build 12 (lead)
+
+Harness `phase1/spike2-b12/` (copy of spike2-b11, generalized to a
+per-char `Char` struct ×3: sage, eichar, sidekick; rider ordered
+after parent). Integration of the two lanes surfaced one real
+divergence the lanes could not see from their sides:
+
+**Lane B's Jak verdict (treatment (b), full walk) required a harness
+change Lane B didn't know it needed.** Build 11's compose hardcoded
+bones 1/2 = identity — correct for Samos, but it would have rendered
+Jak at 0.714× (2.26 m). Fix landed in b12: the loader now extracts
+each clip's frame matrices M0/M1 from the data64 stream heads per
+matrix_bits (`extractFrameMats`, provenance mirrored from
+`validate_hero_anim.py`), and compose applies them at bones 1/2 only
+for chars flagged `apply_mtx` (Jak: true; Samos: false — his trap
+stands; Daxter: false — (a)/(b) bit-identical in his data). The
+boot log carries the flag per character (`fmtx=FULL`/`ident`).
+Extraction byte-verified host-side with the C code's exact offsets:
+eichar matrix_bits=0, M0=M1=diag(1.4) zero-translation; sidekick
+matrix_bits=1, M1 fixed = identity, M0 frame-5 translation
+(+0.0018, −0.0427, +0.0022) — all matching Lane B's measured values.
+
+**Placements as integrated:** Jak (34.09, +0.678, −19.35), yaw
+0.0624 (Lane B's (b)+fold basis: feet at −1.033 vs origin, ground
+−0.355). Daxter attach=1 (Jak), attach_bone=14 (Lshould),
+attach_off = T(−0.108, +0.003, +0.026) — the harness attach
+composition Wf_jak × world_jak[14] × attach_off × invmain_dax
+matches Lane B's specified W_dax (the harness's Wf_jak already
+carries the invmain_jak fold via groundWf). His ground fallback
+pos = Jak's spot, used only if Jak himself fails to load. No
+equipment effect was flagged by Lane A — all 33 character draws
+ship. Texture bundle: harness tries combined.j3dt (1,013) first,
+village1.j3dt fallback, bundle name logged.
+
+**Banner discipline:** BUILD_NUM=12; verified in the compiled ELF —
+`mov r3, #12` feeds the log-header snprintf (format "JakP0-Build
+%d\n") and `mov r1, #12` feeds the console-banner printf. Package:
+`builds/jakp0-build12-sdcard.zip` (full: 3dsx + config + scene +
+combined/village1 bundles + both merc files + all three .j3da).
+Test card: `builds/TEST-CARD-BUILD12.md`. Awaiting Nate's verdict.

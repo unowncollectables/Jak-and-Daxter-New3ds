@@ -95,9 +95,22 @@ OutVert convert_vert(const tfrag3::MercVertex& v) {
 
 int main(int argc, char** argv) {
   if (argc < 3) {
-    fprintf(stderr, "usage: fr3_to_j3dm <file.fr3> <out.j3dm>\n");
+    fprintf(stderr, "usage: fr3_to_j3dm <file.fr3> <out.j3dm> [--tex-offset N]\n");
     return 2;
   }
+  // --tex-offset N (default 0): added to every emitted draw's tex_id, so a
+  // level's draws can be rebased into a merged multi-level texture bundle.
+  // With N=0 the output is byte-identical to the pre-option converter.
+  s32 tex_offset = 0;
+  for (int i = 3; i < argc; i++) {
+    if (strcmp(argv[i], "--tex-offset") == 0 && i + 1 < argc) {
+      tex_offset = (s32)atoi(argv[++i]);
+    } else {
+      fprintf(stderr, "unknown argument: %s\n", argv[i]);
+      return 2;
+    }
+  }
+  if (tex_offset != 0) printf("tex_offset=%d applied to all draw tex_ids\n", tex_offset);
   auto data = file_util::read_binary_file(std::string(argv[1]));
   auto decomp = compression::decompress_zstd(data.data(), data.size());
   tfrag3::Level lev;
@@ -151,7 +164,7 @@ int main(int argc, char** argv) {
                          const std::function<u32(u32)>& resolve) {
       OutDraw od;
       od.index_start = (u32)indices.size();
-      od.tex_id = d.tree_tex_id;
+      od.tex_id = d.tree_tex_id + tex_offset;
       od.flags = draw_flags(d);
       od.eye_id = (d.eye_id == 0xff) ? -1 : (s32)d.eye_id;
       if (d.tree_tex_id < 0) neg_tex_draws++;
