@@ -1,0 +1,20 @@
+bundle: 508695 tris, 650215 verts
+
+1. SPAWN candidates:
+  east street (oracle side)    (  50.0,  20.8) support=None
+  east plateau                 (  80.0,  17.0) support=18.210221311575832
+  street mid                   (  20.0,   0.0) support=-2.228375567757377
+  south path                   (   0.0, -30.0) support=1.8494190456249568
+  fields gate                  ( -10.0, -45.0) support=2.4810559623303203
+
+2. PATH WALKS (device rules, run 6.0 m/s):
+  [spawn -> farmer -> fields -> east yakow] TIMEOUT near (46.7,-63.2) blocked=8893
+  [spawn -> village S -> explorer house] TIMEOUT near (0.0,-10.0) blocked=8901
+  [spawn -> Keira (hill climb)] TIMEOUT near (-22.6,-12.3) blocked=8655
+  [Keira -> Samos hut] time=1.9s respawns=0 blocked_steps=0 max_ground_step=0.180 m end=(-132.7,73.57,213.5)
+
+3. HAZARD: walk west into the sea from the shore path
+  sea walk: end=(-63.0,20.47,60.0) respawns=[] blocked=1786
+
+4. HOLE GRID (4 m over the village core):
+  land=3941 holes=2165 (35.5% -- building footprints + water + off-terrain)

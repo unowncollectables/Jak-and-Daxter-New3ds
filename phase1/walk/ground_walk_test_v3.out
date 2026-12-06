@@ -1,0 +1,26 @@
+bundle: 508695 tris, 650215 verts
+
+1. SPAWN candidates:
+  east street (oracle side)    (  50.0,  20.8) support=None
+  east plateau                 (  80.0,  17.0) support=18.210221311575832
+  street mid                   (  20.0,   0.0) support=-2.228375567757377
+  south path                   (   0.0, -30.0) support=1.8494190456249568
+  fields gate                  ( -10.0, -45.0) support=2.4810559623303203
+
+2. PATH WALKS (device rules, run 6.0 m/s, routed):
+    leg -> (   -4.2,  -66.1) ok: at (-4.2,1.63,-66.1) blocked_leg=0
+    leg -> (   25.4,  -59.9) ok: at (25.4,1.85,-59.9) blocked_leg=0
+    leg -> (    0.0,  -30.0) ok: at (0.0,1.85,-30.0) blocked_leg=0
+  [fields loop: spawn -> farmer -> yakow-9 -> spawn] time=17.6s respawns=0 blocked_steps=0 max_ground_step=0.295 m end=(0.0,1.85,-30.0)
+  [spawn -> west slope -> explorer house] TIMEOUT leg->(-30.0,-10.0) near (-22.5,1.73,-15.2) blocked_leg=8866
+  [spawn -> ropebridge hill -> Keira] TIMEOUT leg->(-30.0,30.0) near (-22.6,0.36,-12.3) blocked_leg=8655
+    leg -> ( -132.7,  213.5) ok: at (-132.7,34.14,213.5) blocked_leg=0
+  [Keira -> Samos hut (start layer = Keira floor)] time=1.9s respawns=0 blocked_steps=0 max_ground_step=0.767 m end=(-132.7,34.14,213.5)
+
+3. HAZARD: shore probe, then walk into the sea
+  z=100.86: x=-20:None x=-40:-6.5 x=-60:7.3 x=-80:1.2 x=-100:-0.9 x=-120:-3.6 x=-140:-3.9 x=-160:None x=-180:None x=-200:None
+  z=58.49: x=-20:-4.9 x=-40:-2.8 x=-60:17.5 x=-80:21.9 x=-100:9.3 x=-120:23.4 x=-140:-7.2 x=-160:None x=-180:None x=-200:None
+  sea walk W from (-40,100.86): end=(-40.0,-6.54,100.9) respawns=[('deep-water', 0.0, -40.2, 100.9)] blocked=0
+
+4. HOLE GRID (4 m over the village core):
+  land=3941 holes=2165 (35.5% -- building footprints + water + off-terrain)
