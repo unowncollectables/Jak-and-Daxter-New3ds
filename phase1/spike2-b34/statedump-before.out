@@ -1,0 +1,50 @@
+== statedump (B32 PRE-FIX sequences) ==
+-- village1-vis-tfrag: pad=512x256 ETC1 mips=7 dbytes=87392
+A preload (main.c)     village1-vis-tfrag param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=5(orig 5) minLevel=0 lodBias=0 copied_top=5 has_mips=1 flush=0
+B vstream (main.c)     village1-vis-tfrag param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=5(orig 5) minLevel=0 lodBias=0 copied_top=5 has_mips=1 flush=0
+C texcache full        village1-vis-tfrag param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=5(orig 5) minLevel=0 lodBias=0 copied_top=5 has_mips=1 flush=0
+C0 texcache partial    village1-vis-tfrag param=00002206 wrap=2/2 mag=1 min=1 mip=0 maxLevel=0(orig 0) minLevel=0 lodBias=0 copied_top=0 has_mips=0 flush=0
+P probe (instrument)   village1-vis-tfrag param=00000000 wrap=0/0 mag=0 min=0 mip=0 maxLevel=5(orig 5) minLevel=0 lodBias=0 copied_top=5 has_mips=1 flush=0
+-- village1-vis-shrub: pad=64x64 RGBA5551 mips=4 dbytes=10880
+A preload (main.c)     village1-vis-shrub param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=3(orig 3) minLevel=0 lodBias=0 copied_top=3 has_mips=1 flush=0
+B vstream (main.c)     village1-vis-shrub param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=3(orig 3) minLevel=0 lodBias=0 copied_top=3 has_mips=1 flush=0
+C texcache full        village1-vis-shrub param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=3(orig 3) minLevel=0 lodBias=0 copied_top=3 has_mips=1 flush=0
+C0 texcache partial    village1-vis-shrub param=00002206 wrap=2/2 mag=1 min=1 mip=0 maxLevel=0(orig 0) minLevel=0 lodBias=0 copied_top=0 has_mips=0 flush=0
+P probe (instrument)   village1-vis-shrub param=00000000 wrap=0/0 mag=0 min=0 mip=0 maxLevel=3(orig 3) minLevel=0 lodBias=0 copied_top=3 has_mips=1 flush=0
+-- eichar (cast): pad=32x32 ETC1A4 mips=3 dbytes=1344
+A preload (main.c)     eichar (cast)      param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=2(orig 2) minLevel=0 lodBias=0 copied_top=2 has_mips=1 flush=0
+B vstream (main.c)     eichar (cast)      param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=2(orig 2) minLevel=0 lodBias=0 copied_top=2 has_mips=1 flush=0
+C texcache full        eichar (cast)      param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=2(orig 2) minLevel=0 lodBias=0 copied_top=2 has_mips=1 flush=0
+C0 texcache partial    eichar (cast)      param=00002206 wrap=2/2 mag=1 min=1 mip=0 maxLevel=0(orig 0) minLevel=0 lodBias=0 copied_top=0 has_mips=0 flush=0
+P probe (instrument)   eichar (cast)      param=00000000 wrap=0/0 mag=0 min=0 mip=0 maxLevel=2(orig 2) minLevel=0 lodBias=0 copied_top=2 has_mips=1 flush=0
+-- zoomerhud (lavatube): pad=64x16 ETC1A4 mips=4 dbytes=1472
+A preload (main.c)     zoomerhud (lavatube) param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=1(orig 1) minLevel=0 lodBias=0 copied_top=1 has_mips=1 flush=0
+B vstream (main.c)     zoomerhud (lavatube) param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=1(orig 1) minLevel=0 lodBias=0 copied_top=1 has_mips=1 flush=0
+C texcache full        zoomerhud (lavatube) param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=1(orig 1) minLevel=0 lodBias=0 copied_top=1 has_mips=1 flush=0
+C0 texcache partial    zoomerhud (lavatube) param=00002206 wrap=2/2 mag=1 min=1 mip=0 maxLevel=0(orig 0) minLevel=0 lodBias=0 copied_top=0 has_mips=0 flush=0
+P probe (instrument)   zoomerhud (lavatube) param=00000000 wrap=0/0 mag=0 min=0 mip=0 maxLevel=1(orig 1) minLevel=0 lodBias=0 copied_top=1 has_mips=1 flush=0
+-- citadel-vis-tfrag: pad=32x32 ETC1A4 mips=3 dbytes=1344
+A preload (main.c)     citadel-vis-tfrag  param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=2(orig 2) minLevel=0 lodBias=0 copied_top=2 has_mips=1 flush=0
+B vstream (main.c)     citadel-vis-tfrag  param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=2(orig 2) minLevel=0 lodBias=0 copied_top=2 has_mips=1 flush=0
+C texcache full        citadel-vis-tfrag  param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=2(orig 2) minLevel=0 lodBias=0 copied_top=2 has_mips=1 flush=0
+C0 texcache partial    citadel-vis-tfrag  param=00002206 wrap=2/2 mag=1 min=1 mip=0 maxLevel=0(orig 0) minLevel=0 lodBias=0 copied_top=0 has_mips=0 flush=0
+P probe (instrument)   citadel-vis-tfrag  param=00000000 wrap=0/0 mag=0 min=0 mip=0 maxLevel=2(orig 2) minLevel=0 lodBias=0 copied_top=2 has_mips=1 flush=0
+-- probe:red:etc1: pad=64x32 ETC1 mips=3 dbytes=1344
+A preload (main.c)     probe:red:etc1     param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=2(orig 2) minLevel=0 lodBias=0 copied_top=2 has_mips=1 flush=0
+B vstream (main.c)     probe:red:etc1     param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=2(orig 2) minLevel=0 lodBias=0 copied_top=2 has_mips=1 flush=0
+C texcache full        probe:red:etc1     param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=2(orig 2) minLevel=0 lodBias=0 copied_top=2 has_mips=1 flush=0
+C0 texcache partial    probe:red:etc1     param=00002206 wrap=2/2 mag=1 min=1 mip=0 maxLevel=0(orig 0) minLevel=0 lodBias=0 copied_top=0 has_mips=0 flush=0
+P probe (instrument)   probe:red:etc1     param=00000000 wrap=0/0 mag=0 min=0 mip=0 maxLevel=2(orig 2) minLevel=0 lodBias=0 copied_top=2 has_mips=1 flush=0
+-- SYNTH complete chain: pad=64x64 ETC1 mips=4 dbytes=2720
+A preload (main.c)     SYNTH complete chain param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=3(orig 3) minLevel=0 lodBias=0 copied_top=3 has_mips=1 flush=0
+B vstream (main.c)     SYNTH complete chain param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=3(orig 3) minLevel=0 lodBias=0 copied_top=3 has_mips=1 flush=0
+C texcache full        SYNTH complete chain param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=3(orig 3) minLevel=0 lodBias=0 copied_top=3 has_mips=1 flush=0
+C0 texcache partial    SYNTH complete chain param=00002206 wrap=2/2 mag=1 min=1 mip=0 maxLevel=0(orig 0) minLevel=0 lodBias=0 copied_top=0 has_mips=0 flush=0
+P probe (instrument)   SYNTH complete chain param=00000000 wrap=0/0 mag=0 min=0 mip=0 maxLevel=3(orig 3) minLevel=0 lodBias=0 copied_top=3 has_mips=1 flush=0
+-- SYNTH short chain: pad=64x64 ETC1 mips=4 dbytes=2048
+A preload (main.c)     SYNTH short chain  param=00002206 wrap=2/2 mag=1 min=1 mip=0 maxLevel=3(orig 3) minLevel=0 lodBias=0 copied_top=0 has_mips=0 flush=0
+B vstream (main.c)     SYNTH short chain  param=00002206 wrap=2/2 mag=1 min=1 mip=0 maxLevel=3(orig 3) minLevel=0 lodBias=0 copied_top=0 has_mips=0 flush=0
+C texcache full        SYNTH short chain  param=01002206 wrap=2/2 mag=1 min=1 mip=1 maxLevel=3(orig 3) minLevel=0 lodBias=0 copied_top=0 has_mips=1 flush=0
+C0 texcache partial    SYNTH short chain  param=00002206 wrap=2/2 mag=1 min=1 mip=0 maxLevel=0(orig 0) minLevel=0 lodBias=0 copied_top=0 has_mips=0 flush=0
+P probe (instrument)   SYNTH short chain  param=00000000 wrap=0/0 mag=0 min=0 mip=0 maxLevel=3(orig 3) minLevel=0 lodBias=0 copied_top=0 has_mips=0 flush=0
+   ^^ DIVERGENCE among world paths A/B/C
