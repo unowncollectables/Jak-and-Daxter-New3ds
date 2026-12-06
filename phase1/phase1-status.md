@@ -8,6 +8,187 @@ go / redefine / park. This page is the programme state in one
 read; the evidence lives in the verdict files and work logs it
 points at.
 
+**Build 32 shipped Dec 5, 2026** — the B31
+verdict's fix build (`phase1/build32-worklog.md`;
+card `builds/TEST-CARD-BUILD32.md`). The log tax
+is dead (sync targets in ring-byte space;
+sync_timeouts is now an always-printed regression
+counter), the walk grid is incremental
+(host-proven set-equal; GRIDREBUILD gone), citadel
+LOD swaps slice with a 10 s dwell + 256-tri floor,
+installs order by view direction with the wanted
+radius at 110 m (chunk 2's 97.1 m hole closed for
+3,568 B), and the TEXPROBE visit is frame-counted,
+accepts the walk FB geometry, and runs the world
+texmip arm itself. Vertex-colour carriage PROVEN
+CLEAN host-side on all paths (zero white verts in
+1.48 M; LOD deltas ≤ 0.011) — Nate's brightness is
+the midday palette-4 stand-in; the real lighting
+step is scoped in the worklog as the named next
+item. Host gates: walk byte-identical to B30,
+skinning byte-identical, coalescing PASS, grid
+test ALL SETS EQUAL, texcache no-regression
+(byte-identical output to B31's tree). CIA
+parse-back 32.0.0. Awaiting hardware: the
+LOADTIME budgets (village ≤ 20 s, lavatube
+≤ 30 s, citadel ≤ 45 s) are the headline reads.
+
+**Build 31 hardware verdict landed Dec 5, 2026**
+(`phase1/hardware-verdict-build5.md`, Build 31
+section) — one launch, all three legs attempted,
+EXIT clean. **LOAD TIME CONVICTED, and it is the
+log itself:** LOADTIME (the B31 instrument) reads
+village1 617.04 s / lavatube 283.89 s / citadel
+1,464.36 s = **39.4 min of load screens against
+≈ 9.6 min of play**. The texture stages are
+546.61 s for 536 installs (village) and 1,406.32 s
+for 1,216 (citadel) — **~1.0–1.16 s per texture
+across three different loaders**, because every
+load-regime log line pays a 1-second
+`logSyncBytes` timeout: the B28 writer's sync
+target counts direct-written bytes the ring
+counter can never reach (source-verified;
+`sync_timeouts=2534` in the stop line; B29's
+unexplained 2114 was the same bug). Streaming
+itself is acquitted — sliced installs avg
+56.64 ms, texture service closed its demand gap
+byte-exact (195,616 B served = referenced −
+entry). Second hog: **WALK GRIDREBUILD** — 49
+full-resident-set rescans, 65.2 s of the walk,
+≈ +6.0 ms/frame, which spent LOD's entire frame
+win (walk total_AVG 36.59 vs B30's 28.99 despite
+drawn_tris_avg 117,207 vs 134,243). Fix scope
+with second budgets leads the verdict's next
+steps: village entry ≤ 20 s, lavatube ≤ 30 s,
+citadel ≤ 45 s, sync_timeouts = 0.
+**COLOUR: the discriminator never fired** — no
+Y toggle in the log (no `arm=lvl0` line; Nate's
+session was eaten by the loads), TEXPROBE-FB
+produced zero lines (walk capture skipped on
+240x400 portrait FB dims; flight visits died at
+frames=2), SELF repeated 16/16 over full chains.
+Nate's eyes moved it anyway: under the ship arm
+the symptom morphed (rainbow gone → pale/dark
+shards, textures "starting to be proper") with
+the install path as the big delta — sampling-state
+configuration at install is the new prime suspect
+(registry class 42 updated). Two new named items:
+**coverage/pathing** (chunks 15/17 at walk end,
+GEOMISS 1,080 tiles/351 frames — sky shows
+through non-resident chunks; demand queue itself
+byte-exact, texmiss_draws=61) and
+**lighting/bake** (arrived textures too BRIGHT;
+the harness's only lighting is the baked
+per-vertex colour, midday palette-4, on TEV
+MODULATE — LOD/streamed vertex-colour carriage
+unverified). **Lavatube finally flew** (70 frames,
+aborted on ~5 s opening frames): TEXSTREAM
+coverage PASS (texmiss 0/0, entry 578,048 B vs
+1,358,944 B preload), coalescing merge 7.68×,
+draws_avg 373.1 vs B27's 2,622. Walk integrity
+holds (66 landings incl. 1 via=swept-xz,
+dist=1,000.2 m, CAST 13/13; citadel CAST 14/14,
+LOD swaps 17, drawn 483,750).
+
+**Build 30 hardware verdict landed Dec 5, 2026** (same file,
+Build 30 section): one launch, village1 WALK only, 9,777
+frames, EXIT clean; lavatube not flown (second build
+running — its streaming/TEXPROBE-FB/coalescing-flight reads
+stay owed). **COLOUR: SELFLOG fired — converter EXONERATED
+and upload EXONERATED on-device (expect matches the host
+reference 16/16; expect==readback 16/16, both formats);
+the garble is produced in the SAMPLING layer (decode
+interpretation / texcoord / mip chain / TEV), convicted
+by elimination + eyes (B30 video: terrain rainbow,
+characters cleaner — a minification gradient). Registry
+class 42's Jak branch re-scoped to sampling; the mip-clamp
+A/B is the named discriminator.** Swept landing FIRED on
+hardware (1 via=swept-xz; 67 landings, B29's trap
+signature absent from all 72 jumps; 9 respawns all by
+the book — 6 water, 3 map-edge falls with no landable
+surface below). Session: 927.6 m, CAST 13/13, C-stick
+proven again, full-cast skin ≈5.88 ms (bucket stage out,
+≈nothing as promised). **The village load is a named
+defect** (Nate: "i almost fell asleep"): full geometry +
+all 1,013 textures (2,633,920 B, 62% never referenced by
+the spawn view's geometry) + cast, all before spawn; no
+wall-clock load total exists in the log (instrumentation
+gap named). Next build = Nate's trio (Dec 5): proper
+colours (sampling fix) / more textures (village
+streaming, entry-demand spawn) / more culling (LOD —
+the scope's second step; PVS stays third).
+
+**Build 29 hardware verdict landed Dec 4, 2026** (same file,
+Build 29 section): one launch, village1 WALK only, 24,485
+frames, EXIT clean. **WALK MODE WORKS on hardware** — 581
+trace lines standing at spawn with zero drift/sink, then
+670.1 m run, 49 jumps, blocked=113, both respawns by the
+book (water dunk west at (−33.3,−1.24,10.7); fall respawn
+at (−48.8,−40.12,−9.0) after an airborne descent past the
+channel bed — the named v1 jump-in trap, NOT a grounded
+fall-through: zero of 725 trace lines breach the grounded
+rule). **C-stick PROVEN**: irrstInit=0 live=1 n3ds=1, and
+`CSTICK first=(33,-11)` logged in play. CAST 13/13;
+full-cast skin ≈6.17 ms/frame; **sub_bucket's second data
+set (village1) confirms lavatube's — flat** (assistant
+0.817 vs lavatube's 0.813; bucket dominant for 11/13
+mercs). Coalescing runs on hardware (walk FINAL merge
+4.08×) but **the card's lavatube arithmetic has NO DATA —
+lavatube was not flown** (third delivery running): the
+total_AVG/draws verdict vs B27, GEOMISS, the TEXPROBE
+photo and the SPIKE/ph_stats_prev read all stay owed by
+one flight. LOGWRITER on core=2, dropped=0. Eyes items
+(foot-slide, steering sign, foliage, probe photo) not
+sent this batch. Open walk nuance: airborne descents can
+cross the sampler's reported support without landing —
+retired properly by the collide extractor.
+
+**Build 23 hardware verdict landed Dec 4, 2026** (same file,
+Build 23 section): one launch, card order exact — lavatube,
+village2, village1, citadel — EXIT clean. **THE POOL
+EXPERIMENT CONVICTED: the .3dsx/Homebrew Launcher grant was
+the clamp.** Level-entry lfree is 82,741,248 (lavatube
+82,757,632) vs Build 22's 31,660,032 — +51,081,216 B, 2.61×,
+from the CIA's own exheader (SystemModeExt 178 MB). **Lavatube
+LOADS AND FLIES on hardware for the first time**: drain 28/28
+tiles (18,788 KiB) before frame 1, CAST 5/5, 3,031 frames at
+29.70 ms, window peak 19,773 KiB inside the 20 MiB arena —
+but GEOMISS is real on hardware (9,434 tiles / 1,063 of 3,031
+frames, 35.1%; Azahar read 0): prefetch policy tuning is the
+open lavatube lane. Village2 9/9 holds (55.56 ms). Sandover
+13/13, 53.14 ms (foliage eyes still Nate's). **Citadel CAST
+14/14** — the carded 8/14 beaten outright: with the real pool
+the full texture preload (1216/1216) and all 14 cast rows fit;
+1,426 frames, 63.13 ms, clean exit; the citadel geometry-
+streaming lane is demoted to unnecessary. Class-44 teardown
+fix proven on hardware (TEARDOWN brackets, EXIT clean after
+gfxExit; parked branch untested). Class 59 confirmed
+(bench_seconds=90 compiled default in every config line).
+Budgets priced at 31.66 MB (trim/reserve/arena) are now
+conservative by ~51 MB — re-statement is next-build work.
+
+**Build 22 hardware verdict landed Dec 4, 2026** (same file,
+Build 22 section): the card sequence minus Sandover —
+village2 first, lavatube, citadel last — ending EXIT clean.
+**Village2 CAST 9/9: the texcache trim works** (preload
+latched at the reserve, TEX resident=323/737, zero
+LOADFAILs; 55.88 ms with the full cast skinning).
+**Citadel FLEW for the first time** — 1,129 frames, frame 0
+renders, FBCK canary clean, EXIT clean; CAST 8/14
+success-counted, the six sage/cage failures pure geometry
+arithmetic (geometry leaves ~1 MB; preload latched fully
+off, textures streamed, negative cache holds at 150
+misses). The remaining citadel problem is geometry
+residency, not textures. Lavatube GEOFAIL'd as designed
+(19 chunks). The INITSTEP trace localized the pool clamp:
+the traced steps spend only ~265 KB — the ~32 MiB
+effective region is set at/before gfx init, below the
+harness. Class-67 log retention proven on hardware (Build
+21's hang log preserved at this launch). Build 23 (B22 +
+lavatube residency) is being packaged in parallel; its
+card inherits: citadel expectation 8/14 + clean flight,
+and a memory budget stated against 31.66 MB effective.
+
 **Build 19 hardware verdict landed Dec 4, 2026** (log side;
 `hardware-verdict-build5.md`, Build 19 section): Sandover 50.02 ms
 with the round-2 skinning priced at ~8.1 ms all-in for 13 chars;
@@ -368,3 +549,937 @@ loading-bar / selector-feel eyes items, stay open.**
 - **Lane F — ETC1A4 alpha host-side audit: IN FLIGHT.**
 - Queue item 4 (selector/bar polish from Nate's Build 17
   comments) stays armed for his eyes verdicts when they land.
+
+## Build 23 (Dec 4) — lavatube residency + first CIA
+
+- **Tree** `phase1/spike2-b23/` = Build 22 + the lavatube
+  residency implementation (three-way merge of b22 × lavatube
+  over b21; one conflict, frame-top, both sides kept). Lavatube
+  streams through the 20 MiB slot-arena window: 78 re-tiled
+  chunks, far clamp 600, GEOMISS-never-stall. Budget-checked
+  against the B22-hardware effective pool (31,660,032 B):
+  ~23.4 MB total lavatube residency, ~8.3 MB headroom — no
+  arena resize.
+- **Fold-ins:** class 44 (EXIT clean moved after teardown,
+  TEARDOWN brackets, parked-exit skip) and class 59
+  (bench_seconds compiled default 0 → 90, config/parser header
+  drift fixed).
+- **First CIA.** Jak switches from .3dsx-only to a CIA with a
+  **frozen identity: UniqueId 0x4A4D0, CTR-P-JAK1, title
+  0x0004000004A4D000**, version 23.0.0 (build number in the
+  major field). Exheader spec = the shared Sam/JK template
+  (SystemMode 80MB + SystemModeExt 178MB, 804 MHz, L2, Core2):
+  the title declares its own memory grant — a live experiment
+  on the 31.66 MB linear-pool clamp (.3dsx loader grant is the
+  prime suspect). B23's INITSTEP/STAGE lfree lines vs B22's
+  31,660,032 decide it; budgets are NOT changed in this build.
+- **Data root moved** `sdmc:/jakp0/` → `sdmc:/jak3ds/` (an
+  installed title reads a fixed SD path); log filenames kept
+  (`jak3ds/jakp0-s2-log.txt`). A fallback .3dsx on the same
+  root ships in the same zip.
+- Azahar smokes were attempted twice and produced no harness
+  log (emulator starved by parallel instances on this VM);
+  the window code carries its own Azahar proof from the
+  lavatube tree. Hardware is the verdict, per the card
+  (`builds/TEST-CARD-BUILD23.md`): lavatube first, village2
+  regression, Sandover foliage eyes, citadel 8/14 + clean
+  flight last.
+
+## Build 24 (Dec 4) — the pool-era build
+
+- **Lavatube prefetch v2** (B23's headline defect: GEOMISS
+  9,434 / 1,063 of 3,031 frames on hardware, 0 on Azahar).
+  Miss-pattern analysis: sustained-motion legs, arena pinned at
+  96.6%, ~0.85 s/load in flight vs a fast drain. Fixes: arena
+  20 → 40 MiB (whole tiled level is 39.74 MiB at the convicted
+  82.7 MB pool), loader thread core 0 → core 1, two staging
+  slots (read/install overlap), adaptive lookahead horizon
+  (4→8 s) + D_load 200→300, adaptive install cap (256 KiB →
+  1/2 MiB under miss pressure). GEOMISS now counts visible &&
+  !resident (honest holes; not comparable to B23's !has_block
+  numbers). Per-window deltas + reads_win/read_avg on the STAT
+  line; a flushed SPIKE line names the window state on any
+  frame > 100 ms (B23's 826 ms frame was never attributed).
+- **Budget re-statement**: texcache budget = full residency
+  (village2 2,059,968 → 3,108,544; citadel 7,750,368 →
+  8,798,944; lavatube 310,368 → 1,358,944); CAST_RESERVE latch
+  retired to 0 (27× headroom at the real pool); LRU + negative
+  cache untouched; TEXBUDGET format unchanged.
+- **Skinning round 3 integrated** (bucket bone-sort + run-loop
+  asm; walk affine/identity fast paths; flush stays OUT).
+  Host gate over the integrated header: bit-exact (see
+  build24-worklog.md). Hardware sub_bucket/sub_walk arbitrate.
+- **Icon**: the icon pass's original Jak SMDH replaces the
+  stock devkitPro default B23 shipped; the CIA's ExeFS icon
+  extracted and byte-verified against the drop-in.
+- Azahar smoke attempted, no harness log (starved VM, same as
+  B23). Push staged (repo-push/jak-build24.paths-nul), not
+  pushed.
+- **Hardware verdict (Dec 4, 2026 — full text in
+  hardware-verdict-build5.md, Build 24 section): CRASHED in
+  early lavatube flight.** Load fully clean (drain 40/40,
+  textures 268/268, CAST 5/5); died in frames 11–29, before
+  the first STAT. Dump 00000031 convicts **libctru GPU
+  command-buffer exhaustion**: PC = `svcBreak`,
+  LR = `GPUCMD_AddInternal` (USERBREAK_PANIC), reached from
+  the frame thread's draw path (C3D_DrawElements →
+  C3Di_SetTex) — the buffer, still at
+  `C3D_DEFAULT_CMDBUF_SIZE`, filled within ~30 frames of a
+  level B23 flew for 3,031. Same panic class as Sam B17.
+  Triage: skinning r3 cleared (CPU-side, emits no GPU
+  commands; its timers remain unmeasured — no STAT ever
+  printed, so GEOMISS/prefetch v2 are UNVERDICTED, not
+  failed); arena/budgets cleared by the log's own lfree
+  margins (~38.9 MB free post-cast); **the loader core-1
+  move never took effect** — `thread_core=-2` in the log is
+  the fallback branch, and RSF `AffinityMask: 1` confines
+  the process to core 0, so the core-1 create was refused.
+  Class 67: this log has no EXIT clean marker; it will be
+  renamed `-crash` on the next launch (not yet exercised).
+  Next build (fix-forward): raise the cmdbuf size + add a
+  per-STAT cmdbuf high-water gauge (Sam carries one; Jak
+  never did), RSF AffinityMask 1 → 3.
+- **Nate's eyes — texture colour STILL wrong, UNCLOSED**
+  (second verdict item): "rainbowy or dark or not right,"
+  same as after B23, every level seen. Not the B19 alpha
+  mechanism (colour, not alpha); level-independent;
+  ETC1-vs-ETC1A4 not separable from existing evidence.
+  Class-42 shape (bytes verify against the converter's own
+  reference, hardware picture wrong, Azahar-clean).
+  Discriminator named in the verdict: a TEXPROBE build
+  (known-answer ETC1 + ETC1A4 strips drawn 1:1 on
+  hardware + per-texture upload-format census).
+
+## Build 25 (Dec 4, 2026) — fix-forward from B24, hardware verdict IN
+
+Tree `phase1/spike2-b25/`; worklog `phase1/build25-worklog.md`;
+card `builds/TEST-CARD-BUILD25.md`. Contents: (1) GPU cmdbuf
+65,536 → 1,048,576 words (C3D_Init(0x400000)) + per-STAT
+high-water gauge (cmdbuf_hw/run/seg/splits/cap) + Sam B18's
+mid-frame split guard at 75% per chunk — B24's dump-00000031
+panic made structurally unreachable; (2) RSF AffinityMask
+1 → 3, so B24's loader core-1 placement can take for real
+(WINDOW thread_core= is the proof, hardware-owed); (3)
+TEXPROBE: known-answer ETC1+ETC1A4 test card at boot
+(phase1/textures/texprobe_gen.cpp; reference decode
+phase1/texprobe-reference.png) + per-texture TEXUP upload
+census on both texture paths. B24's prefetch v2 / skinning
+r3 / budgets fly unchanged (unverdicted, not failed).
+Package: builds/jakp0-build25-sdcard.zip (42 data files
+byte-identical to B24; probe.j3dt added). Azahar smoke:
+starved VM, no log (third consecutive) — hardware-verdict
+only. Push staged (repo-push/jak-build25.paths-nul), not
+pushed.
+
+**Build 25 hardware verdict landed Dec 4, 2026**
+(`hardware-verdict-build5.md`, Build 25 section): one
+launch, lavatube only, EXIT clean. **The B24 crash is
+CLOSED** — 2,771 frames flown (≈90 s, the full bench)
+where B24 died inside 30. **Cmdbuf margin proven by
+the new gauge: the flight's worst frame produced
+66,146 words — 610 words OVER the old 65,536 cap** —
+at B25's residency the old buffer panics again; the
+new cap (1,048,576) ran at 6.3%, splits=0. **GEOMISS:
+prefetch v2 verdicted** — 343 tiles / 321 frames
+(11.6%) under the STRICT counters vs B23's 9,434 /
+1,063 (35.1%) under the looser ones, final window
+0/0. **Affinity: FAILED again, and the B24 mechanism
+is falsified** — thread_core=-2 (fallback branch,
+code-proven), yet the shipped CIA's exheader differs
+from B24's at exactly the AffinityMask byte
+(0x34→0x3c): the mask change landed and the kernel
+still refused core 1. Prefetch v2 has never run on
+core 1; its win came from arena/horizon/caps/slots.
+Next discriminator: granted-mask readback
+(svcGetProcessAffinityMask) + a core-2 attempt.
+**TEXPROBE: presentation failure** — the stage ran
+perfectly (16/16 census, declared==passed, 1,563
+frames) and Nate saw nothing, not even the
+untextured magenta backdrop; the fault is
+frame-level, textures acquitted, mechanism split
+between probe-only state and first-presentation
+timing. Fix shape: probe panels inside the first
+level's opening frames via the flight renderer.
+**Texture colour (class 42): Nate's video separates
+the two symptoms in one flight** — black silhouettes
+against the clear colour where textures should
+sample ("dark"), rainbow static on the energy-hub
+structures that do sample ("rainbowy") — while
+texcache reads hits=1,694,518 / misses=0. The
+colour investigation stays open; the probe-in-level
+discriminator is its named next step. SPIKEs: nine,
+all on an exact 420-frame grid; the three largest
+(769–806 ms) carry zero window activity (window
+acquitted), the 1680–82 cluster is install-
+attributed; mechanism unconvicted, phase tags named
+for B26. Skinning r3's first hardware timers
+(lavatube cast 5/5): sub_walk delivered (−16%),
+sub_bucket flat-to-worse, skin totals a wash — the
+modelled saving does not appear in lavatube's cast.
+Class-44 voluntary teardown proven again (parked
+branch still untested); class 67 exercised (B24's
+log preserved as -crash). No data this run:
+village1/citadel/village2 card items — they ride
+the next run that visits them.
+
+## Build 26 (Dec 4, 2026) — affinity evidence, probe-in-level, spike tags
+
+Tree `phase1/spike2-b26/`; worklog `phase1/build26-worklog.md`;
+card `builds/TEST-CARD-BUILD26.md`. Contents: (1) AFFINITY
+round 3 — no mask edits (B25 proved the mask lands: exheader
+0x3c in the shipped CIA, kernel still refused core 1); instead
+a boot probe reads back the GRANTED mask
+(svcGetProcessAffinityMask), the ideal processor, and raw
+svcCreateThread Results on cores 1 and 2, then places the
+loader on the first grantable core — or, if none is grantable
+under the 178 MB exheader, keeps the shared-core fallback and
+re-designs around it: payload reads sliced at 64 KiB with a
+yield per slice, read-ahead budget re-stated in the log,
+WINDOW line gains sliced=%d. The hardware log decides which
+branch B26 flies. (2) TEXPROBE-IN-LEVEL — B25's boot-stage
+probe presented nothing (not even the untextured backdrop;
+frame-level failure of the first-presenter slot, textures
+acquitted), so the same 16 panels (census unchanged) now draw
+as an overlay inside lavatube's flight via the flight renderer
+(first 10 s or until A; bottom screen names the panels).
+Nate's photo is the class-42 separator. (3) SPIKE phase tags —
+ph_win/ph_render live, ph_stats_prev/ph_spikewrite_prev
+banked (post-print flush work is charged to the interval that
+contains it), logbuf_pos (bytes mod 32,768), ph_tail residual;
+attribution only. B25's proven items untouched (cmdbuf raise,
+prefetch v2); NO skinning changes (sub_bucket awaits
+village1's cast as its second data set). Package:
+builds/jakp0-build26-sdcard.zip — CRC diff vs B25: only
+jak3ds/config.txt changed (header line); all bundles +
+probe.j3dt byte-identical. CIA verified by parse: title
+0x0004000004A4D000, version 26.0.0, icon byte-identical to
+jak.icn, exheader affinity byte 0x3c (unchanged from B25).
+Azahar smoke: attempted at package time (the VM starved
+B23–B25's smokes) — hardware-verdict only. Push staged
+(repo-push/jak-build26.paths-nul), not pushed. Card asks:
+lavatube (probe photo + full flight), village1 in passing
+(skinning timers + foliage eyes), citadel/village2 in
+passing (CAST 14/14 / 9/9 regression — no B25 data exists).
+
+## Build 27 (Dec 4, 2026) — VIS integration (visgroup culling)
+
+Tree `phase1/spike2-b27/`; worklog `phase1/build27-worklog.md`;
+card `builds/TEST-CARD-BUILD27.md`. The VIS lane's spec
+(`phase1/vis-integration-spec.md`) integrated in full: the
+retail FR3 visgroup tables ride in J3DV trailers on the four
+geometry bundles (v3 bodies byte-identical; citadel on the
+split conversion — the lane proved the shipped citadel bundle
+is a pre-B16 conversion with a u16-wrapped 143,048-vert draw;
+same 666,996-tri soup). Loader parses the trailer on both
+paths (plain: after the chunk loop; window: at tile-open,
+per-tile segments in regular RAM, never the arena; any
+mismatch = VIS off for the level, never a failed load) and
+builds per-chunk vruns — maximal (cell, group) runs — in the
+partition pass. Render loop evaluates every sphere and cell
+ONCE per frame (hoisted verdicts) and submits vruns with the
+draw-state hoist; VIS-only arm submits per segment; the
+legacy cell/whole-draw paths are untouched for the other
+arms. The village1 tour branch arms the CPU frustum for the
+first time (shared frustumArm with the orbit branch), so
+Sandover can cull at all. A/B is in-build: config vis= on the
+cull= pattern; ALL FOUR levels now default vis=1 +
+cull=1/cell=100; FINAL gains vis=. Host re-verification of
+the shipped bundles reproduces the spec's prototype exactly
+(BOTH drawn-%: village1 45.4 / village2 59.2 / citadel 76.2 /
+lavatube-tiled 21.8; vruns 5,512 / 4,341 / 8,514 / 16,309).
+RAM verified per level from the trailers: worst is lavatube
+740,864 B all-in (spec's three tables 719,920 B + the
+VIS-only arm's 8 B/draw segment index, priced in the
+worklog) — regular heap only, no VRAM/arena. B26's proven set
+untouched (cmdbuf raise, prefetch v2, affinity, probe, spike
+tags); B27 branched while B26's hardware run is in flight —
+VIS depends on none of its verdicts. Package:
+builds/jakp0-build27-sdcard.zip (59,711,611 B) — CRC diff vs
+B26: only the CIA, .3dsx, the four geometry bundles and
+config.txt changed. CIA verified by parse: title
+0x0004000004A4D000, version 27.0.0, icon byte-identical.
+Azahar smoke attempted (village1, 420 s wall): no harness log
+produced — the VM starved it, as B23–B26's smokes; hardware
+is the verdict. Push staged (repo-push/jak-build27.paths-nul),
+not pushed. Card asks: per level a vis=1 (defaults) vs vis=0
+(one config line) pair of ~30 s flights — FINAL total_AVG /
+drawn_tris_avg / drawn_draws_avg pairs convict or clear the
+submission-explosion risk (predicted submissions 2,147–6,252
+/frame vs ~150–290 whole draws); lavatube GEOMISS
+non-regression; citadel note (a visual difference in the
+wrapped draw's region is the wrap FIX, not a VIS regression).
+
+## Build 26 hardware verdict (Dec 4, 2026)
+
+Filed in `phase1/hardware-verdict-build5.md` (Build 26
+section). Log `jakp0-s2-log-6823a1ec.txt` (4,310 lines):
+lavatube (full flight) → citadel (short flight), EXIT
+clean. **AFFINITY CLOSED**: the readback probe shows
+declared mask 0x3 / core2_access 1; raw create on core 1
+REFUSED (0xe0a01839), on core 2 GRANTED; verdict
+loader_core=2 and the WINDOW line flew
+`thread_core=2 sliced=0` — the loader has its own core
+for the first time; prefetch v2 finally runs as
+designed. Lavatube: 2,797 frames, total_AVG 32.19 ms
+(B25: 32.49 — wash), GEOMISS 316 tiles / 292 frames =
+10.4% (B25: 11.6%, strict counters), final window 0/0,
+cmdbuf worst 66,102 words (6.3% of cap, splits 0),
+texcache misses=0. **SPIKE grid CONVICTED**: every
+420-frame spike carries stats_fired=1 with banked
+ph_stats_prev ≈ the full spike (741←722, 896←833,
+771←761, 798←784 ms; ph_tail 0.00) — the periodic
+spike is printStats' own SD write+flush landing in the
+following frame; a harness bookkeeping artefact, not
+window/render/game. **TEXPROBE: executed, unread** —
+census 16/16 declared==passed, overlay ran its full
+window (198 frames, reason=timeout), but Nate sent no
+probe photo and all three videos uploaded with the run
+are JK M4-5 footage; the colour separator has no
+reading for the second build running, class 42's Jak
+branch stays PRESENT-open, and the photo ask folds
+into B27's lavatube opening (probe rides B27
+unchanged). Citadel CAST 14/14 holds (1,404 frames,
+64.15 ms). Village1 and village2 were NOT visited:
+sub_bucket's village1 second data set, the foliage
+eyes, and village2 CAST 9/9 all stay open and ride
+B27's all-level card. Class-44 voluntary exit proven
+again; parked branch still unexercised.
+
+## Build 27 hardware verdict (Dec 4, 2026)
+
+Filed in `phase1/hardware-verdict-build5.md` (Build 27
+section). Log `jakp0-s2-log-1a189693.txt` (1,346 lines):
+**one launch, lavatube only, vis=1**; EXIT clean.
+**VIS culling beats its prediction; the submission
+risk is convicted on lavatube.** FINAL pair (same
+90 s orbit): drawn_tris_avg 168,784 = **15.5%** of
+the 1,087,696 soup (predicted 21.8% / ≈237k;
+cell-only B25/B26 FINALs 287,895 / 281,504 ≈ 26%) —
+a 41% drawn cut vs the cell-only arm. But
+drawn_draws_avg rose 536 → **2,622/frame** (opening
+windows ~6,650) and total_AVG **rose 32.19 →
+39.86 ms (+23.8%)**: per the card's own rule,
+submissions ate the win on this level. Cmdbuf peak
+**361,904 words** (34.5% of the raised cap, 5.5×
+B26's worst frame, splits=0) — survivable only
+because of B25's buffer raise. **Next step on this
+evidence: frame-time coalescing of adjacent vruns**
+(the spec's named fallback), designed against
+citadel's predicted ~6,252 submissions/frame when
+its pair exists. Non-regressions: GEOMISS 242
+tiles / 227 frames = **10.05%** (B26: 10.4%),
+final window 0/0; texcache misses=0; CAST 5/5;
+VIS window RAM 642,416 B; loader on core 2.
+TEXPROBE executed fully again (census 16/16,
+overlay 144 frames to timeout) — **no photo sent
+for the third run; the colour question stays open
+on B23–B25 evidence alone.** SPIKE tags confirm
+B26's conviction at both magnitudes (routine
+46–57 ms stats spikes; frames 810/2040 at
+719/752 ms with ph_stats_prev 703/714). Village1,
+village2, citadel **not visited** — their VIS
+pairs, CAST counts, the village1 skin set and
+the vis=0 launch are all no-data and still owed.
+
+## Build 28 (Dec 4, 2026) — shipped, awaiting hardware
+
+Tree `phase1/spike2-b28/`; worklog
+`phase1/build28-worklog.md`; card
+`builds/TEST-CARD-BUILD28.md`; package
+`builds/jakp0-build28-sdcard.zip` (CIA + .3dsx +
+config header only vs B27's zip — every bundle
+byte-identical). CIA parse-back: frozen title,
+version 28.0.0, programme icon byte-identical.
+Two items, both from B27's verdict:
+
+**Vrun coalescing.** The composition arm accumulates
+adjacent visible vruns that share (tex_id, flags)
+and are index-contiguous into single submissions;
+the gates are untouched, so the drawn set is B27's
+vis=1 set exactly. Host proof (`host_coal.cpp`,
+vis_proto-derived): partition + drawn-set equality
++ maximality verified per chunk-frame on all four
+levels — 101,550 chunk-frames, 0 violations, with
+the B27 spec numbers reproduced exactly as the
+baseline. Coalesced submissions/frame (host):
+village1 2,147 → 353 (6.08×), village2 2,260 → 526
+(4.30×), citadel 6,252 → 501 (12.48× — the design
+case), lavatube 3,804 → 567 (6.71×). drawn_draws_avg
+now counts submissions; a new COALESCE line in
+STAT/FINAL carries vruns_in → submissions + merge.
+
+**Stats-print fix.** Flight log writes move to a
+writer thread on the affinity core (core 2): a
+64 KiB ring + drain/flush batches; the render
+thread does no stdio/SD for logging in flight.
+Load/FINAL per-line durability unchanged (plus a
+ring-sync ordering guard); the FRAME/SPIKE/TEXPROBE
+evidence points keep their flushed semantics via
+logFlush(); the writer drains + joins before the
+TEARDOWN block. Class-67 statement is in the
+worklog §3 (worst-case flight loss is the sub-second
+ring residue, vs B27's 32 KB stdio tail). Fallback
+to B27 discipline if no core/thread, logged at boot
+(`LOGWRITER on/off` receipt line).
+
+The card: lavatube full flight judged arithmetically
+against B27's FINALs (total_AVG target below B26's
+32.19 ms with drawn_tris ~169k held and draws in the
+hundreds; ph_stats_prev collapse is the stats fix's
+read), then village1/village2/citadel first VIS
+flights in passing (their B27 pairs never happened)
++ CAST counts + the TEXPROBE photo ask in
+lavatube's opening, as usual.
+
+## Build 29 (Dec 4, 2026) — walk mode on the B28 mainline, shipped
+
+The merge the programme reordered itself for: the
+walk branch (B27 base) three-way merged onto the
+Build 28 tree with **zero conflicts**, arithmetically
+exact in both directions (merged = B28 + the walk
+change set to the line; merged = walk + the B28
+change set). Build 29 is B28 whole — VIS defaults,
+vrun coalescing, the core-2 stats writer thread,
+affinity, prefetch v2, the cmdbuf raise,
+TEXPROBE-in-level — plus walk mode: the selector
+gains "Sandover Village — WALK", Jak spawns on foot
+at the south path, circle pad moves / C-stick orbits
+(IRrst analog read; `WALK CSTICK first=` is the
+hardware proof line), A jumps, ground is sampled
+from the resident render mesh under the design's
+SS4 rules. STAT/FINAL lines carry `runmode=fly|walk`
+— walk numbers never read as bench numbers.
+
+Host gate re-run against the merged tree's shipped
+bundle: output byte-identical to the branch's v3
+proof (fields loop, Keira→Samos layer, sea dunk
+respawn — all three routes stay proven). Azahar
+smoke attempted once and starved (no harness log,
+the B23–B28 pattern); the build ships on the host
+gate, hardware is the verdict. CIA parse-back:
+frozen title, version 29.0.0, icon byte-identical.
+B28 was never hardware-tested (skipped by design);
+its COALESCE/ph_stats_prev reads ride this card's
+lavatube flight, next to the TEXPROBE photo ask.
+Record: phase1/build29-worklog.md; design:
+phase1/walk-mode-design.md.
+
+## Build 30 (Dec 4, 2026) — swept landing, bucket out, streaming proof 1, SELFLOG
+
+Three items from the B29 hardware verdict plus
+Nate's same-day scope addition. (1) Walk landing is
+swept: the airborne rule now lands on any support
+the frame's vertical travel crosses (endpoint XZ
+and frame-start XZ candidates over the B29 endpoint
+test, which still runs) — B29's west-channel
+descent crossed the sampler's own −0.32 and fell
+40 m; every landing logs `WALK land` with its
+crossing delta and catching test. Host gate: the
+three proven routes byte-identical to B29, and the
+new case 4 discriminates — B29 rule falls out at
+(−46.8, −9.6), B30 lands on −0.28 via swept-xz.
+(2) The skinning bucket stage is OUT
+(SKINOPT_R3_BUCKET=0; round-2 dispatch restored,
+walk stage untouched) — flat on both hardware data
+sets; host gate bit-exact in both configurations
+(the OFF run's only failures are the gate's
+stage-presence assertions). Expected cast skin
+change: ~nothing; the saving on record is the walk
+stage's alone. (3) Streaming proof 1: lavatube
+textures go demand-driven behind texstream=
+(default on for the window level; 0 = B29 preload
+bit-for-bit) — per-tile demand index, entry preload
+= entry demand + cast, budget = referenced + cast,
+512 KiB/frame queued service in the window's
+pre-frame slot, non-blocking bind with TEXMISS
+counters on the GEOMISS discipline. (4)
+TEXPROBE-SELFLOG: the probe logs per-panel expect
+vs destination-readback FNV-1a at upload and a
+framebuffer sample of the presented panels, so the
+colour question separates converter / upload /
+sampling from the log alone; host reference decode
+filed (texprobe-selflog-reference.md; shipped
+probe.j3dt is byte-identical to a fresh generator
+run). Nate's eyes, Dec 4 ~11:34 PM: the panels
+themselves "look the same garbled rainbow puke" as
+the in-world textures — known-answer content
+garbling through the flight renderer points at the
+shared texture path, which is what SELFLOG's three
+layers separate. CIA parse-back: frozen title,
+version 30.0.0, icon byte-identical; package diff
+vs B29 is CIA + .3dsx + config.txt only. Record:
+phase1/build30-worklog.md.
+
+## Build 30 hardware verdict (Dec 5, 2026)
+
+Landed (verdict file, Build 30 section). One launch,
+village1 WALK only, 9,777 frames, EXIT clean. Colour:
+SELFLOG exonerates converter + upload 16/16 ×2; the
+fault is in the sampling layer (class 42 re-scoped;
+mip-clamp A/B named). Swept landing fired
+(via=swept-xz ×1; B29 trap absent; 9 by-the-book
+respawns). Skin ≈5.88 ms full-cast with the bucket
+stage out. Village load = named defect (full preload
+before spawn; Nate's "almost fell asleep"); lavatube
+half of the card unread again — TEXPROBE-FB,
+TEXSTREAM and the flight table stay owed. Next build
+lanes, Nate's trio: (1) proper colours — sampling
+fix via the texmip= A/B + hardened probe; (2) more
+textures — village streaming with entry-demand-first
+spawn + per-stage load timers + lavatube coverage
+reads; (3) more culling — LOD per-tree swap (far
+pairing bound: village1 drawn ~201k → 87,753);
+PVS remains third, named not scheduled.
+
+## Build 32 (Dec 5, 2026) — the fix build: log tax out, grid incremental, probe self-running
+
+Shipped, awaiting hardware (record:
+phase1/build32-worklog.md). All six B31-verdict
+items in one build on the B31 tree; data files
+byte-identical to B31's, CIA 32.0.0 parse-back
+verified. (1) Log tax killed at the accounting:
+sync targets are ring-byte counts (log_ring_in);
+the class-67 per-line durability is unchanged;
+LOGWRITER stop prints unconditionally with
+sync_timeouts as a regression counter (expected
+0). (2) Walk grid incremental — per-cell linked
+lists, add on install / unlink on free, extent
+from all slot AABBs; new host grid test proves
+per-cell sets equal to the full-build reference
+over 300 randomised steps. (3) Citadel LOD swaps
+sliced via lod_pending + a per-frame pump; 10 s
+dwell floor + 256-tri floor on all trees; entry
+swaps stay synchronous. (4) Vertex-colour
+carriage proven clean host-side (all paths; the
+brightness is the palette-4 stand-in — real
+lighting scoped as the next item, not built).
+(5) Probe: FB accepts 240x400, visits are
+frame-counted (40 presented frames/arm, FB at 5),
+and the visit drives the world texmip arm itself
+with session-arm restore. (6) Install ordering by
+view-discounted centroid distance; VS_D_LOAD
+90 → 110 m (the chunk-2 arithmetic: 97.1 m,
+3,568 B). Card's headline is the stopwatch:
+LOADTIME vs village ≤ 20 s / lavatube ≤ 30 s /
+citadel ≤ 45 s, plus chunks 17/17 and walk
+total_AVG ≤ 28.99 ms with grid_ms counters in
+WALK FINAL.
+
+## Build 32 hardware verdict (Dec 5, 2026) — loads fixed; colour A/B fired but its FB leg invalidated itself; world still bright blue to the eyes
+
+Filed in phase1/hardware-verdict-build5.md (Build
+32 section). Log `jakp0-s2-log-1da0af6b.txt`:
+village1 WALK (11,153 frames) + lavatube FLY
+(2,370 frames captured); citadel not visited; the
+log ends mid-STAT in lavatube — no FINAL, no
+TEARDOWN/EXIT, no LOGWRITER stop line (tail
+lost).
+
+- **Loads: budgets PASS.** LOADTIME village1
+  16.20 s (≤ 20; B31: 617.04) and lavatube
+  11.36 s (≤ 30; B31: 283.89); citadel NO DATA.
+  Session: 27.56 s of loads vs ≈ 427 s of play
+  (6.1%; B31 was 80.4%). sync_timeouts itself is
+  NO DATA (stop line in the lost tail) but the
+  tax's death is proven by arithmetic: village
+  tex stage 9.4 ms/texture vs B31's 1.020 s,
+  zero "timeout" strings in the log, lavatube
+  SPIKE ph_tail ≈ 0 (B31: ≈ 3,002 ms).
+- **Colour: the A/B mechanically ran and did
+  not discriminate.** SELF 16/16 over full
+  3-level chains (upload exonerated, third
+  build). The probe visit completed frame-
+  counted with both FB arms captured — but the
+  FB values match neither arm's reference
+  tables (solids' centres read 203040 for four
+  different colours alike; the checker split
+  reads 32334C in both arms vs 000000 / 7F7F7F
+  expected): the portrait sample mapping does
+  not land on the panels and has never been
+  validated. Mip vs base-level stays OPEN;
+  FB numbers are retired from verdicts until
+  the mapping is proven against a known
+  full-screen pattern.
+- **Eyes (photo + 2 videos):** Jak and cast
+  palette-correct; the world is bright icy blue
+  (palette-4's measured bake — mean
+  (0.147, 0.145, 0.205), dark and blue-leaning —
+  explains a cold cast, not the brightness, and
+  the cast is surface-selective: a warm roof
+  band shares the photo's frame with blue
+  terrain); dark navy shards persist on tfrag
+  ground (scattered tris) and shrub crowns
+  (whole masses). Colour remains lane 1 and
+  open — the load win does not close it.
+- **Grid/frame: PARTIAL.** Grid amortised
+  0.448 ms/frame (budget ≤ 0.5; adds == installs
+  == 21; the 1,277.56 ms max is the entry
+  build). Walk total_AVG 32.31 ms (B31: 36.59;
+  B30 target 28.99 missed by 3.32). Drawn
+  148,204 avg vs B31's 117,207 — LOD's
+  drawn-tris win NOT proven on this average
+  (confound: B32's set is resident from entry;
+  late windows settle ≈ 127–130k); swaps=4
+  (B31: 18), re-install churn 7.87 MB (B31:
+  ≈ 65.7 MB total). Skin ≈ 5.80 ms ≈ B30.
+- **Coverage: 16/17 — target missed, holdout
+  changed.** Chunk 2 (B31's hole) installed at
+  entry, byte-exact (3,568 B, geo=1) — the
+  110 m fix worked on its target. Chunk 13
+  never installed in 21 installs over 912.6 m;
+  reason is a host-census question. GEOMISS
+  78/61 (B31: 1,080/351). TEXMISS: village 61
+  draws entry-transient only, steady state 0;
+  lavatube 0/0 throughout, entry 578,048 B vs
+  1,358,944 B full preload held a third time;
+  flight total_AVG 28.12 ms on the captured
+  span, coalescing 6.31×.
+- **Walk integrity:** 59 landings (55 endpoint,
+  4 swept-xz), 61 jumps, 912.6 m, respawns 4
+  all water / fall=0; CAST 13/13 + 5/5;
+  C-stick proven again.
+- **Owed:** citadel leg in full; a complete
+  lavatube flight + captured stop line (direct
+  sync_timeouts read, class-44 exit reading);
+  FB mapping validation, then the A/B;
+  bright-blue host discriminator + per-draw
+  sampler-state census; chunk-13 census;
+  dark-shard per-draw witness.
+
+## Build 33 / PROPER-0 (Dec 5, 2026) — the proper programme's first rung, shipped, awaiting hardware
+
+- **What it is:** goalc integration + gk-lite + the
+  in-harness proof section, on the B32 tree
+  (spike2-b33). Frozen identity, version **33.0.0**
+  (TMD parse-back verified). Full record:
+  phase1/build33-worklog.md; card:
+  builds/TEST-CARD-PROPER0.md; package:
+  builds/jakp0-build33-sdcard.zip (data bundles
+  byte-identical to B32's).
+- **goalc integration (rung 0): DONE.** The ARMv6
+  emitter is a third goalc target
+  (`InstructionSet::ARMV6`, GNU-asm text,
+  assemble-and-static-link per COVERAGE.md) in the
+  local OpenGOAL clone — never pushed. The full
+  corpus (9 math functions from plain GOAL against
+  real jak1 types + 3 process tests) compiles:
+  13 functions, 16 symbols.
+- **Host gate (qemu-arm): ALL-PASS.** Math 10/10
+  bit-exact vs Build 7's expectations, with one
+  deliberate divergence: normalize-zero expects +0
+  lanes — goalc's `/` saturates x/0 to ±FLT_MAX
+  (the game's own semantics), retiring the
+  standalone backend's ARM default-NaN policy.
+  Process model 3/3 PASS (suspend/resume,
+  throw/catch code 77, pool-alloc + exit). Census:
+  EE 32 MiB, common heap 784 B used of 1 MiB,
+  headroom 28,835,840 B.
+- **Convention convicted en route:** scalar float
+  args/results travel in GPR registers (bits);
+  only 128-bit values use simd registers. The
+  first (simd) trampoline read stale s0 one call
+  late — the shipped trampolines are pure-GPR.
+- **Azahar smoke:** attempted once, no result
+  (emulator starved; harness never logged) —
+  stated plainly in the worklog.
+- **Hardware verdict: pending.** Nate's part:
+  boot, pick "PROPER-0: GOAL kernel proof", send
+  the log. The level-resident census prints in
+  the same run (village1 resident).
+
+## Build 34 (Dec 5, 2026) — the colour lane: state diff, the flush, FBMAP, chunk 13 closed
+
+Shipped, awaiting hardware (record:
+phase1/build34-worklog.md). Numbering: PROPER-0
+took 33.0.0 on this title first, so the colour
+build stamps **34.0.0** (parse-back verified,
+parser calibrated on B32's CIA) and stays based on
+the B32 tree — a clean single-variable step, not
+rebased onto PROPER-0's. Data bundles
+byte-identical to B32's; package diff is CIA +
+.3dsx + config.txt only.
+
+- **Item 1 — the sampling-state diff.** Host
+  statedump (spike2-b34/statedump_host.c, output
+  filed) over the real bundle samples: preload,
+  vstream and texcache leave **bit-identical**
+  sampler state for the same texture
+  (param=01002206: REPEAT/REPEAT, LINEAR/LINEAR,
+  mip LINEAR, maxLevel = citro3d's), and the cast
+  shares the world's installers and objects — no
+  separate cast configuration exists, so install
+  state cannot explain cast-correct / world-wrong.
+  The B31/B32 prime suspect is acquitted as a
+  path divergence. Convicted instead: (a) a
+  latent texcache divergence — its mipmap filter
+  and has_mips keyed on the record, not the copied
+  chain (visible only on the statedump's synthetic
+  short chain; the census of all 3,180 shipped
+  records shows complete chains + size agreement
+  everywhere) — unified; (b) maxLevel could
+  advertise un-copied levels in every path — the
+  clamp-to-copied invariant added; (c) **no
+  installer ever flushed the texture upload** —
+  geometry in the same file is flushed at every
+  write, textures never were, and SELF's readback
+  is CPU-side so it could never see the gap.
+  `C3D_TexFlush` now completes every upload (all
+  paths + the probe + the checker). TEXUP lines
+  carry param=/maxlvl= as the on-device witness.
+- **Item 2 — FBMAP.** Every probe visit opens
+  with a calibration phase: a known full-screen
+  pattern (coordinate ramp + pure quadrant blocks
+  + corner markers) through the overlay path,
+  then all 8 candidate framebuffer mappings
+  scored against it (FBMAP lines); the visit's
+  TEXPROBE-FB samples use the proven mapping and
+  the header states mapping=/proven=. B32's
+  unproven-mapping FB numbers stay out of
+  verdicts; this build's FB pair is the
+  discriminator's first trustworthy read.
+- **Item 3 — chunk 13 CLOSED as an artefact.**
+  Census + B32's own log: chunk 13 is tree5's
+  void slot at geo1/geo2 (counts [2,1,1]; its
+  region rides chunk 12's merged payload); it
+  installed and drew at geo0 mid-walk
+  (VSINSTALL chunk=13 geo=0 in the log) and was
+  freed on the swap back. Not starvation (AABB
+  route distance 0.0 m), not a hole — the
+  resident counter counted geo0 slots. Fix is
+  accounting: a VSVOID line at LOD attach names
+  the void slots, and VSTREAM reports void=
+  alongside chunks=.
+- **Item 4 — B32 carried whole** (log fix, grid,
+  LOD dwell, streaming); the palette/lighting
+  real step stays scoped-not-built. Host gates:
+  grid ALL SETS EQUAL; texcache host output
+  byte-identical B32 vs B34 (the 10 pre-existing
+  reopen failures on both); statedump after = 0
+  divergences. Azahar smoke attempted once —
+  STARVED, no harness log (the B23–B32 host
+  pattern). Card: village walk with eyes on the
+  ground/shrubs (warm sand or still ice?) + the
+  self-calibrating probe visit; lavatube
+  complete-flight and citadel legs still owed
+  from B32's card ride along.
+
+## PROPER-0 hardware verdict (Dec 5, 2026) — kernel proof ALL-PASS on hardware; level-resident census skipped (village1 load failed behind the kernel)
+
+Log `jakp0-s2-log-06d47ed0.txt`: one launch, the
+PROPER-0 proof selected twice, both cycles identical.
+**Math 10/10 PASS** bit-exact vs the qemu gate
+(including normalize-zero at +0 — goalc's division
+semantics on hardware). **Process model 3/3 PASS**
+with the gate's exact values (suspend/resume
+RETURNED 222/222/1; throw THREW code 77 cell 333;
+pool+exit EXITED cell 0x280000 used 64). Pre-level
+census matches the gate field-for-field (EE
+33,554,432; symtab 18/144; stacks 524,288; headroom
+28,835,840) except common-heap used=0 vs the gate's
+784 B — a measurement-point difference, recorded in
+the verdict, not a divergence. **The headline is
+what did not happen:** after each proof, village1
+failed to load (`LOAD FAILED … back to selector`,
+no reason logged), so the level-resident census was
+SKIPPED twice and kernel+renderer coexistence is
+still unproven on hardware. First village1 load
+failure in recent builds; it occurs only kernel-
+first in this build — suspect by construction, not
+convicted. Next: the before/after-kernel load split
++ a logged failure reason, then the census. Boot
+TEXPROBE-SELF 16/16; LOGWRITER stop
+sync_timeouts=0; EXIT clean. Build 34 was NOT in
+this log and remains unrun. Full verdict:
+hardware-verdict-build5.md, PROPER-0 section.
+
+## Build 35 / PROPER-1 (Dec 5, 2026) — rung 1: real kmalloc, catch frames, format, new/statics; the census gap convicted; shipped, awaiting hardware
+
+Worklog: phase1/build35-worklog.md. **The census
+gap is convicted, and the kernel is acquitted:**
+B33's proof called `loadLevelData` without
+`applyLevel`, so `cfg_data` kept its compile-time
+default "village1-full-geo0.bin" — a file the
+shipped package does not contain — and vsLoadScan's
+fopen failed silently. Evidence: applyLevel is the
+sole writer of cfg_data from a LevelDef; the B33
+zip ships only the shrub-named bundle and its
+config carries no data= key; the hardware log's
+shape (SELECT prints lv->geo, then zero lines
+between HEAP and LOAD FAILED) is exactly the silent
+fopen path. The loader now names every failure
+(LOADFAIL stage lines, 18 sites across the three
+arms; LOAD FAILED carries reason=), and the proof
+loads village1 through the selector's own path
+before gk_init and again after the checks — the
+level-resident census is this build's headline
+number. **Rung-1 kernel:** free-list kmalloc
+(address-ordered, coalescing; replaces both bump
+allocators — priced openly: the pool test's block
+now sits at pool_base+8, pool_used=72 span
+accounting); per-process catch frames as GOAL
+objects (throw2 unwinds in-process on a tag match;
+no match keeps PROPER-0 semantics; the capture
+lives in an asm wrapper at the call boundary —
+the in-bridge capture segfaulted at the gate on a
+dead frame, mechanism in the worklog); a
+GOAL-visible gk-format (%-subset, log-bound);
+type objects + gk-new; the statics record-fixing
+pass (runtime half). **The goalc clone is gone**
+(/tmp cleaned; artefacts survive): the rung-1
+slice (source/gkslice1.s) is hand-emitted in the
+generator's style with corpus.gc as the
+regeneration source of truth — the debt is named
+in the worklog. Host gate (qemu-arm): **ALL-PASS**
+— alloc ×4, statics ×2, format, new ×2, math
+10/10 regression, proc 3/3 regression, catch ×3,
+pool-freelist, accounting (throws 5 / hits 3 /
+exits 1); pre-level census EE 33,554,432, symtab
+39/312, headroom 28,835,840 (unchanged). Device
+build clean; CIA **35.0.0**, TMD parse-back
+verified (TID 0x0004000004A4D000, parser
+calibrated on B33's CIA). Package
+builds/jakp0-build35-sdcard.zip (bundles
+byte-identical to B33's, CRC-compared). Card:
+builds/TEST-CARD-PROPER1.md — one launch, pick
+"PROPER-1: GOAL kernel proof (rung 1)", send the
+log. Azahar smoke: attempted once, result in the
+worklog. Build 34 remains unrun; 35 installs over
+it as an upgrade of the same title.
+
+## Build 34 hardware verdict (Dec 5, 2026) — full card run; FBMAP proves no mapping; terrain holes convicted as swap windows; colours improving by Nate's eyes
+
+One launch, all three legs: village1 WALK
+(4,876 frames), lavatube FLY (3,020, complete),
+citadel FLY (1,651, first full leg); TEARDOWN →
+EXIT clean; LOGWRITER stop sync_timeouts=0
+(the direct read owed since B32 — closed).
+Loads all inside budget: village 16.45 s (≤20),
+lavatube 11.36 s (≤30), citadel 34.55 s (≤45,
+first citadel LOADTIME). Lavatube TEXSTREAM
+texmiss 0/0 across the whole flight, entry
+578,048 B (held a fourth run); CAST 13/13, 5/5,
+14/14. Walk: 453.7 m, 33 landings all endpoint,
+respawns 2 water / fall=0, total_AVG 32.71 ms.
+Full record: hardware-verdict-build5.md, Build
+34 section.
+
+FBMAP: the self-calibration failed in all three
+visits — all 8 candidate mappings tie at
+blocks=1/6 ramp=0/2, chosen=0 proven=0, and the
+six centre reads are one identical value
+(0B0E14) at six different known colours. The
+samples do not contain the presented pattern in
+any orientation: the open question is which
+buffer probeSampleFramebuffer reads, not which
+mapping. FB pairs stay unproven and out of
+verdicts; mip vs base-level remains OPEN. SELF
+16/16 (fourth build). TEXUP receipts confirm
+the B32 acquittal on device (state is a
+function of the record, never the path), with
+one correction: param carries a format bit
+(0x20, ETC1-only) the statedump model missed.
+
+The flush has no log witness by design; its
+only admissible one arrived — Nate: "jaks
+colors are getting better too!" — the
+programme's first positive colour movement,
+seen entirely under the ship arm (world arm
+texmip=1 throughout). Directionally consistent
+with the flush, formally unconvicted; class 42
+stays PRESENT-open. His second sentence is the
+build's other conviction: "still alot of
+missing terrain" = swap-window absence, not
+missing chunks (FINAL chunks=16/17 void=1 =
+full coverage). GEOMISS was 0 until the first
+LOD swap and accumulated only around the four
+village swaps → 716 tiles/195 frames: B32's
+skip-non-resident discipline charges a terrain
+hole per swap, worst case tree4's geo0 payload
+(7 chunks/258k tris); grid amortised 1.73
+ms/frame this route on the same churn. Next
+steps, in order: (1) FB source proof before
+any further A/B; (2) terrain coverage — old
+geo stays drawable until the new geo is
+resident (village + citadel), lavatube horizon
+rides along; (3) colour remainder — the
+discriminator reads if (1) lands; the
+palette/lighting step stays scoped-not-built.
+
+## Build 36 (Dec 5, 2026) — stale-LOD + FBSIG: the B34 verdict's items 1–2, shipped, awaiting hardware
+
+Tree spike2-b36 (copy of spike2-b34), CIA 36.0.0
+parse-back verified (frozen TID; parser calibrated
+on B34 first). Item 1 — STALE-LOD: lodSwapTree no
+longer frees the drawn payload; a swap installs the
+new geo into a per-slot shadow (vsFinalizeChunkInto)
+while the old geo keeps drawing, and vsCommitSwap
+replaces it atomically inside one service step
+(pre-frame; grid unlink rides the commit, the new
+payload links in the same step — one unlink + one
+link per swapped chunk, exactly B34's grid work,
+re-timed; the old triangles also stay IN the grid
+during the window, so walk support never drops
+mid-swap). Void-at-target slots drop their stale
+payload only at lodSettleTree, once every non-void
+sibling has committed. LOD line gains
+stale_commits=/stale_frames= beside swaps=;
+acceptance: swaps unchanged, GEOMISS ≈ 0 across
+swap country, grid_ms + install churn vs B34's
+1.73 ms/frame / 46.5 MB. Lavatube ride-along: the
+window horizon floor rises 4 → 6 s (no stale copy
+exists there; arriving earlier is the same
+principle). Item 2 — FBSIG: calibration is now a
+whole-store signature dump (gfx top-left/right ×
+8 orientations, gfx bottom raw signature, the
+render target's own colour buffer captured via
+C3D_GetFrameBuf × 16 layouts), every store
+cache-invalidated first, scored on the six known
+centres + a 60-point pattern-model grid; adoption
+only at 6/6 AND ≥ 54/60. probeSampleFramebuffer
+reads the identified store; if none wins, the FB
+leg retires on the log line with the best score as
+evidence and the GPU-side-copy alternative named.
+The identification executes on device — class 42's
+Jak cell is unchanged until the hardware log
+lands. Item 3: the B34 set carried whole
+(texcache/skin files md5-identical; statedump
+after-output byte-identical to B34's). Gates:
+grid ALL SETS EQUAL; skinning gate identical to
+B34's run modulo embedded path refs; coalescing
+PASS (village1 353/frame, 6.08×, 0 violations);
+walk gate's case-4 discrimination intact. Azahar
+smoke attempted once — STARVED, no harness log
+(the standing host pattern). Package
+jakp0-build36-sdcard.zip (79,783,377 B; data
+bundles byte-identical to B34's); card
+TEST-CARD-BUILD36.md (village walk through swap
+country — eyes: holes or stale trees? — the probe
+visit, lavatube flight). Push paths staged
+(jak-build36.paths-nul, 25) — NOT pushed.
+
+## PROPER-1 (Build 35) hardware verdict — filed Dec 5, 2026
+
+Log jakp0-s2-log-d7ccc187.txt, one proof cycle.
+The census PROPER-0 couldn't produce PRINTS:
+village1 loads OK both pre-kernel (16.31 s) and
+post-checks (16.24 s), zero LOADFAIL lines, and
+the level-resident GK CENSUS reads EE
+33,554,432 / symtab 39 slots 312 B / headroom
+28,835,840 with the harness at lfree=19,905,664
+and chunks=17 — kernel + renderer coexistence
+is now a measured number, not an assumption.
+Rung-1 checks reproduce the qemu gate on
+hardware value for value: free-list kmalloc
+(first-fit/coalesce/restore/churn all at the
+gate's addresses), catch frames (777 / nested
+999 / miss THREW 888), format byte-exact len
+43, gk-new pairs + exact slot reuse, statics
+readback 1234. Regression: math 10/10
+bit-exact, proc 3/3 (pool cell 0x280008 /
+used=72 is the worklog's pre-priced 8 B
+free-list header, not a divergence). Final
+summary ALL-PASS; sync_timeouts=0; EXIT clean.
+Gate-vs-hardware divergence: none. Next: rung
+2's process-mix soak + the goalc regeneration
+debt (clone was in /tmp; rebuild in workspace).
+Full section in hardware-verdict-build5.md.
