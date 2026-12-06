@@ -1,0 +1,311 @@
+;; corpus.gc -- PROPER-0 slice corpus for the ARMv6 text target.
+;; (AI-assisted)
+;;
+;; Plain-GOAL definitions of the Build 7 math slice (the functions
+;; the standalone IGenARMv6 backend proved on hardware), written
+;; against the real jak1 types from all-types.gc, plus the small
+;; process-model test functions the gk-lite kernel drives. Operation
+;; order in each body follows the standalone backend's emission
+;; (phase1/armv6-backend/src/gen_math_slice.cpp) so the Build 7
+;; checks' bit-exact expectations carry over.
+;;
+;; No statics, no asm functions: the text route rejects both by name.
+
+(in-package goal)
+
+;; ---- kernel primitives (implemented by gk-lite in the harness) ----
+
+(define-extern gk-suspend (function none))
+(define-extern gk-throw (function int uint))
+(define-extern gk-pool-alloc (function int uint))
+(define-extern gk-exit-process (function none))
+
+;; ---- math slice ----
+
+(defun vector-dot ((a vector) (b vector))
+  "xyz dot product, the real vector-h.gc scalar body."
+  (let ((result 0.))
+    (+! result (* (-> a x) (-> b x)))
+    (+! result (* (-> a y) (-> b y)))
+    (+! result (* (-> a z) (-> b z)))
+    result))
+
+(defun vector-length ((a vector))
+  "sqrt(x*x + y*y + z*z), accumulated in xyz order."
+  (sqrtf (+ (+ (* (-> a x) (-> a x))
+               (* (-> a y) (-> a y)))
+            (* (-> a z) (-> a z)))))
+
+(defun vector+! ((dst vector) (a vector) (b vector))
+  "dst = a + b, all four lanes (the Build 7 form)."
+  (set! (-> dst x) (+ (-> a x) (-> b x)))
+  (set! (-> dst y) (+ (-> a y) (-> b y)))
+  (set! (-> dst z) (+ (-> a z) (-> b z)))
+  (set! (-> dst w) (+ (-> a w) (-> b w)))
+  dst)
+
+(defun vector+*! ((dst vector) (a vector) (b vector) (scale float))
+  "dst = a + b * scale, all four lanes."
+  (set! (-> dst x) (+ (-> a x) (* (-> b x) scale)))
+  (set! (-> dst y) (+ (-> a y) (* (-> b y) scale)))
+  (set! (-> dst z) (+ (-> a z) (* (-> b z) scale)))
+  (set! (-> dst w) (+ (-> a w) (* (-> b w) scale)))
+  dst)
+
+(defun vector-cross! ((dst vector) (a vector) (b vector))
+  "dst = a x b; w follows the standalone backend (a's z)."
+  (set! (-> dst x) (- (* (-> a y) (-> b z)) (* (-> a z) (-> b y))))
+  (set! (-> dst y) (- (* (-> a z) (-> b x)) (* (-> a x) (-> b z))))
+  (set! (-> dst z) (- (* (-> a x) (-> b y)) (* (-> a y) (-> b x))))
+  (set! (-> dst w) (-> a z))
+  dst)
+
+(defun vector-normalize! ((vec vector) (scale float))
+  "vec *= scale / length(vec), all four lanes. A zero vector gives
+   scale/0 under goalc's division semantics (saturate to
+   +-FLT_MAX), so the lanes are 0 * FLT_MAX = +0 -- the game's own
+   semantics, which differ from the standalone backend's ARM
+   default-NaN policy (see build33-worklog)."
+  (let ((inv (/ scale (vector-length vec))))
+    (set! (-> vec x) (* (-> vec x) inv))
+    (set! (-> vec y) (* (-> vec y) inv))
+    (set! (-> vec z) (* (-> vec z) inv))
+    (set! (-> vec w) (* (-> vec w) inv))
+    vec))
+
+(defun vector-matrix*! ((dst vector) (vec vector) (mat matrix))
+  "dst = vec * mat (row vector): dst[j] = sum_i vec[i] * row_i[j]."
+  (let ((vx (-> vec x))
+        (vy (-> vec y))
+        (vz (-> vec z))
+        (vw (-> vec w)))
+    (set! (-> dst x) (+ (+ (* vx (-> mat vector 0 x)) (* vy (-> mat vector 1 x)))
+                        (+ (* vz (-> mat vector 2 x)) (* vw (-> mat vector 3 x)))))
+    (set! (-> dst y) (+ (+ (* vx (-> mat vector 0 y)) (* vy (-> mat vector 1 y)))
+                        (+ (* vz (-> mat vector 2 y)) (* vw (-> mat vector 3 y)))))
+    (set! (-> dst z) (+ (+ (* vx (-> mat vector 0 z)) (* vy (-> mat vector 1 z)))
+                        (+ (* vz (-> mat vector 2 z)) (* vw (-> mat vector 3 z)))))
+    (set! (-> dst w) (+ (+ (* vx (-> mat vector 0 w)) (* vy (-> mat vector 1 w)))
+                        (+ (* vz (-> mat vector 2 w)) (* vw (-> mat vector 3 w)))))
+    dst))
+
+(defun quaternion*! ((dst quaternion) (a quaternion) (b quaternion))
+  "dst = a * b, Hamilton product, the standalone backend's order."
+  (let ((ax (-> a x)) (ay (-> a y)) (az (-> a z)) (aw (-> a w))
+        (bx (-> b x)) (by (-> b y)) (bz (-> b z)) (bw (-> b w)))
+    (set! (-> dst x) (- (+ (+ (* aw bx) (* ax bw)) (* ay bz)) (* az by)))
+    (set! (-> dst y) (- (+ (- (* aw by) (* ax bz)) (* ay bw)) (* az bx)))
+    (set! (-> dst z) (- (+ (- (* aw bz) (* ax by)) (* ay bx)) (* az bw)))
+    (set! (-> dst w) (- (- (- (* aw bw) (* ax bx)) (* ay by)) (* az bz)))
+    dst))
+
+(defun matrix*! ((dst matrix) (src1 matrix) (src2 matrix))
+  "dst = src1 * src2, alias-safe: every input lane is read into a
+   local before any store."
+  (let ((t00 (+ (+ (* (-> src1 vector 0 x) (-> src2 vector 0 x))
+                   (* (-> src1 vector 0 y) (-> src2 vector 1 x)))
+                (+ (* (-> src1 vector 0 z) (-> src2 vector 2 x))
+                   (* (-> src1 vector 0 w) (-> src2 vector 3 x)))))
+        (t01 (+ (+ (* (-> src1 vector 0 x) (-> src2 vector 0 y))
+                   (* (-> src1 vector 0 y) (-> src2 vector 1 y)))
+                (+ (* (-> src1 vector 0 z) (-> src2 vector 2 y))
+                   (* (-> src1 vector 0 w) (-> src2 vector 3 y)))))
+        (t02 (+ (+ (* (-> src1 vector 0 x) (-> src2 vector 0 z))
+                   (* (-> src1 vector 0 y) (-> src2 vector 1 z)))
+                (+ (* (-> src1 vector 0 z) (-> src2 vector 2 z))
+                   (* (-> src1 vector 0 w) (-> src2 vector 3 z)))))
+        (t03 (+ (+ (* (-> src1 vector 0 x) (-> src2 vector 0 w))
+                   (* (-> src1 vector 0 y) (-> src2 vector 1 w)))
+                (+ (* (-> src1 vector 0 z) (-> src2 vector 2 w))
+                   (* (-> src1 vector 0 w) (-> src2 vector 3 w)))))
+        (t10 (+ (+ (* (-> src1 vector 1 x) (-> src2 vector 0 x))
+                   (* (-> src1 vector 1 y) (-> src2 vector 1 x)))
+                (+ (* (-> src1 vector 1 z) (-> src2 vector 2 x))
+                   (* (-> src1 vector 1 w) (-> src2 vector 3 x)))))
+        (t11 (+ (+ (* (-> src1 vector 1 x) (-> src2 vector 0 y))
+                   (* (-> src1 vector 1 y) (-> src2 vector 1 y)))
+                (+ (* (-> src1 vector 1 z) (-> src2 vector 2 y))
+                   (* (-> src1 vector 1 w) (-> src2 vector 3 y)))))
+        (t12 (+ (+ (* (-> src1 vector 1 x) (-> src2 vector 0 z))
+                   (* (-> src1 vector 1 y) (-> src2 vector 1 z)))
+                (+ (* (-> src1 vector 1 z) (-> src2 vector 2 z))
+                   (* (-> src1 vector 1 w) (-> src2 vector 3 z)))))
+        (t13 (+ (+ (* (-> src1 vector 1 x) (-> src2 vector 0 w))
+                   (* (-> src1 vector 1 y) (-> src2 vector 1 w)))
+                (+ (* (-> src1 vector 1 z) (-> src2 vector 2 w))
+                   (* (-> src1 vector 1 w) (-> src2 vector 3 w)))))
+        (t20 (+ (+ (* (-> src1 vector 2 x) (-> src2 vector 0 x))
+                   (* (-> src1 vector 2 y) (-> src2 vector 1 x)))
+                (+ (* (-> src1 vector 2 z) (-> src2 vector 2 x))
+                   (* (-> src1 vector 2 w) (-> src2 vector 3 x)))))
+        (t21 (+ (+ (* (-> src1 vector 2 x) (-> src2 vector 0 y))
+                   (* (-> src1 vector 2 y) (-> src2 vector 1 y)))
+                (+ (* (-> src1 vector 2 z) (-> src2 vector 2 y))
+                   (* (-> src1 vector 2 w) (-> src2 vector 3 y)))))
+        (t22 (+ (+ (* (-> src1 vector 2 x) (-> src2 vector 0 z))
+                   (* (-> src1 vector 2 y) (-> src2 vector 1 z)))
+                (+ (* (-> src1 vector 2 z) (-> src2 vector 2 z))
+                   (* (-> src1 vector 2 w) (-> src2 vector 3 z)))))
+        (t23 (+ (+ (* (-> src1 vector 2 x) (-> src2 vector 0 w))
+                   (* (-> src1 vector 2 y) (-> src2 vector 1 w)))
+                (+ (* (-> src1 vector 2 z) (-> src2 vector 2 w))
+                   (* (-> src1 vector 2 w) (-> src2 vector 3 w)))))
+        (t30 (+ (+ (* (-> src1 vector 3 x) (-> src2 vector 0 x))
+                   (* (-> src1 vector 3 y) (-> src2 vector 1 x)))
+                (+ (* (-> src1 vector 3 z) (-> src2 vector 2 x))
+                   (* (-> src1 vector 3 w) (-> src2 vector 3 x)))))
+        (t31 (+ (+ (* (-> src1 vector 3 x) (-> src2 vector 0 y))
+                   (* (-> src1 vector 3 y) (-> src2 vector 1 y)))
+                (+ (* (-> src1 vector 3 z) (-> src2 vector 2 y))
+                   (* (-> src1 vector 3 w) (-> src2 vector 3 y)))))
+        (t32 (+ (+ (* (-> src1 vector 3 x) (-> src2 vector 0 z))
+                   (* (-> src1 vector 3 y) (-> src2 vector 1 z)))
+                (+ (* (-> src1 vector 3 z) (-> src2 vector 2 z))
+                   (* (-> src1 vector 3 w) (-> src2 vector 3 z)))))
+        (t33 (+ (+ (* (-> src1 vector 3 x) (-> src2 vector 0 w))
+                   (* (-> src1 vector 3 y) (-> src2 vector 1 w)))
+                (+ (* (-> src1 vector 3 z) (-> src2 vector 2 w))
+                   (* (-> src1 vector 3 w) (-> src2 vector 3 w))))))
+    (set! (-> dst vector 0 x) t00)
+    (set! (-> dst vector 0 y) t01)
+    (set! (-> dst vector 0 z) t02)
+    (set! (-> dst vector 0 w) t03)
+    (set! (-> dst vector 1 x) t10)
+    (set! (-> dst vector 1 y) t11)
+    (set! (-> dst vector 1 z) t12)
+    (set! (-> dst vector 1 w) t13)
+    (set! (-> dst vector 2 x) t20)
+    (set! (-> dst vector 2 y) t21)
+    (set! (-> dst vector 2 z) t22)
+    (set! (-> dst vector 2 w) t23)
+    (set! (-> dst vector 3 x) t30)
+    (set! (-> dst vector 3 y) t31)
+    (set! (-> dst vector 3 z) t32)
+    (set! (-> dst vector 3 w) t33)
+    dst))
+
+;; ---- process-model checks (driven by gk-lite, one process each) ----
+
+(defun gk-proc-suspend-test ((cell (pointer int)))
+  "Writes 111, suspends, and after resume writes 222 and returns it."
+  (set! (-> cell 0) 111)
+  (gk-suspend)
+  (set! (-> cell 0) 222)
+  222)
+
+(defun gk-proc-throw-test ((cell (pointer int)))
+  "Writes 333, throws code 77 across the process boundary; the 444
+   write must never execute."
+  (set! (-> cell 0) 333)
+  (gk-throw 77)
+  (set! (-> cell 0) 444)
+  444)
+
+(defun gk-proc-pool-test ((cell (pointer int)))
+  "Allocates 64 bytes from the process pool, records the offset in
+   the cell, and exits through the kernel primitive; the -1 write
+   must never execute."
+  (let ((blk (gk-pool-alloc 64)))
+    (set! (-> cell 0) (the int blk))
+    (gk-exit-process)
+    (set! (-> cell 0) -1)
+    0))
+
+;; =====================================================================
+;; PROPER-1 (Build 35) rung-1 additions. The shipped slice for
+;; these is hand-emitted in the generator's style
+;; (source/gkslice1.s + the type/fixup tables in
+;; source/gkmanifest.h) because the goalc clone did not survive;
+;; a regeneration from this file must reproduce them.
+;;
+;; Kernel primitives the rung-1 code uses (bound by gk-lite):
+;;   (gk-catch-begin tag)  -> 0 on entry; on a matching throw,
+;;                            control returns here with the code
+;;   (gk-catch-end tag)    -> depth after popping through tag
+;;   (gk-catch-depth)      -> current frame depth
+;;   (gk-throw2 tag code)  -> caught by the process' own frame
+;;                            with that tag, else the process dies
+;;   (gk-format fmt ...)   -> renders through the log sink,
+;;                            returns the character count
+;;   (gk-kmalloc bytes) / (gk-kfree ptr)   common-heap primitives
+;;   (gk-pool-free ptr)                     pool free-list free
+;;   (gk-new type-cell heap) -> a zeroed object of the type;
+;;                            type-cell is the EE offset of the
+;;                            type symbol's value cell, heap is
+;;                            0 (common/global) or 1 (process pool)
+
+(deftype proper-pair (basic)
+  ((first  int32)
+   (second int32)))
+
+(deftype proper-rec (basic)
+  ((fn-sym uint32)  ;; a symbol record: the symbol's value cell
+   (fn     uint32)  ;; a function record: the function value
+   (ty     uint32)  ;; a type record: the type object
+   (num    int32))) ;; an immediate
+
+;; a static carrying symbol / function / type records -- the
+;; record-fixing pass resolves the first four words at kernel
+;; init (the num field is immediate and needs no fixup).
+(define *proper-rec* (new 'global 'proper-rec))
+(set! (-> *proper-rec* fn-sym) 'vector-dot)
+(set! (-> *proper-rec* fn) vector-dot)
+(set! (-> *proper-rec* ty) proper-pair)
+(set! (-> *proper-rec* num) 1234)
+
+(define *proper-fmt* "PROPER-FMT val=%d hex=%x str=%s end")
+(define *proper-str* "jak-one")
+
+(defun gk-make-pair ((a int) (b int))
+  (let ((obj (gk-new (the int (symbol-cell proper-pair)) 0)))
+    (when (!= obj 0)
+      (set! (-> (the proper-pair obj) first) a)
+      (set! (-> (the proper-pair obj) second) b))
+    obj))
+
+(defun gk-rec-num ()
+  (-> *proper-rec* num))
+
+(defun gk-fmt-test ()
+  (gk-format *proper-fmt* 4242 2748 *proper-str*))
+
+(defun gk-proc-catch-test ((cell (pointer int)))
+  (set! (-> cell 0) 0)
+  (let ((rc (gk-catch-begin 55)))
+    (if (!= rc 0)
+        (begin (set! (-> cell 0) rc) rc)
+        (begin (gk-throw2 55 777) -1))))
+
+(defun gk-proc-catch-nested-test ((cell (pointer int)))
+  (set! (-> cell 0) 0)
+  (set! (-> cell 1) 0)
+  (let ((rc (gk-catch-begin 11)))
+    (if (!= rc 0)
+        (begin (set! (-> cell 1) rc) 999)
+        (let ((rc2 (gk-catch-begin 22)))
+          (if (!= rc2 0)
+              (begin (set! (-> cell 0) rc2)
+                     (gk-throw2 11 666) -2)
+              (begin (gk-throw2 22 555) -1))))))
+
+(defun gk-proc-catch-miss-test ((cell (pointer int)))
+  (set! (-> cell 0) 0)
+  (gk-catch-begin 33)
+  (gk-throw2 44 888)
+  -1)
+
+(defun gk-proc-pool-fl-test ((cell (pointer int)))
+  (let ((x (gk-pool-alloc 64))
+        (y (gk-pool-alloc 32)))
+    (gk-pool-free x)
+    (let ((z (gk-pool-alloc 48)))
+      (set! (-> cell 0) x)
+      (set! (-> cell 1) y)
+      (set! (-> cell 2) z)
+      (let ((rc (gk-catch-begin 99)))
+        (if (!= rc 0)
+            (begin (set! (-> cell 3) rc) rc)
+            (begin
+              (set! (-> cell 3) (gk-catch-depth))
+              (set! (-> cell 4) (gk-catch-end 99))
+              4242))))))
