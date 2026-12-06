@@ -33,8 +33,8 @@ From PowerShell in the repo:
 .\scripts\setup-toolchain.ps1
 ```
 This runs `scripts/setup-toolchain.sh` in WSL, which installs or builds:
-- the apt packages: build tools, cmake, ninja, nasm, `gcc-arm-none-eabi`
-  and newlib (the host-gate compiler);
+- the apt packages: build tools, cmake, ninja, nasm, `gcc-arm-none-eabi`,
+  newlib (the host-gate compiler), and `libssl-dev` (OpenGOAL's curl);
 - devkitPro pacman + `3ds-dev` (devkitARM) in `/opt/devkitpro`;
 - `~/jak-toolchain/ctru-b36-prefix`: libctru `0347d0d` + citro3d
   `9f21cf7` built from source (`tools/ctru/COMMITS.txt`). This is the
@@ -47,8 +47,13 @@ This runs `scripts/setup-toolchain.sh` in WSL, which installs or builds:
   `tools/opengoal/UPSTREAM_COMMIT` + `tools/opengoal/armv6-goalc-target.patch`.
   Only `goalc-armv6-slice` is built, with `-j3`, into `~/jak-toolchain/goalc-build`.
 
-The repo path is found from each script's own location, so spaces in
-the path are fine. Override the toolchain location with `JAK_TOOLCHAIN`.
+If passwordless sudo is not set up (typical WSL), the `.ps1` bootstraps
+apt via `wsl -u root` first. The repo path is found from each script's
+own location, so spaces in the path are fine: the `.ps1` wrappers
+bind-mount the repo at `~/jak-src` (make/devkitARM break on spaces in
+`CURDIR`; a symlink is not enough because make uses the physical path).
+Override the toolchain location with `JAK_TOOLCHAIN`, or the mount
+point with `JAK_SRC_LINK`.
 
 ## 3. Everyday commands (PowerShell, repo root)
 | What | Command |

@@ -9,7 +9,7 @@ import os
 HERE=os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0,HERE)
 from perform import forms, rd, game_prelude  # noqa
-TREE=os.path.join(HERE,'..','..','phase1','spike2-b40')
+TREE=os.path.join(HERE,'..','..','phase1','spike2-b41')
 C=os.path.join(TREE,'gklite','corpus.gc')
 inv=json.load(open(os.path.join(HERE,'inventory.json')))
 bad={(r['file'],r['name']) for r in inv if r['err']}
@@ -24,17 +24,19 @@ skipped=[]
 # `new` on the global heap, writes into a type's fields). The ARMv6
 # slice emits no type objects for engine deftypes yet (rung-3 gap G5),
 # so these would jump to / write through a null value.
-TOPLEVEL_SKIP=['(define *random-generator*','(set! (-> *random-generator*',
-  '(set! (-> vector-array heap-base)','(set! (-> box8s-array heap-base)',
-  '(define *identity-matrix*','(matrix-identity! *identity-matrix*)']
+# Build 41 (G4/G5): method-set! is bound by gk-lite, the engine
+# deftypes ride in the corpus (type objects in the manifest), and
+# gk-new handles 'global' allocation for any manifest type -- so the
+# G4 defmethods and the G5 top-level forms no longer need skipping.
+TOPLEVEL_SKIP=[]
 for f in ['math','vector-h','matrix-h','quaternion-h','trigonometry-h','vector','matrix','quaternion','trigonometry']:
     out.append(f'\n;; ---- goal_src/jak1/engine/math/{f}.gc ----\n')
     for fm in forms(rd(f)):
         t=fm.split(); head=t[0][1:]; name=t[1] if len(t)>1 else ''
         key=(f,name if head!='defmethod' else ' '.join(t[1:3]))
         if head in('in-package',): continue
-        if head=='defmethod':
-            out.append(';; SKIP (rung-3 gap G4, method tables need engine type objects + method-set!): defmethod '+key[1]+chr(10)); skipped.append(key); continue
+        # Build 41 (G4): defmethods link via the kernel's method-set!
+        # (their type objects come from the corpus's deftype forms).
         if any(fm.startswith(t) for t in TOPLEVEL_SKIP):
             out.append(';; SKIP (rung-3 gap G5, needs engine type objects): '+fm.split(chr(10))[0][:80]+chr(10)); skipped.append((f,fm[:40])); continue
         if key in bad: out.append(f';; SKIP (rung-3 gap, see inventory): {head} {key[1]}\n'); skipped.append(key); continue

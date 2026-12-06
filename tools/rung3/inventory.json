@@ -99,7 +99,7 @@
   "file": "math",
   "kind": "defun",
   "name": "rand-uint31-gen",
-  "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  "err": null
  },
  {
   "file": "vector-h",
@@ -303,7 +303,7 @@
   "file": "vector",
   "kind": "defun",
   "name": "vector=",
-  "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  "err": null
  },
  {
   "file": "vector",
@@ -555,25 +555,25 @@
   "file": "vector",
   "kind": "defun",
   "name": "vector-degi",
-  "err": "Error during codegen: do_codegen_armv6: Int128Math2Asm has no ARMv6 lowering (named, PROPER-0)"
+  "err": null
  },
  {
   "file": "vector",
   "kind": "defun",
   "name": "vector-degf",
-  "err": "Error during codegen: do_codegen_armv6: Int128Math2Asm has no ARMv6 lowering (named, PROPER-0)"
+  "err": null
  },
  {
   "file": "vector",
   "kind": "defun",
   "name": "vector-degmod",
-  "err": "Error during codegen: do_codegen_armv6: Int128Math2Asm has no ARMv6 lowering (named, PROPER-0)"
+  "err": null
  },
  {
   "file": "vector",
   "kind": "defun",
   "name": "vector-deg-diff",
-  "err": "Error during codegen: do_codegen_armv6: Int128Math2Asm has no ARMv6 lowering (named, PROPER-0)"
+  "err": null
  },
  {
   "file": "vector",
@@ -699,7 +699,7 @@
   "file": "matrix",
   "kind": "defun",
   "name": "matrix-transpose!",
-  "err": "Error during codegen: do_codegen_armv6: Int128Math3Asm has no ARMv6 lowering (named, PROPER-0)"
+  "err": null
  },
  {
   "file": "matrix",
@@ -819,7 +819,7 @@
   "file": "matrix",
   "kind": "defun",
   "name": "matrix-axis-sin-cos!",
-  "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  "err": null
  },
  {
   "file": "matrix",
@@ -1197,7 +1197,7 @@
   "file": "quaternion",
   "kind": "defun-debug",
   "name": "quaternion-validate",
-  "err": "The symbol pp was looked up as a global variable, but it does not exist."
+  "err": null
  },
  {
   "file": "quaternion",
@@ -1227,7 +1227,7 @@
   "file": "trigonometry",
   "kind": "defun",
   "name": "deg-seek",
-  "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  "err": null
  },
  {
   "file": "trigonometry",
@@ -1293,13 +1293,13 @@
   "file": "trigonometry",
   "kind": "defun",
   "name": "vector-rad<-vector-deg!",
-  "err": "Error during codegen: do_codegen_armv6: Int128Math2Asm has no ARMv6 lowering (named, PROPER-0)"
+  "err": null
  },
  {
   "file": "trigonometry",
   "kind": "defun",
   "name": "vector-rad<-vector-deg/2!",
-  "err": "Error during codegen: do_codegen_armv6: Int128Math2Asm has no ARMv6 lowering (named, PROPER-0)"
+  "err": null
  },
  {
   "file": "trigonometry",

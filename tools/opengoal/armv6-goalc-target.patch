@@ -1,5 +1,5 @@
 diff --git a/common/type_system/Type.cpp b/common/type_system/Type.cpp
-index 71b7b837..6250369e 100644
+index 71b7b8376..6250369ed 100644
 --- a/common/type_system/Type.cpp
 +++ b/common/type_system/Type.cpp
 @@ -944,8 +944,13 @@ std::string BasicType::print() const {
@@ -18,7 +18,7 @@ index 71b7b837..6250369e 100644
  
  int BasicType::get_inline_array_start_alignment() const {
 diff --git a/common/type_system/Type.h b/common/type_system/Type.h
-index 0d3fa0af..6123a21c 100644
+index 0d3fa0af7..6123a21c4 100644
 --- a/common/type_system/Type.h
 +++ b/common/type_system/Type.h
 @@ -1,5 +1,8 @@
@@ -31,7 +31,7 @@ index 0d3fa0af..6123a21c 100644
   * @file Type.h
   * Representation of a GOAL type in the type system.
 diff --git a/goalc/CMakeLists.txt b/goalc/CMakeLists.txt
-index 0c93cb38..a81711e9 100644
+index 0c93cb38c..a81711e9c 100644
 --- a/goalc/CMakeLists.txt
 +++ b/goalc/CMakeLists.txt
 @@ -6,6 +6,7 @@ add_library(compiler
@@ -71,10 +71,10 @@ index 0c93cb38..a81711e9 100644
  target_link_libraries(build_actor common Zydis capstone compiler)
 diff --git a/goalc/armv6_slice_main.cpp b/goalc/armv6_slice_main.cpp
 new file mode 100644
-index 00000000..571d0ba9
+index 000000000..6adb1a8ea
 --- /dev/null
 +++ b/goalc/armv6_slice_main.cpp
-@@ -0,0 +1,390 @@
+@@ -0,0 +1,446 @@
 +/*!
 + * @file armv6_slice_main.cpp (AI-assisted)
 + * Driver for the ARMv6 text target: binary `goalc-armv6-slice`.
@@ -373,6 +373,62 @@ index 00000000..571d0ba9
 +      // the b35 corpus does not define it)
 +      rows.push_back({"catch-frame", find_row("basic"), 144});
 +    }
++    // Build 41 (G5): all-types.gc already defines the engine types, so
++    // new_types is empty — but the corpus's statics carry TYPE fixups
++    // naming them and (new 'global <type>) reads them at run time. Add
++    // a row for every fixup-referenced type the kernel table lacks.
++    {
++      std::set<std::string> pending2;
++      for (auto& fx : out.statics.fixups) {
++        if (fx.kind == 3 && find_row(fx.target) < 0) {
++          pending2.insert(fx.target);
++        }
++      }
++      // Build 41 (G5): a type's NAME SYMBOL must hold the type object
++      // at run time ((new 'global X) reads X's symbol for the type).
++      // Every manifest symbol that names a type the compiler knows
++      // gets a row so gklite can bind the cell.
++      for (auto& s : out.symbols) {
++        Type* st = compiler.type_system().lookup_type_no_throw(s);
++        if (find_row(s) < 0 && st) {
++          pending2.insert(s);
++        }
++      }
++      bool progress2 = true;
++      while (!pending2.empty() && progress2) {
++        progress2 = false;
++        for (auto it = pending2.begin(); it != pending2.end();) {
++          Type* t2 = compiler.type_system().lookup_type_no_throw(*it);
++          if (!t2) {
++            it = pending2.erase(it);
++            progress2 = true;
++            continue;
++          }
++          // walk up the parent chain to the first row that exists (or
++          // the root); 'structure'/'named-value-type' etc. aren't
++          // registered runtime types. Bounded hops guard against
++          // parent cycles in the type system.
++          std::string parent = t2->get_parent();
++          int pidx = -1;
++          Type* walk = t2;
++          int hops = 0;
++          while (!parent.empty() && hops++ < 16) {
++            if (find_row(parent) >= 0) {
++              pidx = find_row(parent);
++              break;
++            }
++            Type* pt = compiler.type_system().lookup_type_no_throw(parent);
++            if (!pt) {
++              break;
++            }
++            parent = pt->get_parent();
++          }
++          rows.push_back({*it, pidx, unsigned(walk->get_size_in_memory())});
++          it = pending2.erase(it);
++          progress2 = true;
++        }
++      }
++    }
 +
 +    // ---- statics naming ----
 +    // pair corpus (define <name> ...) forms, in file order, with
@@ -466,7 +522,7 @@ index 00000000..571d0ba9
 +  }
 +}
 diff --git a/goalc/compiler/CodeGenerator.cpp b/goalc/compiler/CodeGenerator.cpp
-index 4cfbef99..b66553b4 100644
+index 4cfbef99d..b66553b44 100644
 --- a/goalc/compiler/CodeGenerator.cpp
 +++ b/goalc/compiler/CodeGenerator.cpp
 @@ -128,6 +128,12 @@ CodeGenerator::CodeGenerator(FileEnv* env,
@@ -483,7 +539,7 @@ index 4cfbef99..b66553b4 100644
  
    // first, add each function to the ObjectGenerator (but don't add any data)
 diff --git a/goalc/compiler/CodeGenerator.h b/goalc/compiler/CodeGenerator.h
-index 8fbb29ed..2bdfe2ba 100644
+index 8fbb29ed7..2bdfe2ba7 100644
 --- a/goalc/compiler/CodeGenerator.h
 +++ b/goalc/compiler/CodeGenerator.h
 @@ -11,6 +11,7 @@
@@ -514,10 +570,10 @@ index 8fbb29ed..2bdfe2ba 100644
    FileEnv* m_fe = nullptr;
 diff --git a/goalc/compiler/CodeGenerator_armv6.cpp b/goalc/compiler/CodeGenerator_armv6.cpp
 new file mode 100644
-index 00000000..58688b0e
+index 000000000..86243dc4b
 --- /dev/null
 +++ b/goalc/compiler/CodeGenerator_armv6.cpp
-@@ -0,0 +1,442 @@
+@@ -0,0 +1,602 @@
 +/*!
 + * @file CodeGenerator_armv6.cpp (AI-assisted)
 + * The ARMv6 text target's code generator: emits a complete gk-lite
@@ -533,6 +589,7 @@ index 00000000..58688b0e
 +#include "CodeGenerator.h"
 +#include <algorithm>
 +#include <set>
++#include <map>
 +namespace {
 +// Build 40: ARM data-processing immediate (8 bits rotated by an even amount)
 +bool armv6_imm_ok(int v) {
@@ -841,12 +898,39 @@ index 00000000..58688b0e
 +
 +  // Build 40: high-word rule check (see IR_IntegerMath ARMv6 codegen).
 +  gen->hiword_irs.clear();
++  gen->mul64_push_irs.clear();
++  gen->mul64_pop_irs.clear();
 +  {
 +    std::set<int> hi;  // IReg ids currently holding a high-word value
++    std::set<int> zero_regs;  // Build 41 G2: regs known to hold constant 0
++    std::map<int, int> mul64_chain;  // IReg id -> ir of the IMUL_64 that made it (moves preserve)
++    std::map<int, int> mul64_use;    // IReg id -> number of >=32 shr/sar consumers
++    bool g_hiword_trace = getenv("HIWORD_TRACE") != nullptr;
 +    for (int ir_idx = 0; ir_idx < int(env->code().size()); ir_idx++) {
 +      auto* ir = env->code().at(ir_idx).get();
 +      auto rai = ir->to_rai();
++
 +      auto* im = dynamic_cast<IR_IntegerMath*>(ir);
++      // Build 41 G2: a plain move re-keys the imul64 chain onto the
++      // dest id (colouring splits the product across ids); must run
++      // before the shift branch so `mov` then `shr 32` chains right.
++      if (!im && dynamic_cast<IR_RegSet*>(ir) && rai.read.size() == 1 && rai.write.size() >= 1) {
++        auto it = mul64_chain.find(rai.read[0].id);
++        bool src_hi = hi.count(rai.read[0].id) != 0;
++        for (auto& w : rai.write) {
++          if (it != mul64_chain.end()) {
++            mul64_chain[w.id] = it->second;
++          } else {
++            mul64_chain.erase(w.id);
++          }
++          if (src_hi) {
++            hi.insert(w.id);
++          } else {
++            hi.erase(w.id);
++          }
++        }
++        continue;
++      }
 +      if (im && im->get_shift_amount() >= 32 &&
 +          (im->get_kind() == IntegerMathKind::SHL_64 || im->get_kind() == IntegerMathKind::SHR_64 ||
 +           im->get_kind() == IntegerMathKind::SAR_64) &&
@@ -857,12 +941,29 @@ index 00000000..58688b0e
 +            // fresh: shl of an ordinary value enters the domain
 +            hi.insert(id);
 +            gen->hiword_irs.insert(ir_idx);
++            mul64_chain.erase(id);
 +          }
 +          // shl of a high-word value would need the low word: leave it
 +          // out of hiword_irs so codegen names it
 +        } else if (hi.count(id)) {
 +          hi.erase(id);
 +          gen->hiword_irs.insert(ir_idx);
++          mul64_chain.erase(id);
++        } else if (mul64_chain.count(rai.read[0].id)) {
++          // Build 41 G2: shr/sar >=32 of an imul64 product: the high
++          // word comes from umull (pushed at the mul, popped here).
++          // Only when this chain has exactly one such consumer.
++          int src = rai.read[0].id;
++          mul64_use[src]++;
++          if (mul64_use[src] == 1) {
++            gen->hiword_irs.insert(ir_idx);
++            gen->mul64_pop_irs.insert(ir_idx);
++            gen->mul64_push_irs.insert(mul64_chain[src]);
++            hi.erase(id);
++            mul64_chain.erase(id);
++          } else if (g_hiword_trace) {
++            fmt::print(stderr, "HIWORD DBG second >=32 shift of mul64: ir={}\n", ir_idx);
++          }
 +        }
 +        continue;
 +      }
@@ -877,10 +978,26 @@ index 00000000..58688b0e
 +          continue;
 +        }
 +        if (n_hi != int(rai.read.size())) {
++          // Build 41 G2: mixed ADD is the vector= "+1 overflow" shape:
++          // hi + lo. The 32-bit sum of the held high word and the low
++          // operand equals the 64-bit sum's truncation (the hi value's
++          // low word is zero, so nothing is missed), and the observable
++          // zero? verdict matches in both the overflow and non-overflow
++          // cases. The result leaves the domain. Mixed SUB needs the
++          // low word (borrow) — still poison.
++          if (im->get_kind() == IntegerMathKind::ADD_64) {
++            hi.erase(rai.write[0].id);
++            mul64_chain.erase(rai.write[0].id);
++            continue;
++          }
 +          hi.clear();  // mixed: poison (later sar/shr is then named)
 +          gen->hiword_irs.clear();
 +          break;
 +        }
++        // all-hi: (a<<32) +/- (b<<32) = (a+/-b)<<32 — the dest really
++        // is a high-word value. Insert it (B40 only kept the sources).
++        hi.insert(rai.write[0].id);
++        mul64_chain.erase(rai.write[0].id);
 +        continue;  // dest stays high-word
 +      }
 +      if (dynamic_cast<IR_RegSet*>(ir) && rai.read.size() == 1 && rai.write.size() == 1) {
@@ -895,14 +1012,113 @@ index 00000000..58688b0e
 +      for (auto& r : rai.read) {
 +        n_hi += hi.count(r.id) ? 1 : 0;
 +      }
-+      if (n_hi && !(dynamic_cast<IR_ConditionalBranch*>(ir) && n_hi == int(rai.read.size()))) {
++      bool branch_ok = false;
++      if (dynamic_cast<IR_ConditionalBranch*>(ir) && n_hi > 0) {
++        // Build 41 G2: a 64-bit compare against a known-zero register
++        // decides on the sign alone, and the sign of (v<<32) equals the
++        // sign of the held 32-bit high word — a 32-bit signed compare
++        // of the two registers is exact. All-hi compares were already
++        // allowed; hi-vs-zero joins them.
++        branch_ok = true;
++        for (auto& r : rai.read) {
++          if (!hi.count(r.id) && !zero_regs.count(r.id)) {
++            branch_ok = false;
++          }
++        }
++      }
++      if (n_hi && !branch_ok) {
++        // Build 41 (G2): escapes that stay in the high-word domain.
++        // 1. `or dst, hi, lo` / `or dst, lo, hi`: vector= and
++        //    matrix-axis-sin-cos! fold the packed compare mask (low
++        //    word, 0x0000xxxx) into the 0xffff<<48 mask. The sum still
++        //    has a zero low word, so the result stays high-word.
++        auto* im_any = dynamic_cast<IR_IntegerMath*>(ir);
++        if (im_any && im_any->get_kind() == IntegerMathKind::OR_64 &&
++            rai.write.size() == 1 && rai.read.size() == 2 && n_hi == 1) {
++          hi.insert(rai.write[0].id);
++          continue;
++        }
++        // 2. moves that colour onto a second write reg (the 128-bit
++        //    twin slot): keep the domain on every write.
++        if (dynamic_cast<IR_RegSet*>(ir) && rai.read.size() == 1) {
++          for (auto& w : rai.write) {
++            if (n_hi) {
++              hi.insert(w.id);
++            } else {
++              hi.erase(w.id);
++            }
++          }
++          continue;
++        }
++        // 3. a one-argument call (deg-seek's (abs diff)): abs of a
++        //    high-word value has a zero low word, so the return
++        //    register stays high-word. Only when the arg is the hi
++        //    register and the return register is different.
++        if (dynamic_cast<IR_FunctionCall*>(ir) && n_hi == 1 && rai.read.size() == 2) {
++          int hi_id = -1;
++          for (auto& r : rai.read) {
++            if (hi.count(r.id)) {
++              hi_id = r.id;
++            }
++          }
++          bool ret_is_hi_arg = false;
++          for (auto& w : rai.write) {
++            if (w.id == hi_id) {
++              ret_is_hi_arg = true;
++            }
++          }
++          if (!ret_is_hi_arg) {
++            for (auto& w : rai.write) {
++              hi.insert(w.id);
++            }
++            hi.erase(hi_id);
++            continue;
++          }
++        }
 +        // the value escapes the domain (store, call, mul, ...): the
 +        // whole function falls back to the named error
++        if (g_hiword_trace) {
++          fmt::print(stderr, "HIWORD DBG escape at ir={} n_hi={} reads={} ir-print: {}\n", ir_idx,
++                     n_hi, int(rai.read.size()), ir->print());
++        }
 +        gen->hiword_irs.clear();
 +        break;
 +      }
 +      for (auto& w : rai.write) {
 +        hi.erase(w.id);
++        mul64_chain.erase(w.id);
++      }
++      // maintain zero_regs: mov-ic 0 writes a known zero; any other
++      // write to the reg clears it
++      if (auto* icv = dynamic_cast<IR_LoadConstant64*>(ir)) {
++        if (icv->get_value() == 0) {
++          for (auto& w : rai.write) {
++            zero_regs.insert(w.id);
++          }
++        } else {
++          for (auto& w : rai.write) {
++            zero_regs.erase(w.id);
++          }
++        }
++      } else {
++        for (auto& w : rai.write) {
++          zero_regs.erase(w.id);
++        }
++      }
++      // maintain mul64_chain: IMUL_64 starts a chain; RegSet preserves it
++      if (im && im->get_kind() == IntegerMathKind::IMUL_64 && rai.write.size() >= 1) {
++        mul64_chain[rai.write[0].id] = ir_idx;
++      } else if (dynamic_cast<IR_RegSet*>(ir) && rai.read.size() == 1 && rai.write.size() >= 1) {
++        auto it = mul64_chain.find(rai.read[0].id);
++        if (it != mul64_chain.end()) {
++          for (auto& w : rai.write) {
++            mul64_chain[w.id] = it->second;
++          }
++        } else {
++          for (auto& w : rai.write) {
++            mul64_chain.erase(w.id);
++          }
++        }
 +      }
 +    }
 +  }
@@ -961,7 +1177,7 @@ index 00000000..58688b0e
 +  gen->pool_emitted();
 +}
 diff --git a/goalc/compiler/Compiler.cpp b/goalc/compiler/Compiler.cpp
-index a36bb463..3a0629d1 100644
+index a36bb4631..3a0629d12 100644
 --- a/goalc/compiler/Compiler.cpp
 +++ b/goalc/compiler/Compiler.cpp
 @@ -51,7 +51,9 @@ Compiler::Compiler(GameVersion version,
@@ -998,7 +1214,7 @@ index a36bb463..3a0629d1 100644
        if (f->settings.print_asm) {
          lg::print("{}\n", debug_info->disassemble_function_by_name(f->name(), &ok, &m_goos.reader));
 diff --git a/goalc/compiler/Compiler.h b/goalc/compiler/Compiler.h
-index 727b8152..1144f271 100644
+index 727b81529..1144f2715 100644
 --- a/goalc/compiler/Compiler.h
 +++ b/goalc/compiler/Compiler.h
 @@ -16,6 +16,7 @@
@@ -1037,7 +1253,7 @@ index 727b8152..1144f271 100644
    std::unique_ptr<GlobalEnv> m_global_env = nullptr;
    std::unique_ptr<None> m_none = nullptr;
 diff --git a/goalc/compiler/IR.h b/goalc/compiler/IR.h
-index 5d0b027b..c0088cd8 100644
+index 5d0b027bd..9e0be4214 100644
 --- a/goalc/compiler/IR.h
 +++ b/goalc/compiler/IR.h
 @@ -5,6 +5,7 @@
@@ -1069,7 +1285,15 @@ index 5d0b027b..c0088cd8 100644
    const RegVal* value() { return m_value; }
  
   protected:
-@@ -57,6 +65,9 @@ class IR_LoadConstant64 : public IR {
+@@ -49,6 +57,7 @@ class IR_Return : public IR {
+ class IR_LoadConstant64 : public IR {
+  public:
+   IR_LoadConstant64(const RegVal* dest, u64 value);
++  u64 get_value() const { return m_value; }  // Build 41 (G2 zero tracking)
+   std::string print() override;
+   RegAllocInstr to_rai() override;
+   void do_codegen_x86(emitter::ObjectGenerator* gen,
+@@ -57,6 +66,9 @@ class IR_LoadConstant64 : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1079,7 +1303,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const RegVal* m_dest = nullptr;
-@@ -74,6 +85,9 @@ class IR_LoadSymbolPointer : public IR {
+@@ -74,6 +86,9 @@ class IR_LoadSymbolPointer : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1089,7 +1313,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const RegVal* m_dest = nullptr;
-@@ -91,6 +105,9 @@ class IR_SetSymbolValue : public IR {
+@@ -91,6 +106,9 @@ class IR_SetSymbolValue : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1099,7 +1323,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const SymbolVal* m_dest = nullptr;
-@@ -108,6 +125,9 @@ class IR_GetSymbolValue : public IR {
+@@ -108,6 +126,9 @@ class IR_GetSymbolValue : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1109,7 +1333,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const RegVal* m_dest = nullptr;
-@@ -126,6 +146,9 @@ class IR_RegSet : public IR {
+@@ -126,6 +147,9 @@ class IR_RegSet : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1119,7 +1343,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const RegVal* m_dest = nullptr;
-@@ -147,6 +170,9 @@ class IR_FunctionCall : public IR {
+@@ -147,6 +171,9 @@ class IR_FunctionCall : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1129,7 +1353,7 @@ index 5d0b027b..c0088cd8 100644
    void add_constraints(std::vector<IRegConstraint>* constraints, int my_id) override;
  
   protected:
-@@ -168,6 +194,9 @@ class IR_RegValAddr : public IR {
+@@ -168,6 +195,9 @@ class IR_RegValAddr : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1139,7 +1363,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const RegVal* m_dest = nullptr;
-@@ -185,6 +214,9 @@ class IR_StaticVarAddr : public IR {
+@@ -185,6 +215,9 @@ class IR_StaticVarAddr : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1149,7 +1373,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const RegVal* m_dest = nullptr;
-@@ -202,6 +234,9 @@ class IR_StaticVarLoad : public IR {
+@@ -202,6 +235,9 @@ class IR_StaticVarLoad : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1159,7 +1383,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const RegVal* m_dest = nullptr;
-@@ -219,6 +254,9 @@ class IR_FunctionAddr : public IR {
+@@ -219,6 +255,9 @@ class IR_FunctionAddr : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1169,7 +1393,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const RegVal* m_dest = nullptr;
-@@ -264,7 +302,11 @@ class IR_IntegerMath : public IR {
+@@ -264,7 +303,11 @@ class IR_IntegerMath : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1181,7 +1405,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    IntegerMathKind m_kind;
-@@ -287,6 +329,9 @@ class IR_FloatMath : public IR {
+@@ -287,6 +330,9 @@ class IR_FloatMath : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1191,7 +1415,7 @@ index 5d0b027b..c0088cd8 100644
    FloatMathKind get_kind() const { return m_kind; }
  
   protected:
-@@ -320,6 +365,9 @@ class IR_GotoLabel : public IR {
+@@ -320,6 +366,9 @@ class IR_GotoLabel : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1201,7 +1425,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const Label* m_dest = nullptr;
-@@ -337,6 +385,9 @@ class IR_ConditionalBranch : public IR {
+@@ -337,6 +386,9 @@ class IR_ConditionalBranch : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1211,7 +1435,7 @@ index 5d0b027b..c0088cd8 100644
    void mark_as_resolved() { m_resolved = true; }
  
    Condition condition;
-@@ -357,6 +408,9 @@ class IR_Null : public IR {
+@@ -357,6 +409,9 @@ class IR_Null : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1221,7 +1445,7 @@ index 5d0b027b..c0088cd8 100644
  };
  
  class IR_ValueReset : public IR {
-@@ -370,6 +424,9 @@ class IR_ValueReset : public IR {
+@@ -370,6 +425,9 @@ class IR_ValueReset : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1231,7 +1455,7 @@ index 5d0b027b..c0088cd8 100644
  
   private:
    std::vector<RegVal*> m_args;
-@@ -386,6 +443,9 @@ class IR_FloatToInt : public IR {
+@@ -386,6 +444,9 @@ class IR_FloatToInt : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1241,7 +1465,7 @@ index 5d0b027b..c0088cd8 100644
  
   private:
    const RegVal* m_dest = nullptr;
-@@ -403,6 +463,9 @@ class IR_IntToFloat : public IR {
+@@ -403,6 +464,9 @@ class IR_IntToFloat : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1251,7 +1475,7 @@ index 5d0b027b..c0088cd8 100644
  
   private:
    const RegVal* m_dest = nullptr;
-@@ -420,6 +483,9 @@ class IR_GetStackAddr : public IR {
+@@ -420,6 +484,9 @@ class IR_GetStackAddr : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1261,7 +1485,7 @@ index 5d0b027b..c0088cd8 100644
  
   private:
    const RegVal* m_dest = nullptr;
-@@ -437,6 +503,9 @@ class IR_Nop : public IR {
+@@ -437,6 +504,9 @@ class IR_Nop : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1271,7 +1495,7 @@ index 5d0b027b..c0088cd8 100644
  };
  
  class IR_Asm : public IR {
-@@ -463,6 +532,9 @@ class IR_LoadConstOffset : public IR_Asm {
+@@ -463,6 +533,9 @@ class IR_LoadConstOffset : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1281,7 +1505,7 @@ index 5d0b027b..c0088cd8 100644
  
   private:
    const RegVal* m_dest = nullptr;
-@@ -486,6 +558,9 @@ class IR_StoreConstOffset : public IR_Asm {
+@@ -486,6 +559,9 @@ class IR_StoreConstOffset : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1291,7 +1515,7 @@ index 5d0b027b..c0088cd8 100644
  
   private:
    const RegVal* m_value = nullptr;
-@@ -505,6 +580,9 @@ class IR_AsmRet : public IR_Asm {
+@@ -505,6 +581,9 @@ class IR_AsmRet : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1301,7 +1525,7 @@ index 5d0b027b..c0088cd8 100644
  };
  
  class IR_AsmPush : public IR_Asm {
-@@ -518,6 +596,9 @@ class IR_AsmPush : public IR_Asm {
+@@ -518,6 +597,9 @@ class IR_AsmPush : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1311,7 +1535,7 @@ index 5d0b027b..c0088cd8 100644
  
   private:
    const RegVal* m_src = nullptr;
-@@ -534,6 +615,9 @@ class IR_AsmPop : public IR_Asm {
+@@ -534,6 +616,9 @@ class IR_AsmPop : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1321,7 +1545,7 @@ index 5d0b027b..c0088cd8 100644
  
   private:
    const RegVal* m_dst = nullptr;
-@@ -550,6 +634,9 @@ class IR_AsmSub : public IR_Asm {
+@@ -550,6 +635,9 @@ class IR_AsmSub : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1331,7 +1555,7 @@ index 5d0b027b..c0088cd8 100644
  
   private:
    const RegVal* m_dst = nullptr;
-@@ -567,6 +654,9 @@ class IR_AsmAdd : public IR_Asm {
+@@ -567,6 +655,9 @@ class IR_AsmAdd : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1341,7 +1565,7 @@ index 5d0b027b..c0088cd8 100644
  
   private:
    const RegVal* m_dst = nullptr;
-@@ -584,6 +674,9 @@ class IR_AsmBreak : public IR_Asm {
+@@ -584,6 +675,9 @@ class IR_AsmBreak : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1351,7 +1575,7 @@ index 5d0b027b..c0088cd8 100644
  };
  
  class IR_AsmFNop : public IR_Asm {
-@@ -597,6 +690,9 @@ class IR_AsmFNop : public IR_Asm {
+@@ -597,6 +691,9 @@ class IR_AsmFNop : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1361,7 +1585,7 @@ index 5d0b027b..c0088cd8 100644
  };
  
  class IR_AsmFWait : public IR_Asm {
-@@ -610,6 +706,9 @@ class IR_AsmFWait : public IR_Asm {
+@@ -610,6 +707,9 @@ class IR_AsmFWait : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1371,7 +1595,7 @@ index 5d0b027b..c0088cd8 100644
  };
  
  class IR_GetSymbolValueAsm : public IR_Asm {
-@@ -623,6 +722,9 @@ class IR_GetSymbolValueAsm : public IR_Asm {
+@@ -623,6 +723,9 @@ class IR_GetSymbolValueAsm : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1381,7 +1605,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const RegVal* m_dest = nullptr;
-@@ -641,6 +743,9 @@ class IR_JumpReg : public IR_Asm {
+@@ -641,6 +744,9 @@ class IR_JumpReg : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1391,7 +1615,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const RegVal* m_src = nullptr;
-@@ -657,6 +762,9 @@ class IR_RegSetAsm : public IR_Asm {
+@@ -657,6 +763,9 @@ class IR_RegSetAsm : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1401,7 +1625,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const RegVal* m_dst = nullptr;
-@@ -679,6 +787,9 @@ class IR_VFMath3Asm : public IR_Asm {
+@@ -679,6 +788,9 @@ class IR_VFMath3Asm : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1411,7 +1635,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const RegVal* m_dst = nullptr;
-@@ -725,6 +836,9 @@ class IR_Int128Math3Asm : public IR_Asm {
+@@ -725,6 +837,9 @@ class IR_Int128Math3Asm : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1421,7 +1645,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const RegVal* m_dst = nullptr;
-@@ -749,6 +863,9 @@ class IR_Int128Math2Asm : public IR_Asm {
+@@ -749,6 +864,9 @@ class IR_Int128Math2Asm : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1431,7 +1655,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const RegVal* m_dst = nullptr;
-@@ -769,6 +886,9 @@ class IR_VFMath2Asm : public IR_Asm {
+@@ -769,6 +887,9 @@ class IR_VFMath2Asm : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1441,7 +1665,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const RegVal* m_dst = nullptr;
-@@ -787,6 +907,9 @@ class IR_BlendVF : public IR_Asm {
+@@ -787,6 +908,9 @@ class IR_BlendVF : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1451,7 +1675,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const RegVal* m_dst = nullptr;
-@@ -809,6 +932,9 @@ class IR_SplatVF : public IR_Asm {
+@@ -809,6 +933,9 @@ class IR_SplatVF : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1461,7 +1685,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const RegVal* m_dst = nullptr;
-@@ -827,6 +953,9 @@ class IR_SwizzleVF : public IR_Asm {
+@@ -827,6 +954,9 @@ class IR_SwizzleVF : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1471,7 +1695,7 @@ index 5d0b027b..c0088cd8 100644
  
   protected:
    const RegVal* m_dst = nullptr;
-@@ -845,6 +974,9 @@ class IR_SqrtVF : public IR_Asm {
+@@ -845,6 +975,9 @@ class IR_SqrtVF : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1483,10 +1707,10 @@ index 5d0b027b..c0088cd8 100644
    const RegVal* m_dst = nullptr;
 diff --git a/goalc/compiler/IR_armv6.cpp b/goalc/compiler/IR_armv6.cpp
 new file mode 100644
-index 00000000..6cc8e69a
+index 000000000..6a194e6b1
 --- /dev/null
 +++ b/goalc/compiler/IR_armv6.cpp
-@@ -0,0 +1,999 @@
+@@ -0,0 +1,1215 @@
 +/*!
 + * @file IR_armv6.cpp (AI-assisted)
 + * ARMv6 text-target code generation for every IR class: the
@@ -1943,7 +2167,13 @@ index 00000000..6cc8e69a
 +        if (!gen->hiword_irs.count(ir_idx)) {
 +          throw_named("IntegerMath shift >= 32 (64-bit int)");
 +        }
-+        if (m_shift_amount > 32) {
++        if (gen->mul64_pop_irs.count(ir_idx)) {
++          // Build 41 G2: this shift consumes an imul64 product's high
++          // word parked at the mul: pop it into the dest first. The
++          // result is the true (hi) word, NOT a high-word value.
++          gen->ins("pop {r0}");
++          gen->ins(fmt::format("mov {}, r0", d));
++        } else if (m_shift_amount > 32) {
 +          gen->ins(fmt::format("lsr {}, {}, #{}", d, d, int(m_shift_amount) - 32));
 +        }
 +        break;
@@ -1960,7 +2190,13 @@ index 00000000..6cc8e69a
 +        if (!gen->hiword_irs.count(ir_idx)) {
 +          throw_named("IntegerMath shift >= 32 (64-bit int)");
 +        }
-+        if (m_shift_amount > 32) {
++        if (gen->mul64_pop_irs.count(ir_idx)) {
++          // Build 41 G2: this shift consumes an imul64 product's high
++          // word parked at the mul: pop it into the dest first. The
++          // result is the true (hi) word, NOT a high-word value.
++          gen->ins("pop {r0}");
++          gen->ins(fmt::format("mov {}, r0", d));
++        } else if (m_shift_amount > 32) {
 +          gen->ins(fmt::format("asr {}, {}, #{}", d, d, int(m_shift_amount) - 32));
 +        }
 +        break;
@@ -1977,8 +2213,22 @@ index 00000000..6cc8e69a
 +      gen->ins(fmt::format("asr {}, {}, {}", d, d, get_arg()));
 +      break;
 +    case IntegerMathKind::IMUL_32:
-+    case IntegerMathKind::IMUL_64:
 +      gen->ins(fmt::format("mul {}, {}, {}", d, d, get_arg()));
++      break;
++    case IntegerMathKind::IMUL_64:
++      if (gen->mul64_push_irs.count(ir_idx)) {
++        // Build 41 G2: the product's high word is consumed by a later
++        // shift >= 32 (rand-uint31-gen's mfhi). umull into {dst, r1},
++        // park the high word on the stack; the shift IR pops it.
++        gen->ins("push {r0, r1}");
++        gen->ins(fmt::format("mov r0, {}", d));
++        gen->ins(fmt::format("mov r1, {}", get_arg()));
++        gen->ins(fmt::format("umull r0, r1, r0, r1"));
++        gen->ins(fmt::format("mov {}, r0", d));
++        gen->ins("push {r1}");
++      } else {
++        gen->ins(fmt::format("mul {}, {}, {}", d, d, get_arg()));
++      }
 +      break;
 +    case IntegerMathKind::IDIV_32:
 +    case IntegerMathKind::UDIV_32:
@@ -2477,17 +2727,207 @@ index 00000000..6cc8e69a
 +}
 +
 +/////////////////////
-+// Int128 forms: named errors, as in PROPER-0
++// Int128 forms (Build 41 / G1): scalarised 32-bit lanes + stack unpack
++// Semantics mirror IR.cpp do_codegen_x86 (incl. pext*/pcpyld operand swap).
 +/////////////////////
-+void IR_Int128Math3Asm::do_codegen_armv6(IGenARMv6Text*, const AllocationResult&, int) {
-+  throw std::runtime_error("do_codegen_armv6: Int128Math3Asm has no ARMv6 lowering (named, PROPER-0)");
++void IR_Int128Math2Asm::do_codegen_armv6(IGenARMv6Text* gen,
++                                         const AllocationResult& allocs,
++                                         int ir_idx) {
++  auto dst = get_reg_asm(m_dst, allocs, ir_idx, m_use_coloring);
++  auto src = get_reg_asm(m_src, allocs, ir_idx, m_use_coloring);
++  if (!m_imm.has_value()) {
++    throw_named("Int128Math2Asm missing imm");
++  }
++  int imm = (int)*m_imm;
++  if (imm < 0 || imm > 255) {
++    throw_named("Int128Math2Asm imm out of range");
++  }
++  switch (m_kind) {
++    case Kind::PW_SLL:
++    case Kind::PW_SRA:
++    case Kind::PW_SRL: {
++      // SSE PSLLD/PSRAD/PSRLD: 32-bit lanes. imm>=32 → 0 (logical) /
++      // sign-fill (arith).
++      gen->ins("push {r0}");
++      for (int i = 0; i < 4; i++) {
++        gen->ins(fmt::format("vmov r0, {}", SL(src, i)));
++        if (m_kind == Kind::PW_SLL) {
++          if (imm >= 32) {
++            gen->ins("mov r0, #0");
++          } else if (imm > 0) {
++            gen->ins(fmt::format("lsl r0, r0, #{}", imm));
++          }
++        } else if (m_kind == Kind::PW_SRL) {
++          if (imm >= 32) {
++            gen->ins("mov r0, #0");
++          } else if (imm > 0) {
++            gen->ins(fmt::format("lsr r0, r0, #{}", imm));
++          }
++        } else {
++          if (imm >= 32) {
++            gen->ins("asr r0, r0, #31");
++          } else if (imm > 0) {
++            gen->ins(fmt::format("asr r0, r0, #{}", imm));
++          }
++        }
++        gen->ins(fmt::format("vmov {}, r0", SL(dst, i)));
++      }
++      gen->ins("pop {r0}");
++      return;
++    }
++    case Kind::VPSHUFLW:
++    case Kind::VPSHUFHW: {
++      // 8 x u16 lanes; x86 imm picks 2-bit fields per dest lane.
++      // Stack-temp scalarisation: 8 halfwords at sp[0..15].
++      gen->ins("push {r0}");
++      gen->ins("sub sp, sp, #16");
++      gen->ins(fmt::format("vstmia sp, {{{}-{}}}", SL(src, 0), SL(src, 3)));
++      int base = m_kind == Kind::VPSHUFLW ? 0 : 4;  // low / high 4 lanes
++      for (int i = 0; i < 4; i++) {
++        int sel = (imm >> (2 * i)) & 3;
++        gen->ins(fmt::format("ldrh r0, [sp, #{}]", base + sel * 2));
++        gen->ins(fmt::format("strh r0, [sp, #{}]", base + i * 2));
++      }
++      gen->ins(fmt::format("vldmia sp, {{{}-{}}}", SL(dst, 0), SL(dst, 3)));
++      gen->ins("add sp, sp, #16");
++      gen->ins("pop {r0}");
++      return;
++    }
++    case Kind::VPSRLDQ:
++    case Kind::VPSLLDQ: {
++      // byte-shift the whole 16 bytes by imm (0..15) toward LSB (SRL)
++      // or MSB (SLL); vacated bytes zero. Stack temp + memmove-style
++      // halfword copies keep it simple.
++      gen->ins("push {r0, r1}");
++      gen->ins("sub sp, sp, #32");
++      gen->ins(fmt::format("vstmia sp, {{{}-{}}}", SL(src, 0), SL(src, 3)));
++      int n = imm;
++      if (n > 15) n = 16;
++      if (m_kind == Kind::VPSRLDQ) {
++        // dst byte j = src byte j - imm (j >= imm), else 0
++        for (int j = 0; j < 16; j++) {
++          int from = j - n;
++          if (from >= 0 && (from & 1) == 0 && n > 0) {
++            gen->ins(fmt::format("ldrh r0, [sp, #{}]", from));
++            gen->ins(fmt::format("strh r0, [sp, #{}]", 16 + j));
++          } else if (from >= 0 && (from & 1) == 1) {
++            // odd source byte: read the containing halfword and take the
++            // high byte (little-endian)
++            gen->ins(fmt::format("ldrh r0, [sp, #{}]", from - 1));
++            gen->ins("lsr r0, r0, #8");
++            gen->ins(fmt::format("strb r0, [sp, #{}]", 16 + j));
++          } else {
++            gen->ins(fmt::format("mov r0, #0"));
++            gen->ins(fmt::format("strb r0, [sp, #{}]", 16 + j));
++          }
++        }
++      } else {
++        // dst byte j = src byte j + imm (j + imm < 16), else 0
++        for (int j = 0; j < 16; j++) {
++          int from = j + n;
++          if (from < 16 && (from & 1) == 0 && n > 0) {
++            gen->ins(fmt::format("ldrh r0, [sp, #{}]", from));
++            gen->ins(fmt::format("strh r0, [sp, #{}]", 16 + j));
++          } else if (from < 16 && (from & 1) == 1) {
++            gen->ins(fmt::format("ldrh r0, [sp, #{}]", from - 1));
++            gen->ins("lsr r0, r0, #8");
++            gen->ins(fmt::format("strb r0, [sp, #{}]", 16 + j));
++          } else {
++            gen->ins(fmt::format("mov r0, #0"));
++            gen->ins(fmt::format("strb r0, [sp, #{}]", 16 + j));
++          }
++        }
++      }
++      gen->ins(fmt::format("vldmia sp!, {{{}-{}}}", SL(dst, 0), SL(dst, 3)));
++      // vldmia ! increments sp by 16; pop restores r0/r1
++      gen->ins("pop {r0, r1}");
++      return;
++    }
++    default:
++      throw_named("Int128Math2Asm kind (G1/G2: PW_* + VPSHUF*/VPS*DQ done)");
++  }
 +}
 +
-+void IR_Int128Math2Asm::do_codegen_armv6(IGenARMv6Text*, const AllocationResult&, int) {
-+  throw std::runtime_error("do_codegen_armv6: Int128Math2Asm has no ARMv6 lowering (named, PROPER-0)");
++void IR_Int128Math3Asm::do_codegen_armv6(IGenARMv6Text* gen,
++                                         const AllocationResult& allocs,
++                                         int ir_idx) {
++  auto dst = get_reg_asm(m_dst, allocs, ir_idx, m_use_coloring);
++  auto src1 = get_reg_asm(m_src1, allocs, ir_idx, m_use_coloring);
++  auto src2 = get_reg_asm(m_src2, allocs, ir_idx, m_use_coloring);
++  switch (m_kind) {
++    case Kind::PSUBW: {
++      // vpsubd: dst = src1 - src2 (32-bit lanes)
++      gen->ins("push {r0}");
++      for (int i = 0; i < 4; i++) {
++        gen->ins(fmt::format("vmov r0, {}", SL(src1, i)));
++        gen->ins(fmt::format("vmov r12, {}", SL(src2, i)));
++        gen->ins("sub r0, r0, r12");
++        gen->ins(fmt::format("vmov {}, r0", SL(dst, i)));
++      }
++      gen->ins("pop {r0}");
++      return;
++    }
++    case Kind::PCEQW: {
++      // pceqw: dst.lane = (src1.lane == src2.lane) ? 0xffffffff : 0
++      // (32-bit lanes; the x86 path uses pcmpeqd)
++      gen->ins("push {r0, r1}");
++      for (int i = 0; i < 4; i++) {
++        gen->ins(fmt::format("vmov r0, {}", SL(src1, i)));
++        gen->ins(fmt::format("vmov r1, {}", SL(src2, i)));
++        gen->ins("cmp r0, r1");
++        gen->ins("mov r0, #0");
++        gen->ins("it eq");
++        gen->ins("mvneq r0, #0");
++        gen->ins(fmt::format("vmov {}, r0", SL(dst, i)));
++      }
++      gen->ins("pop {r0, r1}");
++      return;
++    }
++    case Kind::PEXTLW:
++    case Kind::PEXTUW:
++    case Kind::PCPYLD:
++    case Kind::PCPYUD: {
++      // Spill both sources (dst may alias). Layout: [sp+0]=src2, [sp+16]=src1.
++      // Matches x86 after the IR.cpp src2/src1 swap for pext*/pcpyld.
++      gen->ins("sub sp, sp, #32");
++      gen->ins(fmt::format("vstmia sp, {{{}-{}}}", SL(src2, 0), SL(src2, 3)));
++      gen->ins("add r12, sp, #16");
++      gen->ins(fmt::format("vstmia r12, {{{}-{}}}", SL(src1, 0), SL(src1, 3)));
++      if (m_kind == Kind::PEXTLW) {
++        // (src2[0], src1[0], src2[1], src1[1])
++        gen->ins(fmt::format("vldr {}, [sp, #0]", SL(dst, 0)));
++        gen->ins(fmt::format("vldr {}, [sp, #16]", SL(dst, 1)));
++        gen->ins(fmt::format("vldr {}, [sp, #4]", SL(dst, 2)));
++        gen->ins(fmt::format("vldr {}, [sp, #20]", SL(dst, 3)));
++      } else if (m_kind == Kind::PEXTUW) {
++        // (src2[2], src1[2], src2[3], src1[3])
++        gen->ins(fmt::format("vldr {}, [sp, #8]", SL(dst, 0)));
++        gen->ins(fmt::format("vldr {}, [sp, #24]", SL(dst, 1)));
++        gen->ins(fmt::format("vldr {}, [sp, #12]", SL(dst, 2)));
++        gen->ins(fmt::format("vldr {}, [sp, #28]", SL(dst, 3)));
++      } else if (m_kind == Kind::PCPYLD) {
++        // (src2[0], src2[1], src1[0], src1[1])
++        gen->ins(fmt::format("vldr {}, [sp, #0]", SL(dst, 0)));
++        gen->ins(fmt::format("vldr {}, [sp, #4]", SL(dst, 1)));
++        gen->ins(fmt::format("vldr {}, [sp, #16]", SL(dst, 2)));
++        gen->ins(fmt::format("vldr {}, [sp, #20]", SL(dst, 3)));
++      } else {
++        // PCPYUD: (src1[2], src1[3], src2[2], src2[3])
++        gen->ins(fmt::format("vldr {}, [sp, #24]", SL(dst, 0)));
++        gen->ins(fmt::format("vldr {}, [sp, #28]", SL(dst, 1)));
++        gen->ins(fmt::format("vldr {}, [sp, #8]", SL(dst, 2)));
++        gen->ins(fmt::format("vldr {}, [sp, #12]", SL(dst, 3)));
++      }
++      gen->ins("add sp, sp, #32");
++      return;
++    }
++    default:
++      throw_named("Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)");
++  }
 +}
++
 diff --git a/goalc/compiler/StaticObject.cpp b/goalc/compiler/StaticObject.cpp
-index 5bdb7e49..af7eb119 100644
+index 5bdb7e49a..af7eb119b 100644
 --- a/goalc/compiler/StaticObject.cpp
 +++ b/goalc/compiler/StaticObject.cpp
 @@ -5,6 +5,7 @@
@@ -2508,7 +2948,7 @@ index 5bdb7e49..af7eb119 100644
  
  ///////////////////
 diff --git a/goalc/compiler/compilation/Type.cpp b/goalc/compiler/compilation/Type.cpp
-index 3305c3bc..f80c65b5 100644
+index 3305c3bce..f80c65b5b 100644
 --- a/goalc/compiler/compilation/Type.cpp
 +++ b/goalc/compiler/compilation/Type.cpp
 @@ -446,7 +446,14 @@ Val* Compiler::compile_deftype(const goos::Object& form, const goos::Object& res
@@ -2538,7 +2978,7 @@ index 3305c3bc..f80c65b5 100644
        generate_inspector_for_structure_type(form, env, as_structure_type);
 diff --git a/goalc/emitter/IGenARMv6Text.cpp b/goalc/emitter/IGenARMv6Text.cpp
 new file mode 100644
-index 00000000..ef39422a
+index 000000000..ef39422ad
 --- /dev/null
 +++ b/goalc/emitter/IGenARMv6Text.cpp
 @@ -0,0 +1,145 @@
@@ -2689,10 +3129,10 @@ index 00000000..ef39422a
 +}  // namespace emitter
 diff --git a/goalc/emitter/IGenARMv6Text.h b/goalc/emitter/IGenARMv6Text.h
 new file mode 100644
-index 00000000..1f3b48c6
+index 000000000..591a500af
 --- /dev/null
 +++ b/goalc/emitter/IGenARMv6Text.h
-@@ -0,0 +1,129 @@
+@@ -0,0 +1,131 @@
 +#pragma once
 +#include <set>
 +
@@ -2761,6 +3201,8 @@ index 00000000..1f3b48c6
 +  // high-word check (CodeGenerator_armv6) proved stay in the high-word
 +  // domain; set per function.
 +  std::set<int> hiword_irs;
++  std::set<int> mul64_push_irs;  // Build 41 G2: IMUL_64 whose high word a later >=32 shift consumes
++  std::set<int> mul64_pop_irs;   // Build 41 G2: the consuming shr/sar >= 32
 +  //! Append raw text verbatim.
 +  void raw(const std::string& s);
 +  //! Append a label definition at column 0.
@@ -2823,7 +3265,7 @@ index 00000000..1f3b48c6
 +
 +}  // namespace emitter
 diff --git a/goalc/emitter/InstructionSet.h b/goalc/emitter/InstructionSet.h
-index 976929d4..784de429 100644
+index 976929d4e..784de4295 100644
 --- a/goalc/emitter/InstructionSet.h
 +++ b/goalc/emitter/InstructionSet.h
 @@ -1,7 +1,7 @@
@@ -2836,7 +3278,7 @@ index 976929d4..784de429 100644
  //! Native target for tests that execute generated code.
  //! Compiler targets must be selected explicitly.
 diff --git a/goalc/emitter/Register.cpp b/goalc/emitter/Register.cpp
-index 578bd605..877b987d 100644
+index 578bd6056..877b987de 100644
 --- a/goalc/emitter/Register.cpp
 +++ b/goalc/emitter/Register.cpp
 @@ -169,6 +169,80 @@ RegisterInfo RegisterInfo::make_register_info_arm64() {
@@ -2938,7 +3380,7 @@ index 578bd605..877b987d 100644
        throw std::runtime_error("reg_info: unsupported instruction set");
    }
 diff --git a/goalc/emitter/Register.h b/goalc/emitter/Register.h
-index 09642b83..8cd310ab 100644
+index 09642b839..8cd310ab9 100644
 --- a/goalc/emitter/Register.h
 +++ b/goalc/emitter/Register.h
 @@ -138,6 +138,38 @@ enum ARM64_REG : s8 {
@@ -3039,7 +3481,7 @@ index 09642b83..8cd310ab 100644
  /*!
   * Register layout for the given backend.
 diff --git a/goalc/regalloc/Allocator_v2.cpp b/goalc/regalloc/Allocator_v2.cpp
-index 672b8f35..9b47b876 100644
+index 672b8f355..9b47b876b 100644
 --- a/goalc/regalloc/Allocator_v2.cpp
 +++ b/goalc/regalloc/Allocator_v2.cpp
 @@ -357,7 +357,40 @@ std::vector<emitter::Register> allowable_local_var_move_elim_arm64 = {

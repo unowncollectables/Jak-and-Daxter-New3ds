@@ -10,3 +10,9 @@ build/
 *.iso
 /out/
 __pycache__/
+
+# Scratch / BYO-ISO local
+work-b*/
+*.j3dt
+*.bak
+scripts/_tmp-debug-tree.sh

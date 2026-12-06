@@ -3919,3 +3919,233 @@ per-op names with pool ownership.
   B39-style stale name → 3,461-line mismatch FAIL; skipping the soak →
   `evidence MISSING` ×3 FAIL; unquieted soak → ring-model 251,716 bytes
   FAIL.
+
+## Build 40 (PROPER-3) hardware verdict (Dec 5, 2026 — ALL-PASS on hardware; every B39 false-pass fix proven; rung-3 math 25/25 bit-exact)
+
+Log: `hw-logs/build40-log.txt` (1,426 lines; SHA1
+4B3143EF64EC5FFAC924DA8C351D1CC073102ADD from the SD copy), Nate's
+hardware run, Dec 5, 2026. Banner: `JakP0-Build 40 (PROPER-3 rung 3
++ PROPER-2 fixes; heap pin + B36-matched libctru, as 38.1)`. One
+launch, PROPER-3 menu pick, `EXIT clean`. AI-assisted analysis.
+
+**Headline: `PROPER summary ... evidence_missing=0 log_dropped=0
+lossless_waits=0 load_pre=OK load_post=OK verdict=ALL-PASS`.**
+61 `verdict=PASS` lines on device (the host gate's 64 includes three
+GATE/name/ring lines that only the qemu harness prints). Zero
+`verdict=FAIL` / `HAS-FAILS` / non-zero evidence_missing. Rung
+summaries: rung1 ALL-PASS, math ALL-PASS, proc ALL-PASS, rung2
+ALL-PASS, rung3 `checks=25 fails=0 ALL-PASS`.
+
+**a. B39 false-pass CLOSED.** The soak's three wave lines, the
+common-heap line and the rung-2 summary are all present
+(`PROPER2 soak wave=0/1/2 ... verdict=PASS`;
+`suppressed=5112`; `rung2 summary fails=0 verdict=ALL-PASS`).
+`log_dropped=0`, `lossless_waits=0` (quiet mode kept the proof
+inside the 64 KiB ring with room to spare — host gate modelled
+10,218 device-visible proof bytes). Missing evidence would have
+been a FAIL; none was missing.
+
+**b. Soak names CLOSED.** Level-resident census lists
+`soak-w2-0` … `soak-w2-7` on distinct pools
+(`0x200000`…`0x3c0000`). B39's every-line-`soak-wN-7` stale
+pointer is gone; `char name[24]` copy proven.
+
+**c. Designed ninth spawn still present.** `GK spawn FAIL: no free
+process slot` immediately before wave 0's `ninth=NULL` — same
+designed behaviour as B39 / the qemu gate, not a defect.
+
+**d. HEAPGRANT / EE `.bss` CLOSED.**
+`HEAPGRANT remaining=184995840 heap=100663296 linear=84332544`
+(B38.1-class; B39 was `linear=50868224`). Proof line:
+`GK init EE block 33554432 bytes at 0x83c4000 (app heap)` and
+`PROPER heap app-heap arena=37478400 in-use=33676080 free=3802320
+after EE block`. The 32 MiB EE array no longer sits in `.bss`.
+
+**e. Rung 3 on hardware.** All 25 gmath checks bit-exact vs the
+host reference words (sin×2, cos, tan, sin-rad, cos-rad, radmod,
+deg-, deg-diff, seek-with-smooth, eight vector ops, two length
+ops, quaternion-dot / normalize!, matrix-3x3-determinant,
+matrix-rotate-y!). Census: `syms=278 funcs=231 types=6
+statics=1744 fixups=17` — matches the host gate's slice.
+
+**f. Coexistence.** Village1 loads OK pre-kernel (LOADTIME
+16.24 s) and post-checks (16.17 s); CAST 13/13 both times;
+level-resident census `lfree=53357696 chunks=17` (linear headroom
+≈2.7× B39's 19.9 MB with the level resident — the EE fix's real
+dividend). TEXPROBE-SELF 16/16. `LOGWRITER stop: dropped=0
+sync_timeouts=0`. TEARDOWN → EXIT clean.
+
+**Next.** Rung-3 gap inventory G1–G5 in `build40-worklog.md`
+(Int128 lowering, remaining 64-bit cases, `pp`, method tables /
+type objects). Colour / base-level TEV stays parked until the
+real renderer is back on the menu after the PROPER line.
+
+## Build 41 (PROPER-3 G1–G5) hardware verdict (Dec 6, 2026 — ALL-PASS on hardware; every rung-3 gap closed on device)
+
+Log: `hw-logs/build41-log.txt` (1,433 lines; SHA1
+14DC4B0481C0E97FE75612AD05C3DFD955B136F6 from the SD copy), Nate's
+hardware run, Dec 6, 2026. Banner: `JakP0-Build 41 (PROPER-3 gaps
+G1-G5; heap pin + B36-matched libctru)`. One launch, the
+"PROPER-3: GOAL kernel + gaps G1-G5 (rung 3)" pick, EXIT clean.
+AI-assisted analysis.
+
+**Headline: `PROPER summary ... rung3_fails=0 fail_lines=0
+evidence_missing=0 log_dropped=0 lossless_waits=0 load_pre=OK
+load_post=OK verdict=ALL-PASS`.** 63 `verdict=PASS` lines on device;
+zero FAIL/HAS-FAILS/non-zero evidence_missing. All five rung-3 gaps
+now proven on hardware:
+
+**a. G1 (Int128) — the three new gmath checks bit-exact on device.**
+`matrix-transpose!` #25 (16 words, exact), `vector-deg-diff` #26,
+`vector-rad<-vector-deg!` #27 (ROT_TO_RAD 0x38c90fda) — the
+scalarised-lane lowering plus the pext*/pcpy* stack unpacks run
+correctly on the ARM11. Rung 3 summary: `checks=28 fails=0
+verdict=ALL-PASS` (the 25 B40 regression checks all still exact).
+
+**b. G2 (64-bit) — rand-uint31-gen, vector=, matrix-axis-sin-cos!,
+deg-seek all compiled and linked; sin/cos/tan and the deg- family
+(that depend on the 48-bit shift path) remain bit-exact, so the
+extended high-word domain (or hi+lo, mixed ADD, hi-vs-zero compares,
+abs of a hi value, umull park/pop for imul64) is exercised on device
+without a single divergence.
+
+**c. G3 (pp)** — quaternion-validate linked through `with-pp`; no
+fault, no divergence.
+
+**d. G4 (method tables)** — the kernel's `method-set!` bound and the
+defmethods registered on device (`GK method-set` lines; zero BADTYPE/
+BADID). Type objects carry the GOAL method table at 16+4*i.
+
+**e. G5 (type objects + global heap) — first device proof.**
+`GK new-method size=8 -> off=0x500008` (*random-generator*) and
+`size=64 -> 0x500018` (*identity-matrix*) — the `(new 'global X)`
+dispatch through X's type-object `new` method out of the dedicated
+global heap worked on hardware, and the two new evidence lines
+verify the results in EE memory: `PROPER5 g5 seed=0x666edd1e
+want=0x666edd1e verdict=PASS` and `PROPER5 g5 identity verdict=PASS`.
+
+**f. Everything else holds.** Census: `symtab_slots=307`, `types
+count=20 region bytes=1600`, statics 2448, fixups 37; common heap
+pristine after the top-level (used=856 — the global heap took the G5
+allocations, as designed). HEAPGRANT `linear=84320256` (B38.1-class,
+the EE fix holding). Village1 loads pre/post OK (16.24 / 16.22 s,
+CAST 13/13 both); level-resident census with `lfree` printed.
+LOGWRITER `dropped=0 sync_timeouts=0`; TEARDOWN → EXIT clean. Soak
+timing 59.51 ms / 600 activations (~99 us) vs B40's 61.73.
+
+**Next.** The PROPER line is now feature-caught-up with the harness.
+The named open rock beyond it stays the base-level texture/TEV
+colour bug (class 42, mip acquitted in B38.1 — base-level or TEV)
+once the real renderer work resumes.
+
+## Build 42 (colour lane) hardware verdict (Dec 6, 2026 — the harness ran clean and ALL-PASS, the FB mapping finally proved itself, and a PATCH BUG orphaned the ETC1 half of the A/B)
+
+Log: `hw-logs/build42-log.txt` (8,298 lines), Nate's run. Version
+42.0.0 banner correct, EXIT clean, zero crash. PROPER full ALL-PASS
+(`evidence_missing=0 log_dropped=0`, rung3 `checks=28 fails=0`), so
+the flush restoration rode a clean build. Village1 loaded 6 times
+(16.29–16.38 s each) — the run was long and repeated from the
+selector.
+
+**a. TEXPROBE-FB FINALLY PRODUCED A MAPPING.** Line 2113:
+`mapping=BGR8-rotated off=(sx*240+(239-sy))*3 bytes=B,G,R` — the
+first proven framebuffer mapping in the programme (B34/B36/B38 all
+tied on unproven mappings). The GXCAL-style path here is the CPU
+mapping under a 240x400 portrait store, and it is now repeatable:
+the same mapping line and value distribution recur on the second
+visit (5,806). This is usable instrument from here on.
+
+**b. The A/B did not discriminate, and the cause is a patch bug of
+mine.** Both bundles installed 16 panels each, but every
+`TEXPROBE bundle … : 0 panels (count now 16)` line and a final
+`armed count=16` show `probeLoadOne` reset `probe_count = 0` at its
+top, so the RGBA8 twins overwrote indices 0-15 and the ETC1 set was
+left with no index (its textures were initialised but never drawn).
+Same for the second bundle: `probe_names` and the FB block therefore
+read `probe:*:rgba8` for every index (192 rgba8 FB lines, 0 etc1).
+So the FB block measures the RGBA8 twins only — useful, but not the
+comparison. Fixed in Build 43 (the reset moved to `probeLoad`, the
+loop bounds against `PROBE_MAX_TEX`).
+
+**c. FB values on the twins are still not clean panel colours.**
+With rgba8 panels: red centre reads 203040 at scale 1 (expected its
+own red), p1/p2 show 1B1E3C / 4F4218 on the second panel — i.e. the
+sampler lands inside the grid but the value varies per panel rather
+than reading each panel's flat colour, and 203040 recurs as a
+backdrop-ish value. Consistent with a ~1 panel-wide offset plus the
+magenta backdrop showing between. It is close enough to be worth one
+more build with the index fix, and the photo is still the primary
+evidence.
+
+**d. Performance/regression:** no regression in the PROPER or level
+paths; the walk ran 3,780 STAT lines over six visits.
+
+## Build 43 (colour lane fix) hardware verdict (Dec 6, 2026 — the A/B index fix is PROVEN; both sets measure, and the FB leg splits ETC1 from RGBA8: the ETC1 panels barely draw at 1:1)
+
+Log: `hw-logs/build43-log.txt` (4,563 lines), Nate's run on SHA1
+5ac46195 (the A/B-fix build). Banner 43.0.0, EXIT clean, PROPER
+ALL-PASS, SELF 32/32 clean.
+
+**a. The index fix is PROVEN on device.** `TEXPROBE bundle ship: 16
+panels (count now 16)` then `bundle rgba8: 16 panels (count now 32)`,
+`armed count=32`, and the FB block reads both sets (etc1=48 lines,
+rgba8=96). No override, no orphaning.
+
+**b. The split is real and it points at the ETC1 base-level path.**
+Clear-colour (203040) share of the five FB samples per panel:
+
+| arm / scale | ETC1 clear% | RGBA8 clear% |
+|---|---|---|
+| ship / 1x | **52.5** | 8.8 |
+| ship / 0.5x | 0.0 | 31.2 |
+| lvl0 / 1x | **51.2** | 8.8 |
+
+At 1:1 — the scale that matters for base-level decode — the
+known-answer ETC1 panels read as background over half their samples
+(the red/blue/hueramp solids read pure clear colour at all five
+points), while their RGBA8 twins of the same images read actual panel
+colours. The twins overwrite the backdrop; the ETC1 panels largely do
+not. **So the ETC1 path yields little/no visible fragment at 1:1 while
+an RGBA8 upload of the same pixels does** — base-level ETC1 is the
+convicted direction, not TEV (TEV is shared and the twins report
+through it fine).
+
+Caveats, stated plainly: at 0.5x the ordering flips (ETC1 0.0% clear
+vs RGBA8 31.2%), so the minified read is not clean; the sampler also
+lands about one cell off (per-panel drift); and no photo came with the
+log, so this is the FB leg only — a photo is still owed. Both texmip
+arms read the same (52.5 vs 51.2), so mip sampling stays acquitted.
+
+**c. Instrument gap in this log: `param=`/`maxlvl=` absent from TEXUP**
+(1,648 TEXUP lines, 0 with `param=`) — B34's sampler-state witness,
+lost in the same PROPER merges as the flushes. Restored in this build
+on both census paths so the next run records the sampler state each
+ETC1 install actually carries.
+
+**d. Non-regressions:** loads 16.3 s, CAST 13/13, GEOMISS 0/0,
+SELF 32/32, `log_dropped=0`, EXIT clean.
+
+
+## Build 43c (layout-fixed rebuild SHA1 390ec4fd) hardware verdict (Dec 6, 2026 — ALL-PASS; the ETC1-vs-RGBA8 split was a ROW-POSITION artifact)
+
+Log: hw-logs/build43c-log.txt (5,786 lines), SHA1 455A3B2E. Banner 43,
+EXIT clean, PROPER ALL-PASS, SELF 32/32. Layout-fixed CIA (390ec4fd).
+
+**a. Layout rebuild is on device.** Grids B/C at 0.5/0.25 now both read
+0% clear (previously the twin half of B/C was never drawn). Grid A
+fits on screen.
+
+**b. The prior ETC1-bad / RGBA8-good reading does not survive the
+fixed layout.** Per-panel at 1x (ship arm): almost every top-row panel
+— ETC1 and the red/blue/magenta RGBA8 twins — reads 5/5 clear
+colour (203040). Bottom-row RGBA8 (hueramp/greyramp/checker/bars)
+draws. Clear% at 1x: ETC1 ~82%, RGBA8 ~29%. That is a vertical
+position effect, not a clean format split. The B43 convict-base-level-ETC1
+claim is withdrawn pending a side-by-side discriminator.
+
+**c. param= still absent** — every TEXUP in this run is the
+(vstream) path, which still lacked the witness. Fixed in Build 44.
+
+**d. Next:** Build 44 puts each ETC1 panel beside its RGBA8 twin,
+adds backdrop-gap canaries (expect magenta), and restores param=
+on the vstream TEXUP line.

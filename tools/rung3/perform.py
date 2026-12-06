@@ -35,15 +35,18 @@ def forms(text):
 def rd(f): return open(f'{JP}/goal_src/jak1/engine/math/{f}.gc').read()
 def game_prelude():
     """the few kernel/util forms engine/math leans on, taken verbatim
-    from the OpenGOAL tree: PC_PORT (kernel/gcommon.gc, #t as on PC)
-    and TICKS_PER_SECOND / seconds / fsec (engine/util/types-h.gc)"""
-    want={('defglobalconstant','PC_PORT'),('defglobalconstant','TICKS_PER_SECOND'),('defmacro','seconds'),('defmacro','fsec')}
+    from the OpenGOAL tree: PC_PORT (kernel/gcommon.gc, #t as on PC),
+    TICKS_PER_SECOND / seconds / fsec (engine/util/types-h.gc), and
+    with-pp (kernel/gkernel-h.gc -- quaternion-validate's pp binding;
+    on the ARMv6 target the rlet lands pp in the process register r9,
+    which gk-lite plants)."""
+    want={('defglobalconstant','PC_PORT'),('defglobalconstant','TICKS_PER_SECOND'),('defmacro','seconds'),('defmacro','fsec'),('defmacro','with-pp')}
     out=[]
-    for f in ['kernel/gcommon','engine/util/types-h']:
+    for f in ['kernel/gcommon','engine/util/types-h','kernel/gkernel-h']:
         for fm in forms(open(f'{JP}/goal_src/jak1/{f}.gc').read()):
             t=fm.split()
             if len(t)>1 and (t[0][1:],t[1]) in want: out.append(fm+'\n')
-    assert len(out)==4, out
+    assert len(out)==5, out
     return ''.join(out)
 def compile_text(t, tag):
     p=f'{O}/pf_{tag}.gc'; open(p,'w').write(t)
