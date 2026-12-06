@@ -1,0 +1,3133 @@
+diff --git a/common/type_system/Type.cpp b/common/type_system/Type.cpp
+index 71b7b837..6250369e 100644
+--- a/common/type_system/Type.cpp
++++ b/common/type_system/Type.cpp
+@@ -944,8 +944,13 @@ std::string BasicType::print() const {
+   return result;
+ }
+ 
++// ARMv6 slice target (AI-assisted): gk-lite addresses basics by
++// their header (the type word at +0), so the slice driver sets
++// this to 0; every other build keeps GOAL's BASIC_OFFSET.
++int g_basic_offset_override = -1;
++
+ int BasicType::get_offset() const {
+-  return BASIC_OFFSET;
++  return g_basic_offset_override >= 0 ? g_basic_offset_override : BASIC_OFFSET;
+ }
+ 
+ int BasicType::get_inline_array_start_alignment() const {
+diff --git a/common/type_system/Type.h b/common/type_system/Type.h
+index 0d3fa0af..6123a21c 100644
+--- a/common/type_system/Type.h
++++ b/common/type_system/Type.h
+@@ -1,5 +1,8 @@
+ #pragma once
+ 
++// ARMv6 slice target: basic pointer offset override (-1 = GOAL default)
++extern int g_basic_offset_override;
++
+ /*!
+  * @file Type.h
+  * Representation of a GOAL type in the type system.
+diff --git a/goalc/CMakeLists.txt b/goalc/CMakeLists.txt
+index 0c93cb38..a81711e9 100644
+--- a/goalc/CMakeLists.txt
++++ b/goalc/CMakeLists.txt
+@@ -6,6 +6,7 @@ add_library(compiler
+         emitter/Register.cpp
+         emitter/IGen.cpp
+         emitter/IGenARM64.cpp
++        emitter/IGenARMv6Text.cpp
+         emitter/IGenX86.cpp
+         debugger/disassemble.cpp
+         build_level/common/build_level.cpp
+@@ -42,8 +43,10 @@ add_library(compiler
+         compiler/Env.cpp
+         compiler/Val.cpp
+         compiler/IR.cpp
++        compiler/IR_armv6.cpp
+         compiler/CompilerSettings.cpp
+         compiler/CodeGenerator.cpp
++        compiler/CodeGenerator_armv6.cpp
+         compiler/StaticObject.cpp
+         compiler/symbol_info.cpp
+         compiler/compilation/Asm.cpp
+@@ -93,11 +96,15 @@ endif ()
+ 
+ add_executable(goalc main.cpp)
+ add_executable(goalc-simple simple_main.cpp)
++# ARMv6 slice driver (AI-assisted); separate target, the stock
++# goalc target is unchanged
++add_executable(goalc-armv6-slice armv6_slice_main.cpp)
+ 
+ add_executable(build_level build_level/main.cpp)
+ add_executable(build_actor build_actor/main.cpp)
+ 
+ target_link_libraries(goalc common Zydis capstone compiler)
+ target_link_libraries(goalc-simple common Zydis capstone compiler)
++target_link_libraries(goalc-armv6-slice common Zydis capstone compiler)
+ target_link_libraries(build_level common Zydis capstone compiler)
+ target_link_libraries(build_actor common Zydis capstone compiler)
+diff --git a/goalc/armv6_slice_main.cpp b/goalc/armv6_slice_main.cpp
+new file mode 100644
+index 00000000..571d0ba9
+--- /dev/null
++++ b/goalc/armv6_slice_main.cpp
+@@ -0,0 +1,390 @@
++/*!
++ * @file armv6_slice_main.cpp (AI-assisted)
++ * Driver for the ARMv6 text target: binary `goalc-armv6-slice`.
++ *
++ * Compiles the jak1 all-types file (front-end only: its types and
++ * externs are consumed, its function bodies are never coloured or
++ * codegen'd), then a corpus file, and emits:
++ *  (a) the slice .s text,
++ *  (b) the kernel manifest gkmanifest.h (symbol names in slot
++ *      order, function tables, the type table, statics offsets
++ *      and the record fixup table).
++ *
++ * Usage:
++ *   goalc-armv6-slice --corpus <corpus.gc> --out-slice <slice.s>
++ *                     --out-manifest <gkmanifest.h>
++ *                     [--all-types <all-types.gc>]
++ *                     [--seed-symbols <file with one symbol per line>]
++ *
++ * The all-types path defaults to
++ * decompiler/config/jak1/all-types.gc relative to the current
++ * directory (run from the repo root). Symbol slots are 8 bytes,
++ * table-relative; slots 0/1 are reserved so #f/#t keep jak1's
++ * fixed offsets (0 and 8). With --seed-symbols, the listed names
++ * are registered first, in file order (the regression corpus
++ * passes the PROPER-1 manifest order this way); all other symbols
++ * follow in first-use order. No symbol list is baked into the
++ * driver.
++ */
++
++#include <algorithm>
++#include <cstdio>
++#include <cstring>
++#include <fstream>
++#include <iostream>
++#include <set>
++#include <sstream>
++#include <string>
++#include <vector>
++
++#include "common/type_system/TypeSystem.h"
++#include "common/util/FileUtil.h"
++
++#include "goalc/compiler/Compiler.h"
++
++namespace {
++
++std::string read_file_text(const std::string& path) {
++  std::ifstream f(path, std::ios::binary);
++  if (!f) {
++    throw std::runtime_error("cannot open file: " + path);
++  }
++  std::stringstream ss;
++  ss << f.rdbuf();
++  return ss.str();
++}
++
++void write_file_text(const std::string& path, const std::string& text) {
++  std::ofstream f(path, std::ios::binary);
++  if (!f) {
++    throw std::runtime_error("cannot write file: " + path);
++  }
++  f << text;
++}
++
++// kernel primitives the rung-1 corpus uses but does not declare
++// (bound by gk-lite at kernel init). symbol-cell is the address
++// of a symbol's value cell: a quoted symbol compiles to exactly
++// that (IR_LoadSymbolPointer), so the macro quotes its argument.
++const char* kPrelude = R"GOAL(
++(in-package goal)
++(define-extern gk-catch-begin (function int int))
++(define-extern gk-catch-end (function int int))
++(define-extern gk-catch-depth (function int))
++(define-extern gk-throw2 (function int int int))
++(define-extern gk-format (function object object object object uint))
++(define-extern gk-kmalloc (function int uint))
++(define-extern gk-kfree (function uint uint))
++(define-extern gk-pool-free (function uint uint))
++(define-extern gk-new (function int int uint))
++(defmacro symbol-cell (sym) `',sym)
++)GOAL";
++
++// (define <name> ...) names in file order, for statics discovery
++std::vector<std::string> corpus_define_names(const std::string& text) {
++  std::vector<std::string> names;
++  size_t pos = 0;
++  while ((pos = text.find("(define ", pos)) != std::string::npos) {
++    size_t p = pos + 8;
++    while (p < text.size() && (text[p] == ' ' || text[p] == '\t')) {
++      p++;
++    }
++    size_t start = p;
++    while (p < text.size() && text[p] != ' ' && text[p] != '\t' && text[p] != '\n' &&
++           text[p] != ')') {
++      p++;
++    }
++    if (p > start) {
++      names.push_back(text.substr(start, p - start));
++    }
++    pos = p;
++  }
++  return names;
++}
++
++std::string static_macro_suffix(const std::string& define_name) {
++  std::string n = define_name;
++  // strip surrounding asterisks: *proper-rec* -> proper-rec
++  if (!n.empty() && n.front() == '*') {
++    n.erase(n.begin());
++  }
++  if (!n.empty() && n.back() == '*') {
++    n.pop_back();
++  }
++  // proper-rec -> rec (the kernel's short macro names)
++  if (n.rfind("proper-", 0) == 0) {
++    n = n.substr(7);
++  }
++  for (auto& c : n) {
++    if (c == '-') {
++      c = '_';
++    } else {
++      c = char(std::toupper((unsigned char)c));
++    }
++  }
++  return n;
++}
++
++std::string full_macro_suffix(const std::string& define_name) {
++  std::string n = define_name;
++  if (!n.empty() && n.front() == '*') {
++    n.erase(n.begin());
++  }
++  if (!n.empty() && n.back() == '*') {
++    n.pop_back();
++  }
++  for (auto& c : n) {
++    if (c == '-') {
++      c = '_';
++    } else {
++      c = char(std::toupper((unsigned char)c));
++    }
++  }
++  return n;
++}
++
++struct TypeRow {
++  std::string name;
++  int parent;  // index into rows, -1 for none
++  unsigned size;
++};
++
++}  // namespace
++
++int main(int argc, char** argv) {
++  std::string corpus_path, slice_path, manifest_path;
++  std::string all_types_path = "decompiler/config/jak1/all-types.gc";
++  std::string seed_path;
++  for (int i = 1; i < argc; i++) {
++    std::string a = argv[i];
++    auto need = [&](const char* opt) -> std::string {
++      if (i + 1 >= argc) {
++        throw std::runtime_error(std::string("missing value for ") + opt);
++      }
++      return argv[++i];
++    };
++    if (a == "--corpus") {
++      corpus_path = need("--corpus");
++    } else if (a == "--out-slice") {
++      slice_path = need("--out-slice");
++    } else if (a == "--out-manifest") {
++      manifest_path = need("--out-manifest");
++    } else if (a == "--all-types") {
++      all_types_path = need("--all-types");
++    } else if (a == "--seed-symbols") {
++      seed_path = need("--seed-symbols");
++    } else {
++      std::cerr << "unknown argument: " << a << "\n";
++      return 2;
++    }
++  }
++  if (corpus_path.empty() || slice_path.empty() || manifest_path.empty()) {
++    std::cerr << "usage: goalc-armv6-slice --corpus <corpus.gc> --out-slice <slice.s> "
++                 "--out-manifest <gkmanifest.h> [--all-types <path>] [--seed-symbols <file>]\n";
++    return 2;
++  }
++  // file_util paths must be initialised before the Compiler touches
++  // them (same call goalc's main makes). Run the driver from the
++  // jak-project root so the project dir is found from the cwd.
++  if (!file_util::setup_project_path(std::nullopt, true)) {
++    std::cerr << "goalc-armv6-slice: error: could not find the jak-project "
++                 "directory (run from the repo root)\n";
++    return 1;
++  }
++
++  try {
++    if (!seed_path.empty()) {
++      std::istringstream ss(read_file_text(seed_path));
++      std::string line;
++      while (std::getline(ss, line)) {
++        // trim whitespace / CR
++        size_t b = line.find_first_not_of(" \t\r");
++        size_t e = line.find_last_not_of(" \t\r");
++        if (b != std::string::npos) {
++          emitter::g_armv6_symbol_seed.push_back(line.substr(b, e - b + 1));
++        }
++      }
++    }
++    // gk-lite addresses basics by header (type word at +0); the
++    // PROPER-1 hand slice and every kernel check use that layout
++    g_basic_offset_override = 0;
++    Compiler compiler(GameVersion::Jak1, emitter::InstructionSet::ARMV6);
++    auto& goos = compiler.get_goos();
++
++    // all-types: front-end only (allow_emit=true -- the file
++    // carries real function bodies, which are never coloured or
++    // codegen'd; only its types and externs are consumed)
++    {
++      goos::Object code = goos.reader.read_from_string(read_file_text(all_types_path), true);
++      compiler.compile_object_file("all-types", code, true);
++    }
++
++    // kernel-primitive prelude for the corpus
++    {
++      goos::Object code = goos.reader.read_from_string(kPrelude, true);
++      compiler.compile_object_file("gk-prelude", code, true);
++    }
++
++    // type snapshot, for the manifest type table
++    std::set<std::string> types_before;
++    for (auto& n : compiler.type_system().get_all_type_names()) {
++      types_before.insert(n);
++    }
++
++    // the corpus: front-end, register allocation, ARMv6 codegen
++    std::string corpus_text = read_file_text(corpus_path);
++    FileEnv* corpus_env = nullptr;
++    {
++      goos::Object code = goos.reader.read_from_string(corpus_text, true);
++      corpus_env = compiler.compile_object_file("corpus", code, true);
++    }
++    compiler.color_and_codegen_object_file(corpus_env);
++    const auto& out = compiler.last_armv6_output();
++    if (out.asm_text.empty()) {
++      throw std::runtime_error("ARMv6 codegen produced no output");
++    }
++
++    // ---- slice file ----
++    write_file_text(slice_path, out.asm_text);
++
++    // ---- type table ----
++    // base rows in the kernel's EE layout order, then any types
++    // the corpus defined (in name order for determinism)
++    std::vector<TypeRow> rows;
++    rows.push_back({"type", -1, 32});
++    rows.push_back({"basic", 0, 4});
++    auto find_row = [&](const std::string& name) {
++      for (size_t i = 0; i < rows.size(); i++) {
++        if (rows[i].name == name) {
++          return int(i);
++        }
++      }
++      return -1;
++    };
++    std::vector<std::string> new_types;
++    for (auto& n : compiler.type_system().get_all_type_names()) {
++      if (!types_before.count(n)) {
++        new_types.push_back(n);
++      }
++    }
++    std::sort(new_types.begin(), new_types.end());
++    // definition order matters for parents: iterate until all placed
++    std::set<std::string> pending(new_types.begin(), new_types.end());
++    bool progress = true;
++    while (!pending.empty() && progress) {
++      progress = false;
++      for (auto it = pending.begin(); it != pending.end();) {
++        Type* t = compiler.type_system().lookup_type_no_throw(*it);
++        if (!t) {
++          it = pending.erase(it);
++          progress = true;
++          continue;
++        }
++        std::string parent = t->get_parent();
++        int pidx = parent.empty() ? -1 : find_row(parent);
++        if (!parent.empty() && pidx < 0 && pending.count(parent)) {
++          ++it;
++          continue;  // parent not placed yet
++        }
++        rows.push_back({*it, pidx, unsigned(t->get_size_in_memory())});
++        it = pending.erase(it);
++        progress = true;
++      }
++    }
++    if (find_row("catch-frame") < 0) {
++      // the kernel's own catch-frame type (gk-lite fabricates it;
++      // the b35 corpus does not define it)
++      rows.push_back({"catch-frame", find_row("basic"), 144});
++    }
++
++    // ---- statics naming ----
++    // pair corpus (define <name> ...) forms, in file order, with
++    // the image statics in creation order (named_offsets order)
++    std::vector<std::string> define_names = corpus_define_names(corpus_text);
++    std::vector<std::pair<std::string, int>> named_statics;
++    {
++      size_t di = 0;
++      for (auto& [identity, off] : out.statics.named_offsets) {
++        (void)identity;
++        if (di < define_names.size()) {
++          named_statics.push_back({define_names[di], off});
++          di++;
++        }
++      }
++    }
++
++    // ---- manifest ----
++    std::string m;
++    m += "/* generated by goalc-armv6-slice (AI-assisted); do not edit */\n#pragma once\n\n";
++    m += fmt::format("#define GK_SYM_COUNT {}\n", out.symbols.size());
++    m += "static const char* const gk_sym_names[GK_SYM_COUNT] = {\n";
++    for (auto& s : out.symbols) {
++      m += fmt::format("\t\"{}\",\n", s);
++    }
++    m += "};\n\n";
++    m += fmt::format("#define GK_FUNC_COUNT {}\n", out.func_names.size());
++    m += "static const char* const gk_func_names[GK_FUNC_COUNT] = {\n";
++    for (auto& s : out.func_names) {
++      m += fmt::format("\t\"{}\",\n", s);
++    }
++    m += "};\n\n";
++    m += "#define GK_FUNC1_COUNT 0\n";
++    m += "static const char* const gk_func1_names[1] = { \"\" };\n\n";
++
++    m += fmt::format("#define GK_TYPE_COUNT {}\n", rows.size());
++    m += "static const char* const gk_type_names[GK_TYPE_COUNT] = {\n";
++    for (auto& r : rows) {
++      m += fmt::format("\t\"{}\",\n", r.name);
++    }
++    m += "};\n";
++    m += "static const int gk_type_parents[GK_TYPE_COUNT] = {\n";
++    for (auto& r : rows) {
++      m += fmt::format("\t{}, /* {} */\n", r.parent, r.name);
++    }
++    m += "};\n";
++    m += "static const unsigned int gk_type_sizes[GK_TYPE_COUNT] = {\n";
++    for (auto& r : rows) {
++      m += fmt::format("\t{}, /* {} */\n", r.size, r.name);
++    }
++    m += "};\n\n";
++
++    // statics offsets: none. Each (define <name> <static>) is a
++    // top-level form, and the generated top-level function stores
++    // the static's EE address into the symbol itself (GOAL's own
++    // load semantics), so the kernel needs no per-name offsets.
++    // (Pairing define names with image statics by order was wrong
++    // as soon as a function body carried its own string literal.)
++    (void)named_statics;
++    m += "#define GK_TOPLEVEL_SETS_STATICS 1\n";
++    m += "\n/* statics image layout (creation order):\n";
++    {
++      int idx = 0;
++      for (auto& [identity, off] : out.statics.named_offsets) {
++        m += fmt::format(" *   image static {}: offset {} ({})\n", idx, off, identity);
++        idx++;
++      }
++    }
++    m += " */\n\n";
++
++    m += fmt::format("#define GK_FIXUP_COUNT {}\n", out.statics.fixups.size());
++    m += "static const struct { unsigned short word; unsigned char kind; const char* target; } "
++         "gk_fixups[GK_FIXUP_COUNT] = {\n";
++    for (auto& f : out.statics.fixups) {
++      const char* kind_name = f.kind == 1 ? "SYM" : f.kind == 2 ? "FN" : "TYPE";
++      m += fmt::format("\t{{ {}, {}, \"{}\" }}, /* {} */\n", f.word, f.kind, f.target, kind_name);
++    }
++    if (out.statics.fixups.empty()) {
++      m += "\t{ 0, 0, \"\" },\n";
++    }
++    m += "};\n";
++    write_file_text(manifest_path, m);
++
++    std::cout << "goalc-armv6-slice: " << out.func_names.size() << " functions, "
++              << out.symbols.size() << " symbols, " << out.statics.image.size()
++              << " statics bytes, " << out.statics.fixups.size() << " fixups\n";
++    return 0;
++  } catch (std::exception& e) {
++    std::cerr << "goalc-armv6-slice: error: " << e.what() << "\n";
++    return 1;
++  }
++}
+diff --git a/goalc/compiler/CodeGenerator.cpp b/goalc/compiler/CodeGenerator.cpp
+index 4cfbef99..b66553b4 100644
+--- a/goalc/compiler/CodeGenerator.cpp
++++ b/goalc/compiler/CodeGenerator.cpp
+@@ -128,6 +128,12 @@ CodeGenerator::CodeGenerator(FileEnv* env,
+  * Generate an object file.
+  */
+ std::vector<u8> CodeGenerator::run(const TypeSystem* ts) {
++  // ARMv6 text target (AI-assisted): no ObjectGenerator/v3 object;
++  // the run fills m_armv6_output instead.
++  if (m_gen.instr_set() == InstructionSet::ARMV6) {
++    run_armv6(ts);
++    return {};
++  }
+   std::unordered_set<std::string> function_names;
+ 
+   // first, add each function to the ObjectGenerator (but don't add any data)
+diff --git a/goalc/compiler/CodeGenerator.h b/goalc/compiler/CodeGenerator.h
+index 8fbb29ed..2bdfe2ba 100644
+--- a/goalc/compiler/CodeGenerator.h
++++ b/goalc/compiler/CodeGenerator.h
+@@ -11,6 +11,7 @@
+ 
+ #include "common/versions/versions.h"
+ 
++#include "goalc/emitter/IGenARMv6Text.h"
+ #include "goalc/emitter/ObjectGenerator.h"
+ 
+ class DebugInfo;
+@@ -24,11 +25,17 @@ class CodeGenerator {
+                 emitter::InstructionSet instruction_set);
+   std::vector<u8> run(const TypeSystem* ts);
+   emitter::ObjectGeneratorStats get_obj_stats() const { return m_gen.get_stats(); }
++  //! ARMv6 text-target output of the last run() (AI-assisted).
++  const emitter::Armv6Output& armv6_output() const { return m_armv6_output; }
+ 
+  private:
+   void do_function(FunctionEnv* env, int f_idx);
+   void do_goal_function_x86(FunctionEnv* env, int f_idx);
+   void do_goal_function_arm64(FunctionEnv* env, int f_idx);
++  // ARMv6 text target (AI-assisted)
++  void run_armv6(const TypeSystem* ts);
++  void do_goal_function_armv6(FunctionEnv* env, int f_idx, emitter::IGenARMv6Text* gen);
++  emitter::Armv6Output m_armv6_output;
+   void do_asm_function(FunctionEnv* env, int f_idx, bool allow_saved_regs);
+   emitter::ObjectGenerator m_gen;
+   FileEnv* m_fe = nullptr;
+diff --git a/goalc/compiler/CodeGenerator_armv6.cpp b/goalc/compiler/CodeGenerator_armv6.cpp
+new file mode 100644
+index 00000000..58688b0e
+--- /dev/null
++++ b/goalc/compiler/CodeGenerator_armv6.cpp
+@@ -0,0 +1,442 @@
++/*!
++ * @file CodeGenerator_armv6.cpp (AI-assisted)
++ * The ARMv6 text target's code generator: emits a complete gk-lite
++ * slice (.s) in the shipped PROPER-0 format, plus the statics
++ * image and fixup records the slice driver turns into the kernel
++ * manifest. Prologue/epilogue and spill discipline mirror the
++ * ARM64 path (spill slots are full-width, 8-byte addressed), with
++ * the shipped slice's text shapes: one push of the saved GPRs and
++ * lr, vpush of each saved quad as its d-reg pair, .ltorg after
++ * each function.
++ */
++
++#include "CodeGenerator.h"
++#include <algorithm>
++#include <set>
++namespace {
++// Build 40: ARM data-processing immediate (8 bits rotated by an even amount)
++bool armv6_imm_ok(int v) {
++  unsigned u = (unsigned)v;
++  for (int r = 0; r < 32; r += 2) {
++    unsigned x = (u << r) | (u >> ((32 - r) & 31));
++    if (x <= 0xff) {
++      return true;
++    }
++  }
++  return false;
++}
++}  // namespace
++
++#include <algorithm>
++#include <cstring>
++#include <stdexcept>
++
++#include "IR.h"
++#include "StaticObject.h"
++
++#include "common/type_system/TypeSystem.h"
++
++#include "fmt/format.h"
++
++using namespace emitter;
++
++namespace {
++
++// EE layout constants shared with the gk-lite kernel (gklite.h)
++constexpr int kStaticOff = 0xC000;
++
++void align_image(std::vector<u8>& image, size_t alignment) {
++  while (image.size() % alignment != 0) {
++    image.push_back(0);
++  }
++}
++
++void append_u32(std::vector<u8>& image, u32 v) {
++  for (int i = 0; i < 4; i++) {
++    image.push_back(u8((v >> (8 * i)) & 0xff));
++  }
++}
++
++void write_u32(std::vector<u8>& image, size_t off, u32 v) {
++  for (int i = 0; i < 4; i++) {
++    image.at(off + i) = u8((v >> (8 * i)) & 0xff);
++  }
++}
++
++// spill load/store for one bonus op, ARM64-path discipline
++void spill_op(IGenARMv6Text* gen, const AllocationResult& allocs, const StackOp::Op& op, bool load) {
++  int off = allocs.get_slot_for_spill(op.slot) * GPR_SIZE;
++  // Build 40: large frames (engine/math matrix inverses) put slots past
++  // the vldr/vstr reach (1020) or the add-immediate encoding; address
++  // through r12 then.
++  auto r12_at = [&]() {
++    if (armv6_imm_ok(off)) {
++      gen->ins(fmt::format("add r12, sp, #{}", off));
++    } else {
++      gen->ins(fmt::format("ldr r12, ={}", off));
++      gen->ins("add r12, sp, r12");
++    }
++  };
++  if (op.reg.is_gpr(InstructionSet::ARMV6) && op.reg_class == RegClass::GPR_64) {
++    if (off <= 4095) {
++      gen->ins(fmt::format("{} {}, [sp, #{}]", load ? "ldr" : "str", armv6_gpr(op.reg), off));
++    } else {
++      r12_at();
++      gen->ins(fmt::format("{} {}, [r12]", load ? "ldr" : "str", armv6_gpr(op.reg)));
++    }
++  } else if (op.reg.is_128bit_simd(InstructionSet::ARMV6) && op.reg_class == RegClass::FLOAT) {
++    if (off <= 1020) {
++      gen->ins(
++          fmt::format("{} {}, [sp, #{}]", load ? "vldr" : "vstr", armv6_sreg(op.reg), off));
++    } else {
++      r12_at();
++      gen->ins(fmt::format("{} {}, [r12]", load ? "vldr" : "vstr", armv6_sreg(op.reg)));
++    }
++  } else if (op.reg.is_128bit_simd(InstructionSet::ARMV6) &&
++             (op.reg_class == RegClass::VECTOR_FLOAT || op.reg_class == RegClass::INT_128)) {
++    if (off == 0) {
++      gen->ins(fmt::format("{} sp, {{{}-{}}}", load ? "vldmia" : "vstmia", armv6_sreg_lane(op.reg, 0),
++                           armv6_sreg_lane(op.reg, 3)));
++    } else {
++      r12_at();
++      gen->ins(fmt::format("{} r12, {{{}-{}}}", load ? "vldmia" : "vstmia",
++                           armv6_sreg_lane(op.reg, 0), armv6_sreg_lane(op.reg, 3)));
++    }
++  } else {
++    throw std::runtime_error("do_goal_function_armv6: unsupported spill op");
++  }
++}
++
++}  // namespace
++
++void CodeGenerator::run_armv6(const TypeSystem* ts) {
++  (void)ts;
++  IGenARMv6Text gen;
++  if (!g_armv6_symbol_seed.empty()) {
++    gen.seed_symbols(g_armv6_symbol_seed);
++  }
++  m_armv6_output = Armv6Output{};
++
++  // ---- statics: placements first (code refers to them) ----
++  auto& image = m_armv6_output.statics.image;
++  std::vector<std::pair<const StaticStructure*, int>> image_structures;
++  int host_idx = 0;
++  std::vector<std::pair<const StaticFloat*, int>> host_floats;
++  for (auto& static_obj : m_fe->statics()) {
++    if (auto* f = dynamic_cast<StaticFloat*>(static_obj.get())) {
++      gen.set_static_placement(static_obj.get(), {false, -1, host_idx});
++      host_floats.push_back({f, host_idx});
++      host_idx++;
++    } else if (auto* s = dynamic_cast<StaticStructure*>(static_obj.get())) {
++      align_image(image, 16);
++      int off = int(image.size());
++      gen.set_static_placement(static_obj.get(), {true, off, -1});
++      image_structures.push_back({s, off});
++      if (auto* str = dynamic_cast<StaticString*>(s)) {
++        // a real GOAL string object: header word, length word,
++        // chars at +8 (the kernel reads the length at +4)
++        append_u32(image, 0);
++        append_u32(image, u32(str->text.size()));
++        for (char c : str->text) {
++          image.push_back(u8(c));
++        }
++        image.push_back(0);
++        align_image(image, 4);
++        if (str->text.rfind("PROPER-FMT", 0) == 0) {
++          m_armv6_output.statics.fmt_off = off;
++        }
++        if (str->text == "jak-one") {
++          m_armv6_output.statics.str_off = off;
++        }
++        m_armv6_output.statics.named_offsets.push_back({str->text, off});
++      } else {
++        image.insert(image.end(), s->data.begin(), s->data.end());
++        if (auto* b = dynamic_cast<StaticBasic*>(s)) {
++          m_armv6_output.statics.named_offsets.push_back({b->type_name, off});
++          if (b->type_name == "proper-rec") {
++            m_armv6_output.statics.rec_off = off;
++          }
++        }
++      }
++    } else {
++      throw std::runtime_error("run_armv6: unsupported static object kind");
++    }
++  }
++
++  // ---- statics: fixup records + baked pointer records ----
++  for (auto& [s, off] : image_structures) {
++    for (auto& rec : s->symbols) {
++      m_armv6_output.statics.fixups.push_back(
++          {(off + rec.offset) / 4, 1, rec.name});
++    }
++    for (auto& rec : s->functions) {
++      m_armv6_output.statics.fixups.push_back(
++          {(off + rec.offset_in_this) / 4, 2, rec.func->name()});
++    }
++    for (auto& rec : s->types) {
++      m_armv6_output.statics.fixups.push_back({(off + rec.offset) / 4, 3, rec.name});
++    }
++    for (auto& rec : s->pointers) {
++      auto* dest_place = gen.static_placement(rec.dest);
++      if (!dest_place || !dest_place->in_image) {
++        throw std::runtime_error("run_armv6: pointer record to a non-image static");
++      }
++      write_u32(image, size_t(off + rec.offset_in_this),
++                u32(kStaticOff + dest_place->image_offset + rec.offset_in_dest));
++    }
++  }
++
++  // ---- functions ----
++  std::string funcs_text;
++  {
++    for (size_t i = 0; i < m_fe->functions().size(); i++) {
++      auto* f = m_fe->functions().at(i).get();
++      if (f->is_asm_func) {
++        throw std::runtime_error(
++            fmt::format("run_armv6: asm function {} has no ARMv6 lowering", f->name()));
++      }
++      m_armv6_output.func_names.push_back(f->name());
++    }
++    // codegen into `gen` so symbols/placements accumulate in one place
++    for (size_t i = 0; i < m_fe->functions().size(); i++) {
++      do_goal_function_armv6(m_fe->functions().at(i).get(), int(i), &gen);
++    }
++    funcs_text = gen.text();
++    m_armv6_output.symbols = gen.symbols();
++  }
++
++  // ---- assemble the slice ----
++  std::string out;
++  out += "\t.arch armv6k\n\t.fpu vfpv2\n\t.syntax unified\n\t.arm\n\t.text\n";
++  for (const auto& name : m_armv6_output.symbols) {
++    out += fmt::format("\t.set {}, {}\n", IGenARMv6Text::sym_equate_name(name),
++                       (int(gen.sym_offset(name))));
++  }
++  out += "\n";
++  out += funcs_text;
++
++  // host statics (float constants) in .data, gk_static_<n>
++  if (!host_floats.empty() || !image.empty()) {
++    out += "\n\t.section .data\n";
++    for (auto& [f, idx] : host_floats) {
++      u32 bits;
++      float v = f->value;
++      std::memcpy(&bits, &v, 4);
++      out += "\t.balign 16\n\t.global gk_static_" + std::to_string(idx) + "\n";
++      out += "gk_static_" + std::to_string(idx) + ":\n";
++      out += fmt::format("\t.word 0x{:x}\n", bits);
++    }
++    if (!image.empty()) {
++      out += "\t.balign 16\n\t.global gk_static_image\ngk_static_image:\n";
++      for (size_t i = 0; i < image.size(); i += 4) {
++        u32 w = 0;
++        for (int k = 0; k < 4 && i + k < image.size(); k++) {
++          w |= u32(image[i + k]) << (8 * k);
++        }
++        out += fmt::format("\t.word 0x{:x}\n", w);
++      }
++      out += "\t.global gk_static_image_end\ngk_static_image_end:\n";
++    }
++    out += "\t.text\n";
++  }
++
++  // function tables: every function in the main table; the second
++  // table stays as an empty table (a single zero word) for the
++  // kernel's extern declaration.
++  out += "\n\t.global gk_func_table\ngk_func_table:\n";
++  for (auto& name : m_armv6_output.func_names) {
++    out += fmt::format("\t.word {}\n", IGenARMv6Text::func_label(name));
++  }
++  out += "\n\t.global gk_func_table1\ngk_func_table1:\n\t.word 0\n";
++
++  m_armv6_output.asm_text = out;
++}
++
++void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv6Text* gen) {
++  const auto& allocs = env->alloc_result();
++  gen->set_func_index(f_idx);
++  std::string label = IGenARMv6Text::func_label(env->name());
++
++  gen->raw("\n\t.global " + label + "\n\t.type " + label + ", %function\n");
++  gen->label(label);
++
++  // saved GPRs + lr in one push, ascending, lr last (shipped shape)
++  std::vector<Register> gprs_to_save;
++  for (auto& saved_reg : allocs.used_saved_regs) {
++    if (saved_reg.is_gpr(InstructionSet::ARMV6)) {
++      gprs_to_save.push_back(saved_reg);
++    }
++  }
++  std::sort(gprs_to_save.begin(), gprs_to_save.end(),
++            [](Register a, Register b) { return a.id() < b.id(); });
++  {
++    std::string push = "\tpush {";
++    bool first = true;
++    for (auto& r : gprs_to_save) {
++      if (!first) {
++        push += ", ";
++      }
++      push += armv6_gpr(r);
++      first = false;
++    }
++    if (!first) {
++      push += ", ";
++    }
++    push += "lr}\n";
++    gen->raw(push);
++  }
++
++  // saved quads, each as its d-reg pair
++  std::vector<Register> quads_to_save;
++  for (auto& saved_reg : allocs.used_saved_regs) {
++    if (saved_reg.is_128bit_simd(InstructionSet::ARMV6)) {
++      quads_to_save.push_back(saved_reg);
++    }
++  }
++  std::sort(quads_to_save.begin(), quads_to_save.end(),
++            [](Register a, Register b) { return a.id() < b.id(); });
++  // Build 40: m_saved_simds lists q4-q7 twice, so used_saved_regs can
++  // name one quad twice; save each once.
++  quads_to_save.erase(std::unique(quads_to_save.begin(), quads_to_save.end(),
++                                  [](Register a, Register b) { return a.id() == b.id(); }),
++                      quads_to_save.end());
++  for (auto& q : quads_to_save) {
++    gen->ins(fmt::format("vpush {{{}, {}}}", armv6_dreg_lo(q),
++                         "d" + std::to_string(q.hw_id(InstructionSet::ARMV6) * 2 + 1)));
++  }
++
++  // spill/var stack space (full-width 8-byte slots, as the ARM64 path)
++  int manually_added_stack_offset =
++      GPR_SIZE * (allocs.stack_slots_for_spills + allocs.stack_slots_for_vars);
++  manually_added_stack_offset = (manually_added_stack_offset + 7) & ~7;
++  if (manually_added_stack_offset) {
++    if (armv6_imm_ok(manually_added_stack_offset)) {
++      gen->ins(fmt::format("sub sp, sp, #{}", manually_added_stack_offset));
++    } else {
++      // Build 40: not an ARM rotated immediate (e.g. 1048)
++      gen->ins(fmt::format("ldr r12, ={}", manually_added_stack_offset));
++      gen->ins("sub sp, sp, r12");
++    }
++  }
++
++  // Build 40: high-word rule check (see IR_IntegerMath ARMv6 codegen).
++  gen->hiword_irs.clear();
++  {
++    std::set<int> hi;  // IReg ids currently holding a high-word value
++    for (int ir_idx = 0; ir_idx < int(env->code().size()); ir_idx++) {
++      auto* ir = env->code().at(ir_idx).get();
++      auto rai = ir->to_rai();
++      auto* im = dynamic_cast<IR_IntegerMath*>(ir);
++      if (im && im->get_shift_amount() >= 32 &&
++          (im->get_kind() == IntegerMathKind::SHL_64 || im->get_kind() == IntegerMathKind::SHR_64 ||
++           im->get_kind() == IntegerMathKind::SAR_64) &&
++          rai.write.size() == 1) {
++        int id = rai.write[0].id;
++        if (im->get_kind() == IntegerMathKind::SHL_64) {
++          if (!hi.count(id)) {
++            // fresh: shl of an ordinary value enters the domain
++            hi.insert(id);
++            gen->hiword_irs.insert(ir_idx);
++          }
++          // shl of a high-word value would need the low word: leave it
++          // out of hiword_irs so codegen names it
++        } else if (hi.count(id)) {
++          hi.erase(id);
++          gen->hiword_irs.insert(ir_idx);
++        }
++        continue;
++      }
++      if (im && (im->get_kind() == IntegerMathKind::ADD_64 ||
++                 im->get_kind() == IntegerMathKind::SUB_64) &&
++          rai.write.size() == 1) {
++        int n_hi = 0;
++        for (auto& r : rai.read) {
++          n_hi += hi.count(r.id) ? 1 : 0;
++        }
++        if (n_hi == 0) {
++          continue;
++        }
++        if (n_hi != int(rai.read.size())) {
++          hi.clear();  // mixed: poison (later sar/shr is then named)
++          gen->hiword_irs.clear();
++          break;
++        }
++        continue;  // dest stays high-word
++      }
++      if (dynamic_cast<IR_RegSet*>(ir) && rai.read.size() == 1 && rai.write.size() == 1) {
++        if (hi.count(rai.read[0].id)) {
++          hi.insert(rai.write[0].id);
++        } else {
++          hi.erase(rai.write[0].id);
++        }
++        continue;
++      }
++      int n_hi = 0;
++      for (auto& r : rai.read) {
++        n_hi += hi.count(r.id) ? 1 : 0;
++      }
++      if (n_hi && !(dynamic_cast<IR_ConditionalBranch*>(ir) && n_hi == int(rai.read.size()))) {
++        // the value escapes the domain (store, call, mul, ...): the
++        // whole function falls back to the named error
++        gen->hiword_irs.clear();
++        break;
++      }
++      for (auto& w : rai.write) {
++        hi.erase(w.id);
++      }
++    }
++  }
++
++  for (int ir_idx = 0; ir_idx < int(env->code().size()); ir_idx++) {
++    auto& ir = env->code().at(ir_idx);
++    gen->label(gen->ir_label(ir_idx));
++    auto& bonus = allocs.stack_ops.at(ir_idx);
++    for (auto& op : bonus.ops) {
++      if (op.load) {
++        spill_op(gen, allocs, op, true);
++      }
++    }
++    ir->do_codegen_armv6(gen, allocs, ir_idx);
++    for (auto& op : bonus.ops) {
++      if (op.store) {
++        spill_op(gen, allocs, op, false);
++      }
++    }
++    gen->maybe_pool_island();
++  }
++
++  // epilogue: mirror of the prologue, ending in pop {.., pc}
++  int n_ir = int(env->code().size());
++  gen->label(gen->ir_label(n_ir));
++  if (manually_added_stack_offset) {
++    if (armv6_imm_ok(manually_added_stack_offset)) {
++      gen->ins(fmt::format("add sp, sp, #{}", manually_added_stack_offset));
++    } else {
++      gen->ins(fmt::format("ldr r12, ={}", manually_added_stack_offset));
++      gen->ins("add sp, sp, r12");
++    }
++  }
++  for (int i = int(quads_to_save.size()) - 1; i >= 0; i--) {
++    auto& q = quads_to_save.at(i);
++    gen->ins(fmt::format("vpop {{{}, {}}}", armv6_dreg_lo(q),
++                         "d" + std::to_string(q.hw_id(InstructionSet::ARMV6) * 2 + 1)));
++  }
++  {
++    std::string pop = "\tpop {";
++    bool first = true;
++    for (auto& r : gprs_to_save) {
++      if (!first) {
++        pop += ", ";
++      }
++      pop += armv6_gpr(r);
++      first = false;
++    }
++    if (!first) {
++      pop += ", ";
++    }
++    pop += "pc}\n";
++    gen->raw(pop);
++  }
++  gen->raw("\t.size " + label + ", .-" + label + "\n\t.ltorg\n");
++  gen->pool_emitted();
++}
+diff --git a/goalc/compiler/Compiler.cpp b/goalc/compiler/Compiler.cpp
+index a36bb463..3a0629d1 100644
+--- a/goalc/compiler/Compiler.cpp
++++ b/goalc/compiler/Compiler.cpp
+@@ -51,7 +51,9 @@ Compiler::Compiler(GameVersion version,
+   // goal-lib defaults this to x86 for older compilers
+   m_goos.set_global_variable_by_name(
+       "INSTRUCTION_SET",
+-      m_goos.intern(m_instr_set == emitter::InstructionSet::ARM64 ? "arm64" : "x86"));
++      m_goos.intern(m_instr_set == emitter::InstructionSet::ARM64    ? "arm64"
++                    : m_instr_set == emitter::InstructionSet::ARMV6 ? "armv6"
++                                                                    : "x86"));
+ 
+   // user profile stuff
+   if (user_profile != "#f" && fs::exists(file_util::get_jak_project_dir() / "goal_src" / "user" /
+@@ -313,6 +315,11 @@ void Compiler::color_object_file(FileEnv* env) {
+   m_debug_stats.num_spills += num_spills_in_file;
+ }
+ 
++void Compiler::color_and_codegen_object_file(FileEnv* env) {
++  color_object_file(env);
++  codegen_object_file(env);
++}
++
+ std::vector<u8> Compiler::codegen_object_file(FileEnv* env) {
+   try {
+     auto debug_info = &m_debugger.get_debug_info_for_object(env->name());
+@@ -320,6 +327,9 @@ std::vector<u8> Compiler::codegen_object_file(FileEnv* env) {
+     CodeGenerator gen(env, debug_info, m_version, m_instr_set);
+     bool ok = true;
+     auto result = gen.run(&m_ts);
++    if (m_instr_set == emitter::InstructionSet::ARMV6) {
++      m_last_armv6_output = gen.armv6_output();
++    }
+     for (auto& f : env->functions()) {
+       if (f->settings.print_asm) {
+         lg::print("{}\n", debug_info->disassemble_function_by_name(f->name(), &ok, &m_goos.reader));
+diff --git a/goalc/compiler/Compiler.h b/goalc/compiler/Compiler.h
+index 727b8152..1144f271 100644
+--- a/goalc/compiler/Compiler.h
++++ b/goalc/compiler/Compiler.h
+@@ -16,6 +16,7 @@
+ #include "goalc/compiler/symbol_info.h"
+ #include "goalc/data_compiler/game_text_common.h"
+ #include "goalc/debugger/Debugger.h"
++#include "goalc/emitter/IGenARMv6Text.h"
+ #include "goalc/emitter/InstructionSet.h"
+ #include "goalc/emitter/Register.h"
+ #include "goalc/listener/Listener.h"
+@@ -61,6 +62,9 @@ class Compiler {
+   ReplStatus handle_repl_string(const std::string& input);
+   goos::Interpreter& get_goos() { return m_goos; }
+   FileEnv* compile_object_file(const std::string& name, goos::Object code, bool allow_emit);
++  //! Register-allocate and codegen a compiled file (AI-assisted;
++  //! public wrapper for the slice driver).
++  void color_and_codegen_object_file(FileEnv* env);
+   std::unique_ptr<FunctionEnv> compile_top_level_function(const std::string& name,
+                                                           const goos::Object& code,
+                                                           Env* env);
+@@ -88,6 +92,8 @@ class Compiler {
+   }
+   Debugger& get_debugger() { return m_debugger; }
+   emitter::InstructionSet instruction_set() const { return m_instr_set; }
++  //! Output of the most recent ARMv6 codegen (AI-assisted).
++  const emitter::Armv6Output& last_armv6_output() const { return m_last_armv6_output; }
+   listener::Listener& listener() { return m_listener; }
+   void poke_target() { m_listener.send_poke(); }
+   bool connect_to_target();
+@@ -122,6 +128,7 @@ class Compiler {
+  private:
+   GameVersion m_version;
+   emitter::InstructionSet m_instr_set;
++  emitter::Armv6Output m_last_armv6_output;
+   TypeSystem m_ts;
+   std::unique_ptr<GlobalEnv> m_global_env = nullptr;
+   std::unique_ptr<None> m_none = nullptr;
+diff --git a/goalc/compiler/IR.h b/goalc/compiler/IR.h
+index 5d0b027b..c0088cd8 100644
+--- a/goalc/compiler/IR.h
++++ b/goalc/compiler/IR.h
+@@ -5,6 +5,7 @@
+ #include "Val.h"
+ 
+ #include "goalc/compiler/Label.h"
++#include "goalc/emitter/IGenARMv6Text.h"
+ #include "goalc/emitter/ObjectGenerator.h"
+ #include "goalc/emitter/Register.h"
+ #include "goalc/regalloc/allocator_interface.h"
+@@ -19,6 +20,10 @@ class IR {
+   virtual void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                                 const AllocationResult& allocs,
+                                 emitter::IR_Record irec) = 0;
++  // ARMv6 text target (AI-assisted): default throws by name.
++  virtual void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                                const AllocationResult& allocs,
++                                int ir_idx);
+   virtual void add_constraints(std::vector<IRegConstraint>* constraints, int my_id) {
+     (void)constraints;
+     (void)my_id;
+@@ -38,6 +43,9 @@ class IR_Return : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+   const RegVal* value() { return m_value; }
+ 
+  protected:
+@@ -57,6 +65,9 @@ class IR_LoadConstant64 : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_dest = nullptr;
+@@ -74,6 +85,9 @@ class IR_LoadSymbolPointer : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_dest = nullptr;
+@@ -91,6 +105,9 @@ class IR_SetSymbolValue : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const SymbolVal* m_dest = nullptr;
+@@ -108,6 +125,9 @@ class IR_GetSymbolValue : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_dest = nullptr;
+@@ -126,6 +146,9 @@ class IR_RegSet : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_dest = nullptr;
+@@ -147,6 +170,9 @@ class IR_FunctionCall : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+   void add_constraints(std::vector<IRegConstraint>* constraints, int my_id) override;
+ 
+  protected:
+@@ -168,6 +194,9 @@ class IR_RegValAddr : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_dest = nullptr;
+@@ -185,6 +214,9 @@ class IR_StaticVarAddr : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_dest = nullptr;
+@@ -202,6 +234,9 @@ class IR_StaticVarLoad : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_dest = nullptr;
+@@ -219,6 +254,9 @@ class IR_FunctionAddr : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_dest = nullptr;
+@@ -264,7 +302,11 @@ class IR_IntegerMath : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+   IntegerMathKind get_kind() const { return m_kind; }
++  u8 get_shift_amount() const { return m_shift_amount; }  // Build 40 (ARMv6 high-word rule)
+ 
+  protected:
+   IntegerMathKind m_kind;
+@@ -287,6 +329,9 @@ class IR_FloatMath : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+   FloatMathKind get_kind() const { return m_kind; }
+ 
+  protected:
+@@ -320,6 +365,9 @@ class IR_GotoLabel : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const Label* m_dest = nullptr;
+@@ -337,6 +385,9 @@ class IR_ConditionalBranch : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+   void mark_as_resolved() { m_resolved = true; }
+ 
+   Condition condition;
+@@ -357,6 +408,9 @@ class IR_Null : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ };
+ 
+ class IR_ValueReset : public IR {
+@@ -370,6 +424,9 @@ class IR_ValueReset : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  private:
+   std::vector<RegVal*> m_args;
+@@ -386,6 +443,9 @@ class IR_FloatToInt : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  private:
+   const RegVal* m_dest = nullptr;
+@@ -403,6 +463,9 @@ class IR_IntToFloat : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  private:
+   const RegVal* m_dest = nullptr;
+@@ -420,6 +483,9 @@ class IR_GetStackAddr : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  private:
+   const RegVal* m_dest = nullptr;
+@@ -437,6 +503,9 @@ class IR_Nop : public IR {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ };
+ 
+ class IR_Asm : public IR {
+@@ -463,6 +532,9 @@ class IR_LoadConstOffset : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  private:
+   const RegVal* m_dest = nullptr;
+@@ -486,6 +558,9 @@ class IR_StoreConstOffset : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  private:
+   const RegVal* m_value = nullptr;
+@@ -505,6 +580,9 @@ class IR_AsmRet : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ };
+ 
+ class IR_AsmPush : public IR_Asm {
+@@ -518,6 +596,9 @@ class IR_AsmPush : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  private:
+   const RegVal* m_src = nullptr;
+@@ -534,6 +615,9 @@ class IR_AsmPop : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  private:
+   const RegVal* m_dst = nullptr;
+@@ -550,6 +634,9 @@ class IR_AsmSub : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  private:
+   const RegVal* m_dst = nullptr;
+@@ -567,6 +654,9 @@ class IR_AsmAdd : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  private:
+   const RegVal* m_dst = nullptr;
+@@ -584,6 +674,9 @@ class IR_AsmBreak : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ };
+ 
+ class IR_AsmFNop : public IR_Asm {
+@@ -597,6 +690,9 @@ class IR_AsmFNop : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ };
+ 
+ class IR_AsmFWait : public IR_Asm {
+@@ -610,6 +706,9 @@ class IR_AsmFWait : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ };
+ 
+ class IR_GetSymbolValueAsm : public IR_Asm {
+@@ -623,6 +722,9 @@ class IR_GetSymbolValueAsm : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_dest = nullptr;
+@@ -641,6 +743,9 @@ class IR_JumpReg : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_src = nullptr;
+@@ -657,6 +762,9 @@ class IR_RegSetAsm : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_dst = nullptr;
+@@ -679,6 +787,9 @@ class IR_VFMath3Asm : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_dst = nullptr;
+@@ -725,6 +836,9 @@ class IR_Int128Math3Asm : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_dst = nullptr;
+@@ -749,6 +863,9 @@ class IR_Int128Math2Asm : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_dst = nullptr;
+@@ -769,6 +886,9 @@ class IR_VFMath2Asm : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_dst = nullptr;
+@@ -787,6 +907,9 @@ class IR_BlendVF : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_dst = nullptr;
+@@ -809,6 +932,9 @@ class IR_SplatVF : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_dst = nullptr;
+@@ -827,6 +953,9 @@ class IR_SwizzleVF : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_dst = nullptr;
+@@ -845,6 +974,9 @@ class IR_SqrtVF : public IR_Asm {
+   void do_codegen_arm64(emitter::ObjectGenerator* gen,
+                         const AllocationResult& allocs,
+                         emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
+ 
+  protected:
+   const RegVal* m_dst = nullptr;
+diff --git a/goalc/compiler/IR_armv6.cpp b/goalc/compiler/IR_armv6.cpp
+new file mode 100644
+index 00000000..6cc8e69a
+--- /dev/null
++++ b/goalc/compiler/IR_armv6.cpp
+@@ -0,0 +1,999 @@
++/*!
++ * @file IR_armv6.cpp (AI-assisted)
++ * ARMv6 text-target code generation for every IR class: the
++ * do_codegen_armv6 implementations. These port the standalone
++ * backend's lowerings (phase1/armv6-backend/src/IGenARMv6.cpp)
++ * into goalc's IR classes, following the shipped PROPER-0
++ * slice's conventions:
++ *  - r9 = process, r11 = symbol-table EE offset, r10 = EE base
++ *    host pointer, r12/ip = never-allocated scratch.
++ *  - symbol access: ldr r12, =__gk_symoff_X / add r12, r12, r11 /
++ *    ldr dst, [r10, r12].
++ *  - scalar floats travel as bit patterns in GPRs at call
++ *    boundaries; inside a function a FLOAT value lives in the
++ *    first s-reg of its allocated quad.
++ *  - GOAL pointers are EE offsets; host addresses are formed by
++ *    adding r10.
++ */
++
++#include "IR.h"
++
++#include <stdexcept>
++
++#include "common/goal_constants.h"
++#include "common/symbols.h"
++
++#include "goalc/compiler/Env.h"
++
++#include "fmt/format.h"
++
++using namespace emitter;
++
++namespace {
++
++Register get_reg(const RegVal* rv, const AllocationResult& allocs, int ir_idx) {
++  emitter::IR_Record irec;
++  irec.ir_id = ir_idx;
++  if (rv->rlet_constraint().has_value()) {
++    auto reg = rv->rlet_constraint().value();
++    auto& range = allocs.ass_as_ranges;
++    if (rv->ireg().id < int(range.size())) {
++      auto& lr = range.at(rv->ireg().id);
++      if (lr.has_info_at(irec.ir_id)) {
++        auto ass_reg = lr.get(irec.ir_id);
++        ASSERT(ass_reg.kind == Assignment::Kind::REGISTER && ass_reg.reg == reg);
++      }
++    }
++    return reg;
++  }
++  auto& ass = allocs.ass_as_ranges.at(rv->ireg().id).get(irec.ir_id);
++  ASSERT(ass.kind == Assignment::Kind::REGISTER);
++  return ass.reg;
++}
++
++Register get_no_color_reg(const RegVal* rv) {
++  if (!rv->rlet_constraint().has_value()) {
++    throw std::runtime_error(
++        "Accessed a non-rlet constrained variable without the coloring system.");
++  }
++  return rv->rlet_constraint().value();
++}
++
++Register get_reg_asm(const RegVal* rv,
++                     const AllocationResult& allocs,
++                     int ir_idx,
++                     bool use_coloring) {
++  return use_coloring ? get_reg(rv, allocs, ir_idx) : get_no_color_reg(rv);
++}
++
++int get_stack_offset(const RegVal* rv, const AllocationResult& allocs) {
++  ASSERT(rv->forced_on_stack());
++  auto& ass = allocs.ass_as_ranges.at(rv->ireg().id);
++  auto stack_slot = allocs.get_slot_for_spill(ass.stack_slot());
++  ASSERT(stack_slot >= 0);
++  return stack_slot * 8;
++}
++
++// Build 40: dst = sp + off, for offsets that are not ARM immediates
++void add_sp_imm(IGenARMv6Text* gen, const std::string& dst, int off) {
++  unsigned u = (unsigned)off;
++  for (int r = 0; r < 32; r += 2) {
++    if (((u << r) | (u >> ((32 - r) & 31))) <= 0xff) {
++      gen->ins(fmt::format("add {}, sp, #{}", dst, off));
++      return;
++    }
++  }
++  gen->ins(fmt::format("ldr {}, ={}", dst, off));
++  gen->ins(fmt::format("add {}, sp, {}", dst, dst));
++}
++
++std::string G(Register r) {
++  return armv6_gpr(r);
++}
++std::string S(Register r) {
++  return armv6_sreg(r);
++}
++std::string SL(Register r, int lane) {
++  return armv6_sreg_lane(r, lane);
++}
++
++// register-class move, mirroring regset_common's cases
++void regset_armv6(IGenARMv6Text* gen,
++                  const AllocationResult& allocs,
++                  int ir_idx,
++                  const RegVal* dst,
++                  const RegVal* src,
++                  bool use_coloring) {
++  auto src_reg = use_coloring ? get_reg(src, allocs, ir_idx) : get_no_color_reg(src);
++  auto dst_reg = use_coloring ? get_reg(dst, allocs, ir_idx) : get_no_color_reg(dst);
++  auto src_class = src->ireg().reg_class;
++  auto dst_class = dst->ireg().reg_class;
++  bool src_simd128 = (src_class == RegClass::VECTOR_FLOAT || src_class == RegClass::INT_128);
++  bool dst_simd128 = (dst_class == RegClass::VECTOR_FLOAT || dst_class == RegClass::INT_128);
++
++  if (src_class == RegClass::GPR_64 && dst_class == RegClass::GPR_64) {
++    if (src_reg != dst_reg) {
++      gen->ins(fmt::format("mov {}, {}", G(dst_reg), G(src_reg)));
++    }
++  } else if (src_class == RegClass::FLOAT && dst_class == RegClass::FLOAT) {
++    if (src_reg != dst_reg) {
++      gen->ins(fmt::format("vmov.f32 {}, {}", S(dst_reg), S(src_reg)));
++    }
++  } else if (src_simd128 && dst_simd128) {
++    if (src_reg != dst_reg) {
++      for (int i = 0; i < 4; i++) {
++        gen->ins(fmt::format("vmov.f32 {}, {}", SL(dst_reg, i), SL(src_reg, i)));
++      }
++    }
++  } else if (src_class == RegClass::FLOAT && dst_class == RegClass::GPR_64) {
++    gen->ins(fmt::format("vmov {}, {}", G(dst_reg), S(src_reg)));
++  } else if (src_class == RegClass::GPR_64 && dst_class == RegClass::FLOAT) {
++    gen->ins(fmt::format("vmov {}, {}", S(dst_reg), G(src_reg)));
++  } else if (src_simd128 && dst_class == RegClass::FLOAT) {
++    gen->ins(fmt::format("vmov.f32 {}, {}", S(dst_reg), S(src_reg)));
++  } else if (src_class == RegClass::FLOAT && dst_simd128) {
++    gen->ins(fmt::format("vmov.f32 {}, {}", S(dst_reg), S(src_reg)));
++  } else if (src_class == RegClass::GPR_64 && dst_simd128) {
++    // Build 40: x86 movq zero-extends into the whole xmm register; the
++    // old lowering set lane 0 only, so (set! (-> m vector 0 quad)
++    // (the-as uint128 0)) stored three stale lanes (matrix-rotate-y!).
++    // The 32-bit port's GPR is the low word; the high word is taken
++    // as 0 (zero-extension).
++    gen->ins(fmt::format("vmov {}, {}", SL(dst_reg, 0), G(src_reg)));
++    gen->ins("mov r12, #0");
++    for (int i = 1; i < 4; i++) {
++      gen->ins(fmt::format("vmov {}, r12", SL(dst_reg, i)));
++    }
++  } else if (src_simd128 && dst_class == RegClass::GPR_64) {
++    gen->ins(fmt::format("vmov {}, {}", G(dst_reg), S(src_reg)));
++  } else {
++    throw std::runtime_error("do_codegen_armv6: unhandled register move");
++  }
++}
++
++// load the value cell of symbol `name` into a GPR
++void load_symbol_value_gpr(IGenARMv6Text* gen, Register dst, const std::string& name) {
++  gen->sym_offset(name);
++  gen->ins(fmt::format("ldr r12, ={}", IGenARMv6Text::sym_equate_name(name)));
++  gen->ins("add r12, r12, r11");
++  gen->ins(fmt::format("ldr {}, [r10, r12]", G(dst)));
++}
++
++// form the host address of an EE offset in r12 (base reg + offset)
++void host_addr(IGenARMv6Text* gen, Register base_off_reg, int imm_offset) {
++  gen->ins(fmt::format("add r12, r10, {}", G(base_off_reg)));
++  if (imm_offset != 0) {
++    gen->ins(fmt::format("add r12, r12, #{}", imm_offset));
++  }
++}
++
++[[noreturn]] void throw_named(const char* what) {
++  throw std::runtime_error(std::string("do_codegen_armv6: unsupported IR: ") + what);
++}
++
++}  // namespace
++
++// default: named throw (the Int128 pair and anything unported)
++void IR::do_codegen_armv6(IGenARMv6Text*, const AllocationResult&, int) {
++  throw std::runtime_error(
++      fmt::format("do_codegen_armv6: unsupported IR class in {}", print()));
++}
++
++/////////////////////
++// Return
++/////////////////////
++void IR_Return::do_codegen_armv6(IGenARMv6Text* gen,
++                                 const AllocationResult& allocs,
++                                 int ir_idx) {
++  auto val_reg = get_reg(m_value, allocs, ir_idx);
++  auto dest_reg = get_reg(m_return_reg, allocs, ir_idx);
++  if (val_reg != dest_reg) {
++    regset_armv6(gen, allocs, ir_idx, m_return_reg, m_value, true);
++  }
++}
++
++/////////////////////
++// LoadConstant64
++/////////////////////
++void IR_LoadConstant64::do_codegen_armv6(IGenARMv6Text* gen,
++                                         const AllocationResult& allocs,
++                                         int ir_idx) {
++  auto dest_reg = get_reg(m_dest, allocs, ir_idx);
++  u32 lo = u32(m_value & 0xffffffffu);
++  if (dest_reg.is_gpr(InstructionSet::ARMV6)) {
++    if ((m_value >> 32) != 0 && (m_value >> 32) != 0xffffffffu) {
++      throw std::runtime_error(
++          "do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x" + fmt::format("{:x}", m_value));
++    }
++    gen->ins(fmt::format("ldr {}, =0x{:x}", G(dest_reg), lo));
++  } else {
++    // float/vector constant bits travel through the scratch GPR
++    gen->ins(fmt::format("ldr r12, =0x{:x}", lo));
++    gen->ins(fmt::format("vmov {}, r12", S(dest_reg)));
++  }
++}
++
++/////////////////////
++// LoadSymbolPointer
++/////////////////////
++void IR_LoadSymbolPointer::do_codegen_armv6(IGenARMv6Text* gen,
++                                            const AllocationResult& allocs,
++                                            int ir_idx) {
++  auto dest_reg = get_reg(m_dest, allocs, ir_idx);
++  if (m_name == "#f") {
++    // the #f cell is the symbol table base itself (offset 0)
++    if (dest_reg.is_gpr(InstructionSet::ARMV6)) {
++      gen->ins(fmt::format("mov {}, r11", G(dest_reg)));
++    } else {
++      gen->ins(fmt::format("vmov {}, r11", S(dest_reg)));
++    }
++    return;
++  }
++  int off;
++  if (m_name == "#t") {
++    off = true_symbol_offset(GameVersion::Jak1);
++  } else if (m_name == "_empty_") {
++    off = empty_pair_offset_from_s7(GameVersion::Jak1);
++  } else {
++    off = gen->sym_offset(m_name);
++    gen->ins(fmt::format("ldr r12, ={}", IGenARMv6Text::sym_equate_name(m_name)));
++    if (dest_reg.is_gpr(InstructionSet::ARMV6)) {
++      gen->ins(fmt::format("add {}, r12, r11", G(dest_reg)));
++    } else {
++      gen->ins("add r12, r12, r11");
++      gen->ins(fmt::format("vmov {}, r12", S(dest_reg)));
++    }
++    return;
++  }
++  if (dest_reg.is_gpr(InstructionSet::ARMV6)) {
++    gen->ins(fmt::format("add {}, r11, #{}", G(dest_reg), off));
++  } else {
++    gen->ins(fmt::format("add r12, r11, #{}", off));
++    gen->ins(fmt::format("vmov {}, r12", S(dest_reg)));
++  }
++}
++
++/////////////////////
++// SetSymbolValue
++/////////////////////
++void IR_SetSymbolValue::do_codegen_armv6(IGenARMv6Text* gen,
++                                         const AllocationResult& allocs,
++                                         int ir_idx) {
++  auto src_reg = get_reg(m_src, allocs, ir_idx);
++  const std::string& name = m_dest->name();
++  gen->sym_offset(name);
++  gen->ins(fmt::format("ldr r12, ={}", IGenARMv6Text::sym_equate_name(name)));
++  gen->ins("add r12, r12, r11");
++  if (src_reg.is_gpr(InstructionSet::ARMV6)) {
++    gen->ins(fmt::format("str {}, [r10, r12]", G(src_reg)));
++  } else {
++    gen->ins("add r12, r12, r10");
++    gen->ins(fmt::format("vstr {}, [r12]", S(src_reg)));
++  }
++}
++
++/////////////////////
++// GetSymbolValue
++/////////////////////
++void IR_GetSymbolValue::do_codegen_armv6(IGenARMv6Text* gen,
++                                         const AllocationResult& allocs,
++                                         int ir_idx) {
++  auto dst_reg = get_reg(m_dest, allocs, ir_idx);
++  const std::string& name = m_src->name();
++  if (dst_reg.is_gpr(InstructionSet::ARMV6)) {
++    load_symbol_value_gpr(gen, dst_reg, name);
++  } else {
++    gen->sym_offset(name);
++    gen->ins(fmt::format("ldr r12, ={}", IGenARMv6Text::sym_equate_name(name)));
++    gen->ins("add r12, r12, r11");
++    gen->ins("add r12, r12, r10");
++    gen->ins(fmt::format("vldr {}, [r12]", S(dst_reg)));
++  }
++}
++
++/////////////////////
++// RegSet
++/////////////////////
++void IR_RegSet::do_codegen_armv6(IGenARMv6Text* gen,
++                                 const AllocationResult& allocs,
++                                 int ir_idx) {
++  regset_armv6(gen, allocs, ir_idx, m_dest, m_src, true);
++}
++
++/////////////////////
++// GotoLabel
++/////////////////////
++void IR_GotoLabel::do_codegen_armv6(IGenARMv6Text* gen, const AllocationResult&, int) {
++  ASSERT(m_resolved);
++  gen->ins(fmt::format("b {}", gen->ir_label(m_dest->idx)));
++}
++
++/////////////////////
++// FunctionCall
++/////////////////////
++void IR_FunctionCall::do_codegen_armv6(IGenARMv6Text* gen,
++                                       const AllocationResult& allocs,
++                                       int ir_idx) {
++  auto freg = get_reg(m_func, allocs, ir_idx);
++  gen->ins(fmt::format("add r12, r10, {}", G(freg)));
++  gen->ins("blx r12");
++}
++
++/////////////////////
++// RegValAddr
++/////////////////////
++void IR_RegValAddr::do_codegen_armv6(IGenARMv6Text* gen,
++                                     const AllocationResult& allocs,
++                                     int ir_idx) {
++  int stack_offset = get_stack_offset(m_src, allocs);
++  auto dst = get_reg(m_dest, allocs, ir_idx);
++  if (stack_offset == 0) {
++    gen->ins(fmt::format("mov {}, sp", G(dst)));
++  } else {
++    add_sp_imm(gen, G(dst), stack_offset);
++  }
++  gen->ins(fmt::format("sub {}, {}, r10", G(dst), G(dst)));
++}
++
++/////////////////////
++// StaticVarAddr
++/////////////////////
++void IR_StaticVarAddr::do_codegen_armv6(IGenARMv6Text* gen,
++                                        const AllocationResult& allocs,
++                                        int ir_idx) {
++  auto dr = get_reg(m_dest, allocs, ir_idx);
++  auto* place = gen->static_placement(m_src);
++  if (!place) {
++    throw_named("StaticVarAddr with no static placement");
++  }
++  if (place->in_image) {
++    // the GOAL address of an EE static is its EE offset
++    gen->ins(fmt::format("ldr {}, =0x{:x}", G(dr), 0xC000 + place->image_offset));
++  } else {
++    gen->ins(fmt::format("ldr {}, =gk_static_{}", G(dr), place->host_idx));
++    gen->ins(fmt::format("sub {}, {}, r10", G(dr), G(dr)));
++  }
++}
++
++/////////////////////
++// StaticVarLoad
++/////////////////////
++void IR_StaticVarLoad::do_codegen_armv6(IGenARMv6Text* gen,
++                                        const AllocationResult& allocs,
++                                        int ir_idx) {
++  auto dst_reg = get_reg(m_dest, allocs, ir_idx);
++  auto* place = gen->static_placement(m_src);
++  if (!place) {
++    throw_named("StaticVarLoad with no static placement");
++  }
++  if (m_dest->ireg().reg_class == RegClass::FLOAT) {
++    if (place->in_image) {
++      gen->ins(fmt::format("ldr r12, =0x{:x}", 0xC000 + place->image_offset));
++      gen->ins("add r12, r12, r10");
++      gen->ins(fmt::format("vldr {}, [r12]", S(dst_reg)));
++    } else {
++      gen->ins(fmt::format("ldr r12, =gk_static_{}", place->host_idx));
++      gen->ins(fmt::format("vldr {}, [r12]", S(dst_reg)));
++    }
++  } else if (m_dest->ireg().reg_class == RegClass::VECTOR_FLOAT) {
++    if (place->in_image) {
++      gen->ins(fmt::format("ldr r12, =0x{:x}", 0xC000 + place->image_offset));
++      gen->ins("add r12, r12, r10");
++    } else {
++      gen->ins(fmt::format("ldr r12, =gk_static_{}", place->host_idx));
++    }
++    gen->ins(fmt::format("vldmia r12, {{{}-{}}}", SL(dst_reg, 0), SL(dst_reg, 3)));
++  } else {
++    throw_named("StaticVarLoad of a non-float static");
++  }
++}
++
++/////////////////////
++// FunctionAddr
++/////////////////////
++void IR_FunctionAddr::do_codegen_armv6(IGenARMv6Text* gen,
++                                       const AllocationResult& allocs,
++                                       int ir_idx) {
++  auto dr = get_reg(m_dest, allocs, ir_idx);
++  // function values are EE offsets: host address - EE base
++  gen->ins(fmt::format("ldr {}, ={}", G(dr), IGenARMv6Text::func_label(m_src->name())));
++  gen->ins(fmt::format("sub {}, {}, r10", G(dr), G(dr)));
++}
++
++/////////////////////
++// IntegerMath
++/////////////////////
++void IR_IntegerMath::do_codegen_armv6(IGenARMv6Text* gen,
++                                      const AllocationResult& allocs,
++                                      int ir_idx) {
++  auto d = G(get_reg(m_dest, allocs, ir_idx));
++  auto get_arg = [&]() { return G(get_reg(m_arg, allocs, ir_idx)); };
++  switch (m_kind) {
++    case IntegerMathKind::ADD_64:
++      gen->ins(fmt::format("add {}, {}, {}", d, d, get_arg()));
++      break;
++    case IntegerMathKind::SUB_64:
++      gen->ins(fmt::format("sub {}, {}, {}", d, d, get_arg()));
++      break;
++    case IntegerMathKind::AND_64:
++      gen->ins(fmt::format("and {}, {}, {}", d, d, get_arg()));
++      break;
++    case IntegerMathKind::OR_64:
++      gen->ins(fmt::format("orr {}, {}, {}", d, d, get_arg()));
++      break;
++    case IntegerMathKind::XOR_64:
++      gen->ins(fmt::format("eor {}, {}, {}", d, d, get_arg()));
++      break;
++    case IntegerMathKind::NOT_64:
++      gen->ins(fmt::format("mvn {}, {}", d, d));
++      break;
++    case IntegerMathKind::SHL_64:
++      if (m_shift_amount >= 32) {
++        // Build 40 high-word rule: a 64-bit value whose low word is
++        // zero (x << 32+n) is held as its high word, so shl/sar/shr by
++        // 32+n become 32-bit shifts by n. Only allowed where the
++        // per-function check proved the value never leaves that domain
++        // (shl -> add/sub/move/compare -> sar|shr).
++        if (!gen->hiword_irs.count(ir_idx)) {
++          throw_named("IntegerMath shift >= 32 (64-bit int)");
++        }
++        if (m_shift_amount > 32) {
++          gen->ins(fmt::format("lsl {}, {}, #{}", d, d, int(m_shift_amount) - 32));
++        }
++        break;
++      }
++      gen->ins(fmt::format("lsl {}, {}, #{}", d, d, int(m_shift_amount)));
++      break;
++    case IntegerMathKind::SHR_64:
++      if (m_shift_amount >= 32) {
++        // Build 40 high-word rule: a 64-bit value whose low word is
++        // zero (x << 32+n) is held as its high word, so shl/sar/shr by
++        // 32+n become 32-bit shifts by n. Only allowed where the
++        // per-function check proved the value never leaves that domain
++        // (shl -> add/sub/move/compare -> sar|shr).
++        if (!gen->hiword_irs.count(ir_idx)) {
++          throw_named("IntegerMath shift >= 32 (64-bit int)");
++        }
++        if (m_shift_amount > 32) {
++          gen->ins(fmt::format("lsr {}, {}, #{}", d, d, int(m_shift_amount) - 32));
++        }
++        break;
++      }
++      gen->ins(fmt::format("lsr {}, {}, #{}", d, d, int(m_shift_amount)));
++      break;
++    case IntegerMathKind::SAR_64:
++      if (m_shift_amount >= 32) {
++        // Build 40 high-word rule: a 64-bit value whose low word is
++        // zero (x << 32+n) is held as its high word, so shl/sar/shr by
++        // 32+n become 32-bit shifts by n. Only allowed where the
++        // per-function check proved the value never leaves that domain
++        // (shl -> add/sub/move/compare -> sar|shr).
++        if (!gen->hiword_irs.count(ir_idx)) {
++          throw_named("IntegerMath shift >= 32 (64-bit int)");
++        }
++        if (m_shift_amount > 32) {
++          gen->ins(fmt::format("asr {}, {}, #{}", d, d, int(m_shift_amount) - 32));
++        }
++        break;
++      }
++      gen->ins(fmt::format("asr {}, {}, #{}", d, d, int(m_shift_amount)));
++      break;
++    case IntegerMathKind::SHLV_64:
++      gen->ins(fmt::format("lsl {}, {}, {}", d, d, get_arg()));
++      break;
++    case IntegerMathKind::SHRV_64:
++      gen->ins(fmt::format("lsr {}, {}, {}", d, d, get_arg()));
++      break;
++    case IntegerMathKind::SARV_64:
++      gen->ins(fmt::format("asr {}, {}, {}", d, d, get_arg()));
++      break;
++    case IntegerMathKind::IMUL_32:
++    case IntegerMathKind::IMUL_64:
++      gen->ins(fmt::format("mul {}, {}, {}", d, d, get_arg()));
++      break;
++    case IntegerMathKind::IDIV_32:
++    case IntegerMathKind::UDIV_32:
++    case IntegerMathKind::IMOD_32:
++    case IntegerMathKind::UMOD_32: {
++      // ARMv6 has no integer divide: go through the aeabi helpers,
++      // preserving r0/r1/lr around the call (sp is restored by the
++      // balanced push/pop before this IR ends).
++      bool is_signed = m_kind == IntegerMathKind::IDIV_32 || m_kind == IntegerMathKind::IMOD_32;
++      bool wants_rem = m_kind == IntegerMathKind::IMOD_32 || m_kind == IntegerMathKind::UMOD_32;
++      const char* helper = is_signed ? (wants_rem ? "__aeabi_idivmod" : "__aeabi_idiv")
++                                     : (wants_rem ? "__aeabi_uidivmod" : "__aeabi_uidiv");
++      gen->ins("push {r0, r1, lr}");
++      gen->ins(fmt::format("mov r0, {}", d));
++      gen->ins(fmt::format("mov r1, {}", get_arg()));
++      gen->ins(fmt::format("bl {}", helper));
++      gen->ins(wants_rem ? "mov r12, r1" : "mov r12, r0");
++      gen->ins("pop {r0, r1, lr}");
++      gen->ins(fmt::format("mov {}, r12", d));
++    } break;
++    default:
++      throw_named("IntegerMath kind");
++  }
++}
++
++/////////////////////
++// FloatMath
++/////////////////////
++void IR_FloatMath::do_codegen_armv6(IGenARMv6Text* gen,
++                                    const AllocationResult& allocs,
++                                    int ir_idx) {
++  auto d = S(get_reg(m_dest, allocs, ir_idx));
++  auto a = S(get_reg(m_arg, allocs, ir_idx));
++  switch (m_kind) {
++    case FloatMathKind::ADD_SS:
++      gen->ins(fmt::format("vadd.f32 {}, {}, {}", d, d, a));
++      break;
++    case FloatMathKind::SUB_SS:
++      gen->ins(fmt::format("vsub.f32 {}, {}, {}", d, d, a));
++      break;
++    case FloatMathKind::MUL_SS:
++      gen->ins(fmt::format("vmul.f32 {}, {}, {}", d, d, a));
++      break;
++    case FloatMathKind::DIV_SS:
++      // the frontend emits the GOAL div-by-zero guard as IR, so a
++      // plain vdiv is correct here (see build33-worklog)
++      gen->ins(fmt::format("vdiv.f32 {}, {}, {}", d, d, a));
++      break;
++    case FloatMathKind::MAX_SS:
++      gen->ins(fmt::format("vcmp.f32 {}, {}", d, a));
++      gen->ins("vmrs apsr_nzcv, fpscr");
++      // Build 40: x86 maxss semantics (d > a ? d : a; equal/NaN -> a)
++      gen->ins(fmt::format("vmovle.f32 {}, {}", d, a));
++      break;
++    case FloatMathKind::MIN_SS:
++      gen->ins(fmt::format("vcmp.f32 {}, {}", d, a));
++      gen->ins("vmrs apsr_nzcv, fpscr");
++      // Build 40: x86 minss semantics (d < a ? d : a; equal/NaN -> a)
++      gen->ins(fmt::format("vmovpl.f32 {}, {}", d, a));
++      break;
++    case FloatMathKind::SQRT_SS:
++      gen->ins(fmt::format("vsqrt.f32 {}, {}", d, a));
++      break;
++    default:
++      throw_named("FloatMath kind");
++  }
++}
++
++/////////////////////
++// ConditionalBranch
++/////////////////////
++void IR_ConditionalBranch::do_codegen_armv6(IGenARMv6Text* gen,
++                                            const AllocationResult& allocs,
++                                            int ir_idx) {
++  ASSERT(m_resolved);
++  std::string target = gen->ir_label(label.idx);
++  const char* cc = nullptr;
++  if (condition.is_float) {
++    auto a = S(get_reg(condition.a, allocs, ir_idx));
++    auto b = S(get_reg(condition.b, allocs, ir_idx));
++    gen->ins(fmt::format("vcmp.f32 {}, {}", a, b));
++    gen->ins("vmrs apsr_nzcv, fpscr");
++    switch (condition.kind) {
++      case ConditionKind::EQUAL:
++        cc = "beq";
++        break;
++      case ConditionKind::NOT_EQUAL:
++        cc = "bne";
++        break;
++      case ConditionKind::LEQ:
++        cc = "ble";
++        break;
++      case ConditionKind::GEQ:
++        cc = "bge";
++        break;
++      case ConditionKind::LT:
++        cc = "blt";
++        break;
++      case ConditionKind::GT:
++        cc = "bgt";
++        break;
++      default:
++        throw_named("float condition kind");
++    }
++  } else {
++    auto a = G(get_reg(condition.a, allocs, ir_idx));
++    auto b = G(get_reg(condition.b, allocs, ir_idx));
++    gen->ins(fmt::format("cmp {}, {}", a, b));
++    if (condition.is_signed) {
++      switch (condition.kind) {
++        case ConditionKind::EQUAL:
++          cc = "beq";
++          break;
++        case ConditionKind::NOT_EQUAL:
++          cc = "bne";
++          break;
++        case ConditionKind::LEQ:
++          cc = "ble";
++          break;
++        case ConditionKind::GEQ:
++          cc = "bge";
++          break;
++        case ConditionKind::LT:
++          cc = "blt";
++          break;
++        case ConditionKind::GT:
++          cc = "bgt";
++          break;
++        default:
++          throw_named("signed condition kind");
++      }
++    } else {
++      switch (condition.kind) {
++        case ConditionKind::EQUAL:
++          cc = "beq";
++          break;
++        case ConditionKind::NOT_EQUAL:
++          cc = "bne";
++          break;
++        case ConditionKind::LEQ:
++          cc = "bls";
++          break;
++        case ConditionKind::GEQ:
++          cc = "bhs";
++          break;
++        case ConditionKind::LT:
++          cc = "blo";
++          break;
++        case ConditionKind::GT:
++          cc = "bhi";
++          break;
++        default:
++          throw_named("unsigned condition kind");
++      }
++    }
++  }
++  gen->ins(fmt::format("{} {}", cc, target));
++}
++
++/////////////////////
++// LoadConstOffset
++/////////////////////
++void IR_LoadConstOffset::do_codegen_armv6(IGenARMv6Text* gen,
++                                          const AllocationResult& allocs,
++                                          int ir_idx) {
++  auto dest_reg = m_use_coloring ? get_reg(m_dest, allocs, ir_idx) : get_no_color_reg(m_dest);
++  auto base_reg = m_use_coloring ? get_reg(m_base, allocs, ir_idx) : get_no_color_reg(m_base);
++  if (m_dest->ireg().reg_class == RegClass::GPR_64) {
++    if (m_offset == 0) {
++      const char* op = m_info.size == 1 ? (m_info.sign_extend ? "ldrsb" : "ldrb")
++                       : m_info.size == 2 ? (m_info.sign_extend ? "ldrsh" : "ldrh")
++                                          : "ldr";
++      gen->ins(fmt::format("{} {}, [r10, {}]", op, G(dest_reg), G(base_reg)));
++    } else {
++      host_addr(gen, base_reg, 0);
++      const char* op = m_info.size == 1 ? (m_info.sign_extend ? "ldrsb" : "ldrb")
++                       : m_info.size == 2 ? (m_info.sign_extend ? "ldrsh" : "ldrh")
++                                          : "ldr";
++      gen->ins(fmt::format("{} {}, [r12, #{}]", op, G(dest_reg), m_offset));
++    }
++  } else if (m_dest->ireg().reg_class == RegClass::FLOAT && m_info.size == 4) {
++    host_addr(gen, base_reg, m_offset);
++    gen->ins(fmt::format("vldr {}, [r12]", S(dest_reg)));
++  } else if ((m_dest->ireg().reg_class == RegClass::VECTOR_FLOAT ||
++              m_dest->ireg().reg_class == RegClass::INT_128) &&
++             m_info.size == 16) {
++    host_addr(gen, base_reg, m_offset);
++    gen->ins(fmt::format("vldmia r12, {{{}-{}}}", SL(dest_reg, 0), SL(dest_reg, 3)));
++  } else {
++    throw_named("LoadConstOffset form");
++  }
++}
++
++/////////////////////
++// StoreConstOffset
++/////////////////////
++void IR_StoreConstOffset::do_codegen_armv6(IGenARMv6Text* gen,
++                                           const AllocationResult& allocs,
++                                           int ir_idx) {
++  auto base_reg = m_use_coloring ? get_reg(m_base, allocs, ir_idx) : get_no_color_reg(m_base);
++  auto value_reg = m_use_coloring ? get_reg(m_value, allocs, ir_idx) : get_no_color_reg(m_value);
++  if (m_value->ireg().reg_class == RegClass::GPR_64) {
++    if (m_offset == 0) {
++      const char* op = m_size == 1 ? "strb" : m_size == 2 ? "strh" : "str";
++      gen->ins(fmt::format("{} {}, [r10, {}]", op, G(value_reg), G(base_reg)));
++    } else {
++      host_addr(gen, base_reg, 0);
++      const char* op = m_size == 1 ? "strb" : m_size == 2 ? "strh" : "str";
++      gen->ins(fmt::format("{} {}, [r12, #{}]", op, G(value_reg), m_offset));
++    }
++  } else if (m_value->ireg().reg_class == RegClass::FLOAT && m_size == 4) {
++    host_addr(gen, base_reg, m_offset);
++    gen->ins(fmt::format("vstr {}, [r12]", S(value_reg)));
++  } else if ((m_value->ireg().reg_class == RegClass::VECTOR_FLOAT ||
++              m_value->ireg().reg_class == RegClass::INT_128) &&
++             m_size == 16) {
++    host_addr(gen, base_reg, m_offset);
++    gen->ins(fmt::format("vstmia r12, {{{}-{}}}", SL(value_reg, 0), SL(value_reg, 3)));
++  } else {
++    throw_named("StoreConstOffset form");
++  }
++}
++
++/////////////////////
++// Null / ValueReset: no code
++/////////////////////
++void IR_Null::do_codegen_armv6(IGenARMv6Text*, const AllocationResult&, int) {}
++void IR_ValueReset::do_codegen_armv6(IGenARMv6Text*, const AllocationResult&, int) {}
++
++/////////////////////
++// FloatToInt / IntToFloat
++/////////////////////
++void IR_FloatToInt::do_codegen_armv6(IGenARMv6Text* gen,
++                                     const AllocationResult& allocs,
++                                     int ir_idx) {
++  auto dst = get_reg(m_dest, allocs, ir_idx);
++  auto src = get_reg(m_src, allocs, ir_idx);
++  // in-place truncating convert, the standalone backend's slice form
++  gen->ins(fmt::format("vcvt.s32.f32 {}, {}", S(src), S(src)));
++  gen->ins(fmt::format("vmov {}, {}", G(dst), S(src)));
++}
++
++void IR_IntToFloat::do_codegen_armv6(IGenARMv6Text* gen,
++                                     const AllocationResult& allocs,
++                                     int ir_idx) {
++  auto dst = get_reg(m_dest, allocs, ir_idx);
++  auto src = get_reg(m_src, allocs, ir_idx);
++  gen->ins(fmt::format("vmov {}, {}", S(dst), G(src)));
++  gen->ins(fmt::format("vcvt.f32.s32 {}, {}", S(dst), S(dst)));
++}
++
++/////////////////////
++// GetStackAddr
++/////////////////////
++void IR_GetStackAddr::do_codegen_armv6(IGenARMv6Text* gen,
++                                       const AllocationResult& allocs,
++                                       int ir_idx) {
++  auto dest_reg = get_reg(m_dest, allocs, ir_idx);
++  int offset = GPR_SIZE * allocs.get_slot_for_var(m_slot);
++  if (offset == 0) {
++    gen->ins(fmt::format("mov {}, sp", G(dest_reg)));
++  } else {
++    add_sp_imm(gen, G(dest_reg), offset);
++  }
++  gen->ins(fmt::format("sub {}, {}, r10", G(dest_reg), G(dest_reg)));
++}
++
++/////////////////////
++// Nop
++/////////////////////
++void IR_Nop::do_codegen_armv6(IGenARMv6Text* gen, const AllocationResult&, int) {
++  gen->ins("nop");
++}
++
++/////////////////////
++// Asm forms
++/////////////////////
++void IR_AsmRet::do_codegen_armv6(IGenARMv6Text* gen, const AllocationResult&, int) {
++  gen->ins("bx lr");
++}
++
++void IR_AsmBreak::do_codegen_armv6(IGenARMv6Text* gen, const AllocationResult&, int) {
++  gen->ins("bkpt #0");
++}
++
++void IR_AsmFNop::do_codegen_armv6(IGenARMv6Text* gen, const AllocationResult&, int) {
++  gen->ins("nop");
++}
++
++void IR_AsmFWait::do_codegen_armv6(IGenARMv6Text*, const AllocationResult&, int) {}
++
++void IR_AsmPush::do_codegen_armv6(IGenARMv6Text* gen,
++                                  const AllocationResult& allocs,
++                                  int ir_idx) {
++  auto reg = get_reg_asm(m_src, allocs, ir_idx, m_use_coloring);
++  if (reg.is_gpr(InstructionSet::ARMV6)) {
++    gen->ins(fmt::format("push {{{}}}", G(reg)));
++  } else {
++    gen->ins(fmt::format("vpush {{{}, {}}}", armv6_dreg_lo(reg),
++                         "d" + std::to_string(reg.hw_id(InstructionSet::ARMV6) * 2 + 1)));
++  }
++}
++
++void IR_AsmPop::do_codegen_armv6(IGenARMv6Text* gen,
++                                 const AllocationResult& allocs,
++                                 int ir_idx) {
++  auto reg = get_reg_asm(m_dst, allocs, ir_idx, m_use_coloring);
++  if (reg.is_gpr(InstructionSet::ARMV6)) {
++    gen->ins(fmt::format("pop {{{}}}", G(reg)));
++  } else {
++    gen->ins(fmt::format("vpop {{{}, {}}}", armv6_dreg_lo(reg),
++                         "d" + std::to_string(reg.hw_id(InstructionSet::ARMV6) * 2 + 1)));
++  }
++}
++
++void IR_AsmSub::do_codegen_armv6(IGenARMv6Text* gen,
++                                 const AllocationResult& allocs,
++                                 int ir_idx) {
++  auto d = get_reg_asm(m_dst, allocs, ir_idx, m_use_coloring);
++  auto s = get_reg_asm(m_src, allocs, ir_idx, m_use_coloring);
++  gen->ins(fmt::format("sub {}, {}, {}", G(d), G(d), G(s)));
++}
++
++void IR_AsmAdd::do_codegen_armv6(IGenARMv6Text* gen,
++                                 const AllocationResult& allocs,
++                                 int ir_idx) {
++  auto d = get_reg_asm(m_dst, allocs, ir_idx, m_use_coloring);
++  auto s = get_reg_asm(m_src, allocs, ir_idx, m_use_coloring);
++  gen->ins(fmt::format("add {}, {}, {}", G(d), G(d), G(s)));
++}
++
++void IR_GetSymbolValueAsm::do_codegen_armv6(IGenARMv6Text* gen,
++                                            const AllocationResult& allocs,
++                                            int ir_idx) {
++  auto dst_reg = get_reg_asm(m_dest, allocs, ir_idx, m_use_coloring);
++  load_symbol_value_gpr(gen, dst_reg, m_sym_name);
++}
++
++void IR_JumpReg::do_codegen_armv6(IGenARMv6Text* gen,
++                                  const AllocationResult& allocs,
++                                  int ir_idx) {
++  auto src_reg = get_reg_asm(m_src, allocs, ir_idx, m_use_coloring);
++  gen->ins(fmt::format("add r12, r10, {}", G(src_reg)));
++  gen->ins("bx r12");
++}
++
++void IR_RegSetAsm::do_codegen_armv6(IGenARMv6Text* gen,
++                                    const AllocationResult& allocs,
++                                    int ir_idx) {
++  regset_armv6(gen, allocs, ir_idx, m_dst, m_src, m_use_coloring);
++}
++
++/////////////////////
++// VF forms (scalarised: VFPv2 has no quad ops)
++/////////////////////
++void IR_VFMath3Asm::do_codegen_armv6(IGenARMv6Text* gen,
++                                     const AllocationResult& allocs,
++                                     int ir_idx) {
++  auto dst = get_reg_asm(m_dst, allocs, ir_idx, m_use_coloring);
++  auto src1 = get_reg_asm(m_src1, allocs, ir_idx, m_use_coloring);
++  auto src2 = get_reg_asm(m_src2, allocs, ir_idx, m_use_coloring);
++  const char* mn = nullptr;
++  switch (m_kind) {
++    case Kind::ADD:
++      mn = "vadd.f32";
++      break;
++    case Kind::SUB:
++      mn = "vsub.f32";
++      break;
++    case Kind::MUL:
++      mn = "vmul.f32";
++      break;
++    case Kind::DIV:
++      mn = "vdiv.f32";
++      break;
++    case Kind::MAX:
++    case Kind::MIN: {
++      // Build 40: VFPv2 has no vmax/vmin (NEON only). Per lane, with
++      // x86 vmaxps/vminps semantics: max = s1 > s2 ? s1 : s2,
++      // min = s1 < s2 ? s1 : s2 (equal or unordered -> s2).
++      bool mx = m_kind == Kind::MAX;
++      for (int i = 0; i < 4; i++) {
++        gen->ins(fmt::format("vcmp.f32 {}, {}", SL(src1, i), SL(src2, i)));
++        gen->ins("vmrs apsr_nzcv, fpscr");
++        if (dst == src1) {
++          gen->ins(fmt::format("{} {}, {}", mx ? "vmovle.f32" : "vmovpl.f32", SL(dst, i),
++                               SL(src2, i)));
++        } else if (dst == src2) {
++          gen->ins(fmt::format("{} {}, {}", mx ? "vmovgt.f32" : "vmovmi.f32", SL(dst, i),
++                               SL(src1, i)));
++        } else {
++          gen->ins(fmt::format("vmov.f32 {}, {}", SL(dst, i), SL(src2, i)));
++          gen->ins(fmt::format("{} {}, {}", mx ? "vmovgt.f32" : "vmovmi.f32", SL(dst, i),
++                               SL(src1, i)));
++        }
++      }
++      return;
++    }
++    case Kind::XOR:
++      // bitwise xor per lane through the GPR scratch pair
++      for (int i = 0; i < 4; i++) {
++        gen->ins("push {r0}");
++        gen->ins(fmt::format("vmov r0, {}", SL(src2, i)));
++        gen->ins(fmt::format("vmov r12, {}", SL(src1, i)));
++        gen->ins("eor r12, r12, r0");
++        gen->ins(fmt::format("vmov {}, r12", SL(dst, i)));
++        gen->ins("pop {r0}");
++      }
++      return;
++    default:
++      throw_named("VFMath3Asm kind");
++  }
++  for (int i = 0; i < 4; i++) {
++    gen->ins(fmt::format("{} {}, {}, {}", mn, SL(dst, i), SL(src1, i), SL(src2, i)));
++  }
++}
++
++void IR_VFMath2Asm::do_codegen_armv6(IGenARMv6Text* gen,
++                                     const AllocationResult& allocs,
++                                     int ir_idx) {
++  auto dst = get_reg_asm(m_dst, allocs, ir_idx, m_use_coloring);
++  auto src = get_reg_asm(m_src, allocs, ir_idx, m_use_coloring);
++  for (int i = 0; i < 4; i++) {
++    if (m_kind == Kind::ITOF) {
++      gen->ins(fmt::format("vcvt.f32.s32 {}, {}", SL(dst, i), SL(src, i)));
++    } else {
++      gen->ins(fmt::format("vcvt.s32.f32 {}, {}", SL(dst, i), SL(src, i)));
++    }
++  }
++}
++
++void IR_BlendVF::do_codegen_armv6(IGenARMv6Text* gen,
++                                  const AllocationResult& allocs,
++                                  int ir_idx) {
++  auto dst = get_reg_asm(m_dst, allocs, ir_idx, m_use_coloring);
++  auto src1 = get_reg_asm(m_src1, allocs, ir_idx, m_use_coloring);
++  auto src2 = get_reg_asm(m_src2, allocs, ir_idx, m_use_coloring);
++  for (int i = 0; i < 4; i++) {
++    auto& from = (m_mask & (1 << i)) ? src2 : src1;
++    if (from != dst) {
++      gen->ins(fmt::format("vmov.f32 {}, {}", SL(dst, i), SL(from, i)));
++    }
++  }
++}
++
++void IR_SplatVF::do_codegen_armv6(IGenARMv6Text* gen,
++                                  const AllocationResult& allocs,
++                                  int ir_idx) {
++  auto dst = get_reg_asm(m_dst, allocs, ir_idx, m_use_coloring);
++  auto src = get_reg_asm(m_src, allocs, ir_idx, m_use_coloring);
++  int lane = 0;
++  switch (m_element) {
++    case Register::VF_ELEMENT::X:
++      lane = 0;
++      break;
++    case Register::VF_ELEMENT::Y:
++      lane = 1;
++      break;
++    case Register::VF_ELEMENT::Z:
++      lane = 2;
++      break;
++    case Register::VF_ELEMENT::W:
++      lane = 3;
++      break;
++    default:
++      throw_named("SplatVF element");
++  }
++  for (int i = 0; i < 4; i++) {
++    gen->ins(fmt::format("vmov.f32 {}, {}", SL(dst, i), SL(src, lane)));
++  }
++}
++
++void IR_SwizzleVF::do_codegen_armv6(IGenARMv6Text* gen,
++                                    const AllocationResult& allocs,
++                                    int ir_idx) {
++  auto dst = get_reg_asm(m_dst, allocs, ir_idx, m_use_coloring);
++  auto src = get_reg_asm(m_src, allocs, ir_idx, m_use_coloring);
++  // go through a stack temp so dst == src is safe
++  gen->ins("sub sp, sp, #16");
++  gen->ins(fmt::format("vstmia sp, {{{}-{}}}", SL(src, 0), SL(src, 3)));
++  for (int i = 0; i < 4; i++) {
++    int lane = (m_controlBytes >> (2 * i)) & 3;
++    gen->ins(fmt::format("vldr {}, [sp, #{}]", SL(dst, i), lane * 4));
++  }
++  gen->ins("add sp, sp, #16");
++}
++
++void IR_SqrtVF::do_codegen_armv6(IGenARMv6Text* gen,
++                                 const AllocationResult& allocs,
++                                 int ir_idx) {
++  auto dst = get_reg_asm(m_dst, allocs, ir_idx, m_use_coloring);
++  auto src = get_reg_asm(m_src, allocs, ir_idx, m_use_coloring);
++  for (int i = 0; i < 4; i++) {
++    gen->ins(fmt::format("vsqrt.f32 {}, {}", SL(dst, i), SL(src, i)));
++  }
++}
++
++/////////////////////
++// Int128 forms: named errors, as in PROPER-0
++/////////////////////
++void IR_Int128Math3Asm::do_codegen_armv6(IGenARMv6Text*, const AllocationResult&, int) {
++  throw std::runtime_error("do_codegen_armv6: Int128Math3Asm has no ARMv6 lowering (named, PROPER-0)");
++}
++
++void IR_Int128Math2Asm::do_codegen_armv6(IGenARMv6Text*, const AllocationResult&, int) {
++  throw std::runtime_error("do_codegen_armv6: Int128Math2Asm has no ARMv6 lowering (named, PROPER-0)");
++}
+diff --git a/goalc/compiler/StaticObject.cpp b/goalc/compiler/StaticObject.cpp
+index 5bdb7e49..af7eb119 100644
+--- a/goalc/compiler/StaticObject.cpp
++++ b/goalc/compiler/StaticObject.cpp
+@@ -5,6 +5,7 @@
+ #include "goalc/compiler/Env.h"
+ #include "goalc/compiler/IR.h"
+ 
++#include "common/type_system/Type.h"
+ #include "fmt/format.h"
+ 
+ namespace {
+@@ -165,7 +166,7 @@ StaticBasic::StaticBasic(int _seg, std::string _type_name)
+ }
+ 
+ int StaticBasic::get_addr_offset() const {
+-  return BASIC_OFFSET;
++  return g_basic_offset_override >= 0 ? g_basic_offset_override : BASIC_OFFSET;
+ }
+ 
+ ///////////////////
+diff --git a/goalc/compiler/compilation/Type.cpp b/goalc/compiler/compilation/Type.cpp
+index 3305c3bc..f80c65b5 100644
+--- a/goalc/compiler/compilation/Type.cpp
++++ b/goalc/compiler/compilation/Type.cpp
+@@ -446,7 +446,14 @@ Val* Compiler::compile_deftype(const goos::Object& form, const goos::Object& res
+     m_symbol_info.add_fwd_dec(state.first, form);
+   }
+ 
+-  if (result.create_runtime_type) {
++  // ARMv6 slice target (AI-assisted): gk-lite builds the corpus'
++  // types from the manifest's type table at kernel init (no
++  // method tables, no 64-bit flags word on a 32-bit target), so
++  // the runtime type-new call and the generated inspect method
++  // are not emitted. Rung 3 (the game's own sources) replaces
++  // this with a real 32-bit type-new.
++  const bool armv6_types_from_manifest = m_instr_set == emitter::InstructionSet::ARMV6;
++  if (result.create_runtime_type && !armv6_types_from_manifest) {
+     // get the new method of type object. this is new_type in kscheme.cpp
+     auto new_type_method = compile_get_method_of_type(form, m_ts.make_typespec("type"), "new", env);
+     // call (new 'type 'type-name parent-type flags)
+@@ -459,7 +466,7 @@ Val* Compiler::compile_deftype(const goos::Object& form, const goos::Object& res
+   }
+ 
+   // Auto-generate (inspect) method
+-  if (result.type_info->gen_inspect()) {
++  if (result.type_info->gen_inspect() && !armv6_types_from_manifest) {
+     auto as_structure_type = dynamic_cast<StructureType*>(result.type_info);
+     if (as_structure_type) {  // generate the inspect method
+       generate_inspector_for_structure_type(form, env, as_structure_type);
+diff --git a/goalc/emitter/IGenARMv6Text.cpp b/goalc/emitter/IGenARMv6Text.cpp
+new file mode 100644
+index 00000000..ef39422a
+--- /dev/null
++++ b/goalc/emitter/IGenARMv6Text.cpp
+@@ -0,0 +1,145 @@
++#include <cstdio>
++/*!
++ * @file IGenARMv6Text.cpp (AI-assisted)
++ * See IGenARMv6Text.h.
++ */
++
++#include "IGenARMv6Text.h"
++
++#include <stdexcept>
++
++namespace emitter {
++
++std::vector<std::string> g_armv6_symbol_seed;
++
++void IGenARMv6Text::maybe_pool_island() {
++  if (m_ins_since_pool < 600) {
++    return;
++  }
++  std::string l = ".Lgkpool_" + std::to_string(m_island_count++);
++  m_text += "\tb " + l + "\n\t.ltorg\n" + l + ":\n";
++  m_ins_since_pool = 0;
++}
++
++void IGenARMv6Text::ins(const std::string& s) {
++  m_ins_since_pool++;
++  m_text += "\t";
++  m_text += s;
++  m_text += "\n";
++}
++
++void IGenARMv6Text::raw(const std::string& s) {
++  m_text += s;
++}
++
++void IGenARMv6Text::label(const std::string& s) {
++  m_text += s;
++  m_text += ":\n";
++}
++
++int IGenARMv6Text::sym_offset(const std::string& name) {
++  auto it = m_symbol_index.find(name);
++  if (it != m_symbol_index.end()) {
++    return (it->second + 2) * 8;
++  }
++  int idx = int(m_symbols.size());
++  m_symbols.push_back(name);
++  m_symbol_index[name] = idx;
++  return (idx + 2) * 8;
++}
++
++void IGenARMv6Text::seed_symbols(const std::vector<std::string>& names) {
++  for (const auto& n : names) {
++    sym_offset(n);
++  }
++}
++
++std::string IGenARMv6Text::mangle(const std::string& name) {
++  std::string out;
++  for (char c : name) {
++    if (c == '!') {
++      out += "_bang";
++    } else if (c == '*') {
++      out += "_star";
++    } else if (c == '+') {
++      out += "_plus";
++    } else if (c == '-') {
++      out += "_";  // GAS symbol names cannot carry '-' (PROPER-0 style)
++    } else if (c == '<') {
++      out += "_lt";  // Build 40: engine/math names (matrix->quaternion, ...)
++    } else if (c == '>') {
++      out += "_gt";
++    } else if (c == '/') {
++      out += "_sl";
++    } else if (c == '?') {
++      out += "_q";
++    } else if (c == '=') {
++      out += "_eq";
++    } else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
++      out += c;
++    } else {
++      char hex[8];
++      snprintf(hex, sizeof(hex), "_x%02x", (unsigned char)c);
++      out += hex;
++    }
++  }
++  return out;
++}
++
++std::string IGenARMv6Text::sym_equate_name(const std::string& name) {
++  return "__gk_symoff_" + mangle(name);
++}
++
++std::string IGenARMv6Text::func_label(const std::string& name) {
++  return "gkfn_" + mangle(name);
++}
++
++std::string IGenARMv6Text::ir_label(int ir_idx) const {
++  return ".Lgk" + std::to_string(m_func_index) + "_" + std::to_string(ir_idx);
++}
++
++void IGenARMv6Text::set_static_placement(const StaticObject* obj, StaticPlacement p) {
++  m_statics[obj] = p;
++}
++
++const IGenARMv6Text::StaticPlacement* IGenARMv6Text::static_placement(
++    const StaticObject* obj) const {
++  auto it = m_statics.find(obj);
++  if (it == m_statics.end()) {
++    return nullptr;
++  }
++  return &it->second;
++}
++
++std::string armv6_gpr(Register r) {
++  int id = r.hw_id(InstructionSet::ARMV6);
++  if (id == 13) {
++    return "sp";
++  }
++  if (id == 14) {
++    return "lr";
++  }
++  if (id == 15) {
++    return "pc";
++  }
++  return "r" + std::to_string(id);
++}
++
++std::string armv6_sreg(Register r) {
++  return armv6_sreg_lane(r, 0);
++}
++
++std::string armv6_sreg_lane(Register r, int lane) {
++  int q = r.hw_id(InstructionSet::ARMV6);
++  return "s" + std::to_string(q * 4 + lane);
++}
++
++std::string armv6_qreg(Register r) {
++  return "q" + std::to_string(r.hw_id(InstructionSet::ARMV6));
++}
++
++std::string armv6_dreg_lo(Register r) {
++  return "d" + std::to_string(r.hw_id(InstructionSet::ARMV6) * 2);
++}
++
++}  // namespace emitter
+diff --git a/goalc/emitter/IGenARMv6Text.h b/goalc/emitter/IGenARMv6Text.h
+new file mode 100644
+index 00000000..1f3b48c6
+--- /dev/null
++++ b/goalc/emitter/IGenARMv6Text.h
+@@ -0,0 +1,129 @@
++#pragma once
++#include <set>
++
++/*!
++ * @file IGenARMv6Text.h (AI-assisted)
++ * Text emitter for the ARMv6 (ARM11MPcore / VFPv2) goalc target.
++ * Unlike the x86/ARM64 targets, which emit binary object code
++ * through ObjectGenerator, this target accumulates GNU assembler
++ * text in the exact format of the shipped PROPER-0 slice
++ * (gkslice.s): functions labelled gkfn_<mangled>, symbol offsets
++ * as .set __gk_symoff_<mangled> equates, statics in .data.
++ *
++ * Symbol slots are 8 bytes, table-relative; slots 0/1 are
++ * reserved so #f/#t keep jak1's fixed offsets (0 and 8), so the
++ * first user symbol sits at offset 16.
++ */
++
++#include <cstdint>
++#include <string>
++#include <unordered_map>
++#include <utility>
++#include <vector>
++
++#include "goalc/emitter/Register.h"
++
++class StaticObject;
++
++namespace emitter {
++
++//! One record-fixing entry for the kernel manifest's fixup table.
++struct Armv6Fixup {
++  int word = -1;        // word index into the statics image
++  int kind = 0;         // 1 = SYM, 2 = FN, 3 = TYPE (gklite.h)
++  std::string target;   // symbol / function / type name
++};
++
++//! The statics image built by an ARMv6 codegen run.
++struct Armv6StaticsInfo {
++  std::vector<u8> image;
++  std::vector<Armv6Fixup> fixups;
++  int rec_off = -1;  // *proper-rec* object offset, -1 if absent
++  int fmt_off = -1;  // *proper-fmt* string offset, -1 if absent
++  int str_off = -1;  // *proper-str* string offset, -1 if absent
++  // every image static, by identifying name (type name or text)
++  std::vector<std::pair<std::string, int>> named_offsets;
++};
++
++//! Everything the slice driver needs from one codegen run.
++struct Armv6Output {
++  std::string asm_text;                 // the complete slice .s
++  std::vector<std::string> symbols;     // slot order (index 0 -> offset 16)
++  std::vector<std::string> func_names;  // gk_func_table order
++  Armv6StaticsInfo statics;
++};
++
++class IGenARMv6Text {
++ public:
++  //! Append one instruction line (tab-indented).
++  void ins(const std::string& s);
++  // Build 40: literal-pool island inside long functions (ldr = reach
++  // is 4 KiB); emits "b skip / .ltorg / skip:" once enough
++  // instructions have gone by since the last pool.
++  void maybe_pool_island();
++  void pool_emitted() { m_ins_since_pool = 0; }
++  // Build 40: IR indices of constant shifts >= 32 that the per-function
++  // high-word check (CodeGenerator_armv6) proved stay in the high-word
++  // domain; set per function.
++  std::set<int> hiword_irs;
++  //! Append raw text verbatim.
++  void raw(const std::string& s);
++  //! Append a label definition at column 0.
++  void label(const std::string& s);
++  const std::string& text() const { return m_text; }
++
++  //! Register (on first use) a symbol name and return its
++  //! table-relative byte offset: (slot index + 2) * 8.
++  int sym_offset(const std::string& name);
++  //! Pre-register symbol names in the given order.
++  void seed_symbols(const std::vector<std::string>& names);
++  const std::vector<std::string>& symbols() const { return m_symbols; }
++
++  //! GOAL name -> assembler-safe fragment: ! -> _bang, * -> _star,
++  //! + -> _plus (all other characters pass through).
++  static std::string mangle(const std::string& name);
++  static std::string sym_equate_name(const std::string& name);
++  static std::string func_label(const std::string& name);
++
++  //! Label for an IR index within the current function (.Lgk<f>_<i>).
++  std::string ir_label(int ir_idx) const;
++  void set_func_index(int f) { m_func_index = f; }
++  int func_index() const { return m_func_index; }
++
++  //! Where a static object lives in the output.
++  struct StaticPlacement {
++    bool in_image = false;  // true: EE statics image; false: host .data
++    int image_offset = -1;  // byte offset in the statics image
++    int host_idx = -1;      // gk_static_<n> index for host statics
++  };
++  void set_static_placement(const StaticObject* obj, StaticPlacement p);
++  const StaticPlacement* static_placement(const StaticObject* obj) const;
++
++ private:
++  std::string m_text;
++  int m_ins_since_pool = 0;
++  int m_island_count = 0;
++  std::vector<std::string> m_symbols;
++  std::unordered_map<std::string, int> m_symbol_index;
++  std::unordered_map<const StaticObject*, StaticPlacement> m_statics;
++  int m_func_index = 0;
++};
++
++//! Optional symbol seed list (AI-assisted): when non-empty, the
++//! next ARMv6 codegen registers these names first, in order. The
++//! slice driver sets this from its --seed-symbols argument; no
++//! symbol list is baked into the compiler.
++extern std::vector<std::string> g_armv6_symbol_seed;
++
++//! "r<n>" for an ARMV6 GPR register.
++std::string armv6_gpr(Register r);
++//! First s-reg of an ARMV6 SIMD quad ("s<4n>"): where scalar
++//! floats live in this target's convention.
++std::string armv6_sreg(Register r);
++std::string armv6_sreg_lane(Register r, int lane);
++//! "q<n>" for an ARMV6 SIMD quad.
++std::string armv6_qreg(Register r);
++//! "d<n>" pair name for a quad, for vpush/vpop of saved quads.
++std::string armv6_dreg_lo(Register r);
++
++}  // namespace emitter
+diff --git a/goalc/emitter/InstructionSet.h b/goalc/emitter/InstructionSet.h
+index 976929d4..784de429 100644
+--- a/goalc/emitter/InstructionSet.h
++++ b/goalc/emitter/InstructionSet.h
+@@ -1,7 +1,7 @@
+ #pragma once
+ 
+ namespace emitter {
+-enum class InstructionSet { X86, ARM64 };
++enum class InstructionSet { X86, ARM64, ARMV6 };
+ 
+ //! Native target for tests that execute generated code.
+ //! Compiler targets must be selected explicitly.
+diff --git a/goalc/emitter/Register.cpp b/goalc/emitter/Register.cpp
+index 578bd605..877b987d 100644
+--- a/goalc/emitter/Register.cpp
++++ b/goalc/emitter/Register.cpp
+@@ -169,6 +169,80 @@ RegisterInfo RegisterInfo::make_register_info_arm64() {
+   return info;
+ }
+ 
++/*!
++ * ARMv6 register layout (AI-assisted): the gk-lite convention from
++ * the PROPER-0 integration. r9 = process (pp), r11 = symbol-table
++ * EE offset (st analogue; it holds the offset 0x1000, not a host
++ * pointer), r10 = EE base host pointer (offset/exec base), r12/ip =
++ * never-allocated scratch. GPR args r0-r7, GPR return r0. SIMD
++ * quads Q0-Q7 (each four consecutive s-regs); simd args Q1-Q7 then
++ * Q0; simd return Q0. Saved GPRs r4-r8; saved quads q4-q7.
++ */
++RegisterInfo RegisterInfo::make_register_info_armv6() {
++  RegisterInfo info;
++
++  const char* gpr_names[16] = {"r0", "r1", "r2",  "r3",  "r4",  "r5",  "r6",  "r7",
++                               "r8", "r9", "r10", "r11", "r12", "sp",  "lr",  "pc"};
++  for (int i = 0; i < 16; i++) {
++    bool saved = (i >= 4 && i <= 8);
++    info.m_info[i] = {saved, false, gpr_names[i], saved ? (u8)8 : (u8)0};
++  }
++  info.m_info[A6_R9] = {false, true, "r9", 8};    // pp
++  info.m_info[A6_R10] = {false, true, "r10", 8};  // offset / exec base
++  info.m_info[A6_R11] = {false, true, "r11", 8};  // st (EE offset)
++  info.m_info[A6_R12] = {false, true, "r12"};     // ip scratch
++  info.m_info[A6_SP] = {false, true, "sp", 8};
++  info.m_info[A6_LR] = {false, true, "lr"};
++  info.m_info[A6_PC] = {false, true, "pc"};
++
++  for (int i = 0; i < 8; i++) {
++    bool saved = (i >= 4);
++    info.m_info[A6_Q0 + i] = {saved, false, "q" + std::to_string(i), saved ? (u8)16 : (u8)0};
++  }
++  for (int i = A6_Q7 + 1; i < N_REGS; i++) {
++    info.m_info[i] = {false, true, ""};
++  }
++
++  info.m_gpr_arg_regs =
++      std::array<Register, N_ARGS>({A6_R0, A6_R1, A6_R2, A6_R3, A6_R4, A6_R5, A6_R6, A6_R7});
++  // skip q0 so it can be used for return (mirrors the x86/arm64 layout)
++  info.m_simd_arg_regs =
++      std::array<Register, N_ARGS>({A6_Q1, A6_Q2, A6_Q3, A6_Q4, A6_Q5, A6_Q6, A6_Q7, A6_Q0});
++  info.m_saved_gprs = std::array<Register, N_SAVED_GPRS>({A6_R4, A6_R5, A6_R6, A6_R7, A6_R8});
++  // only q4-q7 are callee-saved on VFPv2; the array is sized for 8,
++  // so the second half repeats them (never handed out by the v2
++  // allocator's ARMv6 orders, which list each quad once).
++  info.m_saved_simds = std::array<Register, N_SAVED_SIMDS>(
++      {A6_Q4, A6_Q5, A6_Q6, A6_Q7, A6_Q4, A6_Q5, A6_Q6, A6_Q7});
++
++  for (size_t i = 0; i < N_SAVED_GPRS; i++) {
++    info.m_saved_all[i] = info.m_saved_gprs[i];
++  }
++  for (size_t i = 0; i < N_SAVED_SIMDS; i++) {
++    info.m_saved_all[i + N_SAVED_GPRS] = info.m_saved_simds[i];
++  }
++
++  info.m_gpr_alloc_order = {A6_R0, A6_R1, A6_R2, A6_R3, A6_R8, A6_R4, A6_R5, A6_R6, A6_R7};
++  info.m_simd_alloc_order = {A6_Q0, A6_Q1, A6_Q2, A6_Q3, A6_Q4, A6_Q5, A6_Q6, A6_Q7};
++
++  info.m_gpr_temp_only_alloc_order = {A6_R0, A6_R1, A6_R2, A6_R3, A6_R8};
++  info.m_simd_temp_only_alloc_order = {A6_Q0, A6_Q1, A6_Q2, A6_Q3};
++
++  info.m_gpr_spill_temp_alloc_order = {A6_R0, A6_R1, A6_R2, A6_R3, A6_R8,
++                                       A6_R4, A6_R5, A6_R6, A6_R7};
++  info.m_simd_spill_temp_alloc_order = {A6_Q0, A6_Q1, A6_Q2, A6_Q3,
++                                        A6_Q4, A6_Q5, A6_Q6, A6_Q7};
++
++  info.m_process_reg = A6_R9;
++  info.m_st_reg = A6_R11;
++  info.m_offset_reg = A6_R10;
++  info.m_exec_base_reg = A6_R10;
++  info.m_stack_reg = A6_SP;
++  info.m_gpr_ret_reg = A6_R0;
++  info.m_simd_ret_reg = A6_Q0;
++  return info;
++}
++
+ bool RegisterInfo::is_preserved_across_call(Register reg, RegClass reg_class) const {
+   u8 value_bytes;
+   switch (reg_class) {
+@@ -191,6 +265,7 @@ bool RegisterInfo::is_preserved_across_call(Register reg, RegClass reg_class) co
+ 
+ RegisterInfo gRegInfo = RegisterInfo::make_register_info();
+ RegisterInfo gRegInfoArm64 = RegisterInfo::make_register_info_arm64();
++RegisterInfo gRegInfoArmv6 = RegisterInfo::make_register_info_armv6();
+ 
+ const RegisterInfo& reg_info(InstructionSet instr_set) {
+   switch (instr_set) {
+@@ -198,6 +273,8 @@ const RegisterInfo& reg_info(InstructionSet instr_set) {
+       return gRegInfo;
+     case InstructionSet::ARM64:
+       return gRegInfoArm64;
++    case InstructionSet::ARMV6:
++      return gRegInfoArmv6;
+     default:
+       throw std::runtime_error("reg_info: unsupported instruction set");
+   }
+diff --git a/goalc/emitter/Register.h b/goalc/emitter/Register.h
+index 09642b83..8cd310ab 100644
+--- a/goalc/emitter/Register.h
++++ b/goalc/emitter/Register.h
+@@ -138,6 +138,38 @@ enum ARM64_REG : s8 {
+   V31,
+ };
+ 
++// ARMv6 (ARM11MPcore / VFPv2) registers for the ARMv6 text target
++// (AI-assisted). GPR ids are the hardware numbers; SIMD ids start at
++// 32 like ARM64's V regs. One SIMD register is a VFP quad: four
++// consecutive s-regs (s(4n)..s(4n+3)); a scalar float lives in the
++// quad's first s-reg.
++enum ARMV6_REG : s8 {
++  A6_R0 = 0,  // arg 0 / return
++  A6_R1,      // arg 1
++  A6_R2,      // arg 2
++  A6_R3,      // arg 3
++  A6_R4,      // arg 4, saved
++  A6_R5,      // arg 5, saved
++  A6_R6,      // arg 6, saved
++  A6_R7,      // arg 7, saved
++  A6_R8,      // saved
++  A6_R9,      // pp (process) -- special
++  A6_R10,     // offset / exec base (EE base host pointer) -- special
++  A6_R11,     // st (symbol table EE offset) -- special
++  A6_R12,     // ip scratch -- special, never allocated
++  A6_SP = 13,
++  A6_LR = 14,
++  A6_PC = 15,
++  A6_Q0 = 32,
++  A6_Q1,
++  A6_Q2,
++  A6_Q3,
++  A6_Q4,  // saved (d8/d9)
++  A6_Q5,  // saved (d10/d11)
++  A6_Q6,  // saved (d12/d13)
++  A6_Q7,  // saved (d14/d15)
++};
++
+ class Register {
+  public:
+   Register() = default;
+@@ -150,6 +182,8 @@ class Register {
+       return m_id >= XMM0 && m_id <= XMM15;
+     } else if (instr_set == emitter::InstructionSet::ARM64) {
+       return m_id >= V0 && m_id <= V31;
++    } else if (instr_set == emitter::InstructionSet::ARMV6) {
++      return m_id >= A6_Q0 && m_id <= A6_Q7;
+     } else {
+       ASSERT_MSG(false, "is_128bit_simd: instruction set not supported");
+     }
+@@ -160,6 +194,8 @@ class Register {
+       return m_id >= XMM0 && m_id <= XMM15;
+     } else if (instr_set == emitter::InstructionSet::ARM64) {
+       return false;
++    } else if (instr_set == emitter::InstructionSet::ARMV6) {
++      return false;
+     } else {
+       ASSERT_MSG(false, "is_xmm: instruction set not supported");
+     }
+@@ -170,6 +206,8 @@ class Register {
+       return m_id >= RAX && m_id <= R15;
+     } else if (instr_set == emitter::InstructionSet::ARM64) {
+       return (m_id >= X0 && m_id <= X30) || m_id == SP;
++    } else if (instr_set == emitter::InstructionSet::ARMV6) {
++      return m_id >= A6_R0 && m_id <= A6_PC;
+     } else {
+       ASSERT_MSG(false, "is_gpr: instruction set not supported");
+     }
+@@ -193,6 +231,14 @@ class Register {
+       } else {
+         ASSERT(false);
+       }
++    } else if (instr_set == emitter::InstructionSet::ARMV6) {
++      if (is_128bit_simd(instr_set)) {
++        return m_id - A6_Q0;
++      } else if (is_gpr(instr_set)) {
++        return m_id - A6_R0;
++      } else {
++        ASSERT(false);
++      }
+     } else {
+       ASSERT_MSG(false, "hw_id: instruction set not supported");
+     }
+@@ -234,6 +280,7 @@ class RegisterInfo {
+ 
+   static RegisterInfo make_register_info();
+   static RegisterInfo make_register_info_arm64();
++  static RegisterInfo make_register_info_armv6();
+ 
+   struct Info {
+     bool saved = false;    // does the callee save it?
+@@ -301,6 +348,7 @@ class RegisterInfo {
+ 
+ extern RegisterInfo gRegInfo;
+ extern RegisterInfo gRegInfoArm64;
++extern RegisterInfo gRegInfoArmv6;
+ 
+ /*!
+  * Register layout for the given backend.
+diff --git a/goalc/regalloc/Allocator_v2.cpp b/goalc/regalloc/Allocator_v2.cpp
+index 672b8f35..9b47b876 100644
+--- a/goalc/regalloc/Allocator_v2.cpp
++++ b/goalc/regalloc/Allocator_v2.cpp
+@@ -357,7 +357,40 @@ std::vector<emitter::Register> allowable_local_var_move_elim_arm64 = {
+     emitter::V22, emitter::V23, emitter::V24, emitter::V25, emitter::V26, emitter::V27,
+     emitter::V28, emitter::V29, emitter::V30, emitter::V31};
+ 
++
++// ARMv6 assignment orders (AI-assisted): dedicated lists for the
++// ARMv6 text target -- reusing the ARM64 lists would hand out
++// ARM64-numbered registers (PROPER-0's worst bring-up bug).
++AssignmentOrder REG_saved_first_order_armv6 = {
++    {emitter::A6_Q4, emitter::A6_Q5, emitter::A6_Q6, emitter::A6_Q7, emitter::A6_Q3,
++     emitter::A6_Q2, emitter::A6_Q1, emitter::A6_Q0},
++    {emitter::A6_R4, emitter::A6_R5, emitter::A6_R6, emitter::A6_R7, emitter::A6_R8,
++     emitter::A6_R3, emitter::A6_R2, emitter::A6_R1, emitter::A6_R0}};
++
++AssignmentOrder REG_temp_first_order_armv6 = {
++    {emitter::A6_Q3, emitter::A6_Q2, emitter::A6_Q1, emitter::A6_Q0, emitter::A6_Q4,
++     emitter::A6_Q5, emitter::A6_Q6, emitter::A6_Q7},
++    {emitter::A6_R3, emitter::A6_R2, emitter::A6_R1, emitter::A6_R0, emitter::A6_R8,
++     emitter::A6_R4, emitter::A6_R5, emitter::A6_R6, emitter::A6_R7}};
++
++AssignmentOrder REG_extra_hard_order_armv6 = {
++    {emitter::A6_Q3, emitter::A6_Q2, emitter::A6_Q1, emitter::A6_Q0, emitter::A6_Q4},
++    {emitter::A6_R3, emitter::A6_R1, emitter::A6_R0, emitter::A6_R4, emitter::A6_R5}};
++
++AssignmentOrder REG_temp_only_order_armv6 = {
++    {emitter::A6_Q3, emitter::A6_Q2, emitter::A6_Q1, emitter::A6_Q0},
++    {emitter::A6_R3, emitter::A6_R2, emitter::A6_R1, emitter::A6_R0, emitter::A6_R8}};
++
++std::vector<emitter::Register> allowable_local_var_move_elim_armv6 = {
++    emitter::A6_R3, emitter::A6_R2, emitter::A6_R1, emitter::A6_R0, emitter::A6_R8,
++    emitter::A6_R4, emitter::A6_R5, emitter::A6_R6, emitter::A6_R7, emitter::A6_Q0,
++    emitter::A6_Q1, emitter::A6_Q2, emitter::A6_Q3, emitter::A6_Q4, emitter::A6_Q5,
++    emitter::A6_Q6, emitter::A6_Q7};
++
+ const std::vector<emitter::Register>& move_elim_regs(const AllocationInput& in) {
++  if (in.instr_set == emitter::InstructionSet::ARMV6) {
++    return allowable_local_var_move_elim_armv6;
++  }
+   return in.instr_set == emitter::InstructionSet::ARM64 ? allowable_local_var_move_elim_arm64
+                                                         : allowable_local_var_move_elim;
+ }
+@@ -369,16 +402,21 @@ const std::vector<emitter::Register>& get_alloc_order(int var_idx,
+   bool is_gpr =
+       emitter::reg_class_to_hw(cache.iregs.at(var_idx).reg_class) == emitter::HWRegKind::GPR;
+   bool arm64 = in.instr_set == emitter::InstructionSet::ARM64;
++  bool armv6 = in.instr_set == emitter::InstructionSet::ARMV6;
+ 
+   const AssignmentOrder* order;
+   if (in.is_asm_function) {
+-    order = arm64 ? &REG_temp_only_order_arm64 : &REG_temp_only_order;
++    order = armv6 ? &REG_temp_only_order_armv6 : arm64 ? &REG_temp_only_order_arm64
++                                                       : &REG_temp_only_order;
+   } else if (torture_test_spills) {
+-    order = arm64 ? &REG_extra_hard_order_arm64 : &REG_extra_hard_order;
++    order = armv6 ? &REG_extra_hard_order_armv6 : arm64 ? &REG_extra_hard_order_arm64
++                                                        : &REG_extra_hard_order;
+   } else if (saved_first) {
+-    order = arm64 ? &REG_saved_first_order_arm64 : &REG_saved_first_order;
++    order = armv6 ? &REG_saved_first_order_armv6 : arm64 ? &REG_saved_first_order_arm64
++                                                         : &REG_saved_first_order;
+   } else {
+-    order = arm64 ? &REG_temp_first_order_arm64 : &REG_temp_first_order;
++    order = armv6 ? &REG_temp_first_order_armv6 : arm64 ? &REG_temp_first_order_arm64
++                                                        : &REG_temp_first_order;
+   }
+   return is_gpr ? order->gprs : order->simds;
+ }
+@@ -874,7 +912,9 @@ int get_stack_slot_for_var(int var, RACache* cache, const AllocationInput& input
+ 
+   // Keep the existing x86 stack layout, but reuse full-width ARM64 spill slots when their live
+   // ranges do not overlap. Address-taken variables need their own slots.
+-  if (input.instr_set == emitter::InstructionSet::ARM64 && slot_size == 2 &&
++  if ((input.instr_set == emitter::InstructionSet::ARM64 ||
++       input.instr_set == emitter::InstructionSet::ARMV6) &&
++      slot_size == 2 &&
+       !input.force_on_stack_regs.contains(var)) {
+     for (auto& spill_slot : cache->reusable_full_width_spill_slots) {
+       bool slot_is_available = true;
+@@ -900,7 +940,9 @@ int get_stack_slot_for_var(int var, RACache* cache, const AllocationInput& input
+   auto slot = cache->current_stack_slot;
+   cache->current_stack_slot += slot_size;
+   cache->var_to_stack_slot[var] = slot;
+-  if (input.instr_set == emitter::InstructionSet::ARM64 && slot_size == 2 &&
++  if ((input.instr_set == emitter::InstructionSet::ARM64 ||
++       input.instr_set == emitter::InstructionSet::ARMV6) &&
++      slot_size == 2 &&
+       !input.force_on_stack_regs.contains(var)) {
+     cache->reusable_full_width_spill_slots.push_back({slot, {var}});
+   }

@@ -1,0 +1,12 @@
+build/
+*.elf
+*.3dsx
+*.cia
+*.smdh
+*.o
+*.d
+*.map
+*.zip
+*.iso
+/out/
+__pycache__/

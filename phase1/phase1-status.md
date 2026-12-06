@@ -8,6 +8,94 @@ go / redefine / park. This page is the programme state in one
 read; the evidence lives in the verdict files and work logs it
 points at.
 
+**Build 40 (PROPER-3 rung 3, step 1 + PROPER-2 fixes) shipped Dec 5, 2026. Awaiting hardware.**
+Tree `spike2-b40`, stamp 40.0.0, CIA-only delivery
+(`builds/JakP0-Build40.cia`, SHA1 0745ce6f…; card
+`builds/TEST-CARD-BUILD40.md`; the SD files are unchanged from B39).
+**B39 verdict: a false ALL-PASS.** The 64 KiB log ring dropped 170 KB
+of soak lines, verdicts included, and the summary only counted
+failures. Every soak name read `soak-wN-7` because of a stale name
+pointer; switching itself was correct. HEAPGRANT linear lost 32 MiB to
+the EE `.bss` array, which has been there since B35. The line-772
+spawn FAIL is the designed ninth spawn. B40 fixes all of this, with
+lossless proof logging, missing evidence counted as a FAIL, copied
+names and the EE block moved to the app heap. The host gate now does
+the same accounting, checks names against pool owners and models the
+ring, and negative tests show each guard fires. Rung 3 step 1: 226 of
+238 engine/math function forms compile through the ARMv6 goalc, with
+203 engine functions linked, and 25 bit-exact checks pass in the qemu
+gate against an x86 SSE transliteration reference. The gap inventory
+(Int128 ops, 64-bit ints, method tables / type objects) is in
+`build40-worklog.md`.
+
+**Build 39 (PROPER-2) shipped Dec 5, 2026. Awaiting hardware.**
+Developed as Build 37 in the tree `spike2-b37` and renamed to 39
+because 38.1 is installed. Stamp 39.0.0, card
+`builds/TEST-CARD-BUILD39-PROPER2.md`, zip
+`builds/jakp0-build39-sdcard.zip` (SHA1 2eece492…), CIA SHA1
+93abf6ec…. The regeneration debt is retired: the corpus now compiles
+through the ARMv6 goalc target, and `gkslice1.s` retires. That took 12
+root-cause fixes across the corpus, the target and the kernel, plus
+one corrected soak prediction (`build37-worklog.md`). The host gate
+under qemu-arm 7.2 is ALL-PASS 36/36: PROPER-1 regression bit-exact
+plus rec2, format-tilde, catch-form and the 3-wave soak. Toolchain:
+B36-matched libctru/citro3d + the heap pin; `nm -S` vs B35 shows no
+library drift. The rung-3 plan is in the worklog's last section.
+
+**Build 38.1 hardware verdict (Dec 5, 2026)** — the last harness-line
+run (Nate: the harness tests are defunct; push PROPER).
+`HEAPGRANT heap=100663296 linear=84443136` proves the heap pin (B36's
+split, measured). GXCAL on hardware: presented copy 6/6 + 60/60 PASS
+and LIVE. The B36 "presented frame unreachable" retirement is
+corrected to "CPU-mapping readback unreachable". GXAB village1:
+**MIP-CHAIN ACQUITTED** (n=96, delta 0 for terrain, shrub and cast,
+462/1013 mipped textures toggled), so the colour fault is base-level
+or TEV. Crashed silently about 2,670 frames into lavatube FLY with no
+dump. Cause unknown and harness-only (the lavatube GXAB is void: 0/0
+mips toggled). Verdict in `hardware-verdict-build5.md`.
+
+**Build 38.0 CRASHED at launch on hardware; Build 38.1 is the fix
+(Dec 5, 2026)** — `phase1/build38_1-worklog.md`, card
+`builds/TEST-CARD-BUILD38_1.md`, tree `spike2-b38_1`, stamp 38.1.0.
+Luma dump: svcBreak in `__system_allocateHeaps` before `main()`.
+Root cause confirmed: toolchain drift — this box's libctru 2.7.0 has no
+clamp of the app heap to the kernel's 96 MiB window (upstream 5290d64 added
+it after 2.7.0; B36's builder had it), so the 178 MB grant produced a
+144.5 MiB heap request (dump r3 = 0x09089000). Fix: build against
+libctru/citro3d from upstream master (zero `nm -S` size diffs vs B36's ELF)
+plus a link-time `--wrap` pinning B36's heap split (96 MiB heap, linear =
+remaining-96 MiB ~ 80.5 MiB; the crt0 "48 MiB" patch never applied to CIAs).
+Bug class 80. B38 instrument unchanged; B38.0's zip must not be used.
+Awaiting hardware.
+
+**Build 38 shipped Dec 5, 2026 (Grok handover)** —
+GXCAP, the B36 verdict's next step 1
+(`phase1/build38-worklog.md`; card
+`builds/TEST-CARD-BUILD38.md`; tree `spike2-b38`, base
+spike2-b36; stamp 38.0.0). A GPU-side copy of the
+PRESENTED top frame (GX TextureCopy of the buffer the
+LCD reports scanning out + a GX display-transfer copy of
+the render target, after the frame's queue drains,
+sentinel-checked) self-validates on the known pattern
+before any read counts; then the probe visit runs the
+world texmip A/B itself with the view held (ship/lvl0 x2
++ shrub-off + cast-off classification, 160 points) and
+prints a one-line verdict. **Building it found that the
+B34/B36 calibration pattern was never drawn** (CCW quads
+culled by citro3d's default + z = +0.5 clipped) and that
+all B<=36 overlays drew rotated under an identity
+projection, so the FBMAP/FBSIG "CPU readback exhausted"
+retirement was scored against a frame with no pattern on
+it. Fixed for the instrument's overlays; on Azahar GXCAL
+now PASSES exactly (presented m0c0, 6/6 + 60/60, unique).
+Azahar also reproduces the blue world + dark shards, and
+the probe panels read pure white there (not verdict-grade;
+worklog section 5). Host gates: GXCAP host gate ALL-PASS,
+statedump identical, grid ALL SETS EQUAL, coalescing PASS,
+skinning unchanged. CIA parse-back 38.0.0 / TID
+0x0004000004A4D000 from the shipped file. Awaiting
+hardware. Not pushed.
+
 **Build 32 shipped Dec 5, 2026** — the B31
 verdict's fix build (`phase1/build32-worklog.md`;
 card `builds/TEST-CARD-BUILD32.md`). The log tax
@@ -1483,3 +1571,92 @@ Gate-vs-hardware divergence: none. Next: rung
 2's process-mix soak + the goalc regeneration
 debt (clone was in /tmp; rebuild in workspace).
 Full section in hardware-verdict-build5.md.
+
+## Build 36 hardware verdict — filed Dec 5, 2026
+
+Log jakp0-s2-log-cbd8aecf.txt, all three legs,
+EXIT clean, sync_timeouts=0. **Terrain: the
+swap-window hole is CLOSED for resident slots**
+— the walk's one swap (tree5→geo0) drew stale
+for 17 frames and committed atomically,
+GEOMISS attributable to it = 0 (B34's
+signature was 716 tiles / 195 frames around
+resident-tree swaps). The residual 30 tiles /
+30 frames is pinned by the STAT series to a
+non-resident slot's first-install window
+inside the same swap step — the coverage
+family, not the swap mechanism; chunks end
+17/17 void=0. Citadel: swaps=19,
+stale_commits=39, stale_frames=441, void
+settles firing as designed. Grid amortised
+0.270 ms/frame (B34 1.73; budget ≤0.5). Walk
+total_AVG 42.21 ms at drawn 167,776 — full
+residency costs frame time; no regression
+claimed either direction. **FBSIG: NO store
+contains the presented frame** — gfx-left/
+right 1/6 centres, 0/60 grid; rt-color best
+4/60; the FB leg RETIRED itself with the
+named alternative (GPU-side copy of the
+presented frame into a CPU-readable buffer).
+Mip-vs-base-level STILL OPEN, now with no
+instrument until that copy is built. SELF
+16/16, fifth build. **Lavatube horizon floor
+6 s: no improvement** (geomiss 356/335 vs
+B34's 322/303 on a same-length flight; the
+adaptation sat at 8 s anyway) — arrival rate,
+not the floor, is the binding constraint.
+Loads all inside budget (16.37 / 11.80 /
+34.77 s). Walk integrity cleanest yet: 17
+landings = 17 jumps, respawns=0. **Eyes (3
+videos): the dark shards are NOT the terrain
+item** — the log excludes both B36 mechanisms
+(17 local stale frames; stale geo is textured
+previous-detail, not black shards); the
+shards are the resident dark-triangle
+population from B31/B34, unchanged, class 42.
+The ice-blue cast is unchanged under the ship
+arm. Full section in
+hardware-verdict-build5.md.
+
+## Build 38 (Dec 5, 2026) — GXCAP + the world texmip A/B through it, shipped, awaiting hardware
+
+- Tree `phase1/spike2-b38` (copy of spike2-b36), stamp
+  **38.0.0**, worklog `phase1/build38-worklog.md`, card
+  `builds/TEST-CARD-BUILD38.md`, package
+  `builds/jakp0-build38-sdcard.zip` (data byte-identical to
+  B36's; CIA SHA1 a5973b9a17ca1e1f4c94ed2cbdd644f606150710).
+- Instrument: GXCAP (presented + RT-XFER GPU copies,
+  sentinel-checked; GXCAL self-validation under tilt, then
+  identity, overlay projection; liveness check; BMP
+  witnesses). A/B: GXAB phase 2 (held view, 6 captures,
+  per-class stats, verdict line) + GXEYE phase 3 (4 visible
+  flips, orange/cyan marker).
+- Found while building: the B34/B36 calibration pattern was
+  never drawn (culled + clipped); B<=36 overlays (pattern,
+  panels, loading UI) drew rotated under identity. Instrument
+  overlays fixed; the loading UI is not (card asks Nate).
+  **The B36 FB-leg retirement reason needs correcting when the
+  B38 verdict is filed.**
+- Azahar: 3 runs (rule is 1; run 1 found the pattern defect,
+  run 2 validated the fix, run 3 validated the shrub mask +
+  BMPs on the exact shipped .3dsx). GXCAL PASS on the
+  emulator. Emulator-only observations: blue world + dark
+  shards reproduced; probe panels read FFFFFF; A/B delta 0.
+- Push paths staged `repo-push/jak-build38.paths` — NOT
+  pushed.
+
+## Build 38.1 (Dec 5, 2026) — heap-pin fix for B38.0's launch crash, shipped, awaiting hardware
+
+- Tree `phase1/spike2-b38_1` (copy of spike2-b38; instrument untouched),
+  stamp **38.1.0**, worklog `phase1/build38_1-worklog.md`, package
+  `builds/jakp0-build38_1-sdcard.zip` (SHA1 1bc25b44efe2c864e91d2a9d992a7345d587ab47),
+  CIA SHA1 0af82e42cdcf1c77496b04490eb31ac5d9ee8777.
+- B38.0 crash: `__system_allocateHeaps` app-heap commit refused (144.5 MiB
+  requested vs 96 MiB window) under libctru 2.7.0's unclamped auto split.
+  Fix: libctru master 0347d0d + citro3d 9f21cf7 (private prefix
+  `tools/ctru-b36-prefix`) + `--wrap` heap pin; log line HEAPGRANT.
+- Class 80 (toolchain drift across machines) filed in the bug-class
+  registry; Sam PRESENT-unaudited, JK UNKNOWN.
+- The B38 card's legs/questions are unchanged and are a FIRST execution
+  (B38.0 never ran).
+- Push paths staged `repo-push/jak-build38_1.paths` — NOT pushed.

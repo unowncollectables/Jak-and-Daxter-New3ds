@@ -1,0 +1,1430 @@
+[
+ {
+  "file": "math",
+  "kind": "defun",
+  "name": "truncate",
+  "err": null
+ },
+ {
+  "file": "math",
+  "kind": "defun",
+  "name": "integral?",
+  "err": null
+ },
+ {
+  "file": "math",
+  "kind": "defun",
+  "name": "fractional-part",
+  "err": null
+ },
+ {
+  "file": "math",
+  "kind": "defun",
+  "name": "log2",
+  "err": null
+ },
+ {
+  "file": "math",
+  "kind": "defun",
+  "name": "seek",
+  "err": null
+ },
+ {
+  "file": "math",
+  "kind": "defun",
+  "name": "lerp",
+  "err": null
+ },
+ {
+  "file": "math",
+  "kind": "defun",
+  "name": "lerp-scale",
+  "err": null
+ },
+ {
+  "file": "math",
+  "kind": "defun",
+  "name": "lerp-clamp",
+  "err": null
+ },
+ {
+  "file": "math",
+  "kind": "defun",
+  "name": "seekl",
+  "err": null
+ },
+ {
+  "file": "math",
+  "kind": "defun",
+  "name": "rand-vu-init",
+  "err": null
+ },
+ {
+  "file": "math",
+  "kind": "defun",
+  "name": "rand-vu",
+  "err": null
+ },
+ {
+  "file": "math",
+  "kind": "defun",
+  "name": "rand-vu-nostep",
+  "err": null
+ },
+ {
+  "file": "math",
+  "kind": "defun",
+  "name": "rand-vu-float-range",
+  "err": null
+ },
+ {
+  "file": "math",
+  "kind": "defun",
+  "name": "rand-vu-percent?",
+  "err": null
+ },
+ {
+  "file": "math",
+  "kind": "defun",
+  "name": "rand-vu-int-range",
+  "err": null
+ },
+ {
+  "file": "math",
+  "kind": "defun",
+  "name": "rand-vu-int-count",
+  "err": null
+ },
+ {
+  "file": "math",
+  "kind": "defun",
+  "name": "rand-uint31-gen",
+  "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+ },
+ {
+  "file": "vector-h",
+  "kind": "defmethod",
+  "name": "new bit-array",
+  "err": null
+ },
+ {
+  "file": "vector-h",
+  "kind": "defmethod",
+  "name": "length ((this",
+  "err": null
+ },
+ {
+  "file": "vector-h",
+  "kind": "defmethod",
+  "name": "asize-of ((this",
+  "err": null
+ },
+ {
+  "file": "vector-h",
+  "kind": "defmethod",
+  "name": "get-bit ((this",
+  "err": null
+ },
+ {
+  "file": "vector-h",
+  "kind": "defmethod",
+  "name": "clear-bit ((this",
+  "err": null
+ },
+ {
+  "file": "vector-h",
+  "kind": "defmethod",
+  "name": "set-bit ((this",
+  "err": null
+ },
+ {
+  "file": "vector-h",
+  "kind": "defmethod",
+  "name": "clear-all! ((this",
+  "err": null
+ },
+ {
+  "file": "vector-h",
+  "kind": "defmethod",
+  "name": "print ((this",
+  "err": null
+ },
+ {
+  "file": "vector-h",
+  "kind": "defmethod",
+  "name": "inspect ((this",
+  "err": null
+ },
+ {
+  "file": "vector-h",
+  "kind": "defmethod",
+  "name": "print ((this",
+  "err": null
+ },
+ {
+  "file": "vector-h",
+  "kind": "defun",
+  "name": "vector-dot",
+  "err": null
+ },
+ {
+  "file": "vector-h",
+  "kind": "defun",
+  "name": "vector-dot-vu",
+  "err": null
+ },
+ {
+  "file": "vector-h",
+  "kind": "defun",
+  "name": "vector4-dot",
+  "err": null
+ },
+ {
+  "file": "vector-h",
+  "kind": "defun",
+  "name": "vector4-dot-vu",
+  "err": null
+ },
+ {
+  "file": "vector-h",
+  "kind": "defun",
+  "name": "vector+!",
+  "err": null
+ },
+ {
+  "file": "vector-h",
+  "kind": "defun",
+  "name": "vector-!",
+  "err": null
+ },
+ {
+  "file": "vector-h",
+  "kind": "defun",
+  "name": "vector-zero!",
+  "err": null
+ },
+ {
+  "file": "vector-h",
+  "kind": "defun",
+  "name": "vector-reset!",
+  "err": null
+ },
+ {
+  "file": "vector-h",
+  "kind": "defun",
+  "name": "vector-copy!",
+  "err": null
+ },
+ {
+  "file": "matrix-h",
+  "kind": "defun",
+  "name": "matrix-copy!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-cross!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector+float!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector*!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector+*!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-*!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector/!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-float*!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-average!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector+float*!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector--float*!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-float/!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-negate!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-negate-in-place!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector=",
+  "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-delta",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-seek!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-seek-2d-xz-smooth!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-seek-2d-yz-smooth!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-seek-3d-smooth!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "seek-with-smooth",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-identity!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-seconds",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-seconds!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-v!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-v+!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-v*float+!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-v++!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-v*float!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-v*float++!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-to-ups!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-from-ups!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-length",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-length-squared",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-xz-length-squared",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-xz-length",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-vector-distance",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-vector-distance-squared",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-vector-xz-distance",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-vector-xz-distance-squared",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-normalize!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-normalize-ret-len!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-normalize-copy!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-xz-normalize!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-length-max!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-xz-length-max!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-rotate-around-y!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "rotate-y<-vector+vector",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-cvt.w.s!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-cvt.s.w!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "rot-zxy-from-vector!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "rot-zyx-from-vector!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-lerp!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-lerp-clamp!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector4-lerp!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector4-lerp-clamp!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-degi",
+  "err": "Error during codegen: do_codegen_armv6: Int128Math2Asm has no ARMv6 lowering (named, PROPER-0)"
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-degf",
+  "err": "Error during codegen: do_codegen_armv6: Int128Math2Asm has no ARMv6 lowering (named, PROPER-0)"
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-degmod",
+  "err": "Error during codegen: do_codegen_armv6: Int128Math2Asm has no ARMv6 lowering (named, PROPER-0)"
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-deg-diff",
+  "err": "Error during codegen: do_codegen_armv6: Int128Math2Asm has no ARMv6 lowering (named, PROPER-0)"
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector-deg-lerp-clamp!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector3s-copy!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector3s+!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector3s*float!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "vector3s-!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "spheres-overlap?",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "sphere<-vector!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "sphere<-vector+r!",
+  "err": null
+ },
+ {
+  "file": "vector",
+  "kind": "defun",
+  "name": "rand-vu-sphere-point!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defmethod",
+  "name": "inspect ((this",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defmethod",
+  "name": "inspect ((this",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-identity!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix+!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix*!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrixp*!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "vector-matrix*!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "vector-rotate*!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "vector3s-matrix*!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "vector3s-rotate*!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-transpose!",
+  "err": "Error during codegen: do_codegen_armv6: Int128Math3Asm has no ARMv6 lowering (named, PROPER-0)"
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-inverse-of-rot-trans!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-4x4-inverse!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-translate!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-translate+!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-scale!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "scale-matrix!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-inv-scale!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "column-scale-matrix!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-rotate-x!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-rotate-y!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-rotate-z!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-rotate-zyx!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-rotate-xyz!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-rotate-zxy!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-rotate-yxz!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-rotate-yzx!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-rotate-yxy!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-rotate-yx!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-axis-sin-cos-vu!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-axis-sin-cos!",
+  "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-axis-angle!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-lerp!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-3x3-determinant",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix3-determinant",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-3x3-inverse!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-3x3-inverse-transpose!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix3-inverse-transpose!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-4x4-determinant",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-4x4-inverse-transpose!",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defun",
+  "name": "matrix-y-angle",
+  "err": null
+ },
+ {
+  "file": "matrix",
+  "kind": "defmethod",
+  "name": "transform-vectors! ((this",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defmethod",
+  "name": "inspect ((this",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-axis-angle!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-vector-angle!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "vector-angle<-quaternion!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-zero!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-identity!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-i!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-j!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-k!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-copy!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-set!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion+!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-negate!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-conjugate!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-float*!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-float/!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-norm2",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-norm",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-normalize!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-inverse!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-dot",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion*!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-right-mult-matrix!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-left-mult-matrix!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion->matrix",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "matrix->quaternion",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "matrix-with-scale->quaternion",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-vector-len",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-log!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-exp!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-slerp!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-pseudo-slerp!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-zxy!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "vector-x-quaternion!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "vector-y-quaternion!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "vector-z-quaternion!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-y-angle",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-vector-y-angle",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-rotate-local-x!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-rotate-local-y!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-rotate-local-z!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-rotate-y!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-rotate-x!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-rotate-z!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-delta-y",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-rotate-y-to-vector!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "vector-rotate-y!",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "vector-y-angle",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "vector-x-angle",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaterion<-rotate-y-vector",
+  "err": null
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun-debug",
+  "name": "quaternion-validate",
+  "err": "The symbol pp was looked up as a global variable, but it does not exist."
+ },
+ {
+  "file": "quaternion",
+  "kind": "defun",
+  "name": "quaternion-xz-angle",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "radmod",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "deg-",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "deg-diff",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "deg-seek",
+  "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "deg-seek-smooth",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "deg-lerp-clamp",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "sin",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "sin-rad",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "vector-sin-rad!",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "cos-rad",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "vector-cos-rad!",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "vector-sincos-rad!",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "sincos-rad!",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "sincos!",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "vector-rad<-vector-deg!",
+  "err": "Error during codegen: do_codegen_armv6: Int128Math2Asm has no ARMv6 lowering (named, PROPER-0)"
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "vector-rad<-vector-deg/2!",
+  "err": "Error during codegen: do_codegen_armv6: Int128Math2Asm has no ARMv6 lowering (named, PROPER-0)"
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "vector-sincos!",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "tan-rad",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "cos",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "tan",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "atan0",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "atan-series-rad",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "atan-rad",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "sign",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "atan2-rad",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "exp",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "atan",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "asin",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "acos",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "acos-rad",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "sinerp",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "sinerp-clamp",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "coserp",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "coserp-clamp",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "coserp180",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "coserp180-clamp",
+  "err": null
+ },
+ {
+  "file": "trigonometry",
+  "kind": "defun",
+  "name": "ease-in-out",
+  "err": null
+ }
+]
