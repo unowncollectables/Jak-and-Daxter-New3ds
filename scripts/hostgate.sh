@@ -26,6 +26,15 @@ if [ -f "$ROOT/tools/rung3/mkcorpus_game.py" ] && \
 else
   CORPUS="$TREE/gklite/corpus-b57.gc"
 fi
+# Build 61: GAME.CGO ladder corpus (tools/rung3/game_ladder.py) layers
+# every compilable form of the game.gd objects up to main.o on top of
+# corpus-b59. It must have been generated from the current b59 base.
+if [ -f "$TREE/gklite/corpus-b61.gc" ] && [ "${GAME_LADDER:-1}" = 1 ]; then
+  python3 - "$CORPUS" "$TREE/gklite/corpus-b61.gc" <<'PY' || { echo "ERROR: corpus-b61 stale vs $CORPUS - rerun tools/rung3/game_ladder.py" >&2; exit 1; }
+import sys; b=open(sys.argv[1]).read(); l=open(sys.argv[2]).read(); sys.exit(0 if l.startswith(b) else 1)
+PY
+  CORPUS="$TREE/gklite/corpus-b61.gc"
+fi
 if [ ! -f "$CORPUS" ]; then
   echo "ERROR: missing $CORPUS (mkcorpus_boot/game failed)" >&2
   exit 1

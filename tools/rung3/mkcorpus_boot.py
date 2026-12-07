@@ -75,6 +75,7 @@ DEF_HEADS = {
 
 base = open(os.path.join(TREE, 'gklite', 'corpus-b40.gc'), encoding='utf-8').read()
 cnames = set()
+declared_only = set()  # Build 61: names seen only via define-extern
 for fm in forms(base):
     t = fm.split()
     if not t:
@@ -82,6 +83,11 @@ for fm in forms(base):
     if t[0] in ('(defun', '(define', '(deftype', '(defmacro', '(defglobalconstant',
                 '(defun-debug', '(define-extern'):
         if len(t) > 1:
+            if t[0] == '(define-extern':
+                if t[1] not in cnames:
+                    declared_only.add(t[1])
+            else:
+                declared_only.discard(t[1])
             cnames.add(t[1])
 
 out = [base, '\n;; ==== Build 57: KERNEL.CGO ARMv6 objects (boot inventory) ====\n',
@@ -129,8 +135,16 @@ for rel in KERNEL:
             out.append(f';; SKIP (top-level new): {head} {name}\n')
             skipped.append((rel, f'new:{name}'))
             continue
-        if head in ('defun', 'defun-debug', 'define', 'define-extern', 'defmacro',
-                    'defglobalconstant', 'deftype', 'defconstant') and name in cnames:
+        # Build 61: a prior `define-extern` only declares the name -- it must
+        # not suppress the real defun (B60 shipped execute-process-tree as
+        # sym-without-func because gkernel-h's define-extern blocked it).
+        if head == 'define-extern' and name in cnames:
+            out.append(f';; SKIP (already declared): {head} {name}\n')
+            skipped.append(key)
+            continue
+        if head in ('defun', 'defun-debug', 'define', 'defmacro',
+                    'defglobalconstant', 'deftype', 'defconstant') and name in cnames \
+                and name not in declared_only:
             out.append(f';; SKIP (PROPER corpus defines it): {head} {name}\n')
             skipped.append(key)
             continue
@@ -142,6 +156,10 @@ for rel in KERNEL:
         added += 1
         if head in ('defun', 'defun-debug', 'define', 'deftype', 'defmacro',
                     'defglobalconstant', 'define-extern', 'defconstant'):
+            if head == 'define-extern' and name not in cnames:
+                declared_only.add(name)
+            elif head != 'define-extern':
+                declared_only.discard(name)
             cnames.add(name)
 
 dst = os.path.join(TREE, 'gklite', 'corpus-b57.gc')

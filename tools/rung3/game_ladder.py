@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Build 61: GAME.CGO ladder. Walk goal_src/jak1/dgos/game.gd in load
+order (open-source OpenGOAL sources only -- nothing from the disc), and
+add every compilable top-level form of each object on top of the active
+corpus (KERNEL + B58/B59 GAME). Whole object first; on failure split in
+halves recursively so one bad form only costs log2(n) compiles. Writes
+corpus-b61.gc into the tree plus ladder.json (per-object ok/gap/skip,
+first hard blocker). Usage: game_ladder.py [STOP_INDEX] (default: main.o)."""
+import json, os, re, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from perform import forms  # noqa
+from game_inventory import GAME_B58, GAME_B59  # noqa
+
+JP = os.environ.get('JAK_PROJECT', os.path.expanduser('~/jak-toolchain/jak-project'))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
+TREE = os.environ['CORPUS_TREE']
+O = os.environ.get('LADDER_OUT', os.path.expanduser('~/jak-toolchain/out/ladder'))
+os.makedirs(O, exist_ok=True)
+SEED = f'{ROOT}/tools/opengoal/seed-symbols-b35.txt'
+SRC = f'{JP}/goal_src/jak1'
+
+HOST_OWNED = {
+    'format', 'gk-format', 'gk-kmalloc', 'gk-kfree', 'gk-new', 'gk-suspend',
+    'gk-throw', 'gk-exit-process', 'gk-pool-alloc', 'gk-pool-free',
+    'gk-catch-begin', 'gk-catch-end', 'gk-catch-arm',
+}
+DEF_HEADS = {
+    'defun', 'defun-debug', 'defun-recursive', 'defmethod', 'defmacro',
+    'defglobalconstant', 'defconstant', 'define', 'define-extern',
+    'deftype', 'declare-type', 'defenum', 'defbehavior', 'defstate',
+    'defpartgroup', 'defpart', 'defskelgroup',
+}
+NAMED = ('defun', 'defun-debug', 'define', 'deftype', 'defmacro', 'defglobalconstant',
+         'defconstant', 'defenum', 'defbehavior')
+
+order = re.findall(r'"([^"]+)\.o"', open(f'{SRC}/dgos/game.gd').read())
+stop = int(sys.argv[1]) if len(sys.argv) > 1 else order.index('main')
+done_rel = set(GAME_B58 + GAME_B59)
+paths = {}
+for dp, _, fs in os.walk(SRC):
+    for f in fs:
+        if f.endswith('.gc'):
+            paths.setdefault(f[:-3], os.path.relpath(os.path.join(dp, f), SRC)[:-3])
+
+def compile_text(t):
+    p = f'{O}/try.gc'
+    open(p, 'w', encoding='utf-8').write(t)
+    r = subprocess.run(['./armv6-bin/goalc-armv6-slice', '--corpus', p,
+                        '--out-slice', f'{O}/try.s', '--out-manifest', f'{O}/try.h',
+                        '--seed-symbols', SEED], cwd=JP, capture_output=True, text=True)
+    if r.returncode == 0:
+        return None
+    log = re.sub(r'\x1b\[[0-9;]*m', '', r.stdout + r.stderr)
+    m = re.search(r'-- Compilation Error! --\n(.*?)\n', log)
+    if m:
+        return m.group(1).strip()
+    m = re.search(r'error: (.*)', log)
+    return (m.group(1) if m else log[-300:]).strip().replace('\n', ' ')
+
+base_path = os.path.join(TREE, 'gklite', 'corpus-b59.gc')
+ctx = open(base_path, encoding='utf-8').read()
+assert compile_text(ctx) is None, 'base corpus does not compile'
+defined, declared = set(), set()
+for fm in forms(ctx):
+    t = fm.split()
+    if len(t) > 1 and t[0][1:] in NAMED + ('define-extern',):
+        (declared if t[0] == '(define-extern' else defined).add(t[1])
+declared -= defined
+parts = [ctx, '\n;; ==== Build 61: GAME.CGO ladder (game.gd load order) ====\n']
+report = []
+t0 = time.time()
+
+def classify(head, name, fm):
+    if head in ('in-package', 'bundles', 'require') or 'CGO' in name or name.endswith('.gc'):
+        return 'debris'
+    if head not in DEF_HEADS and not head.startswith('#'):
+        return 'exec'
+    if head.startswith('#') and ('(new ' in fm or "(new '" in fm):
+        return 'cond-new'
+    if head == 'define' and ('(new ' in fm or "(new '" in fm):
+        return 'new'
+    if name in HOST_OWNED and head in ('define', 'defun', 'defun-debug', 'define-extern'):
+        return 'host'
+    if head == 'define-extern' and (name in defined or name in declared):
+        return 'dup'
+    if head in NAMED and name in defined:
+        return 'dup'
+    return None
+
+for idx, obj in enumerate(order[:stop + 1]):
+    rel = paths.get(obj)
+    ent = {'i': idx, 'obj': obj, 'rel': rel, 'ok': 0, 'gap': 0, 'skip': {}, 'gaps': [], 'defuns': []}
+    report.append(ent)
+    if rel is None:
+        ent['note'] = 'no source in goal_src (skipped)'
+        continue
+    if rel in done_rel:
+        ent['note'] = 'already in corpus-b59 (B58/B59)'
+        continue
+    text = open(f'{SRC}/{rel}.gc', encoding='utf-8').read()
+    cand = []
+    for fm in forms(text):
+        t = fm.split()
+        head = t[0][1:] if t else ''
+        name = t[1] if len(t) > 1 else ''
+        if head == 'defmethod' and len(t) > 2:
+            name = f'{t[1]} {t[2]}'
+        why = classify(head, name, fm)
+        if why:
+            ent['skip'][why] = ent['skip'].get(why, 0) + 1
+            continue
+        cand.append((head, name, fm))
+    cur = ''.join(parts)
+    acc = []
+
+    def add(chunk):
+        global cur
+        if not chunk:
+            return
+        txt = ''.join(fm + '\n' for _, _, fm in chunk)
+        err = compile_text(cur + txt)
+        if err is None:
+            cur += txt
+            acc.extend(chunk)
+            return
+        if len(chunk) == 1:
+            h, n, _ = chunk[0]
+            ent['gaps'].append({'kind': h, 'name': n, 'err': err[:240]})
+            return
+        mid = len(chunk) // 2
+        add(chunk[:mid])
+        add(chunk[mid:])
+    add(cand)
+    parts.append(f'\n;; ---- goal_src/jak1/{rel}.gc (GAME idx {idx}) ----\n')
+    for h, n, fm in acc:
+        parts.append(fm + '\n')
+        if h in NAMED:
+            defined.add(n); declared.discard(n)
+        elif h == 'define-extern':
+            declared.add(n)
+        if h in ('defun', 'defun-debug', 'defbehavior'):
+            ent['defuns'].append(n)
+    ent['ok'], ent['gap'] = len(acc), len(ent['gaps'])
+    print(f'[{idx:3d}] {obj:28s} ok={ent["ok"]:4d} gap={ent["gap"]:3d} skip={sum(ent["skip"].values()):3d} '
+          f't={time.time()-t0:6.0f}s', flush=True)
+    json.dump({'stop': stop, 'objs': report}, open(f'{O}/ladder.json', 'w'), indent=1)
+
+out = ''.join(parts)
+assert compile_text(out) is None
+open(os.path.join(TREE, 'gklite', 'corpus-b61.gc'), 'w', encoding='utf-8').write(out)
+json.dump({'stop': stop, 'objs': report}, open(f'{O}/ladder.json', 'w'), indent=1)
+print('DONE', sum(e['ok'] for e in report), 'forms', time.time() - t0, 's')
