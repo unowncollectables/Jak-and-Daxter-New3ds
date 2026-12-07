@@ -8,6 +8,11 @@ go / redefine / park. This page is the programme state in one
 read; the evidence lives in the verdict files and work logs it
 points at.
 
+**Build 63 (spike2-b63, SHA1 9243440a…): GOOS forms + first defstates.**
+seval/desfun are no longer skipped. A retry pass recovered 93 forms, giving
+57 defstates and 46 defparts. The ladder now runs to gd 272 (entity...water):
+syms=3217 funcs=2673. display-loop still waits on the *debug-segment* block in
+pckernel-h. 64-bit is deferred (needs register pairs). Gate ALL-PASS, tmd 63.0.0, CIA only.
 **Build 62 (spike2-b62, SHA1 ff52477d…): GAME ladder reaches main.o.**
 text-h root cause: the statics image overflowed its 16 KiB region, so
 statics_build refused it. EE layout v2 gives statics 256K, types at 0x80000

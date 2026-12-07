@@ -31,13 +31,20 @@ DEF_HEADS = {
     'defglobalconstant', 'defconstant', 'define', 'define-extern',
     'deftype', 'declare-type', 'defenum', 'defbehavior', 'defstate',
     'defpartgroup', 'defpart', 'defskelgroup',
+    # Build 63: compile-time-only GOOS forms. B62 skipped them as
+    # load-time exec, so *last-field-id* (defpart, 125 gaps) and
+    # *defstate-type-stack* (defstate, 122 gaps) were never defined.
+    'seval', 'desfun',
 }
 NAMED = ('defun', 'defun-debug', 'define', 'deftype', 'defmacro', 'defglobalconstant',
          'defconstant', 'defenum', 'defbehavior')
 
 order = re.findall(r'"([^"]+)\.o"', open(f'{SRC}/dgos/game.gd').read())
 REPLAY = os.environ.get('LADDER_REPLAY')  # Build 61: rebuild from a saved ladder.json
-replay = {e['obj']: e for e in json.load(open(REPLAY))['objs']} if REPLAY else None
+_rj = json.load(open(REPLAY)) if REPLAY else None
+replay = {e['obj']: e for e in _rj['objs']} if REPLAY else None
+replay_retried = [tuple(x) for x in _rj.get('retried', [])] if REPLAY else []
+held = {}  # (obj, head, name) -> form text, appended after the walk
 stop = int(sys.argv[1]) if len(sys.argv) > 1 else order.index('main')
 done_rel = set(GAME_B58 + GAME_B59)
 paths = {}
@@ -155,7 +162,17 @@ for idx, obj in enumerate(order[:stop + 1]):
             continue
         badk = {(g['kind'], g['name']) for g in replay[obj]['gaps']}
         ent['gaps'] = replay[obj]['gaps']
-        acc = [c for c in cand if (c[0], c[1]) not in badk]
+        rset = {(h, n) for o, h, n in replay_retried if o == obj}
+        for c in cand:
+            if (c[0], c[1]) in rset:
+                held[(obj, c[0], c[1])] = c[2]
+        acc = [c for c in cand if (c[0], c[1]) not in badk and (c[0], c[1]) not in rset]
+        if any(c[0] in ('seval', 'desfun') for c in acc):
+            # new since the saved run: verify once, drop them if they break
+            txt = ''.join(fm + '\n' for _, _, fm in acc)
+            if compile_text(cur + txt) is not None:
+                acc = [c for c in acc if c[0] not in ('seval', 'desfun')]
+                ent['note_goos'] = 'seval/desfun dropped (compile error)'
     else:
         add(cand)
     parts.append(f'\n;; ---- goal_src/jak1/{rel}.gc (GAME idx {idx}) ----\n')
@@ -174,8 +191,67 @@ for idx, obj in enumerate(order[:stop + 1]):
           f't={time.time()-t0:6.0f}s', flush=True)
     json.dump({'stop': stop, 'objs': report}, open(f'{O}/ladder.json', 'w'), indent=1)
 
+if replay_retried:
+    last = None
+    for o, h, n in replay_retried:
+        if (o, h, n) in held:
+            if o != last:
+                parts.append(f'\n;; ---- Build 63 retry (forward ref / GOOS) from {o} ----\n')
+                last = o
+            parts.append(held[(o, h, n)] + '\n')
+retried_record = list(replay_retried)
+
+# Build 63: retry pass -- forms that failed only because a symbol was
+# defined later in load order (e.g. main's display-loop needs entity's
+# *entity-debug-inspect*) get one more try on top of the full corpus.
+if os.environ.get('LADDER_RETRY'):
+    cur = ''.join(parts)
+    retried = []
+    for ent in report:
+        if not ent.get('rel') or 'note' in ent:
+            continue
+        keep_gaps = []
+        bad = {(g['kind'], g['name']) for g in ent['gaps']
+               if 'does not exist' in g['err'] or 'looked up' in g['err']
+               or 'not defined' in g['err'] or 'No method or function' in g['err']}
+        if not bad:
+            continue
+        text = open(f'{SRC}/{ent["rel"]}.gc', encoding='utf-8').read()
+        chunk = []
+        for fm in forms(text):
+            t = fm.split()
+            head = t[0][1:] if t else ''
+            name = t[1] if len(t) > 1 else ''
+            if head == 'defmethod' and len(t) > 2:
+                name = f'{t[1]} {t[2]}'
+            if (head, name) in bad:
+                chunk.append((head, name, fm))
+        got = []
+        def radd(ch):
+            global cur
+            if not ch:
+                return
+            txt = ''.join(f + '\n' for _, _, f in ch)
+            if compile_text(cur + txt) is None:
+                cur += txt; got.extend(ch); return
+            if len(ch) > 1:
+                m = len(ch) // 2; radd(ch[:m]); radd(ch[m:])
+        radd(chunk)
+        if got:
+            parts.append(f'\n;; ---- Build 63 retry (forward ref / GOOS) from {ent["obj"]} ----\n')
+        for head, name, fm in got:
+            parts.append(fm + '\n')
+            retried.append(f'{ent["obj"]}:{name}')
+            retried_record.append([ent['obj'], head, name])
+            ent['gaps'] = [g for g in ent['gaps'] if (g['kind'], g['name']) != (head, name)]
+            ent['ok'] += 1; ent['gap'] -= 1
+            if head in ('defun', 'defun-debug', 'defbehavior'):
+                ent['defuns'].append(name)
+        print(f'retry {ent["obj"]}: {len(got)}/{len(chunk)}', flush=True)
+    print('RETRY accepted', len(retried), retried[:40], flush=True)
+
 out = ''.join(parts)
 assert compile_text(out) is None
 open(os.path.join(TREE, 'gklite', 'corpus-b61.gc'), 'w', encoding='utf-8').write(out)
-json.dump({'stop': stop, 'objs': report}, open(f'{O}/ladder.json', 'w'), indent=1)
+json.dump({'stop': stop, 'objs': report, 'retried': retried_record}, open(f'{O}/ladder.json', 'w'), indent=1)
 print('DONE', sum(e['ok'] for e in report), 'forms', time.time() - t0, 's')

@@ -29,6 +29,11 @@ fi
 # Build 61: GAME.CGO ladder corpus (tools/rung3/game_ladder.py) layers
 # every compilable form of the game.gd objects up to main.o on top of
 # corpus-b59. It must have been generated from the current b59 base.
+# Build 63: corpus-b61.gc (~3 MB) is tracked gzipped (clean-guard 3 MB cap);
+# the .gz is the exact ladder output (replay can't reproduce retry order).
+if [ -f "$TREE/gklite/corpus-b61.gc.gz" ] && [ "${GAME_LADDER:-1}" = 1 ]; then
+  gzip -dc "$TREE/gklite/corpus-b61.gc.gz" > "$TREE/gklite/corpus-b61.gc"
+fi
 if [ -f "$TREE/gklite/corpus-b61.gc" ] && [ "${GAME_LADDER:-1}" = 1 ]; then
   python3 - "$CORPUS" "$TREE/gklite/corpus-b61.gc" <<'PY' || { echo "ERROR: corpus-b61 stale vs $CORPUS - rerun tools/rung3/game_ladder.py" >&2; exit 1; }
 import sys; b=open(sys.argv[1]).read(); l=open(sys.argv[2]).read(); sys.exit(0 if l.startswith(b) else 1)

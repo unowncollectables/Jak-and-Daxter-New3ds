@@ -23,6 +23,7 @@ DEF_HEADS = {
     'defun', 'defun-debug', 'defun-recursive', 'defmethod', 'defmacro',
     'defglobalconstant', 'defconstant', 'define', 'define-extern',
     'deftype', 'declare-type', 'defenum', 'defbehavior', 'defstate',
+    'seval', 'desfun',  # Build 63: compile-time GOOS state (defstate/defpart need it)
 }
 
 inv_cands = [

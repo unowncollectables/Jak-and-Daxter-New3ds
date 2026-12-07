@@ -1,0 +1,9 @@
+model sage-like mixed        n= 4156 n1= 1399 n2= 1398 n3=1359 runs=75/1240/1355 diffs=0
+model eichar-like mixed      n= 3000 n1=  992 n2= 1020 n3= 988 runs=84/946/988 diffs=0
+model bucket1 only           n=  977 n1=  977 n2=    0 n3=   0 runs=40/0/0 diffs=0
+model bucket2 only           n= 1234 n1=    0 n2= 1234 n3=   0 runs=0/891/0 diffs=0
+model bucket3 only           n=  555 n1=    0 n2=    0 n3= 555 runs=0/0/551 diffs=0
+model single vertex          n=    1 n1=    1 n2=    0 n3=   0 runs=1/0/0 diffs=0
+model max bones              n=   64 n1=   19 n2=   17 n3=  28 runs=17/17/28 diffs=0
+affine walk: 20000 trials memcmp-clean
+GATE: PASS
