@@ -31,7 +31,14 @@ fi
 # corpus-b59. It must have been generated from the current b59 base.
 # Build 63: corpus-b61.gc (~3 MB) is tracked gzipped (clean-guard 3 MB cap);
 # the .gz is the exact ladder output (replay can't reproduce retry order).
-if [ -f "$TREE/gklite/corpus-b61.gc.gz" ] && [ "${GAME_LADDER:-1}" = 1 ]; then
+# Build 64: index-based ladder records replay byte-exact, so the corpus is
+# rebuilt from the tracked record (gklite/ladder-*.json) in seconds.
+LREC=$(ls "$TREE"/gklite/ladder-b*.json 2>/dev/null | tail -1)
+if [ -n "$LREC" ] && [ "${GAME_LADDER:-1}" = 1 ]; then
+  STOP=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['stop'])" "$LREC")
+  env -u LADDER_RETRY -u LADDER_BOOTSTRAP CORPUS_TREE="$TREE" LADDER_OUT="$OUT/ladder-replay" \
+    LADDER_REPLAY="$LREC" python3 "$ROOT/tools/rung3/game_ladder.py" "$STOP" | tail -1
+elif [ -f "$TREE/gklite/corpus-b61.gc.gz" ] && [ "${GAME_LADDER:-1}" = 1 ]; then
   gzip -dc "$TREE/gklite/corpus-b61.gc.gz" > "$TREE/gklite/corpus-b61.gc"
 fi
 if [ -f "$TREE/gklite/corpus-b61.gc" ] && [ "${GAME_LADDER:-1}" = 1 ]; then

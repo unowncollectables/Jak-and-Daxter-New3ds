@@ -20,3 +20,5 @@ scripts/_tmp-debug-tree.sh
 phase1/spike2-b62/source/gkslice.s
 phase1/spike2-b63/source/gkslice.s
 phase1/spike2-b63/gklite/corpus-b61.gc
+phase1/spike2-b64/source/gkslice.s
+phase1/spike2-b64/gklite/corpus-b61.gc

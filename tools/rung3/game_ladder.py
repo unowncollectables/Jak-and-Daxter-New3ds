@@ -40,11 +40,16 @@ NAMED = ('defun', 'defun-debug', 'define', 'deftype', 'defmacro', 'defglobalcons
          'defconstant', 'defenum', 'defbehavior')
 
 order = re.findall(r'"([^"]+)\.o"', open(f'{SRC}/dgos/game.gd').read())
-REPLAY = os.environ.get('LADDER_REPLAY')  # Build 61: rebuild from a saved ladder.json
+# Build 64: records are index-based (position in the object's expanded
+# form list), so a replay reproduces the corpus byte-for-byte. Legacy
+# (B61-B63) name-keyed records are bootstrapped from the exact corpus
+# text they produced (LADDER_BOOTSTRAP=corpus file).
+REPLAY = os.environ.get('LADDER_REPLAY')
 _rj = json.load(open(REPLAY)) if REPLAY else None
 replay = {e['obj']: e for e in _rj['objs']} if REPLAY else None
-replay_retried = [tuple(x) for x in _rj.get('retried', [])] if REPLAY else []
-held = {}  # (obj, head, name) -> form text, appended after the walk
+replay_retried = [tuple(x) for x in _rj.get('retried_idx', [])] if REPLAY else []
+UNWRAP = not os.environ.get('LADDER_NO_UNWRAP')
+RETRY = os.environ.get('LADDER_RETRY', '')          # '1' = all objects, else comma list
 stop = int(sys.argv[1]) if len(sys.argv) > 1 else order.index('main')
 done_rel = set(GAME_B58 + GAME_B59)
 paths = {}
@@ -68,6 +73,36 @@ def compile_text(t):
     m = re.search(r'error: (.*)', log)
     return (m.group(1) if m else log[-300:]).strip().replace('\n', ' ')
 
+def mkey(fm):
+    """defmethod identity 'method type' for both old and new syntax."""
+    t = fm.split()
+    if len(t) < 3:
+        return None
+    if t[2].startswith('(('):
+        return f"{t[1]} {t[3].rstrip(')')}" if len(t) > 3 else None
+    return f"{t[1]} {t[2]}"
+
+def form_name(fm):
+    t = fm.split()
+    head = t[0][1:] if t else ''
+    name = t[1] if len(t) > 1 else ''
+    if head == 'defmethod':
+        name = mkey(fm) or name   # Build 64: was "m ((this" (collided)
+    return head, name
+
+def expand(text):
+    """Top-level forms; Build 64 unwraps (when *debug-segment* ...) blocks
+    (debug segment assumed ON, as on a debug build) into their inner forms,
+    marked so (new 'debug X) defines inside them are allowed."""
+    out = []  # (stable idx = top*1000 + sub, form, in_debug_block)
+    for top, fm in enumerate(forms(text)):
+        if UNWRAP and re.match(r'\(when\s+\*debug-segment\*\s', fm):
+            for k, sub in enumerate(forms(fm[1:-1])):
+                out.append((top * 1000 + k + 1, sub, True))
+        else:
+            out.append((top * 1000, fm, False))
+    return out
+
 base_path = os.path.join(TREE, 'gklite', 'corpus-b59.gc')
 ctx = open(base_path, encoding='utf-8').read()
 assert compile_text(ctx) is None, 'base corpus does not compile'
@@ -80,22 +115,12 @@ declared -= defined
 parts = [ctx, '\n;; ==== Build 61: GAME.CGO ladder (game.gd load order) ====\n']
 report = []
 t0 = time.time()
-
-def mkey(fm):
-    """defmethod identity 'method type' for both old and new syntax."""
-    t = fm.split()
-    if len(t) < 3:
-        return None
-    if t[2].startswith('(('):
-        return f"{t[1]} {t[3].rstrip(')')}" if len(t) > 3 else None
-    return f"{t[1]} {t[2]}"
-
 methods = set()
 for fm in forms(ctx):
     if fm.startswith('(defmethod'):
         methods.add(mkey(fm))
 
-def classify(head, name, fm):
+def classify(head, name, fm, dbg):
     if head in ('in-package', 'bundles', 'require') or 'CGO' in name or name.endswith('.gc'):
         return 'debris'
     if head not in DEF_HEADS and not head.startswith('#'):
@@ -103,7 +128,11 @@ def classify(head, name, fm):
     if head.startswith('#') and ('(new ' in fm or "(new '" in fm):
         return 'cond-new'
     if head == 'define' and ('(new ' in fm or "(new '" in fm):
-        return 'new'
+        # Build 64: inside an unwrapped debug-segment block, a static-heap
+        # (new 'debug X) / (new 'global X) define is allowed (G5 path:
+        # the type's new method -> bridge_new_method -> global heap).
+        if not (dbg and re.search(r"\(new '(debug|global) '", fm)):
+            return 'new'
     if name in HOST_OWNED and head in ('define', 'defun', 'defun-debug', 'define-extern'):
         return 'host'
     if head == 'define-extern' and (name in defined or name in declared):
@@ -111,12 +140,43 @@ def classify(head, name, fm):
     if head in NAMED and name in defined:
         return 'dup'
     if head == 'defmethod' and mkey(fm) in methods:
-        return 'dup-method'  # Build 61: duplicate labels broke the assembler
+        return 'dup-method'
     return None
 
+# legacy bootstrap: map exact corpus text back to indices
+boot = {}       # obj -> set(idx) accepted inline
+boot_retry = [] # [(obj, idx)]
+BOOT = os.environ.get('LADDER_BOOTSTRAP')
+if BOOT:
+    ref = open(BOOT, encoding='utf-8').read()
+    secs = re.split(r'\n;; ---- (goal_src/jak1/\S+\.gc \(GAME idx \d+\)|Build 63 retry \(forward ref / GOOS\) from \S+) ----\n', ref)
+    srcidx = {}
+    def idxmap(obj):
+        if obj not in srcidx:
+            rel = paths[obj]
+            m = {}
+            for i, fm, _ in expand(open(f'{SRC}/{rel}.gc', encoding='utf-8').read()):
+                m.setdefault(fm, []).append(i)
+            srcidx[obj] = m
+        return srcidx[obj]
+    for k in range(1, len(secs), 2):
+        hdr, txt = secs[k], secs[k + 1]
+        if hdr.startswith('goal_src'):
+            obj = order[int(re.search(r'GAME idx (\d+)', hdr).group(1))]
+            m = idxmap(obj); s_ = boot.setdefault(obj, set())
+            for fm in forms(txt):
+                s_.add(m[fm].pop(0))
+        else:
+            obj = hdr.split()[-1]
+            m = idxmap(obj)
+            for fm in forms(txt):
+                boot_retry.append((obj, m[fm].pop(0)))
+
+held = {}
 for idx, obj in enumerate(order[:stop + 1]):
     rel = paths.get(obj)
-    ent = {'i': idx, 'obj': obj, 'rel': rel, 'ok': 0, 'gap': 0, 'skip': {}, 'gaps': [], 'defuns': []}
+    ent = {'i': idx, 'obj': obj, 'rel': rel, 'ok': 0, 'gap': 0, 'skip': {}, 'gaps': [],
+           'defuns': [], 'acc_idx': []}
     report.append(ent)
     if rel is None:
         ent['note'] = 'no source in goal_src (skipped)'
@@ -124,19 +184,14 @@ for idx, obj in enumerate(order[:stop + 1]):
     if rel in done_rel:
         ent['note'] = 'already in corpus-b59 (B58/B59)'
         continue
-    text = open(f'{SRC}/{rel}.gc', encoding='utf-8').read()
     cand = []
-    for fm in forms(text):
-        t = fm.split()
-        head = t[0][1:] if t else ''
-        name = t[1] if len(t) > 1 else ''
-        if head == 'defmethod' and len(t) > 2:
-            name = f'{t[1]} {t[2]}'
-        why = classify(head, name, fm)
+    for i, fm, dbg in expand(open(f'{SRC}/{rel}.gc', encoding='utf-8').read()):
+        head, name = form_name(fm)
+        why = classify(head, name, fm, dbg)
         if why:
             ent['skip'][why] = ent['skip'].get(why, 0) + 1
             continue
-        cand.append((head, name, fm))
+        cand.append((i, head, name, fm))
     cur = ''.join(parts)
     acc = []
 
@@ -144,40 +199,59 @@ for idx, obj in enumerate(order[:stop + 1]):
         global cur
         if not chunk:
             return
-        txt = ''.join(fm + '\n' for _, _, fm in chunk)
+        txt = ''.join(c[3] + '\n' for c in chunk)
         err = compile_text(cur + txt)
         if err is None:
             cur += txt
             acc.extend(chunk)
             return
         if len(chunk) == 1:
-            h, n, _ = chunk[0]
-            ent['gaps'].append({'kind': h, 'name': n, 'err': err[:240]})
+            i, h, n, _ = chunk[0]
+            ent['gaps'].append({'idx': i, 'kind': h, 'name': n, 'err': err[:240]})
             return
         mid = len(chunk) // 2
         add(chunk[:mid])
         add(chunk[mid:])
-    if replay is not None and obj in replay:
-        if 'note' in replay[obj]:
-            continue
-        badk = {(g['kind'], g['name']) for g in replay[obj]['gaps']}
-        ent['gaps'] = replay[obj]['gaps']
-        rset = {(h, n) for o, h, n in replay_retried if o == obj}
+
+    rec = replay.get(obj) if replay is not None else None
+    if obj in boot or (rec is not None and 'acc_idx' in rec):
+        if obj in boot:
+            okset = boot[obj]
+            rset = {i for o, i in boot_retry if o == obj}
+            gapset = {c[0] for c in cand} - okset - rset
+            # legacy gap list: keep the recorded errors, re-keyed
+            ent['gaps'] = [{'idx': c[0], 'kind': c[1], 'name': c[2], 'err': 'legacy-gap'}
+                           for c in cand if c[0] in gapset]
+            fresh = []
+        else:
+            okset = set(rec['acc_idx'])
+            rset = {i for o, i in replay_retried if o == obj}
+            gapset = {g['idx'] for g in rec['gaps']}
+            ent['gaps'] = list(rec['gaps'])
+            fresh = [c for c in cand if c[0] not in okset | rset | gapset]
         for c in cand:
-            if (c[0], c[1]) in rset:
-                held[(obj, c[0], c[1])] = c[2]
-        acc = [c for c in cand if (c[0], c[1]) not in badk and (c[0], c[1]) not in rset]
-        if any(c[0] in ('seval', 'desfun') for c in acc):
-            # new since the saved run: verify once, drop them if they break
-            txt = ''.join(fm + '\n' for _, _, fm in acc)
-            if compile_text(cur + txt) is not None:
-                acc = [c for c in acc if c[0] not in ('seval', 'desfun')]
-                ent['note_goos'] = 'seval/desfun dropped (compile error)'
+            if c[0] in rset:
+                held[(obj, c[0])] = c
+        acc = [c for c in cand if c[0] in okset]
+        if obj in boot:
+            # forms the legacy run never saw (Build 64 unwrap) are fresh
+            seen = okset | rset
+            fresh = [c for c in cand if c[0] not in seen and c[0] in gapset
+                     and c[0] in {i for i, _, d in expand(open(f'{SRC}/{rel}.gc', encoding='utf-8').read()) if d}]
+            ent['gaps'] = [g for g in ent['gaps'] if g['idx'] not in {c[0] for c in fresh}]
+        if fresh:
+            cur = ''.join(parts) + ''.join(c[3] + '\n' for c in acc)
+            add(fresh)
+            acc.sort(key=lambda c: c[0])
+            print(f'[{idx:3d}] {obj:28s} fresh={len(fresh)} accepted={len([c for c in fresh if c in acc])}', flush=True)
     else:
         add(cand)
+        print(f'[{idx:3d}] {obj:28s} ok={len(acc):4d} gap={len(ent["gaps"]):3d} '
+              f'skip={sum(ent["skip"].values()):3d} t={time.time()-t0:6.0f}s', flush=True)
     parts.append(f'\n;; ---- goal_src/jak1/{rel}.gc (GAME idx {idx}) ----\n')
-    for h, n, fm in acc:
+    for i, h, n, fm in acc:
         parts.append(fm + '\n')
+        ent['acc_idx'].append(i)
         if h in NAMED:
             defined.add(n); declared.discard(n)
         elif h == 'define-extern':
@@ -187,51 +261,41 @@ for idx, obj in enumerate(order[:stop + 1]):
         if h in ('defun', 'defun-debug', 'defbehavior'):
             ent['defuns'].append(n)
     ent['ok'], ent['gap'] = len(acc), len(ent['gaps'])
-    if replay is None or obj not in replay: print(f'[{idx:3d}] {obj:28s} ok={ent["ok"]:4d} gap={ent["gap"]:3d} skip={sum(ent["skip"].values()):3d} '
-          f't={time.time()-t0:6.0f}s', flush=True)
-    json.dump({'stop': stop, 'objs': report}, open(f'{O}/ladder.json', 'w'), indent=1)
+    json.dump({'stop': stop, 'idxver': 2, 'objs': report,
+               'retried_idx': [list(x) for x in (boot_retry if BOOT else replay_retried)]},
+              open(f'{O}/ladder.json', 'w'), indent=1)  # partial record replays too
 
-if replay_retried:
-    last = None
-    for o, h, n in replay_retried:
-        if (o, h, n) in held:
-            if o != last:
-                parts.append(f'\n;; ---- Build 63 retry (forward ref / GOOS) from {o} ----\n')
-                last = o
-            parts.append(held[(o, h, n)] + '\n')
-retried_record = list(replay_retried)
+retried_idx = []
+order_r = boot_retry if BOOT else list(replay_retried)
+last = None
+for o, i in order_r:
+    if (o, i) in held:
+        if o != last:
+            parts.append(f'\n;; ---- Build 63 retry (forward ref / GOOS) from {o} ----\n')
+            last = o
+        c = held[(o, i)]
+        parts.append(c[3] + '\n')
+        retried_idx.append([o, i])
+        e = next(x for x in report if x['obj'] == o)
+        e['ok'] += 1
+        if c[1] in ('defun', 'defun-debug', 'defbehavior'):
+            e['defuns'].append(c[2])
 
-# Build 63: retry pass -- forms that failed only because a symbol was
-# defined later in load order (e.g. main's display-loop needs entity's
-# *entity-debug-inspect*) get one more try on top of the full corpus.
-if os.environ.get('LADDER_RETRY'):
+if RETRY:
+    want = None if RETRY == '1' else set(RETRY.split(','))
     cur = ''.join(parts)
-    retried = []
     for ent in report:
-        if not ent.get('rel') or 'note' in ent:
+        if not ent.get('rel') or 'note' in ent or (want and ent['obj'] not in want):
             continue
-        keep_gaps = []
-        bad = {(g['kind'], g['name']) for g in ent['gaps']
-               if 'does not exist' in g['err'] or 'looked up' in g['err']
-               or 'not defined' in g['err'] or 'No method or function' in g['err']}
-        if not bad:
-            continue
-        text = open(f'{SRC}/{ent["rel"]}.gc', encoding='utf-8').read()
-        chunk = []
-        for fm in forms(text):
-            t = fm.split()
-            head = t[0][1:] if t else ''
-            name = t[1] if len(t) > 1 else ''
-            if head == 'defmethod' and len(t) > 2:
-                name = f'{t[1]} {t[2]}'
-            if (head, name) in bad:
-                chunk.append((head, name, fm))
+        gi = {g['idx'] for g in ent['gaps']}
+        chunk = [c for i, fm, dbg in expand(open(f'{SRC}/{ent["rel"]}.gc', encoding='utf-8').read())
+                 if i in gi for c in [(i,) + form_name(fm) + (fm,)]]
         got = []
         def radd(ch):
             global cur
             if not ch:
                 return
-            txt = ''.join(f + '\n' for _, _, f in ch)
+            txt = ''.join(c[3] + '\n' for c in ch)
             if compile_text(cur + txt) is None:
                 cur += txt; got.extend(ch); return
             if len(ch) > 1:
@@ -239,19 +303,18 @@ if os.environ.get('LADDER_RETRY'):
         radd(chunk)
         if got:
             parts.append(f'\n;; ---- Build 63 retry (forward ref / GOOS) from {ent["obj"]} ----\n')
-        for head, name, fm in got:
-            parts.append(fm + '\n')
-            retried.append(f'{ent["obj"]}:{name}')
-            retried_record.append([ent['obj'], head, name])
-            ent['gaps'] = [g for g in ent['gaps'] if (g['kind'], g['name']) != (head, name)]
+        for c in got:
+            parts.append(c[3] + '\n')
+            retried_idx.append([ent['obj'], c[0]])
+            ent['gaps'] = [g for g in ent['gaps'] if g['idx'] != c[0]]
             ent['ok'] += 1; ent['gap'] -= 1
-            if head in ('defun', 'defun-debug', 'defbehavior'):
-                ent['defuns'].append(name)
-        print(f'retry {ent["obj"]}: {len(got)}/{len(chunk)}', flush=True)
-    print('RETRY accepted', len(retried), retried[:40], flush=True)
+            if c[1] in ('defun', 'defun-debug', 'defbehavior'):
+                ent['defuns'].append(c[2])
+        print(f'retry {ent["obj"]}: {len(got)}/{len(chunk)} {[c[2] for c in got][:8]}', flush=True)
 
 out = ''.join(parts)
 assert compile_text(out) is None
 open(os.path.join(TREE, 'gklite', 'corpus-b61.gc'), 'w', encoding='utf-8').write(out)
-json.dump({'stop': stop, 'objs': report, 'retried': retried_record}, open(f'{O}/ladder.json', 'w'), indent=1)
-print('DONE', sum(e['ok'] for e in report), 'forms', time.time() - t0, 's')
+json.dump({'stop': stop, 'idxver': 2, 'objs': report, 'retried_idx': retried_idx},
+          open(f'{O}/ladder.json', 'w'), indent=1)
+print('DONE', sum(e['ok'] for e in report), 'forms', round(time.time() - t0), 's')

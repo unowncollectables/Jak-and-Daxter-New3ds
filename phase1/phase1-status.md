@@ -8,6 +8,11 @@ go / redefine / park. This page is the programme state in one
 read; the evidence lives in the verdict files and work logs it
 points at.
 
+**Build 64 (spike2-b64, SHA1 6488a57b…, CIA ver 63.1.0): display-loop LINKED.**
+Unwrapped the debug-segment block, so *entity-debug-inspect* lives on the global heap.
+goalc fuses a true 64-bit constant into a single 8-byte store (gif tags). Ladder records
+are index-based and replay byte-exact. gd 0..275: syms=3306 funcs=2765.
+Verdict DISPLAY-LOOP-LINKED (nothing called). The CIA major version caps at 63, so 64 ships as 63.1.0.
 **Build 63 (spike2-b63, SHA1 9243440a…): GOOS forms + first defstates.**
 seval/desfun are no longer skipped. A retry pass recovered 93 forms, giving
 57 defstates and 46 defparts. The ladder now runs to gd 272 (entity...water):
