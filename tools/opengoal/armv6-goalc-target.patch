@@ -1402,7 +1402,7 @@ index 00000000..8f0e7142
 +  gen->pool_emitted();
 +}
 diff --git a/goalc/compiler/Compiler.cpp b/goalc/compiler/Compiler.cpp
-index a36bb463..3a0629d1 100644
+index a36bb463..5feb216b 100644
 --- a/goalc/compiler/Compiler.cpp
 +++ b/goalc/compiler/Compiler.cpp
 @@ -51,7 +51,9 @@ Compiler::Compiler(GameVersion version,
@@ -1416,7 +1416,25 @@ index a36bb463..3a0629d1 100644
  
    // user profile stuff
    if (user_profile != "#f" && fs::exists(file_util::get_jak_project_dir() / "goal_src" / "user" /
-@@ -313,6 +315,11 @@ void Compiler::color_object_file(FileEnv* env) {
+@@ -279,7 +281,8 @@ void Compiler::color_object_file(FileEnv* env) {
+     input.stack_slots_for_stack_vars = f->stack_slots_used_for_stack_vars();
+     input.function_name = f->name();
+ 
+-    if (m_settings.debug_print_regalloc) {
++    if (m_settings.debug_print_regalloc ||
++        (getenv("GOALC_RA_DEBUG") && f->name() == getenv("GOALC_RA_DEBUG"))) {
+       input.debug_settings.print_input = true;
+       input.debug_settings.print_result = true;
+       input.debug_settings.print_analysis = true;
+@@ -290,6 +293,7 @@ void Compiler::color_object_file(FileEnv* env) {
+ 
+     auto regalloc_result_2 = allocate_registers_v2(input);
+ 
++
+     if (regalloc_result_2.ok) {
+       if (regalloc_result_2.num_spilled_vars > 0) {
+         // lg::print("Function {} has {} spilled vars.\n", f->name(),
+@@ -313,6 +317,11 @@ void Compiler::color_object_file(FileEnv* env) {
    m_debug_stats.num_spills += num_spills_in_file;
  }
  
@@ -1428,7 +1446,7 @@ index a36bb463..3a0629d1 100644
  std::vector<u8> Compiler::codegen_object_file(FileEnv* env) {
    try {
      auto debug_info = &m_debugger.get_debug_info_for_object(env->name());
-@@ -320,6 +327,9 @@ std::vector<u8> Compiler::codegen_object_file(FileEnv* env) {
+@@ -320,6 +329,9 @@ std::vector<u8> Compiler::codegen_object_file(FileEnv* env) {
      CodeGenerator gen(env, debug_info, m_version, m_instr_set);
      bool ok = true;
      auto result = gen.run(&m_ts);

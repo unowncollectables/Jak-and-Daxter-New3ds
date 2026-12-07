@@ -66,7 +66,7 @@ for dp, _, fs in os.walk(SRC):
 def compile_text(t):
     p = f'{O}/try.gc'
     open(p, 'w', encoding='utf-8').write(t)
-    r = subprocess.run(['./armv6-bin/goalc-armv6-slice', '--corpus', p,
+    r = subprocess.run([os.environ.get('LADDER_GOALC', './armv6-bin/goalc-armv6-slice'), '--corpus', p,
                         '--out-slice', f'{O}/try.s', '--out-manifest', f'{O}/try.h',
                         '--seed-symbols', SEED], cwd=JP, capture_output=True, text=True)
     if r.returncode == 0:
@@ -101,7 +101,10 @@ def expand(text):
     marked so (new 'debug X) defines inside them are allowed."""
     out = []  # (stable idx = top*1000 + sub, form, in_debug_block)
     for top, fm in enumerate(forms(text)):
-        if UNWRAP and re.match(r'\(when\s+\*debug-segment\*\s', fm):
+        # Build 67: (unless *X-alloced* ...) one-time allocation blocks
+        # (progress-pc *temp-options*) unwrap the same way
+        if UNWRAP and (re.match(r'\(when\s+\*debug-segment\*\s', fm) or
+                       re.match(r'\(unless\s+\*[\w-]+-alloced\*\s', fm)):
             for k, sub in enumerate(forms(fm[1:-1])):
                 out.append((top * 1000 + k + 1, sub, True))
         else:
@@ -125,6 +128,11 @@ for fm in forms(ctx):
     if fm.startswith('(defmethod'):
         methods.add(mkey(fm))
 
+# Build 67: deferred 'global defines whose new method calls a gap method
+# or a non-runtime element type; each crashed the qemu boot (gdb-traced)
+DEFER_DENY = {'*texture-pool*', '*sp-particle-system-2d*', '*sp-particle-system-3d*',
+              '*matrix-engine*', '*backup-load-state*'}
+
 def classify(head, name, fm, dbg):
     if head == 'import':
         return None if 'goal_src/jak1/engine/data/' in fm else 'exec'
@@ -134,11 +142,25 @@ def classify(head, name, fm, dbg):
         return 'exec'
     if head.startswith('#') and ('(new ' in fm or "(new '" in fm):
         return 'cond-new'
+    if head == 'define' and name in defined and ('(new ' in fm or "(new '" in fm):
+        # Build 67: a base-corpus (B59) global such as *random-generator*
+        # must not be re-allocated by the deferred pass (G5 gate)
+        return 'dup'
     if head == 'define' and ('(new ' in fm or "(new '" in fm):
         # Build 64: inside an unwrapped debug-segment block, a static-heap
         # (new 'debug X) / (new 'global X) define is allowed (G5 path:
         # the type's new method -> bridge_new_method -> global heap).
         if not (dbg and re.search(r"\(new '(debug|global) '", fm)):
+            # Build 67: static-data / global-heap defines are deferred to
+            # one end pass (LADDER_DEFER=1) instead of dropped
+            # LADDER_DEFER=static: only static-data defines. A 'global
+            # define runs the type's new method at load time (texture-pool
+            # -> initialize!, a gap) and can crash the boot.
+            kinds = 'static' if os.environ.get('LADDER_DEFER') == 'static' else 'static|global'
+            if name in DEFER_DENY:
+                return 'new'
+            if re.search(r"\(new '(" + kinds + ") '", fm):
+                return 'defer'
             return 'new'
     if name in HOST_OWNED and head in ('define', 'defun', 'defun-debug', 'define-extern'):
         return 'host'
@@ -180,6 +202,8 @@ if BOOT:
                 boot_retry.append((obj, m[fm].pop(0)))
 
 held = {}
+deferred = {}   # Build 67: obj -> [(idx, head, name, form)] classified 'defer'
+DEFER = os.environ.get('LADDER_DEFER', '')
 for idx, obj in enumerate(order[:stop + 1]):
     rel = paths.get(obj)
     ent = {'i': idx, 'obj': obj, 'rel': rel, 'ok': 0, 'gap': 0, 'skip': {}, 'gaps': [],
@@ -202,6 +226,8 @@ for idx, obj in enumerate(order[:stop + 1]):
         if only_import and head != 'import':
             continue
         why = classify(head, name, fm, dbg)
+        if why == 'defer':
+            deferred.setdefault(obj, []).append((i, head, name, fm))
         if why:
             ent['skip'][why] = ent['skip'].get(why, 0) + 1
             continue
@@ -243,7 +269,7 @@ for idx, obj in enumerate(order[:stop + 1]):
             gapset = {g['idx'] for g in rec['gaps']}
             ent['gaps'] = list(rec['gaps'])
             fresh = [c for c in cand if c[0] not in okset | rset | gapset]
-        for c in cand:
+        for c in cand + deferred.get(obj, []):
             if c[0] in rset:
                 held[(obj, c[0])] = c
         acc = [c for c in cand if c[0] in okset]
@@ -284,16 +310,42 @@ order_r = boot_retry if BOOT else list(replay_retried)
 last = None
 for o, i in order_r:
     if (o, i) in held:
-        if o != last:
-            parts.append(f'\n;; ---- Build 63 retry (forward ref / GOOS) from {o} ----\n')
-            last = o
         c = held[(o, i)]
+        key = 'DEFER' if c in deferred.get(o, []) else o
+        if key != last:
+            parts.append('\n;; ---- Build 67 deferred static/global defines ----\n' if key == 'DEFER'
+                         else f'\n;; ---- Build 63 retry (forward ref / GOOS) from {o} ----\n')
+            last = key
         parts.append(c[3] + '\n')
         retried_idx.append([o, i])
         e = next(x for x in report if x['obj'] == o)
         e['ok'] += 1
         if c[1] in ('defun', 'defun-debug', 'defbehavior'):
             e['defuns'].append(c[2])
+
+if DEFER:
+    done = {tuple(x) for x in retried_idx}
+    chunk = [(o, c) for o in deferred for c in deferred[o] if (o, c[0]) not in done]
+    got = []
+    def dadd(ch):
+        global cur
+        if not ch:
+            return
+        txt = ''.join(c[3] + '\n' for _, c in ch)
+        if compile_text(cur + txt) is None:
+            cur += txt; got.extend(ch); return
+        if len(ch) > 1:
+            m = len(ch) // 2; dadd(ch[:m]); dadd(ch[m:])
+    cur = ''.join(parts)
+    dadd(chunk)
+    if got:
+        parts.append('\n;; ---- Build 67 deferred static/global defines ----\n')
+    for o, c in got:
+        parts.append(c[3] + '\n')
+        retried_idx.append([o, c[0]])
+        e = next(x for x in report if x['obj'] == o)
+        e['ok'] += 1
+    print(f'defer: {len(got)}/{len(chunk)}', flush=True)
 
 if RETRY:
     want = None if RETRY == '1' else set(RETRY.split(','))

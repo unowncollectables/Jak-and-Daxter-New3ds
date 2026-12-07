@@ -8,6 +8,11 @@ go / redefine / park. This page is the programme state in one
 read; the evidence lives in the verdict files and work logs it
 points at.
 
+**Build 67 (spike2-b67, SHA1 61aaf65d…, CIA ver 63.4.0; batch, qemu-gated): deferred static/global defines + ladder to gd 291.**
+`(define X (new 'static/'global ...))` forms are no longer dropped: they are bisected in one deferred end pass.
+`(unless *X-alloced*)` blocks unwrap. 5 globals whose constructors call gap methods are denied (gdb-traced crashes).
+Totals: 4,841 forms (+454), syms=4038 funcs=3327. Statics grew to 471 KiB (types moved to 0xA0000).
+8-arg spill is not cheap (~1 batch). Next batch starts at gd 292 ocean-mid. Gate ALL-PASS.
 **Build 66 (spike2-b66, SHA1 a8a6bfba…, CIA ver 63.3.0; batch, qemu-gated): texture IDs + ladder to gd 286.**
 The ladder now compiles goal_src's engine/data imports (def-tex texture ids, art elts, part groups) from the
 jak-project checkout. Nothing is committed and no pixels are involved (decision noted in build66-worklog).
