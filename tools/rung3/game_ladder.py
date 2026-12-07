@@ -204,6 +204,7 @@ if BOOT:
 held = {}
 deferred = {}   # Build 67: obj -> [(idx, head, name, form)] classified 'defer'
 DEFER = os.environ.get('LADDER_DEFER', '')
+OBJ_TIMEOUT = float(os.environ.get('LADDER_OBJ_TIMEOUT', '0'))
 for idx, obj in enumerate(order[:stop + 1]):
     rel = paths.get(obj)
     ent = {'i': idx, 'obj': obj, 'rel': rel, 'ok': 0, 'gap': 0, 'skip': {}, 'gaps': [],
@@ -235,9 +236,17 @@ for idx, obj in enumerate(order[:stop + 1]):
     cur = ''.join(parts)
     acc = []
 
+    obj_t0 = time.time()
+
     def add(chunk):
         global cur
         if not chunk:
+            return
+        # Build 68: LADDER_OBJ_TIMEOUT (s) caps one object's bisection; the
+        # rest of its forms become 'ladder-timeout' gaps (retry later)
+        if OBJ_TIMEOUT and time.time() - obj_t0 > OBJ_TIMEOUT:
+            for i, h, n, _ in chunk:
+                ent['gaps'].append({'idx': i, 'kind': h, 'name': n, 'err': 'ladder-timeout'})
             return
         txt = ''.join(c[3] + '\n' for c in chunk)
         err = compile_text(cur + txt)
@@ -348,6 +357,7 @@ if DEFER:
     print(f'defer: {len(got)}/{len(chunk)}', flush=True)
 
 if RETRY:
+    retry_methods = {}
     want = None if RETRY == '1' else set(RETRY.split(','))
     cur = ''.join(parts)
     for ent in report:
@@ -370,6 +380,19 @@ if RETRY:
         if got:
             parts.append(f'\n;; ---- Build 63 retry (forward ref / GOOS) from {ent["obj"]} ----\n')
         for c in got:
+            if c[1] == 'defmethod':
+                # Build 68: two retried objects can both define a method
+                # (progress-draw and progress-pc draw-progress); the later
+                # one wins, as at load time, and the earlier becomes a gap
+                mk = mkey(c[3])
+                if mk in retry_methods:
+                    pi, pent, pc = retry_methods[mk]
+                    parts[pi] = ''
+                    retried_idx.remove([pent['obj'], pc[0]])
+                    pent['ok'] -= 1; pent['gap'] += 1
+                    pent['gaps'].append({'idx': pc[0], 'kind': pc[1], 'name': pc[2],
+                                         'err': 'superseded by a later retried defmethod'})
+                retry_methods[mk] = (len(parts), ent, c)
             parts.append(c[3] + '\n')
             retried_idx.append([ent['obj'], c[0]])
             ent['gaps'] = [g for g in ent['gaps'] if g['idx'] != c[0]]

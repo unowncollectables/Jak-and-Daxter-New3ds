@@ -1495,8 +1495,68 @@ index 727b8152..1144f271 100644
    TypeSystem m_ts;
    std::unique_ptr<GlobalEnv> m_global_env = nullptr;
    std::unique_ptr<None> m_none = nullptr;
+diff --git a/goalc/compiler/IR.cpp b/goalc/compiler/IR.cpp
+index 2f7068d5..d0370547 100644
+--- a/goalc/compiler/IR.cpp
++++ b/goalc/compiler/IR.cpp
+@@ -514,7 +514,10 @@ IR_FunctionCall::IR_FunctionCall(const RegVal* func,
+       m_ret_reg(ret_reg) {}
+ 
+ std::string IR_FunctionCall::print() {
+-  std::string result = fmt::format("call {} (ret {}) (args ", m_func->print(), m_ret->print());
++  std::string result = fmt::format(
++      "call {} (ret {}) (args ",
++      m_func_slot >= 0 ? fmt::format("stack-slot-{}", m_func_slot) : m_func->print(),
++      m_ret->print());
+   for (const auto& x : m_args) {
+     result += fmt::format("{} ", x->print());
+   }
+@@ -526,8 +529,10 @@ std::string IR_FunctionCall::print() {
+ RegAllocInstr IR_FunctionCall::to_rai() {
+   RegAllocInstr rai;
+   rai.is_call = true;
+-  rai.read.push_back(m_func->ireg());
+-  rai.write.push_back(m_func->ireg());  // todo, can we avoid this?
++  if (m_func_slot < 0) {
++    rai.read.push_back(m_func->ireg());
++    rai.write.push_back(m_func->ireg());  // todo, can we avoid this?
++  }
+   rai.write.push_back(m_ret->ireg());
+   for (auto& arg : m_args) {
+     rai.read.push_back(arg->ireg());
+@@ -1475,6 +1480,30 @@ void IR_IntToFloat::do_codegen_arm64(emitter::ObjectGenerator* gen,
+ // GetStackAddr
+ ///////////////////////
+ 
++IR_StoreStackSlot::IR_StoreStackSlot(const RegVal* src, int slot) : m_src(src), m_slot(slot) {}
++
++std::string IR_StoreStackSlot::print() {
++  return fmt::format("mov stack-slot-{}, {}", m_slot, m_src->print());
++}
++
++RegAllocInstr IR_StoreStackSlot::to_rai() {
++  RegAllocInstr rai;
++  rai.read.push_back(m_src->ireg());
++  return rai;
++}
++
++void IR_StoreStackSlot::do_codegen_x86(emitter::ObjectGenerator*,
++                                       const AllocationResult&,
++                                       emitter::IR_Record) {
++  ASSERT_MSG(false, "IR_StoreStackSlot is ARMv6-only");
++}
++
++void IR_StoreStackSlot::do_codegen_arm64(emitter::ObjectGenerator*,
++                                         const AllocationResult&,
++                                         emitter::IR_Record) {
++  ASSERT_MSG(false, "IR_StoreStackSlot is ARMv6-only");
++}
++
+ IR_GetStackAddr::IR_GetStackAddr(const RegVal* dest, int slot) : m_dest(dest), m_slot(slot) {}
+ 
+ std::string IR_GetStackAddr::print() {
 diff --git a/goalc/compiler/IR.h b/goalc/compiler/IR.h
-index 5d0b027b..753a3b85 100644
+index 5d0b027b..a176a2fe 100644
 --- a/goalc/compiler/IR.h
 +++ b/goalc/compiler/IR.h
 @@ -5,6 +5,7 @@
@@ -1586,7 +1646,7 @@ index 5d0b027b..753a3b85 100644
  
   protected:
    const RegVal* m_dest = nullptr;
-@@ -147,6 +171,9 @@ class IR_FunctionCall : public IR {
+@@ -147,10 +171,18 @@ class IR_FunctionCall : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1594,9 +1654,18 @@ index 5d0b027b..753a3b85 100644
 +                        const AllocationResult& allocs,
 +                        int ir_idx) override;
    void add_constraints(std::vector<IRegConstraint>* constraints, int my_id) override;
++  // Build 68 (ARMv6 8-arg calls): the function value was stored to this
++  // stack-var slot before the args were set; the call reloads it into
++  // the never-allocated scratch r12, so it needs no GPR at the call.
++  void set_func_stack_slot(int slot) { m_func_slot = slot; }
  
   protected:
-@@ -168,6 +195,9 @@ class IR_RegValAddr : public IR {
+   const RegVal* m_func = nullptr;
++  int m_func_slot = -1;
+   const RegVal* m_ret = nullptr;
+   std::vector<RegVal*> m_args;
+   std::vector<emitter::Register> m_arg_regs;
+@@ -168,6 +200,9 @@ class IR_RegValAddr : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1606,7 +1675,7 @@ index 5d0b027b..753a3b85 100644
  
   protected:
    const RegVal* m_dest = nullptr;
-@@ -185,6 +215,9 @@ class IR_StaticVarAddr : public IR {
+@@ -185,6 +220,9 @@ class IR_StaticVarAddr : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1616,7 +1685,7 @@ index 5d0b027b..753a3b85 100644
  
   protected:
    const RegVal* m_dest = nullptr;
-@@ -202,6 +235,9 @@ class IR_StaticVarLoad : public IR {
+@@ -202,6 +240,9 @@ class IR_StaticVarLoad : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1626,7 +1695,7 @@ index 5d0b027b..753a3b85 100644
  
   protected:
    const RegVal* m_dest = nullptr;
-@@ -219,6 +255,9 @@ class IR_FunctionAddr : public IR {
+@@ -219,6 +260,9 @@ class IR_FunctionAddr : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1636,7 +1705,7 @@ index 5d0b027b..753a3b85 100644
  
   protected:
    const RegVal* m_dest = nullptr;
-@@ -264,7 +303,11 @@ class IR_IntegerMath : public IR {
+@@ -264,7 +308,11 @@ class IR_IntegerMath : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1648,7 +1717,7 @@ index 5d0b027b..753a3b85 100644
  
   protected:
    IntegerMathKind m_kind;
-@@ -287,6 +330,9 @@ class IR_FloatMath : public IR {
+@@ -287,6 +335,9 @@ class IR_FloatMath : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1658,7 +1727,7 @@ index 5d0b027b..753a3b85 100644
    FloatMathKind get_kind() const { return m_kind; }
  
   protected:
-@@ -320,6 +366,9 @@ class IR_GotoLabel : public IR {
+@@ -320,6 +371,9 @@ class IR_GotoLabel : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1668,7 +1737,7 @@ index 5d0b027b..753a3b85 100644
  
   protected:
    const Label* m_dest = nullptr;
-@@ -337,6 +386,9 @@ class IR_ConditionalBranch : public IR {
+@@ -337,6 +391,9 @@ class IR_ConditionalBranch : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1678,7 +1747,7 @@ index 5d0b027b..753a3b85 100644
    void mark_as_resolved() { m_resolved = true; }
  
    Condition condition;
-@@ -357,6 +409,9 @@ class IR_Null : public IR {
+@@ -357,6 +414,9 @@ class IR_Null : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1688,7 +1757,7 @@ index 5d0b027b..753a3b85 100644
  };
  
  class IR_ValueReset : public IR {
-@@ -370,6 +425,9 @@ class IR_ValueReset : public IR {
+@@ -370,6 +430,9 @@ class IR_ValueReset : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1698,7 +1767,7 @@ index 5d0b027b..753a3b85 100644
  
   private:
    std::vector<RegVal*> m_args;
-@@ -386,6 +444,9 @@ class IR_FloatToInt : public IR {
+@@ -386,6 +449,9 @@ class IR_FloatToInt : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1708,7 +1777,7 @@ index 5d0b027b..753a3b85 100644
  
   private:
    const RegVal* m_dest = nullptr;
-@@ -403,6 +464,9 @@ class IR_IntToFloat : public IR {
+@@ -403,6 +469,9 @@ class IR_IntToFloat : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1718,7 +1787,7 @@ index 5d0b027b..753a3b85 100644
  
   private:
    const RegVal* m_dest = nullptr;
-@@ -420,6 +484,9 @@ class IR_GetStackAddr : public IR {
+@@ -420,12 +489,36 @@ class IR_GetStackAddr : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1728,7 +1797,34 @@ index 5d0b027b..753a3b85 100644
  
   private:
    const RegVal* m_dest = nullptr;
-@@ -437,6 +504,9 @@ class IR_Nop : public IR {
+   int m_slot = -1;
+ };
+ 
++// Build 68 (ARMv6): store a GPR to a function stack-var slot (8-arg call staging)
++class IR_StoreStackSlot : public IR {
++ public:
++  IR_StoreStackSlot(const RegVal* src, int slot);
++  std::string print() override;
++  RegAllocInstr to_rai() override;
++  void do_codegen_x86(emitter::ObjectGenerator* gen,
++                      const AllocationResult& allocs,
++                      emitter::IR_Record irec) override;
++  void do_codegen_arm64(emitter::ObjectGenerator* gen,
++                        const AllocationResult& allocs,
++                        emitter::IR_Record irec) override;
++  void do_codegen_armv6(emitter::IGenARMv6Text* gen,
++                        const AllocationResult& allocs,
++                        int ir_idx) override;
++
++ private:
++  const RegVal* m_src = nullptr;
++  int m_slot = -1;
++};
++
+ class IR_Nop : public IR {
+  public:
+   IR_Nop();
+@@ -437,6 +530,9 @@ class IR_Nop : public IR {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1738,7 +1834,7 @@ index 5d0b027b..753a3b85 100644
  };
  
  class IR_Asm : public IR {
-@@ -463,7 +533,11 @@ class IR_LoadConstOffset : public IR_Asm {
+@@ -463,7 +559,11 @@ class IR_LoadConstOffset : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1750,7 +1846,7 @@ index 5d0b027b..753a3b85 100644
   private:
    const RegVal* m_dest = nullptr;
    int m_offset = 0;
-@@ -486,6 +560,11 @@ class IR_StoreConstOffset : public IR_Asm {
+@@ -486,6 +586,11 @@ class IR_StoreConstOffset : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1762,7 +1858,7 @@ index 5d0b027b..753a3b85 100644
  
   private:
    const RegVal* m_value = nullptr;
-@@ -505,6 +584,9 @@ class IR_AsmRet : public IR_Asm {
+@@ -505,6 +610,9 @@ class IR_AsmRet : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1772,7 +1868,7 @@ index 5d0b027b..753a3b85 100644
  };
  
  class IR_AsmPush : public IR_Asm {
-@@ -518,6 +600,9 @@ class IR_AsmPush : public IR_Asm {
+@@ -518,6 +626,9 @@ class IR_AsmPush : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1782,7 +1878,7 @@ index 5d0b027b..753a3b85 100644
  
   private:
    const RegVal* m_src = nullptr;
-@@ -534,6 +619,9 @@ class IR_AsmPop : public IR_Asm {
+@@ -534,6 +645,9 @@ class IR_AsmPop : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1792,7 +1888,7 @@ index 5d0b027b..753a3b85 100644
  
   private:
    const RegVal* m_dst = nullptr;
-@@ -550,6 +638,9 @@ class IR_AsmSub : public IR_Asm {
+@@ -550,6 +664,9 @@ class IR_AsmSub : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1802,7 +1898,7 @@ index 5d0b027b..753a3b85 100644
  
   private:
    const RegVal* m_dst = nullptr;
-@@ -567,6 +658,9 @@ class IR_AsmAdd : public IR_Asm {
+@@ -567,6 +684,9 @@ class IR_AsmAdd : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1812,7 +1908,7 @@ index 5d0b027b..753a3b85 100644
  
   private:
    const RegVal* m_dst = nullptr;
-@@ -584,6 +678,9 @@ class IR_AsmBreak : public IR_Asm {
+@@ -584,6 +704,9 @@ class IR_AsmBreak : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1822,7 +1918,7 @@ index 5d0b027b..753a3b85 100644
  };
  
  class IR_AsmFNop : public IR_Asm {
-@@ -597,6 +694,9 @@ class IR_AsmFNop : public IR_Asm {
+@@ -597,6 +720,9 @@ class IR_AsmFNop : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1832,7 +1928,7 @@ index 5d0b027b..753a3b85 100644
  };
  
  class IR_AsmFWait : public IR_Asm {
-@@ -610,6 +710,9 @@ class IR_AsmFWait : public IR_Asm {
+@@ -610,6 +736,9 @@ class IR_AsmFWait : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1842,7 +1938,7 @@ index 5d0b027b..753a3b85 100644
  };
  
  class IR_GetSymbolValueAsm : public IR_Asm {
-@@ -623,6 +726,9 @@ class IR_GetSymbolValueAsm : public IR_Asm {
+@@ -623,6 +752,9 @@ class IR_GetSymbolValueAsm : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1852,7 +1948,7 @@ index 5d0b027b..753a3b85 100644
  
   protected:
    const RegVal* m_dest = nullptr;
-@@ -641,6 +747,9 @@ class IR_JumpReg : public IR_Asm {
+@@ -641,6 +773,9 @@ class IR_JumpReg : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1862,7 +1958,7 @@ index 5d0b027b..753a3b85 100644
  
   protected:
    const RegVal* m_src = nullptr;
-@@ -657,6 +766,9 @@ class IR_RegSetAsm : public IR_Asm {
+@@ -657,6 +792,9 @@ class IR_RegSetAsm : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1872,7 +1968,7 @@ index 5d0b027b..753a3b85 100644
  
   protected:
    const RegVal* m_dst = nullptr;
-@@ -679,6 +791,9 @@ class IR_VFMath3Asm : public IR_Asm {
+@@ -679,6 +817,9 @@ class IR_VFMath3Asm : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1882,7 +1978,7 @@ index 5d0b027b..753a3b85 100644
  
   protected:
    const RegVal* m_dst = nullptr;
-@@ -725,6 +840,9 @@ class IR_Int128Math3Asm : public IR_Asm {
+@@ -725,6 +866,9 @@ class IR_Int128Math3Asm : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1892,7 +1988,7 @@ index 5d0b027b..753a3b85 100644
  
   protected:
    const RegVal* m_dst = nullptr;
-@@ -749,6 +867,9 @@ class IR_Int128Math2Asm : public IR_Asm {
+@@ -749,6 +893,9 @@ class IR_Int128Math2Asm : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1902,7 +1998,7 @@ index 5d0b027b..753a3b85 100644
  
   protected:
    const RegVal* m_dst = nullptr;
-@@ -769,6 +890,9 @@ class IR_VFMath2Asm : public IR_Asm {
+@@ -769,6 +916,9 @@ class IR_VFMath2Asm : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1912,7 +2008,7 @@ index 5d0b027b..753a3b85 100644
  
   protected:
    const RegVal* m_dst = nullptr;
-@@ -787,6 +911,9 @@ class IR_BlendVF : public IR_Asm {
+@@ -787,6 +937,9 @@ class IR_BlendVF : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1922,7 +2018,7 @@ index 5d0b027b..753a3b85 100644
  
   protected:
    const RegVal* m_dst = nullptr;
-@@ -809,6 +936,9 @@ class IR_SplatVF : public IR_Asm {
+@@ -809,6 +962,9 @@ class IR_SplatVF : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1932,7 +2028,7 @@ index 5d0b027b..753a3b85 100644
  
   protected:
    const RegVal* m_dst = nullptr;
-@@ -827,6 +957,9 @@ class IR_SwizzleVF : public IR_Asm {
+@@ -827,6 +983,9 @@ class IR_SwizzleVF : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1942,7 +2038,7 @@ index 5d0b027b..753a3b85 100644
  
   protected:
    const RegVal* m_dst = nullptr;
-@@ -845,6 +978,9 @@ class IR_SqrtVF : public IR_Asm {
+@@ -845,6 +1004,9 @@ class IR_SqrtVF : public IR_Asm {
    void do_codegen_arm64(emitter::ObjectGenerator* gen,
                          const AllocationResult& allocs,
                          emitter::IR_Record irec) override;
@@ -1954,10 +2050,10 @@ index 5d0b027b..753a3b85 100644
    const RegVal* m_dst = nullptr;
 diff --git a/goalc/compiler/IR_armv6.cpp b/goalc/compiler/IR_armv6.cpp
 new file mode 100644
-index 00000000..96a773a7
+index 00000000..eab398a8
 --- /dev/null
 +++ b/goalc/compiler/IR_armv6.cpp
-@@ -0,0 +1,1493 @@
+@@ -0,0 +1,1522 @@
 +/*!
 + * @file IR_armv6.cpp (AI-assisted)
 + * ARMv6 text-target code generation for every IR class: the
@@ -2348,9 +2444,38 @@ index 00000000..96a773a7
 +void IR_FunctionCall::do_codegen_armv6(IGenARMv6Text* gen,
 +                                       const AllocationResult& allocs,
 +                                       int ir_idx) {
++  if (m_func_slot >= 0) {
++    // Build 68: 8-arg call; r0-r7 hold args, reload the staged function
++    int off = GPR_SIZE * allocs.get_slot_for_var(m_func_slot);
++    if (off < 4096) {
++      gen->ins(fmt::format("ldr r12, [sp, #{}]", off));
++    } else {
++      add_sp_imm(gen, "r12", off);
++      gen->ins("ldr r12, [r12]");
++    }
++    gen->ins("add r12, r10, r12");
++    gen->ins("blx r12");
++    return;
++  }
 +  auto freg = get_reg(m_func, allocs, ir_idx);
 +  gen->ins(fmt::format("add r12, r10, {}", G(freg)));
 +  gen->ins("blx r12");
++}
++
++/////////////////////
++// StoreStackSlot (Build 68)
++/////////////////////
++void IR_StoreStackSlot::do_codegen_armv6(IGenARMv6Text* gen,
++                                         const AllocationResult& allocs,
++                                         int ir_idx) {
++  auto sreg = get_reg(m_src, allocs, ir_idx);
++  int off = GPR_SIZE * allocs.get_slot_for_var(m_slot);
++  if (off < 4096) {
++    gen->ins(fmt::format("str {}, [sp, #{}]", G(sreg), off));
++  } else {
++    add_sp_imm(gen, "r12", off);
++    gen->ins(fmt::format("str {}, [r12]", G(sreg)));
++  }
 +}
 +
 +/////////////////////
@@ -3472,6 +3597,51 @@ index 5bdb7e49..af7eb119 100644
  }
  
  ///////////////////
+diff --git a/goalc/compiler/compilation/Function.cpp b/goalc/compiler/compilation/Function.cpp
+index 845d6e6f..7841cda3 100644
+--- a/goalc/compiler/compilation/Function.cpp
++++ b/goalc/compiler/compilation/Function.cpp
+@@ -638,6 +638,16 @@ Val* Compiler::compile_real_function_call(const goos::Object& form,
+     throw_compiler_error(form, "Function call cannot use more than 8 parameters.");
+   }
+ 
++  // Build 68 (ARMv6): an 8-arg call uses r0-r7 for args, leaving one
++  // allocatable GPR (r8) for the function value and every spill temp.
++  // Stage the function in a stack-var slot first; the call reloads it
++  // into scratch r12, so only the 8 args need registers at the call.
++  int func_slot = -1;
++  if (m_instr_set == emitter::InstructionSet::ARMV6 && args.size() == 8) {
++    func_slot = fe->allocate_aligned_stack_space(8, 8).start_slot;
++    env->emit_ir<IR_StoreStackSlot>(form, function, func_slot);
++  }
++
+   // set args (introducing a move here makes coloring more likely to be possible)
+   std::vector<RegVal*> arg_outs;
+   for (int i = 0; i < (int)args.size(); i++) {
+@@ -649,11 +659,18 @@ Val* Compiler::compile_real_function_call(const goos::Object& form,
+     env->emit_ir<IR_RegSet>(form, arg_outs.back(), arg);
+   }
+ 
+-  // todo, there's probably a more efficient way to do this.
+-  auto temp_function = fe->make_gpr(function->type());
+-  env->emit_ir<IR_RegSet>(form, temp_function, function);
+-  env->emit_ir<IR_FunctionCall>(form, temp_function, return_reg, arg_outs, cc.arg_regs,
+-                                cc.return_reg);
++  if (func_slot >= 0) {
++    auto call = std::make_unique<IR_FunctionCall>(function, return_reg, arg_outs, cc.arg_regs,
++                                                  cc.return_reg);
++    call->set_func_stack_slot(func_slot);
++    env->emit(form, std::move(call));
++  } else {
++    // todo, there's probably a more efficient way to do this.
++    auto temp_function = fe->make_gpr(function->type());
++    env->emit_ir<IR_RegSet>(form, temp_function, function);
++    env->emit_ir<IR_FunctionCall>(form, temp_function, return_reg, arg_outs, cc.arg_regs,
++                                  cc.return_reg);
++  }
+ 
+   if (m_settings.emit_move_after_return) {
+     auto result_reg = env->make_ireg(return_reg->type(), ret_reg_class);
 diff --git a/goalc/compiler/compilation/Type.cpp b/goalc/compiler/compilation/Type.cpp
 index 3305c3bc..f80c65b5 100644
 --- a/goalc/compiler/compilation/Type.cpp

@@ -8,6 +8,11 @@ go / redefine / park. This page is the programme state in one
 read; the evidence lives in the verdict files and work logs it
 points at.
 
+**Build 68 (spike2-b68, SHA1 3a53bd1b…, CIA ver 63.5.0; batch, qemu-gated): 8-arg calls + ladder through all of game.gd.**
+goalc stages the function value of an 8-arg call on the stack and reloads it into r12 at the call (A8 gate PASS).
+This recovered the 12 regalloc forms, draw-string-xy-scaled and the progress/hud draw methods.
+The ladder covers all 327 GAME objects: 5,590 forms (+749), syms=4570 funcs=3999 statics=563004.
+Whole top-level runs in qemu, ALL-PASS. 311 gaps remain (255 legacy; next: RETRY=1 sweep, PC progress-h types).
 **Build 67 (spike2-b67, SHA1 61aaf65d…, CIA ver 63.4.0; batch, qemu-gated): deferred static/global defines + ladder to gd 291.**
 `(define X (new 'static/'global ...))` forms are no longer dropped: they are bisected in one deferred end pass.
 `(unless *X-alloced*)` blocks unwrap. 5 globals whose constructors call gap methods are denied (gdb-traced crashes).

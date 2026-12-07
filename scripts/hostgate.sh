@@ -52,7 +52,7 @@ if [ ! -f "$CORPUS" ]; then
   exit 1
 fi
 # Build 65: 64-bit register-pair tests ride at the end of the gate corpus
-cat "$CORPUS" "$ROOT/tools/rung3/w64-tests.gc" > "$OUT/regen/corpus-gate.gc"
+cat "$CORPUS" "$ROOT/tools/rung3/w64-tests.gc" "$ROOT/tools/rung3/a8-tests.gc" > "$OUT/regen/corpus-gate.gc"
 CORPUS="$OUT/regen/corpus-gate.gc"
 echo "hostgate corpus=$CORPUS"
 ( cd "$JAK_PROJECT" && ./armv6-bin/goalc-armv6-slice --corpus "$CORPUS" \
