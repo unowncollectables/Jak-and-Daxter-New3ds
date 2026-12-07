@@ -1,5 +1,5 @@
 {
- "stop": 275,
+ "stop": 281,
  "idxver": 2,
  "objs": [
   {
@@ -10450,20 +10450,13 @@
    "i": 262,
    "obj": "main",
    "rel": "engine/game/main",
-   "ok": 17,
-   "gap": 1,
+   "ok": 18,
+   "gap": 0,
    "skip": {
     "debris": 10,
     "new": 1
    },
-   "gaps": [
-    {
-     "idx": 25000,
-     "kind": "defun",
-     "name": "main-cheats",
-     "err": "legacy-gap"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "set-letterbox-frames",
     "letterbox",
@@ -10475,7 +10468,8 @@
     "toggle-pause",
     "on",
     "off",
-    "display-loop"
+    "display-loop",
+    "main-cheats"
    ],
    "acc_idx": [
     10000,
@@ -12067,6 +12061,830 @@
     47000,
     48000
    ]
+  },
+  {
+   "i": 276,
+   "obj": "process-taskable",
+   "rel": "engine/common-obs/process-taskable",
+   "ok": 50,
+   "gap": 2,
+   "skip": {
+    "debris": 7
+   },
+   "gaps": [
+    {
+     "idx": 11000,
+     "kind": "defmethod",
+     "name": "get-response gui-query",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "idx": 48000,
+     "kind": "defmethod",
+     "name": "process-taskable-method-40 process-taskable",
+     "err": "The symbol process-drawable-joint-callback-pc was looked up as a global variable, but it does not exist."
+    }
+   ],
+   "defuns": [
+    "process-taskable-anim-loop",
+    "process-taskable-play-anim-enter",
+    "process-taskable-play-anim-exit",
+    "process-taskable-play-anim-trans",
+    "process-taskable-play-anim-code",
+    "process-taskable-clean-up-after-talking",
+    "process-taskable-hide-handler",
+    "process-taskable-hide-enter",
+    "process-taskable-hide-exit",
+    "vector-for-ambient",
+    "othercam-calc",
+    "othercam-init-by-other"
+   ],
+   "acc_idx": [
+    7000,
+    8000,
+    9000,
+    10000,
+    12000,
+    13000,
+    14000,
+    15000,
+    16000,
+    17000,
+    18000,
+    19000,
+    20000,
+    21000,
+    22000,
+    23000,
+    24000,
+    25000,
+    26000,
+    27000,
+    28000,
+    29000,
+    30000,
+    31000,
+    32000,
+    33000,
+    34000,
+    35000,
+    36000,
+    37000,
+    38000,
+    39000,
+    40000,
+    41000,
+    42000,
+    43000,
+    44000,
+    45000,
+    46000,
+    47000,
+    49000,
+    50000,
+    51000,
+    52000,
+    53000,
+    54000,
+    55000,
+    56000,
+    57000,
+    58000
+   ]
+  },
+  {
+   "i": 277,
+   "obj": "pov-camera",
+   "rel": "engine/camera/pov-camera",
+   "ok": 12,
+   "gap": 0,
+   "skip": {
+    "debris": 4
+   },
+   "gaps": [],
+   "defuns": [
+    "pov-camera-play-and-reposition",
+    "pov-camera-init-by-other"
+   ],
+   "acc_idx": [
+    4000,
+    5000,
+    6000,
+    7000,
+    8000,
+    9000,
+    10000,
+    11000,
+    12000,
+    13000,
+    14000,
+    15000
+   ]
+  },
+  {
+   "i": 278,
+   "obj": "powerups",
+   "rel": "engine/game/powerups",
+   "ok": 11,
+   "gap": 20,
+   "skip": {
+    "debris": 5
+   },
+   "gaps": [
+    {
+     "idx": 6000,
+     "kind": "defpart",
+     "name": "255",
+     "err": "The symbol starflash-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 7000,
+     "kind": "defpart",
+     "name": "256",
+     "err": "The symbol bigpuff-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 8000,
+     "kind": "defpart",
+     "name": "257",
+     "err": "The symbol lightning-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 9000,
+     "kind": "defpart",
+     "name": "259",
+     "err": "The symbol lightning-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 11000,
+     "kind": "defpart",
+     "name": "260",
+     "err": "The symbol starflash-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 13000,
+     "kind": "defpart",
+     "name": "264",
+     "err": "The symbol starflash-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 15000,
+     "kind": "defpart",
+     "name": "265",
+     "err": "The symbol water-ring-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 17000,
+     "kind": "defpart",
+     "name": "263",
+     "err": "The symbol middot-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 19000,
+     "kind": "defpart",
+     "name": "261",
+     "err": "The symbol bigpuff-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 20000,
+     "kind": "defpart",
+     "name": "262",
+     "err": "The symbol bigpuff-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 21000,
+     "kind": "defpart",
+     "name": "269",
+     "err": "The symbol starflash-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 22000,
+     "kind": "defpart",
+     "name": "270",
+     "err": "The symbol bigpuff-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 23000,
+     "kind": "defpart",
+     "name": "271",
+     "err": "The symbol hotdot-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 25000,
+     "kind": "defpart",
+     "name": "273",
+     "err": "The symbol starflash-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 26000,
+     "kind": "defpart",
+     "name": "274",
+     "err": "The symbol bigpuff-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 27000,
+     "kind": "defpart",
+     "name": "275",
+     "err": "The symbol hotdot-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 29000,
+     "kind": "defpart",
+     "name": "277",
+     "err": "The symbol starflash-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 30000,
+     "kind": "defpart",
+     "name": "278",
+     "err": "The symbol bigpuff-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 31000,
+     "kind": "defpart",
+     "name": "279",
+     "err": "The symbol hotdot-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 34000,
+     "kind": "defbehavior",
+     "name": "target-powerup-process",
+     "err": "The symbol eichar-ice-stance-ja was looked up as a global variable, but it does not exist."
+    }
+   ],
+   "defuns": [
+    "cloud-track",
+    "eco-blue-glow",
+    "target-powerup-effect"
+   ],
+   "acc_idx": [
+    5000,
+    10000,
+    12000,
+    14000,
+    16000,
+    18000,
+    24000,
+    28000,
+    32000,
+    33000,
+    35000
+   ]
+  },
+  {
+   "i": 279,
+   "obj": "crates",
+   "rel": "engine/common-obs/crates",
+   "ok": 41,
+   "gap": 18,
+   "skip": {
+    "debris": 3,
+    "new": 1,
+    "exec": 1
+   },
+   "gaps": [
+    {
+     "idx": 16000,
+     "kind": "defpart",
+     "name": "281",
+     "err": "The symbol bigpuff-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 18000,
+     "kind": "defpart",
+     "name": "283",
+     "err": "The symbol flare-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 20000,
+     "kind": "defpart",
+     "name": "285",
+     "err": "The symbol starflash-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 21000,
+     "kind": "defpart",
+     "name": "286",
+     "err": "The symbol crate-wood-01-splinter-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 23000,
+     "kind": "defpart",
+     "name": "288",
+     "err": "The symbol crate-metalbolt-splinter-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 27000,
+     "kind": "defpart",
+     "name": "2096",
+     "err": "The symbol hotdot-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 29000,
+     "kind": "defpart",
+     "name": "2098",
+     "err": "The symbol hotdot-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 30000,
+     "kind": "defpart",
+     "name": "2095",
+     "err": "The symbol starflash-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 31000,
+     "kind": "defpart",
+     "name": "2097",
+     "err": "The symbol bigpuff-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 32000,
+     "kind": "defpart",
+     "name": "295",
+     "err": "The symbol starflash-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 33000,
+     "kind": "defpart",
+     "name": "296",
+     "err": "The symbol hotdot-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 34000,
+     "kind": "defpart",
+     "name": "297",
+     "err": "The symbol hotdot-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 35000,
+     "kind": "defpart",
+     "name": "292",
+     "err": "The symbol crate-metalbolt-splinter-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 41000,
+     "kind": "defstate",
+     "name": "die",
+     "err": "The symbol group-dark-eco-box-explosion was looked up as a global variable, but it does not exist."
+    },
+    {
+     "idx": 46000,
+     "kind": "defmethod",
+     "name": "art-init crate",
+     "err": "get_size_in_memory called on NullType"
+    },
+    {
+     "idx": 55000,
+     "kind": "defpart",
+     "name": "302",
+     "err": "The symbol bigpuff-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 57000,
+     "kind": "defmethod",
+     "name": "art-init crate-buzzer",
+     "err": "The symbol group-buzzer-crate was looked up as a global variable, but it does not exist."
+    },
+    {
+     "idx": 61000,
+     "kind": "defmethod",
+     "name": "params-init pickup-spawner",
+     "err": "get_size_in_memory called on NullType"
+    }
+   ],
+   "defuns": [
+    "crate-post",
+    "crate-standard-event-handler",
+    "crate-init-by-other"
+   ],
+   "acc_idx": [
+    3000,
+    4000,
+    5000,
+    6000,
+    7000,
+    8000,
+    9000,
+    10000,
+    11000,
+    13000,
+    15000,
+    17000,
+    19000,
+    22000,
+    24000,
+    25000,
+    26000,
+    28000,
+    36000,
+    37000,
+    38000,
+    39000,
+    40000,
+    42000,
+    43000,
+    44000,
+    45000,
+    47000,
+    48000,
+    49000,
+    50000,
+    51000,
+    52000,
+    53000,
+    54000,
+    56000,
+    58000,
+    59000,
+    60000,
+    62000,
+    63000
+   ]
+  },
+  {
+   "i": 280,
+   "obj": "hud",
+   "rel": "engine/ui/hud",
+   "ok": 20,
+   "gap": 1,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [
+    {
+     "idx": 23000,
+     "kind": "defstate",
+     "name": "hud-collecting",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": [
+    "hud-init-by-other",
+    "send-hud-increment-event"
+   ],
+   "acc_idx": [
+    3000,
+    4000,
+    5000,
+    6000,
+    7000,
+    8000,
+    9000,
+    10000,
+    11000,
+    12000,
+    13000,
+    14000,
+    15000,
+    16000,
+    17000,
+    18000,
+    19000,
+    20000,
+    21000,
+    22000
+   ]
+  },
+  {
+   "i": 281,
+   "obj": "hud-classes",
+   "rel": "engine/ui/hud-classes",
+   "ok": 71,
+   "gap": 38,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [
+    {
+     "idx": 4000,
+     "kind": "defpart",
+     "name": "303",
+     "err": "The symbol starflash-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 5000,
+     "kind": "defpart",
+     "name": "304",
+     "err": "The symbol bigpuff-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 6000,
+     "kind": "defpart",
+     "name": "305",
+     "err": "The symbol bigpuff-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 7000,
+     "kind": "defpart",
+     "name": "306",
+     "err": "The symbol hotdot-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 8000,
+     "kind": "defpart",
+     "name": "307",
+     "err": "The symbol hotdot-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 13000,
+     "kind": "defmethod",
+     "name": "init-particles! hud-pickups",
+     "err": "The symbol group-part-hud-pickup was looked up as a global variable, but it does not exist."
+    },
+    {
+     "idx": 17000,
+     "kind": "defpart",
+     "name": "309",
+     "err": "The symbol hud-health01-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 18000,
+     "kind": "defpart",
+     "name": "310",
+     "err": "The symbol hud-health02-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 19000,
+     "kind": "defpart",
+     "name": "311",
+     "err": "The symbol hud-health03-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 26000,
+     "kind": "defmethod",
+     "name": "init-particles! hud-health",
+     "err": "The symbol group-part-hud-health-1 was looked up as a global variable, but it does not exist."
+    },
+    {
+     "idx": 29000,
+     "kind": "defpart",
+     "name": "2964",
+     "err": "The symbol hud-egg-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 31000,
+     "kind": "defmethod",
+     "name": "draw-hud hud-money-all",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "idx": 33000,
+     "kind": "defmethod",
+     "name": "init-particles! hud-money-all",
+     "err": "The symbol group-part-hud-orb-all was looked up as a global variable, but it does not exist."
+    },
+    {
+     "idx": 36000,
+     "kind": "defpart",
+     "name": "312",
+     "err": "The symbol hud-egg-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 39000,
+     "kind": "defmethod",
+     "name": "draw-hud hud-money",
+     "err": "No method or function named draw-string-xy-scaled for type string"
+    },
+    {
+     "idx": 41000,
+     "kind": "defmethod",
+     "name": "init-particles! hud-money",
+     "err": "The symbol group-part-hud-orb was looked up as a global variable, but it does not exist."
+    },
+    {
+     "idx": 48000,
+     "kind": "defpart",
+     "name": "313",
+     "err": "The symbol hud-powercell-orbit-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 49000,
+     "kind": "defpart",
+     "name": "314",
+     "err": "The symbol hud-powercell-orbit-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 50000,
+     "kind": "defpart",
+     "name": "315",
+     "err": "The symbol hud-powercell-orbit-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 51000,
+     "kind": "defpart",
+     "name": "316",
+     "err": "The symbol hud-powercell-orbit-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 52000,
+     "kind": "defpart",
+     "name": "317",
+     "err": "The symbol hud-powercell-orbit-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 53000,
+     "kind": "defpart",
+     "name": "318",
+     "err": "The symbol hud-powercell-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 56000,
+     "kind": "defpart",
+     "name": "319",
+     "err": "The symbol flare-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 57000,
+     "kind": "defpart",
+     "name": "320",
+     "err": "The symbol flare-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 58000,
+     "kind": "defpart",
+     "name": "321",
+     "err": "The symbol starflash-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 59000,
+     "kind": "defpart",
+     "name": "322",
+     "err": "The symbol starflash-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 61000,
+     "kind": "defmethod",
+     "name": "draw-hud hud-fuel-cell",
+     "err": "No method or function named draw-string-xy-scaled for type string"
+    },
+    {
+     "idx": 67000,
+     "kind": "defmethod",
+     "name": "init-particles! hud-fuel-cell",
+     "err": "The symbol group-part-hud-power-cell-whole was looked up as a global variable, but it does not exist."
+    },
+    {
+     "idx": 70000,
+     "kind": "defpart",
+     "name": "324",
+     "err": "The symbol hud-buzzer-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 71000,
+     "kind": "defpart",
+     "name": "325",
+     "err": "The symbol hud-buzzer-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 74000,
+     "kind": "defmethod",
+     "name": "draw-hud hud-buzzers",
+     "err": "No method or function named draw-string-xy-scaled for type string"
+    },
+    {
+     "idx": 76000,
+     "kind": "defmethod",
+     "name": "init-particles! hud-buzzers",
+     "err": "The symbol group-part-hud-buzzer was looked up as a global variable, but it does not exist."
+    },
+    {
+     "idx": 84000,
+     "kind": "defpart",
+     "name": "327",
+     "err": "The symbol hud-ecometer-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 85000,
+     "kind": "defpart",
+     "name": "328",
+     "err": "The symbol harddot-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 87000,
+     "kind": "defpart",
+     "name": "329",
+     "err": "The symbol hud-pie-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 88000,
+     "kind": "defpart",
+     "name": "330",
+     "err": "The symbol hud-pie-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 89000,
+     "kind": "defpart",
+     "name": "331",
+     "err": "The symbol hud-pie-effects could not be evaluated at compile time"
+    },
+    {
+     "idx": 98000,
+     "kind": "defmethod",
+     "name": "init-particles! hud-power",
+     "err": "The symbol group-part-hud-eco-timer-backing was looked up as a global variable, but it does not exist."
+    }
+   ],
+   "defuns": [
+    "part-hud-health-01-func",
+    "part-hud-health-02-func",
+    "part-hud-health-03-func",
+    "fuel-cell-hud-orbit-callback",
+    "fuel-cell-hud-starburst-3-callback",
+    "fuel-cell-hud-starburst-4-callback",
+    "fuel-cell-hud-center-callback",
+    "part-hud-buzzer-func",
+    "calculate-rotation-and-color-for-slice",
+    "part-hud-eco-timer-01-func",
+    "part-hud-eco-timer-02-func",
+    "part-hud-eco-timer-03-func",
+    "part-hud-eco-timer-backing-func",
+    "part-hud-eco-timer-func",
+    "activate-hud",
+    "hide-hud",
+    "hide-bottom-hud",
+    "disable-hud",
+    "enable-hud",
+    "hide-hud-quick",
+    "show-hud",
+    "set-hud-aspect-ratio",
+    "hud-hidden?",
+    "bottom-hud-hidden?",
+    "activate-orb-all",
+    "convert-to-hud-object"
+   ],
+   "acc_idx": [
+    3000,
+    9000,
+    10000,
+    11000,
+    12000,
+    14000,
+    15000,
+    16000,
+    20000,
+    21000,
+    22000,
+    23000,
+    24000,
+    25000,
+    27000,
+    28000,
+    30000,
+    32000,
+    34000,
+    35000,
+    37000,
+    38000,
+    40000,
+    42000,
+    43000,
+    44000,
+    45000,
+    46000,
+    47000,
+    54000,
+    55000,
+    60000,
+    62000,
+    63000,
+    64000,
+    65000,
+    66000,
+    68000,
+    69000,
+    72000,
+    73000,
+    75000,
+    77000,
+    78000,
+    79000,
+    80000,
+    81000,
+    82000,
+    83000,
+    86000,
+    90000,
+    91000,
+    92000,
+    93000,
+    94000,
+    95000,
+    96000,
+    97000,
+    99000,
+    100000,
+    101000,
+    102000,
+    103000,
+    104000,
+    105000,
+    106000,
+    107000,
+    108000,
+    109000,
+    110000,
+    111000
+   ]
   }
  ],
  "retried_idx": [
@@ -12733,6 +13551,10 @@
   [
    "collectables",
    88000
+  ],
+  [
+   "main",
+   25000
   ]
  ]
 }

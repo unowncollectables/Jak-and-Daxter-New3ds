@@ -8,6 +8,11 @@ go / redefine / park. This page is the programme state in one
 read; the evidence lives in the verdict files and work logs it
 points at.
 
+**Build 65 (spike2-b65, SHA1 e319c0e5…, CIA ver 63.2.0; batch, qemu-gated): 64-bit register pairs + ladder to gd 281.**
+goalc "wide mode" (tainted variables get a high-word frame shadow) covers multi-use 64-bit
+constants, shifts >= 32, carry math, imul64, 64-bit compares, 8-byte load/store and the 128 pack.
+8-byte stores now always write the high word. 23 W64 bit-exact gate checks pass.
+main-cheats is linked. syms=3445 funcs=2988. Next blocker class: defpart texture IDs (disc-derived; BYO-ISO design needed).
 **Build 64 (spike2-b64, SHA1 6488a57b…, CIA ver 63.1.0): display-loop LINKED.**
 Unwrapped the debug-segment block, so *entity-debug-inspect* lives on the global heap.
 goalc fuses a true 64-bit constant into a single 8-byte store (gif tags). Ladder records
