@@ -11288,8 +11288,8 @@
    "i": 273,
    "obj": "collectables-part",
    "rel": "engine/common-obs/collectables-part",
-   "ok": 28,
-   "gap": 116,
+   "ok": 55,
+   "gap": 89,
    "skip": {
     "debris": 9
    },
@@ -11535,18 +11535,6 @@
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
     },
     {
-     "idx": 73000,
-     "kind": "defpart",
-     "name": "190",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
-    },
-    {
-     "idx": 74000,
-     "kind": "defpartgroup",
-     "name": "group-eco-yellow",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
-    },
-    {
      "idx": 75000,
      "kind": "defpart",
      "name": "191",
@@ -11559,21 +11547,9 @@
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
     },
     {
-     "idx": 77000,
-     "kind": "defpart",
-     "name": "196",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
-    },
-    {
      "idx": 78000,
      "kind": "defpart",
      "name": "193",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
-    },
-    {
-     "idx": 79000,
-     "kind": "defpart",
-     "name": "197",
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
     },
     {
@@ -11586,18 +11562,6 @@
      "idx": 81000,
      "kind": "defpart",
      "name": "195",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
-    },
-    {
-     "idx": 82000,
-     "kind": "defpart",
-     "name": "198",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
-    },
-    {
-     "idx": 83000,
-     "kind": "defpartgroup",
-     "name": "group-eco-yellow-collect",
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
     },
     {
@@ -11619,12 +11583,6 @@
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
     },
     {
-     "idx": 87000,
-     "kind": "defpartgroup",
-     "name": "group-eco-green",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
-    },
-    {
      "idx": 88000,
      "kind": "defpart",
      "name": "202",
@@ -11637,39 +11595,15 @@
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
     },
     {
-     "idx": 90000,
-     "kind": "defpart",
-     "name": "206",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
-    },
-    {
      "idx": 91000,
      "kind": "defpart",
      "name": "204",
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
     },
     {
-     "idx": 92000,
-     "kind": "defpart",
-     "name": "207",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
-    },
-    {
      "idx": 93000,
      "kind": "defpart",
      "name": "205",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
-    },
-    {
-     "idx": 94000,
-     "kind": "defpart",
-     "name": "208",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
-    },
-    {
-     "idx": 95000,
-     "kind": "defpartgroup",
-     "name": "group-eco-green-pill",
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
     },
     {
@@ -11685,12 +11619,6 @@
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
     },
     {
-     "idx": 98000,
-     "kind": "defpart",
-     "name": "214",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
-    },
-    {
      "idx": 99000,
      "kind": "defpart",
      "name": "211",
@@ -11703,39 +11631,15 @@
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
     },
     {
-     "idx": 101000,
-     "kind": "defpart",
-     "name": "215",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
-    },
-    {
      "idx": 102000,
      "kind": "defpart",
      "name": "213",
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
     },
     {
-     "idx": 103000,
-     "kind": "defpartgroup",
-     "name": "group-eco-green-pill-collect",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
-    },
-    {
-     "idx": 104000,
-     "kind": "defpartgroup",
-     "name": "group-eco-green-collect",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
-    },
-    {
      "idx": 105000,
      "kind": "defpart",
      "name": "216",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
-    },
-    {
-     "idx": 106000,
-     "kind": "defpart",
-     "name": "148",
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: file too short"
     },
     {
@@ -11763,12 +11667,6 @@
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
     },
     {
-     "idx": 111000,
-     "kind": "defpartgroup",
-     "name": "group-part-vent-green-active",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
      "idx": 112000,
      "kind": "defpart",
      "name": "226",
@@ -11793,33 +11691,15 @@
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
     },
     {
-     "idx": 116000,
-     "kind": "defpart",
-     "name": "227",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
      "idx": 117000,
      "kind": "defpart",
      "name": "224",
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
     },
     {
-     "idx": 118000,
-     "kind": "defpartgroup",
-     "name": "group-fuel-cell-starburst",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
      "idx": 119000,
      "kind": "defpart",
      "name": "228",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 120000,
-     "kind": "defpart",
-     "name": "232",
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
     },
     {
@@ -11841,21 +11721,9 @@
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
     },
     {
-     "idx": 124000,
-     "kind": "defun",
-     "name": "sparticle-track-root-money",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
      "idx": 125000,
      "kind": "defpart",
      "name": "233",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 126000,
-     "kind": "defpart",
-     "name": "234",
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
     },
     {
@@ -11877,24 +11745,6 @@
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
     },
     {
-     "idx": 130000,
-     "kind": "defpart",
-     "name": "238",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 131000,
-     "kind": "defpartgroup",
-     "name": "group-money-starburst",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 132000,
-     "kind": "defpartgroup",
-     "name": "group-buzzer-effect",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
      "idx": 133000,
      "kind": "defpart",
      "name": "239",
@@ -11904,12 +11754,6 @@
      "idx": 134000,
      "kind": "defpart",
      "name": "240",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 135000,
-     "kind": "defpartgroup",
-     "name": "group-green-collect",
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
     },
     {
@@ -11928,12 +11772,6 @@
      "idx": 138000,
      "kind": "defpart",
      "name": "243",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 139000,
-     "kind": "defpartgroup",
-     "name": "group-blue-collect",
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
     },
     {
@@ -11996,7 +11834,8 @@
     "eco-track-root-prim-fadeout",
     "part-tracker-track-root",
     "part-tracker-move-to-target",
-    "part-tracker-track-target"
+    "part-tracker-track-target",
+    "sparticle-track-root-money"
    ],
    "acc_idx": [
     9000,
@@ -12033,8 +11872,8 @@
    "i": 274,
    "obj": "collectables",
    "rel": "engine/common-obs/collectables",
-   "ok": 54,
-   "gap": 35,
+   "ok": 79,
+   "gap": 10,
    "skip": {
     "debris": 8,
     "new": 1,
@@ -12048,30 +11887,6 @@
      "err": "The symbol group-eco-yellow was looked up as a global variable, but it does not exist."
     },
     {
-     "idx": 22000,
-     "kind": "defbehavior",
-     "name": "add-blue-motion",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
-    },
-    {
-     "idx": 24000,
-     "kind": "defstate",
-     "name": "jump",
-     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x6972702d6c6c6563"
-    },
-    {
-     "idx": 25000,
-     "kind": "defstate",
-     "name": "wait",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
-    },
-    {
-     "idx": 26000,
-     "kind": "defstate",
-     "name": "notice-blue",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
-    },
-    {
      "idx": 27000,
      "kind": "defstate",
      "name": "pickup",
@@ -12082,12 +11897,6 @@
      "kind": "defmethod",
      "name": "initialize money",
      "err": "The symbol group-money-starburst was looked up as a global variable, but it does not exist."
-    },
-    {
-     "idx": 61000,
-     "kind": "defbehavior",
-     "name": "fuel-cell-animate",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
     },
     {
      "idx": 63000,
@@ -12108,57 +11917,9 @@
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
     },
     {
-     "idx": 66000,
-     "kind": "defmethod",
-     "name": "init-from-entity! fuel-cell",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 67000,
-     "kind": "defbehavior",
-     "name": "fuel-cell-init-by-other",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
      "idx": 68000,
      "kind": "defstate",
      "name": "fuel-cell-clone-anim",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 69000,
-     "kind": "defbehavior",
-     "name": "fuel-cell-init-as-clone",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 70000,
-     "kind": "defskelgroup",
-     "name": "*buzzer-sg*",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 71000,
-     "kind": "deftype",
-     "name": "buzzer",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 72000,
-     "kind": "defmethod",
-     "name": "animate buzzer",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 73000,
-     "kind": "defstate",
-     "name": "wait",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 74000,
-     "kind": "defstate",
-     "name": "pickup",
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
     },
     {
@@ -12168,81 +11929,9 @@
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
     },
     {
-     "idx": 76000,
-     "kind": "defmethod",
-     "name": "init-from-entity! buzzer",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 77000,
-     "kind": "defbehavior",
-     "name": "buzzer-init-by-other",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 78000,
-     "kind": "defmethod",
-     "name": "init-from-entity! eco",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 79000,
-     "kind": "defbehavior",
-     "name": "birth-pickup-at-point",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 80000,
-     "kind": "defmethod",
-     "name": "drop-pickup fact-info",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 81000,
-     "kind": "deftype",
-     "name": "ecovalve",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 82000,
-     "kind": "defskelgroup",
-     "name": "*ecovalve-sg*",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 83000,
-     "kind": "defstate",
-     "name": "ecovalve-idle",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 84000,
-     "kind": "defbehavior",
-     "name": "ecovalve-init-by-other",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 85000,
-     "kind": "deftype",
-     "name": "vent",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
      "idx": 86000,
      "kind": "defmethod",
      "name": "initialize vent",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 87000,
-     "kind": "defbehavior",
-     "name": "vent-standard-event-handler",
-     "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
-    },
-    {
-     "idx": 88000,
-     "kind": "defstate",
-     "name": "vent-wait-for-touch",
      "err": "./armv6-bin/goalc-armv6-slice: error while loading shared libraries: /workspace/jak-3ds-port/tools/opengoal/goalc-build/goalc/libcompiler.so: invalid ELF header"
     },
     {
@@ -12258,7 +11947,15 @@
     "check-blue-suck",
     "money-init-by-other",
     "money-init-by-other-no-bob",
-    "fuel-cell-pick-anim"
+    "fuel-cell-pick-anim",
+    "add-blue-motion",
+    "fuel-cell-animate",
+    "fuel-cell-init-by-other",
+    "fuel-cell-init-as-clone",
+    "buzzer-init-by-other",
+    "birth-pickup-at-point",
+    "ecovalve-init-by-other",
+    "vent-standard-event-handler"
    ],
    "acc_idx": [
     8000,
@@ -12828,6 +12525,214 @@
   [
    "main",
    26000
+  ],
+  [
+   "collectables-part",
+   73000
+  ],
+  [
+   "collectables-part",
+   74000
+  ],
+  [
+   "collectables-part",
+   77000
+  ],
+  [
+   "collectables-part",
+   79000
+  ],
+  [
+   "collectables-part",
+   82000
+  ],
+  [
+   "collectables-part",
+   83000
+  ],
+  [
+   "collectables-part",
+   87000
+  ],
+  [
+   "collectables-part",
+   90000
+  ],
+  [
+   "collectables-part",
+   92000
+  ],
+  [
+   "collectables-part",
+   94000
+  ],
+  [
+   "collectables-part",
+   95000
+  ],
+  [
+   "collectables-part",
+   98000
+  ],
+  [
+   "collectables-part",
+   101000
+  ],
+  [
+   "collectables-part",
+   103000
+  ],
+  [
+   "collectables-part",
+   104000
+  ],
+  [
+   "collectables-part",
+   106000
+  ],
+  [
+   "collectables-part",
+   111000
+  ],
+  [
+   "collectables-part",
+   116000
+  ],
+  [
+   "collectables-part",
+   118000
+  ],
+  [
+   "collectables-part",
+   120000
+  ],
+  [
+   "collectables-part",
+   124000
+  ],
+  [
+   "collectables-part",
+   126000
+  ],
+  [
+   "collectables-part",
+   130000
+  ],
+  [
+   "collectables-part",
+   131000
+  ],
+  [
+   "collectables-part",
+   132000
+  ],
+  [
+   "collectables-part",
+   135000
+  ],
+  [
+   "collectables-part",
+   139000
+  ],
+  [
+   "collectables",
+   22000
+  ],
+  [
+   "collectables",
+   24000
+  ],
+  [
+   "collectables",
+   25000
+  ],
+  [
+   "collectables",
+   26000
+  ],
+  [
+   "collectables",
+   61000
+  ],
+  [
+   "collectables",
+   66000
+  ],
+  [
+   "collectables",
+   67000
+  ],
+  [
+   "collectables",
+   69000
+  ],
+  [
+   "collectables",
+   70000
+  ],
+  [
+   "collectables",
+   71000
+  ],
+  [
+   "collectables",
+   72000
+  ],
+  [
+   "collectables",
+   73000
+  ],
+  [
+   "collectables",
+   74000
+  ],
+  [
+   "collectables",
+   76000
+  ],
+  [
+   "collectables",
+   77000
+  ],
+  [
+   "collectables",
+   78000
+  ],
+  [
+   "collectables",
+   79000
+  ],
+  [
+   "collectables",
+   80000
+  ],
+  [
+   "collectables",
+   81000
+  ],
+  [
+   "collectables",
+   82000
+  ],
+  [
+   "collectables",
+   83000
+  ],
+  [
+   "collectables",
+   84000
+  ],
+  [
+   "collectables",
+   85000
+  ],
+  [
+   "collectables",
+   87000
+  ],
+  [
+   "collectables",
+   88000
   ]
  ]
 }
