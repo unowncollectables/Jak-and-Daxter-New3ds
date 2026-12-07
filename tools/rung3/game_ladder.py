@@ -150,8 +150,8 @@ for idx, obj in enumerate(order[:stop + 1]):
         mid = len(chunk) // 2
         add(chunk[:mid])
         add(chunk[mid:])
-    if replay is not None:
-        if obj not in replay or 'note' in replay[obj]:
+    if replay is not None and obj in replay:
+        if 'note' in replay[obj]:
             continue
         badk = {(g['kind'], g['name']) for g in replay[obj]['gaps']}
         ent['gaps'] = replay[obj]['gaps']
@@ -170,7 +170,7 @@ for idx, obj in enumerate(order[:stop + 1]):
         if h in ('defun', 'defun-debug', 'defbehavior'):
             ent['defuns'].append(n)
     ent['ok'], ent['gap'] = len(acc), len(ent['gaps'])
-    if replay is None: print(f'[{idx:3d}] {obj:28s} ok={ent["ok"]:4d} gap={ent["gap"]:3d} skip={sum(ent["skip"].values()):3d} '
+    if replay is None or obj not in replay: print(f'[{idx:3d}] {obj:28s} ok={ent["ok"]:4d} gap={ent["gap"]:3d} skip={sum(ent["skip"].values()):3d} '
           f't={time.time()-t0:6.0f}s', flush=True)
     json.dump({'stop': stop, 'objs': report}, open(f'{O}/ladder.json', 'w'), indent=1)
 

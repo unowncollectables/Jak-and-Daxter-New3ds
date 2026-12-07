@@ -8,6 +8,12 @@ go / redefine / park. This page is the programme state in one
 read; the evidence lives in the verdict files and work logs it
 points at.
 
+**Build 62 (spike2-b62, SHA1 ff52477d…): GAME ladder reaches main.o.**
+text-h root cause: the statics image overflowed its 16 KiB region, so
+statics_build refused it. EE layout v2 gives statics 256K, types at 0x80000
+with 128 methods, common at 1M. New kmalloc/malloc/__pc-get-mips2c bridges.
+Gate ALL-PASS with gd 0..262: syms=2896 funcs=2319. play/on linked;
+display-loop waits on entity (gd 266). tmd 62.0.0, CIA only.
 **Build 61 (spike2-b61, SHA1 38f048fb…): ept fix + GAME ladder.**
 execute-process-tree really linked (define-extern no longer blocks the
 defun); func=0 counts as a miss; BOOT run=N logged (run 2 = the menu).
