@@ -51,6 +51,9 @@ if [ ! -f "$CORPUS" ]; then
   echo "ERROR: missing $CORPUS (mkcorpus_boot/game failed)" >&2
   exit 1
 fi
+# Build 65: 64-bit register-pair tests ride at the end of the gate corpus
+cat "$CORPUS" "$ROOT/tools/rung3/w64-tests.gc" > "$OUT/regen/corpus-gate.gc"
+CORPUS="$OUT/regen/corpus-gate.gc"
 echo "hostgate corpus=$CORPUS"
 ( cd "$JAK_PROJECT" && ./armv6-bin/goalc-armv6-slice --corpus "$CORPUS" \
     --out-slice "$OUT/regen/gkslice.s" --out-manifest "$OUT/regen/gkmanifest.h" \

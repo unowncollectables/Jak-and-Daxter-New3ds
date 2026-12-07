@@ -1,0 +1,43 @@
+
+;; ---- Build 65: 64-bit register-pair gate tests (tools/rung3/w64-tests.gc) ----
+;; Appended to the gate corpus by scripts/hostgate.sh; hostgate.c checks
+;; every result bit-exactly against native C uint64 arithmetic.
+(defun gk-w64-const ((p (pointer uint64)))
+  (let ((c #x123456789abcdef0))
+    (set! (-> p 0) c)
+    (set! (-> p 1) (logxor c #xffffffff))
+    (set! (-> p 2) (+ c c))
+    (set! (-> p 3) (- c #x100000000))
+    0))
+
+(defun gk-w64-shift ((p (pointer uint64)) (n int))
+  (let ((v #x0123456789abcdef)
+        (w (- 0 #x0123456789abcdf0)))
+    (set! (-> p 0) (shl v 4))
+    (set! (-> p 1) (shr v 36))
+    (set! (-> p 2) (sar w 36))
+    (set! (-> p 3) (shl v 40))
+    (set! (-> p 4) (shl v n))
+    (set! (-> p 5) (shr v n))
+    (set! (-> p 6) (sar w n))
+    (set! (-> p 7) (* v 3))
+    (set! (-> p 8) (imul64 v 3))
+    (+ (if (< w v) 1 0)
+       (if (< (the-as uint w) (the-as uint v)) 2 0)
+       (if (= v (+ (- v 1) 1)) 4 0)
+       (if (= v (shr (shl v 8) 8)) 8 0))))
+
+(defun gk-w64-load ((p (pointer uint64)))
+  (let ((x (-> p 0)))
+    (set! (-> p 1) (shr x 32))
+    (set! (-> p 2) (+ x x))
+    0))
+
+(defun gk-w64-store32 ((p (pointer int64)) (q (pointer uint64)) (a int) (b uint))
+  (set! (-> p 0) a)
+  (set! (-> q 0) b)
+  0)
+
+(defun gk-w64-q ((p (pointer uint128)))
+  (set! (-> p 0) (the-as uint128 (static-sound-name "cell-prize")))
+  0)

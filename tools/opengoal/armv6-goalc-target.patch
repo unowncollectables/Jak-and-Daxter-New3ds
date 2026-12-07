@@ -570,10 +570,10 @@ index 8fbb29ed..2bdfe2ba 100644
    FileEnv* m_fe = nullptr;
 diff --git a/goalc/compiler/CodeGenerator_armv6.cpp b/goalc/compiler/CodeGenerator_armv6.cpp
 new file mode 100644
-index 00000000..415dcae8
+index 00000000..b056f137
 --- /dev/null
 +++ b/goalc/compiler/CodeGenerator_armv6.cpp
-@@ -0,0 +1,649 @@
+@@ -0,0 +1,762 @@
 +/*!
 + * @file CodeGenerator_armv6.cpp (AI-assisted)
 + * The ARMv6 text target's code generator: emits a complete gk-lite
@@ -638,6 +638,12 @@ index 00000000..415dcae8
 +  for (int i = 0; i < 4; i++) {
 +    image.at(off + i) = u8((v >> (8 * i)) & 0xff);
 +  }
++}
++
++// Build 65: int-family types sign-extend, everything else zero-extends
++static bool type_signed_armv6(const TypeSpec& ts) {
++  const auto& b = ts.base_type();
++  return b.rfind("int", 0) == 0 || b == "time-frame" || b == "seconds";
 +}
 +
 +// spill load/store for one bonus op, ARM64-path discipline
@@ -880,20 +886,6 @@ index 00000000..415dcae8
 +  for (auto& q : quads_to_save) {
 +    gen->ins(fmt::format("vpush {{{}, {}}}", armv6_dreg_lo(q),
 +                         "d" + std::to_string(q.hw_id(InstructionSet::ARMV6) * 2 + 1)));
-+  }
-+
-+  // spill/var stack space (full-width 8-byte slots, as the ARM64 path)
-+  int manually_added_stack_offset =
-+      GPR_SIZE * (allocs.stack_slots_for_spills + allocs.stack_slots_for_vars);
-+  manually_added_stack_offset = (manually_added_stack_offset + 7) & ~7;
-+  if (manually_added_stack_offset) {
-+    if (armv6_imm_ok(manually_added_stack_offset)) {
-+      gen->ins(fmt::format("sub sp, sp, #{}", manually_added_stack_offset));
-+    } else {
-+      // Build 40: not an ARM rotated immediate (e.g. 1048)
-+      gen->ins(fmt::format("ldr r12, ={}", manually_added_stack_offset));
-+      gen->ins("sub sp, sp, r12");
-+    }
 +  }
 +
 +  // Build 40: high-word rule check (see IR_IntegerMath ARMv6 codegen).
@@ -1170,6 +1162,102 @@ index 00000000..415dcae8
 +    }
 +  }
 +
++  // Build 65: wide (register-pair) mode, see IGenARMv6Text::wide. On
++  // when the function has a 64-bit need the special-case rules above
++  // could not prove (or GOALC_WIDE_ALL is set, for testing).
++  gen->wide = false;
++  gen->wide_handled = false;
++  gen->sp_adj = 0;
++  gen->hi_off.clear();
++  gen->hi_signed.clear();
++  int wide_bytes = 0;
++  {
++    bool need = getenv("GOALC_WIDE_ALL") != nullptr;
++    bool asm_sp = false;
++    for (int i = 0; i < int(env->code().size()); i++) {
++      auto* ir = env->code().at(i).get();
++      if (auto* lc = dynamic_cast<IR_LoadConstant64*>(ir)) {
++        u64 v = lc->get_value();
++        if ((v >> 32) != 0 && (v >> 32) != 0xffffffffu && !gen->const64_irs.count(i)) {
++          need = true;
++        }
++      }
++      if (auto* im = dynamic_cast<IR_IntegerMath*>(ir)) {
++        auto k = im->get_kind();
++        if ((k == IntegerMathKind::SHL_64 || k == IntegerMathKind::SHR_64 ||
++             k == IntegerMathKind::SAR_64) &&
++            im->get_shift_amount() >= 32 && !gen->hiword_irs.count(i)) {
++          need = true;
++        }
++      }
++      if (dynamic_cast<IR_AsmPush*>(ir) || dynamic_cast<IR_AsmPop*>(ir)) {
++        asm_sp = true;
++      }
++    }
++    if (need && !asm_sp) {
++      int base = GPR_SIZE * (allocs.stack_slots_for_spills + allocs.stack_slots_for_vars);
++      int off = base;
++      for (auto& rv : env->reg_vals()) {
++        if (rv->ireg().reg_class == RegClass::GPR_64) {
++          gen->hi_off[rv->ireg().id] = off;
++          off += 4;
++          if (type_signed_armv6(rv->type())) {
++            gen->hi_signed.insert(rv->ireg().id);
++          }
++        }
++      }
++      if (off + 8 <= 4095) {
++        gen->wide = true;
++        wide_bytes = off - base;
++        gen->hiword_irs.clear();
++        gen->mul64_push_irs.clear();
++        gen->mul64_pop_irs.clear();
++        gen->const64_irs.clear();
++        gen->store64_hi.clear();
++      } else {
++        gen->hi_off.clear();
++        gen->hi_signed.clear();
++      }
++    }
++  }
++
++  // spill/var stack space (full-width 8-byte slots, as the ARM64 path)
++  int manually_added_stack_offset =
++      GPR_SIZE * (allocs.stack_slots_for_spills + allocs.stack_slots_for_vars) + wide_bytes;
++  manually_added_stack_offset = (manually_added_stack_offset + 7) & ~7;
++  if (manually_added_stack_offset) {
++    if (armv6_imm_ok(manually_added_stack_offset)) {
++      gen->ins(fmt::format("sub sp, sp, #{}", manually_added_stack_offset));
++    } else {
++      // Build 40: not an ARM rotated immediate (e.g. 1048)
++      gen->ins(fmt::format("ldr r12, ={}", manually_added_stack_offset));
++      gen->ins("sub sp, sp, r12");
++    }
++  }
++
++  if (gen->wide) {
++    // arguments: high word = the type's extension of the incoming word
++    for (auto& kv : env->params) {
++      RegVal* rv = kv.second;
++      if (rv->ireg().reg_class != RegClass::GPR_64) continue;
++      std::optional<Register> r;
++      if (rv->rlet_constraint().has_value()) {
++        r = rv->rlet_constraint().value();
++      } else if (rv->ireg().id < int(allocs.ass_as_ranges.size()) &&
++                 allocs.ass_as_ranges.at(rv->ireg().id).has_info_at(0)) {
++        auto& a = allocs.ass_as_ranges.at(rv->ireg().id).get(0);
++        if (a.kind == Assignment::Kind::REGISTER) r = a.reg;
++      }
++      if (!r) continue;
++      if (gen->hi_signed.count(rv->ireg().id)) {
++        gen->ins(fmt::format("asr r12, {}, #31", armv6_gpr(*r)));
++      } else {
++        gen->ins("mov r12, #0");
++      }
++      gen->ins(fmt::format("str r12, {}", gen->hi_at(rv->ireg().id)));
++    }
++  }
++
 +  for (int ir_idx = 0; ir_idx < int(env->code().size()); ir_idx++) {
 +    auto& ir = env->code().at(ir_idx);
 +    gen->label(gen->ir_label(ir_idx));
@@ -1179,7 +1267,32 @@ index 00000000..415dcae8
 +        spill_op(gen, allocs, op, true);
 +      }
 +    }
++    gen->wide_handled = false;
 +    ir->do_codegen_armv6(gen, allocs, ir_idx);
++    if (gen->wide && !gen->wide_handled) {
++      // Build 65: any other GPR write is a 32-bit value: extend it
++      auto rai = ir->to_rai();
++      for (auto& w : rai.write) {
++        if (w.reg_class != RegClass::GPR_64 || !gen->hi_off.count(w.id)) continue;
++        RegVal* rv = env->reg_vals().at(w.id).get();
++        Register r;
++        if (rv->rlet_constraint().has_value()) {
++          r = rv->rlet_constraint().value();
++        } else {
++          auto& a = allocs.ass_as_ranges.at(w.id).get(ir_idx);
++          if (a.kind != Assignment::Kind::REGISTER) {
++            throw std::runtime_error("do_codegen_armv6: wide mode: write not in a register");
++          }
++          r = a.reg;
++        }
++        if (gen->hi_signed.count(w.id)) {
++          gen->ins(fmt::format("asr r12, {}, #31", armv6_gpr(r)));
++        } else {
++          gen->ins("mov r12, #0");
++        }
++        gen->ins(fmt::format("str r12, {}", gen->hi_at(w.id)));
++      }
++    }
 +    for (auto& op : bonus.ops) {
 +      if (op.store) {
 +        spill_op(gen, allocs, op, false);
@@ -1756,10 +1869,10 @@ index 5d0b027b..7c18d757 100644
    const RegVal* m_dst = nullptr;
 diff --git a/goalc/compiler/IR_armv6.cpp b/goalc/compiler/IR_armv6.cpp
 new file mode 100644
-index 00000000..8bc66d50
+index 00000000..10056660
 --- /dev/null
 +++ b/goalc/compiler/IR_armv6.cpp
-@@ -0,0 +1,1223 @@
+@@ -0,0 +1,1477 @@
 +/*!
 + * @file IR_armv6.cpp (AI-assisted)
 + * ARMv6 text-target code generation for every IR class: the
@@ -1933,6 +2046,41 @@ index 00000000..8bc66d50
 +  throw std::runtime_error(std::string("do_codegen_armv6: unsupported IR: ") + what);
 +}
 +
++// Build 65: default high word of a 32-bit value of this type
++// (int-family: sign-extend; everything else: zero-extend).
++bool armv6_type_signed(const TypeSpec& ts) {
++  const auto& b = ts.base_type();
++  return b.rfind("int", 0) == 0 || b == "time-frame" || b == "seconds";
++}
++
++// Build 65 wide mode helpers (see IGenARMv6Text::wide)
++void wide_hi_from(IGenARMv6Text* gen, const std::string& lo, int id, bool is_signed) {
++  if (is_signed) {
++    gen->ins(fmt::format("asr r12, {}, #31", lo));
++  } else {
++    gen->ins("mov r12, #0");
++  }
++  gen->ins(fmt::format("str r12, {}", gen->hi_at(id)));
++}
++void wide_hi_const(IGenARMv6Text* gen, u32 hi, int id) {
++  if (hi == 0) {
++    gen->ins("mov r12, #0");
++  } else if (hi == 0xffffffffu) {
++    gen->ins("mvn r12, #0");
++  } else {
++    gen->ins(fmt::format("ldr r12, =0x{:x}", hi));
++  }
++  gen->ins(fmt::format("str r12, {}", gen->hi_at(id)));
++}
++std::string wide_temp(const std::string& a, const std::string& b) {
++  for (const char* r : {"r0", "r1", "r2", "r3"}) {
++    if (a != r && b != r) {
++      return r;
++    }
++  }
++  return "r4";
++}
++
 +}  // namespace
 +
 +// default: named throw (the Int128 pair and anything unported)
@@ -1963,6 +2111,12 @@ index 00000000..8bc66d50
 +  auto dest_reg = get_reg(m_dest, allocs, ir_idx);
 +  u32 lo = u32(m_value & 0xffffffffu);
 +  if (dest_reg.is_gpr(InstructionSet::ARMV6)) {
++    if (gen->wide) {
++      gen->ins(fmt::format("ldr {}, =0x{:x}", G(dest_reg), lo));
++      wide_hi_const(gen, u32(m_value >> 32), m_dest->ireg().id);
++      gen->wide_handled = true;
++      return;
++    }
 +    if ((m_value >> 32) != 0 && (m_value >> 32) != 0xffffffffu && !gen->const64_irs.count(ir_idx)) {
 +      throw std::runtime_error(
 +          "do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x" + fmt::format("{:x}", m_value));
@@ -2060,6 +2214,28 @@ index 00000000..8bc66d50
 +                                 const AllocationResult& allocs,
 +                                 int ir_idx) {
 +  regset_armv6(gen, allocs, ir_idx, m_dest, m_src, true);
++  if (gen->wide) {
++    auto sc = m_src->ireg().reg_class;
++    auto dc = m_dest->ireg().reg_class;
++    bool s128 = sc == RegClass::VECTOR_FLOAT || sc == RegClass::INT_128;
++    bool d128 = dc == RegClass::VECTOR_FLOAT || dc == RegClass::INT_128;
++    if (sc == RegClass::GPR_64 && dc == RegClass::GPR_64) {
++      if (m_src->ireg().id != m_dest->ireg().id) {
++        gen->ins(fmt::format("ldr r12, {}", gen->hi_at(m_src->ireg().id)));
++        gen->ins(fmt::format("str r12, {}", gen->hi_at(m_dest->ireg().id)));
++      }
++      gen->wide_handled = true;
++    } else if (sc == RegClass::GPR_64 && d128) {
++      // 64-bit GPR -> 128: lane 1 is the high word (lanes 2/3 zero)
++      gen->ins(fmt::format("ldr r12, {}", gen->hi_at(m_src->ireg().id)));
++      gen->ins(fmt::format("vmov {}, r12", SL(get_reg(m_dest, allocs, ir_idx), 1)));
++      gen->wide_handled = true;
++    } else if (s128 && dc == RegClass::GPR_64) {
++      gen->ins(fmt::format("vmov r12, {}", SL(get_reg(m_src, allocs, ir_idx), 1)));
++      gen->ins(fmt::format("str r12, {}", gen->hi_at(m_dest->ireg().id)));
++      gen->wide_handled = true;
++    }
++  }
 +}
 +
 +/////////////////////
@@ -2170,6 +2346,138 @@ index 00000000..8bc66d50
 +                                      int ir_idx) {
 +  auto d = G(get_reg(m_dest, allocs, ir_idx));
 +  auto get_arg = [&]() { return G(get_reg(m_arg, allocs, ir_idx)); };
++  if (gen->wide && m_dest->ireg().reg_class == RegClass::GPR_64) {
++    // Build 65: register-pair 64-bit integer math (low word in d, high
++    // word in the frame shadow); r12/lr scratch, one pushed temp.
++    int did = m_dest->ireg().id;
++    auto HD = [&]() { return gen->hi_at(did); };
++    auto HA = [&]() { return gen->hi_at(m_arg->ireg().id); };
++    int n = int(m_shift_amount) & 63;
++    bool done = true;
++    switch (m_kind) {
++      case IntegerMathKind::ADD_64:
++      case IntegerMathKind::SUB_64: {
++        bool add = m_kind == IntegerMathKind::ADD_64;
++        gen->ins(fmt::format("ldr r12, {}", HD()));
++        gen->ins(fmt::format("ldr lr, {}", HA()));
++        gen->ins(fmt::format("{} {}, {}, {}", add ? "adds" : "subs", d, d, get_arg()));
++        gen->ins(fmt::format("{} r12, r12, lr", add ? "adc" : "sbc"));
++        gen->ins(fmt::format("str r12, {}", HD()));
++      } break;
++      case IntegerMathKind::AND_64:
++      case IntegerMathKind::OR_64:
++      case IntegerMathKind::XOR_64: {
++        const char* op = m_kind == IntegerMathKind::AND_64  ? "and"
++                         : m_kind == IntegerMathKind::OR_64 ? "orr"
++                                                            : "eor";
++        gen->ins(fmt::format("{} {}, {}, {}", op, d, d, get_arg()));
++        gen->ins(fmt::format("ldr r12, {}", HD()));
++        gen->ins(fmt::format("ldr lr, {}", HA()));
++        gen->ins(fmt::format("{} r12, r12, lr", op));
++        gen->ins(fmt::format("str r12, {}", HD()));
++      } break;
++      case IntegerMathKind::NOT_64:
++        gen->ins(fmt::format("mvn {}, {}", d, d));
++        gen->ins(fmt::format("ldr r12, {}", HD()));
++        gen->ins("mvn r12, r12");
++        gen->ins(fmt::format("str r12, {}", HD()));
++        break;
++      case IntegerMathKind::SHL_64:
++        if (n == 0) break;
++        if (n < 32) {
++          gen->ins(fmt::format("ldr r12, {}", HD()));
++          gen->ins(fmt::format("lsl r12, r12, #{}", n));
++          gen->ins(fmt::format("orr r12, r12, {}, lsr #{}", d, 32 - n));
++          gen->ins(fmt::format("lsl {}, {}, #{}", d, d, n));
++        } else {
++          gen->ins(n == 32 ? fmt::format("mov r12, {}", d)
++                           : fmt::format("lsl r12, {}, #{}", d, n - 32));
++          gen->ins(fmt::format("mov {}, #0", d));
++        }
++        gen->ins(fmt::format("str r12, {}", HD()));
++        break;
++      case IntegerMathKind::SHR_64:
++      case IntegerMathKind::SAR_64: {
++        if (n == 0) break;
++        const char* hs = m_kind == IntegerMathKind::SHR_64 ? "lsr" : "asr";
++        gen->ins(fmt::format("ldr r12, {}", HD()));
++        if (n < 32) {
++          gen->ins(fmt::format("lsr {}, {}, #{}", d, d, n));
++          gen->ins(fmt::format("orr {}, {}, r12, lsl #{}", d, d, 32 - n));
++          gen->ins(fmt::format("{} r12, r12, #{}", hs, n));
++        } else {
++          gen->ins(n == 32 ? fmt::format("mov {}, r12", d)
++                           : fmt::format("{} {}, r12, #{}", hs, d, n - 32));
++          gen->ins(m_kind == IntegerMathKind::SHR_64 ? std::string("mov r12, #0")
++                                                     : std::string("asr r12, r12, #31"));
++        }
++        gen->ins(fmt::format("str r12, {}", HD()));
++      } break;
++      case IntegerMathKind::SHLV_64:
++      case IntegerMathKind::SHRV_64:
++      case IntegerMathKind::SARV_64: {
++        auto a = get_arg();
++        auto t = wide_temp(d, a);
++        gen->ins(fmt::format("push {{{}}}", t));
++        gen->sp_adj = 4;
++        gen->ins(fmt::format("and {}, {}, #63", t, a));
++        gen->ins(fmt::format("ldr lr, {}", HD()));
++        if (m_kind == IntegerMathKind::SHLV_64) {
++          // hi' = hi<<n | lo>>(32-n) | lo<<(n-32); register shifts >= 32 give 0
++          gen->ins(fmt::format("lsl lr, lr, {}", t));
++          gen->ins(fmt::format("rsb r12, {}, #32", t));
++          gen->ins(fmt::format("orr lr, lr, {}, lsr r12", d));
++          gen->ins(fmt::format("sub r12, {}, #32", t));
++          gen->ins(fmt::format("orr lr, lr, {}, lsl r12", d));
++          gen->ins(fmt::format("lsl {}, {}, {}", d, d, t));
++        } else if (m_kind == IntegerMathKind::SHRV_64) {
++          gen->ins(fmt::format("lsr {}, {}, {}", d, d, t));
++          gen->ins(fmt::format("rsb r12, {}, #32", t));
++          gen->ins(fmt::format("orr {}, {}, lr, lsl r12", d, d));
++          gen->ins(fmt::format("sub r12, {}, #32", t));
++          gen->ins(fmt::format("orr {}, {}, lr, lsr r12", d, d));
++          gen->ins(fmt::format("lsr lr, lr, {}", t));
++        } else {
++          gen->ins(fmt::format("subs r12, {}, #32", t));
++          gen->ins("bge 1f");
++          gen->ins(fmt::format("lsr {}, {}, {}", d, d, t));
++          gen->ins(fmt::format("rsb r12, {}, #32", t));
++          gen->ins(fmt::format("orr {}, {}, lr, lsl r12", d, d));
++          gen->ins(fmt::format("asr lr, lr, {}", t));
++          gen->ins("b 2f");
++          gen->raw("1:\n");
++          gen->ins(fmt::format("asr {}, lr, r12", d));
++          gen->ins("asr lr, lr, #31");
++          gen->raw("2:\n");
++        }
++        gen->ins(fmt::format("str lr, {}", HD()));
++        gen->sp_adj = 0;
++        gen->ins(fmt::format("pop {{{}}}", t));
++      } break;
++      case IntegerMathKind::IMUL_64: {
++        // low 64 bits of the 64x64 product
++        auto a = get_arg();
++        auto t = wide_temp(d, a);
++        gen->ins(fmt::format("umull r12, lr, {}, {}", d, a));
++        gen->ins(fmt::format("push {{{}}}", t));
++        gen->sp_adj = 4;
++        gen->ins(fmt::format("ldr {}, {}", t, HD()));
++        gen->ins(fmt::format("mla lr, {}, {}, lr", t, a));
++        gen->ins(fmt::format("ldr {}, {}", t, HA()));
++        gen->ins(fmt::format("mla lr, {}, {}, lr", d, t));
++        gen->ins(fmt::format("str lr, {}", HD()));
++        gen->sp_adj = 0;
++        gen->ins(fmt::format("pop {{{}}}", t));
++        gen->ins(fmt::format("mov {}, r12", d));
++      } break;
++      default:
++        done = false;  // 32-bit ops (imul32/div/mod): default extension
++    }
++    if (done) {
++      gen->wide_handled = true;
++      return;
++    }
++  }
 +  switch (m_kind) {
 +    case IntegerMathKind::ADD_64:
 +      gen->ins(fmt::format("add {}, {}, {}", d, d, get_arg()));
@@ -2385,6 +2693,35 @@ index 00000000..8bc66d50
 +  } else {
 +    auto a = G(get_reg(condition.a, allocs, ir_idx));
 +    auto b = G(get_reg(condition.b, allocs, ir_idx));
++    if (gen->wide && condition.a->ireg().reg_class == RegClass::GPR_64 &&
++        condition.b->ireg().reg_class == RegClass::GPR_64) {
++      // Build 65: 64-bit compare of register pairs
++      int ia = condition.a->ireg().id, ib = condition.b->ireg().id;
++      auto k = condition.kind;
++      bool sgn = condition.is_signed;
++      if (k == ConditionKind::EQUAL || k == ConditionKind::NOT_EQUAL) {
++        gen->ins(fmt::format("ldr r12, {}", gen->hi_at(ia)));
++        gen->ins(fmt::format("ldr lr, {}", gen->hi_at(ib)));
++        gen->ins(fmt::format("cmp {}, {}", a, b));
++        gen->ins("it eq");
++        gen->ins("cmpeq r12, lr");
++        cc = k == ConditionKind::EQUAL ? "beq" : "bne";
++      } else {
++        // x < y  <=> (x - y) borrows: cmp lo; sbcs hi
++        bool swap = k == ConditionKind::GT || k == ConditionKind::LEQ;
++        int ix = swap ? ib : ia, iy = swap ? ia : ib;
++        auto x = swap ? b : a, y = swap ? a : b;
++        gen->ins(fmt::format("ldr r12, {}", gen->hi_at(ix)));
++        gen->ins(fmt::format("ldr lr, {}", gen->hi_at(iy)));
++        gen->ins(fmt::format("cmp {}, {}", x, y));
++        gen->ins("sbcs r12, r12, lr");
++        bool lt = k == ConditionKind::LT || k == ConditionKind::GT;
++        cc = lt ? (sgn ? "blt" : "blo") : (sgn ? "bge" : "bhs");
++      }
++      gen->ins(fmt::format("{} {}", cc, target));
++      gen->wide_handled = true;
++      return;
++    }
 +    gen->ins(fmt::format("cmp {}, {}", a, b));
 +    if (condition.is_signed) {
 +      switch (condition.kind) {
@@ -2445,7 +2782,22 @@ index 00000000..8bc66d50
 +                                          int ir_idx) {
 +  auto dest_reg = m_use_coloring ? get_reg(m_dest, allocs, ir_idx) : get_no_color_reg(m_dest);
 +  auto base_reg = m_use_coloring ? get_reg(m_base, allocs, ir_idx) : get_no_color_reg(m_base);
-+  if (m_dest->ireg().reg_class == RegClass::GPR_64) {
++  if (m_dest->ireg().reg_class == RegClass::GPR_64 && gen->wide) {
++    // Build 65: both words of an 8-byte load; narrower loads extend
++    const char* op = m_info.size == 1 ? (m_info.sign_extend ? "ldrsb" : "ldrb")
++                     : m_info.size == 2 ? (m_info.sign_extend ? "ldrsh" : "ldrh")
++                                        : "ldr";
++    host_addr(gen, base_reg, 0);
++    if (m_info.size == 8) {
++      gen->ins(fmt::format("ldr lr, [r12, #{}]", m_offset + 4));
++      gen->ins(fmt::format("str lr, {}", gen->hi_at(m_dest->ireg().id)));
++      gen->ins(fmt::format("ldr {}, [r12, #{}]", G(dest_reg), m_offset));
++    } else {
++      gen->ins(fmt::format("{} {}, [r12, #{}]", op, G(dest_reg), m_offset));
++      wide_hi_from(gen, G(dest_reg), m_dest->ireg().id, m_info.sign_extend);
++    }
++    gen->wide_handled = true;
++  } else if (m_dest->ireg().reg_class == RegClass::GPR_64) {
 +    if (m_offset == 0) {
 +      const char* op = m_info.size == 1 ? (m_info.sign_extend ? "ldrsb" : "ldrb")
 +                       : m_info.size == 2 ? (m_info.sign_extend ? "ldrsh" : "ldrh")
@@ -2486,6 +2838,21 @@ index 00000000..8bc66d50
 +    host_addr(gen, base_reg, 0);
 +    gen->ins(fmt::format("str {}, [r12, #{}]", G(value_reg), m_offset));
 +    gen->ins(fmt::format("ldr lr, =0x{:x}", gen->store64_hi.at(ir_idx)));
++    gen->ins(fmt::format("str lr, [r12, #{}]", m_offset + 4));
++  } else if (m_value->ireg().reg_class == RegClass::GPR_64 && m_size == 8) {
++    // Build 65: an 8-byte store writes both words. Wide functions store
++    // the shadow high word; elsewhere the value is a 32-bit one and its
++    // high word is the type's extension (B64 and earlier left the old
++    // memory there).
++    host_addr(gen, base_reg, 0);
++    gen->ins(fmt::format("str {}, [r12, #{}]", G(value_reg), m_offset));
++    if (gen->wide) {
++      gen->ins(fmt::format("ldr lr, {}", gen->hi_at(m_value->ireg().id)));
++    } else if (armv6_type_signed(m_value->type())) {
++      gen->ins(fmt::format("asr lr, {}, #31", G(value_reg)));
++    } else {
++      gen->ins("mov lr, #0");
++    }
 +    gen->ins(fmt::format("str lr, [r12, #{}]", m_offset + 4));
 +  } else if (m_value->ireg().reg_class == RegClass::GPR_64) {
 +    if (m_offset == 0) {
@@ -3186,12 +3553,13 @@ index 00000000..ef39422a
 +}  // namespace emitter
 diff --git a/goalc/emitter/IGenARMv6Text.h b/goalc/emitter/IGenARMv6Text.h
 new file mode 100644
-index 00000000..c0c3a661
+index 00000000..b0c36c36
 --- /dev/null
 +++ b/goalc/emitter/IGenARMv6Text.h
-@@ -0,0 +1,137 @@
+@@ -0,0 +1,158 @@
 +#pragma once
 +#include <set>
++#include <stdexcept>
 +#include <map>
 +
 +/*!
@@ -3266,6 +3634,26 @@ index 00000000..c0c3a661
 +  // both words (high word via lr, which every prologue saves).
 +  std::set<int> const64_irs;
 +  std::map<int, uint32_t> store64_hi;  // store ir_idx -> high word
++  // Build 65: wide (register-pair) mode. A function that needs true
++  // 64-bit integers (a multi-use 64-bit constant, a shift >= 32 the
++  // high-word rule can't prove) keeps a high-word shadow for every GPR
++  // variable in its frame: hi_off[ireg id] = sp offset. Integer math,
++  // compares, 8-byte loads/stores and GPR<->128-bit moves use both
++  // words; every other GPR write sets the shadow to the sign/zero
++  // extension of the low word (by the variable's type).
++  bool wide = false;
++  bool wide_handled = false;  // set by an IR that maintained its own shadows
++  int sp_adj = 0;             // bytes pushed inside a wide sequence
++  std::map<int, int> hi_off;
++  std::set<int> hi_signed;    // ids whose default extension is signed
++  std::string hi_at(int id) const {
++    auto it = hi_off.find(id);
++    if (it == hi_off.end()) {
++      throw std::runtime_error("do_codegen_armv6: wide mode: no high-word slot for ireg " +
++                               std::to_string(id));
++    }
++    return "[sp, #" + std::to_string(it->second + sp_adj) + "]";
++  }
 +  //! Append raw text verbatim.
 +  void raw(const std::string& s);
 +  //! Append a label definition at column 0.
