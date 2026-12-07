@@ -8,6 +8,12 @@ go / redefine / park. This page is the programme state in one
 read; the evidence lives in the verdict files and work logs it
 points at.
 
+**Build 61 (spike2-b61, SHA1 38f048fb…): ept fix + GAME ladder.**
+execute-process-tree really linked (define-extern no longer blocks the
+defun); func=0 counts as a miss; BOOT run=N logged (run 2 = the menu).
+The GAME ladder compiled gd 0..236 (play included, 2,576 forms), but runtime
+blocks at text-h (gd 50: PROPER statics/format clobbered). Shipped at gd
+49: funcs=652 syms=852. Gate ALL-PASS + bootarm 8/8, tmd 61.0.0, CIA only.
 **Build 60 (spike2-b60, SHA1 15661351…) — slice relink fix.**
 Force-rebuild gklite after slice regen. Expect funcs=632 + dma
 BOOTARM have on device. Still NEED-PLAY. Gate ALL-PASS, tmd 60.0.0.

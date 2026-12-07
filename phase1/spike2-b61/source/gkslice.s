@@ -301,524 +301,560 @@
 	.set __gk_symoff_connectable, 2376
 	.set __gk_symoff_engine, 2384
 	.set __gk_symoff_setting_control, 2392
-	.set __gk_symoff_gk_rec2_num, 2400
-	.set __gk_symoff_gk_fmt2_test, 2408
-	.set __gk_symoff_gk_fmt2_dest, 2416
-	.set __gk_symoff_gk_proc_catch_form_test, 2424
-	.set __gk_symoff_gk_proc_catch_form_disarm_test, 2432
-	.set __gk_symoff_gk_soak_worker, 2440
-	.set __gk_symoff_truncate, 2448
-	.set __gk_symoff_integral_q, 2456
-	.set __gk_symoff_fractional_part, 2464
-	.set __gk_symoff_log2, 2472
-	.set __gk_symoff_seek, 2480
-	.set __gk_symoff_lerp_scale, 2488
-	.set __gk_symoff_lerp_clamp, 2496
-	.set __gk_symoff_seekl, 2504
-	.set __gk_symoff_rand_vu_init, 2512
-	.set __gk_symoff_rand_vu_nostep, 2520
-	.set __gk_symoff_rand_vu_percent_q, 2528
-	.set __gk_symoff_rand_vu_int_range, 2536
-	.set __gk_symoff_rand_vu_int_count, 2544
-	.set __gk_symoff_random_generator, 2552
-	.set __gk_symoff__starrandom_generator_star, 2560
-	.set __gk_symoff_rand_uint31_gen, 2568
-	.set __gk_symoff_bit_array, 2576
-	.set __gk_symoff_method_set_bang, 2584
-	.set __gk_symoff_vector4w, 2592
-	.set __gk_symoff__starnull_vector_star, 2600
-	.set __gk_symoff__staridentity_vector_star, 2608
-	.set __gk_symoff__starx_vector_star, 2616
-	.set __gk_symoff__stary_vector_star, 2624
-	.set __gk_symoff__starz_vector_star, 2632
-	.set __gk_symoff__starup_vector_star, 2640
-	.set __gk_symoff_vector_array, 2648
-	.set __gk_symoff_box8s_array, 2656
-	.set __gk_symoff_vector_dot_vu, 2664
-	.set __gk_symoff_vector4_dot, 2672
-	.set __gk_symoff_vector4_dot_vu, 2680
-	.set __gk_symoff_vector__bang, 2688
-	.set __gk_symoff_vector_zero_bang, 2696
-	.set __gk_symoff_vector_reset_bang, 2704
-	.set __gk_symoff_vector_copy_bang, 2712
-	.set __gk_symoff__starzero_vector_star, 2720
-	.set __gk_symoff_matrix_copy_bang, 2728
-	.set __gk_symoff__starunity_quaternion_star, 2736
-	.set __gk_symoff_vector_plusfloat_bang, 2744
-	.set __gk_symoff_vector_star_bang, 2752
-	.set __gk_symoff_vector__star_bang, 2760
-	.set __gk_symoff_vector_sl_bang, 2768
-	.set __gk_symoff_vector_average_bang, 2776
-	.set __gk_symoff_vector__float_star_bang, 2784
-	.set __gk_symoff_vector_float_sl_bang, 2792
-	.set __gk_symoff_vector_negate_in_place_bang, 2800
-	.set __gk_symoff_vector_eq, 2808
-	.set __gk_symoff_vector_delta, 2816
-	.set __gk_symoff_vector_seek_bang, 2824
-	.set __gk_symoff_vector_seek_2d_xz_smooth_bang, 2832
-	.set __gk_symoff_vector_seek_2d_yz_smooth_bang, 2840
-	.set __gk_symoff_vector_seek_3d_smooth_bang, 2848
-	.set __gk_symoff_seek_with_smooth, 2856
-	.set __gk_symoff_vector_seconds, 2864
-	.set __gk_symoff_vector_seconds_bang, 2872
-	.set __gk_symoff_vector_v_bang, 2880
-	.set __gk_symoff_vector_v_plus_bang, 2888
-	.set __gk_symoff_vector_v_starfloat_plus_bang, 2896
-	.set __gk_symoff_vector_v_plus_plus_bang, 2904
-	.set __gk_symoff_vector_v_starfloat_bang, 2912
-	.set __gk_symoff_vector_v_starfloat_plus_plus_bang, 2920
-	.set __gk_symoff_vector_to_ups_bang, 2928
-	.set __gk_symoff_vector_from_ups_bang, 2936
-	.set __gk_symoff_vector_length_squared, 2944
-	.set __gk_symoff_vector_xz_length_squared, 2952
-	.set __gk_symoff_vector_vector_xz_distance, 2960
-	.set __gk_symoff_vector_vector_xz_distance_squared, 2968
-	.set __gk_symoff_vector_length_max_bang, 2976
-	.set __gk_symoff_vector_xz_length_max_bang, 2984
-	.set __gk_symoff_vector_rotate_around_y_bang, 2992
-	.set __gk_symoff_rotate_y_lt_vector_plusvector, 3000
-	.set __gk_symoff_vector_cvt_x2ew_x2es_bang, 3008
-	.set __gk_symoff_vector_cvt_x2es_x2ew_bang, 3016
-	.set __gk_symoff_rot_zxy_from_vector_bang, 3024
-	.set __gk_symoff_rot_zyx_from_vector_bang, 3032
-	.set __gk_symoff_vector_lerp_bang, 3040
-	.set __gk_symoff_vector_lerp_clamp_bang, 3048
-	.set __gk_symoff_vector4_lerp_bang, 3056
-	.set __gk_symoff_vector4_lerp_clamp_bang, 3064
-	.set __gk_symoff_vector_degi, 3072
-	.set __gk_symoff_vector_degf, 3080
-	.set __gk_symoff_vector_degmod, 3088
-	.set __gk_symoff_vector_deg_diff, 3096
-	.set __gk_symoff_vector_deg_lerp_clamp_bang, 3104
-	.set __gk_symoff_vector3s_copy_bang, 3112
-	.set __gk_symoff_vector3s_plus_bang, 3120
-	.set __gk_symoff_vector3s_starfloat_bang, 3128
-	.set __gk_symoff_vector3s__bang, 3136
-	.set __gk_symoff_spheres_overlap_q, 3144
-	.set __gk_symoff_sphere_lt_vector_bang, 3152
-	.set __gk_symoff_sphere_lt_vector_plusr_bang, 3160
-	.set __gk_symoff_rand_vu_sphere_point_bang, 3168
-	.set __gk_symoff_matrix, 3176
-	.set __gk_symoff_matrix3, 3184
-	.set __gk_symoff__staridentity_matrix_star, 3192
-	.set __gk_symoff_matrix_plus_bang, 3200
-	.set __gk_symoff_matrix__bang, 3208
-	.set __gk_symoff_matrixp_star_bang, 3216
-	.set __gk_symoff_vector3s_matrix_star_bang, 3224
-	.set __gk_symoff_vector3s_rotate_star_bang, 3232
-	.set __gk_symoff_matrix_inverse_of_rot_trans_bang, 3240
-	.set __gk_symoff_matrix_4x4_inverse_bang, 3248
-	.set __gk_symoff_matrix_translate_plus_bang, 3256
-	.set __gk_symoff_scale_matrix_bang, 3264
-	.set __gk_symoff_column_scale_matrix_bang, 3272
-	.set __gk_symoff_matrix_rotate_xyz_bang, 3280
-	.set __gk_symoff_matrix_rotate_zxy_bang, 3288
-	.set __gk_symoff_matrix_rotate_yxz_bang, 3296
-	.set __gk_symoff_matrix_rotate_yzx_bang, 3304
-	.set __gk_symoff_matrix_rotate_yxy_bang, 3312
-	.set __gk_symoff_matrix_rotate_yx_bang, 3320
-	.set __gk_symoff_matrix_axis_sin_cos_vu_bang, 3328
-	.set __gk_symoff_matrix_axis_angle_bang, 3336
-	.set __gk_symoff_matrix_lerp_bang, 3344
-	.set __gk_symoff_matrix3_determinant, 3352
-	.set __gk_symoff_matrix_3x3_inverse_bang, 3360
-	.set __gk_symoff_matrix_3x3_inverse_transpose_bang, 3368
-	.set __gk_symoff_matrix3_inverse_transpose_bang, 3376
-	.set __gk_symoff_matrix_4x4_inverse_transpose_bang, 3384
-	.set __gk_symoff_matrix_y_angle, 3392
-	.set __gk_symoff_quaternion, 3400
-	.set __gk_symoff_quaternion_axis_angle_bang, 3408
-	.set __gk_symoff_vector_angle_lt_quaternion_bang, 3416
-	.set __gk_symoff_quaternion_zero_bang, 3424
-	.set __gk_symoff_quaternion_identity_bang, 3432
-	.set __gk_symoff_quaternion_i_bang, 3440
-	.set __gk_symoff_quaternion_j_bang, 3448
-	.set __gk_symoff_quaternion_k_bang, 3456
-	.set __gk_symoff_quaternion_copy_bang, 3464
-	.set __gk_symoff_quaternion_set_bang, 3472
-	.set __gk_symoff_quaternion_plus_bang, 3480
-	.set __gk_symoff_quaternion__bang, 3488
-	.set __gk_symoff_quaternion_float_sl_bang, 3496
-	.set __gk_symoff_quaternion_norm2, 3504
-	.set __gk_symoff_quaternion_inverse_bang, 3512
-	.set __gk_symoff_quaternion_right_mult_matrix_bang, 3520
-	.set __gk_symoff_quaternion_left_mult_matrix_bang, 3528
-	.set __gk_symoff_matrix_with_scale__gtquaternion, 3536
-	.set __gk_symoff_quaternion_log_bang, 3544
-	.set __gk_symoff_quaternion_exp_bang, 3552
-	.set __gk_symoff_quaternion_pseudo_slerp_bang, 3560
-	.set __gk_symoff_quaternion_zxy_bang, 3568
-	.set __gk_symoff_vector_y_quaternion_bang, 3576
-	.set __gk_symoff_quaternion_vector_y_angle, 3584
-	.set __gk_symoff_quaternion_rotate_local_x_bang, 3592
-	.set __gk_symoff_quaternion_rotate_local_y_bang, 3600
-	.set __gk_symoff_quaternion_rotate_local_z_bang, 3608
-	.set __gk_symoff_quaternion_rotate_y_bang, 3616
-	.set __gk_symoff_quaternion_rotate_x_bang, 3624
-	.set __gk_symoff_quaternion_rotate_z_bang, 3632
-	.set __gk_symoff_quaternion_delta_y, 3640
-	.set __gk_symoff_quaternion_rotate_y_to_vector_bang, 3648
-	.set __gk_symoff_vector_rotate_y_bang, 3656
-	.set __gk_symoff_vector_x_angle, 3664
-	.set __gk_symoff_quaterion_lt_rotate_y_vector, 3672
-	.set __gk_symoff_quaternion_validate, 3680
-	.set __gk_symoff_quaternion_xz_angle, 3688
-	.set __gk_symoff_radmod, 3696
-	.set __gk_symoff_deg_seek, 3704
-	.set __gk_symoff_deg_seek_smooth, 3712
-	.set __gk_symoff_binary_table, 3720
-	.set __gk_symoff_sincos_table, 3728
-	.set __gk_symoff_sin_rad, 3736
-	.set __gk_symoff_cos_rad, 3744
-	.set __gk_symoff_vector_cos_rad_bang, 3752
-	.set __gk_symoff_sincos_bang, 3760
-	.set __gk_symoff_tan_rad, 3768
-	.set __gk_symoff_tan, 3776
-	.set __gk_symoff_atan_rad, 3784
-	.set __gk_symoff_exp, 3792
-	.set __gk_symoff_sinerp_clamp, 3800
-	.set __gk_symoff_coserp_clamp, 3808
-	.set __gk_symoff_coserp180_clamp, 3816
-	.set __gk_symoff_ease_in_out, 3824
-	.set __gk_symoff__starfake_scratchpad_data_star, 3832
-	.set __gk_symoff_identity, 3840
-	.set __gk_symoff_1_sl, 3848
-	.set __gk_symoff__plus, 3856
-	.set __gk_symoff__, 3864
-	.set __gk_symoff__star, 3872
-	.set __gk_symoff__sl, 3880
-	.set __gk_symoff_mod, 3888
-	.set __gk_symoff_rem, 3896
-	.set __gk_symoff_min, 3904
-	.set __gk_symoff_max, 3912
-	.set __gk_symoff_logior, 3920
-	.set __gk_symoff_logand, 3928
-	.set __gk_symoff_lognor, 3936
-	.set __gk_symoff_logxor, 3944
-	.set __gk_symoff_lognot, 3952
-	.set __gk_symoff_false_func, 3960
-	.set __gk_symoff_true_func, 3968
-	.set __gk_symoff_basic_type_q, 3976
-	.set __gk_symoff_find_parent_method, 3984
-	.set __gk_symoff_ref, 3992
-	.set __gk_symoff_last, 4000
-	.set __gk_symoff_member, 4008
-	.set __gk_symoff_assoc, 4016
-	.set __gk_symoff_assoce, 4024
-	.set __gk_symoff_nassoc, 4032
-	.set __gk_symoff_nassoce, 4040
-	.set __gk_symoff_append_bang, 4048
-	.set __gk_symoff_insert_cons_bang, 4056
-	.set __gk_symoff_sort, 4064
-	.set __gk_symoff_inline_array_class, 4072
-	.set __gk_symoff_mem_copy_bang, 4080
-	.set __gk_symoff_qmem_copy__gt_bang, 4088
-	.set __gk_symoff_mem_or_bang, 4096
-	.set __gk_symoff_quad_copy_bang, 4104
-	.set __gk_symoff_print, 4112
-	.set __gk_symoff_inspect, 4120
-	.set __gk_symoff_mem_print, 4128
-	.set __gk_symoff__startrace_list_star, 4136
-	.set __gk_symoff_breakpoint_range_set_bang, 4144
-	.set __gk_symoff__starkernel_version_star, 4152
-	.set __gk_symoff__starirx_version_star, 4160
-	.set __gk_symoff_listener, 4168
-	.set __gk_symoff__starkernel_boot_mode_star, 4176
-	.set __gk_symoff__starkernel_boot_level_star, 4184
-	.set __gk_symoff__stardeci_count_star, 4192
-	.set __gk_symoff__starlast_loado_length_star, 4200
-	.set __gk_symoff__starlast_loado_global_usage_star, 4208
-	.set __gk_symoff__starlast_loado_debug_usage_star, 4216
-	.set __gk_symoff_load_package, 4224
-	.set __gk_symoff_unload_package, 4232
-	.set __gk_symoff_thread, 4240
-	.set __gk_symoff_remove_exit, 4248
-	.set __gk_symoff_stream_lt_process_mask, 4256
-	.set __gk_symoff_game, 4264
-	.set __gk_symoff__starmaster_mode_star, 4272
-	.set __gk_symoff__starpause_lock_star, 4280
-	.set __gk_symoff_dead_pool, 4288
-	.set __gk_symoff_process_count, 4296
-	.set __gk_symoff_kill_by_name, 4304
-	.set __gk_symoff_kill_by_type, 4312
-	.set __gk_symoff_kill_not_name, 4320
-	.set __gk_symoff_kill_not_type, 4328
-	.set __gk_symoff_kernel_dispatcher, 4336
-	.set __gk_symoff_previous_brother, 4344
-	.set __gk_symoff_change_brother, 4352
-	.set __gk_symoff_change_to_last_brother, 4360
-	.set __gk_symoff_run_function_in_process, 4368
-	.set __gk_symoff_set_to_run, 4376
-	.set __gk_symoff__starnk_dead_pool_star, 4384
-	.set __gk_symoff__stardefault_dead_pool_star, 4392
-	.set __gk_symoff__starpickup_dead_pool_star, 4400
-	.set __gk_symoff__stardead_pool_list_star, 4408
-	.set __gk_symoff_copyn_string_lt_string, 4416
-	.set __gk_symoff_substring_bang, 4424
-	.set __gk_symoff_string_charp_eq, 4432
-	.set __gk_symoff_string_lt_charp, 4440
-	.set __gk_symoff_charp_lt_string, 4448
-	.set __gk_symoff_copy_charp_lt_charp, 4456
-	.set __gk_symoff_cat_string_lt_string, 4464
-	.set __gk_symoff_catn_string_lt_charp, 4472
-	.set __gk_symoff_append_character_to_string, 4480
-	.set __gk_symoff_string_upcase, 4488
-	.set __gk_symoff_string_downcase, 4496
-	.set __gk_symoff_charp_basename, 4504
-	.set __gk_symoff_string_lt_q, 4512
-	.set __gk_symoff_string_gt_q, 4520
-	.set __gk_symoff_string_lt_eq_q, 4528
-	.set __gk_symoff_string_gt_eq_q, 4536
-	.set __gk_symoff_string_cat_to_last_char, 4544
-	.set __gk_symoff_string_strip_whitespace_bang, 4552
-	.set __gk_symoff_string_get_int32_bang_bang, 4560
-	.set __gk_symoff_string_get_float_bang_bang, 4568
-	.set __gk_symoff_string_get_flag_bang_bang, 4576
-	.set __gk_symoff_inherit_state, 4584
-	.set __gk_symoff_send_event_function, 4592
-	.set __gk_symoff_looping_code, 4600
-	.set __gk_symoff_trsqv, 4608
-	.set __gk_symoff_box_vector_enside_q, 4616
-	.set __gk_symoff_box_vector_inside_q, 4624
-	.set __gk_symoff_bounding_box, 4632
-	.set __gk_symoff_transform, 4640
-	.set __gk_symoff_trs, 4648
-	.set __gk_symoff_transform_matrix_parent_calc_bang, 4656
-	.set __gk_symoff_trs_matrix_calc_bang, 4664
-	.set __gk_symoff_set_eul_bang, 4672
-	.set __gk_symoff_eul__gtquat, 4680
-	.set __gk_symoff_quat__gteul, 4688
-	.set __gk_symoff_vector_reflect_bang, 4696
-	.set __gk_symoff_vector_reflect_flat_bang, 4704
-	.set __gk_symoff_vector_reflect_true_flat_bang, 4712
-	.set __gk_symoff_vector_reflect_flat_above_bang, 4720
-	.set __gk_symoff_vector_segment_distance_point_bang, 4728
-	.set __gk_symoff_vector_line_distance, 4736
-	.set __gk_symoff_vector_line_distance_point_bang, 4744
-	.set __gk_symoff_vector_orient_by_quat_bang, 4752
-	.set __gk_symoff_forward_up_nopitch__gtquaternion, 4760
-	.set __gk_symoff_quaternion_from_two_vectors_bang, 4768
-	.set __gk_symoff_matrix_from_two_vectors_bang, 4776
-	.set __gk_symoff_matrix_from_two_vectors_max_angle_partial_bang, 4784
-	.set __gk_symoff_matrix_remove_z_rot, 4792
-	.set __gk_symoff_matrix_rot_diff_bang, 4800
-	.set __gk_symoff_quaternion_seek, 4808
-	.set __gk_symoff_vector_deg_seek, 4816
-	.set __gk_symoff_vector_deg_slerp, 4824
-	.set __gk_symoff_vector_vector_deg_slerp_bang, 4832
-	.set __gk_symoff_normal_of_plane, 4840
-	.set __gk_symoff_vector_3pt_cross_bang, 4848
-	.set __gk_symoff_point_in_triangle_cross, 4856
-	.set __gk_symoff_point_in_plane__lt_point_plusnormal_bang, 4864
-	.set __gk_symoff_circle_test, 4872
-	.set __gk_symoff_vector_circle_tangent_new, 4880
-	.set __gk_symoff_vector_circle_tangent, 4888
-	.set __gk_symoff_find_knot_span, 4896
-	.set __gk_symoff_curve_copy_bang, 4904
-	.set __gk_symoff_curve_closest_point, 4912
-	.set __gk_symoff_vector_plane_distance, 4920
-	.set __gk_symoff__starcurrent_sound_id_star, 4928
-	.set __gk_symoff__starsound_bank_1_star, 4936
-	.set __gk_symoff__starsound_bank_2_star, 4944
-	.set __gk_symoff_music_flava__gtstring, 4952
-	.set __gk_symoff_timer_init, 4960
-	.set __gk_symoff_timer_reset, 4968
-	.set __gk_symoff_disable_irq, 4976
-	.set __gk_symoff_enable_irq, 4984
-	.set __gk_symoff_stopwatch_init, 4992
-	.set __gk_symoff_stopwatch_reset, 5000
-	.set __gk_symoff_stopwatch_start, 5008
-	.set __gk_symoff_stopwatch_stop, 5016
-	.set __gk_symoff_stopwatch_begin, 5024
-	.set __gk_symoff_stopwatch_end, 5032
-	.set __gk_symoff_stopwatch_elapsed_seconds, 5040
-	.set __gk_symoff_dma_chcr, 5048
-	.set __gk_symoff_vif_tag, 5056
-	.set __gk_symoff_dma_sync_fast, 5064
-	.set __gk_symoff_dma_send_no_scratch, 5072
-	.set __gk_symoff_dma_sync_with_count, 5080
-	.set __gk_symoff_dma_count_until_done, 5088
-	.set __gk_symoff__starvu1_enable_user_menu_star, 5096
-	.set __gk_symoff__starvu1_enable_user_star, 5104
-	.set __gk_symoff_dma_sync_hang, 5112
-	.set __gk_symoff_dma_sync_crash, 5120
-	.set __gk_symoff_dma_send_chain_no_tte, 5128
-	.set __gk_symoff_dma_send_chain_no_flush, 5136
-	.set __gk_symoff_dma_send_to_spr, 5144
-	.set __gk_symoff_dma_send_to_spr_no_flush, 5152
-	.set __gk_symoff_dma_send_from_spr, 5160
-	.set __gk_symoff_dma_send_from_spr_no_flush, 5168
-	.set __gk_symoff_dma_initialize, 5176
-	.set __gk_symoff_clear_vu0_mem, 5184
-	.set __gk_symoff_clear_vu1_mem, 5192
-	.set __gk_symoff_dump_vu1_mem, 5200
-	.set __gk_symoff_dump_vu1_range, 5208
-	.set __gk_symoff_reset_vif1_path, 5216
-	.set __gk_symoff_ultimate_memcpy, 5224
-	.set __gk_symoff_symlink2, 5232
-	.set __gk_symoff_symlink3, 5240
-	.set __gk_symoff_dma_buffer_inplace_new, 5248
-	.set __gk_symoff_dma_buffer_free, 5256
-	.set __gk_symoff_dma_buffer_send, 5264
-	.set __gk_symoff_dma_buffer_send_chain, 5272
-	.set __gk_symoff_dma_bucket_insert_tag, 5280
-	.set __gk_symoff_disasm_vif_tag, 5288
-	.set __gk_symoff__stardma_disasm_star, 5296
-	.set __gk_symoff__starcheat_mode_star, 5304
-	.set __gk_symoff_cpad_list, 5312
-	.set __gk_symoff_cpad_history_list, 5320
-	.set __gk_symoff_analog_input, 5328
-	.set __gk_symoff__starcpad_debug_star, 5336
-	.set __gk_symoff_buzz_stop_bang, 5344
-	.set __gk_symoff_psm_size, 5352
-	.set __gk_symoff_psm_page_height, 5360
-	.set __gk_symoff_psm__gtstring, 5368
-	.set __gk_symoff_gif_packet, 5376
-	.set __gk_symoff_open_gif_packet, 5384
-	.set __gk_symoff_add_reg_gif_packet, 5392
-	.set __gk_symoff_draw_context_set_xy, 5400
-	.set __gk_symoff_put_draw_env, 5408
-	.set __gk_symoff_display, 5416
-	.set __gk_symoff__starpre_draw_hook_star, 5424
-	.set __gk_symoff__starpost_draw_hook_star, 5432
-	.set __gk_symoff_file_stream, 5440
-	.set __gk_symoff_file_stream_read_string, 5448
-	.set __gk_symoff_file_info, 5456
-	.set __gk_symoff_make_file_name, 5464
-	.set __gk_symoff_make_vfile_name, 5472
-	.set __gk_symoff_file_info_correct_version_q, 5480
-	.set __gk_symoff_load_dir_art_group, 5488
-	.set __gk_symoff_external_art_control, 5496
-	.set __gk_symoff__startexture_enable_user_menu_star, 5504
-	.set __gk_symoff__startexture_enable_user_star, 5512
-	.set __gk_symoff_texture_mip__gtsegment, 5520
-	.set __gk_symoff__startexture_page_dir_star, 5528
-	.set __gk_symoff__starsky_base_vram_word_star, 5536
-	.set __gk_symoff__starsky_base_block_star, 5544
-	.set __gk_symoff__starsky_base_page_star, 5552
-	.set __gk_symoff__stardepth_cue_base_vram_word_star, 5560
-	.set __gk_symoff__stardepth_cue_base_block_star, 5568
-	.set __gk_symoff__stardepth_cue_base_page_star, 5576
-	.set __gk_symoff__stareyes_base_vram_word_star, 5584
-	.set __gk_symoff__stareyes_base_block_star, 5592
-	.set __gk_symoff__stareyes_base_page_star, 5600
-	.set __gk_symoff__starocean_base_vram_word_star, 5608
-	.set __gk_symoff__starocean_base_block_star, 5616
-	.set __gk_symoff__starocean_base_page_star, 5624
-	.set __gk_symoff_fog_corrector_setup, 5632
-	.set __gk_symoff_math_camera, 5640
-	.set __gk_symoff_math_cam_start_smoothing, 5648
-	.set __gk_symoff_move_target_from_pad, 5656
-	.set __gk_symoff_transform_point_vector_bang, 5664
-	.set __gk_symoff_transform_point_qword_bang, 5672
-	.set __gk_symoff_transform_point_vector_scale_bang, 5680
-	.set __gk_symoff_font_context, 5688
-	.set __gk_symoff_put_display_alpha_env, 5696
-	.set __gk_symoff_set_display2, 5704
-	.set __gk_symoff_allocate_dma_buffers, 5712
-	.set __gk_symoff__starprofile_x_star, 5720
-	.set __gk_symoff__starprofile_y_star, 5728
-	.set __gk_symoff__starprofile_w_star, 5736
-	.set __gk_symoff__starprofile_h_star, 5744
-	.set __gk_symoff__starprofile_ticks_star, 5752
-	.set __gk_symoff_screen_gradient, 5760
-	.set __gk_symoff_vif1_handler_debug, 5768
-	.set __gk_symoff__staroddeven_star, 5776
-	.set __gk_symoff_connection_process_apply, 5784
-	.set __gk_symoff__starstats_poly_star, 5792
-	.set __gk_symoff__starstats_memory_star, 5800
-	.set __gk_symoff__starstats_memory_short_star, 5808
-	.set __gk_symoff__starstats_collide_star, 5816
-	.set __gk_symoff__starstats_bsp_star, 5824
-	.set __gk_symoff__starstats_buffer_star, 5832
-	.set __gk_symoff__starstats_target_star, 5840
-	.set __gk_symoff__starstats_dma_test_star, 5848
-	.set __gk_symoff__starartist_all_visible_star, 5856
-	.set __gk_symoff__starartist_flip_visible_star, 5864
-	.set __gk_symoff__starartist_fix_visible_star, 5872
-	.set __gk_symoff__starartist_fix_frustum_star, 5880
-	.set __gk_symoff__starartist_error_spheres_star, 5888
-	.set __gk_symoff__starartist_use_menu_subdiv_star, 5896
-	.set __gk_symoff__stardisplay_profile_star, 5904
-	.set __gk_symoff__stardisplay_sidekick_stats_star, 5912
-	.set __gk_symoff__stardisplay_quad_stats_star, 5920
-	.set __gk_symoff__stardisplay_tri_stats_star, 5928
-	.set __gk_symoff__stardisplay_perf_stats_star, 5936
-	.set __gk_symoff__stardisplay_ground_stats_star, 5944
-	.set __gk_symoff__stardisplay_collision_marks_star, 5952
-	.set __gk_symoff__stardisplay_collide_cache_star, 5960
-	.set __gk_symoff__stardisplay_render_collision_star, 5968
-	.set __gk_symoff__stardisplay_hipri_collision_marks_star, 5976
-	.set __gk_symoff__stardisplay_edge_collision_marks_star, 5984
-	.set __gk_symoff__stardisplay_geo_marks_star, 5992
-	.set __gk_symoff__stardisplay_target_marks_star, 6000
-	.set __gk_symoff__stardisplay_collide_history_star, 6008
-	.set __gk_symoff__stardisplay_xyz_axes_star, 6016
-	.set __gk_symoff__stardisplay_cam_collide_history_star, 6024
-	.set __gk_symoff__starrecord_cam_collide_history_star, 6032
-	.set __gk_symoff__stardisplay_cam_master_marks_star, 6040
-	.set __gk_symoff__stardisplay_cam_other_star, 6048
-	.set __gk_symoff__stardisplay_camera_marks_star, 6056
-	.set __gk_symoff__starcamera_no_mip_correction_star, 6064
-	.set __gk_symoff__stardisplay_cam_los_info_star, 6072
-	.set __gk_symoff__stardisplay_cam_los_debug_star, 6080
-	.set __gk_symoff__stardisplay_cam_los_marks_star, 6088
-	.set __gk_symoff__stardisplay_cam_coll_marks_star, 6096
-	.set __gk_symoff__stardisplay_camera_info_star, 6104
-	.set __gk_symoff__stardisplay_camera_old_stats_star, 6112
-	.set __gk_symoff__stardisplay_camera_last_attacker_star, 6120
-	.set __gk_symoff__stardisplay_file_info_star, 6128
-	.set __gk_symoff__stardisplay_actor_marks_star, 6136
-	.set __gk_symoff__stardisplay_ambient_hint_marks_star, 6144
-	.set __gk_symoff__stardisplay_ambient_sound_marks_star, 6152
-	.set __gk_symoff__stardisplay_ambient_poi_marks_star, 6160
-	.set __gk_symoff__stardisplay_ambient_light_marks_star, 6168
-	.set __gk_symoff__stardisplay_ambient_dark_marks_star, 6176
-	.set __gk_symoff__stardisplay_ambient_weather_off_marks_star, 6184
-	.set __gk_symoff__stardisplay_ambient_ocean_off_marks_star, 6192
-	.set __gk_symoff__stardisplay_ambient_ocean_near_off_marks_star, 6200
-	.set __gk_symoff__stardisplay_ambient_music_marks_star, 6208
-	.set __gk_symoff__stardisplay_sprite_info_star, 6216
-	.set __gk_symoff__stardisplay_entity_errors_star, 6224
-	.set __gk_symoff__stardisplay_lights_star, 6232
-	.set __gk_symoff__stardisplay_instance_info_star, 6240
-	.set __gk_symoff__stardisplay_deci_count_star, 6248
-	.set __gk_symoff__starsync_dma_star, 6256
-	.set __gk_symoff__stardisplay_strip_lines_star, 6264
-	.set __gk_symoff__stardisplay_nav_marks_star, 6272
-	.set __gk_symoff__stardisplay_path_marks_star, 6280
-	.set __gk_symoff__stardisplay_vol_marks_star, 6288
-	.set __gk_symoff__stardisplay_water_marks_star, 6296
-	.set __gk_symoff__stardisplay_actor_anim_star, 6304
-	.set __gk_symoff__stardisplay_process_anim_star, 6312
-	.set __gk_symoff__stardisplay_actor_vis_star, 6320
-	.set __gk_symoff__stardisplay_actor_graph_star, 6328
-	.set __gk_symoff__stardisplay_level_border_star, 6336
-	.set __gk_symoff__stardisplay_load_boundaries_star, 6344
-	.set __gk_symoff__stardisplay_memcard_info_star, 6352
-	.set __gk_symoff__stardisplay_split_boxes_star, 6360
-	.set __gk_symoff__stardisplay_split_box_info_star, 6368
-	.set __gk_symoff__stardisplay_texture_download_star, 6376
-	.set __gk_symoff__stardisplay_art_control_star, 6384
-	.set __gk_symoff__stardisplay_level_spheres_star, 6392
-	.set __gk_symoff__startime_of_day_effects_star, 6400
-	.set __gk_symoff__startime_of_day_fast_star, 6408
-	.set __gk_symoff__stardisplay_iop_info_star, 6416
-	.set __gk_symoff__starambient_sound_class_star, 6424
-	.set __gk_symoff__starslow_frame_rate_star, 6432
-	.set __gk_symoff__starweather_off_star, 6440
-	.set __gk_symoff__stardebug_pause_star, 6448
-	.set __gk_symoff__starsubdivide_draw_mode_star, 6456
-	.set __gk_symoff__starocean_subdivide_draw_mode_star, 6464
-	.set __gk_symoff__starrun_star, 6472
-	.set __gk_symoff__starteleport_star, 6480
-	.set __gk_symoff__starteleport_count_star, 6488
-	.set __gk_symoff__stardraw_hook_star, 6496
-	.set __gk_symoff__stardebug_hook_star, 6504
-	.set __gk_symoff__starmenu_hook_star, 6512
-	.set __gk_symoff__starprogress_hook_star, 6520
-	.set __gk_symoff__stardma_timeout_hook_star, 6528
-	.set __gk_symoff_load_state, 6536
+	.set __gk_symoff_pc_get_active_display_size, 2400
+	.set __gk_symoff_pc_is_supported_resolution_q, 2408
+	.set __gk_symoff_all, 2416
+	.set __gk_symoff_controller, 2424
+	.set __gk_symoff_input, 2432
+	.set __gk_symoff_mouse, 2440
+	.set __gk_symoff_auto, 2448
+	.set __gk_symoff_pc_settings, 2456
+	.set __gk_symoff_scf_get_language, 2464
+	.set __gk_symoff__stardisplay_bug_report_star, 2472
+	.set __gk_symoff__starload_state_star, 2480
+	.set __gk_symoff__stargame_info_star, 2488
+	.set __gk_symoff__starlevel_star, 2496
+	.set __gk_symoff__starsetting_control_star, 2504
+	.set __gk_symoff_music_flava__gtstring, 2512
+	.set __gk_symoff__starsound_bank_1_star, 2520
+	.set __gk_symoff__starsound_bank_2_star, 2528
+	.set __gk_symoff_target_pos, 2536
+	.set __gk_symoff_camera_pos, 2544
+	.set __gk_symoff_quaternion, 2552
+	.set __gk_symoff__stardisplay_heap_status_star, 2560
+	.set __gk_symoff__starpc_settings_star, 2568
+	.set __gk_symoff_draw_sprite2d_xy, 2576
+	.set __gk_symoff_draw_string_xy, 2584
+	.set __gk_symoff__startemp_string_star, 2592
+	.set __gk_symoff__starnk_dead_pool_star, 2600
+	.set __gk_symoff_dma_buffer_free, 2608
+	.set __gk_symoff_gk_rec2_num, 2616
+	.set __gk_symoff_gk_fmt2_test, 2624
+	.set __gk_symoff_gk_fmt2_dest, 2632
+	.set __gk_symoff_gk_proc_catch_form_test, 2640
+	.set __gk_symoff_gk_proc_catch_form_disarm_test, 2648
+	.set __gk_symoff_gk_soak_worker, 2656
+	.set __gk_symoff_truncate, 2664
+	.set __gk_symoff_integral_q, 2672
+	.set __gk_symoff_fractional_part, 2680
+	.set __gk_symoff_log2, 2688
+	.set __gk_symoff_seek, 2696
+	.set __gk_symoff_lerp_scale, 2704
+	.set __gk_symoff_lerp_clamp, 2712
+	.set __gk_symoff_seekl, 2720
+	.set __gk_symoff_rand_vu_init, 2728
+	.set __gk_symoff_rand_vu_nostep, 2736
+	.set __gk_symoff_rand_vu_percent_q, 2744
+	.set __gk_symoff_rand_vu_int_range, 2752
+	.set __gk_symoff_rand_vu_int_count, 2760
+	.set __gk_symoff_random_generator, 2768
+	.set __gk_symoff__starrandom_generator_star, 2776
+	.set __gk_symoff_rand_uint31_gen, 2784
+	.set __gk_symoff_bit_array, 2792
+	.set __gk_symoff_method_set_bang, 2800
+	.set __gk_symoff_vector4w, 2808
+	.set __gk_symoff__starnull_vector_star, 2816
+	.set __gk_symoff__staridentity_vector_star, 2824
+	.set __gk_symoff__starx_vector_star, 2832
+	.set __gk_symoff__stary_vector_star, 2840
+	.set __gk_symoff__starz_vector_star, 2848
+	.set __gk_symoff__starup_vector_star, 2856
+	.set __gk_symoff_vector_array, 2864
+	.set __gk_symoff_box8s_array, 2872
+	.set __gk_symoff_vector_dot_vu, 2880
+	.set __gk_symoff_vector4_dot, 2888
+	.set __gk_symoff_vector4_dot_vu, 2896
+	.set __gk_symoff_vector__bang, 2904
+	.set __gk_symoff_vector_zero_bang, 2912
+	.set __gk_symoff_vector_reset_bang, 2920
+	.set __gk_symoff_vector_copy_bang, 2928
+	.set __gk_symoff__starzero_vector_star, 2936
+	.set __gk_symoff_matrix_copy_bang, 2944
+	.set __gk_symoff__starunity_quaternion_star, 2952
+	.set __gk_symoff_vector_plusfloat_bang, 2960
+	.set __gk_symoff_vector_star_bang, 2968
+	.set __gk_symoff_vector__star_bang, 2976
+	.set __gk_symoff_vector_sl_bang, 2984
+	.set __gk_symoff_vector_average_bang, 2992
+	.set __gk_symoff_vector__float_star_bang, 3000
+	.set __gk_symoff_vector_float_sl_bang, 3008
+	.set __gk_symoff_vector_negate_in_place_bang, 3016
+	.set __gk_symoff_vector_eq, 3024
+	.set __gk_symoff_vector_delta, 3032
+	.set __gk_symoff_vector_seek_bang, 3040
+	.set __gk_symoff_vector_seek_2d_xz_smooth_bang, 3048
+	.set __gk_symoff_vector_seek_2d_yz_smooth_bang, 3056
+	.set __gk_symoff_vector_seek_3d_smooth_bang, 3064
+	.set __gk_symoff_seek_with_smooth, 3072
+	.set __gk_symoff_vector_seconds, 3080
+	.set __gk_symoff_vector_seconds_bang, 3088
+	.set __gk_symoff_vector_v_bang, 3096
+	.set __gk_symoff_vector_v_plus_bang, 3104
+	.set __gk_symoff_vector_v_starfloat_plus_bang, 3112
+	.set __gk_symoff_vector_v_plus_plus_bang, 3120
+	.set __gk_symoff_vector_v_starfloat_bang, 3128
+	.set __gk_symoff_vector_v_starfloat_plus_plus_bang, 3136
+	.set __gk_symoff_vector_to_ups_bang, 3144
+	.set __gk_symoff_vector_from_ups_bang, 3152
+	.set __gk_symoff_vector_length_squared, 3160
+	.set __gk_symoff_vector_xz_length_squared, 3168
+	.set __gk_symoff_vector_vector_xz_distance, 3176
+	.set __gk_symoff_vector_vector_xz_distance_squared, 3184
+	.set __gk_symoff_vector_length_max_bang, 3192
+	.set __gk_symoff_vector_xz_length_max_bang, 3200
+	.set __gk_symoff_vector_rotate_around_y_bang, 3208
+	.set __gk_symoff_rotate_y_lt_vector_plusvector, 3216
+	.set __gk_symoff_vector_cvt_x2ew_x2es_bang, 3224
+	.set __gk_symoff_vector_cvt_x2es_x2ew_bang, 3232
+	.set __gk_symoff_rot_zxy_from_vector_bang, 3240
+	.set __gk_symoff_rot_zyx_from_vector_bang, 3248
+	.set __gk_symoff_vector_lerp_bang, 3256
+	.set __gk_symoff_vector_lerp_clamp_bang, 3264
+	.set __gk_symoff_vector4_lerp_bang, 3272
+	.set __gk_symoff_vector4_lerp_clamp_bang, 3280
+	.set __gk_symoff_vector_degi, 3288
+	.set __gk_symoff_vector_degf, 3296
+	.set __gk_symoff_vector_degmod, 3304
+	.set __gk_symoff_vector_deg_diff, 3312
+	.set __gk_symoff_vector_deg_lerp_clamp_bang, 3320
+	.set __gk_symoff_vector3s_copy_bang, 3328
+	.set __gk_symoff_vector3s_plus_bang, 3336
+	.set __gk_symoff_vector3s_starfloat_bang, 3344
+	.set __gk_symoff_vector3s__bang, 3352
+	.set __gk_symoff_spheres_overlap_q, 3360
+	.set __gk_symoff_sphere_lt_vector_bang, 3368
+	.set __gk_symoff_sphere_lt_vector_plusr_bang, 3376
+	.set __gk_symoff_rand_vu_sphere_point_bang, 3384
+	.set __gk_symoff_matrix, 3392
+	.set __gk_symoff_matrix3, 3400
+	.set __gk_symoff__staridentity_matrix_star, 3408
+	.set __gk_symoff_matrix_plus_bang, 3416
+	.set __gk_symoff_matrix__bang, 3424
+	.set __gk_symoff_matrixp_star_bang, 3432
+	.set __gk_symoff_vector3s_matrix_star_bang, 3440
+	.set __gk_symoff_vector3s_rotate_star_bang, 3448
+	.set __gk_symoff_matrix_inverse_of_rot_trans_bang, 3456
+	.set __gk_symoff_matrix_4x4_inverse_bang, 3464
+	.set __gk_symoff_matrix_translate_plus_bang, 3472
+	.set __gk_symoff_scale_matrix_bang, 3480
+	.set __gk_symoff_column_scale_matrix_bang, 3488
+	.set __gk_symoff_matrix_rotate_xyz_bang, 3496
+	.set __gk_symoff_matrix_rotate_zxy_bang, 3504
+	.set __gk_symoff_matrix_rotate_yxz_bang, 3512
+	.set __gk_symoff_matrix_rotate_yzx_bang, 3520
+	.set __gk_symoff_matrix_rotate_yxy_bang, 3528
+	.set __gk_symoff_matrix_rotate_yx_bang, 3536
+	.set __gk_symoff_matrix_axis_sin_cos_vu_bang, 3544
+	.set __gk_symoff_matrix_axis_angle_bang, 3552
+	.set __gk_symoff_matrix_lerp_bang, 3560
+	.set __gk_symoff_matrix3_determinant, 3568
+	.set __gk_symoff_matrix_3x3_inverse_bang, 3576
+	.set __gk_symoff_matrix_3x3_inverse_transpose_bang, 3584
+	.set __gk_symoff_matrix3_inverse_transpose_bang, 3592
+	.set __gk_symoff_matrix_4x4_inverse_transpose_bang, 3600
+	.set __gk_symoff_matrix_y_angle, 3608
+	.set __gk_symoff_quaternion_axis_angle_bang, 3616
+	.set __gk_symoff_vector_angle_lt_quaternion_bang, 3624
+	.set __gk_symoff_quaternion_zero_bang, 3632
+	.set __gk_symoff_quaternion_identity_bang, 3640
+	.set __gk_symoff_quaternion_i_bang, 3648
+	.set __gk_symoff_quaternion_j_bang, 3656
+	.set __gk_symoff_quaternion_k_bang, 3664
+	.set __gk_symoff_quaternion_copy_bang, 3672
+	.set __gk_symoff_quaternion_set_bang, 3680
+	.set __gk_symoff_quaternion_plus_bang, 3688
+	.set __gk_symoff_quaternion__bang, 3696
+	.set __gk_symoff_quaternion_float_sl_bang, 3704
+	.set __gk_symoff_quaternion_norm2, 3712
+	.set __gk_symoff_quaternion_inverse_bang, 3720
+	.set __gk_symoff_quaternion_right_mult_matrix_bang, 3728
+	.set __gk_symoff_quaternion_left_mult_matrix_bang, 3736
+	.set __gk_symoff_matrix_with_scale__gtquaternion, 3744
+	.set __gk_symoff_quaternion_log_bang, 3752
+	.set __gk_symoff_quaternion_exp_bang, 3760
+	.set __gk_symoff_quaternion_pseudo_slerp_bang, 3768
+	.set __gk_symoff_quaternion_zxy_bang, 3776
+	.set __gk_symoff_vector_y_quaternion_bang, 3784
+	.set __gk_symoff_quaternion_vector_y_angle, 3792
+	.set __gk_symoff_quaternion_rotate_local_x_bang, 3800
+	.set __gk_symoff_quaternion_rotate_local_y_bang, 3808
+	.set __gk_symoff_quaternion_rotate_local_z_bang, 3816
+	.set __gk_symoff_quaternion_rotate_y_bang, 3824
+	.set __gk_symoff_quaternion_rotate_x_bang, 3832
+	.set __gk_symoff_quaternion_rotate_z_bang, 3840
+	.set __gk_symoff_quaternion_delta_y, 3848
+	.set __gk_symoff_quaternion_rotate_y_to_vector_bang, 3856
+	.set __gk_symoff_vector_rotate_y_bang, 3864
+	.set __gk_symoff_vector_x_angle, 3872
+	.set __gk_symoff_quaterion_lt_rotate_y_vector, 3880
+	.set __gk_symoff_quaternion_validate, 3888
+	.set __gk_symoff_quaternion_xz_angle, 3896
+	.set __gk_symoff_radmod, 3904
+	.set __gk_symoff_deg_seek, 3912
+	.set __gk_symoff_deg_seek_smooth, 3920
+	.set __gk_symoff_binary_table, 3928
+	.set __gk_symoff_sincos_table, 3936
+	.set __gk_symoff_sin_rad, 3944
+	.set __gk_symoff_cos_rad, 3952
+	.set __gk_symoff_vector_cos_rad_bang, 3960
+	.set __gk_symoff_sincos_bang, 3968
+	.set __gk_symoff_tan_rad, 3976
+	.set __gk_symoff_tan, 3984
+	.set __gk_symoff_atan_rad, 3992
+	.set __gk_symoff_exp, 4000
+	.set __gk_symoff_sinerp_clamp, 4008
+	.set __gk_symoff_coserp_clamp, 4016
+	.set __gk_symoff_coserp180_clamp, 4024
+	.set __gk_symoff_ease_in_out, 4032
+	.set __gk_symoff__starfake_scratchpad_data_star, 4040
+	.set __gk_symoff_identity, 4048
+	.set __gk_symoff_1_sl, 4056
+	.set __gk_symoff__plus, 4064
+	.set __gk_symoff__, 4072
+	.set __gk_symoff__star, 4080
+	.set __gk_symoff__sl, 4088
+	.set __gk_symoff_mod, 4096
+	.set __gk_symoff_rem, 4104
+	.set __gk_symoff_min, 4112
+	.set __gk_symoff_max, 4120
+	.set __gk_symoff_logior, 4128
+	.set __gk_symoff_logand, 4136
+	.set __gk_symoff_lognor, 4144
+	.set __gk_symoff_logxor, 4152
+	.set __gk_symoff_lognot, 4160
+	.set __gk_symoff_false_func, 4168
+	.set __gk_symoff_true_func, 4176
+	.set __gk_symoff_basic_type_q, 4184
+	.set __gk_symoff_find_parent_method, 4192
+	.set __gk_symoff_ref, 4200
+	.set __gk_symoff_last, 4208
+	.set __gk_symoff_member, 4216
+	.set __gk_symoff_assoc, 4224
+	.set __gk_symoff_assoce, 4232
+	.set __gk_symoff_nassoc, 4240
+	.set __gk_symoff_nassoce, 4248
+	.set __gk_symoff_append_bang, 4256
+	.set __gk_symoff_insert_cons_bang, 4264
+	.set __gk_symoff_sort, 4272
+	.set __gk_symoff_inline_array_class, 4280
+	.set __gk_symoff_mem_copy_bang, 4288
+	.set __gk_symoff_qmem_copy__gt_bang, 4296
+	.set __gk_symoff_mem_or_bang, 4304
+	.set __gk_symoff_quad_copy_bang, 4312
+	.set __gk_symoff_print, 4320
+	.set __gk_symoff_inspect, 4328
+	.set __gk_symoff_mem_print, 4336
+	.set __gk_symoff__startrace_list_star, 4344
+	.set __gk_symoff_breakpoint_range_set_bang, 4352
+	.set __gk_symoff__starkernel_version_star, 4360
+	.set __gk_symoff__starirx_version_star, 4368
+	.set __gk_symoff_listener, 4376
+	.set __gk_symoff__starkernel_boot_mode_star, 4384
+	.set __gk_symoff__starkernel_boot_level_star, 4392
+	.set __gk_symoff__stardeci_count_star, 4400
+	.set __gk_symoff__starlast_loado_length_star, 4408
+	.set __gk_symoff__starlast_loado_global_usage_star, 4416
+	.set __gk_symoff__starlast_loado_debug_usage_star, 4424
+	.set __gk_symoff_load_package, 4432
+	.set __gk_symoff_unload_package, 4440
+	.set __gk_symoff_thread, 4448
+	.set __gk_symoff_remove_exit, 4456
+	.set __gk_symoff_stream_lt_process_mask, 4464
+	.set __gk_symoff_game, 4472
+	.set __gk_symoff__starmaster_mode_star, 4480
+	.set __gk_symoff__starpause_lock_star, 4488
+	.set __gk_symoff_dead_pool, 4496
+	.set __gk_symoff_process_count, 4504
+	.set __gk_symoff_kill_by_name, 4512
+	.set __gk_symoff_kill_by_type, 4520
+	.set __gk_symoff_kill_not_name, 4528
+	.set __gk_symoff_kill_not_type, 4536
+	.set __gk_symoff_kernel_dispatcher, 4544
+	.set __gk_symoff_previous_brother, 4552
+	.set __gk_symoff_change_brother, 4560
+	.set __gk_symoff_change_to_last_brother, 4568
+	.set __gk_symoff_run_function_in_process, 4576
+	.set __gk_symoff_set_to_run, 4584
+	.set __gk_symoff__stardefault_dead_pool_star, 4592
+	.set __gk_symoff__starpickup_dead_pool_star, 4600
+	.set __gk_symoff__stardead_pool_list_star, 4608
+	.set __gk_symoff_copyn_string_lt_string, 4616
+	.set __gk_symoff_substring_bang, 4624
+	.set __gk_symoff_string_charp_eq, 4632
+	.set __gk_symoff_string_lt_charp, 4640
+	.set __gk_symoff_charp_lt_string, 4648
+	.set __gk_symoff_copy_charp_lt_charp, 4656
+	.set __gk_symoff_cat_string_lt_string, 4664
+	.set __gk_symoff_catn_string_lt_charp, 4672
+	.set __gk_symoff_append_character_to_string, 4680
+	.set __gk_symoff_string_upcase, 4688
+	.set __gk_symoff_string_downcase, 4696
+	.set __gk_symoff_charp_basename, 4704
+	.set __gk_symoff_string_lt_q, 4712
+	.set __gk_symoff_string_gt_q, 4720
+	.set __gk_symoff_string_lt_eq_q, 4728
+	.set __gk_symoff_string_gt_eq_q, 4736
+	.set __gk_symoff_string_cat_to_last_char, 4744
+	.set __gk_symoff_string_strip_whitespace_bang, 4752
+	.set __gk_symoff_string_get_int32_bang_bang, 4760
+	.set __gk_symoff_string_get_float_bang_bang, 4768
+	.set __gk_symoff_string_get_flag_bang_bang, 4776
+	.set __gk_symoff_inherit_state, 4784
+	.set __gk_symoff_send_event_function, 4792
+	.set __gk_symoff_looping_code, 4800
+	.set __gk_symoff_trsqv, 4808
+	.set __gk_symoff_box_vector_enside_q, 4816
+	.set __gk_symoff_box_vector_inside_q, 4824
+	.set __gk_symoff_bounding_box, 4832
+	.set __gk_symoff_transform, 4840
+	.set __gk_symoff_trs, 4848
+	.set __gk_symoff_transform_matrix_parent_calc_bang, 4856
+	.set __gk_symoff_trs_matrix_calc_bang, 4864
+	.set __gk_symoff_set_eul_bang, 4872
+	.set __gk_symoff_eul__gtquat, 4880
+	.set __gk_symoff_quat__gteul, 4888
+	.set __gk_symoff_vector_reflect_bang, 4896
+	.set __gk_symoff_vector_reflect_flat_bang, 4904
+	.set __gk_symoff_vector_reflect_true_flat_bang, 4912
+	.set __gk_symoff_vector_reflect_flat_above_bang, 4920
+	.set __gk_symoff_vector_segment_distance_point_bang, 4928
+	.set __gk_symoff_vector_line_distance, 4936
+	.set __gk_symoff_vector_line_distance_point_bang, 4944
+	.set __gk_symoff_vector_orient_by_quat_bang, 4952
+	.set __gk_symoff_forward_up_nopitch__gtquaternion, 4960
+	.set __gk_symoff_quaternion_from_two_vectors_bang, 4968
+	.set __gk_symoff_matrix_from_two_vectors_bang, 4976
+	.set __gk_symoff_matrix_from_two_vectors_max_angle_partial_bang, 4984
+	.set __gk_symoff_matrix_remove_z_rot, 4992
+	.set __gk_symoff_matrix_rot_diff_bang, 5000
+	.set __gk_symoff_quaternion_seek, 5008
+	.set __gk_symoff_vector_deg_seek, 5016
+	.set __gk_symoff_vector_deg_slerp, 5024
+	.set __gk_symoff_vector_vector_deg_slerp_bang, 5032
+	.set __gk_symoff_normal_of_plane, 5040
+	.set __gk_symoff_vector_3pt_cross_bang, 5048
+	.set __gk_symoff_point_in_triangle_cross, 5056
+	.set __gk_symoff_point_in_plane__lt_point_plusnormal_bang, 5064
+	.set __gk_symoff_circle_test, 5072
+	.set __gk_symoff_vector_circle_tangent_new, 5080
+	.set __gk_symoff_vector_circle_tangent, 5088
+	.set __gk_symoff_find_knot_span, 5096
+	.set __gk_symoff_curve_copy_bang, 5104
+	.set __gk_symoff_curve_closest_point, 5112
+	.set __gk_symoff_vector_plane_distance, 5120
+	.set __gk_symoff__starcurrent_sound_id_star, 5128
+	.set __gk_symoff_timer_init, 5136
+	.set __gk_symoff_timer_reset, 5144
+	.set __gk_symoff_disable_irq, 5152
+	.set __gk_symoff_enable_irq, 5160
+	.set __gk_symoff_stopwatch_init, 5168
+	.set __gk_symoff_stopwatch_reset, 5176
+	.set __gk_symoff_stopwatch_start, 5184
+	.set __gk_symoff_stopwatch_stop, 5192
+	.set __gk_symoff_stopwatch_begin, 5200
+	.set __gk_symoff_stopwatch_end, 5208
+	.set __gk_symoff_stopwatch_elapsed_seconds, 5216
+	.set __gk_symoff_dma_chcr, 5224
+	.set __gk_symoff_vif_tag, 5232
+	.set __gk_symoff_dma_sync_fast, 5240
+	.set __gk_symoff_dma_send_no_scratch, 5248
+	.set __gk_symoff_dma_sync_with_count, 5256
+	.set __gk_symoff_dma_count_until_done, 5264
+	.set __gk_symoff__starvu1_enable_user_menu_star, 5272
+	.set __gk_symoff__starvu1_enable_user_star, 5280
+	.set __gk_symoff_dma_sync_hang, 5288
+	.set __gk_symoff_dma_sync_crash, 5296
+	.set __gk_symoff_dma_send_chain_no_tte, 5304
+	.set __gk_symoff_dma_send_chain_no_flush, 5312
+	.set __gk_symoff_dma_send_to_spr, 5320
+	.set __gk_symoff_dma_send_to_spr_no_flush, 5328
+	.set __gk_symoff_dma_send_from_spr, 5336
+	.set __gk_symoff_dma_send_from_spr_no_flush, 5344
+	.set __gk_symoff_dma_initialize, 5352
+	.set __gk_symoff_clear_vu0_mem, 5360
+	.set __gk_symoff_clear_vu1_mem, 5368
+	.set __gk_symoff_dump_vu1_mem, 5376
+	.set __gk_symoff_dump_vu1_range, 5384
+	.set __gk_symoff_reset_vif1_path, 5392
+	.set __gk_symoff_ultimate_memcpy, 5400
+	.set __gk_symoff_symlink2, 5408
+	.set __gk_symoff_symlink3, 5416
+	.set __gk_symoff_dma_buffer_inplace_new, 5424
+	.set __gk_symoff_dma_buffer_send, 5432
+	.set __gk_symoff_dma_buffer_send_chain, 5440
+	.set __gk_symoff_dma_bucket_insert_tag, 5448
+	.set __gk_symoff_disasm_vif_tag, 5456
+	.set __gk_symoff__stardma_disasm_star, 5464
+	.set __gk_symoff__starcheat_mode_star, 5472
+	.set __gk_symoff_cpad_list, 5480
+	.set __gk_symoff_cpad_history_list, 5488
+	.set __gk_symoff_analog_input, 5496
+	.set __gk_symoff__starcpad_debug_star, 5504
+	.set __gk_symoff_buzz_stop_bang, 5512
+	.set __gk_symoff_psm_size, 5520
+	.set __gk_symoff_psm_page_height, 5528
+	.set __gk_symoff_psm__gtstring, 5536
+	.set __gk_symoff_gif_packet, 5544
+	.set __gk_symoff_open_gif_packet, 5552
+	.set __gk_symoff_add_reg_gif_packet, 5560
+	.set __gk_symoff_draw_context_set_xy, 5568
+	.set __gk_symoff_put_draw_env, 5576
+	.set __gk_symoff_display, 5584
+	.set __gk_symoff__starpre_draw_hook_star, 5592
+	.set __gk_symoff__starpost_draw_hook_star, 5600
+	.set __gk_symoff_file_stream, 5608
+	.set __gk_symoff_file_stream_read_string, 5616
+	.set __gk_symoff_file_info, 5624
+	.set __gk_symoff_make_file_name, 5632
+	.set __gk_symoff_make_vfile_name, 5640
+	.set __gk_symoff_file_info_correct_version_q, 5648
+	.set __gk_symoff_load_dir_art_group, 5656
+	.set __gk_symoff_external_art_control, 5664
+	.set __gk_symoff__startexture_enable_user_menu_star, 5672
+	.set __gk_symoff__startexture_enable_user_star, 5680
+	.set __gk_symoff_texture_mip__gtsegment, 5688
+	.set __gk_symoff__startexture_page_dir_star, 5696
+	.set __gk_symoff__starsky_base_vram_word_star, 5704
+	.set __gk_symoff__starsky_base_block_star, 5712
+	.set __gk_symoff__starsky_base_page_star, 5720
+	.set __gk_symoff__stardepth_cue_base_vram_word_star, 5728
+	.set __gk_symoff__stardepth_cue_base_block_star, 5736
+	.set __gk_symoff__stardepth_cue_base_page_star, 5744
+	.set __gk_symoff__stareyes_base_vram_word_star, 5752
+	.set __gk_symoff__stareyes_base_block_star, 5760
+	.set __gk_symoff__stareyes_base_page_star, 5768
+	.set __gk_symoff__starocean_base_vram_word_star, 5776
+	.set __gk_symoff__starocean_base_block_star, 5784
+	.set __gk_symoff__starocean_base_page_star, 5792
+	.set __gk_symoff_fog_corrector_setup, 5800
+	.set __gk_symoff_math_camera, 5808
+	.set __gk_symoff_math_cam_start_smoothing, 5816
+	.set __gk_symoff_move_target_from_pad, 5824
+	.set __gk_symoff_transform_point_vector_bang, 5832
+	.set __gk_symoff_transform_point_qword_bang, 5840
+	.set __gk_symoff_transform_point_vector_scale_bang, 5848
+	.set __gk_symoff_font_context, 5856
+	.set __gk_symoff_put_display_alpha_env, 5864
+	.set __gk_symoff_set_display2, 5872
+	.set __gk_symoff_allocate_dma_buffers, 5880
+	.set __gk_symoff__starprofile_x_star, 5888
+	.set __gk_symoff__starprofile_y_star, 5896
+	.set __gk_symoff__starprofile_w_star, 5904
+	.set __gk_symoff__starprofile_h_star, 5912
+	.set __gk_symoff__starprofile_ticks_star, 5920
+	.set __gk_symoff_screen_gradient, 5928
+	.set __gk_symoff_vif1_handler_debug, 5936
+	.set __gk_symoff__staroddeven_star, 5944
+	.set __gk_symoff_connection_process_apply, 5952
+	.set __gk_symoff__starstats_poly_star, 5960
+	.set __gk_symoff__starstats_memory_star, 5968
+	.set __gk_symoff__starstats_memory_short_star, 5976
+	.set __gk_symoff__starstats_collide_star, 5984
+	.set __gk_symoff__starstats_bsp_star, 5992
+	.set __gk_symoff__starstats_buffer_star, 6000
+	.set __gk_symoff__starstats_target_star, 6008
+	.set __gk_symoff__starstats_dma_test_star, 6016
+	.set __gk_symoff__starartist_all_visible_star, 6024
+	.set __gk_symoff__starartist_flip_visible_star, 6032
+	.set __gk_symoff__starartist_fix_visible_star, 6040
+	.set __gk_symoff__starartist_fix_frustum_star, 6048
+	.set __gk_symoff__starartist_error_spheres_star, 6056
+	.set __gk_symoff__starartist_use_menu_subdiv_star, 6064
+	.set __gk_symoff__stardisplay_profile_star, 6072
+	.set __gk_symoff__stardisplay_sidekick_stats_star, 6080
+	.set __gk_symoff__stardisplay_quad_stats_star, 6088
+	.set __gk_symoff__stardisplay_tri_stats_star, 6096
+	.set __gk_symoff__stardisplay_perf_stats_star, 6104
+	.set __gk_symoff__stardisplay_ground_stats_star, 6112
+	.set __gk_symoff__stardisplay_collision_marks_star, 6120
+	.set __gk_symoff__stardisplay_collide_cache_star, 6128
+	.set __gk_symoff__stardisplay_render_collision_star, 6136
+	.set __gk_symoff__stardisplay_hipri_collision_marks_star, 6144
+	.set __gk_symoff__stardisplay_edge_collision_marks_star, 6152
+	.set __gk_symoff__stardisplay_geo_marks_star, 6160
+	.set __gk_symoff__stardisplay_target_marks_star, 6168
+	.set __gk_symoff__stardisplay_collide_history_star, 6176
+	.set __gk_symoff__stardisplay_xyz_axes_star, 6184
+	.set __gk_symoff__stardisplay_cam_collide_history_star, 6192
+	.set __gk_symoff__starrecord_cam_collide_history_star, 6200
+	.set __gk_symoff__stardisplay_cam_master_marks_star, 6208
+	.set __gk_symoff__stardisplay_cam_other_star, 6216
+	.set __gk_symoff__stardisplay_camera_marks_star, 6224
+	.set __gk_symoff__starcamera_no_mip_correction_star, 6232
+	.set __gk_symoff__stardisplay_cam_los_info_star, 6240
+	.set __gk_symoff__stardisplay_cam_los_debug_star, 6248
+	.set __gk_symoff__stardisplay_cam_los_marks_star, 6256
+	.set __gk_symoff__stardisplay_cam_coll_marks_star, 6264
+	.set __gk_symoff__stardisplay_camera_info_star, 6272
+	.set __gk_symoff__stardisplay_camera_old_stats_star, 6280
+	.set __gk_symoff__stardisplay_camera_last_attacker_star, 6288
+	.set __gk_symoff__stardisplay_file_info_star, 6296
+	.set __gk_symoff__stardisplay_actor_marks_star, 6304
+	.set __gk_symoff__stardisplay_ambient_hint_marks_star, 6312
+	.set __gk_symoff__stardisplay_ambient_sound_marks_star, 6320
+	.set __gk_symoff__stardisplay_ambient_poi_marks_star, 6328
+	.set __gk_symoff__stardisplay_ambient_light_marks_star, 6336
+	.set __gk_symoff__stardisplay_ambient_dark_marks_star, 6344
+	.set __gk_symoff__stardisplay_ambient_weather_off_marks_star, 6352
+	.set __gk_symoff__stardisplay_ambient_ocean_off_marks_star, 6360
+	.set __gk_symoff__stardisplay_ambient_ocean_near_off_marks_star, 6368
+	.set __gk_symoff__stardisplay_ambient_music_marks_star, 6376
+	.set __gk_symoff__stardisplay_sprite_info_star, 6384
+	.set __gk_symoff__stardisplay_entity_errors_star, 6392
+	.set __gk_symoff__stardisplay_lights_star, 6400
+	.set __gk_symoff__stardisplay_instance_info_star, 6408
+	.set __gk_symoff__stardisplay_deci_count_star, 6416
+	.set __gk_symoff__starsync_dma_star, 6424
+	.set __gk_symoff__stardisplay_strip_lines_star, 6432
+	.set __gk_symoff__stardisplay_nav_marks_star, 6440
+	.set __gk_symoff__stardisplay_path_marks_star, 6448
+	.set __gk_symoff__stardisplay_vol_marks_star, 6456
+	.set __gk_symoff__stardisplay_water_marks_star, 6464
+	.set __gk_symoff__stardisplay_actor_anim_star, 6472
+	.set __gk_symoff__stardisplay_process_anim_star, 6480
+	.set __gk_symoff__stardisplay_actor_vis_star, 6488
+	.set __gk_symoff__stardisplay_actor_graph_star, 6496
+	.set __gk_symoff__stardisplay_level_border_star, 6504
+	.set __gk_symoff__stardisplay_load_boundaries_star, 6512
+	.set __gk_symoff__stardisplay_memcard_info_star, 6520
+	.set __gk_symoff__stardisplay_split_boxes_star, 6528
+	.set __gk_symoff__stardisplay_split_box_info_star, 6536
+	.set __gk_symoff__stardisplay_texture_download_star, 6544
+	.set __gk_symoff__stardisplay_art_control_star, 6552
+	.set __gk_symoff__stardisplay_level_spheres_star, 6560
+	.set __gk_symoff__startime_of_day_effects_star, 6568
+	.set __gk_symoff__startime_of_day_fast_star, 6576
+	.set __gk_symoff__stardisplay_iop_info_star, 6584
+	.set __gk_symoff__starambient_sound_class_star, 6592
+	.set __gk_symoff__starslow_frame_rate_star, 6600
+	.set __gk_symoff__starweather_off_star, 6608
+	.set __gk_symoff__stardebug_pause_star, 6616
+	.set __gk_symoff__starsubdivide_draw_mode_star, 6624
+	.set __gk_symoff__starocean_subdivide_draw_mode_star, 6632
+	.set __gk_symoff__starrun_star, 6640
+	.set __gk_symoff__starteleport_star, 6648
+	.set __gk_symoff__starteleport_count_star, 6656
+	.set __gk_symoff__stardraw_hook_star, 6664
+	.set __gk_symoff__stardebug_hook_star, 6672
+	.set __gk_symoff__starmenu_hook_star, 6680
+	.set __gk_symoff__starprogress_hook_star, 6688
+	.set __gk_symoff__stardma_timeout_hook_star, 6696
+	.set __gk_symoff_load_state, 6704
+	.set __gk_symoff__starPC_MIRROR_MODE_SET_star, 6712
+	.set __gk_symoff__stardisplay_actor_bank_star, 6720
+	.set __gk_symoff__stardisplay_pad_debug_star, 6728
+	.set __gk_symoff__stardisplay_led_star, 6736
+	.set __gk_symoff__stardisplay_actor_counts_star, 6744
+	.set __gk_symoff__stardisplay_text_box_star, 6752
+	.set __gk_symoff__stardisplay_sha_star, 6760
+	.set __gk_symoff__starcollision_renderer_star, 6768
+	.set __gk_symoff__starcollision_wireframe_star, 6776
+	.set __gk_symoff__starcollision_mode_star, 6784
+	.set __gk_symoff_bcd__gtdec, 6792
+	.set __gk_symoff__starfallback_text_lookup_q_star, 6800
+	.set __gk_symoff__starmood_override_debug_star, 6808
+	.set __gk_symoff_pc_settings_jak1, 6816
+	.set __gk_symoff_get_video_params, 6824
 
 
 	.global gkfn_vector_dot
@@ -83637,7860 +83673,13602 @@ gkfn__x28method_x20new_x20load_state_x29:
 	.size gkfn__x28method_x20new_x20load_state_x29, .-gkfn__x28method_x20new_x20load_state_x29
 	.ltorg
 
-	.global gkfn_top_level
-	.type gkfn_top_level, %function
-gkfn_top_level:
-	push {r4, lr}
+	.global gkfn__x28method_x20reset_gfx_x20pc_settings_x29
+	.type gkfn__x28method_x20reset_gfx_x20pc_settings_x29, %function
+gkfn__x28method_x20reset_gfx_x20pc_settings_x29:
+	push {r4, r5, r6, r7, r8, lr}
+	sub sp, sp, #8
 .Lgk638_0:
-	ldr r3, =gkfn_vector_dot
-	sub r3, r3, r10
 .Lgk638_1:
-	ldr r12, =__gk_symoff_vector_dot
-	add r12, r12, r11
-	str r3, [r10, r12]
+	mov r6, r0
 .Lgk638_2:
-	ldr r3, =gkfn_vector_length
-	sub r3, r3, r10
+	mov r4, r1
 .Lgk638_3:
-	ldr r12, =__gk_symoff_vector_length
-	add r12, r12, r11
-	str r3, [r10, r12]
+	ldr r1, =0x280
 .Lgk638_4:
-	ldr r3, =gkfn_vector_plus_bang
-	sub r3, r3, r10
+	ldr r2, =0x1e0
 .Lgk638_5:
-	ldr r12, =__gk_symoff_vector_plus_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
+	add r12, r10, r6
+	ldr r3, [r12, #-4]
 .Lgk638_6:
-	ldr r3, =gkfn_vector_plus_star_bang
-	sub r3, r3, r10
+	add r12, r10, r3
+	ldr r3, [r12, #124]
 .Lgk638_7:
-	ldr r12, =__gk_symoff_vector_plus_star_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
+	mov r0, r6
 .Lgk638_8:
-	ldr r3, =gkfn_vector_cross_bang
-	sub r3, r3, r10
 .Lgk638_9:
-	ldr r12, =__gk_symoff_vector_cross_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
 .Lgk638_10:
-	ldr r3, =gkfn_vector_normalize_bang
-	sub r3, r3, r10
 .Lgk638_11:
-	ldr r12, =__gk_symoff_vector_normalize_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_12:
-	ldr r3, =gkfn_vector_matrix_star_bang
-	sub r3, r3, r10
-.Lgk638_13:
-	ldr r12, =__gk_symoff_vector_matrix_star_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_14:
-	ldr r3, =gkfn_quaternion_star_bang
-	sub r3, r3, r10
-.Lgk638_15:
-	ldr r12, =__gk_symoff_quaternion_star_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_16:
-	ldr r3, =gkfn_matrix_star_bang
-	sub r3, r3, r10
-.Lgk638_17:
-	ldr r12, =__gk_symoff_matrix_star_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_18:
-	ldr r3, =gkfn_gk_proc_suspend_test
-	sub r3, r3, r10
-.Lgk638_19:
-	ldr r12, =__gk_symoff_gk_proc_suspend_test
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_20:
-	ldr r3, =gkfn_gk_proc_throw_test
-	sub r3, r3, r10
-.Lgk638_21:
-	ldr r12, =__gk_symoff_gk_proc_throw_test
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_22:
-	ldr r3, =gkfn_gk_proc_pool_test
-	sub r3, r3, r10
-.Lgk638_23:
-	ldr r12, =__gk_symoff_gk_proc_pool_test
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_24:
-	ldr r3, =0xc000
-.Lgk638_25:
-	ldr r12, =__gk_symoff__starproper_rec_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_26:
-	ldr r12, =__gk_symoff_vector_dot
-	add r3, r12, r11
-.Lgk638_27:
-	ldr r12, =__gk_symoff__starproper_rec_star
-	add r12, r12, r11
-	ldr r2, [r10, r12]
-.Lgk638_28:
-	add r12, r10, r2
-	str r3, [r12, #4]
-.Lgk638_29:
-	ldr r12, =__gk_symoff_vector_dot
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_30:
-	ldr r12, =__gk_symoff__starproper_rec_star
-	add r12, r12, r11
-	ldr r2, [r10, r12]
-.Lgk638_31:
-	add r12, r10, r2
-	str r3, [r12, #8]
-.Lgk638_32:
-	ldr r12, =__gk_symoff_proper_pair
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_33:
-	ldr r12, =__gk_symoff__starproper_rec_star
-	add r12, r12, r11
-	ldr r2, [r10, r12]
-.Lgk638_34:
-	add r12, r10, r2
-	str r3, [r12, #12]
-.Lgk638_35:
-	ldr r3, =0x4d2
-.Lgk638_36:
-	ldr r12, =__gk_symoff__starproper_rec_star
-	add r12, r12, r11
-	ldr r2, [r10, r12]
-.Lgk638_37:
-	add r12, r10, r2
-	str r3, [r12, #16]
-.Lgk638_38:
-	ldr r3, =0xc020
-.Lgk638_39:
-	ldr r12, =__gk_symoff__starproper_fmt_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_40:
-	ldr r3, =0xc050
-.Lgk638_41:
-	ldr r12, =__gk_symoff__starproper_str_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_42:
-	ldr r3, =gkfn_gk_make_pair
-	sub r3, r3, r10
-.Lgk638_43:
-	ldr r12, =__gk_symoff_gk_make_pair
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_44:
-	ldr r3, =gkfn_gk_rec_num
-	sub r3, r3, r10
-.Lgk638_45:
-	ldr r12, =__gk_symoff_gk_rec_num
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_46:
-	ldr r3, =gkfn_gk_fmt_test
-	sub r3, r3, r10
-.Lgk638_47:
-	ldr r12, =__gk_symoff_gk_fmt_test
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_48:
-	ldr r3, =gkfn_gk_proc_catch_test
-	sub r3, r3, r10
-.Lgk638_49:
-	ldr r12, =__gk_symoff_gk_proc_catch_test
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_50:
-	ldr r3, =gkfn_gk_proc_catch_nested_test
-	sub r3, r3, r10
-.Lgk638_51:
-	ldr r12, =__gk_symoff_gk_proc_catch_nested_test
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_52:
-	ldr r3, =gkfn_gk_proc_catch_miss_test
-	sub r3, r3, r10
-.Lgk638_53:
-	ldr r12, =__gk_symoff_gk_proc_catch_miss_test
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_54:
-	ldr r3, =gkfn_gk_proc_pool_fl_test
-	sub r3, r3, r10
-.Lgk638_55:
-	ldr r12, =__gk_symoff_gk_proc_pool_fl_test
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_56:
-	ldr r3, =0xc060
-.Lgk638_57:
-	ldr r12, =__gk_symoff__starproper_rec2_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_58:
-	ldr r3, =gkfn_gk_rec2_num
-	sub r3, r3, r10
-.Lgk638_59:
-	ldr r12, =__gk_symoff_gk_rec2_num
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_60:
-	ldr r3, =0xc080
-.Lgk638_61:
-	ldr r12, =__gk_symoff__starproper_str2_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_62:
-	ldr r3, =gkfn_gk_fmt2_test
-	sub r3, r3, r10
-.Lgk638_63:
-	ldr r12, =__gk_symoff_gk_fmt2_test
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_64:
-	ldr r3, =gkfn_gk_fmt2_dest
-	sub r3, r3, r10
-.Lgk638_65:
-	ldr r12, =__gk_symoff_gk_fmt2_dest
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_66:
-	ldr r3, =gkfn_gk_catch_form_thrower
-	sub r3, r3, r10
-.Lgk638_67:
-	ldr r12, =__gk_symoff_gk_catch_form_thrower
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_68:
-	ldr r3, =gkfn_gk_proc_catch_form_test
-	sub r3, r3, r10
-.Lgk638_69:
-	ldr r12, =__gk_symoff_gk_proc_catch_form_test
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_70:
-	ldr r3, =gkfn_gk_proc_catch_form_disarm_test
-	sub r3, r3, r10
-.Lgk638_71:
-	ldr r12, =__gk_symoff_gk_proc_catch_form_disarm_test
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_72:
-	ldr r3, =gkfn_gk_soak_step
-	sub r3, r3, r10
-.Lgk638_73:
-	ldr r12, =__gk_symoff_gk_soak_step
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_74:
-	ldr r3, =gkfn_gk_soak_worker
-	sub r3, r3, r10
-.Lgk638_75:
-	ldr r12, =__gk_symoff_gk_soak_worker
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_76:
-	ldr r3, =gkfn_truncate
-	sub r3, r3, r10
-.Lgk638_77:
-	ldr r12, =__gk_symoff_truncate
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_78:
-	ldr r3, =gkfn_integral_q
-	sub r3, r3, r10
-.Lgk638_79:
-	ldr r12, =__gk_symoff_integral_q
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_80:
-	ldr r3, =gkfn_fractional_part
-	sub r3, r3, r10
-.Lgk638_81:
-	ldr r12, =__gk_symoff_fractional_part
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_82:
-	ldr r3, =gkfn_log2
-	sub r3, r3, r10
-.Lgk638_83:
-	ldr r12, =__gk_symoff_log2
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_84:
-	ldr r3, =gkfn_seek
-	sub r3, r3, r10
-.Lgk638_85:
-	ldr r12, =__gk_symoff_seek
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_86:
-	ldr r3, =gkfn_lerp
-	sub r3, r3, r10
-.Lgk638_87:
-	ldr r12, =__gk_symoff_lerp
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_88:
-	ldr r3, =gkfn_lerp_scale
-	sub r3, r3, r10
-.Lgk638_89:
-	ldr r12, =__gk_symoff_lerp_scale
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_90:
-	ldr r3, =gkfn_lerp_clamp
-	sub r3, r3, r10
-.Lgk638_91:
-	ldr r12, =__gk_symoff_lerp_clamp
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_92:
-	ldr r3, =gkfn_seekl
-	sub r3, r3, r10
-.Lgk638_93:
-	ldr r12, =__gk_symoff_seekl
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_94:
-	ldr r3, =0x0
-.Lgk638_95:
-	ldr r12, =__gk_symoff__star_x5fvu_reg_R_x5f_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_96:
-	ldr r3, =gkfn_rand_vu_init
-	sub r3, r3, r10
-.Lgk638_97:
-	ldr r12, =__gk_symoff_rand_vu_init
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_98:
-	ldr r12, =__gk_symoff_rand_vu_init
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_99:
-	ldr r12, =gk_static_11
-	vldr s12, [r12]
-.Lgk638_100:
-	vmov r0, s12
-.Lgk638_101:
-.Lgk638_102:
 	add r12, r10, r3
 	blx r12
-.Lgk638_103:
-.Lgk638_104:
-	ldr r3, =gkfn_rand_vu
-	sub r3, r3, r10
-.Lgk638_105:
-	ldr r12, =__gk_symoff_rand_vu
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_106:
-	ldr r3, =gkfn_rand_vu_nostep
-	sub r3, r3, r10
-.Lgk638_107:
-	ldr r12, =__gk_symoff_rand_vu_nostep
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_108:
-	ldr r3, =gkfn_rand_vu_float_range
-	sub r3, r3, r10
-.Lgk638_109:
-	ldr r12, =__gk_symoff_rand_vu_float_range
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_110:
-	ldr r3, =gkfn_rand_vu_percent_q
-	sub r3, r3, r10
-.Lgk638_111:
-	ldr r12, =__gk_symoff_rand_vu_percent_q
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_112:
-	ldr r3, =gkfn_rand_vu_int_range
-	sub r3, r3, r10
-.Lgk638_113:
-	ldr r12, =__gk_symoff_rand_vu_int_range
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_114:
-	ldr r3, =gkfn_rand_vu_int_count
-	sub r3, r3, r10
-.Lgk638_115:
-	ldr r12, =__gk_symoff_rand_vu_int_count
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_116:
-	ldr r12, =__gk_symoff_global
-	add r0, r12, r11
-.Lgk638_117:
-	ldr r12, =__gk_symoff_random_generator
-	add r12, r12, r11
-	ldr r1, [r10, r12]
-.Lgk638_118:
-	ldr r12, =__gk_symoff_random_generator
+.Lgk638_12:
+.Lgk638_13:
+	ldr r1, =0x4
+.Lgk638_14:
+	ldr r2, =0x3
+.Lgk638_15:
+	add r12, r10, r6
+	ldr r3, [r12, #-4]
+.Lgk638_16:
+	add r12, r10, r3
+	ldr r3, [r12, #128]
+.Lgk638_17:
+	mov r0, r6
+.Lgk638_18:
+.Lgk638_19:
+.Lgk638_20:
+.Lgk638_21:
+	add r12, r10, r3
+	blx r12
+.Lgk638_22:
+.Lgk638_23:
+	ldr r1, =0x3c
+.Lgk638_24:
+	add r12, r10, r6
+	ldr r3, [r12, #-4]
+.Lgk638_25:
+	add r12, r10, r3
+	ldr r3, [r12, #136]
+.Lgk638_26:
+	mov r0, r6
+.Lgk638_27:
+.Lgk638_28:
+	mov r2, r4
+.Lgk638_29:
+.Lgk638_30:
+	add r12, r10, r3
+	blx r12
+.Lgk638_31:
+.Lgk638_32:
+	mov r3, r11
+.Lgk638_33:
+	add r12, r10, r6
+	str r3, [r12, #324]
+.Lgk638_34:
+	add r3, r11, #8
+.Lgk638_35:
+	add r12, r10, r6
+	str r3, [r12, #96]
+.Lgk638_36:
+	add r3, r11, #8
+.Lgk638_37:
+	add r12, r10, r6
+	str r3, [r12, #132]
+.Lgk638_38:
+	add r3, r11, #8
+.Lgk638_39:
+	add r12, r10, r6
+	str r3, [r12, #128]
+.Lgk638_40:
+	ldr r12, =__gk_symoff_pc_get_active_display_size
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_119:
+.Lgk638_41:
+	ldr r0, =0x18
+.Lgk638_42:
+	add r0, r0, r6
+.Lgk638_43:
+	ldr r1, =0x20
+.Lgk638_44:
+	add r1, r1, r6
+.Lgk638_45:
+.Lgk638_46:
+.Lgk638_47:
+.Lgk638_48:
 	add r12, r10, r3
-	ldr r3, [r12, #16]
+	blx r12
+.Lgk638_49:
+.Lgk638_50:
+	add r12, r10, r6
+	ldr r3, [r12, #24]
+.Lgk638_51:
+	ldr r2, =0x140
+.Lgk638_52:
+.Lgk638_53:
+.Lgk638_54:
+	cmp r3, r2
+	ble .Lgk638_57
+.Lgk638_55:
+.Lgk638_56:
+	b .Lgk638_58
+.Lgk638_57:
+	mov r3, r2
+.Lgk638_58:
+.Lgk638_59:
+	add r12, r10, r6
+	str r3, [r12, #24]
+.Lgk638_60:
+	add r12, r10, r6
+	ldr r3, [r12, #32]
+.Lgk638_61:
+	ldr r2, =0xf0
+.Lgk638_62:
+.Lgk638_63:
+.Lgk638_64:
+	cmp r3, r2
+	ble .Lgk638_67
+.Lgk638_65:
+.Lgk638_66:
+	b .Lgk638_68
+.Lgk638_67:
+	mov r3, r2
+.Lgk638_68:
+.Lgk638_69:
+	add r12, r10, r6
+	str r3, [r12, #32]
+.Lgk638_70:
+	add r12, r10, r6
+	ldr r4, [r12, #24]
+.Lgk638_71:
+.Lgk638_72:
+	add r12, r10, r6
+	ldr r5, [r12, #32]
+.Lgk638_73:
+.Lgk638_74:
+	ldr r12, =__gk_symoff_pc_is_supported_resolution_q
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk638_75:
+	mov r0, r4
+.Lgk638_76:
+	mov r1, r5
+.Lgk638_77:
+.Lgk638_78:
+	add r12, r10, r3
+	blx r12
+.Lgk638_79:
+.Lgk638_80:
+.Lgk638_81:
+	mov r3, r11
+.Lgk638_82:
+	cmp r0, r3
+	beq .Lgk638_95
+.Lgk638_83:
+	ldr r12, =__gk_symoff_format
+	add r12, r12, r11
+	ldr r8, [r10, r12]
+.Lgk638_84:
+	ldr r0, =0x0
+.Lgk638_85:
+	ldr r1, =0xf5d0
+.Lgk638_86:
+.Lgk638_87:
+.Lgk638_88:
+	mov r2, r4
+.Lgk638_89:
+	mov r3, r5
+.Lgk638_90:
+.Lgk638_91:
+	add r12, r10, r8
+	blx r12
+.Lgk638_92:
+.Lgk638_93:
+.Lgk638_94:
+	b .Lgk638_120
+.Lgk638_95:
+	ldr r12, =__gk_symoff_pc_get_active_display_size
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk638_96:
+	ldr r0, =0x18
+.Lgk638_97:
+	add r0, r0, r6
+.Lgk638_98:
+	ldr r1, =0x20
+.Lgk638_99:
+	add r1, r1, r6
+.Lgk638_100:
+.Lgk638_101:
+.Lgk638_102:
+.Lgk638_103:
+	add r12, r10, r3
+	blx r12
+.Lgk638_104:
+.Lgk638_105:
+	ldr r12, =__gk_symoff_format
+	add r12, r12, r11
+	ldr r8, [r10, r12]
+.Lgk638_106:
+	ldr r0, =0x0
+.Lgk638_107:
+	ldr r1, =0xf620
+.Lgk638_108:
+	add r12, r10, r6
+	ldr r7, [r12, #24]
+.Lgk638_109:
+	add r12, r10, r6
+	ldr r3, [r12, #32]
+	str r3, [sp, #0]
+.Lgk638_110:
+.Lgk638_111:
+.Lgk638_112:
+	mov r2, r4
+.Lgk638_113:
+	mov r3, r5
+.Lgk638_114:
+	mov r4, r7
+.Lgk638_115:
+	ldr r5, [sp, #0]
+.Lgk638_116:
+.Lgk638_117:
+	add r12, r10, r8
+	blx r12
+.Lgk638_118:
+.Lgk638_119:
 .Lgk638_120:
 .Lgk638_121:
 .Lgk638_122:
 .Lgk638_123:
-	add r12, r10, r3
-	blx r12
+	ldr r12, =__gk_symoff_format
+	add r12, r12, r11
+	ldr r8, [r10, r12]
 .Lgk638_124:
+	ldr r0, =0x0
 .Lgk638_125:
-	ldr r12, =__gk_symoff__starrandom_generator_star
-	add r12, r12, r11
-	str r0, [r10, r12]
+	ldr r1, =0xf680
 .Lgk638_126:
-	ldr r3, =0x666edd1e
+	add r12, r10, r6
+	ldr r2, [r12, #24]
 .Lgk638_127:
-	ldr r12, =__gk_symoff__starrandom_generator_star
-	add r12, r12, r11
-	ldr r2, [r10, r12]
+	add r12, r10, r6
+	ldr r3, [r12, #32]
 .Lgk638_128:
-	add r12, r10, r2
-	str r3, [r12, #4]
 .Lgk638_129:
-	ldr r3, =gkfn_rand_uint31_gen
-	sub r3, r3, r10
 .Lgk638_130:
-	ldr r12, =__gk_symoff_rand_uint31_gen
-	add r12, r12, r11
-	str r3, [r10, r12]
 .Lgk638_131:
-	ldr r12, =__gk_symoff_bit_array
-	add r12, r12, r11
-	ldr r0, [r10, r12]
 .Lgk638_132:
-	ldr r1, =0x0
 .Lgk638_133:
-	ldr r2, =gkfn__x28method_x20new_x20bit_array_x29
-	sub r2, r2, r10
+	add r12, r10, r8
+	blx r12
 .Lgk638_134:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
 .Lgk638_135:
+	ldr r3, =0x1
 .Lgk638_136:
+	add r12, r10, r6
+	str r3, [r12, #272]
 .Lgk638_137:
+	ldr r0, =0x0
 .Lgk638_138:
 .Lgk638_139:
-	add r12, r10, r3
-	blx r12
 .Lgk638_140:
-.Lgk638_141:
-	ldr r12, =__gk_symoff_bit_array
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_142:
-	ldr r1, =0x4
-.Lgk638_143:
-	ldr r2, =gkfn__x28method_x20length_x20bit_array_x29
-	sub r2, r2, r10
-.Lgk638_144:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_145:
-.Lgk638_146:
-.Lgk638_147:
-.Lgk638_148:
-.Lgk638_149:
+	add sp, sp, #8
+	pop {r4, r5, r6, r7, r8, pc}
+	.size gkfn__x28method_x20reset_gfx_x20pc_settings_x29, .-gkfn__x28method_x20reset_gfx_x20pc_settings_x29
+	.ltorg
+
+	.global gkfn__x28method_x20reset_audio_x20pc_settings_x29
+	.type gkfn__x28method_x20reset_audio_x20pc_settings_x29, %function
+gkfn__x28method_x20reset_audio_x20pc_settings_x29:
+	push {lr}
+.Lgk639_0:
+.Lgk639_1:
+.Lgk639_2:
+.Lgk639_3:
+	ldr r3, =0x50
+.Lgk639_4:
+	add r12, r10, r0
+	strh r3, [r12, #248]
+.Lgk639_5:
+	ldr r12, =gk_static_593
+	vldr s12, [r12]
+.Lgk639_6:
+	add r12, r10, r0
+	add r12, r12, #252
+	vstr s12, [r12]
+.Lgk639_7:
+	ldr r12, =gk_static_594
+	vldr s12, [r12]
+.Lgk639_8:
+	add r12, r10, r0
+	add r12, r12, #256
+	vstr s12, [r12]
+.Lgk639_9:
+	ldr r3, =0x30
+.Lgk639_10:
+	add r12, r10, r0
+	add r12, r12, #256
+	strh r3, [r12, #4]
+	sub r12, r12, #256
+.Lgk639_11:
+	add r3, r11, #8
+.Lgk639_12:
+	add r12, r10, r0
+	str r3, [r12, #352]
+.Lgk639_13:
+	add r3, r11, #8
+.Lgk639_14:
+	add r12, r10, r0
+	str r3, [r12, #356]
+.Lgk639_15:
+	ldr r0, =0x0
+.Lgk639_16:
+.Lgk639_17:
+.Lgk639_18:
+	pop {pc}
+	.size gkfn__x28method_x20reset_audio_x20pc_settings_x29, .-gkfn__x28method_x20reset_audio_x20pc_settings_x29
+	.ltorg
+
+	.global gkfn__x28method_x20reset_input_x20pc_settings_x29
+	.type gkfn__x28method_x20reset_input_x20pc_settings_x29, %function
+gkfn__x28method_x20reset_input_x20pc_settings_x29:
+	push {lr}
+.Lgk640_0:
+.Lgk640_1:
+.Lgk640_2:
+.Lgk640_3:
+.Lgk640_4:
+	ldr r12, =__gk_symoff_all
+	add r3, r12, r11
+.Lgk640_5:
+	mov r2, r11
+.Lgk640_6:
+	cmp r1, r3
+	bne .Lgk640_9
+.Lgk640_7:
+	add r2, r11, #8
+.Lgk640_8:
+.Lgk640_9:
+	mov r3, r2
+.Lgk640_10:
+	mov r2, r11
+.Lgk640_11:
+	cmp r3, r2
+	bne .Lgk640_18
+.Lgk640_12:
+	ldr r12, =__gk_symoff_controller
+	add r3, r12, r11
+.Lgk640_13:
+	mov r2, r11
+.Lgk640_14:
+	cmp r1, r3
+	bne .Lgk640_17
+.Lgk640_15:
+	add r2, r11, #8
+.Lgk640_16:
+.Lgk640_17:
+	mov r3, r2
+.Lgk640_18:
+	mov r2, r11
+.Lgk640_19:
+	cmp r3, r2
+	beq .Lgk640_40
+.Lgk640_20:
+	mov r3, r11
+.Lgk640_21:
+	add r12, r10, r0
+	str r3, [r12, #160]
+.Lgk640_22:
+	add r3, r11, #8
+.Lgk640_23:
+	add r12, r10, r0
+	str r3, [r12, #164]
+.Lgk640_24:
+	add r3, r11, #8
+.Lgk640_25:
+	add r12, r10, r0
+	str r3, [r12, #168]
+.Lgk640_26:
+	add r3, r11, #8
+.Lgk640_27:
+	add r12, r10, r0
+	str r3, [r12, #172]
+.Lgk640_28:
+	ldr r12, =gk_static_595
+	vldr s12, [r12]
+.Lgk640_29:
+	add r12, r10, r0
+	add r12, r12, #208
+	vstr s12, [r12]
+.Lgk640_30:
+	ldr r12, =gk_static_596
+	vldr s12, [r12]
+.Lgk640_31:
+	add r12, r10, r0
+	add r12, r12, #212
+	vstr s12, [r12]
+.Lgk640_32:
+	ldr r12, =gk_static_597
+	vldr s12, [r12]
+.Lgk640_33:
+	add r12, r10, r0
+	add r12, r12, #176
+	vstr s12, [r12]
+.Lgk640_34:
+	ldr r12, =gk_static_598
+	vldr s12, [r12]
+.Lgk640_35:
+	add r12, r10, r0
+	add r12, r12, #180
+	vstr s12, [r12]
+.Lgk640_36:
+	ldr r12, =gk_static_599
+	vldr s12, [r12]
+.Lgk640_37:
+	add r12, r10, r0
+	add r12, r12, #184
+	vstr s12, [r12]
+.Lgk640_38:
+	vmov r3, s12
+.Lgk640_39:
+	b .Lgk640_41
+.Lgk640_40:
+	mov r3, r11
+.Lgk640_41:
+	ldr r12, =__gk_symoff_all
+	add r3, r12, r11
+.Lgk640_42:
+	mov r2, r11
+.Lgk640_43:
+	cmp r1, r3
+	bne .Lgk640_46
+.Lgk640_44:
+	add r2, r11, #8
+.Lgk640_45:
+.Lgk640_46:
+	mov r3, r2
+.Lgk640_47:
+	mov r2, r11
+.Lgk640_48:
+	cmp r3, r2
+	bne .Lgk640_55
+.Lgk640_49:
+	ldr r12, =__gk_symoff_input
+	add r3, r12, r11
+.Lgk640_50:
+	mov r2, r11
+.Lgk640_51:
+	cmp r1, r3
+	bne .Lgk640_54
+.Lgk640_52:
+	add r2, r11, #8
+.Lgk640_53:
+.Lgk640_54:
+	mov r3, r2
+.Lgk640_55:
+	mov r2, r11
+.Lgk640_56:
+	cmp r3, r2
+	beq .Lgk640_67
+.Lgk640_57:
+	mov r3, r11
+.Lgk640_58:
+	add r12, r10, r0
+	str r3, [r12, #216]
+.Lgk640_59:
+	mov r3, r11
+.Lgk640_60:
+	add r12, r10, r0
+	str r3, [r12, #220]
+.Lgk640_61:
+	mov r3, r11
+.Lgk640_62:
+	add r12, r10, r0
+	str r3, [r12, #224]
+.Lgk640_63:
+	add r3, r11, #8
+.Lgk640_64:
+	add r12, r10, r0
+	str r3, [r12, #244]
+.Lgk640_65:
+.Lgk640_66:
+	b .Lgk640_68
+.Lgk640_67:
+	mov r3, r11
+.Lgk640_68:
+	ldr r12, =__gk_symoff_all
+	add r3, r12, r11
+.Lgk640_69:
+	mov r2, r11
+.Lgk640_70:
+	cmp r1, r3
+	bne .Lgk640_73
+.Lgk640_71:
+	add r2, r11, #8
+.Lgk640_72:
+.Lgk640_73:
+	mov r3, r2
+.Lgk640_74:
+	mov r2, r11
+.Lgk640_75:
+	cmp r3, r2
+	bne .Lgk640_82
+.Lgk640_76:
+	ldr r12, =__gk_symoff_mouse
+	add r3, r12, r11
+.Lgk640_77:
+	mov r2, r11
+.Lgk640_78:
+	cmp r1, r3
+	bne .Lgk640_81
+.Lgk640_79:
+	add r2, r11, #8
+.Lgk640_80:
+.Lgk640_81:
+	mov r3, r2
+.Lgk640_82:
+	mov r2, r11
+.Lgk640_83:
+	cmp r3, r2
+	beq .Lgk640_94
+.Lgk640_84:
+	mov r3, r11
+.Lgk640_85:
+	add r12, r10, r0
+	str r3, [r12, #228]
+.Lgk640_86:
+	ldr r12, =gk_static_600
+	vldr s12, [r12]
+.Lgk640_87:
+	add r12, r10, r0
+	add r12, r12, #232
+	vstr s12, [r12]
+.Lgk640_88:
+	ldr r12, =gk_static_601
+	vldr s12, [r12]
+.Lgk640_89:
+	add r12, r10, r0
+	add r12, r12, #236
+	vstr s12, [r12]
+.Lgk640_90:
+	mov r3, r11
+.Lgk640_91:
+	add r12, r10, r0
+	str r3, [r12, #240]
+.Lgk640_92:
+.Lgk640_93:
+	b .Lgk640_95
+.Lgk640_94:
+	mov r3, r11
+.Lgk640_95:
+	ldr r0, =0x0
+.Lgk640_96:
+.Lgk640_97:
+.Lgk640_98:
+	pop {pc}
+	.size gkfn__x28method_x20reset_input_x20pc_settings_x29, .-gkfn__x28method_x20reset_input_x20pc_settings_x29
+	.ltorg
+
+	.global gkfn__x28method_x20reset_ps2_x20pc_settings_x29
+	.type gkfn__x28method_x20reset_ps2_x20pc_settings_x29, %function
+gkfn__x28method_x20reset_ps2_x20pc_settings_x29:
+	push {lr}
+.Lgk641_0:
+.Lgk641_1:
+.Lgk641_2:
+.Lgk641_3:
+	mov r3, r11
+.Lgk641_4:
+	add r12, r10, r0
+	str r3, [r12, #276]
+.Lgk641_5:
+	mov r3, r11
+.Lgk641_6:
+	add r12, r10, r0
+	str r3, [r12, #280]
+.Lgk641_7:
+	add r3, r11, #8
+.Lgk641_8:
+	add r12, r10, r0
+	str r3, [r12, #284]
+.Lgk641_9:
+	add r3, r11, #8
+.Lgk641_10:
+	add r12, r10, r0
+	str r3, [r12, #288]
+.Lgk641_11:
+	add r3, r11, #8
+.Lgk641_12:
+	add r12, r10, r0
+	str r3, [r12, #292]
+.Lgk641_13:
+	mov r3, r11
+.Lgk641_14:
+	add r12, r10, r0
+	str r3, [r12, #296]
+.Lgk641_15:
+	mov r3, r11
+.Lgk641_16:
+	add r12, r10, r0
+	str r3, [r12, #300]
+.Lgk641_17:
+	add r3, r11, #8
+.Lgk641_18:
+	add r12, r10, r0
+	str r3, [r12, #304]
+.Lgk641_19:
+	ldr r12, =gk_static_602
+	vldr s12, [r12]
+.Lgk641_20:
+	add r12, r10, r0
+	add r12, r12, #308
+	vstr s12, [r12]
+.Lgk641_21:
+	ldr r12, =gk_static_603
+	vldr s12, [r12]
+.Lgk641_22:
+	add r12, r10, r0
+	add r12, r12, #312
+	vstr s12, [r12]
+.Lgk641_23:
+	ldr r3, =0x0
+.Lgk641_24:
+	add r12, r10, r0
+	strb r3, [r12, #316]
+.Lgk641_25:
+	ldr r3, =0x0
+.Lgk641_26:
+	add r12, r10, r0
+	strb r3, [r12, #317]
+.Lgk641_27:
+	ldr r3, =0x0
+.Lgk641_28:
+	add r12, r10, r0
+	strb r3, [r12, #318]
+.Lgk641_29:
+	ldr r3, =0x0
+.Lgk641_30:
+	add r12, r10, r0
+	strb r3, [r12, #319]
+.Lgk641_31:
+	ldr r0, =0x0
+.Lgk641_32:
+.Lgk641_33:
+.Lgk641_34:
+	pop {pc}
+	.size gkfn__x28method_x20reset_ps2_x20pc_settings_x29, .-gkfn__x28method_x20reset_ps2_x20pc_settings_x29
+	.ltorg
+
+	.global gkfn__x28method_x20reset_misc_x20pc_settings_x29
+	.type gkfn__x28method_x20reset_misc_x20pc_settings_x29, %function
+gkfn__x28method_x20reset_misc_x20pc_settings_x29:
+	push {r4, lr}
+.Lgk642_0:
+.Lgk642_1:
+	mov r4, r0
+.Lgk642_2:
+.Lgk642_3:
+	add r3, r11, #8
+.Lgk642_4:
+	add r12, r10, r4
+	str r3, [r12, #320]
+.Lgk642_5:
+	add r3, r11, #8
+.Lgk642_6:
+	add r12, r10, r4
+	str r3, [r12, #328]
+.Lgk642_7:
+	ldr r12, =__gk_symoff_auto
+	add r3, r12, r11
+.Lgk642_8:
+	add r12, r10, r4
+	str r3, [r12, #332]
+.Lgk642_9:
+	add r12, r10, r4
+	ldr r3, [r12, #-4]
+.Lgk642_10:
+	add r12, r10, r3
+	ldr r3, [r12, #104]
+.Lgk642_11:
+	mov r0, r4
+.Lgk642_12:
+.Lgk642_13:
+.Lgk642_14:
 	add r12, r10, r3
 	blx r12
-.Lgk638_150:
-.Lgk638_151:
-	ldr r12, =__gk_symoff_bit_array
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_152:
-	ldr r1, =0x5
-.Lgk638_153:
-	ldr r2, =gkfn__x28method_x20asize_of_x20bit_array_x29
-	sub r2, r2, r10
-.Lgk638_154:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_155:
-.Lgk638_156:
-.Lgk638_157:
-.Lgk638_158:
-.Lgk638_159:
-	add r12, r10, r3
-	blx r12
-.Lgk638_160:
-.Lgk638_161:
-	ldr r12, =__gk_symoff_bit_array
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_162:
-	ldr r1, =0x9
-.Lgk638_163:
-	ldr r2, =gkfn__x28method_x20get_bit_x20bit_array_x29
-	sub r2, r2, r10
-.Lgk638_164:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_165:
-.Lgk638_166:
-.Lgk638_167:
-.Lgk638_168:
-.Lgk638_169:
-	add r12, r10, r3
-	blx r12
-.Lgk638_170:
-.Lgk638_171:
-	ldr r12, =__gk_symoff_bit_array
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_172:
-	ldr r1, =0xa
-.Lgk638_173:
-	ldr r2, =gkfn__x28method_x20clear_bit_x20bit_array_x29
-	sub r2, r2, r10
-.Lgk638_174:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_175:
-.Lgk638_176:
-.Lgk638_177:
-.Lgk638_178:
-.Lgk638_179:
-	add r12, r10, r3
-	blx r12
-.Lgk638_180:
-.Lgk638_181:
-	ldr r12, =__gk_symoff_bit_array
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_182:
-	ldr r1, =0xb
-.Lgk638_183:
-	ldr r2, =gkfn__x28method_x20set_bit_x20bit_array_x29
-	sub r2, r2, r10
-.Lgk638_184:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_185:
-.Lgk638_186:
-.Lgk638_187:
-.Lgk638_188:
-.Lgk638_189:
-	add r12, r10, r3
-	blx r12
-.Lgk638_190:
-.Lgk638_191:
-	ldr r12, =__gk_symoff_bit_array
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_192:
-	ldr r1, =0xc
-.Lgk638_193:
-	ldr r2, =gkfn__x28method_x20clear_all_bang_x20bit_array_x29
-	sub r2, r2, r10
-.Lgk638_194:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_195:
-.Lgk638_196:
-.Lgk638_197:
-.Lgk638_198:
-.Lgk638_199:
-	add r12, r10, r3
-	blx r12
-.Lgk638_200:
-.Lgk638_201:
-	ldr r12, =__gk_symoff_vector4w
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_202:
-	ldr r1, =0x2
-.Lgk638_203:
-	ldr r2, =gkfn__x28method_x20print_x20vector4w_x29
-	sub r2, r2, r10
-.Lgk638_204:
-	ldr r12, =__gk_symoff_method_set_bang
+.Lgk642_15:
+.Lgk642_16:
+	ldr r3, =0xffffffff
+.Lgk642_17:
+	add r12, r10, r4
+	add r12, r12, #256
+	strh r3, [r12, #104]
+	sub r12, r12, #256
+.Lgk642_18:
+	ldr r0, =0x0
+.Lgk642_19:
+.Lgk642_20:
+.Lgk642_21:
+	pop {r4, pc}
+	.size gkfn__x28method_x20reset_misc_x20pc_settings_x29, .-gkfn__x28method_x20reset_misc_x20pc_settings_x29
+	.ltorg
+
+	.global gkfn__x28method_x20reset_camera_x20pc_settings_x29
+	.type gkfn__x28method_x20reset_camera_x20pc_settings_x29, %function
+gkfn__x28method_x20reset_camera_x20pc_settings_x29:
+	push {lr}
+.Lgk643_0:
+.Lgk643_1:
+.Lgk643_2:
+.Lgk643_3:
+	mov r3, r11
+.Lgk643_4:
+	add r12, r10, r0
+	str r3, [r12, #336]
+.Lgk643_5:
+	add r3, r11, #8
+.Lgk643_6:
+	add r12, r10, r0
+	str r3, [r12, #340]
+.Lgk643_7:
+	add r3, r11, #8
+.Lgk643_8:
+	add r12, r10, r0
+	str r3, [r12, #344]
+.Lgk643_9:
+	add r3, r11, #8
+.Lgk643_10:
+	add r12, r10, r0
+	str r3, [r12, #348]
+.Lgk643_11:
+	ldr r0, =0x0
+.Lgk643_12:
+.Lgk643_13:
+.Lgk643_14:
+	pop {pc}
+	.size gkfn__x28method_x20reset_camera_x20pc_settings_x29, .-gkfn__x28method_x20reset_camera_x20pc_settings_x29
+	.ltorg
+
+	.global gkfn__x28method_x20reset_extra_x20pc_settings_x29
+	.type gkfn__x28method_x20reset_extra_x20pc_settings_x29, %function
+gkfn__x28method_x20reset_extra_x20pc_settings_x29:
+	push {lr}
+.Lgk644_0:
+.Lgk644_1:
+.Lgk644_2:
+.Lgk644_3:
+	ldr r0, =0x0
+.Lgk644_4:
+.Lgk644_5:
+.Lgk644_6:
+	pop {pc}
+	.size gkfn__x28method_x20reset_extra_x20pc_settings_x29, .-gkfn__x28method_x20reset_extra_x20pc_settings_x29
+	.ltorg
+
+	.global gkfn_bcd__gtdec
+	.type gkfn_bcd__gtdec, %function
+gkfn_bcd__gtdec:
+	push {lr}
+.Lgk645_0:
+.Lgk645_1:
+.Lgk645_2:
+	ldr r3, =0xf0
+.Lgk645_3:
+	mov r2, r0
+.Lgk645_4:
+	and r2, r2, r3
+.Lgk645_5:
+.Lgk645_6:
+	lsr r2, r2, #4
+.Lgk645_7:
+.Lgk645_8:
+	ldr r3, =0xa
+.Lgk645_9:
+	mul r2, r2, r3
+.Lgk645_10:
+.Lgk645_11:
+	ldr r3, =0xf
+.Lgk645_12:
+.Lgk645_13:
+	and r0, r0, r3
+.Lgk645_14:
+	add r2, r2, r0
+.Lgk645_15:
+	mov r0, r2
+.Lgk645_16:
+.Lgk645_17:
+	pop {pc}
+	.size gkfn_bcd__gtdec, .-gkfn_bcd__gtdec
+	.ltorg
+
+	.global gkfn__x28method_x20reset_misc_x20pc_settings_jak1_x29
+	.type gkfn__x28method_x20reset_misc_x20pc_settings_jak1_x29, %function
+gkfn__x28method_x20reset_misc_x20pc_settings_jak1_x29:
+	push {r4, lr}
+.Lgk646_0:
+.Lgk646_1:
+	mov r4, r0
+.Lgk646_2:
+.Lgk646_3:
+	ldr r12, =__gk_symoff_pc_settings
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_205:
-.Lgk638_206:
-.Lgk638_207:
-.Lgk638_208:
-.Lgk638_209:
+.Lgk646_4:
+	add r12, r10, r3
+	ldr r3, [r12, #100]
+.Lgk646_5:
+	mov r0, r4
+.Lgk646_6:
+.Lgk646_7:
+.Lgk646_8:
 	add r12, r10, r3
 	blx r12
-.Lgk638_210:
-.Lgk638_211:
-	ldr r12, =__gk_symoff_vector
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_212:
-	ldr r1, =0x3
-.Lgk638_213:
-	ldr r2, =gkfn__x28method_x20inspect_x20vector_x29
-	sub r2, r2, r10
-.Lgk638_214:
-	ldr r12, =__gk_symoff_method_set_bang
+.Lgk646_9:
+.Lgk646_10:
+	ldr r12, =__gk_symoff_scf_get_language
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_215:
-.Lgk638_216:
-.Lgk638_217:
-.Lgk638_218:
-.Lgk638_219:
+.Lgk646_11:
+.Lgk646_12:
 	add r12, r10, r3
 	blx r12
-.Lgk638_220:
-.Lgk638_221:
-	ldr r12, =__gk_symoff_vector
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_222:
-	ldr r1, =0x2
-.Lgk638_223:
-	ldr r2, =gkfn__x28method_x20print_x20vector_x29
-	sub r2, r2, r10
-.Lgk638_224:
-	ldr r12, =__gk_symoff_method_set_bang
+.Lgk646_13:
+.Lgk646_14:
+.Lgk646_15:
+	add r12, r10, r4
+	add r12, r12, #256
+	strh r0, [r12, #168]
+	sub r12, r12, #256
+.Lgk646_16:
+	ldr r12, =__gk_symoff_scf_get_language
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_225:
-.Lgk638_226:
-.Lgk638_227:
-.Lgk638_228:
-.Lgk638_229:
+.Lgk646_17:
+.Lgk646_18:
 	add r12, r10, r3
 	blx r12
-.Lgk638_230:
-.Lgk638_231:
-	ldr r3, =0xc180
-.Lgk638_232:
-	ldr r12, =__gk_symoff__starnull_vector_star
+.Lgk646_19:
+.Lgk646_20:
+.Lgk646_21:
+	add r12, r10, r4
+	add r12, r12, #256
+	strh r0, [r12, #170]
+	sub r12, r12, #256
+.Lgk646_22:
+	add r3, r11, #8
+.Lgk646_23:
+	add r12, r10, r4
+	str r3, [r12, #416]
+.Lgk646_24:
+	ldr r12, =__gk_symoff__stardebug_segment_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_233:
-	ldr r3, =0xc190
-.Lgk638_234:
-	ldr r12, =__gk_symoff__staridentity_vector_star
+	ldr r3, [r10, r12]
+.Lgk646_25:
+	add r12, r10, r4
+	str r3, [r12, #420]
+.Lgk646_26:
+	ldr r3, =0x0
+.Lgk646_27:
+	ldr r2, =0x1
+.Lgk646_28:
+	mov r1, r11
+.Lgk646_29:
+	cmp r3, r2
+	bne .Lgk646_32
+.Lgk646_30:
+	add r1, r11, #8
+.Lgk646_31:
+.Lgk646_32:
+	mov r3, r1
+.Lgk646_33:
+	mov r2, r11
+.Lgk646_34:
+	cmp r3, r2
+	beq .Lgk646_42
+.Lgk646_35:
+	add r12, r10, r4
+	add r12, r12, #256
+	ldrh r3, [r12, #168]
+	sub r12, r12, #256
+.Lgk646_36:
+	ldr r2, =0x0
+.Lgk646_37:
+	mov r1, r11
+.Lgk646_38:
+	cmp r3, r2
+	bne .Lgk646_41
+.Lgk646_39:
+	add r1, r11, #8
+.Lgk646_40:
+.Lgk646_41:
+	mov r3, r1
+.Lgk646_42:
+	mov r2, r11
+.Lgk646_43:
+	cmp r3, r2
+	beq .Lgk646_48
+.Lgk646_44:
+	ldr r3, =0x6
+.Lgk646_45:
+	add r12, r10, r4
+	add r12, r12, #256
+	strh r3, [r12, #168]
+	sub r12, r12, #256
+.Lgk646_46:
+.Lgk646_47:
+	b .Lgk646_55
+.Lgk646_48:
+	ldr r3, =0x0
+.Lgk646_49:
+	ldr r2, =0x2
+.Lgk646_50:
+	cmp r3, r2
+	bne .Lgk646_55
+.Lgk646_51:
+	ldr r3, =0x5
+.Lgk646_52:
+	add r12, r10, r4
+	add r12, r12, #256
+	strh r3, [r12, #168]
+	sub r12, r12, #256
+.Lgk646_53:
+.Lgk646_54:
+	b .Lgk646_55
+.Lgk646_55:
+	mov r3, r11
+.Lgk646_56:
+	add r12, r10, r4
+	str r3, [r12, #428]
+.Lgk646_57:
+	mov r3, r11
+.Lgk646_58:
+	add r12, r10, r4
+	str r3, [r12, #432]
+.Lgk646_59:
+	ldr r12, =gk_static_604
+	vldr s12, [r12]
+.Lgk646_60:
+	add r12, r10, r4
+	add r12, r12, #384
+	vstr s12, [r12]
+.Lgk646_61:
+	ldr r12, =gk_static_605
+	vldr s12, [r12]
+.Lgk646_62:
+	add r12, r10, r4
+	add r12, r12, #388
+	vstr s12, [r12]
+.Lgk646_63:
+	ldr r12, =gk_static_606
+	vldr s12, [r12]
+.Lgk646_64:
+	add r12, r10, r4
+	add r12, r12, #392
+	vstr s12, [r12]
+.Lgk646_65:
+	add r3, r11, #8
+.Lgk646_66:
+	add r12, r10, r4
+	str r3, [r12, #396]
+.Lgk646_67:
+	add r3, r11, #8
+.Lgk646_68:
+	add r12, r10, r4
+	str r3, [r12, #896]
+.Lgk646_69:
+	ldr r0, =0x0
+.Lgk646_70:
+.Lgk646_71:
+.Lgk646_72:
+	pop {r4, pc}
+	.size gkfn__x28method_x20reset_misc_x20pc_settings_jak1_x29, .-gkfn__x28method_x20reset_misc_x20pc_settings_jak1_x29
+	.ltorg
+
+	.global gkfn__x28method_x20reset_extra_x20pc_settings_jak1_x29
+	.type gkfn__x28method_x20reset_extra_x20pc_settings_jak1_x29, %function
+gkfn__x28method_x20reset_extra_x20pc_settings_jak1_x29:
+	push {r4, lr}
+.Lgk647_0:
+.Lgk647_1:
+	mov r4, r0
+.Lgk647_2:
+.Lgk647_3:
+	ldr r12, =__gk_symoff_pc_settings
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_235:
-	ldr r3, =0xc1a0
-.Lgk638_236:
-	ldr r12, =__gk_symoff__starx_vector_star
+	ldr r3, [r10, r12]
+.Lgk647_4:
+	add r12, r10, r3
+	ldr r3, [r12, #108]
+.Lgk647_5:
+	mov r0, r4
+.Lgk647_6:
+.Lgk647_7:
+.Lgk647_8:
+	add r12, r10, r3
+	blx r12
+.Lgk647_9:
+.Lgk647_10:
+	ldr r3, =0x0
+.Lgk647_11:
+	add r12, r10, r4
+	str r3, [r12, #400]
+.Lgk647_12:
+	ldr r3, =0x0
+.Lgk647_13:
+	add r12, r10, r4
+	str r3, [r12, #408]
+.Lgk647_14:
+	ldr r3, =0x0
+.Lgk647_15:
+.Lgk647_16:
+	b .Lgk647_28
+.Lgk647_17:
+	ldr r2, =0x0
+.Lgk647_18:
+	mov r1, r3
+.Lgk647_19:
+.Lgk647_20:
+	ldr r0, =0x2d4
+.Lgk647_21:
+	add r0, r0, r4
+.Lgk647_22:
+	add r1, r1, r0
+.Lgk647_23:
+	strb r2, [r10, r1]
+.Lgk647_24:
+.Lgk647_25:
+	ldr r2, =0x1
+.Lgk647_26:
+	add r3, r3, r2
+.Lgk647_27:
+.Lgk647_28:
+	ldr r2, =0xaa
+.Lgk647_29:
+	cmp r3, r2
+	blt .Lgk647_17
+.Lgk647_30:
+	mov r3, r11
+.Lgk647_31:
+.Lgk647_32:
+	ldr r3, =0x0
+.Lgk647_33:
+.Lgk647_34:
+	b .Lgk647_55
+.Lgk647_35:
+	mov r2, r11
+.Lgk647_36:
+	mov r1, r3
+.Lgk647_37:
+	lsl r1, r1, #3
+.Lgk647_38:
+.Lgk647_39:
+	ldr r0, =0x1c0
+.Lgk647_40:
+	add r0, r0, r4
+.Lgk647_41:
+	add r1, r1, r0
+.Lgk647_42:
+	str r2, [r10, r1]
+.Lgk647_43:
+	ldr r2, =0x0
+.Lgk647_44:
+	mov r1, r3
+.Lgk647_45:
+	lsl r1, r1, #3
+.Lgk647_46:
+.Lgk647_47:
+	ldr r0, =0x1c0
+.Lgk647_48:
+	add r0, r0, r4
+.Lgk647_49:
+	add r1, r1, r0
+.Lgk647_50:
+	add r12, r10, r1
+	str r2, [r12, #4]
+.Lgk647_51:
+.Lgk647_52:
+	ldr r2, =0x1
+.Lgk647_53:
+	add r3, r3, r2
+.Lgk647_54:
+.Lgk647_55:
+	ldr r2, =0x1e
+.Lgk647_56:
+	cmp r3, r2
+	blt .Lgk647_35
+.Lgk647_57:
+	mov r3, r11
+.Lgk647_58:
+.Lgk647_59:
+	ldr r3, =0x0
+.Lgk647_60:
+	add r12, r10, r4
+	str r3, [r12, #440]
+.Lgk647_61:
+	ldr r3, =0x0
+.Lgk647_62:
+	add r12, r10, r4
+	str r3, [r12, #688]
+.Lgk647_63:
+	ldr r3, =0x0
+.Lgk647_64:
+	add r12, r10, r4
+	str r3, [r12, #696]
+.Lgk647_65:
+	ldr r3, =0x0
+.Lgk647_66:
+	add r12, r10, r4
+	str r3, [r12, #700]
+.Lgk647_67:
+	mov r3, r11
+.Lgk647_68:
+	add r12, r10, r4
+	str r3, [r12, #692]
+.Lgk647_69:
+	mov r3, r11
+.Lgk647_70:
+	add r12, r10, r4
+	str r3, [r12, #704]
+.Lgk647_71:
+	add r3, r11, #8
+.Lgk647_72:
+	add r12, r10, r4
+	str r3, [r12, #708]
+.Lgk647_73:
+	add r3, r11, #8
+.Lgk647_74:
+	add r12, r10, r4
+	str r3, [r12, #712]
+.Lgk647_75:
+	mov r3, r11
+.Lgk647_76:
+	add r12, r10, r4
+	str r3, [r12, #716]
+.Lgk647_77:
+	mov r3, r11
+.Lgk647_78:
+	add r12, r10, r4
+	str r3, [r12, #720]
+.Lgk647_79:
+	ldr r0, =0x0
+.Lgk647_80:
+.Lgk647_81:
+.Lgk647_82:
+	pop {r4, pc}
+	.size gkfn__x28method_x20reset_extra_x20pc_settings_jak1_x29, .-gkfn__x28method_x20reset_extra_x20pc_settings_jak1_x29
+	.ltorg
+
+	.global gkfn_get_video_params
+	.type gkfn_get_video_params, %function
+gkfn_get_video_params:
+	push {lr}
+.Lgk648_0:
+.Lgk648_1:
+	ldr r12, =__gk_symoff__starvideo_parms_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_237:
-	ldr r3, =0xc1b0
-.Lgk638_238:
-	ldr r12, =__gk_symoff__stary_vector_star
+	ldr r0, [r10, r12]
+.Lgk648_2:
+.Lgk648_3:
+.Lgk648_4:
+	pop {pc}
+	.size gkfn_get_video_params, .-gkfn_get_video_params
+	.ltorg
+
+	.global gkfn__x28method_x20print_debug_misc_x20pc_settings_jak1_x29
+	.type gkfn__x28method_x20print_debug_misc_x20pc_settings_jak1_x29, %function
+gkfn__x28method_x20print_debug_misc_x20pc_settings_jak1_x29:
+	push {r4, r5, r6, r7, r8, lr}
+	sub sp, sp, #24
+.Lgk649_0:
+.Lgk649_1:
+.Lgk649_2:
+	ldr r12, =__gk_symoff__stardisplay_bug_report_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_239:
-	ldr r3, =0xc1c0
-.Lgk638_240:
-	ldr r12, =__gk_symoff__starz_vector_star
+	ldr r3, [r10, r12]
+.Lgk649_3:
+	mov r2, r11
+.Lgk649_4:
+	cmp r3, r2
+	beq .Lgk649_192
+.Lgk649_5:
+	ldr r12, =__gk_symoff_format
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_241:
-	ldr r3, =0xc1d0
-.Lgk638_242:
-	ldr r12, =__gk_symoff__starup_vector_star
+	ldr r3, [r10, r12]
+.Lgk649_6:
+	ldr r12, =__gk_symoff__starstdcon_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_243:
-	ldr r3, =0x10
-.Lgk638_244:
-	ldr r12, =__gk_symoff_vector_array
+	ldr r0, [r10, r12]
+.Lgk649_7:
+	ldr r1, =0xf6d0
+.Lgk649_8:
+	mov r2, r11
+.Lgk649_9:
+.Lgk649_10:
+.Lgk649_11:
+.Lgk649_12:
+.Lgk649_13:
+	add r12, r10, r3
+	blx r12
+.Lgk649_14:
+.Lgk649_15:
+	ldr r12, =__gk_symoff_format
+	add r12, r12, r11
+	ldr r8, [r10, r12]
+.Lgk649_16:
+	ldr r12, =__gk_symoff__starstdcon_star
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk649_17:
+	ldr r1, =0xf6f0
+.Lgk649_18:
+	ldr r12, =__gk_symoff__starload_state_star
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk649_19:
+	add r12, r10, r3
+	ldr r2, [r12, #36]
+.Lgk649_20:
+	ldr r12, =__gk_symoff__stargame_info_star
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk649_21:
+	add r12, r10, r3
+	ldr r3, [r12, #108]
+.Lgk649_22:
+	add r12, r10, r3
+	ldr r3, [r12, #4]
+.Lgk649_23:
+.Lgk649_24:
+.Lgk649_25:
+.Lgk649_26:
+.Lgk649_27:
+.Lgk649_28:
+	add r12, r10, r8
+	blx r12
+.Lgk649_29:
+.Lgk649_30:
+	ldr r5, =0x0
+.Lgk649_31:
+.Lgk649_32:
+	b .Lgk649_64
+.Lgk649_33:
+	ldr r12, =__gk_symoff_format
+	add r12, r12, r11
+	ldr r8, [r10, r12]
+.Lgk649_34:
+	ldr r12, =__gk_symoff__starstdcon_star
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk649_35:
+	ldr r1, =0xf710
+.Lgk649_36:
+	ldr r3, =0xa30
+.Lgk649_37:
+	mul r3, r3, r5
+.Lgk649_38:
+.Lgk649_39:
+	ldr r2, =0x60
+.Lgk649_40:
+	ldr r12, =__gk_symoff__starlevel_star
+	add r12, r12, r11
+	ldr r4, [r10, r12]
+.Lgk649_41:
+	add r2, r2, r4
+.Lgk649_42:
+	add r3, r3, r2
+.Lgk649_43:
+	add r12, r10, r3
+	ldr r3, [r12, #4]
+.Lgk649_44:
+	ldr r2, =0xa30
+.Lgk649_45:
+	mul r2, r2, r5
+.Lgk649_46:
+.Lgk649_47:
+	ldr r4, =0x60
+.Lgk649_48:
+	ldr r12, =__gk_symoff__starlevel_star
+	add r12, r12, r11
+	ldr r6, [r10, r12]
+.Lgk649_49:
+	add r4, r4, r6
+.Lgk649_50:
+	add r2, r2, r4
+.Lgk649_51:
+	add r12, r10, r2
+	ldr r4, [r12, #376]
+.Lgk649_52:
+.Lgk649_53:
+.Lgk649_54:
+	mov r2, r5
+.Lgk649_55:
+.Lgk649_56:
+.Lgk649_57:
+.Lgk649_58:
+	add r12, r10, r8
+	blx r12
+.Lgk649_59:
+.Lgk649_60:
+.Lgk649_61:
+	ldr r3, =0x1
+.Lgk649_62:
+	add r5, r5, r3
+.Lgk649_63:
+.Lgk649_64:
+	ldr r12, =__gk_symoff__starlevel_star
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk649_65:
+	add r12, r10, r3
+	ldr r3, [r12, #4]
+.Lgk649_66:
+	cmp r5, r3
+	blt .Lgk649_33
+.Lgk649_67:
+	mov r3, r11
+.Lgk649_68:
+.Lgk649_69:
+	ldr r12, =__gk_symoff_format
+	add r12, r12, r11
+	ldr r5, [r10, r12]
+.Lgk649_70:
+	ldr r12, =__gk_symoff__starstdcon_star
+	add r12, r12, r11
+	ldr r4, [r10, r12]
+.Lgk649_71:
+	ldr r6, =0xf730
+.Lgk649_72:
+	ldr r12, =__gk_symoff__starsetting_control_star
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk649_73:
+	add r12, r10, r3
+	ldr r7, [r12, #108]
+.Lgk649_74:
+	ldr r12, =__gk_symoff__starsetting_control_star
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk649_75:
+	add r12, r10, r3
+	ldrb r8, [r12, #92]
+.Lgk649_76:
+	ldr r12, =__gk_symoff_music_flava__gtstring
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk649_77:
+	ldr r12, =__gk_symoff__starsetting_control_star
 	add r12, r12, r11
 	ldr r2, [r10, r12]
-.Lgk638_245:
+.Lgk649_78:
 	add r12, r10, r2
-	strh r3, [r12, #16]
-.Lgk638_246:
-	ldr r3, =0x20
-.Lgk638_247:
-	ldr r12, =__gk_symoff_box8s_array
+	ldrb r0, [r12, #508]
+.Lgk649_79:
+.Lgk649_80:
+.Lgk649_81:
+.Lgk649_82:
+	add r12, r10, r3
+	blx r12
+.Lgk649_83:
+	str r0, [sp, #16]
+.Lgk649_84:
+	mov r0, r4
+.Lgk649_85:
+	mov r1, r6
+.Lgk649_86:
+	mov r2, r7
+.Lgk649_87:
+	mov r3, r8
+.Lgk649_88:
+	ldr r4, [sp, #16]
+.Lgk649_89:
+.Lgk649_90:
+	add r12, r10, r5
+	blx r12
+.Lgk649_91:
+.Lgk649_92:
+	ldr r12, =__gk_symoff_format
+	add r12, r12, r11
+	ldr r8, [r10, r12]
+.Lgk649_93:
+	ldr r12, =__gk_symoff__starstdcon_star
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk649_94:
+	ldr r1, =0xf750
+.Lgk649_95:
+	ldr r12, =__gk_symoff__starsound_bank_1_star
 	add r12, r12, r11
 	ldr r2, [r10, r12]
-.Lgk638_248:
-	add r12, r10, r2
-	strh r3, [r12, #16]
-.Lgk638_249:
-	ldr r3, =gkfn_vector_dot_vu
-	sub r3, r3, r10
-.Lgk638_250:
-	ldr r12, =__gk_symoff_vector_dot_vu
+.Lgk649_96:
+	ldr r12, =__gk_symoff__starsound_bank_2_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_251:
-	ldr r3, =gkfn_vector4_dot
-	sub r3, r3, r10
-.Lgk638_252:
-	ldr r12, =__gk_symoff_vector4_dot
+	ldr r3, [r10, r12]
+.Lgk649_97:
+.Lgk649_98:
+.Lgk649_99:
+.Lgk649_100:
+.Lgk649_101:
+.Lgk649_102:
+	add r12, r10, r8
+	blx r12
+.Lgk649_103:
+.Lgk649_104:
+	ldr r12, =__gk_symoff_target_pos
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_253:
-	ldr r3, =gkfn_vector4_dot_vu
-	sub r3, r3, r10
-.Lgk638_254:
-	ldr r12, =__gk_symoff_vector4_dot_vu
+	ldr r3, [r10, r12]
+.Lgk649_105:
+	ldr r0, =0x0
+.Lgk649_106:
+.Lgk649_107:
+.Lgk649_108:
+	add r12, r10, r3
+	blx r12
+.Lgk649_109:
+.Lgk649_110:
+.Lgk649_111:
+	ldr r12, =__gk_symoff_format
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_255:
-	ldr r3, =gkfn_vector__bang
-	sub r3, r3, r10
-.Lgk638_256:
-	ldr r12, =__gk_symoff_vector__bang
+	ldr r8, [r10, r12]
+.Lgk649_112:
+	ldr r12, =__gk_symoff__starstdcon_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_257:
-	ldr r3, =gkfn_vector_zero_bang
-	sub r3, r3, r10
-.Lgk638_258:
-	ldr r12, =__gk_symoff_vector_zero_bang
+	ldr r3, [r10, r12]
+.Lgk649_113:
+	ldr r1, =0xf770
+.Lgk649_114:
+	add r12, r10, r0
+	vldr s12, [r12]
+.Lgk649_115:
+	add r12, r10, r0
+	add r12, r12, #4
+	vldr s8, [r12]
+.Lgk649_116:
+	add r12, r10, r0
+	add r12, r12, #8
+	vldr s4, [r12]
+.Lgk649_117:
+	mov r0, r3
+.Lgk649_118:
+.Lgk649_119:
+	vmov r2, s12
+.Lgk649_120:
+	vmov r3, s8
+.Lgk649_121:
+	vmov r4, s4
+.Lgk649_122:
+.Lgk649_123:
+	add r12, r10, r8
+	blx r12
+.Lgk649_124:
+.Lgk649_125:
+.Lgk649_126:
+	ldr r12, =__gk_symoff_camera_pos
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_259:
-	ldr r3, =gkfn_vector_reset_bang
-	sub r3, r3, r10
-.Lgk638_260:
-	ldr r12, =__gk_symoff_vector_reset_bang
+	ldr r3, [r10, r12]
+.Lgk649_127:
+.Lgk649_128:
+	add r12, r10, r3
+	blx r12
+.Lgk649_129:
+.Lgk649_130:
+.Lgk649_131:
+	ldr r12, =__gk_symoff_format
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_261:
-	ldr r3, =gkfn_vector_copy_bang
-	sub r3, r3, r10
-.Lgk638_262:
-	ldr r12, =__gk_symoff_vector_copy_bang
+	ldr r8, [r10, r12]
+.Lgk649_132:
+	ldr r12, =__gk_symoff__starstdcon_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_263:
-	ldr r3, =0xc200
-.Lgk638_264:
-	ldr r12, =__gk_symoff__starzero_vector_star
+	ldr r3, [r10, r12]
+.Lgk649_133:
+	ldr r1, =0xf790
+.Lgk649_134:
+	add r12, r10, r0
+	vldr s12, [r12]
+.Lgk649_135:
+	add r12, r10, r0
+	add r12, r12, #4
+	vldr s8, [r12]
+.Lgk649_136:
+	add r12, r10, r0
+	add r12, r12, #8
+	vldr s4, [r12]
+.Lgk649_137:
+	mov r0, r3
+.Lgk649_138:
+.Lgk649_139:
+	vmov r2, s12
+.Lgk649_140:
+	vmov r3, s8
+.Lgk649_141:
+	vmov r4, s4
+.Lgk649_142:
+.Lgk649_143:
+	add r12, r10, r8
+	blx r12
+.Lgk649_144:
+.Lgk649_145:
+.Lgk649_146:
+	mov r0, sp
+	sub r0, r0, r10
+.Lgk649_147:
+	ldr r12, =__gk_symoff_quaternion
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_265:
-	ldr r3, =gkfn_matrix_copy_bang
-	sub r3, r3, r10
-.Lgk638_266:
-	ldr r12, =__gk_symoff_matrix_copy_bang
+	ldr r1, [r10, r12]
+.Lgk649_148:
+	ldr r12, =__gk_symoff_quaternion
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_267:
-	ldr r3, =0xc210
-.Lgk638_268:
-	ldr r12, =__gk_symoff__starunity_quaternion_star
+	ldr r3, [r10, r12]
+.Lgk649_149:
+	add r12, r10, r3
+	ldr r3, [r12, #16]
+.Lgk649_150:
+.Lgk649_151:
+.Lgk649_152:
+.Lgk649_153:
+	add r12, r10, r3
+	blx r12
+.Lgk649_154:
+.Lgk649_155:
+	mov r4, r0
+.Lgk649_156:
+	ldr r12, =__gk_symoff_matrix__gtquaternion
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_269:
-	ldr r3, =gkfn_vector_plusfloat_bang
-	sub r3, r3, r10
-.Lgk638_270:
-	ldr r12, =__gk_symoff_vector_plusfloat_bang
+	ldr r3, [r10, r12]
+.Lgk649_157:
+	ldr r1, =0x170
+.Lgk649_158:
+	ldr r12, =__gk_symoff__starmath_camera_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_271:
-	ldr r3, =gkfn_vector_star_bang
-	sub r3, r3, r10
-.Lgk638_272:
-	ldr r12, =__gk_symoff_vector_star_bang
+	ldr r2, [r10, r12]
+.Lgk649_159:
+	add r1, r1, r2
+.Lgk649_160:
+	mov r0, r4
+.Lgk649_161:
+.Lgk649_162:
+.Lgk649_163:
+	add r12, r10, r3
+	blx r12
+.Lgk649_164:
+.Lgk649_165:
+	ldr r12, =__gk_symoff_format
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_273:
-	ldr r3, =gkfn_vector__star_bang
-	sub r3, r3, r10
-.Lgk638_274:
-	ldr r12, =__gk_symoff_vector__star_bang
+	ldr r8, [r10, r12]
+.Lgk649_166:
+	ldr r12, =__gk_symoff__starstdcon_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_275:
-	ldr r3, =gkfn_vector_sl_bang
-	sub r3, r3, r10
-.Lgk638_276:
-	ldr r12, =__gk_symoff_vector_sl_bang
+	ldr r0, [r10, r12]
+.Lgk649_167:
+	ldr r1, =0xf7b0
+.Lgk649_168:
+	add r12, r10, r4
+	vldr s12, [r12]
+.Lgk649_169:
+	add r12, r10, r4
+	add r12, r12, #4
+	vldr s8, [r12]
+.Lgk649_170:
+	add r12, r10, r4
+	add r12, r12, #8
+	vldr s4, [r12]
+.Lgk649_171:
+	add r12, r10, r4
+	add r12, r12, #12
+	vldr s0, [r12]
+.Lgk649_172:
+.Lgk649_173:
+.Lgk649_174:
+	vmov r2, s12
+.Lgk649_175:
+	vmov r3, s8
+.Lgk649_176:
+	vmov r4, s4
+.Lgk649_177:
+	vmov r5, s0
+.Lgk649_178:
+.Lgk649_179:
+	add r12, r10, r8
+	blx r12
+.Lgk649_180:
+.Lgk649_181:
+.Lgk649_182:
+	ldr r12, =__gk_symoff_format
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_277:
-	ldr r3, =gkfn_vector_float_star_bang
-	sub r3, r3, r10
-.Lgk638_278:
-	ldr r12, =__gk_symoff_vector_float_star_bang
+	ldr r3, [r10, r12]
+.Lgk649_183:
+	ldr r12, =__gk_symoff__starstdcon_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_279:
-	ldr r3, =gkfn_vector_average_bang
-	sub r3, r3, r10
-.Lgk638_280:
-	ldr r12, =__gk_symoff_vector_average_bang
+	ldr r0, [r10, r12]
+.Lgk649_184:
+	ldr r1, =0xf7d0
+.Lgk649_185:
+.Lgk649_186:
+.Lgk649_187:
+.Lgk649_188:
+	add r12, r10, r3
+	blx r12
+.Lgk649_189:
+.Lgk649_190:
+.Lgk649_191:
+	b .Lgk649_193
+.Lgk649_192:
+	mov r0, r11
+.Lgk649_193:
+.Lgk649_194:
+.Lgk649_195:
+	add sp, sp, #24
+	pop {r4, r5, r6, r7, r8, pc}
+	.size gkfn__x28method_x20print_debug_misc_x20pc_settings_jak1_x29, .-gkfn__x28method_x20print_debug_misc_x20pc_settings_jak1_x29
+	.ltorg
+
+	.global gkfn__x28method_x20draw_memory_x20pc_settings_x29
+	.type gkfn__x28method_x20draw_memory_x20pc_settings_x29, %function
+gkfn__x28method_x20draw_memory_x20pc_settings_x29:
+	push {r4, r5, r6, r7, r8, lr}
+	vpush {d8, d9}
+	vpush {d10, d11}
+	sub sp, sp, #424
+.Lgk650_0:
+.Lgk650_1:
+.Lgk650_2:
+	str r1, [sp, #176]
+.Lgk650_3:
+	ldr r12, =__gk_symoff__stardisplay_heap_status_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_281:
-	ldr r3, =gkfn_vector_plusfloat_star_bang
-	sub r3, r3, r10
-.Lgk638_282:
-	ldr r12, =__gk_symoff_vector_plusfloat_star_bang
+	ldr r3, [r10, r12]
+.Lgk650_4:
+	mov r2, r11
+.Lgk650_5:
+	cmp r3, r2
+	beq .Lgk650_1746
+.Lgk650_6:
+	ldr r12, =__gk_symoff_global
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_283:
-	ldr r3, =gkfn_vector__float_star_bang
-	sub r3, r3, r10
-.Lgk638_284:
-	ldr r12, =__gk_symoff_vector__float_star_bang
+	ldr r3, [r10, r12]
+.Lgk650_7:
+.Lgk650_8:
+	add r12, r10, r3
+	ldr r2, [r12, #12]
+.Lgk650_9:
+.Lgk650_10:
+.Lgk650_11:
+	ldr r1, [r10, r3]
+.Lgk650_12:
+.Lgk650_13:
+	sub r2, r2, r1
+.Lgk650_14:
+	vmov s16, r2
+	vcvt.f32.s32 s16, s16
+.Lgk650_15:
+.Lgk650_16:
+	add r12, r10, r3
+	ldr r2, [r12, #4]
+.Lgk650_17:
+.Lgk650_18:
+.Lgk650_19:
+	add r12, r10, r3
+	ldr r3, [r12, #8]
+.Lgk650_20:
+.Lgk650_21:
+	sub r2, r2, r3
+.Lgk650_22:
+	vmov s12, r2
+	vcvt.f32.s32 s12, s12
+.Lgk650_23:
+.Lgk650_24:
+	ldr r3, =0x68
+.Lgk650_25:
+	vmov s8, r3
+	vcvt.f32.s32 s8, s8
+.Lgk650_26:
+	ldr r12, =__gk_symoff__starpc_settings_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_285:
-	ldr r3, =gkfn_vector_float_sl_bang
-	sub r3, r3, r10
-.Lgk638_286:
-	ldr r12, =__gk_symoff_vector_float_sl_bang
+	ldr r3, [r10, r12]
+.Lgk650_27:
+	add r12, r10, r3
+	add r12, r12, #104
+	vldr s4, [r12]
+.Lgk650_28:
+	ldr r12, =gk_static_607
+	vldr s0, [r12]
+.Lgk650_29:
+	vcmp.f32 s0, s4
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_33
+.Lgk650_30:
+.Lgk650_31:
+	vdiv.f32 s8, s8, s4
+.Lgk650_32:
+	b .Lgk650_42
+.Lgk650_33:
+	ldr r3, =0x7f7fffff
+.Lgk650_34:
+	ldr r2, =0x80000000
+.Lgk650_35:
+	vmov r1, s8
+.Lgk650_36:
+	and r1, r1, r2
+.Lgk650_37:
+	eor r3, r3, r1
+.Lgk650_38:
+	vmov r1, s4
+.Lgk650_39:
+	and r1, r1, r2
+.Lgk650_40:
+	eor r3, r3, r1
+.Lgk650_41:
+	vmov s8, r3
+.Lgk650_42:
+	vcvt.s32.f32 s8, s8
+	vmov r7, s8
+.Lgk650_43:
+.Lgk650_44:
+	ldr r8, =0x1e0
+.Lgk650_45:
+.Lgk650_46:
+	sub r8, r8, r7
+.Lgk650_47:
+	ldr r3, =0x8
+.Lgk650_48:
+	sub r8, r8, r3
+.Lgk650_49:
+.Lgk650_50:
+	ldr r3, =0x0
+.Lgk650_51:
+	vmov s8, r3
+	vcvt.f32.s32 s8, s8
+.Lgk650_52:
+	vcmp.f32 s16, s8
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_56
+.Lgk650_53:
+	ldr r12, =gk_static_608
+	vldr s12, [r12]
+.Lgk650_54:
+	vmov r3, s12
+.Lgk650_55:
+	b .Lgk650_73
+.Lgk650_56:
+	vmov.f32 s8, s16
+.Lgk650_57:
+	vsub.f32 s8, s8, s12
+.Lgk650_58:
+	ldr r12, =gk_static_609
+	vldr s12, [r12]
+.Lgk650_59:
+	vcmp.f32 s12, s16
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_63
+.Lgk650_60:
+.Lgk650_61:
+	vdiv.f32 s8, s8, s16
+.Lgk650_62:
+	b .Lgk650_72
+.Lgk650_63:
+	ldr r3, =0x7f7fffff
+.Lgk650_64:
+	ldr r2, =0x80000000
+.Lgk650_65:
+	vmov r1, s8
+.Lgk650_66:
+	and r1, r1, r2
+.Lgk650_67:
+	eor r3, r3, r1
+.Lgk650_68:
+	vmov r1, s16
+.Lgk650_69:
+	and r1, r1, r2
+.Lgk650_70:
+	eor r3, r3, r1
+.Lgk650_71:
+	vmov s8, r3
+.Lgk650_72:
+	vmov r3, s8
+.Lgk650_73:
+	vmov s20, r3
+.Lgk650_74:
+	vmov.f32 s12, s20
+.Lgk650_75:
+	vmov s8, r7
+	vcvt.f32.s32 s8, s8
+.Lgk650_76:
+	vmul.f32 s12, s12, s8
+.Lgk650_77:
+	vcvt.s32.f32 s12, s12
+	vmov r2, s12
+.Lgk650_78:
+	mov r3, r2
+	str r3, [sp, #104]
+.Lgk650_79:
+	ldr r3, =0xe0
+.Lgk650_80:
+.Lgk650_81:
+	ldr r2, =0x4
+.Lgk650_82:
+	sub r3, r3, r2
+.Lgk650_83:
+	ldr r2, =0x8
+.Lgk650_84:
+.Lgk650_85:
+	ldr r1, =0x7
+.Lgk650_86:
+	mul r2, r2, r1
+.Lgk650_87:
+	sub r3, r3, r2
+.Lgk650_88:
+	mov r2, r3
+.Lgk650_89:
+	ldr r3, =0x0
+.Lgk650_90:
+.Lgk650_91:
+	lsl r3, r3, #3
+.Lgk650_92:
+	add r2, r2, r3
+.Lgk650_93:
+	mov r3, r2
+	str r3, [sp, #8]
+.Lgk650_94:
+	ldr r12, =__gk_symoff_draw_sprite2d_xy
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_287:
-	ldr r3, =gkfn_vector_negate_bang
-	sub r3, r3, r10
-.Lgk638_288:
-	ldr r12, =__gk_symoff_vector_negate_bang
+	ldr r6, [r10, r12]
+.Lgk650_95:
+	ldr r3, =0x8
+	str r3, [sp, #184]
+.Lgk650_96:
+	ldr r5, =0x40ff2020
+.Lgk650_97:
+	ldr r3, [sp, #176]
+	mov r0, r3
+.Lgk650_98:
+	mov r1, r8
+.Lgk650_99:
+	ldr r3, [sp, #8]
+	mov r2, r3
+.Lgk650_100:
+	ldr r4, [sp, #104]
+	mov r3, r4
+.Lgk650_101:
+	ldr r4, [sp, #184]
+.Lgk650_102:
+.Lgk650_103:
+.Lgk650_104:
+	add r12, r10, r6
+	blx r12
+.Lgk650_105:
+.Lgk650_106:
+	ldr r12, =__gk_symoff_draw_sprite2d_xy
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_289:
-	ldr r3, =gkfn_vector_negate_in_place_bang
-	sub r3, r3, r10
-.Lgk638_290:
-	ldr r12, =__gk_symoff_vector_negate_in_place_bang
+	ldr r6, [r10, r12]
+.Lgk650_107:
+	mov r1, r8
+.Lgk650_108:
+	ldr r3, [sp, #104]
+	add r1, r1, r3
+.Lgk650_109:
+	mov r3, r7
+	str r3, [sp, #192]
+.Lgk650_110:
+	ldr r3, [sp, #104]
+	ldr r2, [sp, #192]
+	sub r2, r2, r3
+	str r2, [sp, #192]
+.Lgk650_111:
+	ldr r4, =0x8
+.Lgk650_112:
+	ldr r5, =0x40404040
+.Lgk650_113:
+	ldr r3, [sp, #176]
+	mov r0, r3
+.Lgk650_114:
+.Lgk650_115:
+	ldr r3, [sp, #8]
+	mov r2, r3
+.Lgk650_116:
+	ldr r3, [sp, #192]
+.Lgk650_117:
+.Lgk650_118:
+.Lgk650_119:
+.Lgk650_120:
+	add r12, r10, r6
+	blx r12
+.Lgk650_121:
+.Lgk650_122:
+	ldr r3, =0x0
+.Lgk650_123:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_124:
+	vcmp.f32 s16, s12
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_133
+.Lgk650_125:
+	ldr r12, =gk_static_610
+	vldr s12, [r12]
+.Lgk650_126:
+.Lgk650_127:
+	vmov s8, r7
+	vcvt.f32.s32 s8, s8
+.Lgk650_128:
+	vmul.f32 s12, s12, s8
+.Lgk650_129:
+	vcvt.s32.f32 s12, s12
+	vmov r2, s12
+.Lgk650_130:
+	mov r3, r2
+	str r3, [sp, #104]
+.Lgk650_131:
+	mov r3, r2
+.Lgk650_132:
+	b .Lgk650_134
+.Lgk650_133:
+	mov r3, r11
+.Lgk650_134:
+	ldr r12, =__gk_symoff_draw_string_xy
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_291:
-	ldr r3, =gkfn_vector_eq
-	sub r3, r3, r10
-.Lgk638_292:
-	ldr r12, =__gk_symoff_vector_eq
+	ldr r6, [r10, r12]
+.Lgk650_135:
+	ldr r0, =0xf7e0
+.Lgk650_136:
+	mov r2, r8
+.Lgk650_137:
+	ldr r3, =0x8
+.Lgk650_138:
+	sub r2, r2, r3
+.Lgk650_139:
+	ldr r3, =0x3
+	str r3, [sp, #200]
+.Lgk650_140:
+	ldr r5, =0x13
+.Lgk650_141:
+.Lgk650_142:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_143:
+.Lgk650_144:
+	ldr r4, [sp, #8]
+	mov r3, r4
+.Lgk650_145:
+	ldr r4, [sp, #200]
+.Lgk650_146:
+.Lgk650_147:
+.Lgk650_148:
+	add r12, r10, r6
+	blx r12
+.Lgk650_149:
+.Lgk650_150:
+	ldr r12, =__gk_symoff_draw_string_xy
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_293:
-	ldr r3, =gkfn_vector_delta
-	sub r3, r3, r10
-.Lgk638_294:
-	ldr r12, =__gk_symoff_vector_delta
+	ldr r6, [r10, r12]
+.Lgk650_151:
+	ldr r3, =0x0
+.Lgk650_152:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_153:
+	vcmp.f32 s16, s12
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_157
+.Lgk650_154:
+	ldr r0, =0xf7f0
+.Lgk650_155:
+.Lgk650_156:
+	b .Lgk650_177
+.Lgk650_157:
+	ldr r12, =__gk_symoff_format
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_295:
-	ldr r3, =gkfn_vector_seek_bang
-	sub r3, r3, r10
-.Lgk638_296:
-	ldr r12, =__gk_symoff_vector_seek_bang
+	ldr r4, [r10, r12]
+.Lgk650_158:
+	ldr r12, =__gk_symoff_clear
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_297:
-	ldr r3, =gkfn_vector_seek_2d_xz_smooth_bang
-	sub r3, r3, r10
-.Lgk638_298:
-	ldr r12, =__gk_symoff_vector_seek_2d_xz_smooth_bang
+	ldr r3, [r10, r12]
+.Lgk650_159:
+	ldr r12, =__gk_symoff__startemp_string_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_299:
-	ldr r3, =gkfn_vector_seek_2d_yz_smooth_bang
-	sub r3, r3, r10
-.Lgk638_300:
-	ldr r12, =__gk_symoff_vector_seek_2d_yz_smooth_bang
+	ldr r0, [r10, r12]
+.Lgk650_160:
+.Lgk650_161:
+.Lgk650_162:
+	add r12, r10, r3
+	blx r12
+.Lgk650_163:
+.Lgk650_164:
+	ldr r1, =0xf800
+.Lgk650_165:
+.Lgk650_166:
+	ldr r3, =0x64
+.Lgk650_167:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_168:
+	vmul.f32 s20, s20, s12
+.Lgk650_169:
+.Lgk650_170:
+.Lgk650_171:
+	vmov r2, s20
+.Lgk650_172:
+.Lgk650_173:
+	add r12, r10, r4
+	blx r12
+.Lgk650_174:
+.Lgk650_175:
+	ldr r12, =__gk_symoff__startemp_string_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_301:
-	ldr r3, =gkfn_vector_seek_3d_smooth_bang
-	sub r3, r3, r10
-.Lgk638_302:
-	ldr r12, =__gk_symoff_vector_seek_3d_smooth_bang
+	ldr r0, [r10, r12]
+.Lgk650_176:
+.Lgk650_177:
+	mov r2, r8
+.Lgk650_178:
+	ldr r3, [sp, #104]
+	add r2, r2, r3
+.Lgk650_179:
+	ldr r3, =0x0
+	str r3, [sp, #208]
+.Lgk650_180:
+	ldr r5, =0x7
+.Lgk650_181:
+.Lgk650_182:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_183:
+.Lgk650_184:
+	ldr r4, [sp, #8]
+	mov r3, r4
+.Lgk650_185:
+	ldr r4, [sp, #208]
+.Lgk650_186:
+.Lgk650_187:
+.Lgk650_188:
+	add r12, r10, r6
+	blx r12
+.Lgk650_189:
+.Lgk650_190:
+	ldr r12, =__gk_symoff_draw_string_xy
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_303:
-	ldr r3, =gkfn_seek_with_smooth
-	sub r3, r3, r10
-.Lgk638_304:
-	ldr r12, =__gk_symoff_seek_with_smooth
+	ldr r3, [r10, r12]
+	str r3, [sp, #152]
+.Lgk650_191:
+	ldr r12, =__gk_symoff_format
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_305:
-	ldr r3, =gkfn_vector_identity_bang
-	sub r3, r3, r10
-.Lgk638_306:
-	ldr r12, =__gk_symoff_vector_identity_bang
+	ldr r4, [r10, r12]
+.Lgk650_192:
+	ldr r12, =__gk_symoff_clear
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_307:
-	ldr r3, =gkfn_vector_seconds
-	sub r3, r3, r10
-.Lgk638_308:
-	ldr r12, =__gk_symoff_vector_seconds
+	ldr r3, [r10, r12]
+.Lgk650_193:
+	ldr r12, =__gk_symoff__startemp_string_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_309:
-	ldr r3, =gkfn_vector_seconds_bang
-	sub r3, r3, r10
-.Lgk638_310:
-	ldr r12, =__gk_symoff_vector_seconds_bang
+	ldr r0, [r10, r12]
+.Lgk650_194:
+.Lgk650_195:
+.Lgk650_196:
+	add r12, r10, r3
+	blx r12
+.Lgk650_197:
+.Lgk650_198:
+	ldr r1, =0xf810
+.Lgk650_199:
+	ldr r3, =0x400
+.Lgk650_200:
+.Lgk650_201:
+	lsl r3, r3, #10
+.Lgk650_202:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_203:
+	ldr r12, =gk_static_611
+	vldr s8, [r12]
+.Lgk650_204:
+	vcmp.f32 s8, s12
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_208
+.Lgk650_205:
+.Lgk650_206:
+	vdiv.f32 s16, s16, s12
+.Lgk650_207:
+	b .Lgk650_217
+.Lgk650_208:
+	ldr r3, =0x7f7fffff
+.Lgk650_209:
+	ldr r2, =0x80000000
+.Lgk650_210:
+	vmov r5, s16
+.Lgk650_211:
+	and r5, r5, r2
+.Lgk650_212:
+	eor r3, r3, r5
+.Lgk650_213:
+	vmov r5, s12
+.Lgk650_214:
+	and r5, r5, r2
+.Lgk650_215:
+	eor r3, r3, r5
+.Lgk650_216:
+	vmov s16, r3
+.Lgk650_217:
+.Lgk650_218:
+.Lgk650_219:
+	vmov r2, s16
+.Lgk650_220:
+.Lgk650_221:
+	add r12, r10, r4
+	blx r12
+.Lgk650_222:
+.Lgk650_223:
+	ldr r12, =__gk_symoff__startemp_string_star
 	add r12, r12, r11
-	str r3, [r10, r12]
+	ldr r0, [r10, r12]
+.Lgk650_224:
+.Lgk650_225:
+	add r8, r8, r7
+.Lgk650_226:
+	ldr r3, =0x8
+.Lgk650_227:
+	add r8, r8, r3
+.Lgk650_228:
+	ldr r4, =0x3
+.Lgk650_229:
+	ldr r5, =0xb
+.Lgk650_230:
+.Lgk650_231:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_232:
+	mov r2, r8
+.Lgk650_233:
+	ldr r3, [sp, #8]
+.Lgk650_234:
+.Lgk650_235:
+.Lgk650_236:
+	ldr r8, [sp, #152]
+	mov r6, r8
+.Lgk650_237:
+	add r12, r10, r6
+	blx r12
+.Lgk650_238:
+.Lgk650_239:
+.Lgk650_240:
+.Lgk650_241:
+.Lgk650_242:
+.Lgk650_243:
+.Lgk650_244:
+.Lgk650_245:
+.Lgk650_246:
+.Lgk650_247:
+	ldr r12, =__gk_symoff_debug
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk650_248:
+.Lgk650_249:
+	add r12, r10, r3
+	ldr r2, [r12, #12]
+.Lgk650_250:
+.Lgk650_251:
+.Lgk650_252:
+	ldr r1, [r10, r3]
+.Lgk650_253:
+.Lgk650_254:
+	sub r2, r2, r1
+.Lgk650_255:
+	vmov s16, r2
+	vcvt.f32.s32 s16, s16
+.Lgk650_256:
+.Lgk650_257:
+	add r12, r10, r3
+	ldr r2, [r12, #4]
+.Lgk650_258:
+.Lgk650_259:
+.Lgk650_260:
+	add r12, r10, r3
+	ldr r3, [r12, #8]
+.Lgk650_261:
+.Lgk650_262:
+	sub r2, r2, r3
+.Lgk650_263:
+	vmov s12, r2
+	vcvt.f32.s32 s12, s12
+.Lgk650_264:
+.Lgk650_265:
+	ldr r3, =0x68
+.Lgk650_266:
+	vmov s8, r3
+	vcvt.f32.s32 s8, s8
+.Lgk650_267:
+	ldr r12, =__gk_symoff__starpc_settings_star
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk650_268:
+	add r12, r10, r3
+	add r12, r12, #104
+	vldr s4, [r12]
+.Lgk650_269:
+	ldr r12, =gk_static_612
+	vldr s0, [r12]
+.Lgk650_270:
+	vcmp.f32 s0, s4
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_274
+.Lgk650_271:
+.Lgk650_272:
+	vdiv.f32 s8, s8, s4
+.Lgk650_273:
+	b .Lgk650_283
+.Lgk650_274:
+	ldr r3, =0x7f7fffff
+.Lgk650_275:
+	ldr r2, =0x80000000
+.Lgk650_276:
+	vmov r1, s8
+.Lgk650_277:
+	and r1, r1, r2
+.Lgk650_278:
+	eor r3, r3, r1
+.Lgk650_279:
+	vmov r1, s4
+.Lgk650_280:
+	and r1, r1, r2
+.Lgk650_281:
+	eor r3, r3, r1
+.Lgk650_282:
+	vmov s8, r3
+.Lgk650_283:
+	vcvt.s32.f32 s8, s8
+	vmov r7, s8
+.Lgk650_284:
+.Lgk650_285:
+	ldr r8, =0x1e0
+.Lgk650_286:
+.Lgk650_287:
+	sub r8, r8, r7
+.Lgk650_288:
+	ldr r3, =0x8
+.Lgk650_289:
+	sub r8, r8, r3
+.Lgk650_290:
+.Lgk650_291:
+	ldr r3, =0x0
+.Lgk650_292:
+	vmov s8, r3
+	vcvt.f32.s32 s8, s8
+.Lgk650_293:
+	vcmp.f32 s16, s8
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_297
+.Lgk650_294:
+	ldr r12, =gk_static_613
+	vldr s12, [r12]
+.Lgk650_295:
+	vmov r3, s12
+.Lgk650_296:
+	b .Lgk650_314
+.Lgk650_297:
+	vmov.f32 s8, s16
+.Lgk650_298:
+	vsub.f32 s8, s8, s12
+.Lgk650_299:
+	ldr r12, =gk_static_614
+	vldr s12, [r12]
+.Lgk650_300:
+	vcmp.f32 s12, s16
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_304
+.Lgk650_301:
+.Lgk650_302:
+	vdiv.f32 s8, s8, s16
+.Lgk650_303:
+	b .Lgk650_313
+.Lgk650_304:
+	ldr r3, =0x7f7fffff
+.Lgk650_305:
+	ldr r2, =0x80000000
+.Lgk650_306:
+	vmov r1, s8
+.Lgk650_307:
+	and r1, r1, r2
+.Lgk650_308:
+	eor r3, r3, r1
+.Lgk650_309:
+	vmov r1, s16
+.Lgk650_310:
+	and r1, r1, r2
+.Lgk650_311:
+	eor r3, r3, r1
+.Lgk650_312:
+	vmov s8, r3
+.Lgk650_313:
+	vmov r3, s8
+.Lgk650_314:
+	vmov s20, r3
+.Lgk650_315:
+	vmov.f32 s12, s20
+.Lgk650_316:
+	vmov s8, r7
+	vcvt.f32.s32 s8, s8
+.Lgk650_317:
+	vmul.f32 s12, s12, s8
+.Lgk650_318:
+	vcvt.s32.f32 s12, s12
+	vmov r2, s12
+.Lgk650_319:
+	mov r3, r2
+	str r3, [sp, #72]
+.Lgk650_320:
+	ldr r3, =0xe0
+.Lgk650_321:
+.Lgk650_322:
+	ldr r2, =0x4
+.Lgk650_323:
+	sub r3, r3, r2
+.Lgk650_324:
+	ldr r2, =0x8
+.Lgk650_325:
+.Lgk650_326:
+	ldr r1, =0x7
+.Lgk650_327:
+	mul r2, r2, r1
+.Lgk650_328:
+	sub r3, r3, r2
+.Lgk650_329:
+	mov r2, r3
+.Lgk650_330:
+	ldr r3, =0x1
+.Lgk650_331:
+.Lgk650_332:
+	lsl r3, r3, #3
+.Lgk650_333:
+	add r2, r2, r3
+.Lgk650_334:
+	mov r3, r2
+	str r3, [sp, #24]
+.Lgk650_335:
+	ldr r12, =__gk_symoff_draw_sprite2d_xy
+	add r12, r12, r11
+	ldr r6, [r10, r12]
+.Lgk650_336:
+	ldr r3, =0x8
+	str r3, [sp, #216]
+.Lgk650_337:
+	ldr r5, =0x402020ff
+.Lgk650_338:
+	ldr r3, [sp, #176]
+	mov r0, r3
+.Lgk650_339:
+	mov r1, r8
+.Lgk650_340:
+	ldr r3, [sp, #24]
+	mov r2, r3
+.Lgk650_341:
+	ldr r4, [sp, #72]
+	mov r3, r4
+.Lgk650_342:
+	ldr r4, [sp, #216]
+.Lgk650_343:
+.Lgk650_344:
+.Lgk650_345:
+	add r12, r10, r6
+	blx r12
+.Lgk650_346:
+.Lgk650_347:
+	ldr r12, =__gk_symoff_draw_sprite2d_xy
+	add r12, r12, r11
+	ldr r6, [r10, r12]
+.Lgk650_348:
+	mov r1, r8
+.Lgk650_349:
+	ldr r3, [sp, #72]
+	add r1, r1, r3
+.Lgk650_350:
+	mov r3, r7
+	str r3, [sp, #224]
+.Lgk650_351:
+	ldr r3, [sp, #72]
+	ldr r2, [sp, #224]
+	sub r2, r2, r3
+	str r2, [sp, #224]
+.Lgk650_352:
+	ldr r4, =0x8
+.Lgk650_353:
+	ldr r5, =0x40404040
+.Lgk650_354:
+	ldr r3, [sp, #176]
+	mov r0, r3
+.Lgk650_355:
+.Lgk650_356:
+	ldr r3, [sp, #24]
+	mov r2, r3
+.Lgk650_357:
+	ldr r3, [sp, #224]
+.Lgk650_358:
+.Lgk650_359:
+.Lgk650_360:
+.Lgk650_361:
+	add r12, r10, r6
+	blx r12
+.Lgk650_362:
+.Lgk650_363:
+	ldr r3, =0x0
+.Lgk650_364:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_365:
+	vcmp.f32 s16, s12
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_374
+.Lgk650_366:
+	ldr r12, =gk_static_615
+	vldr s12, [r12]
+.Lgk650_367:
+.Lgk650_368:
+	vmov s8, r7
+	vcvt.f32.s32 s8, s8
+.Lgk650_369:
+	vmul.f32 s12, s12, s8
+.Lgk650_370:
+	vcvt.s32.f32 s12, s12
+	vmov r2, s12
+.Lgk650_371:
+	mov r3, r2
+	str r3, [sp, #72]
+.Lgk650_372:
+	mov r3, r2
+.Lgk650_373:
+	b .Lgk650_375
+.Lgk650_374:
+	mov r3, r11
+.Lgk650_375:
+	ldr r12, =__gk_symoff_draw_string_xy
+	add r12, r12, r11
+	ldr r6, [r10, r12]
+.Lgk650_376:
+	ldr r0, =0xf820
+.Lgk650_377:
+	mov r2, r8
+.Lgk650_378:
+	ldr r3, =0x8
+.Lgk650_379:
+	sub r2, r2, r3
+.Lgk650_380:
+	ldr r3, =0x3
+	str r3, [sp, #232]
+.Lgk650_381:
+	ldr r5, =0x13
+.Lgk650_382:
+.Lgk650_383:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_384:
+.Lgk650_385:
+	ldr r4, [sp, #24]
+	mov r3, r4
+.Lgk650_386:
+	ldr r4, [sp, #232]
+.Lgk650_387:
+.Lgk650_388:
+.Lgk650_389:
+	add r12, r10, r6
+	blx r12
+.Lgk650_390:
+.Lgk650_391:
+	ldr r12, =__gk_symoff_draw_string_xy
+	add r12, r12, r11
+	ldr r6, [r10, r12]
+.Lgk650_392:
+	ldr r3, =0x0
+.Lgk650_393:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_394:
+	vcmp.f32 s16, s12
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_398
+.Lgk650_395:
+	ldr r0, =0xf830
+.Lgk650_396:
+.Lgk650_397:
+	b .Lgk650_418
+.Lgk650_398:
+	ldr r12, =__gk_symoff_format
+	add r12, r12, r11
+	ldr r4, [r10, r12]
+.Lgk650_399:
+	ldr r12, =__gk_symoff_clear
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk650_400:
+	ldr r12, =__gk_symoff__startemp_string_star
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk650_401:
+.Lgk650_402:
+.Lgk650_403:
+	add r12, r10, r3
+	blx r12
+.Lgk650_404:
+.Lgk650_405:
+	ldr r1, =0xf840
+.Lgk650_406:
+.Lgk650_407:
+	ldr r3, =0x64
+.Lgk650_408:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_409:
+	vmul.f32 s20, s20, s12
+.Lgk650_410:
+.Lgk650_411:
+.Lgk650_412:
+	vmov r2, s20
+.Lgk650_413:
+.Lgk650_414:
+	add r12, r10, r4
+	blx r12
+.Lgk650_415:
+.Lgk650_416:
+	ldr r12, =__gk_symoff__startemp_string_star
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk650_417:
+.Lgk650_418:
+	mov r2, r8
+.Lgk650_419:
+	ldr r3, [sp, #72]
+	add r2, r2, r3
+.Lgk650_420:
+	ldr r3, =0x0
+	str r3, [sp, #240]
+.Lgk650_421:
+	ldr r5, =0x7
+.Lgk650_422:
+.Lgk650_423:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_424:
+.Lgk650_425:
+	ldr r4, [sp, #24]
+	mov r3, r4
+.Lgk650_426:
+	ldr r4, [sp, #240]
+.Lgk650_427:
+.Lgk650_428:
+.Lgk650_429:
+	add r12, r10, r6
+	blx r12
+.Lgk650_430:
+.Lgk650_431:
+	ldr r12, =__gk_symoff_draw_string_xy
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+	str r3, [sp, #160]
+.Lgk650_432:
+	ldr r12, =__gk_symoff_format
+	add r12, r12, r11
+	ldr r4, [r10, r12]
+.Lgk650_433:
+	ldr r12, =__gk_symoff_clear
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk650_434:
+	ldr r12, =__gk_symoff__startemp_string_star
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk650_435:
+.Lgk650_436:
+.Lgk650_437:
+	add r12, r10, r3
+	blx r12
+.Lgk650_438:
+.Lgk650_439:
+	ldr r1, =0xf850
+.Lgk650_440:
+	ldr r3, =0x400
+.Lgk650_441:
+.Lgk650_442:
+	lsl r3, r3, #10
+.Lgk650_443:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_444:
+	ldr r12, =gk_static_616
+	vldr s8, [r12]
+.Lgk650_445:
+	vcmp.f32 s8, s12
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_449
+.Lgk650_446:
+.Lgk650_447:
+	vdiv.f32 s16, s16, s12
+.Lgk650_448:
+	b .Lgk650_458
+.Lgk650_449:
+	ldr r3, =0x7f7fffff
+.Lgk650_450:
+	ldr r2, =0x80000000
+.Lgk650_451:
+	vmov r5, s16
+.Lgk650_452:
+	and r5, r5, r2
+.Lgk650_453:
+	eor r3, r3, r5
+.Lgk650_454:
+	vmov r5, s12
+.Lgk650_455:
+	and r5, r5, r2
+.Lgk650_456:
+	eor r3, r3, r5
+.Lgk650_457:
+	vmov s16, r3
+.Lgk650_458:
+.Lgk650_459:
+.Lgk650_460:
+	vmov r2, s16
+.Lgk650_461:
+.Lgk650_462:
+	add r12, r10, r4
+	blx r12
+.Lgk650_463:
+.Lgk650_464:
+	ldr r12, =__gk_symoff__startemp_string_star
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk650_465:
+.Lgk650_466:
+	add r8, r8, r7
+.Lgk650_467:
+	ldr r3, =0x8
+.Lgk650_468:
+	add r8, r8, r3
+.Lgk650_469:
+	ldr r4, =0x3
+.Lgk650_470:
+	ldr r5, =0xb
+.Lgk650_471:
+.Lgk650_472:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_473:
+	mov r2, r8
+.Lgk650_474:
+	ldr r3, [sp, #24]
+.Lgk650_475:
+.Lgk650_476:
+.Lgk650_477:
+	ldr r8, [sp, #160]
+	mov r6, r8
+.Lgk650_478:
+	add r12, r10, r6
+	blx r12
+.Lgk650_479:
+.Lgk650_480:
+.Lgk650_481:
+.Lgk650_482:
+.Lgk650_483:
+.Lgk650_484:
+.Lgk650_485:
+.Lgk650_486:
+.Lgk650_487:
+.Lgk650_488:
+	ldr r3, =0x80
+.Lgk650_489:
+	ldr r12, =__gk_symoff__starlevel_star
+	add r12, r12, r11
+	ldr r2, [r10, r12]
+.Lgk650_490:
+	add r3, r3, r2
+.Lgk650_491:
+.Lgk650_492:
+	add r12, r10, r3
+	ldr r2, [r12, #12]
+.Lgk650_493:
+.Lgk650_494:
+.Lgk650_495:
+	ldr r1, [r10, r3]
+.Lgk650_496:
+.Lgk650_497:
+	sub r2, r2, r1
+.Lgk650_498:
+	vmov s16, r2
+	vcvt.f32.s32 s16, s16
+.Lgk650_499:
+	vstr s16, [sp, #280]
+.Lgk650_500:
+	add r12, r10, r3
+	ldr r2, [r12, #4]
+.Lgk650_501:
+.Lgk650_502:
+.Lgk650_503:
+	add r12, r10, r3
+	ldr r3, [r12, #8]
+.Lgk650_504:
+.Lgk650_505:
+	sub r2, r2, r3
+.Lgk650_506:
+	vmov s12, r2
+	vcvt.f32.s32 s12, s12
+.Lgk650_507:
+.Lgk650_508:
+	ldr r3, =0x68
+.Lgk650_509:
+	vmov s8, r3
+	vcvt.f32.s32 s8, s8
+.Lgk650_510:
+	ldr r12, =__gk_symoff__starpc_settings_star
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk650_511:
+	add r12, r10, r3
+	add r12, r12, #104
+	vldr s4, [r12]
+.Lgk650_512:
+	ldr r12, =gk_static_617
+	vldr s0, [r12]
+.Lgk650_513:
+	vcmp.f32 s0, s4
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_517
+.Lgk650_514:
+.Lgk650_515:
+	vdiv.f32 s8, s8, s4
+.Lgk650_516:
+	b .Lgk650_526
+.Lgk650_517:
+	ldr r3, =0x7f7fffff
+.Lgk650_518:
+	ldr r2, =0x80000000
+.Lgk650_519:
+	vmov r1, s8
+.Lgk650_520:
+	and r1, r1, r2
+.Lgk650_521:
+	eor r3, r3, r1
+.Lgk650_522:
+	vmov r1, s4
+.Lgk650_523:
+	and r1, r1, r2
+.Lgk650_524:
+	eor r3, r3, r1
+.Lgk650_525:
+	vmov s8, r3
+.Lgk650_526:
+	vcvt.s32.f32 s8, s8
+	vmov r7, s8
+.Lgk650_527:
+	str r7, [sp, #288]
+.Lgk650_528:
+	ldr r8, =0x1e0
 	b .Lgkpool_8
 	.ltorg
 .Lgkpool_8:
-.Lgk638_311:
-	ldr r3, =gkfn_vector_v_bang
-	sub r3, r3, r10
-.Lgk638_312:
-	ldr r12, =__gk_symoff_vector_v_bang
+.Lgk650_529:
+.Lgk650_530:
+	ldr r3, [sp, #288]
+	sub r8, r8, r3
+.Lgk650_531:
+	ldr r3, =0x8
+.Lgk650_532:
+	sub r8, r8, r3
+.Lgk650_533:
+.Lgk650_534:
+	ldr r3, =0x0
+.Lgk650_535:
+	vmov s8, r3
+	vcvt.f32.s32 s8, s8
+.Lgk650_536:
+	vldr s4, [sp, #280]
+	vcmp.f32 s4, s8
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_540
+.Lgk650_537:
+	ldr r12, =gk_static_618
+	vldr s12, [r12]
+.Lgk650_538:
+	vmov r3, s12
+.Lgk650_539:
+	b .Lgk650_557
+.Lgk650_540:
+	vldr s4, [sp, #280]
+	vmov.f32 s8, s4
+.Lgk650_541:
+	vsub.f32 s8, s8, s12
+.Lgk650_542:
+	ldr r12, =gk_static_619
+	vldr s12, [r12]
+.Lgk650_543:
+	vldr s4, [sp, #280]
+	vcmp.f32 s12, s4
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_547
+.Lgk650_544:
+.Lgk650_545:
+	vldr s12, [sp, #280]
+	vdiv.f32 s8, s8, s12
+.Lgk650_546:
+	b .Lgk650_556
+.Lgk650_547:
+	ldr r3, =0x7f7fffff
+.Lgk650_548:
+	ldr r2, =0x80000000
+.Lgk650_549:
+	vmov r1, s8
+.Lgk650_550:
+	and r1, r1, r2
+.Lgk650_551:
+	eor r3, r3, r1
+.Lgk650_552:
+	vldr s12, [sp, #280]
+	vmov r1, s12
+.Lgk650_553:
+	and r1, r1, r2
+.Lgk650_554:
+	eor r3, r3, r1
+.Lgk650_555:
+	vmov s8, r3
+.Lgk650_556:
+	vmov r3, s8
+.Lgk650_557:
+	vmov s20, r3
+.Lgk650_558:
+	vmov.f32 s12, s20
+.Lgk650_559:
+	ldr r3, [sp, #288]
+	vmov s8, r3
+	vcvt.f32.s32 s8, s8
+.Lgk650_560:
+	vmul.f32 s12, s12, s8
+.Lgk650_561:
+	vcvt.s32.f32 s12, s12
+	vmov r2, s12
+.Lgk650_562:
+	mov r3, r2
+	str r3, [sp, #64]
+.Lgk650_563:
+	ldr r3, =0xe0
+.Lgk650_564:
+.Lgk650_565:
+	ldr r2, =0x4
+.Lgk650_566:
+	sub r3, r3, r2
+.Lgk650_567:
+	ldr r2, =0x8
+.Lgk650_568:
+.Lgk650_569:
+	ldr r1, =0x7
+.Lgk650_570:
+	mul r2, r2, r1
+.Lgk650_571:
+	sub r3, r3, r2
+.Lgk650_572:
+	mov r2, r3
+.Lgk650_573:
+	ldr r3, =0x2
+.Lgk650_574:
+.Lgk650_575:
+	lsl r3, r3, #3
+.Lgk650_576:
+	add r2, r2, r3
+.Lgk650_577:
+	mov r3, r2
+	str r3, [sp, #48]
+.Lgk650_578:
+	ldr r12, =__gk_symoff_draw_sprite2d_xy
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_313:
-	ldr r3, =gkfn_vector_v_plus_bang
-	sub r3, r3, r10
-.Lgk638_314:
-	ldr r12, =__gk_symoff_vector_v_plus_bang
+	ldr r6, [r10, r12]
+.Lgk650_579:
+	ldr r3, =0x8
+	str r3, [sp, #248]
+.Lgk650_580:
+	ldr r5, =0x40ffff20
+.Lgk650_581:
+	ldr r3, [sp, #176]
+	mov r0, r3
+.Lgk650_582:
+	mov r1, r8
+.Lgk650_583:
+	ldr r3, [sp, #48]
+	mov r2, r3
+.Lgk650_584:
+	ldr r4, [sp, #64]
+	mov r3, r4
+.Lgk650_585:
+	ldr r4, [sp, #248]
+.Lgk650_586:
+.Lgk650_587:
+.Lgk650_588:
+	add r12, r10, r6
+	blx r12
+.Lgk650_589:
+.Lgk650_590:
+	ldr r12, =__gk_symoff_draw_sprite2d_xy
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_315:
-	ldr r3, =gkfn_vector_v_starfloat_plus_bang
-	sub r3, r3, r10
-.Lgk638_316:
-	ldr r12, =__gk_symoff_vector_v_starfloat_plus_bang
+	ldr r6, [r10, r12]
+.Lgk650_591:
+	mov r1, r8
+.Lgk650_592:
+	ldr r3, [sp, #64]
+	add r1, r1, r3
+.Lgk650_593:
+	ldr r2, [sp, #288]
+	mov r3, r2
+	str r3, [sp, #256]
+.Lgk650_594:
+	ldr r3, [sp, #64]
+	ldr r2, [sp, #256]
+	sub r2, r2, r3
+	str r2, [sp, #256]
+.Lgk650_595:
+	ldr r4, =0x8
+.Lgk650_596:
+	ldr r5, =0x40404040
+.Lgk650_597:
+	ldr r3, [sp, #176]
+	mov r0, r3
+.Lgk650_598:
+.Lgk650_599:
+	ldr r3, [sp, #48]
+	mov r2, r3
+.Lgk650_600:
+	ldr r3, [sp, #256]
+.Lgk650_601:
+.Lgk650_602:
+.Lgk650_603:
+.Lgk650_604:
+	add r12, r10, r6
+	blx r12
+.Lgk650_605:
+.Lgk650_606:
+	ldr r3, =0x0
+.Lgk650_607:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_608:
+	vldr s8, [sp, #280]
+	vcmp.f32 s8, s12
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_617
+.Lgk650_609:
+	ldr r12, =gk_static_620
+	vldr s12, [r12]
+.Lgk650_610:
+.Lgk650_611:
+	ldr r3, [sp, #288]
+	vmov s8, r3
+	vcvt.f32.s32 s8, s8
+.Lgk650_612:
+	vmul.f32 s12, s12, s8
+.Lgk650_613:
+	vcvt.s32.f32 s12, s12
+	vmov r2, s12
+.Lgk650_614:
+	mov r3, r2
+	str r3, [sp, #64]
+.Lgk650_615:
+	mov r3, r2
+.Lgk650_616:
+	b .Lgk650_618
+.Lgk650_617:
+	mov r3, r11
+.Lgk650_618:
+	ldr r12, =__gk_symoff_draw_string_xy
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_317:
-	ldr r3, =gkfn_vector_v_plus_plus_bang
-	sub r3, r3, r10
-.Lgk638_318:
-	ldr r12, =__gk_symoff_vector_v_plus_plus_bang
+	ldr r6, [r10, r12]
+.Lgk650_619:
+	ldr r0, =0xf860
+.Lgk650_620:
+	mov r2, r8
+.Lgk650_621:
+	ldr r3, =0x8
+.Lgk650_622:
+	sub r2, r2, r3
+.Lgk650_623:
+	ldr r3, =0x3
+	str r3, [sp, #264]
+.Lgk650_624:
+	ldr r5, =0x13
+.Lgk650_625:
+.Lgk650_626:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_627:
+.Lgk650_628:
+	ldr r4, [sp, #48]
+	mov r3, r4
+.Lgk650_629:
+	ldr r4, [sp, #264]
+.Lgk650_630:
+.Lgk650_631:
+.Lgk650_632:
+	add r12, r10, r6
+	blx r12
+.Lgk650_633:
+.Lgk650_634:
+	ldr r12, =__gk_symoff_draw_string_xy
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_319:
-	ldr r3, =gkfn_vector_v_starfloat_bang
-	sub r3, r3, r10
-.Lgk638_320:
-	ldr r12, =__gk_symoff_vector_v_starfloat_bang
+	ldr r3, [r10, r12]
+	str r3, [sp, #168]
+.Lgk650_635:
+	ldr r3, =0x0
+.Lgk650_636:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_637:
+	vldr s8, [sp, #280]
+	vcmp.f32 s8, s12
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_641
+.Lgk650_638:
+	ldr r0, =0xf870
+.Lgk650_639:
+.Lgk650_640:
+	b .Lgk650_661
+.Lgk650_641:
+	ldr r12, =__gk_symoff_format
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_321:
-	ldr r3, =gkfn_vector_v_starfloat_plus_plus_bang
-	sub r3, r3, r10
-.Lgk638_322:
-	ldr r12, =__gk_symoff_vector_v_starfloat_plus_plus_bang
+	ldr r4, [r10, r12]
+.Lgk650_642:
+	ldr r12, =__gk_symoff_clear
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_323:
-	ldr r3, =gkfn_vector_to_ups_bang
-	sub r3, r3, r10
-.Lgk638_324:
-	ldr r12, =__gk_symoff_vector_to_ups_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_325:
-	ldr r3, =gkfn_vector_from_ups_bang
-	sub r3, r3, r10
-.Lgk638_326:
-	ldr r12, =__gk_symoff_vector_from_ups_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_327:
-	ldr r3, =gkfn_vector_length_squared
-	sub r3, r3, r10
-.Lgk638_328:
-	ldr r12, =__gk_symoff_vector_length_squared
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_329:
-	ldr r3, =gkfn_vector_xz_length_squared
-	sub r3, r3, r10
-.Lgk638_330:
-	ldr r12, =__gk_symoff_vector_xz_length_squared
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_331:
-	ldr r3, =gkfn_vector_xz_length
-	sub r3, r3, r10
-.Lgk638_332:
-	ldr r12, =__gk_symoff_vector_xz_length
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_333:
-	ldr r3, =gkfn_vector_vector_distance
-	sub r3, r3, r10
-.Lgk638_334:
-	ldr r12, =__gk_symoff_vector_vector_distance
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_335:
-	ldr r3, =gkfn_vector_vector_distance_squared
-	sub r3, r3, r10
-.Lgk638_336:
-	ldr r12, =__gk_symoff_vector_vector_distance_squared
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_337:
-	ldr r3, =gkfn_vector_vector_xz_distance
-	sub r3, r3, r10
-.Lgk638_338:
-	ldr r12, =__gk_symoff_vector_vector_xz_distance
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_339:
-	ldr r3, =gkfn_vector_vector_xz_distance_squared
-	sub r3, r3, r10
-.Lgk638_340:
-	ldr r12, =__gk_symoff_vector_vector_xz_distance_squared
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_341:
-	ldr r3, =gkfn_vector_normalize_ret_len_bang
-	sub r3, r3, r10
-.Lgk638_342:
-	ldr r12, =__gk_symoff_vector_normalize_ret_len_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_343:
-	ldr r3, =gkfn_vector_normalize_copy_bang
-	sub r3, r3, r10
-.Lgk638_344:
-	ldr r12, =__gk_symoff_vector_normalize_copy_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_345:
-	ldr r3, =gkfn_vector_xz_normalize_bang
-	sub r3, r3, r10
-.Lgk638_346:
-	ldr r12, =__gk_symoff_vector_xz_normalize_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_347:
-	ldr r3, =gkfn_vector_length_max_bang
-	sub r3, r3, r10
-.Lgk638_348:
-	ldr r12, =__gk_symoff_vector_length_max_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_349:
-	ldr r3, =gkfn_vector_xz_length_max_bang
-	sub r3, r3, r10
-.Lgk638_350:
-	ldr r12, =__gk_symoff_vector_xz_length_max_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_351:
-	ldr r3, =gkfn_vector_rotate_around_y_bang
-	sub r3, r3, r10
-.Lgk638_352:
-	ldr r12, =__gk_symoff_vector_rotate_around_y_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_353:
-	ldr r3, =gkfn_rotate_y_lt_vector_plusvector
-	sub r3, r3, r10
-.Lgk638_354:
-	ldr r12, =__gk_symoff_rotate_y_lt_vector_plusvector
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_355:
-	ldr r3, =gkfn_vector_cvt_x2ew_x2es_bang
-	sub r3, r3, r10
-.Lgk638_356:
-	ldr r12, =__gk_symoff_vector_cvt_x2ew_x2es_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_357:
-	ldr r3, =gkfn_vector_cvt_x2es_x2ew_bang
-	sub r3, r3, r10
-.Lgk638_358:
-	ldr r12, =__gk_symoff_vector_cvt_x2es_x2ew_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_359:
-	ldr r3, =gkfn_rot_zxy_from_vector_bang
-	sub r3, r3, r10
-.Lgk638_360:
-	ldr r12, =__gk_symoff_rot_zxy_from_vector_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_361:
-	ldr r3, =gkfn_rot_zyx_from_vector_bang
-	sub r3, r3, r10
-.Lgk638_362:
-	ldr r12, =__gk_symoff_rot_zyx_from_vector_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_363:
-	ldr r3, =gkfn_vector_lerp_bang
-	sub r3, r3, r10
-.Lgk638_364:
-	ldr r12, =__gk_symoff_vector_lerp_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_365:
-	ldr r3, =gkfn_vector_lerp_clamp_bang
-	sub r3, r3, r10
-.Lgk638_366:
-	ldr r12, =__gk_symoff_vector_lerp_clamp_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_367:
-	ldr r3, =gkfn_vector4_lerp_bang
-	sub r3, r3, r10
-.Lgk638_368:
-	ldr r12, =__gk_symoff_vector4_lerp_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_369:
-	ldr r3, =gkfn_vector4_lerp_clamp_bang
-	sub r3, r3, r10
-.Lgk638_370:
-	ldr r12, =__gk_symoff_vector4_lerp_clamp_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_371:
-	ldr r3, =gkfn_vector_degi
-	sub r3, r3, r10
-.Lgk638_372:
-	ldr r12, =__gk_symoff_vector_degi
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_373:
-	ldr r3, =gkfn_vector_degf
-	sub r3, r3, r10
-.Lgk638_374:
-	ldr r12, =__gk_symoff_vector_degf
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_375:
-	ldr r3, =gkfn_vector_degmod
-	sub r3, r3, r10
-.Lgk638_376:
-	ldr r12, =__gk_symoff_vector_degmod
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_377:
-	ldr r3, =gkfn_vector_deg_diff
-	sub r3, r3, r10
-.Lgk638_378:
-	ldr r12, =__gk_symoff_vector_deg_diff
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_379:
-	ldr r3, =gkfn_vector_deg_lerp_clamp_bang
-	sub r3, r3, r10
-.Lgk638_380:
-	ldr r12, =__gk_symoff_vector_deg_lerp_clamp_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_381:
-	ldr r3, =gkfn_vector3s_copy_bang
-	sub r3, r3, r10
-.Lgk638_382:
-	ldr r12, =__gk_symoff_vector3s_copy_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_383:
-	ldr r3, =gkfn_vector3s_plus_bang
-	sub r3, r3, r10
-.Lgk638_384:
-	ldr r12, =__gk_symoff_vector3s_plus_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_385:
-	ldr r3, =gkfn_vector3s_starfloat_bang
-	sub r3, r3, r10
-.Lgk638_386:
-	ldr r12, =__gk_symoff_vector3s_starfloat_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_387:
-	ldr r3, =gkfn_vector3s__bang
-	sub r3, r3, r10
-.Lgk638_388:
-	ldr r12, =__gk_symoff_vector3s__bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_389:
-	ldr r3, =gkfn_spheres_overlap_q
-	sub r3, r3, r10
-.Lgk638_390:
-	ldr r12, =__gk_symoff_spheres_overlap_q
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_391:
-	ldr r3, =gkfn_sphere_lt_vector_bang
-	sub r3, r3, r10
-.Lgk638_392:
-	ldr r12, =__gk_symoff_sphere_lt_vector_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_393:
-	ldr r3, =gkfn_sphere_lt_vector_plusr_bang
-	sub r3, r3, r10
-.Lgk638_394:
-	ldr r12, =__gk_symoff_sphere_lt_vector_plusr_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_395:
-	ldr r3, =gkfn_rand_vu_sphere_point_bang
-	sub r3, r3, r10
-.Lgk638_396:
-	ldr r12, =__gk_symoff_rand_vu_sphere_point_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_397:
-	ldr r12, =__gk_symoff_matrix
+	ldr r3, [r10, r12]
+.Lgk650_643:
+	ldr r12, =__gk_symoff__startemp_string_star
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_398:
-	ldr r1, =0x3
-.Lgk638_399:
-	ldr r2, =gkfn__x28method_x20inspect_x20matrix_x29
-	sub r2, r2, r10
-.Lgk638_400:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_401:
-.Lgk638_402:
-.Lgk638_403:
-.Lgk638_404:
-.Lgk638_405:
+.Lgk650_644:
+.Lgk650_645:
+.Lgk650_646:
 	add r12, r10, r3
 	blx r12
-.Lgk638_406:
-.Lgk638_407:
-	ldr r12, =__gk_symoff_matrix3
+.Lgk650_647:
+.Lgk650_648:
+	ldr r1, =0xf880
+.Lgk650_649:
+.Lgk650_650:
+	ldr r3, =0x64
+.Lgk650_651:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_652:
+	vmul.f32 s20, s20, s12
+.Lgk650_653:
+.Lgk650_654:
+.Lgk650_655:
+	vmov r2, s20
+.Lgk650_656:
+.Lgk650_657:
+	add r12, r10, r4
+	blx r12
+.Lgk650_658:
+.Lgk650_659:
+	ldr r12, =__gk_symoff__startemp_string_star
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_408:
-	ldr r1, =0x3
-.Lgk638_409:
-	ldr r2, =gkfn__x28method_x20inspect_x20matrix3_x29
-	sub r2, r2, r10
-.Lgk638_410:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_411:
-.Lgk638_412:
-.Lgk638_413:
-.Lgk638_414:
-.Lgk638_415:
-	add r12, r10, r3
+.Lgk650_660:
+.Lgk650_661:
+	mov r2, r8
+.Lgk650_662:
+	ldr r3, [sp, #64]
+	add r2, r2, r3
+.Lgk650_663:
+	ldr r6, =0x0
+.Lgk650_664:
+	ldr r5, =0x7
+.Lgk650_665:
+.Lgk650_666:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_667:
+.Lgk650_668:
+	ldr r4, [sp, #48]
+	mov r3, r4
+.Lgk650_669:
+	mov r4, r6
+.Lgk650_670:
+.Lgk650_671:
+	ldr r6, [sp, #168]
+	mov r7, r6
+	str r7, [sp, #272]
+.Lgk650_672:
+	ldr r6, [sp, #272]
+	add r12, r10, r6
 	blx r12
-.Lgk638_416:
-.Lgk638_417:
-	ldr r3, =gkfn_matrix_identity_bang
-	sub r3, r3, r10
-.Lgk638_418:
-	ldr r12, =__gk_symoff_matrix_identity_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_419:
-	ldr r12, =__gk_symoff_global
-	add r0, r12, r11
-.Lgk638_420:
-	ldr r12, =__gk_symoff_matrix
-	add r12, r12, r11
-	ldr r1, [r10, r12]
-.Lgk638_421:
-	ldr r12, =__gk_symoff_matrix
+	str r6, [sp, #272]
+.Lgk650_673:
+.Lgk650_674:
+	ldr r12, =__gk_symoff_draw_string_xy
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_422:
-	add r12, r10, r3
-	ldr r3, [r12, #16]
-.Lgk638_423:
-.Lgk638_424:
-.Lgk638_425:
-.Lgk638_426:
-	add r12, r10, r3
-	blx r12
-.Lgk638_427:
-.Lgk638_428:
-.Lgk638_429:
-	ldr r12, =__gk_symoff__staridentity_matrix_star
+	str r3, [sp, #144]
+.Lgk650_675:
+	ldr r12, =__gk_symoff_format
 	add r12, r12, r11
-	str r0, [r10, r12]
-.Lgk638_430:
-	ldr r12, =__gk_symoff_matrix_identity_bang
+	ldr r4, [r10, r12]
+.Lgk650_676:
+	ldr r12, =__gk_symoff_clear
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_431:
-	ldr r12, =__gk_symoff__staridentity_matrix_star
+.Lgk650_677:
+	ldr r12, =__gk_symoff__startemp_string_star
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_432:
-.Lgk638_433:
-.Lgk638_434:
+.Lgk650_678:
+.Lgk650_679:
+.Lgk650_680:
 	add r12, r10, r3
 	blx r12
-.Lgk638_435:
-.Lgk638_436:
-	ldr r3, =gkfn_matrix_plus_bang
-	sub r3, r3, r10
-.Lgk638_437:
-	ldr r12, =__gk_symoff_matrix_plus_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_438:
-	ldr r3, =gkfn_matrix__bang
-	sub r3, r3, r10
-.Lgk638_439:
-	ldr r12, =__gk_symoff_matrix__bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_440:
-	ldr r3, =gkfn_matrixp_star_bang
-	sub r3, r3, r10
-.Lgk638_441:
-	ldr r12, =__gk_symoff_matrixp_star_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_442:
-	ldr r3, =gkfn_vector_rotate_star_bang
-	sub r3, r3, r10
-.Lgk638_443:
-	ldr r12, =__gk_symoff_vector_rotate_star_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_444:
-	ldr r3, =gkfn_vector3s_matrix_star_bang
-	sub r3, r3, r10
-.Lgk638_445:
-	ldr r12, =__gk_symoff_vector3s_matrix_star_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_446:
-	ldr r3, =gkfn_vector3s_rotate_star_bang
-	sub r3, r3, r10
-.Lgk638_447:
-	ldr r12, =__gk_symoff_vector3s_rotate_star_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_448:
-	ldr r3, =gkfn_matrix_transpose_bang
-	sub r3, r3, r10
-.Lgk638_449:
-	ldr r12, =__gk_symoff_matrix_transpose_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_450:
-	ldr r3, =gkfn_matrix_inverse_of_rot_trans_bang
-	sub r3, r3, r10
-.Lgk638_451:
-	ldr r12, =__gk_symoff_matrix_inverse_of_rot_trans_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_452:
-	ldr r3, =gkfn_matrix_4x4_inverse_bang
-	sub r3, r3, r10
-.Lgk638_453:
-	ldr r12, =__gk_symoff_matrix_4x4_inverse_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_454:
-	ldr r3, =gkfn_matrix_translate_bang
-	sub r3, r3, r10
-.Lgk638_455:
-	ldr r12, =__gk_symoff_matrix_translate_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_456:
-	ldr r3, =gkfn_matrix_translate_plus_bang
-	sub r3, r3, r10
-.Lgk638_457:
-	ldr r12, =__gk_symoff_matrix_translate_plus_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_458:
-	ldr r3, =gkfn_matrix_scale_bang
-	sub r3, r3, r10
-.Lgk638_459:
-	ldr r12, =__gk_symoff_matrix_scale_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_460:
-	ldr r3, =gkfn_scale_matrix_bang
-	sub r3, r3, r10
-.Lgk638_461:
-	ldr r12, =__gk_symoff_scale_matrix_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_462:
-	ldr r3, =gkfn_matrix_inv_scale_bang
-	sub r3, r3, r10
-.Lgk638_463:
-	ldr r12, =__gk_symoff_matrix_inv_scale_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_464:
-	ldr r3, =gkfn_column_scale_matrix_bang
-	sub r3, r3, r10
-.Lgk638_465:
-	ldr r12, =__gk_symoff_column_scale_matrix_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_466:
-	ldr r3, =gkfn_matrix_rotate_x_bang
-	sub r3, r3, r10
-.Lgk638_467:
-	ldr r12, =__gk_symoff_matrix_rotate_x_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_468:
-	ldr r3, =gkfn_matrix_rotate_y_bang
-	sub r3, r3, r10
-.Lgk638_469:
-	ldr r12, =__gk_symoff_matrix_rotate_y_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_470:
-	ldr r3, =gkfn_matrix_rotate_z_bang
-	sub r3, r3, r10
-.Lgk638_471:
-	ldr r12, =__gk_symoff_matrix_rotate_z_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_472:
-	ldr r3, =gkfn_matrix_rotate_zyx_bang
-	sub r3, r3, r10
-.Lgk638_473:
-	ldr r12, =__gk_symoff_matrix_rotate_zyx_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_474:
-	ldr r3, =gkfn_matrix_rotate_xyz_bang
-	sub r3, r3, r10
-.Lgk638_475:
-	ldr r12, =__gk_symoff_matrix_rotate_xyz_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_476:
-	ldr r3, =gkfn_matrix_rotate_zxy_bang
-	sub r3, r3, r10
-.Lgk638_477:
-	ldr r12, =__gk_symoff_matrix_rotate_zxy_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_478:
-	ldr r3, =gkfn_matrix_rotate_yxz_bang
-	sub r3, r3, r10
-.Lgk638_479:
-	ldr r12, =__gk_symoff_matrix_rotate_yxz_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_480:
-	ldr r3, =gkfn_matrix_rotate_yzx_bang
-	sub r3, r3, r10
-.Lgk638_481:
-	ldr r12, =__gk_symoff_matrix_rotate_yzx_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_482:
-	ldr r3, =gkfn_matrix_rotate_yxy_bang
-	sub r3, r3, r10
-.Lgk638_483:
-	ldr r12, =__gk_symoff_matrix_rotate_yxy_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_484:
-	ldr r3, =gkfn_matrix_rotate_yx_bang
-	sub r3, r3, r10
-.Lgk638_485:
-	ldr r12, =__gk_symoff_matrix_rotate_yx_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_486:
-	ldr r3, =gkfn_matrix_axis_sin_cos_vu_bang
-	sub r3, r3, r10
-.Lgk638_487:
-	ldr r12, =__gk_symoff_matrix_axis_sin_cos_vu_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_488:
-	ldr r3, =gkfn_matrix_axis_sin_cos_bang
-	sub r3, r3, r10
-.Lgk638_489:
-	ldr r12, =__gk_symoff_matrix_axis_sin_cos_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_490:
-	ldr r3, =gkfn_matrix_axis_angle_bang
-	sub r3, r3, r10
-.Lgk638_491:
-	ldr r12, =__gk_symoff_matrix_axis_angle_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_492:
-	ldr r3, =gkfn_matrix_lerp_bang
-	sub r3, r3, r10
-.Lgk638_493:
-	ldr r12, =__gk_symoff_matrix_lerp_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_494:
-	ldr r3, =gkfn_matrix_3x3_determinant
-	sub r3, r3, r10
-.Lgk638_495:
-	ldr r12, =__gk_symoff_matrix_3x3_determinant
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_496:
-	ldr r3, =gkfn_matrix3_determinant
-	sub r3, r3, r10
-.Lgk638_497:
-	ldr r12, =__gk_symoff_matrix3_determinant
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_498:
-	ldr r3, =gkfn_matrix_3x3_inverse_bang
-	sub r3, r3, r10
-.Lgk638_499:
-	ldr r12, =__gk_symoff_matrix_3x3_inverse_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_500:
-	ldr r3, =gkfn_matrix_3x3_inverse_transpose_bang
-	sub r3, r3, r10
-.Lgk638_501:
-	ldr r12, =__gk_symoff_matrix_3x3_inverse_transpose_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_502:
-	ldr r3, =gkfn_matrix3_inverse_transpose_bang
-	sub r3, r3, r10
-.Lgk638_503:
-	ldr r12, =__gk_symoff_matrix3_inverse_transpose_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_504:
-	ldr r3, =gkfn_matrix_4x4_determinant
-	sub r3, r3, r10
-.Lgk638_505:
-	ldr r12, =__gk_symoff_matrix_4x4_determinant
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_506:
-	ldr r3, =gkfn_matrix_4x4_inverse_transpose_bang
-	sub r3, r3, r10
-.Lgk638_507:
-	ldr r12, =__gk_symoff_matrix_4x4_inverse_transpose_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_508:
-	ldr r3, =gkfn_matrix_y_angle
-	sub r3, r3, r10
-.Lgk638_509:
-	ldr r12, =__gk_symoff_matrix_y_angle
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_510:
-	ldr r12, =__gk_symoff_matrix
+.Lgk650_681:
+.Lgk650_682:
+	ldr r1, =0xf890
+.Lgk650_683:
+	ldr r3, =0x400
+.Lgk650_684:
+.Lgk650_685:
+	lsl r3, r3, #10
+.Lgk650_686:
+	vmov s8, r3
+	vcvt.f32.s32 s8, s8
+.Lgk650_687:
+	ldr r12, =gk_static_621
+	vldr s12, [r12]
+.Lgk650_688:
+	vcmp.f32 s12, s8
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_692
+.Lgk650_689:
+	vldr s16, [sp, #280]
+.Lgk650_690:
+	vdiv.f32 s16, s16, s8
+.Lgk650_691:
+	b .Lgk650_701
+.Lgk650_692:
+	ldr r3, =0x7f7fffff
+.Lgk650_693:
+	ldr r2, =0x80000000
+.Lgk650_694:
+	vldr s12, [sp, #280]
+	vmov r5, s12
+.Lgk650_695:
+	and r5, r5, r2
+.Lgk650_696:
+	eor r3, r3, r5
+.Lgk650_697:
+	vmov r5, s8
+.Lgk650_698:
+	and r5, r5, r2
+.Lgk650_699:
+	eor r3, r3, r5
+.Lgk650_700:
+	vmov s16, r3
+.Lgk650_701:
+.Lgk650_702:
+.Lgk650_703:
+	vmov r2, s16
+.Lgk650_704:
+.Lgk650_705:
+	add r12, r10, r4
+	blx r12
+.Lgk650_706:
+.Lgk650_707:
+	ldr r12, =__gk_symoff__startemp_string_star
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_511:
-	ldr r1, =0x9
-.Lgk638_512:
-	ldr r2, =gkfn__x28method_x20transform_vectors_bang_x20matrix_x29
-	sub r2, r2, r10
-.Lgk638_513:
-	ldr r12, =__gk_symoff_method_set_bang
+.Lgk650_708:
+.Lgk650_709:
+	ldr r3, [sp, #288]
+	add r8, r8, r3
+.Lgk650_710:
+	ldr r3, =0x8
+.Lgk650_711:
+	add r8, r8, r3
+.Lgk650_712:
+	ldr r4, =0x3
+.Lgk650_713:
+	ldr r5, =0xb
+.Lgk650_714:
+.Lgk650_715:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_716:
+	mov r2, r8
+.Lgk650_717:
+	ldr r3, [sp, #48]
+.Lgk650_718:
+.Lgk650_719:
+.Lgk650_720:
+	ldr r8, [sp, #144]
+	mov r6, r8
+.Lgk650_721:
+	add r12, r10, r6
+	blx r12
+.Lgk650_722:
+.Lgk650_723:
+.Lgk650_724:
+.Lgk650_725:
+.Lgk650_726:
+.Lgk650_727:
+.Lgk650_728:
+.Lgk650_729:
+.Lgk650_730:
+.Lgk650_731:
+	ldr r3, =0xab0
+.Lgk650_732:
+	ldr r12, =__gk_symoff__starlevel_star
+	add r12, r12, r11
+	ldr r2, [r10, r12]
+.Lgk650_733:
+	add r3, r3, r2
+.Lgk650_734:
+.Lgk650_735:
+	add r12, r10, r3
+	ldr r2, [r12, #12]
+.Lgk650_736:
+.Lgk650_737:
+.Lgk650_738:
+	ldr r1, [r10, r3]
+.Lgk650_739:
+.Lgk650_740:
+	sub r2, r2, r1
+.Lgk650_741:
+	vmov s16, r2
+	vcvt.f32.s32 s16, s16
+.Lgk650_742:
+.Lgk650_743:
+	add r12, r10, r3
+	ldr r2, [r12, #4]
+.Lgk650_744:
+.Lgk650_745:
+.Lgk650_746:
+	add r12, r10, r3
+	ldr r3, [r12, #8]
+.Lgk650_747:
+.Lgk650_748:
+	sub r2, r2, r3
+.Lgk650_749:
+	vmov s12, r2
+	vcvt.f32.s32 s12, s12
+.Lgk650_750:
+.Lgk650_751:
+	ldr r3, =0x68
+.Lgk650_752:
+	vmov s8, r3
+	vcvt.f32.s32 s8, s8
+.Lgk650_753:
+	ldr r12, =__gk_symoff__starpc_settings_star
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_514:
-.Lgk638_515:
-.Lgk638_516:
-.Lgk638_517:
-.Lgk638_518:
+.Lgk650_754:
 	add r12, r10, r3
+	add r12, r12, #104
+	vldr s4, [r12]
+.Lgk650_755:
+	ldr r12, =gk_static_622
+	vldr s0, [r12]
+.Lgk650_756:
+	vcmp.f32 s0, s4
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_760
+.Lgk650_757:
+.Lgk650_758:
+	vdiv.f32 s8, s8, s4
+.Lgk650_759:
+	b .Lgk650_769
+.Lgk650_760:
+	ldr r3, =0x7f7fffff
+.Lgk650_761:
+	ldr r2, =0x80000000
+.Lgk650_762:
+	vmov r1, s8
+.Lgk650_763:
+	and r1, r1, r2
+.Lgk650_764:
+	eor r3, r3, r1
+.Lgk650_765:
+	vmov r1, s4
+.Lgk650_766:
+	and r1, r1, r2
+.Lgk650_767:
+	eor r3, r3, r1
+.Lgk650_768:
+	vmov s8, r3
+.Lgk650_769:
+	vcvt.s32.f32 s8, s8
+	vmov r7, s8
+.Lgk650_770:
+.Lgk650_771:
+	ldr r8, =0x1e0
+.Lgk650_772:
+.Lgk650_773:
+	sub r8, r8, r7
+.Lgk650_774:
+	ldr r3, =0x8
+.Lgk650_775:
+	sub r8, r8, r3
+.Lgk650_776:
+.Lgk650_777:
+	ldr r3, =0x0
+.Lgk650_778:
+	vmov s8, r3
+	vcvt.f32.s32 s8, s8
+.Lgk650_779:
+	vcmp.f32 s16, s8
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_783
+.Lgk650_780:
+	ldr r12, =gk_static_623
+	vldr s12, [r12]
+.Lgk650_781:
+	vmov r3, s12
+.Lgk650_782:
+	b .Lgk650_800
+.Lgk650_783:
+	vmov.f32 s8, s16
+.Lgk650_784:
+	vsub.f32 s8, s8, s12
+.Lgk650_785:
+	ldr r12, =gk_static_624
+	vldr s12, [r12]
+.Lgk650_786:
+	vcmp.f32 s12, s16
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_790
+.Lgk650_787:
+.Lgk650_788:
+	vdiv.f32 s8, s8, s16
+.Lgk650_789:
+	b .Lgk650_799
+.Lgk650_790:
+	ldr r3, =0x7f7fffff
+.Lgk650_791:
+	ldr r2, =0x80000000
+.Lgk650_792:
+	vmov r1, s8
+.Lgk650_793:
+	and r1, r1, r2
+.Lgk650_794:
+	eor r3, r3, r1
+.Lgk650_795:
+	vmov r1, s16
+.Lgk650_796:
+	and r1, r1, r2
+.Lgk650_797:
+	eor r3, r3, r1
+.Lgk650_798:
+	vmov s8, r3
+.Lgk650_799:
+	vmov r3, s8
+.Lgk650_800:
+	vmov s20, r3
+.Lgk650_801:
+	vmov.f32 s12, s20
+.Lgk650_802:
+	vmov s8, r7
+	vcvt.f32.s32 s8, s8
+.Lgk650_803:
+	vmul.f32 s12, s12, s8
+.Lgk650_804:
+	vcvt.s32.f32 s12, s12
+	vmov r2, s12
+.Lgk650_805:
+	mov r3, r2
+	str r3, [sp, #56]
+.Lgk650_806:
+	ldr r3, =0xe0
+.Lgk650_807:
+.Lgk650_808:
+	ldr r2, =0x4
+.Lgk650_809:
+	sub r3, r3, r2
+.Lgk650_810:
+	ldr r2, =0x8
+.Lgk650_811:
+.Lgk650_812:
+	ldr r1, =0x7
+.Lgk650_813:
+	mul r2, r2, r1
+.Lgk650_814:
+	sub r3, r3, r2
+.Lgk650_815:
+	mov r2, r3
+.Lgk650_816:
+	ldr r3, =0x3
+.Lgk650_817:
+.Lgk650_818:
+	lsl r3, r3, #3
+.Lgk650_819:
+	add r2, r2, r3
+.Lgk650_820:
+	mov r3, r2
+	str r3, [sp, #16]
+.Lgk650_821:
+	ldr r12, =__gk_symoff_draw_sprite2d_xy
+	add r12, r12, r11
+	ldr r6, [r10, r12]
+.Lgk650_822:
+	ldr r3, =0x8
+	str r3, [sp, #296]
+.Lgk650_823:
+	ldr r5, =0x40ff20ff
+.Lgk650_824:
+	ldr r3, [sp, #176]
+	mov r0, r3
+.Lgk650_825:
+	mov r1, r8
+.Lgk650_826:
+	ldr r3, [sp, #16]
+	mov r2, r3
+.Lgk650_827:
+	ldr r4, [sp, #56]
+	mov r3, r4
+.Lgk650_828:
+	ldr r4, [sp, #296]
+.Lgk650_829:
+.Lgk650_830:
+.Lgk650_831:
+	add r12, r10, r6
 	blx r12
-.Lgk638_519:
-.Lgk638_520:
-	ldr r12, =__gk_symoff_quaternion
+.Lgk650_832:
+.Lgk650_833:
+	ldr r12, =__gk_symoff_draw_sprite2d_xy
+	add r12, r12, r11
+	ldr r6, [r10, r12]
+.Lgk650_834:
+	mov r1, r8
+.Lgk650_835:
+	ldr r3, [sp, #56]
+	add r1, r1, r3
+.Lgk650_836:
+	mov r3, r7
+	str r3, [sp, #304]
+.Lgk650_837:
+	ldr r3, [sp, #56]
+	ldr r2, [sp, #304]
+	sub r2, r2, r3
+	str r2, [sp, #304]
+.Lgk650_838:
+	ldr r4, =0x8
+.Lgk650_839:
+	ldr r5, =0x40404040
+.Lgk650_840:
+	ldr r3, [sp, #176]
+	mov r0, r3
+.Lgk650_841:
+.Lgk650_842:
+	ldr r3, [sp, #16]
+	mov r2, r3
+.Lgk650_843:
+	ldr r3, [sp, #304]
+.Lgk650_844:
+.Lgk650_845:
+.Lgk650_846:
+.Lgk650_847:
+	add r12, r10, r6
+	blx r12
+.Lgk650_848:
+.Lgk650_849:
+	ldr r3, =0x0
+.Lgk650_850:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_851:
+	vcmp.f32 s16, s12
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_860
+.Lgk650_852:
+	ldr r12, =gk_static_625
+	vldr s12, [r12]
+.Lgk650_853:
+.Lgk650_854:
+	vmov s8, r7
+	vcvt.f32.s32 s8, s8
+.Lgk650_855:
+	vmul.f32 s12, s12, s8
+.Lgk650_856:
+	vcvt.s32.f32 s12, s12
+	vmov r2, s12
+.Lgk650_857:
+	mov r3, r2
+	str r3, [sp, #56]
+.Lgk650_858:
+	mov r3, r2
+.Lgk650_859:
+	b .Lgk650_861
+.Lgk650_860:
+	mov r3, r11
+.Lgk650_861:
+	ldr r12, =__gk_symoff_draw_string_xy
+	add r12, r12, r11
+	ldr r6, [r10, r12]
+.Lgk650_862:
+	ldr r0, =0xf8a0
+.Lgk650_863:
+	mov r2, r8
+.Lgk650_864:
+	ldr r3, =0x8
+.Lgk650_865:
+	sub r2, r2, r3
+.Lgk650_866:
+	ldr r3, =0x3
+	str r3, [sp, #312]
+.Lgk650_867:
+	ldr r5, =0x13
+.Lgk650_868:
+.Lgk650_869:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_870:
+.Lgk650_871:
+	ldr r4, [sp, #16]
+	mov r3, r4
+.Lgk650_872:
+	ldr r4, [sp, #312]
+.Lgk650_873:
+.Lgk650_874:
+.Lgk650_875:
+	add r12, r10, r6
+	blx r12
+.Lgk650_876:
+.Lgk650_877:
+	ldr r12, =__gk_symoff_draw_string_xy
+	add r12, r12, r11
+	ldr r6, [r10, r12]
+.Lgk650_878:
+	ldr r3, =0x0
+.Lgk650_879:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_880:
+	vcmp.f32 s16, s12
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_884
+.Lgk650_881:
+	ldr r0, =0xf8b0
+.Lgk650_882:
+.Lgk650_883:
+	b .Lgk650_904
+.Lgk650_884:
+	ldr r12, =__gk_symoff_format
+	add r12, r12, r11
+	ldr r4, [r10, r12]
+.Lgk650_885:
+	ldr r12, =__gk_symoff_clear
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk650_886:
+	ldr r12, =__gk_symoff__startemp_string_star
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_521:
-	ldr r1, =0x3
-.Lgk638_522:
-	ldr r2, =gkfn__x28method_x20inspect_x20quaternion_x29
-	sub r2, r2, r10
-.Lgk638_523:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_524:
-.Lgk638_525:
-.Lgk638_526:
-.Lgk638_527:
-.Lgk638_528:
+.Lgk650_887:
+.Lgk650_888:
+.Lgk650_889:
 	add r12, r10, r3
 	blx r12
-.Lgk638_529:
-.Lgk638_530:
-	ldr r3, =gkfn_quaternion_axis_angle_bang
-	sub r3, r3, r10
-.Lgk638_531:
-	ldr r12, =__gk_symoff_quaternion_axis_angle_bang
+.Lgk650_890:
+.Lgk650_891:
+	ldr r1, =0xf8c0
+.Lgk650_892:
+.Lgk650_893:
+	ldr r3, =0x64
+.Lgk650_894:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_895:
+	vmul.f32 s20, s20, s12
+.Lgk650_896:
+.Lgk650_897:
+.Lgk650_898:
+	vmov r2, s20
+.Lgk650_899:
+.Lgk650_900:
+	add r12, r10, r4
+	blx r12
+.Lgk650_901:
+.Lgk650_902:
+	ldr r12, =__gk_symoff__startemp_string_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_532:
-	ldr r3, =gkfn_quaternion_vector_angle_bang
-	sub r3, r3, r10
-.Lgk638_533:
-	ldr r12, =__gk_symoff_quaternion_vector_angle_bang
+	ldr r0, [r10, r12]
+.Lgk650_903:
+.Lgk650_904:
+	mov r2, r8
+.Lgk650_905:
+	ldr r3, [sp, #56]
+	add r2, r2, r3
+.Lgk650_906:
+	ldr r3, =0x0
+	str r3, [sp, #320]
+.Lgk650_907:
+	ldr r5, =0x7
+.Lgk650_908:
+.Lgk650_909:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_910:
+.Lgk650_911:
+	ldr r4, [sp, #16]
+	mov r3, r4
+.Lgk650_912:
+	ldr r4, [sp, #320]
+.Lgk650_913:
+.Lgk650_914:
+.Lgk650_915:
+	add r12, r10, r6
+	blx r12
+.Lgk650_916:
+.Lgk650_917:
+	ldr r12, =__gk_symoff_draw_string_xy
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_534:
-	ldr r3, =gkfn_vector_angle_lt_quaternion_bang
-	sub r3, r3, r10
-.Lgk638_535:
-	ldr r12, =__gk_symoff_vector_angle_lt_quaternion_bang
+	ldr r3, [r10, r12]
+	str r3, [sp, #120]
+.Lgk650_918:
+	ldr r12, =__gk_symoff_format
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_536:
-	ldr r3, =gkfn_quaternion_zero_bang
-	sub r3, r3, r10
-.Lgk638_537:
-	ldr r12, =__gk_symoff_quaternion_zero_bang
+	ldr r4, [r10, r12]
+.Lgk650_919:
+	ldr r12, =__gk_symoff_clear
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_538:
-	ldr r3, =gkfn_quaternion_identity_bang
-	sub r3, r3, r10
-.Lgk638_539:
-	ldr r12, =__gk_symoff_quaternion_identity_bang
+	ldr r3, [r10, r12]
+.Lgk650_920:
+	ldr r12, =__gk_symoff__startemp_string_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_540:
-	ldr r3, =gkfn_quaternion_i_bang
-	sub r3, r3, r10
-.Lgk638_541:
-	ldr r12, =__gk_symoff_quaternion_i_bang
+	ldr r0, [r10, r12]
+.Lgk650_921:
+.Lgk650_922:
+.Lgk650_923:
+	add r12, r10, r3
+	blx r12
+.Lgk650_924:
+.Lgk650_925:
+	ldr r1, =0xf8d0
+.Lgk650_926:
+	ldr r3, =0x400
+.Lgk650_927:
+.Lgk650_928:
+	lsl r3, r3, #10
+.Lgk650_929:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_930:
+	ldr r12, =gk_static_626
+	vldr s8, [r12]
+.Lgk650_931:
+	vcmp.f32 s8, s12
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_935
+.Lgk650_932:
+.Lgk650_933:
+	vdiv.f32 s16, s16, s12
+.Lgk650_934:
+	b .Lgk650_944
+.Lgk650_935:
+	ldr r3, =0x7f7fffff
+.Lgk650_936:
+	ldr r2, =0x80000000
+.Lgk650_937:
+	vmov r5, s16
+.Lgk650_938:
+	and r5, r5, r2
+.Lgk650_939:
+	eor r3, r3, r5
+.Lgk650_940:
+	vmov r5, s12
+.Lgk650_941:
+	and r5, r5, r2
+.Lgk650_942:
+	eor r3, r3, r5
+.Lgk650_943:
+	vmov s16, r3
+.Lgk650_944:
+.Lgk650_945:
+.Lgk650_946:
+	vmov r2, s16
+.Lgk650_947:
+.Lgk650_948:
+	add r12, r10, r4
+	blx r12
+.Lgk650_949:
+.Lgk650_950:
+	ldr r12, =__gk_symoff__startemp_string_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_542:
-	ldr r3, =gkfn_quaternion_j_bang
-	sub r3, r3, r10
-.Lgk638_543:
-	ldr r12, =__gk_symoff_quaternion_j_bang
+	ldr r0, [r10, r12]
+.Lgk650_951:
+.Lgk650_952:
+	add r8, r8, r7
+.Lgk650_953:
+	ldr r3, =0x8
+.Lgk650_954:
+	add r8, r8, r3
+.Lgk650_955:
+	ldr r4, =0x3
+.Lgk650_956:
+	ldr r5, =0xb
+.Lgk650_957:
+.Lgk650_958:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_959:
+	mov r2, r8
+.Lgk650_960:
+	ldr r3, [sp, #16]
+.Lgk650_961:
+.Lgk650_962:
+.Lgk650_963:
+	ldr r8, [sp, #120]
+	mov r6, r8
+.Lgk650_964:
+	add r12, r10, r6
+	blx r12
+.Lgk650_965:
+.Lgk650_966:
+.Lgk650_967:
+.Lgk650_968:
+.Lgk650_969:
+.Lgk650_970:
+.Lgk650_971:
+.Lgk650_972:
+.Lgk650_973:
+.Lgk650_974:
+	ldr r12, =__gk_symoff__starnk_dead_pool_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_544:
-	ldr r3, =gkfn_quaternion_k_bang
-	sub r3, r3, r10
-.Lgk638_545:
-	ldr r12, =__gk_symoff_quaternion_k_bang
+	ldr r4, [r10, r12]
+.Lgk650_975:
+.Lgk650_976:
+	add r12, r10, r4
+	ldr r3, [r12, #-4]
+.Lgk650_977:
+	add r12, r10, r3
+	ldr r3, [r12, #96]
+.Lgk650_978:
+	mov r0, r4
+.Lgk650_979:
+.Lgk650_980:
+	add r12, r10, r3
+	blx r12
+.Lgk650_981:
+.Lgk650_982:
+.Lgk650_983:
+	vmov s16, r0
+	vcvt.f32.s32 s16, s16
+.Lgk650_984:
+.Lgk650_985:
+	mov r5, r0
+.Lgk650_986:
+	add r12, r10, r4
+	ldr r3, [r12, #-4]
+.Lgk650_987:
+	add r12, r10, r3
+	ldr r3, [r12, #92]
+.Lgk650_988:
+	mov r0, r4
+.Lgk650_989:
+.Lgk650_990:
+	add r12, r10, r3
+	blx r12
+.Lgk650_991:
+.Lgk650_992:
+	sub r5, r5, r0
+.Lgk650_993:
+	vmov s12, r5
+	vcvt.f32.s32 s12, s12
+.Lgk650_994:
+.Lgk650_995:
+	ldr r3, =0x68
+.Lgk650_996:
+	vmov s8, r3
+	vcvt.f32.s32 s8, s8
+.Lgk650_997:
+	ldr r12, =__gk_symoff__starpc_settings_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_546:
-	ldr r3, =gkfn_quaternion_copy_bang
-	sub r3, r3, r10
-.Lgk638_547:
-	ldr r12, =__gk_symoff_quaternion_copy_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_548:
-	ldr r3, =gkfn_quaternion_set_bang
-	sub r3, r3, r10
-.Lgk638_549:
-	ldr r12, =__gk_symoff_quaternion_set_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_550:
-	ldr r3, =gkfn_quaternion_plus_bang
-	sub r3, r3, r10
-.Lgk638_551:
-	ldr r12, =__gk_symoff_quaternion_plus_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_552:
-	ldr r3, =gkfn_quaternion__bang
-	sub r3, r3, r10
-.Lgk638_553:
-	ldr r12, =__gk_symoff_quaternion__bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_554:
-	ldr r3, =gkfn_quaternion_negate_bang
-	sub r3, r3, r10
-.Lgk638_555:
-	ldr r12, =__gk_symoff_quaternion_negate_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_556:
-	ldr r3, =gkfn_quaternion_conjugate_bang
-	sub r3, r3, r10
-.Lgk638_557:
-	ldr r12, =__gk_symoff_quaternion_conjugate_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_558:
-	ldr r3, =gkfn_quaternion_float_star_bang
-	sub r3, r3, r10
-.Lgk638_559:
-	ldr r12, =__gk_symoff_quaternion_float_star_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_560:
-	ldr r3, =gkfn_quaternion_float_sl_bang
-	sub r3, r3, r10
-.Lgk638_561:
-	ldr r12, =__gk_symoff_quaternion_float_sl_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_562:
-	ldr r3, =gkfn_quaternion_norm2
-	sub r3, r3, r10
-.Lgk638_563:
-	ldr r12, =__gk_symoff_quaternion_norm2
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_564:
-	ldr r3, =gkfn_quaternion_norm
-	sub r3, r3, r10
-.Lgk638_565:
-	ldr r12, =__gk_symoff_quaternion_norm
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_566:
-	ldr r3, =gkfn_quaternion_normalize_bang
-	sub r3, r3, r10
-.Lgk638_567:
-	ldr r12, =__gk_symoff_quaternion_normalize_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_568:
-	ldr r3, =gkfn_quaternion_inverse_bang
-	sub r3, r3, r10
-.Lgk638_569:
-	ldr r12, =__gk_symoff_quaternion_inverse_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_570:
-	ldr r3, =gkfn_quaternion_dot
-	sub r3, r3, r10
-.Lgk638_571:
-	ldr r12, =__gk_symoff_quaternion_dot
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_572:
-	ldr r3, =gkfn_quaternion_right_mult_matrix_bang
-	sub r3, r3, r10
-.Lgk638_573:
-	ldr r12, =__gk_symoff_quaternion_right_mult_matrix_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_574:
-	ldr r3, =gkfn_quaternion_left_mult_matrix_bang
-	sub r3, r3, r10
-.Lgk638_575:
-	ldr r12, =__gk_symoff_quaternion_left_mult_matrix_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_576:
-	ldr r3, =gkfn_quaternion__gtmatrix
-	sub r3, r3, r10
-.Lgk638_577:
-	ldr r12, =__gk_symoff_quaternion__gtmatrix
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_578:
-	ldr r3, =gkfn_matrix__gtquaternion
-	sub r3, r3, r10
-.Lgk638_579:
-	ldr r12, =__gk_symoff_matrix__gtquaternion
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_580:
-	ldr r3, =gkfn_matrix_with_scale__gtquaternion
-	sub r3, r3, r10
-.Lgk638_581:
-	ldr r12, =__gk_symoff_matrix_with_scale__gtquaternion
-	add r12, r12, r11
-	str r3, [r10, r12]
+	ldr r3, [r10, r12]
+.Lgk650_998:
+	add r12, r10, r3
+	add r12, r12, #104
+	vldr s4, [r12]
+.Lgk650_999:
+	ldr r12, =gk_static_627
+	vldr s0, [r12]
+.Lgk650_1000:
+	vcmp.f32 s0, s4
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_1004
+.Lgk650_1001:
+.Lgk650_1002:
+	vdiv.f32 s8, s8, s4
+.Lgk650_1003:
+	b .Lgk650_1013
+.Lgk650_1004:
+	ldr r3, =0x7f7fffff
+.Lgk650_1005:
+	ldr r2, =0x80000000
+.Lgk650_1006:
+	vmov r1, s8
+.Lgk650_1007:
+	and r1, r1, r2
+.Lgk650_1008:
+	eor r3, r3, r1
+.Lgk650_1009:
+	vmov r1, s4
+.Lgk650_1010:
+	and r1, r1, r2
+.Lgk650_1011:
+	eor r3, r3, r1
+.Lgk650_1012:
+	vmov s8, r3
+.Lgk650_1013:
+	vcvt.s32.f32 s8, s8
+	vmov r7, s8
+.Lgk650_1014:
+.Lgk650_1015:
+	ldr r8, =0x1e0
+.Lgk650_1016:
+.Lgk650_1017:
+	sub r8, r8, r7
+.Lgk650_1018:
+	ldr r3, =0x8
+.Lgk650_1019:
+	sub r8, r8, r3
+.Lgk650_1020:
+.Lgk650_1021:
+	ldr r3, =0x0
+.Lgk650_1022:
+	vmov s8, r3
+	vcvt.f32.s32 s8, s8
+.Lgk650_1023:
+	vcmp.f32 s16, s8
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_1027
+.Lgk650_1024:
+	ldr r12, =gk_static_628
+	vldr s12, [r12]
+.Lgk650_1025:
+	vmov r3, s12
+.Lgk650_1026:
+	b .Lgk650_1044
+.Lgk650_1027:
+	vmov.f32 s8, s16
+.Lgk650_1028:
+	vsub.f32 s8, s8, s12
+.Lgk650_1029:
+	ldr r12, =gk_static_629
+	vldr s12, [r12]
+.Lgk650_1030:
+	vcmp.f32 s12, s16
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_1034
+.Lgk650_1031:
+.Lgk650_1032:
+	vdiv.f32 s8, s8, s16
+.Lgk650_1033:
+	b .Lgk650_1043
+.Lgk650_1034:
+	ldr r3, =0x7f7fffff
+.Lgk650_1035:
+	ldr r2, =0x80000000
+.Lgk650_1036:
+	vmov r1, s8
+.Lgk650_1037:
+	and r1, r1, r2
+.Lgk650_1038:
+	eor r3, r3, r1
+.Lgk650_1039:
+	vmov r1, s16
+.Lgk650_1040:
+	and r1, r1, r2
+.Lgk650_1041:
+	eor r3, r3, r1
 	b .Lgkpool_9
 	.ltorg
 .Lgkpool_9:
-.Lgk638_582:
-	ldr r3, =gkfn_quaternion_vector_len
-	sub r3, r3, r10
-.Lgk638_583:
-	ldr r12, =__gk_symoff_quaternion_vector_len
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_584:
-	ldr r3, =gkfn_quaternion_log_bang
-	sub r3, r3, r10
-.Lgk638_585:
-	ldr r12, =__gk_symoff_quaternion_log_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_586:
-	ldr r3, =gkfn_quaternion_exp_bang
-	sub r3, r3, r10
-.Lgk638_587:
-	ldr r12, =__gk_symoff_quaternion_exp_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_588:
-	ldr r3, =gkfn_quaternion_slerp_bang
-	sub r3, r3, r10
-.Lgk638_589:
-	ldr r12, =__gk_symoff_quaternion_slerp_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_590:
-	ldr r3, =gkfn_quaternion_pseudo_slerp_bang
-	sub r3, r3, r10
-.Lgk638_591:
-	ldr r12, =__gk_symoff_quaternion_pseudo_slerp_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_592:
-	ldr r3, =gkfn_quaternion_zxy_bang
-	sub r3, r3, r10
-.Lgk638_593:
-	ldr r12, =__gk_symoff_quaternion_zxy_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_594:
-	ldr r3, =gkfn_vector_x_quaternion_bang
-	sub r3, r3, r10
-.Lgk638_595:
-	ldr r12, =__gk_symoff_vector_x_quaternion_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_596:
-	ldr r3, =gkfn_vector_y_quaternion_bang
-	sub r3, r3, r10
-.Lgk638_597:
-	ldr r12, =__gk_symoff_vector_y_quaternion_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_598:
-	ldr r3, =gkfn_vector_z_quaternion_bang
-	sub r3, r3, r10
-.Lgk638_599:
-	ldr r12, =__gk_symoff_vector_z_quaternion_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_600:
-	ldr r3, =gkfn_quaternion_y_angle
-	sub r3, r3, r10
-.Lgk638_601:
-	ldr r12, =__gk_symoff_quaternion_y_angle
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_602:
-	ldr r3, =gkfn_quaternion_vector_y_angle
-	sub r3, r3, r10
-.Lgk638_603:
-	ldr r12, =__gk_symoff_quaternion_vector_y_angle
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_604:
-	ldr r3, =gkfn_quaternion_rotate_local_x_bang
-	sub r3, r3, r10
-.Lgk638_605:
-	ldr r12, =__gk_symoff_quaternion_rotate_local_x_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_606:
-	ldr r3, =gkfn_quaternion_rotate_local_y_bang
-	sub r3, r3, r10
-.Lgk638_607:
-	ldr r12, =__gk_symoff_quaternion_rotate_local_y_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_608:
-	ldr r3, =gkfn_quaternion_rotate_local_z_bang
-	sub r3, r3, r10
-.Lgk638_609:
-	ldr r12, =__gk_symoff_quaternion_rotate_local_z_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_610:
-	ldr r3, =gkfn_quaternion_rotate_y_bang
-	sub r3, r3, r10
-.Lgk638_611:
-	ldr r12, =__gk_symoff_quaternion_rotate_y_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_612:
-	ldr r3, =gkfn_quaternion_rotate_x_bang
-	sub r3, r3, r10
-.Lgk638_613:
-	ldr r12, =__gk_symoff_quaternion_rotate_x_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_614:
-	ldr r3, =gkfn_quaternion_rotate_z_bang
-	sub r3, r3, r10
-.Lgk638_615:
-	ldr r12, =__gk_symoff_quaternion_rotate_z_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_616:
-	ldr r3, =gkfn_quaternion_delta_y
-	sub r3, r3, r10
-.Lgk638_617:
-	ldr r12, =__gk_symoff_quaternion_delta_y
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_618:
-	ldr r3, =gkfn_quaternion_rotate_y_to_vector_bang
-	sub r3, r3, r10
-.Lgk638_619:
-	ldr r12, =__gk_symoff_quaternion_rotate_y_to_vector_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_620:
-	ldr r3, =gkfn_vector_rotate_y_bang
-	sub r3, r3, r10
-.Lgk638_621:
-	ldr r12, =__gk_symoff_vector_rotate_y_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_622:
-	ldr r3, =gkfn_vector_y_angle
-	sub r3, r3, r10
-.Lgk638_623:
-	ldr r12, =__gk_symoff_vector_y_angle
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_624:
-	ldr r3, =gkfn_vector_x_angle
-	sub r3, r3, r10
-.Lgk638_625:
-	ldr r12, =__gk_symoff_vector_x_angle
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_626:
-	ldr r3, =gkfn_quaterion_lt_rotate_y_vector
-	sub r3, r3, r10
-.Lgk638_627:
-	ldr r12, =__gk_symoff_quaterion_lt_rotate_y_vector
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_628:
-	ldr r12, =__gk_symoff__stardebug_segment_star
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_629:
-	mov r2, r11
-.Lgk638_630:
-	cmp r3, r2
-	beq .Lgk638_635
-.Lgk638_631:
-	ldr r3, =gkfn_quaternion_validate
-	sub r3, r3, r10
-.Lgk638_632:
-	ldr r12, =__gk_symoff_quaternion_validate
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_633:
-.Lgk638_634:
-	b .Lgk638_638
-.Lgk638_635:
-	ldr r12, =__gk_symoff_nothing
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_636:
-	ldr r12, =__gk_symoff_quaternion_validate
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_637:
-.Lgk638_638:
-	ldr r3, =gkfn_quaternion_xz_angle
-	sub r3, r3, r10
-.Lgk638_639:
-	ldr r12, =__gk_symoff_quaternion_xz_angle
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_640:
-	ldr r3, =gkfn_radmod
-	sub r3, r3, r10
-.Lgk638_641:
-	ldr r12, =__gk_symoff_radmod
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_642:
-	ldr r3, =gkfn_deg_
-	sub r3, r3, r10
-.Lgk638_643:
-	ldr r12, =__gk_symoff_deg_
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_644:
-	ldr r3, =gkfn_deg_diff
-	sub r3, r3, r10
-.Lgk638_645:
-	ldr r12, =__gk_symoff_deg_diff
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_646:
-	ldr r3, =gkfn_deg_seek
-	sub r3, r3, r10
-.Lgk638_647:
-	ldr r12, =__gk_symoff_deg_seek
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_648:
-	ldr r3, =gkfn_deg_seek_smooth
-	sub r3, r3, r10
-.Lgk638_649:
-	ldr r12, =__gk_symoff_deg_seek_smooth
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_650:
-	ldr r3, =gkfn_deg_lerp_clamp
-	sub r3, r3, r10
-.Lgk638_651:
-	ldr r12, =__gk_symoff_deg_lerp_clamp
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_652:
-	ldr r3, =0xc720
-.Lgk638_653:
-	ldr r12, =__gk_symoff_binary_table
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_654:
-	ldr r3, =0xc7b0
-.Lgk638_655:
-	ldr r12, =__gk_symoff_sincos_table
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_656:
-	ldr r3, =gkfn_sin
-	sub r3, r3, r10
-.Lgk638_657:
-	ldr r12, =__gk_symoff_sin
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_658:
-	ldr r3, =gkfn_sin_rad
-	sub r3, r3, r10
-.Lgk638_659:
-	ldr r12, =__gk_symoff_sin_rad
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_660:
-	ldr r3, =0xc840
-.Lgk638_661:
-	ldr r12, =__gk_symoff__starsin_poly_vec_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_662:
-	ldr r3, =0xc850
-.Lgk638_663:
-	ldr r12, =__gk_symoff__starsin_poly_vec2_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_664:
-	ldr r3, =gkfn_vector_sin_rad_bang
-	sub r3, r3, r10
-.Lgk638_665:
-	ldr r12, =__gk_symoff_vector_sin_rad_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_666:
-	ldr r3, =gkfn_cos_rad
-	sub r3, r3, r10
-.Lgk638_667:
-	ldr r12, =__gk_symoff_cos_rad
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_668:
-	ldr r3, =0xc860
-.Lgk638_669:
-	ldr r12, =__gk_symoff__starcos_poly_vec_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_670:
-	ldr r3, =gkfn_vector_cos_rad_bang
-	sub r3, r3, r10
-.Lgk638_671:
-	ldr r12, =__gk_symoff_vector_cos_rad_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_672:
-	ldr r3, =gkfn_vector_sincos_rad_bang
-	sub r3, r3, r10
-.Lgk638_673:
-	ldr r12, =__gk_symoff_vector_sincos_rad_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_674:
-	ldr r3, =gkfn_sincos_rad_bang
-	sub r3, r3, r10
-.Lgk638_675:
-	ldr r12, =__gk_symoff_sincos_rad_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_676:
-	ldr r3, =gkfn_sincos_bang
-	sub r3, r3, r10
-.Lgk638_677:
-	ldr r12, =__gk_symoff_sincos_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_678:
-	ldr r3, =gkfn_vector_rad_lt_vector_deg_bang
-	sub r3, r3, r10
-.Lgk638_679:
-	ldr r12, =__gk_symoff_vector_rad_lt_vector_deg_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_680:
-	ldr r3, =gkfn_vector_rad_lt_vector_deg_sl2_bang
-	sub r3, r3, r10
-.Lgk638_681:
-	ldr r12, =__gk_symoff_vector_rad_lt_vector_deg_sl2_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_682:
-	ldr r3, =gkfn_vector_sincos_bang
-	sub r3, r3, r10
-.Lgk638_683:
-	ldr r12, =__gk_symoff_vector_sincos_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_684:
-	ldr r3, =gkfn_tan_rad
-	sub r3, r3, r10
-.Lgk638_685:
-	ldr r12, =__gk_symoff_tan_rad
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_686:
-	ldr r3, =gkfn_cos
-	sub r3, r3, r10
-.Lgk638_687:
-	ldr r12, =__gk_symoff_cos
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_688:
-	ldr r3, =gkfn_tan
-	sub r3, r3, r10
-.Lgk638_689:
-	ldr r12, =__gk_symoff_tan
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_690:
-	ldr r3, =gkfn_atan0
-	sub r3, r3, r10
-.Lgk638_691:
-	ldr r12, =__gk_symoff_atan0
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_692:
-	ldr r3, =gkfn_atan_series_rad
-	sub r3, r3, r10
-.Lgk638_693:
-	ldr r12, =__gk_symoff_atan_series_rad
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_694:
-	ldr r3, =gkfn_atan_rad
-	sub r3, r3, r10
-.Lgk638_695:
-	ldr r12, =__gk_symoff_atan_rad
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_696:
-	ldr r3, =gkfn_sign
-	sub r3, r3, r10
-.Lgk638_697:
-	ldr r12, =__gk_symoff_sign
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_698:
-	ldr r3, =gkfn_atan2_rad
-	sub r3, r3, r10
-.Lgk638_699:
-	ldr r12, =__gk_symoff_atan2_rad
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_700:
-	ldr r3, =0xc890
-.Lgk638_701:
-	ldr r12, =__gk_symoff_exp_slead
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_702:
-	ldr r3, =0xc910
-.Lgk638_703:
-	ldr r12, =__gk_symoff_exp_strail
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_704:
-	ldr r3, =gkfn_exp
-	sub r3, r3, r10
-.Lgk638_705:
-	ldr r12, =__gk_symoff_exp
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_706:
-	ldr r3, =gkfn_atan
-	sub r3, r3, r10
-.Lgk638_707:
-	ldr r12, =__gk_symoff_atan
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_708:
-	ldr r3, =gkfn_asin
-	sub r3, r3, r10
-.Lgk638_709:
-	ldr r12, =__gk_symoff_asin
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_710:
-	ldr r3, =gkfn_acos
-	sub r3, r3, r10
-.Lgk638_711:
-	ldr r12, =__gk_symoff_acos
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_712:
-	ldr r3, =gkfn_acos_rad
-	sub r3, r3, r10
-.Lgk638_713:
-	ldr r12, =__gk_symoff_acos_rad
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_714:
-	ldr r3, =gkfn_sinerp
-	sub r3, r3, r10
-.Lgk638_715:
-	ldr r12, =__gk_symoff_sinerp
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_716:
-	ldr r3, =gkfn_sinerp_clamp
-	sub r3, r3, r10
-.Lgk638_717:
-	ldr r12, =__gk_symoff_sinerp_clamp
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_718:
-	ldr r3, =gkfn_coserp
-	sub r3, r3, r10
-.Lgk638_719:
-	ldr r12, =__gk_symoff_coserp
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_720:
-	ldr r3, =gkfn_coserp_clamp
-	sub r3, r3, r10
-.Lgk638_721:
-	ldr r12, =__gk_symoff_coserp_clamp
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_722:
-	ldr r3, =gkfn_coserp180
-	sub r3, r3, r10
-.Lgk638_723:
-	ldr r12, =__gk_symoff_coserp180
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_724:
-	ldr r3, =gkfn_coserp180_clamp
-	sub r3, r3, r10
-.Lgk638_725:
-	ldr r12, =__gk_symoff_coserp180_clamp
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_726:
-	ldr r3, =gkfn_ease_in_out
-	sub r3, r3, r10
-.Lgk638_727:
-	ldr r12, =__gk_symoff_ease_in_out
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_728:
+.Lgk650_1042:
+	vmov s8, r3
+.Lgk650_1043:
+	vmov r3, s8
+.Lgk650_1044:
+	vmov s20, r3
+.Lgk650_1045:
+	vmov.f32 s12, s20
+.Lgk650_1046:
+	vmov s8, r7
+	vcvt.f32.s32 s8, s8
+.Lgk650_1047:
+	vmul.f32 s12, s12, s8
+.Lgk650_1048:
+	vcvt.s32.f32 s12, s12
+	vmov r2, s12
+.Lgk650_1049:
+	mov r3, r2
+	str r3, [sp, #80]
+.Lgk650_1050:
+	ldr r3, =0xe0
+.Lgk650_1051:
+.Lgk650_1052:
+	ldr r2, =0x4
+.Lgk650_1053:
+	sub r3, r3, r2
+.Lgk650_1054:
+	ldr r2, =0x8
+.Lgk650_1055:
+.Lgk650_1056:
+	ldr r1, =0x7
+.Lgk650_1057:
+	mul r2, r2, r1
+.Lgk650_1058:
+	sub r3, r3, r2
+.Lgk650_1059:
+	mov r2, r3
+.Lgk650_1060:
+	ldr r3, =0x4
+.Lgk650_1061:
+.Lgk650_1062:
+	lsl r3, r3, #3
+.Lgk650_1063:
+	add r2, r2, r3
+.Lgk650_1064:
+	mov r3, r2
+	str r3, [sp, #32]
+.Lgk650_1065:
+	ldr r12, =__gk_symoff_draw_sprite2d_xy
+	add r12, r12, r11
+	ldr r6, [r10, r12]
+.Lgk650_1066:
+	ldr r3, =0x8
+	str r3, [sp, #328]
+.Lgk650_1067:
+	ldr r5, =0x4020ff20
+.Lgk650_1068:
+	ldr r3, [sp, #176]
+	mov r0, r3
+.Lgk650_1069:
+	mov r1, r8
+.Lgk650_1070:
+	ldr r3, [sp, #32]
+	mov r2, r3
+.Lgk650_1071:
+	ldr r4, [sp, #80]
+	mov r3, r4
+.Lgk650_1072:
+	ldr r4, [sp, #328]
+.Lgk650_1073:
+.Lgk650_1074:
+.Lgk650_1075:
+	add r12, r10, r6
+	blx r12
+.Lgk650_1076:
+.Lgk650_1077:
+	ldr r12, =__gk_symoff_draw_sprite2d_xy
+	add r12, r12, r11
+	ldr r6, [r10, r12]
+.Lgk650_1078:
+	mov r1, r8
+.Lgk650_1079:
+	ldr r3, [sp, #80]
+	add r1, r1, r3
+.Lgk650_1080:
+	mov r3, r7
+	str r3, [sp, #336]
+.Lgk650_1081:
+	ldr r3, [sp, #80]
+	ldr r2, [sp, #336]
+	sub r2, r2, r3
+	str r2, [sp, #336]
+.Lgk650_1082:
+	ldr r4, =0x8
+.Lgk650_1083:
+	ldr r5, =0x40404040
+.Lgk650_1084:
+	ldr r3, [sp, #176]
+	mov r0, r3
+.Lgk650_1085:
+.Lgk650_1086:
+	ldr r3, [sp, #32]
+	mov r2, r3
+.Lgk650_1087:
+	ldr r3, [sp, #336]
+.Lgk650_1088:
+.Lgk650_1089:
+.Lgk650_1090:
+.Lgk650_1091:
+	add r12, r10, r6
+	blx r12
+.Lgk650_1092:
+.Lgk650_1093:
 	ldr r3, =0x0
-.Lgk638_729:
-.Lgk638_730:
-	ldr r12, =__gk_symoff__starfake_scratchpad_data_star
+.Lgk650_1094:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_1095:
+	vcmp.f32 s16, s12
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_1104
+.Lgk650_1096:
+	ldr r12, =gk_static_630
+	vldr s12, [r12]
+.Lgk650_1097:
+.Lgk650_1098:
+	vmov s8, r7
+	vcvt.f32.s32 s8, s8
+.Lgk650_1099:
+	vmul.f32 s12, s12, s8
+.Lgk650_1100:
+	vcvt.s32.f32 s12, s12
+	vmov r2, s12
+.Lgk650_1101:
+	mov r3, r2
+	str r3, [sp, #80]
+.Lgk650_1102:
+	mov r3, r2
+.Lgk650_1103:
+	b .Lgk650_1105
+.Lgk650_1104:
+	mov r3, r11
+.Lgk650_1105:
+	ldr r12, =__gk_symoff_draw_string_xy
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_731:
-	ldr r12, =__gk_symoff__starfake_scratchpad_data_star
+	ldr r6, [r10, r12]
+.Lgk650_1106:
+	ldr r0, =0xf8e0
+.Lgk650_1107:
+	mov r2, r8
+.Lgk650_1108:
+	ldr r3, =0x8
+.Lgk650_1109:
+	sub r2, r2, r3
+.Lgk650_1110:
+	ldr r3, =0x3
+	str r3, [sp, #344]
+.Lgk650_1111:
+	ldr r5, =0x13
+.Lgk650_1112:
+.Lgk650_1113:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_1114:
+.Lgk650_1115:
+	ldr r4, [sp, #32]
+	mov r3, r4
+.Lgk650_1116:
+	ldr r4, [sp, #344]
+.Lgk650_1117:
+.Lgk650_1118:
+.Lgk650_1119:
+	add r12, r10, r6
+	blx r12
+.Lgk650_1120:
+.Lgk650_1121:
+	ldr r12, =__gk_symoff_draw_string_xy
+	add r12, r12, r11
+	ldr r6, [r10, r12]
+.Lgk650_1122:
+	ldr r3, =0x0
+.Lgk650_1123:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_1124:
+	vcmp.f32 s16, s12
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_1128
+.Lgk650_1125:
+	ldr r0, =0xf8f0
+.Lgk650_1126:
+.Lgk650_1127:
+	b .Lgk650_1148
+.Lgk650_1128:
+	ldr r12, =__gk_symoff_format
+	add r12, r12, r11
+	ldr r4, [r10, r12]
+.Lgk650_1129:
+	ldr r12, =__gk_symoff_clear
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_732:
-	ldr r12, =__gk_symoff__starfake_scratchpad_stack_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_733:
-	ldr r3, =gkfn_identity
-	sub r3, r3, r10
-.Lgk638_734:
-	ldr r12, =__gk_symoff_identity
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_735:
-	ldr r3, =gkfn_1_sl
-	sub r3, r3, r10
-.Lgk638_736:
-	ldr r12, =__gk_symoff_1_sl
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_737:
-	ldr r3, =gkfn__plus
-	sub r3, r3, r10
-.Lgk638_738:
-	ldr r12, =__gk_symoff__plus
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_739:
-	ldr r3, =gkfn__
-	sub r3, r3, r10
-.Lgk638_740:
-	ldr r12, =__gk_symoff__
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_741:
-	ldr r3, =gkfn__star
-	sub r3, r3, r10
-.Lgk638_742:
-	ldr r12, =__gk_symoff__star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_743:
-	ldr r3, =gkfn__sl
-	sub r3, r3, r10
-.Lgk638_744:
-	ldr r12, =__gk_symoff__sl
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_745:
-	ldr r3, =gkfn_ash
-	sub r3, r3, r10
-.Lgk638_746:
-	ldr r12, =__gk_symoff_ash
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_747:
-	ldr r3, =gkfn_mod
-	sub r3, r3, r10
-.Lgk638_748:
-	ldr r12, =__gk_symoff_mod
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_749:
-	ldr r3, =gkfn_rem
-	sub r3, r3, r10
-.Lgk638_750:
-	ldr r12, =__gk_symoff_rem
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_751:
-	ldr r3, =gkfn_abs
-	sub r3, r3, r10
-.Lgk638_752:
-	ldr r12, =__gk_symoff_abs
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_753:
-	ldr r3, =gkfn_min
-	sub r3, r3, r10
-.Lgk638_754:
-	ldr r12, =__gk_symoff_min
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_755:
-	ldr r3, =gkfn_max
-	sub r3, r3, r10
-.Lgk638_756:
-	ldr r12, =__gk_symoff_max
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_757:
-	ldr r3, =gkfn_logior
-	sub r3, r3, r10
-.Lgk638_758:
-	ldr r12, =__gk_symoff_logior
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_759:
-	ldr r3, =gkfn_logand
-	sub r3, r3, r10
-.Lgk638_760:
-	ldr r12, =__gk_symoff_logand
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_761:
-	ldr r3, =gkfn_lognor
-	sub r3, r3, r10
-.Lgk638_762:
-	ldr r12, =__gk_symoff_lognor
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_763:
-	ldr r3, =gkfn_logxor
-	sub r3, r3, r10
-.Lgk638_764:
-	ldr r12, =__gk_symoff_logxor
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_765:
-	ldr r3, =gkfn_lognot
-	sub r3, r3, r10
-.Lgk638_766:
-	ldr r12, =__gk_symoff_lognot
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_767:
-	ldr r3, =gkfn_false_func
-	sub r3, r3, r10
-.Lgk638_768:
-	ldr r12, =__gk_symoff_false_func
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_769:
-	ldr r3, =gkfn_true_func
-	sub r3, r3, r10
-.Lgk638_770:
-	ldr r12, =__gk_symoff_true_func
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_771:
-	ldr r12, =__gk_symoff_type
+.Lgk650_1130:
+	ldr r12, =__gk_symoff__startemp_string_star
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_772:
-	ldr r1, =0x5
-.Lgk638_773:
-	ldr r2, =gkfn__x28method_x20asize_of_x20type_x29
-	sub r2, r2, r10
-.Lgk638_774:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_775:
-.Lgk638_776:
-.Lgk638_777:
-.Lgk638_778:
-.Lgk638_779:
+.Lgk650_1131:
+.Lgk650_1132:
+.Lgk650_1133:
 	add r12, r10, r3
 	blx r12
-.Lgk638_780:
-.Lgk638_781:
-	ldr r3, =gkfn_basic_type_q
-	sub r3, r3, r10
-.Lgk638_782:
-	ldr r12, =__gk_symoff_basic_type_q
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_783:
-	ldr r3, =gkfn_type_type_q
-	sub r3, r3, r10
-.Lgk638_784:
-	ldr r12, =__gk_symoff_type_type_q
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_785:
-	ldr r3, =gkfn_find_parent_method
-	sub r3, r3, r10
-.Lgk638_786:
-	ldr r12, =__gk_symoff_find_parent_method
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_787:
-	ldr r3, =gkfn_ref
-	sub r3, r3, r10
-.Lgk638_788:
-	ldr r12, =__gk_symoff_ref
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_789:
-	ldr r12, =__gk_symoff_pair
+.Lgk650_1134:
+.Lgk650_1135:
+	ldr r1, =0xf900
+.Lgk650_1136:
+.Lgk650_1137:
+	ldr r3, =0x64
+.Lgk650_1138:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_1139:
+	vmul.f32 s20, s20, s12
+.Lgk650_1140:
+.Lgk650_1141:
+.Lgk650_1142:
+	vmov r2, s20
+.Lgk650_1143:
+.Lgk650_1144:
+	add r12, r10, r4
+	blx r12
+.Lgk650_1145:
+.Lgk650_1146:
+	ldr r12, =__gk_symoff__startemp_string_star
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_790:
-	ldr r1, =0x4
-.Lgk638_791:
-	ldr r2, =gkfn__x28method_x20length_x20pair_x29
-	sub r2, r2, r10
-.Lgk638_792:
-	ldr r12, =__gk_symoff_method_set_bang
+.Lgk650_1147:
+.Lgk650_1148:
+	mov r2, r8
+.Lgk650_1149:
+	ldr r3, [sp, #80]
+	add r2, r2, r3
+.Lgk650_1150:
+	ldr r3, =0x0
+	str r3, [sp, #352]
+.Lgk650_1151:
+	ldr r5, =0x7
+.Lgk650_1152:
+.Lgk650_1153:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_1154:
+.Lgk650_1155:
+	ldr r4, [sp, #32]
+	mov r3, r4
+.Lgk650_1156:
+	ldr r4, [sp, #352]
+.Lgk650_1157:
+.Lgk650_1158:
+.Lgk650_1159:
+	add r12, r10, r6
+	blx r12
+.Lgk650_1160:
+.Lgk650_1161:
+	ldr r12, =__gk_symoff_draw_string_xy
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_793:
-.Lgk638_794:
-.Lgk638_795:
-.Lgk638_796:
-.Lgk638_797:
+	str r3, [sp, #112]
+.Lgk650_1162:
+	ldr r12, =__gk_symoff_format
+	add r12, r12, r11
+	ldr r4, [r10, r12]
+.Lgk650_1163:
+	ldr r12, =__gk_symoff_clear
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk650_1164:
+	ldr r12, =__gk_symoff__startemp_string_star
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk650_1165:
+.Lgk650_1166:
+.Lgk650_1167:
 	add r12, r10, r3
 	blx r12
-.Lgk638_798:
-.Lgk638_799:
-	ldr r12, =__gk_symoff_pair
+.Lgk650_1168:
+.Lgk650_1169:
+	ldr r1, =0xf910
+.Lgk650_1170:
+	ldr r3, =0x400
+.Lgk650_1171:
+.Lgk650_1172:
+	lsl r3, r3, #10
+.Lgk650_1173:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_1174:
+	ldr r12, =gk_static_631
+	vldr s8, [r12]
+.Lgk650_1175:
+	vcmp.f32 s8, s12
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_1179
+.Lgk650_1176:
+.Lgk650_1177:
+	vdiv.f32 s16, s16, s12
+.Lgk650_1178:
+	b .Lgk650_1188
+.Lgk650_1179:
+	ldr r3, =0x7f7fffff
+.Lgk650_1180:
+	ldr r2, =0x80000000
+.Lgk650_1181:
+	vmov r5, s16
+.Lgk650_1182:
+	and r5, r5, r2
+.Lgk650_1183:
+	eor r3, r3, r5
+.Lgk650_1184:
+	vmov r5, s12
+.Lgk650_1185:
+	and r5, r5, r2
+.Lgk650_1186:
+	eor r3, r3, r5
+.Lgk650_1187:
+	vmov s16, r3
+.Lgk650_1188:
+.Lgk650_1189:
+.Lgk650_1190:
+	vmov r2, s16
+.Lgk650_1191:
+.Lgk650_1192:
+	add r12, r10, r4
+	blx r12
+.Lgk650_1193:
+.Lgk650_1194:
+	ldr r12, =__gk_symoff__startemp_string_star
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_800:
-	ldr r1, =0x5
-.Lgk638_801:
-	ldr r2, =gkfn__x28method_x20asize_of_x20pair_x29
-	sub r2, r2, r10
-.Lgk638_802:
-	ldr r12, =__gk_symoff_method_set_bang
+.Lgk650_1195:
+.Lgk650_1196:
+	add r8, r8, r7
+.Lgk650_1197:
+	ldr r3, =0x8
+.Lgk650_1198:
+	add r8, r8, r3
+.Lgk650_1199:
+	ldr r4, =0x3
+.Lgk650_1200:
+	ldr r5, =0xb
+.Lgk650_1201:
+.Lgk650_1202:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_1203:
+	mov r2, r8
+.Lgk650_1204:
+	ldr r3, [sp, #32]
+.Lgk650_1205:
+.Lgk650_1206:
+.Lgk650_1207:
+	ldr r8, [sp, #112]
+	mov r6, r8
+.Lgk650_1208:
+	add r12, r10, r6
+	blx r12
+.Lgk650_1209:
+.Lgk650_1210:
+.Lgk650_1211:
+.Lgk650_1212:
+.Lgk650_1213:
+.Lgk650_1214:
+.Lgk650_1215:
+.Lgk650_1216:
+.Lgk650_1217:
+.Lgk650_1218:
+.Lgk650_1219:
+	ldr r12, =__gk_symoff__stardisplay_star
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_803:
-.Lgk638_804:
-.Lgk638_805:
-.Lgk638_806:
-.Lgk638_807:
+.Lgk650_1220:
+	add r12, r10, r3
+	ldr r3, [r12, #560]
+.Lgk650_1221:
+.Lgk650_1222:
+	lsl r3, r3, #5
+.Lgk650_1223:
+.Lgk650_1224:
+	ldr r2, =0x238
+.Lgk650_1225:
+	ldr r12, =__gk_symoff__stardisplay_star
+	add r12, r12, r11
+	ldr r1, [r10, r12]
+.Lgk650_1226:
+	add r2, r2, r1
+.Lgk650_1227:
+	add r3, r3, r2
+.Lgk650_1228:
+	add r12, r10, r3
+	ldr r3, [r12, #16]
+.Lgk650_1229:
+	add r12, r10, r3
+	ldr r0, [r12, #40]
+.Lgk650_1230:
+	add r12, r10, r0
+	ldr r3, [r12, #-4]
+.Lgk650_1231:
+	add r12, r10, r3
+	ldr r3, [r12, #32]
+.Lgk650_1232:
+.Lgk650_1233:
+.Lgk650_1234:
 	add r12, r10, r3
 	blx r12
-.Lgk638_808:
-.Lgk638_809:
-	ldr r3, =gkfn_last
-	sub r3, r3, r10
-.Lgk638_810:
-	ldr r12, =__gk_symoff_last
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_811:
-	ldr r3, =gkfn_member
-	sub r3, r3, r10
-.Lgk638_812:
-	ldr r12, =__gk_symoff_member
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_813:
-	ldr r3, =gkfn_nmember
-	sub r3, r3, r10
-.Lgk638_814:
-	ldr r12, =__gk_symoff_nmember
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_815:
-	ldr r3, =gkfn_assoc
-	sub r3, r3, r10
-.Lgk638_816:
-	ldr r12, =__gk_symoff_assoc
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_817:
-	ldr r3, =gkfn_assoce
-	sub r3, r3, r10
-.Lgk638_818:
-	ldr r12, =__gk_symoff_assoce
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_819:
-	ldr r3, =gkfn_nassoc
-	sub r3, r3, r10
-.Lgk638_820:
-	ldr r12, =__gk_symoff_nassoc
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_821:
-	ldr r3, =gkfn_nassoce
-	sub r3, r3, r10
-.Lgk638_822:
-	ldr r12, =__gk_symoff_nassoce
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_823:
-	ldr r3, =gkfn_append_bang
-	sub r3, r3, r10
-.Lgk638_824:
-	ldr r12, =__gk_symoff_append_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_825:
-	ldr r3, =gkfn_delete_bang
-	sub r3, r3, r10
-.Lgk638_826:
-	ldr r12, =__gk_symoff_delete_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_827:
-	ldr r3, =gkfn_delete_car_bang
-	sub r3, r3, r10
-.Lgk638_828:
-	ldr r12, =__gk_symoff_delete_car_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_829:
-	ldr r3, =gkfn_insert_cons_bang
-	sub r3, r3, r10
-.Lgk638_830:
-	ldr r12, =__gk_symoff_insert_cons_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_831:
-	ldr r3, =gkfn_sort
-	sub r3, r3, r10
-.Lgk638_832:
-	ldr r12, =__gk_symoff_sort
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_833:
-	ldr r12, =__gk_symoff_inline_array_class
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_834:
-	ldr r1, =0x0
-.Lgk638_835:
-	ldr r2, =gkfn__x28method_x20new_x20inline_array_class_x29
-	sub r2, r2, r10
-.Lgk638_836:
-	ldr r12, =__gk_symoff_method_set_bang
+.Lgk650_1235:
+.Lgk650_1236:
+	vmov s16, r0
+	vcvt.f32.s32 s16, s16
+.Lgk650_1237:
+.Lgk650_1238:
+	ldr r4, =0x10
+.Lgk650_1239:
+.Lgk650_1240:
+	ldr r12, =__gk_symoff_dma_buffer_free
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_837:
-.Lgk638_838:
-.Lgk638_839:
-.Lgk638_840:
-.Lgk638_841:
+.Lgk650_1241:
+	ldr r12, =__gk_symoff__stardisplay_star
+	add r12, r12, r11
+	ldr r2, [r10, r12]
+.Lgk650_1242:
+	add r12, r10, r2
+	ldr r2, [r12, #560]
+.Lgk650_1243:
+.Lgk650_1244:
+	lsl r2, r2, #5
+.Lgk650_1245:
+.Lgk650_1246:
+	ldr r1, =0x238
+.Lgk650_1247:
+	ldr r12, =__gk_symoff__stardisplay_star
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk650_1248:
+	add r1, r1, r0
+.Lgk650_1249:
+	add r2, r2, r1
+.Lgk650_1250:
+	add r12, r10, r2
+	ldr r2, [r12, #16]
+.Lgk650_1251:
+	add r12, r10, r2
+	ldr r0, [r12, #40]
+.Lgk650_1252:
+.Lgk650_1253:
+.Lgk650_1254:
 	add r12, r10, r3
 	blx r12
-.Lgk638_842:
-.Lgk638_843:
-	ldr r12, =__gk_symoff_inline_array_class
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_844:
-	ldr r1, =0x4
-.Lgk638_845:
-	ldr r2, =gkfn__x28method_x20length_x20inline_array_class_x29
-	sub r2, r2, r10
-.Lgk638_846:
-	ldr r12, =__gk_symoff_method_set_bang
+.Lgk650_1255:
+.Lgk650_1256:
+	mul r4, r4, r0
+.Lgk650_1257:
+	vmov s12, r4
+	vcvt.f32.s32 s12, s12
+.Lgk650_1258:
+.Lgk650_1259:
+	ldr r3, =0x68
+.Lgk650_1260:
+	vmov s8, r3
+	vcvt.f32.s32 s8, s8
+.Lgk650_1261:
+	ldr r12, =__gk_symoff__starpc_settings_star
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_847:
-.Lgk638_848:
-.Lgk638_849:
-.Lgk638_850:
-.Lgk638_851:
+.Lgk650_1262:
+	add r12, r10, r3
+	add r12, r12, #104
+	vldr s4, [r12]
+.Lgk650_1263:
+	ldr r12, =gk_static_632
+	vldr s0, [r12]
+.Lgk650_1264:
+	vcmp.f32 s0, s4
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_1268
+.Lgk650_1265:
+.Lgk650_1266:
+	vdiv.f32 s8, s8, s4
+.Lgk650_1267:
+	b .Lgk650_1277
+.Lgk650_1268:
+	ldr r3, =0x7f7fffff
+.Lgk650_1269:
+	ldr r2, =0x80000000
+.Lgk650_1270:
+	vmov r1, s8
+.Lgk650_1271:
+	and r1, r1, r2
+.Lgk650_1272:
+	eor r3, r3, r1
+.Lgk650_1273:
+	vmov r1, s4
+.Lgk650_1274:
+	and r1, r1, r2
+.Lgk650_1275:
+	eor r3, r3, r1
+.Lgk650_1276:
+	vmov s8, r3
+.Lgk650_1277:
+	vcvt.s32.f32 s8, s8
+	vmov r7, s8
+.Lgk650_1278:
+.Lgk650_1279:
+	ldr r8, =0x1e0
+.Lgk650_1280:
+.Lgk650_1281:
+	sub r8, r8, r7
+.Lgk650_1282:
+	ldr r3, =0x8
+.Lgk650_1283:
+	sub r8, r8, r3
+.Lgk650_1284:
+.Lgk650_1285:
+	ldr r3, =0x0
+.Lgk650_1286:
+	vmov s8, r3
+	vcvt.f32.s32 s8, s8
+.Lgk650_1287:
+	vcmp.f32 s16, s8
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_1291
+.Lgk650_1288:
+	ldr r12, =gk_static_633
+	vldr s12, [r12]
+.Lgk650_1289:
+	vmov r3, s12
+.Lgk650_1290:
+	b .Lgk650_1308
+.Lgk650_1291:
+	vmov.f32 s8, s16
+.Lgk650_1292:
+	vsub.f32 s8, s8, s12
+.Lgk650_1293:
+	ldr r12, =gk_static_634
+	vldr s12, [r12]
+.Lgk650_1294:
+	vcmp.f32 s12, s16
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_1298
+.Lgk650_1295:
+.Lgk650_1296:
+	vdiv.f32 s8, s8, s16
+.Lgk650_1297:
+	b .Lgk650_1307
+.Lgk650_1298:
+	ldr r3, =0x7f7fffff
+.Lgk650_1299:
+	ldr r2, =0x80000000
+.Lgk650_1300:
+	vmov r1, s8
+.Lgk650_1301:
+	and r1, r1, r2
+.Lgk650_1302:
+	eor r3, r3, r1
+.Lgk650_1303:
+	vmov r1, s16
+.Lgk650_1304:
+	and r1, r1, r2
+.Lgk650_1305:
+	eor r3, r3, r1
+.Lgk650_1306:
+	vmov s8, r3
+.Lgk650_1307:
+	vmov r3, s8
+.Lgk650_1308:
+	vmov s20, r3
+.Lgk650_1309:
+	vmov.f32 s12, s20
+.Lgk650_1310:
+	vmov s8, r7
+	vcvt.f32.s32 s8, s8
+.Lgk650_1311:
+	vmul.f32 s12, s12, s8
+.Lgk650_1312:
+	vcvt.s32.f32 s12, s12
+	vmov r2, s12
+.Lgk650_1313:
+	mov r3, r2
+	str r3, [sp, #88]
+.Lgk650_1314:
+	ldr r3, =0xe0
+.Lgk650_1315:
+.Lgk650_1316:
+	ldr r2, =0x4
+.Lgk650_1317:
+	sub r3, r3, r2
+.Lgk650_1318:
+	ldr r2, =0x8
+.Lgk650_1319:
+.Lgk650_1320:
+	ldr r1, =0x7
+.Lgk650_1321:
+	mul r2, r2, r1
+.Lgk650_1322:
+	sub r3, r3, r2
+.Lgk650_1323:
+	mov r2, r3
+.Lgk650_1324:
+	ldr r3, =0x5
+.Lgk650_1325:
+.Lgk650_1326:
+	lsl r3, r3, #3
+.Lgk650_1327:
+	add r2, r2, r3
+.Lgk650_1328:
+	mov r3, r2
+	str r3, [sp, #0]
+.Lgk650_1329:
+	ldr r12, =__gk_symoff_draw_sprite2d_xy
+	add r12, r12, r11
+	ldr r6, [r10, r12]
+.Lgk650_1330:
+	ldr r3, =0x8
+	str r3, [sp, #360]
+.Lgk650_1331:
+	ldr r5, =0x40ff2020
+.Lgk650_1332:
+	ldr r3, [sp, #176]
+	mov r0, r3
+.Lgk650_1333:
+	mov r1, r8
+.Lgk650_1334:
+	ldr r3, [sp, #0]
+	mov r2, r3
+.Lgk650_1335:
+	ldr r4, [sp, #88]
+	mov r3, r4
+.Lgk650_1336:
+	ldr r4, [sp, #360]
+.Lgk650_1337:
+.Lgk650_1338:
+.Lgk650_1339:
+	add r12, r10, r6
+	blx r12
+.Lgk650_1340:
+.Lgk650_1341:
+	ldr r12, =__gk_symoff_draw_sprite2d_xy
+	add r12, r12, r11
+	ldr r6, [r10, r12]
+.Lgk650_1342:
+	mov r1, r8
+.Lgk650_1343:
+	ldr r3, [sp, #88]
+	add r1, r1, r3
+.Lgk650_1344:
+	mov r3, r7
+	str r3, [sp, #368]
+.Lgk650_1345:
+	ldr r3, [sp, #88]
+	ldr r2, [sp, #368]
+	sub r2, r2, r3
+	str r2, [sp, #368]
+.Lgk650_1346:
+	ldr r4, =0x8
+.Lgk650_1347:
+	ldr r5, =0x40404040
+.Lgk650_1348:
+	ldr r3, [sp, #176]
+	mov r0, r3
+.Lgk650_1349:
+.Lgk650_1350:
+	ldr r3, [sp, #0]
+	mov r2, r3
+.Lgk650_1351:
+	ldr r3, [sp, #368]
+.Lgk650_1352:
+.Lgk650_1353:
+.Lgk650_1354:
+.Lgk650_1355:
+	add r12, r10, r6
+	blx r12
+.Lgk650_1356:
+.Lgk650_1357:
+	ldr r3, =0x0
+.Lgk650_1358:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_1359:
+	vcmp.f32 s16, s12
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_1368
+.Lgk650_1360:
+	ldr r12, =gk_static_635
+	vldr s12, [r12]
+.Lgk650_1361:
+.Lgk650_1362:
+	vmov s8, r7
+	vcvt.f32.s32 s8, s8
+.Lgk650_1363:
+	vmul.f32 s12, s12, s8
+.Lgk650_1364:
+	vcvt.s32.f32 s12, s12
+	vmov r2, s12
+.Lgk650_1365:
+	mov r3, r2
+	str r3, [sp, #88]
+.Lgk650_1366:
+	mov r3, r2
+.Lgk650_1367:
+	b .Lgk650_1369
+.Lgk650_1368:
+	mov r3, r11
+.Lgk650_1369:
+	ldr r12, =__gk_symoff_draw_string_xy
+	add r12, r12, r11
+	ldr r6, [r10, r12]
+.Lgk650_1370:
+	ldr r0, =0xf920
+.Lgk650_1371:
+	mov r2, r8
+.Lgk650_1372:
+	ldr r3, =0x8
+.Lgk650_1373:
+	sub r2, r2, r3
+.Lgk650_1374:
+	ldr r3, =0x3
+	str r3, [sp, #376]
+.Lgk650_1375:
+	ldr r5, =0x13
+.Lgk650_1376:
+.Lgk650_1377:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_1378:
+.Lgk650_1379:
+	ldr r4, [sp, #0]
+	mov r3, r4
+.Lgk650_1380:
+	ldr r4, [sp, #376]
+.Lgk650_1381:
+.Lgk650_1382:
+.Lgk650_1383:
+	add r12, r10, r6
+	blx r12
+.Lgk650_1384:
+.Lgk650_1385:
+	ldr r12, =__gk_symoff_draw_string_xy
+	add r12, r12, r11
+	ldr r6, [r10, r12]
+.Lgk650_1386:
+	ldr r3, =0x0
+.Lgk650_1387:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_1388:
+	vcmp.f32 s16, s12
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_1392
+.Lgk650_1389:
+	ldr r0, =0xf940
+.Lgk650_1390:
+.Lgk650_1391:
+	b .Lgk650_1412
+.Lgk650_1392:
+	ldr r12, =__gk_symoff_format
+	add r12, r12, r11
+	ldr r4, [r10, r12]
+.Lgk650_1393:
+	ldr r12, =__gk_symoff_clear
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk650_1394:
+	ldr r12, =__gk_symoff__startemp_string_star
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk650_1395:
+.Lgk650_1396:
+.Lgk650_1397:
 	add r12, r10, r3
 	blx r12
-.Lgk638_852:
-.Lgk638_853:
-	ldr r12, =__gk_symoff_inline_array_class
+.Lgk650_1398:
+.Lgk650_1399:
+	ldr r1, =0xf950
+.Lgk650_1400:
+.Lgk650_1401:
+	ldr r3, =0x64
+.Lgk650_1402:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_1403:
+	vmul.f32 s20, s20, s12
+.Lgk650_1404:
+.Lgk650_1405:
+.Lgk650_1406:
+	vmov r2, s20
+.Lgk650_1407:
+.Lgk650_1408:
+	add r12, r10, r4
+	blx r12
+.Lgk650_1409:
+.Lgk650_1410:
+	ldr r12, =__gk_symoff__startemp_string_star
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_854:
-	ldr r1, =0x5
-.Lgk638_855:
-	ldr r2, =gkfn__x28method_x20asize_of_x20inline_array_class_x29
-	sub r2, r2, r10
-.Lgk638_856:
-	ldr r12, =__gk_symoff_method_set_bang
+.Lgk650_1411:
+.Lgk650_1412:
+	mov r2, r8
+.Lgk650_1413:
+	ldr r3, [sp, #88]
+	add r2, r2, r3
+.Lgk650_1414:
+	ldr r3, =0x0
+	str r3, [sp, #384]
+.Lgk650_1415:
+	ldr r5, =0x7
+.Lgk650_1416:
+.Lgk650_1417:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_1418:
+.Lgk650_1419:
+	ldr r4, [sp, #0]
+	mov r3, r4
+.Lgk650_1420:
+	ldr r4, [sp, #384]
+.Lgk650_1421:
+.Lgk650_1422:
+.Lgk650_1423:
+	add r12, r10, r6
+	blx r12
+.Lgk650_1424:
+.Lgk650_1425:
+	ldr r12, =__gk_symoff_draw_string_xy
 	add r12, r12, r11
 	ldr r3, [r10, r12]
+	str r3, [sp, #128]
+.Lgk650_1426:
+	ldr r12, =__gk_symoff_format
+	add r12, r12, r11
+	ldr r4, [r10, r12]
+.Lgk650_1427:
+	ldr r12, =__gk_symoff_clear
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk650_1428:
+	ldr r12, =__gk_symoff__startemp_string_star
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk650_1429:
+.Lgk650_1430:
+.Lgk650_1431:
+	add r12, r10, r3
+	blx r12
+.Lgk650_1432:
+.Lgk650_1433:
+	ldr r1, =0xf960
+.Lgk650_1434:
+	ldr r3, =0x400
+.Lgk650_1435:
+.Lgk650_1436:
+	lsl r3, r3, #10
+.Lgk650_1437:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_1438:
+	ldr r12, =gk_static_636
+	vldr s8, [r12]
+.Lgk650_1439:
+	vcmp.f32 s8, s12
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_1443
+.Lgk650_1440:
+.Lgk650_1441:
+	vdiv.f32 s16, s16, s12
+.Lgk650_1442:
+	b .Lgk650_1452
+.Lgk650_1443:
+	ldr r3, =0x7f7fffff
+.Lgk650_1444:
+	ldr r2, =0x80000000
+.Lgk650_1445:
+	vmov r5, s16
+.Lgk650_1446:
+	and r5, r5, r2
+.Lgk650_1447:
+	eor r3, r3, r5
+.Lgk650_1448:
+	vmov r5, s12
+.Lgk650_1449:
+	and r5, r5, r2
+.Lgk650_1450:
+	eor r3, r3, r5
+.Lgk650_1451:
+	vmov s16, r3
+.Lgk650_1452:
+.Lgk650_1453:
+.Lgk650_1454:
+	vmov r2, s16
+.Lgk650_1455:
+.Lgk650_1456:
+	add r12, r10, r4
+	blx r12
+.Lgk650_1457:
+.Lgk650_1458:
+	ldr r12, =__gk_symoff__startemp_string_star
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk650_1459:
+.Lgk650_1460:
+	add r8, r8, r7
+.Lgk650_1461:
+	ldr r3, =0x8
+.Lgk650_1462:
+	add r8, r8, r3
+.Lgk650_1463:
+	ldr r4, =0x3
+.Lgk650_1464:
+	ldr r5, =0xb
+.Lgk650_1465:
+.Lgk650_1466:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_1467:
+	mov r2, r8
+.Lgk650_1468:
+	ldr r3, [sp, #0]
+.Lgk650_1469:
+.Lgk650_1470:
+.Lgk650_1471:
+	ldr r8, [sp, #128]
+	mov r6, r8
+.Lgk650_1472:
+	add r12, r10, r6
+	blx r12
+.Lgk650_1473:
+.Lgk650_1474:
+.Lgk650_1475:
+.Lgk650_1476:
+.Lgk650_1477:
+.Lgk650_1478:
+.Lgk650_1479:
+.Lgk650_1480:
+.Lgk650_1481:
+	ldr r12, =__gk_symoff__stardisplay_star
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk650_1482:
+	add r12, r10, r3
+	ldr r3, [r12, #560]
+.Lgk650_1483:
+.Lgk650_1484:
+	lsl r3, r3, #5
+.Lgk650_1485:
+.Lgk650_1486:
+	ldr r2, =0x238
+.Lgk650_1487:
+	ldr r12, =__gk_symoff__stardisplay_star
+	add r12, r12, r11
+	ldr r1, [r10, r12]
+.Lgk650_1488:
+	add r2, r2, r1
+.Lgk650_1489:
+	add r3, r3, r2
+.Lgk650_1490:
+	add r12, r10, r3
+	ldr r3, [r12, #16]
+.Lgk650_1491:
+	add r12, r10, r3
+	ldr r0, [r12, #36]
+.Lgk650_1492:
+	add r12, r10, r0
+	ldr r3, [r12, #-4]
+.Lgk650_1493:
+	add r12, r10, r3
+	ldr r3, [r12, #32]
+.Lgk650_1494:
+.Lgk650_1495:
+.Lgk650_1496:
+	add r12, r10, r3
+	blx r12
+.Lgk650_1497:
+.Lgk650_1498:
+	vmov s16, r0
+	vcvt.f32.s32 s16, s16
+.Lgk650_1499:
+.Lgk650_1500:
+	ldr r4, =0x10
+.Lgk650_1501:
+.Lgk650_1502:
+	ldr r12, =__gk_symoff_dma_buffer_free
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk650_1503:
+	ldr r12, =__gk_symoff__stardisplay_star
+	add r12, r12, r11
+	ldr r2, [r10, r12]
+.Lgk650_1504:
+	add r12, r10, r2
+	ldr r2, [r12, #560]
+.Lgk650_1505:
+.Lgk650_1506:
+	lsl r2, r2, #5
+.Lgk650_1507:
+.Lgk650_1508:
+	ldr r1, =0x238
+.Lgk650_1509:
+	ldr r12, =__gk_symoff__stardisplay_star
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk650_1510:
+	add r1, r1, r0
+.Lgk650_1511:
+	add r2, r2, r1
+.Lgk650_1512:
+	add r12, r10, r2
+	ldr r2, [r12, #16]
+.Lgk650_1513:
+	add r12, r10, r2
+	ldr r0, [r12, #36]
+.Lgk650_1514:
+.Lgk650_1515:
+.Lgk650_1516:
+	add r12, r10, r3
+	blx r12
+.Lgk650_1517:
+.Lgk650_1518:
+	mul r4, r4, r0
+.Lgk650_1519:
+	vmov s12, r4
+	vcvt.f32.s32 s12, s12
+.Lgk650_1520:
+.Lgk650_1521:
+	ldr r3, =0x68
+.Lgk650_1522:
+	vmov s8, r3
+	vcvt.f32.s32 s8, s8
+.Lgk650_1523:
+	ldr r12, =__gk_symoff__starpc_settings_star
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk650_1524:
+	add r12, r10, r3
+	add r12, r12, #104
+	vldr s4, [r12]
+.Lgk650_1525:
+	ldr r12, =gk_static_637
+	vldr s0, [r12]
+.Lgk650_1526:
+	vcmp.f32 s0, s4
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_1530
+.Lgk650_1527:
+.Lgk650_1528:
+	vdiv.f32 s8, s8, s4
+.Lgk650_1529:
+	b .Lgk650_1539
+.Lgk650_1530:
+	ldr r3, =0x7f7fffff
+.Lgk650_1531:
+	ldr r2, =0x80000000
+.Lgk650_1532:
+	vmov r1, s8
+.Lgk650_1533:
+	and r1, r1, r2
+.Lgk650_1534:
+	eor r3, r3, r1
+.Lgk650_1535:
+	vmov r1, s4
+.Lgk650_1536:
+	and r1, r1, r2
+.Lgk650_1537:
+	eor r3, r3, r1
+.Lgk650_1538:
+	vmov s8, r3
+.Lgk650_1539:
+	vcvt.s32.f32 s8, s8
+	vmov r7, s8
+.Lgk650_1540:
+.Lgk650_1541:
+	ldr r8, =0x1e0
+.Lgk650_1542:
+.Lgk650_1543:
+	sub r8, r8, r7
+.Lgk650_1544:
+	ldr r3, =0x8
+.Lgk650_1545:
+	sub r8, r8, r3
+.Lgk650_1546:
+.Lgk650_1547:
+	ldr r3, =0x0
+.Lgk650_1548:
+	vmov s8, r3
+	vcvt.f32.s32 s8, s8
+.Lgk650_1549:
+	vcmp.f32 s16, s8
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_1553
+.Lgk650_1550:
+	ldr r12, =gk_static_638
+	vldr s12, [r12]
+.Lgk650_1551:
+	vmov r3, s12
+.Lgk650_1552:
+	b .Lgk650_1570
+.Lgk650_1553:
+	vmov.f32 s8, s16
+.Lgk650_1554:
+	vsub.f32 s8, s8, s12
+.Lgk650_1555:
+	ldr r12, =gk_static_639
+	vldr s12, [r12]
+.Lgk650_1556:
+	vcmp.f32 s12, s16
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_1560
+.Lgk650_1557:
+.Lgk650_1558:
+	vdiv.f32 s8, s8, s16
+.Lgk650_1559:
+	b .Lgk650_1569
 	b .Lgkpool_10
 	.ltorg
 .Lgkpool_10:
-.Lgk638_857:
-.Lgk638_858:
-.Lgk638_859:
-.Lgk638_860:
-.Lgk638_861:
-	add r12, r10, r3
-	blx r12
-.Lgk638_862:
-.Lgk638_863:
-	ldr r12, =__gk_symoff_array
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_864:
-	ldr r1, =0x0
-.Lgk638_865:
-	ldr r2, =gkfn__x28method_x20new_x20array_x29
-	sub r2, r2, r10
-.Lgk638_866:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_867:
-.Lgk638_868:
-.Lgk638_869:
-.Lgk638_870:
-.Lgk638_871:
-	add r12, r10, r3
-	blx r12
-.Lgk638_872:
-.Lgk638_873:
-	ldr r12, =__gk_symoff_array
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_874:
-	ldr r1, =0x4
-.Lgk638_875:
-	ldr r2, =gkfn__x28method_x20length_x20array_x29
-	sub r2, r2, r10
-.Lgk638_876:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_877:
-.Lgk638_878:
-.Lgk638_879:
-.Lgk638_880:
-.Lgk638_881:
-	add r12, r10, r3
-	blx r12
-.Lgk638_882:
-.Lgk638_883:
-	ldr r12, =__gk_symoff_array
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_884:
-	ldr r1, =0x5
-.Lgk638_885:
-	ldr r2, =gkfn__x28method_x20asize_of_x20array_x29
-	sub r2, r2, r10
-.Lgk638_886:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_887:
-.Lgk638_888:
-.Lgk638_889:
-.Lgk638_890:
-.Lgk638_891:
-	add r12, r10, r3
-	blx r12
-.Lgk638_892:
-.Lgk638_893:
-	ldr r3, =gkfn_mem_copy_bang
-	sub r3, r3, r10
-.Lgk638_894:
-	ldr r12, =__gk_symoff_mem_copy_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_895:
-	ldr r3, =gkfn_qmem_copy_lt__bang
-	sub r3, r3, r10
-.Lgk638_896:
-	ldr r12, =__gk_symoff_qmem_copy_lt__bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_897:
-	ldr r3, =gkfn_qmem_copy__gt_bang
-	sub r3, r3, r10
-.Lgk638_898:
-	ldr r12, =__gk_symoff_qmem_copy__gt_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_899:
-	ldr r3, =gkfn_mem_set32_bang
-	sub r3, r3, r10
-.Lgk638_900:
-	ldr r12, =__gk_symoff_mem_set32_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_901:
-	ldr r3, =gkfn_mem_or_bang
-	sub r3, r3, r10
-.Lgk638_902:
-	ldr r12, =__gk_symoff_mem_or_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_903:
-	ldr r3, =gkfn_quad_copy_bang
-	sub r3, r3, r10
-.Lgk638_904:
-	ldr r12, =__gk_symoff_quad_copy_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_905:
-	ldr r3, =gkfn_fact
-	sub r3, r3, r10
-.Lgk638_906:
-	ldr r12, =__gk_symoff_fact
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_907:
-	ldr r3, =0x0
-.Lgk638_908:
-	ldr r2, =0x3
-.Lgk638_909:
-.Lgk638_910:
-.Lgk638_911:
-	lsl r3, r3, r2
-.Lgk638_912:
-	ldr r12, =__gk_symoff__starprint_column_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_913:
-	ldr r3, =gkfn_print
-	sub r3, r3, r10
-.Lgk638_914:
-	ldr r12, =__gk_symoff_print
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_915:
-	ldr r3, =gkfn_inspect
-	sub r3, r3, r10
-.Lgk638_916:
-	ldr r12, =__gk_symoff_inspect
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_917:
-	ldr r12, =__gk_symoff__stardebug_segment_star
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_918:
-	mov r2, r11
-.Lgk638_919:
-	cmp r3, r2
-	beq .Lgk638_924
-.Lgk638_920:
-	ldr r3, =gkfn_mem_print
-	sub r3, r3, r10
-.Lgk638_921:
-	ldr r12, =__gk_symoff_mem_print
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_922:
-.Lgk638_923:
-	b .Lgk638_927
-.Lgk638_924:
-	ldr r12, =__gk_symoff_nothing
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_925:
-	ldr r12, =__gk_symoff_mem_print
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_926:
-.Lgk638_927:
-	add r3, r11, #-10
-.Lgk638_928:
-	ldr r12, =__gk_symoff__startrace_list_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_929:
-	ldr r3, =gkfn_print_tree_bitmask
-	sub r3, r3, r10
-.Lgk638_930:
-	ldr r12, =__gk_symoff_print_tree_bitmask
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_931:
-	ldr r3, =gkfn_breakpoint_range_set_bang
-	sub r3, r3, r10
-.Lgk638_932:
-	ldr r12, =__gk_symoff_breakpoint_range_set_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_933:
-	ldr r3, =gkfn_valid_q
-	sub r3, r3, r10
-.Lgk638_934:
-	ldr r12, =__gk_symoff_valid_q
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_935:
-	mov r3, r11
-.Lgk638_936:
-	ldr r12, =__gk_symoff__staruse_old_listener_print_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_937:
-	ldr r3, =0x2
-.Lgk638_938:
-	ldr r2, =0x10
-.Lgk638_939:
-.Lgk638_940:
-.Lgk638_941:
-	ldr r1, =0x0
-.Lgk638_942:
-	cmp r2, r1
-	ble .Lgk638_948
-.Lgk638_943:
-.Lgk638_944:
-.Lgk638_945:
-	lsl r3, r3, r2
-.Lgk638_946:
-.Lgk638_947:
-	b .Lgk638_954
-.Lgk638_948:
-	ldr r1, =0x0
-.Lgk638_949:
-	sub r1, r1, r2
-.Lgk638_950:
-.Lgk638_951:
-.Lgk638_952:
-	asr r3, r3, r1
-.Lgk638_953:
-.Lgk638_954:
-.Lgk638_955:
-.Lgk638_956:
-	ldr r2, =0x0
-.Lgk638_957:
-	orr r3, r3, r2
-.Lgk638_958:
-	ldr r2, =0x3
-.Lgk638_959:
-.Lgk638_960:
-.Lgk638_961:
-	lsl r3, r3, r2
-.Lgk638_962:
-	ldr r12, =__gk_symoff__starkernel_version_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_963:
-	ldr r3, =0x1
-.Lgk638_964:
-	ldr r2, =0x10
-.Lgk638_965:
-.Lgk638_966:
-.Lgk638_967:
-	ldr r1, =0x0
-.Lgk638_968:
-	cmp r2, r1
-	ble .Lgk638_974
-.Lgk638_969:
-.Lgk638_970:
-.Lgk638_971:
-	lsl r3, r3, r2
-.Lgk638_972:
-.Lgk638_973:
-	b .Lgk638_980
-.Lgk638_974:
-	ldr r1, =0x0
-.Lgk638_975:
-	sub r1, r1, r2
-.Lgk638_976:
-.Lgk638_977:
-.Lgk638_978:
-	asr r3, r3, r1
-.Lgk638_979:
-.Lgk638_980:
-.Lgk638_981:
-.Lgk638_982:
-	ldr r2, =0x2
-.Lgk638_983:
-	orr r3, r3, r2
-.Lgk638_984:
-	ldr r2, =0x3
-.Lgk638_985:
-.Lgk638_986:
-.Lgk638_987:
-	lsl r3, r3, r2
-.Lgk638_988:
-	ldr r12, =__gk_symoff__starirx_version_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_989:
-	ldr r12, =__gk_symoff_listener
-	add r3, r12, r11
-.Lgk638_990:
-	ldr r12, =__gk_symoff__starkernel_boot_mode_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_991:
-	mov r3, r11
-.Lgk638_992:
-.Lgk638_993:
-	ldr r12, =__gk_symoff__starkernel_boot_level_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_994:
-	ldr r3, =0x0
-.Lgk638_995:
-	ldr r12, =__gk_symoff__stardeci_count_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_996:
-	ldr r3, =0x0
-.Lgk638_997:
-	ldr r12, =__gk_symoff__starlast_loado_length_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_998:
-	ldr r3, =0x0
-.Lgk638_999:
-	ldr r12, =__gk_symoff__starlast_loado_global_usage_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1000:
-	ldr r3, =0x0
-.Lgk638_1001:
-	ldr r12, =__gk_symoff__starlast_loado_debug_usage_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1002:
-	ldr r12, =__gk_symoff_object
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1003:
+.Lgk650_1560:
+	ldr r3, =0x7f7fffff
+.Lgk650_1561:
+	ldr r2, =0x80000000
+.Lgk650_1562:
+	vmov r1, s8
+.Lgk650_1563:
+	and r1, r1, r2
+.Lgk650_1564:
+	eor r3, r3, r1
+.Lgk650_1565:
+	vmov r1, s16
+.Lgk650_1566:
+	and r1, r1, r2
+.Lgk650_1567:
+	eor r3, r3, r1
+.Lgk650_1568:
+	vmov s8, r3
+.Lgk650_1569:
+	vmov r3, s8
+.Lgk650_1570:
+	vmov s20, r3
+.Lgk650_1571:
+	vmov.f32 s12, s20
+.Lgk650_1572:
+	vmov s8, r7
+	vcvt.f32.s32 s8, s8
+.Lgk650_1573:
+	vmul.f32 s12, s12, s8
+.Lgk650_1574:
+	vcvt.s32.f32 s12, s12
+	vmov r2, s12
+.Lgk650_1575:
+	mov r3, r2
+	str r3, [sp, #96]
+.Lgk650_1576:
+	ldr r3, =0xe0
+.Lgk650_1577:
+.Lgk650_1578:
+	ldr r2, =0x4
+.Lgk650_1579:
+	sub r3, r3, r2
+.Lgk650_1580:
+	ldr r2, =0x8
+.Lgk650_1581:
+.Lgk650_1582:
 	ldr r1, =0x7
-.Lgk638_1004:
-	ldr r2, =gkfn__x28method_x20relocate_x20object_x29
-	sub r2, r2, r10
-.Lgk638_1005:
-	ldr r12, =__gk_symoff_method_set_bang
+.Lgk650_1583:
+	mul r2, r2, r1
+.Lgk650_1584:
+	sub r3, r3, r2
+.Lgk650_1585:
+	mov r2, r3
+.Lgk650_1586:
+	ldr r3, =0x6
+.Lgk650_1587:
+.Lgk650_1588:
+	lsl r3, r3, #3
+.Lgk650_1589:
+	add r2, r2, r3
+.Lgk650_1590:
+	mov r3, r2
+	str r3, [sp, #40]
+.Lgk650_1591:
+	ldr r12, =__gk_symoff_draw_sprite2d_xy
 	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1006:
-.Lgk638_1007:
-.Lgk638_1008:
-.Lgk638_1009:
-.Lgk638_1010:
-	add r12, r10, r3
+	ldr r6, [r10, r12]
+.Lgk650_1592:
+	ldr r3, =0x8
+	str r3, [sp, #392]
+.Lgk650_1593:
+	ldr r5, =0x402020ff
+.Lgk650_1594:
+	ldr r3, [sp, #176]
+	mov r0, r3
+.Lgk650_1595:
+	mov r1, r8
+.Lgk650_1596:
+	ldr r3, [sp, #40]
+	mov r2, r3
+.Lgk650_1597:
+	ldr r4, [sp, #96]
+	mov r3, r4
+.Lgk650_1598:
+	ldr r4, [sp, #392]
+.Lgk650_1599:
+.Lgk650_1600:
+.Lgk650_1601:
+	add r12, r10, r6
 	blx r12
-.Lgk638_1011:
-.Lgk638_1012:
-	add r3, r11, #-10
-.Lgk638_1013:
-	ldr r12, =__gk_symoff__starkernel_packages_star
+.Lgk650_1602:
+.Lgk650_1603:
+	ldr r12, =__gk_symoff_draw_sprite2d_xy
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1014:
-	ldr r3, =gkfn_load_package
-	sub r3, r3, r10
-.Lgk638_1015:
-	ldr r12, =__gk_symoff_load_package
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1016:
-	ldr r3, =gkfn_unload_package
-	sub r3, r3, r10
-.Lgk638_1017:
-	ldr r12, =__gk_symoff_unload_package
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1018:
-	ldr r12, =__gk_symoff_thread
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1019:
-	ldr r1, =0x1
-.Lgk638_1020:
-	ldr r2, =gkfn__x28method_x20delete_x20thread_x29
-	sub r2, r2, r10
-.Lgk638_1021:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1022:
-.Lgk638_1023:
-.Lgk638_1024:
-.Lgk638_1025:
-.Lgk638_1026:
-	add r12, r10, r3
+	ldr r6, [r10, r12]
+.Lgk650_1604:
+	mov r1, r8
+.Lgk650_1605:
+	ldr r3, [sp, #96]
+	add r1, r1, r3
+.Lgk650_1606:
+	mov r3, r7
+	str r3, [sp, #400]
+.Lgk650_1607:
+	ldr r3, [sp, #96]
+	ldr r2, [sp, #400]
+	sub r2, r2, r3
+	str r2, [sp, #400]
+.Lgk650_1608:
+	ldr r4, =0x8
+.Lgk650_1609:
+	ldr r5, =0x40404040
+.Lgk650_1610:
+	ldr r3, [sp, #176]
+	mov r0, r3
+.Lgk650_1611:
+.Lgk650_1612:
+	ldr r3, [sp, #40]
+	mov r2, r3
+.Lgk650_1613:
+	ldr r3, [sp, #400]
+.Lgk650_1614:
+.Lgk650_1615:
+.Lgk650_1616:
+.Lgk650_1617:
+	add r12, r10, r6
 	blx r12
-.Lgk638_1027:
-.Lgk638_1028:
-	ldr r12, =__gk_symoff_thread
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1029:
-	ldr r1, =0x2
-.Lgk638_1030:
-	ldr r2, =gkfn__x28method_x20print_x20thread_x29
-	sub r2, r2, r10
-.Lgk638_1031:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1032:
-.Lgk638_1033:
-.Lgk638_1034:
-.Lgk638_1035:
-.Lgk638_1036:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1037:
-.Lgk638_1038:
-	ldr r12, =__gk_symoff_thread
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1039:
-	ldr r1, =0x9
-.Lgk638_1040:
-	ldr r2, =gkfn__x28method_x20stack_size_set_bang_x20thread_x29
-	sub r2, r2, r10
-.Lgk638_1041:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1042:
-.Lgk638_1043:
-.Lgk638_1044:
-.Lgk638_1045:
-.Lgk638_1046:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1047:
-.Lgk638_1048:
-	ldr r12, =__gk_symoff_cpu_thread
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1049:
-	ldr r1, =0x0
-.Lgk638_1050:
-	ldr r2, =gkfn__x28method_x20new_x20cpu_thread_x29
-	sub r2, r2, r10
-.Lgk638_1051:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1052:
-.Lgk638_1053:
-.Lgk638_1054:
-.Lgk638_1055:
-.Lgk638_1056:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1057:
-.Lgk638_1058:
-	ldr r12, =__gk_symoff_cpu_thread
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1059:
-	ldr r1, =0x5
-.Lgk638_1060:
-	ldr r2, =gkfn__x28method_x20asize_of_x20cpu_thread_x29
-	sub r2, r2, r10
-.Lgk638_1061:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1062:
-.Lgk638_1063:
-.Lgk638_1064:
-.Lgk638_1065:
-.Lgk638_1066:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1067:
-.Lgk638_1068:
-	ldr r3, =gkfn_remove_exit
-	sub r3, r3, r10
-.Lgk638_1069:
-	ldr r12, =__gk_symoff_remove_exit
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1070:
-	ldr r12, =__gk_symoff__stardebug_segment_star
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1071:
-	mov r2, r11
-.Lgk638_1072:
-	cmp r3, r2
-	beq .Lgk638_1077
-.Lgk638_1073:
-	ldr r3, =gkfn_stream_lt_process_mask
-	sub r3, r3, r10
-.Lgk638_1074:
-	ldr r12, =__gk_symoff_stream_lt_process_mask
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1075:
-.Lgk638_1076:
-	b .Lgk638_1080
-.Lgk638_1077:
-	ldr r12, =__gk_symoff_nothing
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1078:
-	ldr r12, =__gk_symoff_stream_lt_process_mask
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1079:
-.Lgk638_1080:
-	ldr r12, =__gk_symoff_game
-	add r3, r12, r11
-.Lgk638_1081:
-	ldr r12, =__gk_symoff__starmaster_mode_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1082:
-	mov r3, r11
-.Lgk638_1083:
-	ldr r12, =__gk_symoff__starpause_lock_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1084:
-	ldr r12, =__gk_symoff_process_tree
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1085:
-	ldr r1, =0x2
-.Lgk638_1086:
-	ldr r2, =gkfn__x28method_x20print_x20process_tree_x29
-	sub r2, r2, r10
-.Lgk638_1087:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1088:
-.Lgk638_1089:
-.Lgk638_1090:
-.Lgk638_1091:
-.Lgk638_1092:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1093:
-.Lgk638_1094:
-	ldr r12, =__gk_symoff_process_tree
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1095:
-	ldr r1, =0x0
-.Lgk638_1096:
-	ldr r2, =gkfn__x28method_x20new_x20process_tree_x29
-	sub r2, r2, r10
-.Lgk638_1097:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1098:
-.Lgk638_1099:
-.Lgk638_1100:
-.Lgk638_1101:
-.Lgk638_1102:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1103:
-.Lgk638_1104:
-	ldr r12, =__gk_symoff_process_tree
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1105:
-	ldr r1, =0x3
-.Lgk638_1106:
-	ldr r2, =gkfn__x28method_x20inspect_x20process_tree_x29
-	sub r2, r2, r10
-.Lgk638_1107:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1108:
-.Lgk638_1109:
-.Lgk638_1110:
-.Lgk638_1111:
-.Lgk638_1112:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1113:
-.Lgk638_1114:
-	ldr r12, =__gk_symoff_process
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1115:
-	ldr r1, =0x0
-.Lgk638_1116:
-	ldr r2, =gkfn__x28method_x20new_x20process_x29
-	sub r2, r2, r10
-.Lgk638_1117:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1118:
-.Lgk638_1119:
-.Lgk638_1120:
-.Lgk638_1121:
-.Lgk638_1122:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1123:
-.Lgk638_1124:
-	ldr r3, =gkfn_inspect_process_heap
-	sub r3, r3, r10
-.Lgk638_1125:
-	ldr r12, =__gk_symoff_inspect_process_heap
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1126:
-	ldr r12, =__gk_symoff_process
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1127:
-	ldr r1, =0x3
-.Lgk638_1128:
-	ldr r2, =gkfn__x28method_x20inspect_x20process_x29
-	sub r2, r2, r10
-.Lgk638_1129:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1130:
-.Lgk638_1131:
-.Lgk638_1132:
-.Lgk638_1133:
-.Lgk638_1134:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1135:
-.Lgk638_1136:
-	ldr r12, =__gk_symoff_process
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1137:
-	ldr r1, =0x5
-.Lgk638_1138:
-	ldr r2, =gkfn__x28method_x20asize_of_x20process_x29
-	sub r2, r2, r10
-.Lgk638_1139:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1140:
-.Lgk638_1141:
-.Lgk638_1142:
-.Lgk638_1143:
-.Lgk638_1144:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1145:
-.Lgk638_1146:
-	ldr r12, =__gk_symoff_process
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1147:
-	ldr r1, =0x2
-.Lgk638_1148:
-	ldr r2, =gkfn__x28method_x20print_x20process_x29
-	sub r2, r2, r10
-.Lgk638_1149:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1150:
-.Lgk638_1151:
-.Lgk638_1152:
-.Lgk638_1153:
-.Lgk638_1154:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1155:
-.Lgk638_1156:
-	ldr r12, =__gk_symoff_dead_pool
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1157:
-	ldr r1, =0x0
-.Lgk638_1158:
-	ldr r2, =gkfn__x28method_x20new_x20dead_pool_x29
-	sub r2, r2, r10
-.Lgk638_1159:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1160:
-.Lgk638_1161:
-.Lgk638_1162:
-.Lgk638_1163:
-.Lgk638_1164:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1165:
-.Lgk638_1166:
-	ldr r12, =__gk_symoff_dead_pool
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1167:
-	ldr r1, =0xe
-.Lgk638_1168:
-	ldr r2, =gkfn__x28method_x20get_process_x20dead_pool_x29
-	sub r2, r2, r10
-.Lgk638_1169:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1170:
-.Lgk638_1171:
-.Lgk638_1172:
-.Lgk638_1173:
-.Lgk638_1174:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1175:
-.Lgk638_1176:
-	ldr r12, =__gk_symoff_dead_pool
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1177:
-	ldr r1, =0xf
-.Lgk638_1178:
-	ldr r2, =gkfn__x28method_x20return_process_x20dead_pool_x29
-	sub r2, r2, r10
-.Lgk638_1179:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1180:
-.Lgk638_1181:
-.Lgk638_1182:
-.Lgk638_1183:
-.Lgk638_1184:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1185:
-.Lgk638_1186:
-	ldr r12, =__gk_symoff_dead_pool_heap
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1187:
-	ldr r1, =0x0
-.Lgk638_1188:
-	ldr r2, =gkfn__x28method_x20new_x20dead_pool_heap_x29
-	sub r2, r2, r10
-.Lgk638_1189:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1190:
-.Lgk638_1191:
-.Lgk638_1192:
-.Lgk638_1193:
-.Lgk638_1194:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1195:
-.Lgk638_1196:
-	ldr r12, =__gk_symoff_dead_pool_heap
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1197:
-	ldr r1, =0x16
-.Lgk638_1198:
-	ldr r2, =gkfn__x28method_x20gap_location_x20dead_pool_heap_x29
-	sub r2, r2, r10
-.Lgk638_1199:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1200:
-.Lgk638_1201:
-.Lgk638_1202:
-.Lgk638_1203:
-.Lgk638_1204:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1205:
-.Lgk638_1206:
-	ldr r12, =__gk_symoff_dead_pool_heap
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1207:
-	ldr r1, =0x15
-.Lgk638_1208:
-	ldr r2, =gkfn__x28method_x20gap_size_x20dead_pool_heap_x29
-	sub r2, r2, r10
-.Lgk638_1209:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1210:
-.Lgk638_1211:
-.Lgk638_1212:
-.Lgk638_1213:
-.Lgk638_1214:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1215:
-.Lgk638_1216:
-	ldr r12, =__gk_symoff_dead_pool_heap
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1217:
-	ldr r1, =0x17
-.Lgk638_1218:
-	ldr r2, =gkfn__x28method_x20find_gap_x20dead_pool_heap_x29
-	sub r2, r2, r10
-.Lgk638_1219:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1220:
-.Lgk638_1221:
-.Lgk638_1222:
-.Lgk638_1223:
-.Lgk638_1224:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1225:
-.Lgk638_1226:
-	ldr r12, =__gk_symoff_dead_pool_heap
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1227:
-	ldr r1, =0x3
-.Lgk638_1228:
-	ldr r2, =gkfn__x28method_x20inspect_x20dead_pool_heap_x29
-	sub r2, r2, r10
-.Lgk638_1229:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1230:
-.Lgk638_1231:
-.Lgk638_1232:
-.Lgk638_1233:
-.Lgk638_1234:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1235:
-.Lgk638_1236:
-	ldr r12, =__gk_symoff_dead_pool_heap
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1237:
-	ldr r1, =0x5
-.Lgk638_1238:
-	ldr r2, =gkfn__x28method_x20asize_of_x20dead_pool_heap_x29
-	sub r2, r2, r10
-.Lgk638_1239:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1240:
-.Lgk638_1241:
-.Lgk638_1242:
-.Lgk638_1243:
-.Lgk638_1244:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1245:
-.Lgk638_1246:
-	ldr r12, =__gk_symoff_dead_pool_heap
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1247:
-	ldr r1, =0x13
-.Lgk638_1248:
-	ldr r2, =gkfn__x28method_x20memory_used_x20dead_pool_heap_x29
-	sub r2, r2, r10
-.Lgk638_1249:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1250:
-.Lgk638_1251:
-.Lgk638_1252:
-.Lgk638_1253:
-.Lgk638_1254:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1255:
-.Lgk638_1256:
-	ldr r12, =__gk_symoff_dead_pool_heap
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1257:
-	ldr r1, =0x14
-.Lgk638_1258:
-	ldr r2, =gkfn__x28method_x20memory_total_x20dead_pool_heap_x29
-	sub r2, r2, r10
-.Lgk638_1259:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1260:
-.Lgk638_1261:
-.Lgk638_1262:
-.Lgk638_1263:
-.Lgk638_1264:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1265:
-.Lgk638_1266:
-	ldr r12, =__gk_symoff_dead_pool_heap
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1267:
-	ldr r1, =0x19
-.Lgk638_1268:
-	ldr r2, =gkfn__x28method_x20memory_free_x20dead_pool_heap_x29
-	sub r2, r2, r10
-.Lgk638_1269:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1270:
-.Lgk638_1271:
-.Lgk638_1272:
-.Lgk638_1273:
-.Lgk638_1274:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1275:
-.Lgk638_1276:
-	ldr r12, =__gk_symoff_dead_pool_heap
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1277:
-	ldr r1, =0x1a
-.Lgk638_1278:
-	ldr r2, =gkfn__x28method_x20compact_time_x20dead_pool_heap_x29
-	sub r2, r2, r10
-.Lgk638_1279:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1280:
-.Lgk638_1281:
-.Lgk638_1282:
-.Lgk638_1283:
-.Lgk638_1284:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1285:
-.Lgk638_1286:
-	ldr r12, =__gk_symoff_dead_pool_heap
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1287:
-	ldr r1, =0x18
-.Lgk638_1288:
-	ldr r2, =gkfn__x28method_x20find_gap_by_size_x20dead_pool_heap_x29
-	sub r2, r2, r10
-.Lgk638_1289:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1290:
-.Lgk638_1291:
-.Lgk638_1292:
-.Lgk638_1293:
-.Lgk638_1294:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1295:
-.Lgk638_1296:
-	ldr r12, =__gk_symoff_dead_pool_heap
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1297:
-	ldr r1, =0xe
-.Lgk638_1298:
-	ldr r2, =gkfn__x28method_x20get_process_x20dead_pool_heap_x29
-	sub r2, r2, r10
-.Lgk638_1299:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1300:
-.Lgk638_1301:
-.Lgk638_1302:
-.Lgk638_1303:
-.Lgk638_1304:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1305:
-.Lgk638_1306:
-	ldr r12, =__gk_symoff_dead_pool_heap
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1307:
-	ldr r1, =0xf
-.Lgk638_1308:
-	ldr r2, =gkfn__x28method_x20return_process_x20dead_pool_heap_x29
-	sub r2, r2, r10
-.Lgk638_1309:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1310:
-.Lgk638_1311:
-.Lgk638_1312:
-.Lgk638_1313:
-.Lgk638_1314:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1315:
-.Lgk638_1316:
-	ldr r12, =__gk_symoff_dead_pool_heap
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1317:
-	ldr r1, =0x11
-.Lgk638_1318:
-	ldr r2, =gkfn__x28method_x20shrink_heap_x20dead_pool_heap_x29
-	sub r2, r2, r10
-.Lgk638_1319:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1320:
-.Lgk638_1321:
-.Lgk638_1322:
-.Lgk638_1323:
-.Lgk638_1324:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1325:
-.Lgk638_1326:
-	ldr r12, =__gk_symoff_dead_pool_heap
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1327:
-	ldr r1, =0x10
-.Lgk638_1328:
-	ldr r2, =gkfn__x28method_x20compact_x20dead_pool_heap_x29
-	sub r2, r2, r10
-.Lgk638_1329:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1330:
-.Lgk638_1331:
-.Lgk638_1332:
-.Lgk638_1333:
-.Lgk638_1334:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1335:
-.Lgk638_1336:
-	ldr r12, =__gk_symoff_dead_pool_heap
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1337:
-	ldr r1, =0x12
-.Lgk638_1338:
-	ldr r2, =gkfn__x28method_x20churn_x20dead_pool_heap_x29
-	sub r2, r2, r10
-.Lgk638_1339:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1340:
-.Lgk638_1341:
-.Lgk638_1342:
-.Lgk638_1343:
-.Lgk638_1344:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1345:
-.Lgk638_1346:
-	mov r3, r11
-.Lgk638_1347:
-.Lgk638_1348:
-	ldr r12, =__gk_symoff__starglobal_search_name_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1349:
+.Lgk650_1618:
+.Lgk650_1619:
 	ldr r3, =0x0
-.Lgk638_1350:
-	ldr r12, =__gk_symoff__starglobal_search_count_star
+.Lgk650_1620:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_1621:
+	vcmp.f32 s16, s12
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_1630
+.Lgk650_1622:
+	ldr r12, =gk_static_640
+	vldr s12, [r12]
+.Lgk650_1623:
+.Lgk650_1624:
+	vmov s8, r7
+	vcvt.f32.s32 s8, s8
+.Lgk650_1625:
+	vmul.f32 s12, s12, s8
+.Lgk650_1626:
+	vcvt.s32.f32 s12, s12
+	vmov r2, s12
+.Lgk650_1627:
+	mov r3, r2
+	str r3, [sp, #96]
+.Lgk650_1628:
+	mov r3, r2
+.Lgk650_1629:
+	b .Lgk650_1631
+.Lgk650_1630:
+	mov r3, r11
+.Lgk650_1631:
+	ldr r12, =__gk_symoff_draw_string_xy
+	add r12, r12, r11
+	ldr r6, [r10, r12]
+.Lgk650_1632:
+	ldr r0, =0xf970
+.Lgk650_1633:
+	mov r2, r8
+.Lgk650_1634:
+	ldr r3, =0x8
+.Lgk650_1635:
+	sub r2, r2, r3
+.Lgk650_1636:
+	ldr r3, =0x3
+	str r3, [sp, #408]
+.Lgk650_1637:
+	ldr r5, =0x13
+.Lgk650_1638:
+.Lgk650_1639:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_1640:
+.Lgk650_1641:
+	ldr r4, [sp, #40]
+	mov r3, r4
+.Lgk650_1642:
+	ldr r4, [sp, #408]
+.Lgk650_1643:
+.Lgk650_1644:
+.Lgk650_1645:
+	add r12, r10, r6
+	blx r12
+.Lgk650_1646:
+.Lgk650_1647:
+	ldr r12, =__gk_symoff_draw_string_xy
+	add r12, r12, r11
+	ldr r6, [r10, r12]
+.Lgk650_1648:
+	ldr r3, =0x0
+.Lgk650_1649:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_1650:
+	vcmp.f32 s16, s12
+	vmrs apsr_nzcv, fpscr
+	bne .Lgk650_1654
+.Lgk650_1651:
+	ldr r0, =0xf990
+.Lgk650_1652:
+.Lgk650_1653:
+	b .Lgk650_1674
+.Lgk650_1654:
+	ldr r12, =__gk_symoff_format
+	add r12, r12, r11
+	ldr r4, [r10, r12]
+.Lgk650_1655:
+	ldr r12, =__gk_symoff_clear
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk650_1656:
+	ldr r12, =__gk_symoff__startemp_string_star
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk650_1657:
+.Lgk650_1658:
+.Lgk650_1659:
+	add r12, r10, r3
+	blx r12
+.Lgk650_1660:
+.Lgk650_1661:
+	ldr r1, =0xf9a0
+.Lgk650_1662:
+.Lgk650_1663:
+	ldr r3, =0x64
+.Lgk650_1664:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_1665:
+	vmul.f32 s20, s20, s12
+.Lgk650_1666:
+.Lgk650_1667:
+.Lgk650_1668:
+	vmov r2, s20
+.Lgk650_1669:
+.Lgk650_1670:
+	add r12, r10, r4
+	blx r12
+.Lgk650_1671:
+.Lgk650_1672:
+	ldr r12, =__gk_symoff__startemp_string_star
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk650_1673:
+.Lgk650_1674:
+	mov r2, r8
+.Lgk650_1675:
+	ldr r3, [sp, #96]
+	add r2, r2, r3
+.Lgk650_1676:
+	ldr r3, =0x0
+	str r3, [sp, #416]
+.Lgk650_1677:
+	ldr r5, =0x7
+.Lgk650_1678:
+.Lgk650_1679:
+	ldr r3, [sp, #176]
+	mov r1, r3
+.Lgk650_1680:
+.Lgk650_1681:
+	ldr r4, [sp, #40]
+	mov r3, r4
+.Lgk650_1682:
+	ldr r4, [sp, #416]
+.Lgk650_1683:
+.Lgk650_1684:
+.Lgk650_1685:
+	add r12, r10, r6
+	blx r12
+.Lgk650_1686:
+.Lgk650_1687:
+	ldr r12, =__gk_symoff_draw_string_xy
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+	str r3, [sp, #136]
+.Lgk650_1688:
+	ldr r12, =__gk_symoff_format
+	add r12, r12, r11
+	ldr r4, [r10, r12]
+.Lgk650_1689:
+	ldr r12, =__gk_symoff_clear
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk650_1690:
+	ldr r12, =__gk_symoff__startemp_string_star
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk650_1691:
+.Lgk650_1692:
+.Lgk650_1693:
+	add r12, r10, r3
+	blx r12
+.Lgk650_1694:
+.Lgk650_1695:
+	ldr r1, =0xf9b0
+.Lgk650_1696:
+	ldr r3, =0x400
+.Lgk650_1697:
+.Lgk650_1698:
+	lsl r3, r3, #10
+.Lgk650_1699:
+	vmov s12, r3
+	vcvt.f32.s32 s12, s12
+.Lgk650_1700:
+	ldr r12, =gk_static_641
+	vldr s8, [r12]
+.Lgk650_1701:
+	vcmp.f32 s8, s12
+	vmrs apsr_nzcv, fpscr
+	beq .Lgk650_1705
+.Lgk650_1702:
+.Lgk650_1703:
+	vdiv.f32 s16, s16, s12
+.Lgk650_1704:
+	b .Lgk650_1714
+.Lgk650_1705:
+	ldr r3, =0x7f7fffff
+.Lgk650_1706:
+	ldr r2, =0x80000000
+.Lgk650_1707:
+	vmov r5, s16
+.Lgk650_1708:
+	and r5, r5, r2
+.Lgk650_1709:
+	eor r3, r3, r5
+.Lgk650_1710:
+	vmov r5, s12
+.Lgk650_1711:
+	and r5, r5, r2
+.Lgk650_1712:
+	eor r3, r3, r5
+.Lgk650_1713:
+	vmov s16, r3
+.Lgk650_1714:
+.Lgk650_1715:
+.Lgk650_1716:
+	vmov r2, s16
+.Lgk650_1717:
+.Lgk650_1718:
+	add r12, r10, r4
+	blx r12
+.Lgk650_1719:
+.Lgk650_1720:
+	ldr r12, =__gk_symoff__startemp_string_star
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk650_1721:
+.Lgk650_1722:
+	add r8, r8, r7
+.Lgk650_1723:
+	ldr r3, =0x8
+.Lgk650_1724:
+	add r8, r8, r3
+.Lgk650_1725:
+	ldr r4, =0x3
+.Lgk650_1726:
+	ldr r5, =0xb
+.Lgk650_1727:
+.Lgk650_1728:
+	ldr r1, [sp, #176]
+.Lgk650_1729:
+	mov r2, r8
+.Lgk650_1730:
+	ldr r3, [sp, #40]
+.Lgk650_1731:
+.Lgk650_1732:
+.Lgk650_1733:
+	ldr r8, [sp, #136]
+	mov r6, r8
+.Lgk650_1734:
+	add r12, r10, r6
+	blx r12
+.Lgk650_1735:
+.Lgk650_1736:
+.Lgk650_1737:
+.Lgk650_1738:
+.Lgk650_1739:
+.Lgk650_1740:
+.Lgk650_1741:
+.Lgk650_1742:
+.Lgk650_1743:
+	add r0, r11, #8
+.Lgk650_1744:
+.Lgk650_1745:
+	b .Lgk650_1747
+.Lgk650_1746:
+	mov r0, r11
+.Lgk650_1747:
+.Lgk650_1748:
+.Lgk650_1749:
+	add sp, sp, #424
+	vpop {d10, d11}
+	vpop {d8, d9}
+	pop {r4, r5, r6, r7, r8, pc}
+	.size gkfn__x28method_x20draw_memory_x20pc_settings_x29, .-gkfn__x28method_x20draw_memory_x20pc_settings_x29
+	.ltorg
+
+	.global gkfn_top_level
+	.type gkfn_top_level, %function
+gkfn_top_level:
+	push {r4, lr}
+.Lgk651_0:
+	ldr r3, =gkfn_vector_dot
+	sub r3, r3, r10
+.Lgk651_1:
+	ldr r12, =__gk_symoff_vector_dot
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1351:
-	ldr r3, =gkfn_process_by_name
+.Lgk651_2:
+	ldr r3, =gkfn_vector_length
 	sub r3, r3, r10
-.Lgk638_1352:
-	ldr r12, =__gk_symoff_process_by_name
+.Lgk651_3:
+	ldr r12, =__gk_symoff_vector_length
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_4:
+	ldr r3, =gkfn_vector_plus_bang
+	sub r3, r3, r10
+.Lgk651_5:
+	ldr r12, =__gk_symoff_vector_plus_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_6:
+	ldr r3, =gkfn_vector_plus_star_bang
+	sub r3, r3, r10
+.Lgk651_7:
+	ldr r12, =__gk_symoff_vector_plus_star_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_8:
+	ldr r3, =gkfn_vector_cross_bang
+	sub r3, r3, r10
+.Lgk651_9:
+	ldr r12, =__gk_symoff_vector_cross_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_10:
+	ldr r3, =gkfn_vector_normalize_bang
+	sub r3, r3, r10
+.Lgk651_11:
+	ldr r12, =__gk_symoff_vector_normalize_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_12:
+	ldr r3, =gkfn_vector_matrix_star_bang
+	sub r3, r3, r10
+.Lgk651_13:
+	ldr r12, =__gk_symoff_vector_matrix_star_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_14:
+	ldr r3, =gkfn_quaternion_star_bang
+	sub r3, r3, r10
+.Lgk651_15:
+	ldr r12, =__gk_symoff_quaternion_star_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_16:
+	ldr r3, =gkfn_matrix_star_bang
+	sub r3, r3, r10
+.Lgk651_17:
+	ldr r12, =__gk_symoff_matrix_star_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_18:
+	ldr r3, =gkfn_gk_proc_suspend_test
+	sub r3, r3, r10
+.Lgk651_19:
+	ldr r12, =__gk_symoff_gk_proc_suspend_test
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_20:
+	ldr r3, =gkfn_gk_proc_throw_test
+	sub r3, r3, r10
+.Lgk651_21:
+	ldr r12, =__gk_symoff_gk_proc_throw_test
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_22:
+	ldr r3, =gkfn_gk_proc_pool_test
+	sub r3, r3, r10
+.Lgk651_23:
+	ldr r12, =__gk_symoff_gk_proc_pool_test
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_24:
+	ldr r3, =0xc000
+.Lgk651_25:
+	ldr r12, =__gk_symoff__starproper_rec_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_26:
+	ldr r12, =__gk_symoff_vector_dot
+	add r3, r12, r11
+.Lgk651_27:
+	ldr r12, =__gk_symoff__starproper_rec_star
+	add r12, r12, r11
+	ldr r2, [r10, r12]
+.Lgk651_28:
+	add r12, r10, r2
+	str r3, [r12, #4]
+.Lgk651_29:
+	ldr r12, =__gk_symoff_vector_dot
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_30:
+	ldr r12, =__gk_symoff__starproper_rec_star
+	add r12, r12, r11
+	ldr r2, [r10, r12]
+.Lgk651_31:
+	add r12, r10, r2
+	str r3, [r12, #8]
+.Lgk651_32:
+	ldr r12, =__gk_symoff_proper_pair
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_33:
+	ldr r12, =__gk_symoff__starproper_rec_star
+	add r12, r12, r11
+	ldr r2, [r10, r12]
+.Lgk651_34:
+	add r12, r10, r2
+	str r3, [r12, #12]
+.Lgk651_35:
+	ldr r3, =0x4d2
+.Lgk651_36:
+	ldr r12, =__gk_symoff__starproper_rec_star
+	add r12, r12, r11
+	ldr r2, [r10, r12]
+.Lgk651_37:
+	add r12, r10, r2
+	str r3, [r12, #16]
+.Lgk651_38:
+	ldr r3, =0xc020
+.Lgk651_39:
+	ldr r12, =__gk_symoff__starproper_fmt_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_40:
+	ldr r3, =0xc050
+.Lgk651_41:
+	ldr r12, =__gk_symoff__starproper_str_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_42:
+	ldr r3, =gkfn_gk_make_pair
+	sub r3, r3, r10
+.Lgk651_43:
+	ldr r12, =__gk_symoff_gk_make_pair
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_44:
+	ldr r3, =gkfn_gk_rec_num
+	sub r3, r3, r10
+.Lgk651_45:
+	ldr r12, =__gk_symoff_gk_rec_num
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_46:
+	ldr r3, =gkfn_gk_fmt_test
+	sub r3, r3, r10
+.Lgk651_47:
+	ldr r12, =__gk_symoff_gk_fmt_test
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_48:
+	ldr r3, =gkfn_gk_proc_catch_test
+	sub r3, r3, r10
+.Lgk651_49:
+	ldr r12, =__gk_symoff_gk_proc_catch_test
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_50:
+	ldr r3, =gkfn_gk_proc_catch_nested_test
+	sub r3, r3, r10
+.Lgk651_51:
+	ldr r12, =__gk_symoff_gk_proc_catch_nested_test
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_52:
+	ldr r3, =gkfn_gk_proc_catch_miss_test
+	sub r3, r3, r10
+.Lgk651_53:
+	ldr r12, =__gk_symoff_gk_proc_catch_miss_test
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_54:
+	ldr r3, =gkfn_gk_proc_pool_fl_test
+	sub r3, r3, r10
+.Lgk651_55:
+	ldr r12, =__gk_symoff_gk_proc_pool_fl_test
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_56:
+	ldr r3, =0xc060
+.Lgk651_57:
+	ldr r12, =__gk_symoff__starproper_rec2_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_58:
+	ldr r3, =gkfn_gk_rec2_num
+	sub r3, r3, r10
+.Lgk651_59:
+	ldr r12, =__gk_symoff_gk_rec2_num
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_60:
+	ldr r3, =0xc080
+.Lgk651_61:
+	ldr r12, =__gk_symoff__starproper_str2_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_62:
+	ldr r3, =gkfn_gk_fmt2_test
+	sub r3, r3, r10
+.Lgk651_63:
+	ldr r12, =__gk_symoff_gk_fmt2_test
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_64:
+	ldr r3, =gkfn_gk_fmt2_dest
+	sub r3, r3, r10
+.Lgk651_65:
+	ldr r12, =__gk_symoff_gk_fmt2_dest
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_66:
+	ldr r3, =gkfn_gk_catch_form_thrower
+	sub r3, r3, r10
+.Lgk651_67:
+	ldr r12, =__gk_symoff_gk_catch_form_thrower
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_68:
+	ldr r3, =gkfn_gk_proc_catch_form_test
+	sub r3, r3, r10
+.Lgk651_69:
+	ldr r12, =__gk_symoff_gk_proc_catch_form_test
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_70:
+	ldr r3, =gkfn_gk_proc_catch_form_disarm_test
+	sub r3, r3, r10
+.Lgk651_71:
+	ldr r12, =__gk_symoff_gk_proc_catch_form_disarm_test
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_72:
+	ldr r3, =gkfn_gk_soak_step
+	sub r3, r3, r10
+.Lgk651_73:
+	ldr r12, =__gk_symoff_gk_soak_step
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_74:
+	ldr r3, =gkfn_gk_soak_worker
+	sub r3, r3, r10
+.Lgk651_75:
+	ldr r12, =__gk_symoff_gk_soak_worker
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_76:
+	ldr r3, =gkfn_truncate
+	sub r3, r3, r10
+.Lgk651_77:
+	ldr r12, =__gk_symoff_truncate
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_78:
+	ldr r3, =gkfn_integral_q
+	sub r3, r3, r10
+.Lgk651_79:
+	ldr r12, =__gk_symoff_integral_q
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_80:
+	ldr r3, =gkfn_fractional_part
+	sub r3, r3, r10
+.Lgk651_81:
+	ldr r12, =__gk_symoff_fractional_part
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_82:
+	ldr r3, =gkfn_log2
+	sub r3, r3, r10
+.Lgk651_83:
+	ldr r12, =__gk_symoff_log2
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_84:
+	ldr r3, =gkfn_seek
+	sub r3, r3, r10
+.Lgk651_85:
+	ldr r12, =__gk_symoff_seek
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_86:
+	ldr r3, =gkfn_lerp
+	sub r3, r3, r10
+.Lgk651_87:
+	ldr r12, =__gk_symoff_lerp
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_88:
+	ldr r3, =gkfn_lerp_scale
+	sub r3, r3, r10
+.Lgk651_89:
+	ldr r12, =__gk_symoff_lerp_scale
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_90:
+	ldr r3, =gkfn_lerp_clamp
+	sub r3, r3, r10
+.Lgk651_91:
+	ldr r12, =__gk_symoff_lerp_clamp
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_92:
+	ldr r3, =gkfn_seekl
+	sub r3, r3, r10
+.Lgk651_93:
+	ldr r12, =__gk_symoff_seekl
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_94:
+	ldr r3, =0x0
+.Lgk651_95:
+	ldr r12, =__gk_symoff__star_x5fvu_reg_R_x5f_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_96:
+	ldr r3, =gkfn_rand_vu_init
+	sub r3, r3, r10
+.Lgk651_97:
+	ldr r12, =__gk_symoff_rand_vu_init
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_98:
+	ldr r12, =__gk_symoff_rand_vu_init
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_99:
+	ldr r12, =gk_static_11
+	vldr s12, [r12]
+.Lgk651_100:
+	vmov r0, s12
+.Lgk651_101:
+.Lgk651_102:
+	add r12, r10, r3
+	blx r12
+.Lgk651_103:
+.Lgk651_104:
+	ldr r3, =gkfn_rand_vu
+	sub r3, r3, r10
+.Lgk651_105:
+	ldr r12, =__gk_symoff_rand_vu
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_106:
+	ldr r3, =gkfn_rand_vu_nostep
+	sub r3, r3, r10
+.Lgk651_107:
+	ldr r12, =__gk_symoff_rand_vu_nostep
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_108:
+	ldr r3, =gkfn_rand_vu_float_range
+	sub r3, r3, r10
+.Lgk651_109:
+	ldr r12, =__gk_symoff_rand_vu_float_range
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_110:
+	ldr r3, =gkfn_rand_vu_percent_q
+	sub r3, r3, r10
+.Lgk651_111:
+	ldr r12, =__gk_symoff_rand_vu_percent_q
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_112:
+	ldr r3, =gkfn_rand_vu_int_range
+	sub r3, r3, r10
+.Lgk651_113:
+	ldr r12, =__gk_symoff_rand_vu_int_range
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_114:
+	ldr r3, =gkfn_rand_vu_int_count
+	sub r3, r3, r10
+.Lgk651_115:
+	ldr r12, =__gk_symoff_rand_vu_int_count
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_116:
+	ldr r12, =__gk_symoff_global
+	add r0, r12, r11
+.Lgk651_117:
+	ldr r12, =__gk_symoff_random_generator
+	add r12, r12, r11
+	ldr r1, [r10, r12]
+.Lgk651_118:
+	ldr r12, =__gk_symoff_random_generator
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_119:
+	add r12, r10, r3
+	ldr r3, [r12, #16]
+.Lgk651_120:
+.Lgk651_121:
+.Lgk651_122:
+.Lgk651_123:
+	add r12, r10, r3
+	blx r12
+.Lgk651_124:
+.Lgk651_125:
+	ldr r12, =__gk_symoff__starrandom_generator_star
+	add r12, r12, r11
+	str r0, [r10, r12]
+.Lgk651_126:
+	ldr r3, =0x666edd1e
+.Lgk651_127:
+	ldr r12, =__gk_symoff__starrandom_generator_star
+	add r12, r12, r11
+	ldr r2, [r10, r12]
+.Lgk651_128:
+	add r12, r10, r2
+	str r3, [r12, #4]
+.Lgk651_129:
+	ldr r3, =gkfn_rand_uint31_gen
+	sub r3, r3, r10
+.Lgk651_130:
+	ldr r12, =__gk_symoff_rand_uint31_gen
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_131:
+	ldr r12, =__gk_symoff_bit_array
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_132:
+	ldr r1, =0x0
+.Lgk651_133:
+	ldr r2, =gkfn__x28method_x20new_x20bit_array_x29
+	sub r2, r2, r10
+.Lgk651_134:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_135:
+.Lgk651_136:
+.Lgk651_137:
+.Lgk651_138:
+.Lgk651_139:
+	add r12, r10, r3
+	blx r12
+.Lgk651_140:
+.Lgk651_141:
+	ldr r12, =__gk_symoff_bit_array
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_142:
+	ldr r1, =0x4
+.Lgk651_143:
+	ldr r2, =gkfn__x28method_x20length_x20bit_array_x29
+	sub r2, r2, r10
+.Lgk651_144:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_145:
+.Lgk651_146:
+.Lgk651_147:
+.Lgk651_148:
+.Lgk651_149:
+	add r12, r10, r3
+	blx r12
+.Lgk651_150:
+.Lgk651_151:
+	ldr r12, =__gk_symoff_bit_array
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_152:
+	ldr r1, =0x5
+.Lgk651_153:
+	ldr r2, =gkfn__x28method_x20asize_of_x20bit_array_x29
+	sub r2, r2, r10
+.Lgk651_154:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_155:
+.Lgk651_156:
+.Lgk651_157:
+.Lgk651_158:
+.Lgk651_159:
+	add r12, r10, r3
+	blx r12
+.Lgk651_160:
+.Lgk651_161:
+	ldr r12, =__gk_symoff_bit_array
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_162:
+	ldr r1, =0x9
+.Lgk651_163:
+	ldr r2, =gkfn__x28method_x20get_bit_x20bit_array_x29
+	sub r2, r2, r10
+.Lgk651_164:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_165:
+.Lgk651_166:
+.Lgk651_167:
+.Lgk651_168:
+.Lgk651_169:
+	add r12, r10, r3
+	blx r12
+.Lgk651_170:
+.Lgk651_171:
+	ldr r12, =__gk_symoff_bit_array
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_172:
+	ldr r1, =0xa
+.Lgk651_173:
+	ldr r2, =gkfn__x28method_x20clear_bit_x20bit_array_x29
+	sub r2, r2, r10
+.Lgk651_174:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_175:
+.Lgk651_176:
+.Lgk651_177:
+.Lgk651_178:
+.Lgk651_179:
+	add r12, r10, r3
+	blx r12
+.Lgk651_180:
+.Lgk651_181:
+	ldr r12, =__gk_symoff_bit_array
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_182:
+	ldr r1, =0xb
+.Lgk651_183:
+	ldr r2, =gkfn__x28method_x20set_bit_x20bit_array_x29
+	sub r2, r2, r10
+.Lgk651_184:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_185:
+.Lgk651_186:
+.Lgk651_187:
+.Lgk651_188:
+.Lgk651_189:
+	add r12, r10, r3
+	blx r12
+.Lgk651_190:
+.Lgk651_191:
+	ldr r12, =__gk_symoff_bit_array
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_192:
+	ldr r1, =0xc
+.Lgk651_193:
+	ldr r2, =gkfn__x28method_x20clear_all_bang_x20bit_array_x29
+	sub r2, r2, r10
+.Lgk651_194:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_195:
+.Lgk651_196:
+.Lgk651_197:
+.Lgk651_198:
+.Lgk651_199:
+	add r12, r10, r3
+	blx r12
+.Lgk651_200:
+.Lgk651_201:
+	ldr r12, =__gk_symoff_vector4w
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_202:
+	ldr r1, =0x2
+.Lgk651_203:
+	ldr r2, =gkfn__x28method_x20print_x20vector4w_x29
+	sub r2, r2, r10
+.Lgk651_204:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_205:
+.Lgk651_206:
+.Lgk651_207:
+.Lgk651_208:
+.Lgk651_209:
+	add r12, r10, r3
+	blx r12
+.Lgk651_210:
+.Lgk651_211:
+	ldr r12, =__gk_symoff_vector
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_212:
+	ldr r1, =0x3
+.Lgk651_213:
+	ldr r2, =gkfn__x28method_x20inspect_x20vector_x29
+	sub r2, r2, r10
+.Lgk651_214:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_215:
+.Lgk651_216:
+.Lgk651_217:
+.Lgk651_218:
+.Lgk651_219:
+	add r12, r10, r3
+	blx r12
+.Lgk651_220:
+.Lgk651_221:
+	ldr r12, =__gk_symoff_vector
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_222:
+	ldr r1, =0x2
+.Lgk651_223:
+	ldr r2, =gkfn__x28method_x20print_x20vector_x29
+	sub r2, r2, r10
+.Lgk651_224:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_225:
+.Lgk651_226:
+.Lgk651_227:
+.Lgk651_228:
+.Lgk651_229:
+	add r12, r10, r3
+	blx r12
+.Lgk651_230:
+.Lgk651_231:
+	ldr r3, =0xc180
+.Lgk651_232:
+	ldr r12, =__gk_symoff__starnull_vector_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_233:
+	ldr r3, =0xc190
+.Lgk651_234:
+	ldr r12, =__gk_symoff__staridentity_vector_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_235:
+	ldr r3, =0xc1a0
+.Lgk651_236:
+	ldr r12, =__gk_symoff__starx_vector_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_237:
+	ldr r3, =0xc1b0
+.Lgk651_238:
+	ldr r12, =__gk_symoff__stary_vector_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_239:
+	ldr r3, =0xc1c0
+.Lgk651_240:
+	ldr r12, =__gk_symoff__starz_vector_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_241:
+	ldr r3, =0xc1d0
+.Lgk651_242:
+	ldr r12, =__gk_symoff__starup_vector_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_243:
+	ldr r3, =0x10
+.Lgk651_244:
+	ldr r12, =__gk_symoff_vector_array
+	add r12, r12, r11
+	ldr r2, [r10, r12]
+.Lgk651_245:
+	add r12, r10, r2
+	strh r3, [r12, #16]
+.Lgk651_246:
+	ldr r3, =0x20
+.Lgk651_247:
+	ldr r12, =__gk_symoff_box8s_array
+	add r12, r12, r11
+	ldr r2, [r10, r12]
+.Lgk651_248:
+	add r12, r10, r2
+	strh r3, [r12, #16]
+.Lgk651_249:
+	ldr r3, =gkfn_vector_dot_vu
+	sub r3, r3, r10
+.Lgk651_250:
+	ldr r12, =__gk_symoff_vector_dot_vu
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_251:
+	ldr r3, =gkfn_vector4_dot
+	sub r3, r3, r10
+.Lgk651_252:
+	ldr r12, =__gk_symoff_vector4_dot
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_253:
+	ldr r3, =gkfn_vector4_dot_vu
+	sub r3, r3, r10
+.Lgk651_254:
+	ldr r12, =__gk_symoff_vector4_dot_vu
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_255:
+	ldr r3, =gkfn_vector__bang
+	sub r3, r3, r10
+.Lgk651_256:
+	ldr r12, =__gk_symoff_vector__bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_257:
+	ldr r3, =gkfn_vector_zero_bang
+	sub r3, r3, r10
+.Lgk651_258:
+	ldr r12, =__gk_symoff_vector_zero_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_259:
+	ldr r3, =gkfn_vector_reset_bang
+	sub r3, r3, r10
+.Lgk651_260:
+	ldr r12, =__gk_symoff_vector_reset_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_261:
+	ldr r3, =gkfn_vector_copy_bang
+	sub r3, r3, r10
+.Lgk651_262:
+	ldr r12, =__gk_symoff_vector_copy_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_263:
+	ldr r3, =0xc200
+.Lgk651_264:
+	ldr r12, =__gk_symoff__starzero_vector_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_265:
+	ldr r3, =gkfn_matrix_copy_bang
+	sub r3, r3, r10
+.Lgk651_266:
+	ldr r12, =__gk_symoff_matrix_copy_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_267:
+	ldr r3, =0xc210
+.Lgk651_268:
+	ldr r12, =__gk_symoff__starunity_quaternion_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_269:
+	ldr r3, =gkfn_vector_plusfloat_bang
+	sub r3, r3, r10
+.Lgk651_270:
+	ldr r12, =__gk_symoff_vector_plusfloat_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_271:
+	ldr r3, =gkfn_vector_star_bang
+	sub r3, r3, r10
+.Lgk651_272:
+	ldr r12, =__gk_symoff_vector_star_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_273:
+	ldr r3, =gkfn_vector__star_bang
+	sub r3, r3, r10
+.Lgk651_274:
+	ldr r12, =__gk_symoff_vector__star_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_275:
+	ldr r3, =gkfn_vector_sl_bang
+	sub r3, r3, r10
+.Lgk651_276:
+	ldr r12, =__gk_symoff_vector_sl_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_277:
+	ldr r3, =gkfn_vector_float_star_bang
+	sub r3, r3, r10
+.Lgk651_278:
+	ldr r12, =__gk_symoff_vector_float_star_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_279:
+	ldr r3, =gkfn_vector_average_bang
+	sub r3, r3, r10
+.Lgk651_280:
+	ldr r12, =__gk_symoff_vector_average_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_281:
+	ldr r3, =gkfn_vector_plusfloat_star_bang
+	sub r3, r3, r10
+.Lgk651_282:
+	ldr r12, =__gk_symoff_vector_plusfloat_star_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_283:
+	ldr r3, =gkfn_vector__float_star_bang
+	sub r3, r3, r10
+.Lgk651_284:
+	ldr r12, =__gk_symoff_vector__float_star_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_285:
+	ldr r3, =gkfn_vector_float_sl_bang
+	sub r3, r3, r10
+.Lgk651_286:
+	ldr r12, =__gk_symoff_vector_float_sl_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_287:
+	ldr r3, =gkfn_vector_negate_bang
+	sub r3, r3, r10
+.Lgk651_288:
+	ldr r12, =__gk_symoff_vector_negate_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_289:
+	ldr r3, =gkfn_vector_negate_in_place_bang
+	sub r3, r3, r10
+.Lgk651_290:
+	ldr r12, =__gk_symoff_vector_negate_in_place_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_291:
+	ldr r3, =gkfn_vector_eq
+	sub r3, r3, r10
+.Lgk651_292:
+	ldr r12, =__gk_symoff_vector_eq
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_293:
+	ldr r3, =gkfn_vector_delta
+	sub r3, r3, r10
+.Lgk651_294:
+	ldr r12, =__gk_symoff_vector_delta
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_295:
+	ldr r3, =gkfn_vector_seek_bang
+	sub r3, r3, r10
+.Lgk651_296:
+	ldr r12, =__gk_symoff_vector_seek_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_297:
+	ldr r3, =gkfn_vector_seek_2d_xz_smooth_bang
+	sub r3, r3, r10
+.Lgk651_298:
+	ldr r12, =__gk_symoff_vector_seek_2d_xz_smooth_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_299:
+	ldr r3, =gkfn_vector_seek_2d_yz_smooth_bang
+	sub r3, r3, r10
+.Lgk651_300:
+	ldr r12, =__gk_symoff_vector_seek_2d_yz_smooth_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_301:
+	ldr r3, =gkfn_vector_seek_3d_smooth_bang
+	sub r3, r3, r10
+.Lgk651_302:
+	ldr r12, =__gk_symoff_vector_seek_3d_smooth_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_303:
+	ldr r3, =gkfn_seek_with_smooth
+	sub r3, r3, r10
+.Lgk651_304:
+	ldr r12, =__gk_symoff_seek_with_smooth
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_305:
+	ldr r3, =gkfn_vector_identity_bang
+	sub r3, r3, r10
+.Lgk651_306:
+	ldr r12, =__gk_symoff_vector_identity_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_307:
+	ldr r3, =gkfn_vector_seconds
+	sub r3, r3, r10
+.Lgk651_308:
+	ldr r12, =__gk_symoff_vector_seconds
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_309:
+	ldr r3, =gkfn_vector_seconds_bang
+	sub r3, r3, r10
+.Lgk651_310:
+	ldr r12, =__gk_symoff_vector_seconds_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
 	b .Lgkpool_11
 	.ltorg
 .Lgkpool_11:
-.Lgk638_1353:
-	ldr r3, =gkfn_process_not_name
+.Lgk651_311:
+	ldr r3, =gkfn_vector_v_bang
 	sub r3, r3, r10
-.Lgk638_1354:
-	ldr r12, =__gk_symoff_process_not_name
+.Lgk651_312:
+	ldr r12, =__gk_symoff_vector_v_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1355:
-	ldr r3, =gkfn_process_count
+.Lgk651_313:
+	ldr r3, =gkfn_vector_v_plus_bang
 	sub r3, r3, r10
-.Lgk638_1356:
-	ldr r12, =__gk_symoff_process_count
+.Lgk651_314:
+	ldr r12, =__gk_symoff_vector_v_plus_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1357:
-	ldr r3, =gkfn_kill_by_name
+.Lgk651_315:
+	ldr r3, =gkfn_vector_v_starfloat_plus_bang
 	sub r3, r3, r10
-.Lgk638_1358:
-	ldr r12, =__gk_symoff_kill_by_name
+.Lgk651_316:
+	ldr r12, =__gk_symoff_vector_v_starfloat_plus_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1359:
-	ldr r3, =gkfn_kill_by_type
+.Lgk651_317:
+	ldr r3, =gkfn_vector_v_plus_plus_bang
 	sub r3, r3, r10
-.Lgk638_1360:
-	ldr r12, =__gk_symoff_kill_by_type
+.Lgk651_318:
+	ldr r12, =__gk_symoff_vector_v_plus_plus_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1361:
-	ldr r3, =gkfn_kill_not_name
+.Lgk651_319:
+	ldr r3, =gkfn_vector_v_starfloat_bang
 	sub r3, r3, r10
-.Lgk638_1362:
-	ldr r12, =__gk_symoff_kill_not_name
+.Lgk651_320:
+	ldr r12, =__gk_symoff_vector_v_starfloat_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1363:
-	ldr r3, =gkfn_kill_not_type
+.Lgk651_321:
+	ldr r3, =gkfn_vector_v_starfloat_plus_plus_bang
 	sub r3, r3, r10
-.Lgk638_1364:
-	ldr r12, =__gk_symoff_kill_not_type
+.Lgk651_322:
+	ldr r12, =__gk_symoff_vector_v_starfloat_plus_plus_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1365:
-	ldr r12, =__gk_symoff_process
+.Lgk651_323:
+	ldr r3, =gkfn_vector_to_ups_bang
+	sub r3, r3, r10
+.Lgk651_324:
+	ldr r12, =__gk_symoff_vector_to_ups_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_325:
+	ldr r3, =gkfn_vector_from_ups_bang
+	sub r3, r3, r10
+.Lgk651_326:
+	ldr r12, =__gk_symoff_vector_from_ups_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_327:
+	ldr r3, =gkfn_vector_length_squared
+	sub r3, r3, r10
+.Lgk651_328:
+	ldr r12, =__gk_symoff_vector_length_squared
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_329:
+	ldr r3, =gkfn_vector_xz_length_squared
+	sub r3, r3, r10
+.Lgk651_330:
+	ldr r12, =__gk_symoff_vector_xz_length_squared
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_331:
+	ldr r3, =gkfn_vector_xz_length
+	sub r3, r3, r10
+.Lgk651_332:
+	ldr r12, =__gk_symoff_vector_xz_length
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_333:
+	ldr r3, =gkfn_vector_vector_distance
+	sub r3, r3, r10
+.Lgk651_334:
+	ldr r12, =__gk_symoff_vector_vector_distance
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_335:
+	ldr r3, =gkfn_vector_vector_distance_squared
+	sub r3, r3, r10
+.Lgk651_336:
+	ldr r12, =__gk_symoff_vector_vector_distance_squared
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_337:
+	ldr r3, =gkfn_vector_vector_xz_distance
+	sub r3, r3, r10
+.Lgk651_338:
+	ldr r12, =__gk_symoff_vector_vector_xz_distance
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_339:
+	ldr r3, =gkfn_vector_vector_xz_distance_squared
+	sub r3, r3, r10
+.Lgk651_340:
+	ldr r12, =__gk_symoff_vector_vector_xz_distance_squared
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_341:
+	ldr r3, =gkfn_vector_normalize_ret_len_bang
+	sub r3, r3, r10
+.Lgk651_342:
+	ldr r12, =__gk_symoff_vector_normalize_ret_len_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_343:
+	ldr r3, =gkfn_vector_normalize_copy_bang
+	sub r3, r3, r10
+.Lgk651_344:
+	ldr r12, =__gk_symoff_vector_normalize_copy_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_345:
+	ldr r3, =gkfn_vector_xz_normalize_bang
+	sub r3, r3, r10
+.Lgk651_346:
+	ldr r12, =__gk_symoff_vector_xz_normalize_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_347:
+	ldr r3, =gkfn_vector_length_max_bang
+	sub r3, r3, r10
+.Lgk651_348:
+	ldr r12, =__gk_symoff_vector_length_max_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_349:
+	ldr r3, =gkfn_vector_xz_length_max_bang
+	sub r3, r3, r10
+.Lgk651_350:
+	ldr r12, =__gk_symoff_vector_xz_length_max_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_351:
+	ldr r3, =gkfn_vector_rotate_around_y_bang
+	sub r3, r3, r10
+.Lgk651_352:
+	ldr r12, =__gk_symoff_vector_rotate_around_y_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_353:
+	ldr r3, =gkfn_rotate_y_lt_vector_plusvector
+	sub r3, r3, r10
+.Lgk651_354:
+	ldr r12, =__gk_symoff_rotate_y_lt_vector_plusvector
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_355:
+	ldr r3, =gkfn_vector_cvt_x2ew_x2es_bang
+	sub r3, r3, r10
+.Lgk651_356:
+	ldr r12, =__gk_symoff_vector_cvt_x2ew_x2es_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_357:
+	ldr r3, =gkfn_vector_cvt_x2es_x2ew_bang
+	sub r3, r3, r10
+.Lgk651_358:
+	ldr r12, =__gk_symoff_vector_cvt_x2es_x2ew_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_359:
+	ldr r3, =gkfn_rot_zxy_from_vector_bang
+	sub r3, r3, r10
+.Lgk651_360:
+	ldr r12, =__gk_symoff_rot_zxy_from_vector_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_361:
+	ldr r3, =gkfn_rot_zyx_from_vector_bang
+	sub r3, r3, r10
+.Lgk651_362:
+	ldr r12, =__gk_symoff_rot_zyx_from_vector_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_363:
+	ldr r3, =gkfn_vector_lerp_bang
+	sub r3, r3, r10
+.Lgk651_364:
+	ldr r12, =__gk_symoff_vector_lerp_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_365:
+	ldr r3, =gkfn_vector_lerp_clamp_bang
+	sub r3, r3, r10
+.Lgk651_366:
+	ldr r12, =__gk_symoff_vector_lerp_clamp_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_367:
+	ldr r3, =gkfn_vector4_lerp_bang
+	sub r3, r3, r10
+.Lgk651_368:
+	ldr r12, =__gk_symoff_vector4_lerp_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_369:
+	ldr r3, =gkfn_vector4_lerp_clamp_bang
+	sub r3, r3, r10
+.Lgk651_370:
+	ldr r12, =__gk_symoff_vector4_lerp_clamp_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_371:
+	ldr r3, =gkfn_vector_degi
+	sub r3, r3, r10
+.Lgk651_372:
+	ldr r12, =__gk_symoff_vector_degi
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_373:
+	ldr r3, =gkfn_vector_degf
+	sub r3, r3, r10
+.Lgk651_374:
+	ldr r12, =__gk_symoff_vector_degf
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_375:
+	ldr r3, =gkfn_vector_degmod
+	sub r3, r3, r10
+.Lgk651_376:
+	ldr r12, =__gk_symoff_vector_degmod
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_377:
+	ldr r3, =gkfn_vector_deg_diff
+	sub r3, r3, r10
+.Lgk651_378:
+	ldr r12, =__gk_symoff_vector_deg_diff
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_379:
+	ldr r3, =gkfn_vector_deg_lerp_clamp_bang
+	sub r3, r3, r10
+.Lgk651_380:
+	ldr r12, =__gk_symoff_vector_deg_lerp_clamp_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_381:
+	ldr r3, =gkfn_vector3s_copy_bang
+	sub r3, r3, r10
+.Lgk651_382:
+	ldr r12, =__gk_symoff_vector3s_copy_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_383:
+	ldr r3, =gkfn_vector3s_plus_bang
+	sub r3, r3, r10
+.Lgk651_384:
+	ldr r12, =__gk_symoff_vector3s_plus_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_385:
+	ldr r3, =gkfn_vector3s_starfloat_bang
+	sub r3, r3, r10
+.Lgk651_386:
+	ldr r12, =__gk_symoff_vector3s_starfloat_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_387:
+	ldr r3, =gkfn_vector3s__bang
+	sub r3, r3, r10
+.Lgk651_388:
+	ldr r12, =__gk_symoff_vector3s__bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_389:
+	ldr r3, =gkfn_spheres_overlap_q
+	sub r3, r3, r10
+.Lgk651_390:
+	ldr r12, =__gk_symoff_spheres_overlap_q
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_391:
+	ldr r3, =gkfn_sphere_lt_vector_bang
+	sub r3, r3, r10
+.Lgk651_392:
+	ldr r12, =__gk_symoff_sphere_lt_vector_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_393:
+	ldr r3, =gkfn_sphere_lt_vector_plusr_bang
+	sub r3, r3, r10
+.Lgk651_394:
+	ldr r12, =__gk_symoff_sphere_lt_vector_plusr_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_395:
+	ldr r3, =gkfn_rand_vu_sphere_point_bang
+	sub r3, r3, r10
+.Lgk651_396:
+	ldr r12, =__gk_symoff_rand_vu_sphere_point_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_397:
+	ldr r12, =__gk_symoff_matrix
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_1366:
-	ldr r1, =0xc
-.Lgk638_1367:
-	ldr r2, =gkfn__x28method_x20run_logic_q_x20process_x29
+.Lgk651_398:
+	ldr r1, =0x3
+.Lgk651_399:
+	ldr r2, =gkfn__x28method_x20inspect_x20matrix_x29
 	sub r2, r2, r10
-.Lgk638_1368:
+.Lgk651_400:
 	ldr r12, =__gk_symoff_method_set_bang
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_1369:
-.Lgk638_1370:
-.Lgk638_1371:
-.Lgk638_1372:
-.Lgk638_1373:
+.Lgk651_401:
+.Lgk651_402:
+.Lgk651_403:
+.Lgk651_404:
+.Lgk651_405:
 	add r12, r10, r3
 	blx r12
-.Lgk638_1374:
-.Lgk638_1375:
-	ldr r3, =gkfn_iterate_process_tree
-	sub r3, r3, r10
-.Lgk638_1376:
-	ldr r12, =__gk_symoff_iterate_process_tree
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1377:
-	ldr r3, =gkfn_execute_process_tree
-	sub r3, r3, r10
-.Lgk638_1378:
-	ldr r12, =__gk_symoff_execute_process_tree
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1379:
-	ldr r3, =gkfn_search_process_tree
-	sub r3, r3, r10
-.Lgk638_1380:
-	ldr r12, =__gk_symoff_search_process_tree
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1381:
-	ldr r3, =gkfn_kernel_dispatcher
-	sub r3, r3, r10
-.Lgk638_1382:
-	ldr r12, =__gk_symoff_kernel_dispatcher
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1383:
-	ldr r3, =gkfn_inspect_process_tree
-	sub r3, r3, r10
-.Lgk638_1384:
-	ldr r12, =__gk_symoff_inspect_process_tree
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1385:
-	ldr r3, =gkfn_throw
-	sub r3, r3, r10
-.Lgk638_1386:
-	ldr r12, =__gk_symoff_throw
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1387:
-	ldr r12, =__gk_symoff_protect_frame
+.Lgk651_406:
+.Lgk651_407:
+	ldr r12, =__gk_symoff_matrix3
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_1388:
-	ldr r1, =0x0
-.Lgk638_1389:
-	ldr r2, =gkfn__x28method_x20new_x20protect_frame_x29
+.Lgk651_408:
+	ldr r1, =0x3
+.Lgk651_409:
+	ldr r2, =gkfn__x28method_x20inspect_x20matrix3_x29
 	sub r2, r2, r10
-.Lgk638_1390:
+.Lgk651_410:
 	ldr r12, =__gk_symoff_method_set_bang
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_1391:
-.Lgk638_1392:
-.Lgk638_1393:
-.Lgk638_1394:
-.Lgk638_1395:
+.Lgk651_411:
+.Lgk651_412:
+.Lgk651_413:
+.Lgk651_414:
+.Lgk651_415:
 	add r12, r10, r3
 	blx r12
-.Lgk638_1396:
-.Lgk638_1397:
-	ldr r3, =gkfn_previous_brother
+.Lgk651_416:
+.Lgk651_417:
+	ldr r3, =gkfn_matrix_identity_bang
 	sub r3, r3, r10
-.Lgk638_1398:
-	ldr r12, =__gk_symoff_previous_brother
+.Lgk651_418:
+	ldr r12, =__gk_symoff_matrix_identity_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1399:
-	ldr r3, =gkfn_change_parent
-	sub r3, r3, r10
-.Lgk638_1400:
-	ldr r12, =__gk_symoff_change_parent
+.Lgk651_419:
+	ldr r12, =__gk_symoff_global
+	add r0, r12, r11
+.Lgk651_420:
+	ldr r12, =__gk_symoff_matrix
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1401:
-	ldr r3, =gkfn_change_brother
-	sub r3, r3, r10
-.Lgk638_1402:
-	ldr r12, =__gk_symoff_change_brother
+	ldr r1, [r10, r12]
+.Lgk651_421:
+	ldr r12, =__gk_symoff_matrix
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1403:
-	ldr r3, =gkfn_change_to_last_brother
-	sub r3, r3, r10
-.Lgk638_1404:
-	ldr r12, =__gk_symoff_change_to_last_brother
+	ldr r3, [r10, r12]
+.Lgk651_422:
+	add r12, r10, r3
+	ldr r3, [r12, #16]
+.Lgk651_423:
+.Lgk651_424:
+.Lgk651_425:
+.Lgk651_426:
+	add r12, r10, r3
+	blx r12
+.Lgk651_427:
+.Lgk651_428:
+.Lgk651_429:
+	ldr r12, =__gk_symoff__staridentity_matrix_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1405:
-	ldr r12, =__gk_symoff_process
+	str r0, [r10, r12]
+.Lgk651_430:
+	ldr r12, =__gk_symoff_matrix_identity_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_431:
+	ldr r12, =__gk_symoff__staridentity_matrix_star
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_1406:
+.Lgk651_432:
+.Lgk651_433:
+.Lgk651_434:
+	add r12, r10, r3
+	blx r12
+.Lgk651_435:
+.Lgk651_436:
+	ldr r3, =gkfn_matrix_plus_bang
+	sub r3, r3, r10
+.Lgk651_437:
+	ldr r12, =__gk_symoff_matrix_plus_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_438:
+	ldr r3, =gkfn_matrix__bang
+	sub r3, r3, r10
+.Lgk651_439:
+	ldr r12, =__gk_symoff_matrix__bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_440:
+	ldr r3, =gkfn_matrixp_star_bang
+	sub r3, r3, r10
+.Lgk651_441:
+	ldr r12, =__gk_symoff_matrixp_star_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_442:
+	ldr r3, =gkfn_vector_rotate_star_bang
+	sub r3, r3, r10
+.Lgk651_443:
+	ldr r12, =__gk_symoff_vector_rotate_star_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_444:
+	ldr r3, =gkfn_vector3s_matrix_star_bang
+	sub r3, r3, r10
+.Lgk651_445:
+	ldr r12, =__gk_symoff_vector3s_matrix_star_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_446:
+	ldr r3, =gkfn_vector3s_rotate_star_bang
+	sub r3, r3, r10
+.Lgk651_447:
+	ldr r12, =__gk_symoff_vector3s_rotate_star_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_448:
+	ldr r3, =gkfn_matrix_transpose_bang
+	sub r3, r3, r10
+.Lgk651_449:
+	ldr r12, =__gk_symoff_matrix_transpose_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_450:
+	ldr r3, =gkfn_matrix_inverse_of_rot_trans_bang
+	sub r3, r3, r10
+.Lgk651_451:
+	ldr r12, =__gk_symoff_matrix_inverse_of_rot_trans_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_452:
+	ldr r3, =gkfn_matrix_4x4_inverse_bang
+	sub r3, r3, r10
+.Lgk651_453:
+	ldr r12, =__gk_symoff_matrix_4x4_inverse_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_454:
+	ldr r3, =gkfn_matrix_translate_bang
+	sub r3, r3, r10
+.Lgk651_455:
+	ldr r12, =__gk_symoff_matrix_translate_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_456:
+	ldr r3, =gkfn_matrix_translate_plus_bang
+	sub r3, r3, r10
+.Lgk651_457:
+	ldr r12, =__gk_symoff_matrix_translate_plus_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_458:
+	ldr r3, =gkfn_matrix_scale_bang
+	sub r3, r3, r10
+.Lgk651_459:
+	ldr r12, =__gk_symoff_matrix_scale_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_460:
+	ldr r3, =gkfn_scale_matrix_bang
+	sub r3, r3, r10
+.Lgk651_461:
+	ldr r12, =__gk_symoff_scale_matrix_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_462:
+	ldr r3, =gkfn_matrix_inv_scale_bang
+	sub r3, r3, r10
+.Lgk651_463:
+	ldr r12, =__gk_symoff_matrix_inv_scale_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_464:
+	ldr r3, =gkfn_column_scale_matrix_bang
+	sub r3, r3, r10
+.Lgk651_465:
+	ldr r12, =__gk_symoff_column_scale_matrix_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_466:
+	ldr r3, =gkfn_matrix_rotate_x_bang
+	sub r3, r3, r10
+.Lgk651_467:
+	ldr r12, =__gk_symoff_matrix_rotate_x_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_468:
+	ldr r3, =gkfn_matrix_rotate_y_bang
+	sub r3, r3, r10
+.Lgk651_469:
+	ldr r12, =__gk_symoff_matrix_rotate_y_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_470:
+	ldr r3, =gkfn_matrix_rotate_z_bang
+	sub r3, r3, r10
+.Lgk651_471:
+	ldr r12, =__gk_symoff_matrix_rotate_z_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_472:
+	ldr r3, =gkfn_matrix_rotate_zyx_bang
+	sub r3, r3, r10
+.Lgk651_473:
+	ldr r12, =__gk_symoff_matrix_rotate_zyx_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_474:
+	ldr r3, =gkfn_matrix_rotate_xyz_bang
+	sub r3, r3, r10
+.Lgk651_475:
+	ldr r12, =__gk_symoff_matrix_rotate_xyz_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_476:
+	ldr r3, =gkfn_matrix_rotate_zxy_bang
+	sub r3, r3, r10
+.Lgk651_477:
+	ldr r12, =__gk_symoff_matrix_rotate_zxy_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_478:
+	ldr r3, =gkfn_matrix_rotate_yxz_bang
+	sub r3, r3, r10
+.Lgk651_479:
+	ldr r12, =__gk_symoff_matrix_rotate_yxz_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_480:
+	ldr r3, =gkfn_matrix_rotate_yzx_bang
+	sub r3, r3, r10
+.Lgk651_481:
+	ldr r12, =__gk_symoff_matrix_rotate_yzx_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_482:
+	ldr r3, =gkfn_matrix_rotate_yxy_bang
+	sub r3, r3, r10
+.Lgk651_483:
+	ldr r12, =__gk_symoff_matrix_rotate_yxy_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_484:
+	ldr r3, =gkfn_matrix_rotate_yx_bang
+	sub r3, r3, r10
+.Lgk651_485:
+	ldr r12, =__gk_symoff_matrix_rotate_yx_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_486:
+	ldr r3, =gkfn_matrix_axis_sin_cos_vu_bang
+	sub r3, r3, r10
+.Lgk651_487:
+	ldr r12, =__gk_symoff_matrix_axis_sin_cos_vu_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_488:
+	ldr r3, =gkfn_matrix_axis_sin_cos_bang
+	sub r3, r3, r10
+.Lgk651_489:
+	ldr r12, =__gk_symoff_matrix_axis_sin_cos_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_490:
+	ldr r3, =gkfn_matrix_axis_angle_bang
+	sub r3, r3, r10
+.Lgk651_491:
+	ldr r12, =__gk_symoff_matrix_axis_angle_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_492:
+	ldr r3, =gkfn_matrix_lerp_bang
+	sub r3, r3, r10
+.Lgk651_493:
+	ldr r12, =__gk_symoff_matrix_lerp_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_494:
+	ldr r3, =gkfn_matrix_3x3_determinant
+	sub r3, r3, r10
+.Lgk651_495:
+	ldr r12, =__gk_symoff_matrix_3x3_determinant
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_496:
+	ldr r3, =gkfn_matrix3_determinant
+	sub r3, r3, r10
+.Lgk651_497:
+	ldr r12, =__gk_symoff_matrix3_determinant
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_498:
+	ldr r3, =gkfn_matrix_3x3_inverse_bang
+	sub r3, r3, r10
+.Lgk651_499:
+	ldr r12, =__gk_symoff_matrix_3x3_inverse_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_500:
+	ldr r3, =gkfn_matrix_3x3_inverse_transpose_bang
+	sub r3, r3, r10
+.Lgk651_501:
+	ldr r12, =__gk_symoff_matrix_3x3_inverse_transpose_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_502:
+	ldr r3, =gkfn_matrix3_inverse_transpose_bang
+	sub r3, r3, r10
+.Lgk651_503:
+	ldr r12, =__gk_symoff_matrix3_inverse_transpose_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_504:
+	ldr r3, =gkfn_matrix_4x4_determinant
+	sub r3, r3, r10
+.Lgk651_505:
+	ldr r12, =__gk_symoff_matrix_4x4_determinant
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_506:
+	ldr r3, =gkfn_matrix_4x4_inverse_transpose_bang
+	sub r3, r3, r10
+.Lgk651_507:
+	ldr r12, =__gk_symoff_matrix_4x4_inverse_transpose_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_508:
+	ldr r3, =gkfn_matrix_y_angle
+	sub r3, r3, r10
+.Lgk651_509:
+	ldr r12, =__gk_symoff_matrix_y_angle
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_510:
+	ldr r12, =__gk_symoff_matrix
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_511:
 	ldr r1, =0x9
-.Lgk638_1407:
-	ldr r2, =gkfn__x28method_x20activate_x20process_x29
+.Lgk651_512:
+	ldr r2, =gkfn__x28method_x20transform_vectors_bang_x20matrix_x29
 	sub r2, r2, r10
-.Lgk638_1408:
+.Lgk651_513:
 	ldr r12, =__gk_symoff_method_set_bang
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_1409:
-.Lgk638_1410:
-.Lgk638_1411:
-.Lgk638_1412:
-.Lgk638_1413:
+.Lgk651_514:
+.Lgk651_515:
+.Lgk651_516:
+.Lgk651_517:
+.Lgk651_518:
 	add r12, r10, r3
 	blx r12
-.Lgk638_1414:
-.Lgk638_1415:
-	ldr r3, =gkfn_run_function_in_process
-	sub r3, r3, r10
-.Lgk638_1416:
-	ldr r12, =__gk_symoff_run_function_in_process
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1417:
-	ldr r3, =gkfn_set_to_run
-	sub r3, r3, r10
-.Lgk638_1418:
-	ldr r12, =__gk_symoff_set_to_run
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1419:
-	ldr r12, =__gk_symoff_process_tree
+.Lgk651_519:
+.Lgk651_520:
+	ldr r12, =__gk_symoff_quaternion
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_1420:
-	ldr r1, =0xa
-.Lgk638_1421:
-	ldr r2, =gkfn__x28method_x20deactivate_x20process_tree_x29
+.Lgk651_521:
+	ldr r1, =0x3
+.Lgk651_522:
+	ldr r2, =gkfn__x28method_x20inspect_x20quaternion_x29
 	sub r2, r2, r10
-.Lgk638_1422:
+.Lgk651_523:
 	ldr r12, =__gk_symoff_method_set_bang
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_1423:
-.Lgk638_1424:
-.Lgk638_1425:
-.Lgk638_1426:
-.Lgk638_1427:
+.Lgk651_524:
+.Lgk651_525:
+.Lgk651_526:
+.Lgk651_527:
+.Lgk651_528:
 	add r12, r10, r3
 	blx r12
-.Lgk638_1428:
-.Lgk638_1429:
-	ldr r12, =__gk_symoff_nothing
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1430:
-.Lgk638_1431:
-	ldr r12, =__gk_symoff_entity_deactivate_handler
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1432:
-	ldr r12, =__gk_symoff_process
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1433:
-	ldr r1, =0xa
-.Lgk638_1434:
-	ldr r2, =gkfn__x28method_x20deactivate_x20process_x29
-	sub r2, r2, r10
-.Lgk638_1435:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1436:
-.Lgk638_1437:
-.Lgk638_1438:
-.Lgk638_1439:
-.Lgk638_1440:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1441:
-.Lgk638_1442:
-	mov r3, r11
-.Lgk638_1443:
-	ldr r12, =__gk_symoff__starvis_boot_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1444:
-	ldr r12, =__gk_symoff__starnk_dead_pool_star
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1445:
-.Lgk638_1446:
-	ldr r12, =__gk_symoff__stardefault_dead_pool_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1447:
-	ldr r12, =__gk_symoff__starnk_dead_pool_star
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1448:
-.Lgk638_1449:
-	ldr r12, =__gk_symoff__starpickup_dead_pool_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1450:
-	ldr r3, =0xdd00
-.Lgk638_1451:
-	ldr r12, =__gk_symoff__stardead_pool_list_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1452:
-	ldr r12, =__gk_symoff_string
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1453:
-	ldr r1, =0x4
-.Lgk638_1454:
-	ldr r2, =gkfn__x28method_x20length_x20string_x29
-	sub r2, r2, r10
-.Lgk638_1455:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1456:
-.Lgk638_1457:
-.Lgk638_1458:
-.Lgk638_1459:
-.Lgk638_1460:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1461:
-.Lgk638_1462:
-	ldr r12, =__gk_symoff_string
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1463:
-	ldr r1, =0x5
-.Lgk638_1464:
-	ldr r2, =gkfn__x28method_x20asize_of_x20string_x29
-	sub r2, r2, r10
-.Lgk638_1465:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1466:
-.Lgk638_1467:
-.Lgk638_1468:
-.Lgk638_1469:
-.Lgk638_1470:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1471:
-.Lgk638_1472:
-	ldr r3, =gkfn_copy_string_lt_string
+.Lgk651_529:
+.Lgk651_530:
+	ldr r3, =gkfn_quaternion_axis_angle_bang
 	sub r3, r3, r10
-.Lgk638_1473:
-	ldr r12, =__gk_symoff_copy_string_lt_string
+.Lgk651_531:
+	ldr r12, =__gk_symoff_quaternion_axis_angle_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1474:
-	ldr r3, =gkfn_copyn_string_lt_string
+.Lgk651_532:
+	ldr r3, =gkfn_quaternion_vector_angle_bang
 	sub r3, r3, r10
-.Lgk638_1475:
-	ldr r12, =__gk_symoff_copyn_string_lt_string
+.Lgk651_533:
+	ldr r12, =__gk_symoff_quaternion_vector_angle_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1476:
-	ldr r3, =gkfn_substring_bang
+.Lgk651_534:
+	ldr r3, =gkfn_vector_angle_lt_quaternion_bang
 	sub r3, r3, r10
-.Lgk638_1477:
-	ldr r12, =__gk_symoff_substring_bang
+.Lgk651_535:
+	ldr r12, =__gk_symoff_vector_angle_lt_quaternion_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1478:
-	ldr r12, =__gk_symoff_string
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1479:
-	ldr r1, =0x0
-.Lgk638_1480:
-	ldr r2, =gkfn__x28method_x20new_x20string_x29
-	sub r2, r2, r10
-.Lgk638_1481:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1482:
-.Lgk638_1483:
-.Lgk638_1484:
-.Lgk638_1485:
-.Lgk638_1486:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1487:
-.Lgk638_1488:
-	ldr r3, =gkfn_string_eq
+.Lgk651_536:
+	ldr r3, =gkfn_quaternion_zero_bang
 	sub r3, r3, r10
-.Lgk638_1489:
-	ldr r12, =__gk_symoff_string_eq
+.Lgk651_537:
+	ldr r12, =__gk_symoff_quaternion_zero_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1490:
-	ldr r3, =gkfn_string_charp_eq
+.Lgk651_538:
+	ldr r3, =gkfn_quaternion_identity_bang
 	sub r3, r3, r10
-.Lgk638_1491:
-	ldr r12, =__gk_symoff_string_charp_eq
+.Lgk651_539:
+	ldr r12, =__gk_symoff_quaternion_identity_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1492:
-	ldr r3, =gkfn_name_eq
+.Lgk651_540:
+	ldr r3, =gkfn_quaternion_i_bang
 	sub r3, r3, r10
-.Lgk638_1493:
-	ldr r12, =__gk_symoff_name_eq
+.Lgk651_541:
+	ldr r12, =__gk_symoff_quaternion_i_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1494:
-	ldr r3, =gkfn_copyn_string_lt_charp
+.Lgk651_542:
+	ldr r3, =gkfn_quaternion_j_bang
 	sub r3, r3, r10
-.Lgk638_1495:
-	ldr r12, =__gk_symoff_copyn_string_lt_charp
+.Lgk651_543:
+	ldr r12, =__gk_symoff_quaternion_j_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1496:
-	ldr r3, =gkfn_string_lt_charp
+.Lgk651_544:
+	ldr r3, =gkfn_quaternion_k_bang
 	sub r3, r3, r10
-.Lgk638_1497:
-	ldr r12, =__gk_symoff_string_lt_charp
+.Lgk651_545:
+	ldr r12, =__gk_symoff_quaternion_k_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1498:
-	ldr r3, =gkfn_charp_lt_string
+.Lgk651_546:
+	ldr r3, =gkfn_quaternion_copy_bang
 	sub r3, r3, r10
-.Lgk638_1499:
-	ldr r12, =__gk_symoff_charp_lt_string
+.Lgk651_547:
+	ldr r12, =__gk_symoff_quaternion_copy_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1500:
-	ldr r3, =gkfn_copy_charp_lt_charp
+.Lgk651_548:
+	ldr r3, =gkfn_quaternion_set_bang
 	sub r3, r3, r10
-.Lgk638_1501:
-	ldr r12, =__gk_symoff_copy_charp_lt_charp
+.Lgk651_549:
+	ldr r12, =__gk_symoff_quaternion_set_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1502:
-	ldr r3, =gkfn_cat_string_lt_string
+.Lgk651_550:
+	ldr r3, =gkfn_quaternion_plus_bang
 	sub r3, r3, r10
-.Lgk638_1503:
-	ldr r12, =__gk_symoff_cat_string_lt_string
+.Lgk651_551:
+	ldr r12, =__gk_symoff_quaternion_plus_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1504:
-	ldr r3, =gkfn_catn_string_lt_charp
+.Lgk651_552:
+	ldr r3, =gkfn_quaternion__bang
 	sub r3, r3, r10
-.Lgk638_1505:
-	ldr r12, =__gk_symoff_catn_string_lt_charp
+.Lgk651_553:
+	ldr r12, =__gk_symoff_quaternion__bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1506:
-	ldr r3, =gkfn_cat_string_lt_string_x5fto_x5fcharp
+.Lgk651_554:
+	ldr r3, =gkfn_quaternion_negate_bang
 	sub r3, r3, r10
-.Lgk638_1507:
-	ldr r12, =__gk_symoff_cat_string_lt_string_x5fto_x5fcharp
+.Lgk651_555:
+	ldr r12, =__gk_symoff_quaternion_negate_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1508:
-	ldr r3, =gkfn_append_character_to_string
+.Lgk651_556:
+	ldr r3, =gkfn_quaternion_conjugate_bang
 	sub r3, r3, r10
-.Lgk638_1509:
-	ldr r12, =__gk_symoff_append_character_to_string
+.Lgk651_557:
+	ldr r12, =__gk_symoff_quaternion_conjugate_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1510:
-	ldr r3, =gkfn_string_upcase
+.Lgk651_558:
+	ldr r3, =gkfn_quaternion_float_star_bang
 	sub r3, r3, r10
-.Lgk638_1511:
-	ldr r12, =__gk_symoff_string_upcase
+.Lgk651_559:
+	ldr r12, =__gk_symoff_quaternion_float_star_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1512:
-	ldr r3, =gkfn_string_downcase
+.Lgk651_560:
+	ldr r3, =gkfn_quaternion_float_sl_bang
 	sub r3, r3, r10
-.Lgk638_1513:
-	ldr r12, =__gk_symoff_string_downcase
+.Lgk651_561:
+	ldr r12, =__gk_symoff_quaternion_float_sl_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1514:
-	ldr r3, =gkfn_charp_basename
+.Lgk651_562:
+	ldr r3, =gkfn_quaternion_norm2
 	sub r3, r3, r10
-.Lgk638_1515:
-	ldr r12, =__gk_symoff_charp_basename
+.Lgk651_563:
+	ldr r12, =__gk_symoff_quaternion_norm2
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1516:
-	ldr r3, =gkfn_clear
+.Lgk651_564:
+	ldr r3, =gkfn_quaternion_norm
 	sub r3, r3, r10
-.Lgk638_1517:
-	ldr r12, =__gk_symoff_clear
+.Lgk651_565:
+	ldr r12, =__gk_symoff_quaternion_norm
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1518:
-	ldr r3, =gkfn_string_lt_q
+.Lgk651_566:
+	ldr r3, =gkfn_quaternion_normalize_bang
 	sub r3, r3, r10
-.Lgk638_1519:
-	ldr r12, =__gk_symoff_string_lt_q
+.Lgk651_567:
+	ldr r12, =__gk_symoff_quaternion_normalize_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1520:
-	ldr r3, =gkfn_string_gt_q
+.Lgk651_568:
+	ldr r3, =gkfn_quaternion_inverse_bang
 	sub r3, r3, r10
-.Lgk638_1521:
-	ldr r12, =__gk_symoff_string_gt_q
+.Lgk651_569:
+	ldr r12, =__gk_symoff_quaternion_inverse_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1522:
-	ldr r3, =gkfn_string_lt_eq_q
+.Lgk651_570:
+	ldr r3, =gkfn_quaternion_dot
 	sub r3, r3, r10
-.Lgk638_1523:
-	ldr r12, =__gk_symoff_string_lt_eq_q
+.Lgk651_571:
+	ldr r12, =__gk_symoff_quaternion_dot
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1524:
-	ldr r3, =gkfn_string_gt_eq_q
+.Lgk651_572:
+	ldr r3, =gkfn_quaternion_right_mult_matrix_bang
 	sub r3, r3, r10
-.Lgk638_1525:
-	ldr r12, =__gk_symoff_string_gt_eq_q
+.Lgk651_573:
+	ldr r12, =__gk_symoff_quaternion_right_mult_matrix_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1526:
-	ldr r3, =gkfn_string_skip_to_char
+.Lgk651_574:
+	ldr r3, =gkfn_quaternion_left_mult_matrix_bang
 	sub r3, r3, r10
-.Lgk638_1527:
-	ldr r12, =__gk_symoff_string_skip_to_char
+.Lgk651_575:
+	ldr r12, =__gk_symoff_quaternion_left_mult_matrix_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1528:
-	ldr r3, =gkfn_string_cat_to_last_char
+.Lgk651_576:
+	ldr r3, =gkfn_quaternion__gtmatrix
 	sub r3, r3, r10
-.Lgk638_1529:
-	ldr r12, =__gk_symoff_string_cat_to_last_char
+.Lgk651_577:
+	ldr r12, =__gk_symoff_quaternion__gtmatrix
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1530:
-	ldr r3, =gkfn_string_skip_whitespace
+.Lgk651_578:
+	ldr r3, =gkfn_matrix__gtquaternion
 	sub r3, r3, r10
-.Lgk638_1531:
-	ldr r12, =__gk_symoff_string_skip_whitespace
+.Lgk651_579:
+	ldr r12, =__gk_symoff_matrix__gtquaternion
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1532:
-	ldr r3, =gkfn_string_suck_up_bang
+.Lgk651_580:
+	ldr r3, =gkfn_matrix_with_scale__gtquaternion
 	sub r3, r3, r10
-.Lgk638_1533:
-	ldr r12, =__gk_symoff_string_suck_up_bang
+.Lgk651_581:
+	ldr r12, =__gk_symoff_matrix_with_scale__gtquaternion
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1534:
-	ldr r3, =gkfn_string_strip_leading_whitespace_bang
-	sub r3, r3, r10
-.Lgk638_1535:
-	ldr r12, =__gk_symoff_string_strip_leading_whitespace_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1536:
-	ldr r3, =gkfn_string_strip_trailing_whitespace_bang
-	sub r3, r3, r10
-.Lgk638_1537:
-	ldr r12, =__gk_symoff_string_strip_trailing_whitespace_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1538:
-	ldr r3, =gkfn_string_strip_whitespace_bang
-	sub r3, r3, r10
-.Lgk638_1539:
-	ldr r12, =__gk_symoff_string_strip_whitespace_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1540:
-	ldr r3, =gkfn_string_get_arg_bang_bang
-	sub r3, r3, r10
-.Lgk638_1541:
-	ldr r12, =__gk_symoff_string_get_arg_bang_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1542:
-	ldr r3, =gkfn_string__gtint
-	sub r3, r3, r10
-.Lgk638_1543:
-	ldr r12, =__gk_symoff_string__gtint
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1544:
-	ldr r3, =gkfn_string__gtfloat
-	sub r3, r3, r10
-.Lgk638_1545:
-	ldr r12, =__gk_symoff_string__gtfloat
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1546:
-	ldr r3, =gkfn_string_get_int32_bang_bang
-	sub r3, r3, r10
-.Lgk638_1547:
-	ldr r12, =__gk_symoff_string_get_int32_bang_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1548:
-	ldr r3, =gkfn_string_get_float_bang_bang
-	sub r3, r3, r10
-.Lgk638_1549:
-	ldr r12, =__gk_symoff_string_get_float_bang_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1550:
-	ldr r3, =gkfn_string_get_flag_bang_bang
-	sub r3, r3, r10
-.Lgk638_1551:
-	ldr r12, =__gk_symoff_string_get_flag_bang_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1552:
-	mov r3, r11
-.Lgk638_1553:
-	ldr r12, =__gk_symoff__stardebug_draw_pauseable_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1554:
-	ldr r12, =__gk_symoff__starstdcon0_star
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1555:
-	ldr r12, =__gk_symoff__starstdcon_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1556:
-	ldr r12, =__gk_symoff_state
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1557:
-	ldr r1, =0x0
-.Lgk638_1558:
-	ldr r2, =gkfn__x28method_x20new_x20state_x29
-	sub r2, r2, r10
-.Lgk638_1559:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1560:
-.Lgk638_1561:
-.Lgk638_1562:
-.Lgk638_1563:
-.Lgk638_1564:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1565:
-.Lgk638_1566:
-	ldr r3, =gkfn_inherit_state
-	sub r3, r3, r10
-.Lgk638_1567:
-	ldr r12, =__gk_symoff_inherit_state
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1568:
-	ldr r12, =__gk_symoff_state
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1569:
-	ldr r1, =0x2
-.Lgk638_1570:
-	ldr r2, =gkfn__x28method_x20print_x20state_x29
-	sub r2, r2, r10
-.Lgk638_1571:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1572:
-.Lgk638_1573:
-.Lgk638_1574:
-.Lgk638_1575:
-.Lgk638_1576:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1577:
-.Lgk638_1578:
-	ldr r3, =gkfn_send_event_function
-	sub r3, r3, r10
-.Lgk638_1579:
-	ldr r12, =__gk_symoff_send_event_function
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1580:
-	ldr r3, =gkfn_looping_code
-	sub r3, r3, r10
-.Lgk638_1581:
-	ldr r12, =__gk_symoff_looping_code
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1582:
-	ldr r3, =gkfn_kernel_copy_function
-	sub r3, r3, r10
-.Lgk638_1583:
-	ldr r12, =__gk_symoff_kernel_copy_function
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1584:
-	ldr r3, =gkfn_kernel_copy_to_kernel_ram
-	sub r3, r3, r10
-.Lgk638_1585:
-	ldr r12, =__gk_symoff_kernel_copy_to_kernel_ram
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1586:
-	ldr r3, =gkfn_kernel_write_function
-	sub r3, r3, r10
-.Lgk638_1587:
-	ldr r12, =__gk_symoff_kernel_write_function
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1588:
-	ldr r3, =gkfn_kernel_write
-	sub r3, r3, r10
-.Lgk638_1589:
-	ldr r12, =__gk_symoff_kernel_write
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1590:
-	ldr r3, =gkfn_kernel_read_function
-	sub r3, r3, r10
-.Lgk638_1591:
-	ldr r12, =__gk_symoff_kernel_read_function
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1592:
-	ldr r3, =gkfn_kernel_read
-	sub r3, r3, r10
-.Lgk638_1593:
-	ldr r12, =__gk_symoff_kernel_read
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1594:
-	ldr r3, =gkfn_kernel_check_hardwired_addresses
-	sub r3, r3, r10
-.Lgk638_1595:
-	ldr r12, =__gk_symoff_kernel_check_hardwired_addresses
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1596:
-	ldr r3, =gkfn_install_default_debug_handler
-	sub r3, r3, r10
-.Lgk638_1597:
-	ldr r12, =__gk_symoff_install_default_debug_handler
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1598:
-	ldr r3, =gkfn_return_from_exception
-	sub r3, r3, r10
-.Lgk638_1599:
-	ldr r12, =__gk_symoff_return_from_exception
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1600:
-	ldr r3, =gkfn_kernel_set_exception_vector
-	sub r3, r3, r10
-.Lgk638_1601:
-	ldr r12, =__gk_symoff_kernel_set_exception_vector
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1602:
-	ldr r3, =gkfn_kernel_set_interrupt_vector
-	sub r3, r3, r10
-.Lgk638_1603:
-	ldr r12, =__gk_symoff_kernel_set_interrupt_vector
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1604:
-	ldr r3, =gkfn_kernel_set_level2_vector
-	sub r3, r3, r10
-.Lgk638_1605:
-	ldr r12, =__gk_symoff_kernel_set_level2_vector
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1606:
-	ldr r3, =gkfn_deinstall_debug_handler
-	sub r3, r3, r10
-.Lgk638_1607:
-	ldr r12, =__gk_symoff_deinstall_debug_handler
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1608:
-	ldr r3, =gkfn_deinstall_debug_handlers
-	sub r3, r3, r10
-.Lgk638_1609:
-	ldr r12, =__gk_symoff_deinstall_debug_handlers
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1610:
-	ldr r3, =gkfn_resend_exception
-	sub r3, r3, r10
-.Lgk638_1611:
-	ldr r12, =__gk_symoff_resend_exception
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1612:
-	ldr r12, =__gk_symoff_trsqv
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1613:
-	ldr r1, =0x17
-.Lgk638_1614:
-	ldr r2, =gkfn__x28method_x20global_y_angle_to_point_x20trsqv_x29
-	sub r2, r2, r10
-.Lgk638_1615:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1616:
-.Lgk638_1617:
-.Lgk638_1618:
-.Lgk638_1619:
-.Lgk638_1620:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1621:
-.Lgk638_1622:
-	ldr r12, =__gk_symoff_trsqv
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1623:
-	ldr r1, =0x18
-.Lgk638_1624:
-	ldr r2, =gkfn__x28method_x20relative_y_angle_to_point_x20trsqv_x29
-	sub r2, r2, r10
-.Lgk638_1625:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1626:
-.Lgk638_1627:
-.Lgk638_1628:
-.Lgk638_1629:
-.Lgk638_1630:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1631:
-.Lgk638_1632:
-	ldr r3, =gkfn_box_vector_enside_q
-	sub r3, r3, r10
-.Lgk638_1633:
-	ldr r12, =__gk_symoff_box_vector_enside_q
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1634:
-	ldr r3, =gkfn_box_vector_inside_q
-	sub r3, r3, r10
-.Lgk638_1635:
-	ldr r12, =__gk_symoff_box_vector_inside_q
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1636:
-	ldr r12, =__gk_symoff_bounding_box
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1637:
-	ldr r1, =0xb
-.Lgk638_1638:
-	ldr r2, =gkfn__x28method_x20set_from_point_offset_bang_x20bounding_box_x29
-	sub r2, r2, r10
-.Lgk638_1639:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1640:
-.Lgk638_1641:
-.Lgk638_1642:
-.Lgk638_1643:
-.Lgk638_1644:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1645:
-.Lgk638_1646:
-	ldr r12, =__gk_symoff_bounding_box
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1647:
-	ldr r1, =0xa
-.Lgk638_1648:
-	ldr r2, =gkfn__x28method_x20add_point_bang_x20bounding_box_x29
-	sub r2, r2, r10
-.Lgk638_1649:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1650:
-.Lgk638_1651:
-.Lgk638_1652:
-.Lgk638_1653:
-.Lgk638_1654:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1655:
-.Lgk638_1656:
-	ldr r12, =__gk_symoff_bounding_box
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1657:
-	ldr r1, =0xf
-.Lgk638_1658:
-	ldr r2, =gkfn__x28method_x20add_box_bang_x20bounding_box_x29
-	sub r2, r2, r10
-.Lgk638_1659:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1660:
-.Lgk638_1661:
-.Lgk638_1662:
-.Lgk638_1663:
-.Lgk638_1664:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1665:
-.Lgk638_1666:
-	ldr r12, =__gk_symoff_bounding_box
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1667:
-	ldr r1, =0xc
-.Lgk638_1668:
-	ldr r2, =gkfn__x28method_x20set_from_point_offset_pad_bang_x20bounding_box_x29
-	sub r2, r2, r10
-.Lgk638_1669:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1670:
-.Lgk638_1671:
-.Lgk638_1672:
-.Lgk638_1673:
-.Lgk638_1674:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1675:
-.Lgk638_1676:
-	ldr r12, =__gk_symoff_bounding_box
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1677:
-	ldr r1, =0xd
-.Lgk638_1678:
-	ldr r2, =gkfn__x28method_x20set_from_sphere_bang_x20bounding_box_x29
-	sub r2, r2, r10
-.Lgk638_1679:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1680:
-.Lgk638_1681:
-.Lgk638_1682:
-.Lgk638_1683:
-.Lgk638_1684:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1685:
-.Lgk638_1686:
-	ldr r12, =__gk_symoff_bounding_box
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1687:
-	ldr r1, =0x9
-.Lgk638_1688:
-	ldr r2, =gkfn__x28method_x20add_spheres_bang_x20bounding_box_x29
-	sub r2, r2, r10
-.Lgk638_1689:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1690:
-.Lgk638_1691:
-.Lgk638_1692:
-.Lgk638_1693:
-.Lgk638_1694:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1695:
-.Lgk638_1696:
-	ldr r12, =__gk_symoff_bounding_box
-	add r12, r12, r11
-	ldr r0, [r10, r12]
 	b .Lgkpool_12
 	.ltorg
 .Lgkpool_12:
-.Lgk638_1697:
-	ldr r1, =0xe
-.Lgk638_1698:
-	ldr r2, =gkfn__x28method_x20set_from_spheres_bang_x20bounding_box_x29
-	sub r2, r2, r10
-.Lgk638_1699:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1700:
-.Lgk638_1701:
-.Lgk638_1702:
-.Lgk638_1703:
-.Lgk638_1704:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1705:
-.Lgk638_1706:
-	ldr r12, =__gk_symoff_transform
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1707:
-	ldr r1, =0x2
-.Lgk638_1708:
-	ldr r2, =gkfn__x28method_x20print_x20transform_x29
-	sub r2, r2, r10
-.Lgk638_1709:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1710:
-.Lgk638_1711:
-.Lgk638_1712:
-.Lgk638_1713:
-.Lgk638_1714:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1715:
-.Lgk638_1716:
-	ldr r12, =__gk_symoff_trs
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1717:
-	ldr r1, =0x0
-.Lgk638_1718:
-	ldr r2, =gkfn__x28method_x20new_x20trs_x29
-	sub r2, r2, r10
-.Lgk638_1719:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1720:
-.Lgk638_1721:
-.Lgk638_1722:
-.Lgk638_1723:
-.Lgk638_1724:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1725:
-.Lgk638_1726:
-	ldr r3, =gkfn_transform_matrix_calc_bang
+.Lgk651_582:
+	ldr r3, =gkfn_quaternion_vector_len
 	sub r3, r3, r10
-.Lgk638_1727:
-	ldr r12, =__gk_symoff_transform_matrix_calc_bang
+.Lgk651_583:
+	ldr r12, =__gk_symoff_quaternion_vector_len
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1728:
-	ldr r3, =gkfn_transform_matrix_parent_calc_bang
+.Lgk651_584:
+	ldr r3, =gkfn_quaternion_log_bang
 	sub r3, r3, r10
-.Lgk638_1729:
-	ldr r12, =__gk_symoff_transform_matrix_parent_calc_bang
+.Lgk651_585:
+	ldr r12, =__gk_symoff_quaternion_log_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1730:
-	ldr r3, =gkfn_trs_matrix_calc_bang
+.Lgk651_586:
+	ldr r3, =gkfn_quaternion_exp_bang
 	sub r3, r3, r10
-.Lgk638_1731:
-	ldr r12, =__gk_symoff_trs_matrix_calc_bang
+.Lgk651_587:
+	ldr r12, =__gk_symoff_quaternion_exp_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1732:
-	ldr r3, =gkfn_set_eul_bang
+.Lgk651_588:
+	ldr r3, =gkfn_quaternion_slerp_bang
 	sub r3, r3, r10
-.Lgk638_1733:
-	ldr r12, =__gk_symoff_set_eul_bang
+.Lgk651_589:
+	ldr r12, =__gk_symoff_quaternion_slerp_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1734:
-	ldr r3, =gkfn_eul__gtmatrix
+.Lgk651_590:
+	ldr r3, =gkfn_quaternion_pseudo_slerp_bang
 	sub r3, r3, r10
-.Lgk638_1735:
-	ldr r12, =__gk_symoff_eul__gtmatrix
+.Lgk651_591:
+	ldr r12, =__gk_symoff_quaternion_pseudo_slerp_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1736:
-	ldr r3, =gkfn_matrix__gteul
+.Lgk651_592:
+	ldr r3, =gkfn_quaternion_zxy_bang
 	sub r3, r3, r10
-.Lgk638_1737:
-	ldr r12, =__gk_symoff_matrix__gteul
+.Lgk651_593:
+	ldr r12, =__gk_symoff_quaternion_zxy_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1738:
-	ldr r3, =gkfn_eul__gtquat
+.Lgk651_594:
+	ldr r3, =gkfn_vector_x_quaternion_bang
 	sub r3, r3, r10
-.Lgk638_1739:
-	ldr r12, =__gk_symoff_eul__gtquat
+.Lgk651_595:
+	ldr r12, =__gk_symoff_vector_x_quaternion_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1740:
-	ldr r3, =gkfn_quat__gteul
+.Lgk651_596:
+	ldr r3, =gkfn_vector_y_quaternion_bang
 	sub r3, r3, r10
-.Lgk638_1741:
-	ldr r12, =__gk_symoff_quat__gteul
+.Lgk651_597:
+	ldr r12, =__gk_symoff_vector_y_quaternion_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1742:
-	ldr r3, =gkfn_vector_flatten_bang
+.Lgk651_598:
+	ldr r3, =gkfn_vector_z_quaternion_bang
 	sub r3, r3, r10
-.Lgk638_1743:
-	ldr r12, =__gk_symoff_vector_flatten_bang
+.Lgk651_599:
+	ldr r12, =__gk_symoff_vector_z_quaternion_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1744:
-	ldr r3, =gkfn_vector_reflect_bang
+.Lgk651_600:
+	ldr r3, =gkfn_quaternion_y_angle
 	sub r3, r3, r10
-.Lgk638_1745:
-	ldr r12, =__gk_symoff_vector_reflect_bang
+.Lgk651_601:
+	ldr r12, =__gk_symoff_quaternion_y_angle
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1746:
-	ldr r3, =gkfn_vector_reflect_flat_bang
+.Lgk651_602:
+	ldr r3, =gkfn_quaternion_vector_y_angle
 	sub r3, r3, r10
-.Lgk638_1747:
-	ldr r12, =__gk_symoff_vector_reflect_flat_bang
+.Lgk651_603:
+	ldr r12, =__gk_symoff_quaternion_vector_y_angle
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1748:
-	ldr r3, =gkfn_vector_reflect_true_flat_bang
+.Lgk651_604:
+	ldr r3, =gkfn_quaternion_rotate_local_x_bang
 	sub r3, r3, r10
-.Lgk638_1749:
-	ldr r12, =__gk_symoff_vector_reflect_true_flat_bang
+.Lgk651_605:
+	ldr r12, =__gk_symoff_quaternion_rotate_local_x_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1750:
-	ldr r3, =gkfn_vector_reflect_flat_above_bang
+.Lgk651_606:
+	ldr r3, =gkfn_quaternion_rotate_local_y_bang
 	sub r3, r3, r10
-.Lgk638_1751:
-	ldr r12, =__gk_symoff_vector_reflect_flat_above_bang
+.Lgk651_607:
+	ldr r12, =__gk_symoff_quaternion_rotate_local_y_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1752:
-	ldr r3, =gkfn_vector_segment_distance_point_bang
+.Lgk651_608:
+	ldr r3, =gkfn_quaternion_rotate_local_z_bang
 	sub r3, r3, r10
-.Lgk638_1753:
-	ldr r12, =__gk_symoff_vector_segment_distance_point_bang
+.Lgk651_609:
+	ldr r12, =__gk_symoff_quaternion_rotate_local_z_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1754:
-	ldr r3, =gkfn_vector_line_distance
+.Lgk651_610:
+	ldr r3, =gkfn_quaternion_rotate_y_bang
 	sub r3, r3, r10
-.Lgk638_1755:
-	ldr r12, =__gk_symoff_vector_line_distance
+.Lgk651_611:
+	ldr r12, =__gk_symoff_quaternion_rotate_y_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1756:
-	ldr r3, =gkfn_vector_line_distance_point_bang
+.Lgk651_612:
+	ldr r3, =gkfn_quaternion_rotate_x_bang
 	sub r3, r3, r10
-.Lgk638_1757:
-	ldr r12, =__gk_symoff_vector_line_distance_point_bang
+.Lgk651_613:
+	ldr r12, =__gk_symoff_quaternion_rotate_x_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1758:
-	ldr r3, =gkfn_vector_orient_by_quat_bang
+.Lgk651_614:
+	ldr r3, =gkfn_quaternion_rotate_z_bang
 	sub r3, r3, r10
-.Lgk638_1759:
-	ldr r12, =__gk_symoff_vector_orient_by_quat_bang
+.Lgk651_615:
+	ldr r12, =__gk_symoff_quaternion_rotate_z_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1760:
-	ldr r3, =gkfn_forward_down__gtinv_matrix
+.Lgk651_616:
+	ldr r3, =gkfn_quaternion_delta_y
 	sub r3, r3, r10
-.Lgk638_1761:
-	ldr r12, =__gk_symoff_forward_down__gtinv_matrix
+.Lgk651_617:
+	ldr r12, =__gk_symoff_quaternion_delta_y
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1762:
-	ldr r3, =gkfn_forward_down_nopitch__gtinv_matrix
+.Lgk651_618:
+	ldr r3, =gkfn_quaternion_rotate_y_to_vector_bang
 	sub r3, r3, r10
-.Lgk638_1763:
-	ldr r12, =__gk_symoff_forward_down_nopitch__gtinv_matrix
+.Lgk651_619:
+	ldr r12, =__gk_symoff_quaternion_rotate_y_to_vector_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1764:
-	ldr r3, =gkfn_forward_up_nopitch__gtinv_matrix
+.Lgk651_620:
+	ldr r3, =gkfn_vector_rotate_y_bang
 	sub r3, r3, r10
-.Lgk638_1765:
-	ldr r12, =__gk_symoff_forward_up_nopitch__gtinv_matrix
+.Lgk651_621:
+	ldr r12, =__gk_symoff_vector_rotate_y_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1766:
-	ldr r3, =gkfn_forward_up_nopitch__gtquaternion
+.Lgk651_622:
+	ldr r3, =gkfn_vector_y_angle
 	sub r3, r3, r10
-.Lgk638_1767:
-	ldr r12, =__gk_symoff_forward_up_nopitch__gtquaternion
+.Lgk651_623:
+	ldr r12, =__gk_symoff_vector_y_angle
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1768:
-	ldr r3, =gkfn_forward_up__gtquaternion
+.Lgk651_624:
+	ldr r3, =gkfn_vector_x_angle
 	sub r3, r3, r10
-.Lgk638_1769:
-	ldr r12, =__gk_symoff_forward_up__gtquaternion
+.Lgk651_625:
+	ldr r12, =__gk_symoff_vector_x_angle
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1770:
-	ldr r3, =gkfn_quaternion_from_two_vectors_bang
+.Lgk651_626:
+	ldr r3, =gkfn_quaterion_lt_rotate_y_vector
 	sub r3, r3, r10
-.Lgk638_1771:
-	ldr r12, =__gk_symoff_quaternion_from_two_vectors_bang
+.Lgk651_627:
+	ldr r12, =__gk_symoff_quaterion_lt_rotate_y_vector
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1772:
-	ldr r3, =gkfn_quaternion_from_two_vectors_max_angle_bang
-	sub r3, r3, r10
-.Lgk638_1773:
-	ldr r12, =__gk_symoff_quaternion_from_two_vectors_max_angle_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1774:
-	ldr r3, =gkfn_matrix_from_two_vectors_bang
-	sub r3, r3, r10
-.Lgk638_1775:
-	ldr r12, =__gk_symoff_matrix_from_two_vectors_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1776:
-	ldr r3, =gkfn_matrix_from_two_vectors_max_angle_bang
-	sub r3, r3, r10
-.Lgk638_1777:
-	ldr r12, =__gk_symoff_matrix_from_two_vectors_max_angle_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1778:
-	ldr r3, =gkfn_matrix_from_two_vectors_max_angle_partial_bang
-	sub r3, r3, r10
-.Lgk638_1779:
-	ldr r12, =__gk_symoff_matrix_from_two_vectors_max_angle_partial_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1780:
-	ldr r3, =gkfn_matrix_from_two_vectors_partial_linear_bang
-	sub r3, r3, r10
-.Lgk638_1781:
-	ldr r12, =__gk_symoff_matrix_from_two_vectors_partial_linear_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1782:
-	ldr r3, =gkfn_matrix_remove_z_rot
-	sub r3, r3, r10
-.Lgk638_1783:
-	ldr r12, =__gk_symoff_matrix_remove_z_rot
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1784:
-	ldr r3, =gkfn_matrix_rot_diff_bang
-	sub r3, r3, r10
-.Lgk638_1785:
-	ldr r12, =__gk_symoff_matrix_rot_diff_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1786:
-	ldr r3, =gkfn_quaternion_seek
-	sub r3, r3, r10
-.Lgk638_1787:
-	ldr r12, =__gk_symoff_quaternion_seek
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1788:
-	ldr r3, =gkfn_vector_deg_seek
-	sub r3, r3, r10
-.Lgk638_1789:
-	ldr r12, =__gk_symoff_vector_deg_seek
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1790:
-	ldr r3, =gkfn_vector_deg_slerp
-	sub r3, r3, r10
-.Lgk638_1791:
-	ldr r12, =__gk_symoff_vector_deg_slerp
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1792:
-	ldr r3, =gkfn_vector_vector_deg_slerp_bang
-	sub r3, r3, r10
-.Lgk638_1793:
-	ldr r12, =__gk_symoff_vector_vector_deg_slerp_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1794:
-	ldr r3, =gkfn_normal_of_plane
-	sub r3, r3, r10
-.Lgk638_1795:
-	ldr r12, =__gk_symoff_normal_of_plane
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1796:
-	ldr r3, =gkfn_vector_3pt_cross_bang
-	sub r3, r3, r10
-.Lgk638_1797:
-	ldr r12, =__gk_symoff_vector_3pt_cross_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1798:
-	ldr r3, =gkfn_point_in_triangle_cross
-	sub r3, r3, r10
-.Lgk638_1799:
-	ldr r12, =__gk_symoff_point_in_triangle_cross
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1800:
-	ldr r3, =gkfn_point_in_plane__lt_point_plusnormal_bang
-	sub r3, r3, r10
-.Lgk638_1801:
-	ldr r12, =__gk_symoff_point_in_plane__lt_point_plusnormal_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1802:
-	ldr r3, =gkfn_circle_circle_xz_intersect
-	sub r3, r3, r10
-.Lgk638_1803:
-	ldr r12, =__gk_symoff_circle_circle_xz_intersect
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1804:
-	ldr r3, =gkfn_circle_test
-	sub r3, r3, r10
-.Lgk638_1805:
-	ldr r12, =__gk_symoff_circle_test
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1806:
-	ldr r3, =gkfn_vector_circle_tangent_new
-	sub r3, r3, r10
-.Lgk638_1807:
-	ldr r12, =__gk_symoff_vector_circle_tangent_new
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1808:
-	ldr r3, =gkfn_vector_circle_tangent
-	sub r3, r3, r10
-.Lgk638_1809:
-	ldr r12, =__gk_symoff_vector_circle_tangent
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1810:
-	ldr r3, =gkfn_find_knot_span
-	sub r3, r3, r10
-.Lgk638_1811:
-	ldr r12, =__gk_symoff_find_knot_span
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1812:
-	ldr r3, =gkfn_calculate_basis_functions_vector_bang
-	sub r3, r3, r10
-.Lgk638_1813:
-	ldr r12, =__gk_symoff_calculate_basis_functions_vector_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1814:
-	ldr r3, =gkfn_curve_evaluate_bang
-	sub r3, r3, r10
-.Lgk638_1815:
-	ldr r12, =__gk_symoff_curve_evaluate_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1816:
-	ldr r3, =gkfn_curve_get_pos_bang
-	sub r3, r3, r10
-.Lgk638_1817:
-	ldr r12, =__gk_symoff_curve_get_pos_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1818:
-	ldr r3, =gkfn_curve_length
-	sub r3, r3, r10
-.Lgk638_1819:
-	ldr r12, =__gk_symoff_curve_length
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1820:
-	ldr r3, =gkfn_curve_copy_bang
-	sub r3, r3, r10
-.Lgk638_1821:
-	ldr r12, =__gk_symoff_curve_copy_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1822:
-	ldr r3, =gkfn_curve_closest_point
-	sub r3, r3, r10
-.Lgk638_1823:
-	ldr r12, =__gk_symoff_curve_closest_point
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1824:
-	ldr r3, =gkfn_vector_plane_distance
-	sub r3, r3, r10
-.Lgk638_1825:
-	ldr r12, =__gk_symoff_vector_plane_distance
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1826:
-	ldr r3, =0x10000
-.Lgk638_1827:
-.Lgk638_1828:
-	ldr r12, =__gk_symoff__starcurrent_sound_id_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1829:
-	mov r3, r11
-.Lgk638_1830:
-	ldr r12, =__gk_symoff__starsound_bank_1_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1831:
-	mov r3, r11
-.Lgk638_1832:
-	ldr r12, =__gk_symoff__starsound_bank_2_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1833:
+.Lgk651_628:
 	ldr r12, =__gk_symoff__stardebug_segment_star
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_1834:
+.Lgk651_629:
 	mov r2, r11
-.Lgk638_1835:
+.Lgk651_630:
 	cmp r3, r2
-	beq .Lgk638_1840
-.Lgk638_1836:
-	ldr r3, =gkfn_music_flava__gtstring
+	beq .Lgk651_635
+.Lgk651_631:
+	ldr r3, =gkfn_quaternion_validate
 	sub r3, r3, r10
-.Lgk638_1837:
-	ldr r12, =__gk_symoff_music_flava__gtstring
+.Lgk651_632:
+	ldr r12, =__gk_symoff_quaternion_validate
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1838:
-.Lgk638_1839:
-	b .Lgk638_1843
-.Lgk638_1840:
+.Lgk651_633:
+.Lgk651_634:
+	b .Lgk651_638
+.Lgk651_635:
 	ldr r12, =__gk_symoff_nothing
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_1841:
-	ldr r12, =__gk_symoff_music_flava__gtstring
+.Lgk651_636:
+	ldr r12, =__gk_symoff_quaternion_validate
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1842:
-.Lgk638_1843:
+.Lgk651_637:
+.Lgk651_638:
+	ldr r3, =gkfn_quaternion_xz_angle
+	sub r3, r3, r10
+.Lgk651_639:
+	ldr r12, =__gk_symoff_quaternion_xz_angle
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_640:
+	ldr r3, =gkfn_radmod
+	sub r3, r3, r10
+.Lgk651_641:
+	ldr r12, =__gk_symoff_radmod
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_642:
+	ldr r3, =gkfn_deg_
+	sub r3, r3, r10
+.Lgk651_643:
+	ldr r12, =__gk_symoff_deg_
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_644:
+	ldr r3, =gkfn_deg_diff
+	sub r3, r3, r10
+.Lgk651_645:
+	ldr r12, =__gk_symoff_deg_diff
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_646:
+	ldr r3, =gkfn_deg_seek
+	sub r3, r3, r10
+.Lgk651_647:
+	ldr r12, =__gk_symoff_deg_seek
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_648:
+	ldr r3, =gkfn_deg_seek_smooth
+	sub r3, r3, r10
+.Lgk651_649:
+	ldr r12, =__gk_symoff_deg_seek_smooth
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_650:
+	ldr r3, =gkfn_deg_lerp_clamp
+	sub r3, r3, r10
+.Lgk651_651:
+	ldr r12, =__gk_symoff_deg_lerp_clamp
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_652:
+	ldr r3, =0xc720
+.Lgk651_653:
+	ldr r12, =__gk_symoff_binary_table
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_654:
+	ldr r3, =0xc7b0
+.Lgk651_655:
+	ldr r12, =__gk_symoff_sincos_table
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_656:
+	ldr r3, =gkfn_sin
+	sub r3, r3, r10
+.Lgk651_657:
+	ldr r12, =__gk_symoff_sin
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_658:
+	ldr r3, =gkfn_sin_rad
+	sub r3, r3, r10
+.Lgk651_659:
+	ldr r12, =__gk_symoff_sin_rad
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_660:
+	ldr r3, =0xc840
+.Lgk651_661:
+	ldr r12, =__gk_symoff__starsin_poly_vec_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_662:
+	ldr r3, =0xc850
+.Lgk651_663:
+	ldr r12, =__gk_symoff__starsin_poly_vec2_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_664:
+	ldr r3, =gkfn_vector_sin_rad_bang
+	sub r3, r3, r10
+.Lgk651_665:
+	ldr r12, =__gk_symoff_vector_sin_rad_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_666:
+	ldr r3, =gkfn_cos_rad
+	sub r3, r3, r10
+.Lgk651_667:
+	ldr r12, =__gk_symoff_cos_rad
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_668:
+	ldr r3, =0xc860
+.Lgk651_669:
+	ldr r12, =__gk_symoff__starcos_poly_vec_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_670:
+	ldr r3, =gkfn_vector_cos_rad_bang
+	sub r3, r3, r10
+.Lgk651_671:
+	ldr r12, =__gk_symoff_vector_cos_rad_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_672:
+	ldr r3, =gkfn_vector_sincos_rad_bang
+	sub r3, r3, r10
+.Lgk651_673:
+	ldr r12, =__gk_symoff_vector_sincos_rad_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_674:
+	ldr r3, =gkfn_sincos_rad_bang
+	sub r3, r3, r10
+.Lgk651_675:
+	ldr r12, =__gk_symoff_sincos_rad_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_676:
+	ldr r3, =gkfn_sincos_bang
+	sub r3, r3, r10
+.Lgk651_677:
+	ldr r12, =__gk_symoff_sincos_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_678:
+	ldr r3, =gkfn_vector_rad_lt_vector_deg_bang
+	sub r3, r3, r10
+.Lgk651_679:
+	ldr r12, =__gk_symoff_vector_rad_lt_vector_deg_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_680:
+	ldr r3, =gkfn_vector_rad_lt_vector_deg_sl2_bang
+	sub r3, r3, r10
+.Lgk651_681:
+	ldr r12, =__gk_symoff_vector_rad_lt_vector_deg_sl2_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_682:
+	ldr r3, =gkfn_vector_sincos_bang
+	sub r3, r3, r10
+.Lgk651_683:
+	ldr r12, =__gk_symoff_vector_sincos_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_684:
+	ldr r3, =gkfn_tan_rad
+	sub r3, r3, r10
+.Lgk651_685:
+	ldr r12, =__gk_symoff_tan_rad
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_686:
+	ldr r3, =gkfn_cos
+	sub r3, r3, r10
+.Lgk651_687:
+	ldr r12, =__gk_symoff_cos
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_688:
+	ldr r3, =gkfn_tan
+	sub r3, r3, r10
+.Lgk651_689:
+	ldr r12, =__gk_symoff_tan
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_690:
+	ldr r3, =gkfn_atan0
+	sub r3, r3, r10
+.Lgk651_691:
+	ldr r12, =__gk_symoff_atan0
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_692:
+	ldr r3, =gkfn_atan_series_rad
+	sub r3, r3, r10
+.Lgk651_693:
+	ldr r12, =__gk_symoff_atan_series_rad
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_694:
+	ldr r3, =gkfn_atan_rad
+	sub r3, r3, r10
+.Lgk651_695:
+	ldr r12, =__gk_symoff_atan_rad
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_696:
+	ldr r3, =gkfn_sign
+	sub r3, r3, r10
+.Lgk651_697:
+	ldr r12, =__gk_symoff_sign
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_698:
+	ldr r3, =gkfn_atan2_rad
+	sub r3, r3, r10
+.Lgk651_699:
+	ldr r12, =__gk_symoff_atan2_rad
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_700:
+	ldr r3, =0xc890
+.Lgk651_701:
+	ldr r12, =__gk_symoff_exp_slead
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_702:
+	ldr r3, =0xc910
+.Lgk651_703:
+	ldr r12, =__gk_symoff_exp_strail
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_704:
+	ldr r3, =gkfn_exp
+	sub r3, r3, r10
+.Lgk651_705:
+	ldr r12, =__gk_symoff_exp
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_706:
+	ldr r3, =gkfn_atan
+	sub r3, r3, r10
+.Lgk651_707:
+	ldr r12, =__gk_symoff_atan
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_708:
+	ldr r3, =gkfn_asin
+	sub r3, r3, r10
+.Lgk651_709:
+	ldr r12, =__gk_symoff_asin
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_710:
+	ldr r3, =gkfn_acos
+	sub r3, r3, r10
+.Lgk651_711:
+	ldr r12, =__gk_symoff_acos
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_712:
+	ldr r3, =gkfn_acos_rad
+	sub r3, r3, r10
+.Lgk651_713:
+	ldr r12, =__gk_symoff_acos_rad
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_714:
+	ldr r3, =gkfn_sinerp
+	sub r3, r3, r10
+.Lgk651_715:
+	ldr r12, =__gk_symoff_sinerp
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_716:
+	ldr r3, =gkfn_sinerp_clamp
+	sub r3, r3, r10
+.Lgk651_717:
+	ldr r12, =__gk_symoff_sinerp_clamp
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_718:
+	ldr r3, =gkfn_coserp
+	sub r3, r3, r10
+.Lgk651_719:
+	ldr r12, =__gk_symoff_coserp
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_720:
+	ldr r3, =gkfn_coserp_clamp
+	sub r3, r3, r10
+.Lgk651_721:
+	ldr r12, =__gk_symoff_coserp_clamp
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_722:
+	ldr r3, =gkfn_coserp180
+	sub r3, r3, r10
+.Lgk651_723:
+	ldr r12, =__gk_symoff_coserp180
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_724:
+	ldr r3, =gkfn_coserp180_clamp
+	sub r3, r3, r10
+.Lgk651_725:
+	ldr r12, =__gk_symoff_coserp180_clamp
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_726:
+	ldr r3, =gkfn_ease_in_out
+	sub r3, r3, r10
+.Lgk651_727:
+	ldr r12, =__gk_symoff_ease_in_out
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_728:
 	ldr r3, =0x0
-.Lgk638_1844:
-.Lgk638_1845:
-	ldr r12, =__gk_symoff__startimer_reset_value_star
+.Lgk651_729:
+.Lgk651_730:
+	ldr r12, =__gk_symoff__starfake_scratchpad_data_star
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1846:
-	ldr r3, =0x2625a0
-.Lgk638_1847:
-.Lgk638_1848:
-	asr r3, r3, #8
-.Lgk638_1849:
-	ldr r12, =__gk_symoff__starticks_per_frame_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1850:
-	ldr r3, =gkfn_timer_init
-	sub r3, r3, r10
-.Lgk638_1851:
-	ldr r12, =__gk_symoff_timer_init
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1852:
-	ldr r12, =__gk_symoff_profile_bar
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1853:
-	ldr r1, =0x9
-.Lgk638_1854:
-	ldr r2, =gkfn__x28method_x20get_last_frame_time_stamp_x20profile_bar_x29
-	sub r2, r2, r10
-.Lgk638_1855:
-	ldr r12, =__gk_symoff_method_set_bang
+.Lgk651_731:
+	ldr r12, =__gk_symoff__starfake_scratchpad_data_star
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_1856:
-.Lgk638_1857:
-.Lgk638_1858:
-.Lgk638_1859:
-.Lgk638_1860:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1861:
-.Lgk638_1862:
-	ldr r3, =gkfn_timer_reset
-	sub r3, r3, r10
-.Lgk638_1863:
-	ldr r12, =__gk_symoff_timer_reset
+.Lgk651_732:
+	ldr r12, =__gk_symoff__starfake_scratchpad_stack_star
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1864:
-	ldr r3, =gkfn_timer_count
+.Lgk651_733:
+	ldr r3, =gkfn_identity
 	sub r3, r3, r10
-.Lgk638_1865:
-	ldr r12, =__gk_symoff_timer_count
+.Lgk651_734:
+	ldr r12, =__gk_symoff_identity
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1866:
-	ldr r3, =gkfn_disable_irq
+.Lgk651_735:
+	ldr r3, =gkfn_1_sl
 	sub r3, r3, r10
-.Lgk638_1867:
-	ldr r12, =__gk_symoff_disable_irq
+.Lgk651_736:
+	ldr r12, =__gk_symoff_1_sl
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1868:
-	ldr r3, =gkfn_enable_irq
+.Lgk651_737:
+	ldr r3, =gkfn__plus
 	sub r3, r3, r10
-.Lgk638_1869:
-	ldr r12, =__gk_symoff_enable_irq
+.Lgk651_738:
+	ldr r12, =__gk_symoff__plus
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1870:
-	ldr r3, =gkfn_stopwatch_init
+.Lgk651_739:
+	ldr r3, =gkfn__
 	sub r3, r3, r10
-.Lgk638_1871:
-	ldr r12, =__gk_symoff_stopwatch_init
+.Lgk651_740:
+	ldr r12, =__gk_symoff__
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1872:
-	ldr r3, =gkfn_stopwatch_reset
+.Lgk651_741:
+	ldr r3, =gkfn__star
 	sub r3, r3, r10
-.Lgk638_1873:
-	ldr r12, =__gk_symoff_stopwatch_reset
+.Lgk651_742:
+	ldr r12, =__gk_symoff__star
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1874:
-	ldr r3, =gkfn_stopwatch_start
+.Lgk651_743:
+	ldr r3, =gkfn__sl
 	sub r3, r3, r10
-.Lgk638_1875:
-	ldr r12, =__gk_symoff_stopwatch_start
+.Lgk651_744:
+	ldr r12, =__gk_symoff__sl
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1876:
-	ldr r3, =gkfn_stopwatch_stop
+.Lgk651_745:
+	ldr r3, =gkfn_ash
 	sub r3, r3, r10
-.Lgk638_1877:
-	ldr r12, =__gk_symoff_stopwatch_stop
+.Lgk651_746:
+	ldr r12, =__gk_symoff_ash
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1878:
-	ldr r3, =gkfn_stopwatch_begin
+.Lgk651_747:
+	ldr r3, =gkfn_mod
 	sub r3, r3, r10
-.Lgk638_1879:
-	ldr r12, =__gk_symoff_stopwatch_begin
+.Lgk651_748:
+	ldr r12, =__gk_symoff_mod
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1880:
-	ldr r3, =gkfn_stopwatch_end
+.Lgk651_749:
+	ldr r3, =gkfn_rem
 	sub r3, r3, r10
-.Lgk638_1881:
-	ldr r12, =__gk_symoff_stopwatch_end
+.Lgk651_750:
+	ldr r12, =__gk_symoff_rem
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1882:
-	ldr r3, =gkfn_stopwatch_elapsed_ticks
+.Lgk651_751:
+	ldr r3, =gkfn_abs
 	sub r3, r3, r10
-.Lgk638_1883:
-	ldr r12, =__gk_symoff_stopwatch_elapsed_ticks
+.Lgk651_752:
+	ldr r12, =__gk_symoff_abs
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1884:
-	ldr r3, =gkfn_stopwatch_elapsed_seconds
+.Lgk651_753:
+	ldr r3, =gkfn_min
 	sub r3, r3, r10
-.Lgk638_1885:
-	ldr r12, =__gk_symoff_stopwatch_elapsed_seconds
+.Lgk651_754:
+	ldr r12, =__gk_symoff_min
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_1886:
-	ldr r12, =__gk_symoff_dma_chcr
+.Lgk651_755:
+	ldr r3, =gkfn_max
+	sub r3, r3, r10
+.Lgk651_756:
+	ldr r12, =__gk_symoff_max
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_757:
+	ldr r3, =gkfn_logior
+	sub r3, r3, r10
+.Lgk651_758:
+	ldr r12, =__gk_symoff_logior
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_759:
+	ldr r3, =gkfn_logand
+	sub r3, r3, r10
+.Lgk651_760:
+	ldr r12, =__gk_symoff_logand
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_761:
+	ldr r3, =gkfn_lognor
+	sub r3, r3, r10
+.Lgk651_762:
+	ldr r12, =__gk_symoff_lognor
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_763:
+	ldr r3, =gkfn_logxor
+	sub r3, r3, r10
+.Lgk651_764:
+	ldr r12, =__gk_symoff_logxor
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_765:
+	ldr r3, =gkfn_lognot
+	sub r3, r3, r10
+.Lgk651_766:
+	ldr r12, =__gk_symoff_lognot
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_767:
+	ldr r3, =gkfn_false_func
+	sub r3, r3, r10
+.Lgk651_768:
+	ldr r12, =__gk_symoff_false_func
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_769:
+	ldr r3, =gkfn_true_func
+	sub r3, r3, r10
+.Lgk651_770:
+	ldr r12, =__gk_symoff_true_func
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_771:
+	ldr r12, =__gk_symoff_type
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_1887:
-	ldr r1, =0x3
-.Lgk638_1888:
-	ldr r2, =gkfn__x28method_x20inspect_x20dma_chcr_x29
-	sub r2, r2, r10
-.Lgk638_1889:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1890:
-.Lgk638_1891:
-.Lgk638_1892:
-.Lgk638_1893:
-.Lgk638_1894:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1895:
-.Lgk638_1896:
-	ldr r12, =__gk_symoff_vif_tag
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1897:
-	ldr r1, =0x3
-.Lgk638_1898:
-	ldr r2, =gkfn__x28method_x20inspect_x20vif_tag_x29
-	sub r2, r2, r10
-.Lgk638_1899:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1900:
-.Lgk638_1901:
-.Lgk638_1902:
-.Lgk638_1903:
-.Lgk638_1904:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1905:
-.Lgk638_1906:
-	ldr r3, =gkfn_dma_sync_fast
-	sub r3, r3, r10
-.Lgk638_1907:
-	ldr r12, =__gk_symoff_dma_sync_fast
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1908:
-	ldr r3, =gkfn_dma_send_no_scratch
-	sub r3, r3, r10
-.Lgk638_1909:
-	ldr r12, =__gk_symoff_dma_send_no_scratch
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1910:
-	ldr r3, =gkfn_dma_sync_with_count
-	sub r3, r3, r10
-.Lgk638_1911:
-	ldr r12, =__gk_symoff_dma_sync_with_count
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1912:
-	ldr r3, =gkfn_dma_count_until_done
-	sub r3, r3, r10
-.Lgk638_1913:
-	ldr r12, =__gk_symoff_dma_count_until_done
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1914:
-	ldr r3, =0x1ffff8
-.Lgk638_1915:
-	ldr r12, =__gk_symoff__starvu1_enable_user_menu_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1916:
-	ldr r12, =__gk_symoff__starvu1_enable_user_menu_star
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1917:
-	ldr r2, =0x40000
-.Lgk638_1918:
-.Lgk638_1919:
-	mvn r2, r2
-.Lgk638_1920:
-.Lgk638_1921:
-	and r3, r3, r2
-.Lgk638_1922:
-	ldr r12, =__gk_symoff__starvu1_enable_user_menu_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1923:
-	ldr r3, =0x0
-.Lgk638_1924:
-.Lgk638_1925:
-	ldr r12, =__gk_symoff__starvu1_enable_user_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1926:
-	ldr r3, =gkfn_dma_sync_hang
-	sub r3, r3, r10
-.Lgk638_1927:
-	ldr r12, =__gk_symoff_dma_sync_hang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1928:
-	ldr r3, =gkfn_dma_sync_crash
-	sub r3, r3, r10
-.Lgk638_1929:
-	ldr r12, =__gk_symoff_dma_sync_crash
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1930:
-	ldr r3, =gkfn_dma_send
-	sub r3, r3, r10
-.Lgk638_1931:
-	ldr r12, =__gk_symoff_dma_send
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1932:
-	ldr r3, =gkfn_dma_send_chain
-	sub r3, r3, r10
-.Lgk638_1933:
-	ldr r12, =__gk_symoff_dma_send_chain
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1934:
-	ldr r3, =gkfn_dma_send_chain_no_tte
-	sub r3, r3, r10
-.Lgk638_1935:
-	ldr r12, =__gk_symoff_dma_send_chain_no_tte
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1936:
-	ldr r3, =gkfn_dma_send_chain_no_flush
-	sub r3, r3, r10
-.Lgk638_1937:
-	ldr r12, =__gk_symoff_dma_send_chain_no_flush
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1938:
-	ldr r3, =gkfn_dma_send_to_spr
-	sub r3, r3, r10
-.Lgk638_1939:
-	ldr r12, =__gk_symoff_dma_send_to_spr
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1940:
-	ldr r3, =gkfn_dma_send_to_spr_no_flush
-	sub r3, r3, r10
-.Lgk638_1941:
-	ldr r12, =__gk_symoff_dma_send_to_spr_no_flush
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1942:
-	ldr r3, =gkfn_dma_send_from_spr
-	sub r3, r3, r10
-.Lgk638_1943:
-	ldr r12, =__gk_symoff_dma_send_from_spr
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1944:
-	ldr r3, =gkfn_dma_send_from_spr_no_flush
-	sub r3, r3, r10
-.Lgk638_1945:
-	ldr r12, =__gk_symoff_dma_send_from_spr_no_flush
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1946:
-	ldr r3, =gkfn_dma_initialize
-	sub r3, r3, r10
-.Lgk638_1947:
-	ldr r12, =__gk_symoff_dma_initialize
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1948:
-	ldr r3, =gkfn_clear_vu0_mem
-	sub r3, r3, r10
-.Lgk638_1949:
-	ldr r12, =__gk_symoff_clear_vu0_mem
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1950:
-	ldr r3, =gkfn_clear_vu1_mem
-	sub r3, r3, r10
-.Lgk638_1951:
-	ldr r12, =__gk_symoff_clear_vu1_mem
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1952:
-	ldr r3, =gkfn_dump_vu1_mem
-	sub r3, r3, r10
-.Lgk638_1953:
-	ldr r12, =__gk_symoff_dump_vu1_mem
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1954:
-	ldr r3, =gkfn_dump_vu1_range
-	sub r3, r3, r10
-.Lgk638_1955:
-	ldr r12, =__gk_symoff_dump_vu1_range
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1956:
-	ldr r3, =0x2
-.Lgk638_1957:
-	ldr r12, =__gk_symoff__starvideo_reset_parm_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1958:
-	ldr r3, =gkfn_reset_vif1_path
-	sub r3, r3, r10
-.Lgk638_1959:
-	ldr r12, =__gk_symoff_reset_vif1_path
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1960:
-	ldr r3, =gkfn_ultimate_memcpy
-	sub r3, r3, r10
-.Lgk638_1961:
-	ldr r12, =__gk_symoff_ultimate_memcpy
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1962:
-	ldr r3, =gkfn_symlink2
-	sub r3, r3, r10
-.Lgk638_1963:
-	ldr r12, =__gk_symoff_symlink2
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1964:
-	ldr r3, =gkfn_symlink3
-	sub r3, r3, r10
-.Lgk638_1965:
-	ldr r12, =__gk_symoff_symlink3
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1966:
-	ldr r12, =__gk_symoff_dma_buffer
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1967:
-	ldr r1, =0x0
-.Lgk638_1968:
-	ldr r2, =gkfn__x28method_x20new_x20dma_buffer_x29
-	sub r2, r2, r10
-.Lgk638_1969:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1970:
-.Lgk638_1971:
-.Lgk638_1972:
-.Lgk638_1973:
-.Lgk638_1974:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1975:
-.Lgk638_1976:
-	ldr r3, =gkfn_dma_buffer_inplace_new
-	sub r3, r3, r10
-.Lgk638_1977:
-	ldr r12, =__gk_symoff_dma_buffer_inplace_new
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_1978:
-	ldr r12, =__gk_symoff_dma_buffer
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1979:
-	ldr r1, =0x4
-.Lgk638_1980:
-	ldr r2, =gkfn__x28method_x20length_x20dma_buffer_x29
-	sub r2, r2, r10
-.Lgk638_1981:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_1982:
-.Lgk638_1983:
-.Lgk638_1984:
-.Lgk638_1985:
-.Lgk638_1986:
-	add r12, r10, r3
-	blx r12
-.Lgk638_1987:
-.Lgk638_1988:
-	ldr r12, =__gk_symoff_dma_buffer
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_1989:
+.Lgk651_772:
 	ldr r1, =0x5
-.Lgk638_1990:
-	ldr r2, =gkfn__x28method_x20asize_of_x20dma_buffer_x29
+.Lgk651_773:
+	ldr r2, =gkfn__x28method_x20asize_of_x20type_x29
 	sub r2, r2, r10
-.Lgk638_1991:
+.Lgk651_774:
 	ldr r12, =__gk_symoff_method_set_bang
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_1992:
-.Lgk638_1993:
-.Lgk638_1994:
-.Lgk638_1995:
-.Lgk638_1996:
+.Lgk651_775:
+.Lgk651_776:
+.Lgk651_777:
+.Lgk651_778:
+.Lgk651_779:
 	add r12, r10, r3
 	blx r12
-.Lgk638_1997:
-.Lgk638_1998:
-	ldr r3, =gkfn_dma_buffer_length
+.Lgk651_780:
+.Lgk651_781:
+	ldr r3, =gkfn_basic_type_q
 	sub r3, r3, r10
-.Lgk638_1999:
-	ldr r12, =__gk_symoff_dma_buffer_length
+.Lgk651_782:
+	ldr r12, =__gk_symoff_basic_type_q
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2000:
-	ldr r3, =gkfn_dma_buffer_free
+.Lgk651_783:
+	ldr r3, =gkfn_type_type_q
 	sub r3, r3, r10
-.Lgk638_2001:
-	ldr r12, =__gk_symoff_dma_buffer_free
+.Lgk651_784:
+	ldr r12, =__gk_symoff_type_type_q
 	add r12, r12, r11
 	str r3, [r10, r12]
+.Lgk651_785:
+	ldr r3, =gkfn_find_parent_method
+	sub r3, r3, r10
+.Lgk651_786:
+	ldr r12, =__gk_symoff_find_parent_method
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_787:
+	ldr r3, =gkfn_ref
+	sub r3, r3, r10
+.Lgk651_788:
+	ldr r12, =__gk_symoff_ref
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_789:
+	ldr r12, =__gk_symoff_pair
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_790:
+	ldr r1, =0x4
+.Lgk651_791:
+	ldr r2, =gkfn__x28method_x20length_x20pair_x29
+	sub r2, r2, r10
+.Lgk651_792:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_793:
+.Lgk651_794:
+.Lgk651_795:
+.Lgk651_796:
+.Lgk651_797:
+	add r12, r10, r3
+	blx r12
+.Lgk651_798:
+.Lgk651_799:
+	ldr r12, =__gk_symoff_pair
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_800:
+	ldr r1, =0x5
+.Lgk651_801:
+	ldr r2, =gkfn__x28method_x20asize_of_x20pair_x29
+	sub r2, r2, r10
+.Lgk651_802:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_803:
+.Lgk651_804:
+.Lgk651_805:
+.Lgk651_806:
+.Lgk651_807:
+	add r12, r10, r3
+	blx r12
+.Lgk651_808:
+.Lgk651_809:
+	ldr r3, =gkfn_last
+	sub r3, r3, r10
+.Lgk651_810:
+	ldr r12, =__gk_symoff_last
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_811:
+	ldr r3, =gkfn_member
+	sub r3, r3, r10
+.Lgk651_812:
+	ldr r12, =__gk_symoff_member
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_813:
+	ldr r3, =gkfn_nmember
+	sub r3, r3, r10
+.Lgk651_814:
+	ldr r12, =__gk_symoff_nmember
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_815:
+	ldr r3, =gkfn_assoc
+	sub r3, r3, r10
+.Lgk651_816:
+	ldr r12, =__gk_symoff_assoc
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_817:
+	ldr r3, =gkfn_assoce
+	sub r3, r3, r10
+.Lgk651_818:
+	ldr r12, =__gk_symoff_assoce
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_819:
+	ldr r3, =gkfn_nassoc
+	sub r3, r3, r10
+.Lgk651_820:
+	ldr r12, =__gk_symoff_nassoc
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_821:
+	ldr r3, =gkfn_nassoce
+	sub r3, r3, r10
+.Lgk651_822:
+	ldr r12, =__gk_symoff_nassoce
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_823:
+	ldr r3, =gkfn_append_bang
+	sub r3, r3, r10
+.Lgk651_824:
+	ldr r12, =__gk_symoff_append_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_825:
+	ldr r3, =gkfn_delete_bang
+	sub r3, r3, r10
+.Lgk651_826:
+	ldr r12, =__gk_symoff_delete_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_827:
+	ldr r3, =gkfn_delete_car_bang
+	sub r3, r3, r10
+.Lgk651_828:
+	ldr r12, =__gk_symoff_delete_car_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_829:
+	ldr r3, =gkfn_insert_cons_bang
+	sub r3, r3, r10
+.Lgk651_830:
+	ldr r12, =__gk_symoff_insert_cons_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_831:
+	ldr r3, =gkfn_sort
+	sub r3, r3, r10
+.Lgk651_832:
+	ldr r12, =__gk_symoff_sort
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_833:
+	ldr r12, =__gk_symoff_inline_array_class
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_834:
+	ldr r1, =0x0
+.Lgk651_835:
+	ldr r2, =gkfn__x28method_x20new_x20inline_array_class_x29
+	sub r2, r2, r10
+.Lgk651_836:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_837:
+.Lgk651_838:
+.Lgk651_839:
+.Lgk651_840:
+.Lgk651_841:
+	add r12, r10, r3
+	blx r12
+.Lgk651_842:
+.Lgk651_843:
+	ldr r12, =__gk_symoff_inline_array_class
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_844:
+	ldr r1, =0x4
+.Lgk651_845:
+	ldr r2, =gkfn__x28method_x20length_x20inline_array_class_x29
+	sub r2, r2, r10
+.Lgk651_846:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_847:
+.Lgk651_848:
+.Lgk651_849:
+.Lgk651_850:
+.Lgk651_851:
+	add r12, r10, r3
+	blx r12
+.Lgk651_852:
+.Lgk651_853:
+	ldr r12, =__gk_symoff_inline_array_class
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_854:
+	ldr r1, =0x5
+.Lgk651_855:
+	ldr r2, =gkfn__x28method_x20asize_of_x20inline_array_class_x29
+	sub r2, r2, r10
+.Lgk651_856:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
 	b .Lgkpool_13
 	.ltorg
 .Lgkpool_13:
-.Lgk638_2002:
-	ldr r3, =gkfn_dma_buffer_send
-	sub r3, r3, r10
-.Lgk638_2003:
-	ldr r12, =__gk_symoff_dma_buffer_send
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2004:
-	ldr r3, =gkfn_dma_buffer_send_chain
-	sub r3, r3, r10
-.Lgk638_2005:
-	ldr r12, =__gk_symoff_dma_buffer_send_chain
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2006:
-	ldr r3, =gkfn_dma_bucket_insert_tag
-	sub r3, r3, r10
-.Lgk638_2007:
-	ldr r12, =__gk_symoff_dma_bucket_insert_tag
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2008:
-	ldr r3, =gkfn_disasm_vif_details
-	sub r3, r3, r10
-.Lgk638_2009:
-	ldr r12, =__gk_symoff_disasm_vif_details
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2010:
-	ldr r3, =gkfn_disasm_vif_tag
-	sub r3, r3, r10
-.Lgk638_2011:
-	ldr r12, =__gk_symoff_disasm_vif_tag
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2012:
-	add r3, r11, #8
-.Lgk638_2013:
-	ldr r12, =__gk_symoff__stardma_disasm_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2014:
-	add r3, r11, #8
-.Lgk638_2015:
-	ldr r12, =__gk_symoff__starcheat_mode_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2016:
-	ldr r3, =gkfn_cpad_invalid_bang
-	sub r3, r3, r10
-.Lgk638_2017:
-	ldr r12, =__gk_symoff_cpad_invalid_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2018:
-	ldr r12, =__gk_symoff_cpad_info
+.Lgk651_857:
+.Lgk651_858:
+.Lgk651_859:
+.Lgk651_860:
+.Lgk651_861:
+	add r12, r10, r3
+	blx r12
+.Lgk651_862:
+.Lgk651_863:
+	ldr r12, =__gk_symoff_array
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_2019:
+.Lgk651_864:
 	ldr r1, =0x0
-.Lgk638_2020:
-	ldr r2, =gkfn__x28method_x20new_x20cpad_info_x29
+.Lgk651_865:
+	ldr r2, =gkfn__x28method_x20new_x20array_x29
 	sub r2, r2, r10
-.Lgk638_2021:
+.Lgk651_866:
 	ldr r12, =__gk_symoff_method_set_bang
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_2022:
-.Lgk638_2023:
-.Lgk638_2024:
-.Lgk638_2025:
-.Lgk638_2026:
+.Lgk651_867:
+.Lgk651_868:
+.Lgk651_869:
+.Lgk651_870:
+.Lgk651_871:
 	add r12, r10, r3
 	blx r12
-.Lgk638_2027:
-.Lgk638_2028:
-	ldr r12, =__gk_symoff_cpad_list
+.Lgk651_872:
+.Lgk651_873:
+	ldr r12, =__gk_symoff_array
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_2029:
-	ldr r1, =0x0
-.Lgk638_2030:
-	ldr r2, =gkfn__x28method_x20new_x20cpad_list_x29
+.Lgk651_874:
+	ldr r1, =0x4
+.Lgk651_875:
+	ldr r2, =gkfn__x28method_x20length_x20array_x29
 	sub r2, r2, r10
-.Lgk638_2031:
+.Lgk651_876:
 	ldr r12, =__gk_symoff_method_set_bang
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_2032:
-.Lgk638_2033:
-.Lgk638_2034:
-.Lgk638_2035:
-.Lgk638_2036:
+.Lgk651_877:
+.Lgk651_878:
+.Lgk651_879:
+.Lgk651_880:
+.Lgk651_881:
 	add r12, r10, r3
 	blx r12
-.Lgk638_2037:
-.Lgk638_2038:
-	ldr r12, =__gk_symoff_cpad_history_list
+.Lgk651_882:
+.Lgk651_883:
+	ldr r12, =__gk_symoff_array
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_2039:
-	ldr r1, =0x0
-.Lgk638_2040:
-	ldr r2, =gkfn__x28method_x20new_x20cpad_history_list_x29
-	sub r2, r2, r10
-.Lgk638_2041:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2042:
-.Lgk638_2043:
-.Lgk638_2044:
-.Lgk638_2045:
-.Lgk638_2046:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2047:
-.Lgk638_2048:
-	ldr r3, =gkfn_analog_input
-	sub r3, r3, r10
-.Lgk638_2049:
-	ldr r12, =__gk_symoff_analog_input
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2050:
-	ldr r3, =gkfn_cpad_set_buzz_bang
-	sub r3, r3, r10
-.Lgk638_2051:
-	ldr r12, =__gk_symoff_cpad_set_buzz_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2052:
-	mov r3, r11
-.Lgk638_2053:
-	ldr r12, =__gk_symoff__starcpad_debug_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2054:
-	ldr r3, =gkfn_buzz_stop_bang
-	sub r3, r3, r10
-.Lgk638_2055:
-	ldr r12, =__gk_symoff_buzz_stop_bang
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2056:
-	ldr r3, =gkfn_psm_size
-	sub r3, r3, r10
-.Lgk638_2057:
-	ldr r12, =__gk_symoff_psm_size
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2058:
-	ldr r3, =gkfn_psm_page_height
-	sub r3, r3, r10
-.Lgk638_2059:
-	ldr r12, =__gk_symoff_psm_page_height
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2060:
-	ldr r3, =gkfn_psm__gtstring
-	sub r3, r3, r10
-.Lgk638_2061:
-	ldr r12, =__gk_symoff_psm__gtstring
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2062:
-	ldr r12, =__gk_symoff_gif_packet
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2063:
-	ldr r1, =0x0
-.Lgk638_2064:
-	ldr r2, =gkfn__x28method_x20new_x20gif_packet_x29
-	sub r2, r2, r10
-.Lgk638_2065:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2066:
-.Lgk638_2067:
-.Lgk638_2068:
-.Lgk638_2069:
-.Lgk638_2070:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2071:
-.Lgk638_2072:
-	ldr r3, =gkfn_open_gif_packet
-	sub r3, r3, r10
-.Lgk638_2073:
-	ldr r12, =__gk_symoff_open_gif_packet
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2074:
-	ldr r3, =gkfn_add_reg_gif_packet
-	sub r3, r3, r10
-.Lgk638_2075:
-	ldr r12, =__gk_symoff_add_reg_gif_packet
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2076:
-	ldr r12, =__gk_symoff_draw_context
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2077:
-	ldr r1, =0x0
-.Lgk638_2078:
-	ldr r2, =gkfn__x28method_x20new_x20draw_context_x29
-	sub r2, r2, r10
-.Lgk638_2079:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2080:
-.Lgk638_2081:
-.Lgk638_2082:
-.Lgk638_2083:
-.Lgk638_2084:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2085:
-.Lgk638_2086:
-	ldr r3, =gkfn_draw_context_set_xy
-	sub r3, r3, r10
-.Lgk638_2087:
-	ldr r12, =__gk_symoff_draw_context_set_xy
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2088:
-	ldr r3, =gkfn_put_draw_env
-	sub r3, r3, r10
-.Lgk638_2089:
-	ldr r12, =__gk_symoff_put_draw_env
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2090:
-	ldr r12, =__gk_symoff_display_frame
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2091:
-	ldr r1, =0x0
-.Lgk638_2092:
-	ldr r2, =gkfn__x28method_x20new_x20display_frame_x29
-	sub r2, r2, r10
-.Lgk638_2093:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2094:
-.Lgk638_2095:
-.Lgk638_2096:
-.Lgk638_2097:
-.Lgk638_2098:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2099:
-.Lgk638_2100:
-	ldr r12, =__gk_symoff_display
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2101:
-	ldr r1, =0x0
-.Lgk638_2102:
-	ldr r2, =gkfn__x28method_x20new_x20display_x29
-	sub r2, r2, r10
-.Lgk638_2103:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2104:
-.Lgk638_2105:
-.Lgk638_2106:
-.Lgk638_2107:
-.Lgk638_2108:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2109:
-.Lgk638_2110:
-	ldr r12, =__gk_symoff_nothing
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2111:
-.Lgk638_2112:
-	ldr r12, =__gk_symoff__starpre_draw_hook_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2113:
-	ldr r12, =__gk_symoff_nothing
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2114:
-.Lgk638_2115:
-	ldr r12, =__gk_symoff__starpost_draw_hook_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2116:
-	ldr r12, =__gk_symoff_file_stream
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2117:
-	ldr r1, =0x0
-.Lgk638_2118:
-	ldr r2, =gkfn__x28method_x20new_x20file_stream_x29
-	sub r2, r2, r10
-.Lgk638_2119:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2120:
-.Lgk638_2121:
-.Lgk638_2122:
-.Lgk638_2123:
-.Lgk638_2124:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2125:
-.Lgk638_2126:
-	ldr r3, =gkfn_file_stream_read_string
-	sub r3, r3, r10
-.Lgk638_2127:
-	ldr r12, =__gk_symoff_file_stream_read_string
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2128:
-	ldr r12, =__gk_symoff_file_info
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2129:
-	ldr r1, =0x2
-.Lgk638_2130:
-	ldr r2, =gkfn__x28method_x20print_x20file_info_x29
-	sub r2, r2, r10
-.Lgk638_2131:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2132:
-.Lgk638_2133:
-.Lgk638_2134:
-.Lgk638_2135:
-.Lgk638_2136:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2137:
-.Lgk638_2138:
-	ldr r3, =gkfn_make_file_name
-	sub r3, r3, r10
-.Lgk638_2139:
-	ldr r12, =__gk_symoff_make_file_name
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2140:
-	ldr r3, =gkfn_make_vfile_name
-	sub r3, r3, r10
-.Lgk638_2141:
-	ldr r12, =__gk_symoff_make_vfile_name
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2142:
-	ldr r3, =gkfn_file_info_correct_version_q
-	sub r3, r3, r10
-.Lgk638_2143:
-	ldr r12, =__gk_symoff_file_info_correct_version_q
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2144:
-	ldr r12, =__gk_symoff_load_dir
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2145:
-	ldr r1, =0x0
-.Lgk638_2146:
-	ldr r2, =gkfn__x28method_x20new_x20load_dir_x29
-	sub r2, r2, r10
-.Lgk638_2147:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2148:
-.Lgk638_2149:
-.Lgk638_2150:
-.Lgk638_2151:
-.Lgk638_2152:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2153:
-.Lgk638_2154:
-	ldr r12, =__gk_symoff_load_dir_art_group
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2155:
-	ldr r1, =0x0
-.Lgk638_2156:
-	ldr r2, =gkfn__x28method_x20new_x20load_dir_art_group_x29
-	sub r2, r2, r10
-.Lgk638_2157:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2158:
-.Lgk638_2159:
-.Lgk638_2160:
-.Lgk638_2161:
-.Lgk638_2162:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2163:
-.Lgk638_2164:
-	ldr r12, =__gk_symoff_external_art_buffer
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2165:
-	ldr r1, =0x0
-.Lgk638_2166:
-	ldr r2, =gkfn__x28method_x20new_x20external_art_buffer_x29
-	sub r2, r2, r10
-.Lgk638_2167:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2168:
-.Lgk638_2169:
-.Lgk638_2170:
-.Lgk638_2171:
-.Lgk638_2172:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2173:
-.Lgk638_2174:
-	ldr r12, =__gk_symoff_external_art_control
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2175:
-	ldr r1, =0x0
-.Lgk638_2176:
-	ldr r2, =gkfn__x28method_x20new_x20external_art_control_x29
-	sub r2, r2, r10
-.Lgk638_2177:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2178:
-.Lgk638_2179:
-.Lgk638_2180:
-.Lgk638_2181:
-.Lgk638_2182:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2183:
-.Lgk638_2184:
-	ldr r3, =0x1f
-.Lgk638_2185:
-	ldr r12, =__gk_symoff__startexture_enable_user_menu_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2186:
-	ldr r3, =0x0
-.Lgk638_2187:
-	ldr r12, =__gk_symoff__startexture_enable_user_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2188:
-	ldr r3, =gkfn_texture_mip__gtsegment
-	sub r3, r3, r10
-.Lgk638_2189:
-	ldr r12, =__gk_symoff_texture_mip__gtsegment
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2190:
-	mov r3, r11
-.Lgk638_2191:
-.Lgk638_2192:
-	ldr r12, =__gk_symoff__startexture_page_dir_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2193:
-	ldr r3, =0x0
-.Lgk638_2194:
-	ldr r12, =__gk_symoff__starsky_base_vram_word_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2195:
-	ldr r3, =0x0
-.Lgk638_2196:
-	ldr r12, =__gk_symoff__starsky_base_block_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2197:
-	ldr r3, =0x0
-.Lgk638_2198:
-	ldr r12, =__gk_symoff__starsky_base_page_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2199:
-	ldr r3, =0x0
-.Lgk638_2200:
-	ldr r12, =__gk_symoff__stardepth_cue_base_vram_word_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2201:
-	ldr r3, =0x0
-.Lgk638_2202:
-	ldr r12, =__gk_symoff__stardepth_cue_base_block_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2203:
-	ldr r3, =0x0
-.Lgk638_2204:
-	ldr r12, =__gk_symoff__stardepth_cue_base_page_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2205:
-	ldr r3, =0x0
-.Lgk638_2206:
-	ldr r12, =__gk_symoff__stareyes_base_vram_word_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2207:
-	ldr r3, =0x0
-.Lgk638_2208:
-	ldr r12, =__gk_symoff__stareyes_base_block_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2209:
-	ldr r3, =0x0
-.Lgk638_2210:
-	ldr r12, =__gk_symoff__stareyes_base_page_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2211:
-	ldr r3, =0x0
-.Lgk638_2212:
-	ldr r12, =__gk_symoff__starocean_base_vram_word_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2213:
-	ldr r3, =0x0
-.Lgk638_2214:
-	ldr r12, =__gk_symoff__starocean_base_block_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2215:
-	ldr r3, =0x0
-.Lgk638_2216:
-	ldr r12, =__gk_symoff__starocean_base_page_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2217:
-	ldr r12, =__gk_symoff_level_vis_info
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2218:
+.Lgk651_884:
 	ldr r1, =0x5
-.Lgk638_2219:
-	ldr r2, =gkfn__x28method_x20asize_of_x20level_vis_info_x29
+.Lgk651_885:
+	ldr r2, =gkfn__x28method_x20asize_of_x20array_x29
 	sub r2, r2, r10
-.Lgk638_2220:
+.Lgk651_886:
 	ldr r12, =__gk_symoff_method_set_bang
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_2221:
-.Lgk638_2222:
-.Lgk638_2223:
-.Lgk638_2224:
-.Lgk638_2225:
+.Lgk651_887:
+.Lgk651_888:
+.Lgk651_889:
+.Lgk651_890:
+.Lgk651_891:
 	add r12, r10, r3
 	blx r12
-.Lgk638_2226:
-.Lgk638_2227:
-	ldr r3, =gkfn_fog_corrector_setup
+.Lgk651_892:
+.Lgk651_893:
+	ldr r3, =gkfn_mem_copy_bang
 	sub r3, r3, r10
-.Lgk638_2228:
-	ldr r12, =__gk_symoff_fog_corrector_setup
+.Lgk651_894:
+	ldr r12, =__gk_symoff_mem_copy_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2229:
-	ldr r12, =__gk_symoff_math_camera
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2230:
-	ldr r1, =0x0
-.Lgk638_2231:
-	ldr r2, =gkfn__x28method_x20new_x20math_camera_x29
-	sub r2, r2, r10
-.Lgk638_2232:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2233:
-.Lgk638_2234:
-.Lgk638_2235:
-.Lgk638_2236:
-.Lgk638_2237:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2238:
-.Lgk638_2239:
-	ldr r3, =gkfn_math_cam_start_smoothing
+.Lgk651_895:
+	ldr r3, =gkfn_qmem_copy_lt__bang
 	sub r3, r3, r10
-.Lgk638_2240:
-	ldr r12, =__gk_symoff_math_cam_start_smoothing
+.Lgk651_896:
+	ldr r12, =__gk_symoff_qmem_copy_lt__bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2241:
-	ldr r3, =gkfn_move_target_from_pad
+.Lgk651_897:
+	ldr r3, =gkfn_qmem_copy__gt_bang
 	sub r3, r3, r10
-.Lgk638_2242:
-	ldr r12, =__gk_symoff_move_target_from_pad
+.Lgk651_898:
+	ldr r12, =__gk_symoff_qmem_copy__gt_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2243:
-	ldr r3, =gkfn_transform_point_vector_bang
+.Lgk651_899:
+	ldr r3, =gkfn_mem_set32_bang
 	sub r3, r3, r10
-.Lgk638_2244:
-	ldr r12, =__gk_symoff_transform_point_vector_bang
+.Lgk651_900:
+	ldr r12, =__gk_symoff_mem_set32_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2245:
-	ldr r3, =gkfn_transform_point_qword_bang
+.Lgk651_901:
+	ldr r3, =gkfn_mem_or_bang
 	sub r3, r3, r10
-.Lgk638_2246:
-	ldr r12, =__gk_symoff_transform_point_qword_bang
+.Lgk651_902:
+	ldr r12, =__gk_symoff_mem_or_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2247:
-	ldr r3, =gkfn_transform_point_vector_scale_bang
+.Lgk651_903:
+	ldr r3, =gkfn_quad_copy_bang
 	sub r3, r3, r10
-.Lgk638_2248:
-	ldr r12, =__gk_symoff_transform_point_vector_scale_bang
+.Lgk651_904:
+	ldr r12, =__gk_symoff_quad_copy_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2249:
-	ldr r12, =__gk_symoff_font_context
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2250:
-	ldr r1, =0x9
-.Lgk638_2251:
-	ldr r2, =gkfn__x28method_x20set_mat_bang_x20font_context_x29
-	sub r2, r2, r10
-.Lgk638_2252:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2253:
-.Lgk638_2254:
-.Lgk638_2255:
-.Lgk638_2256:
-.Lgk638_2257:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2258:
-.Lgk638_2259:
-	ldr r12, =__gk_symoff_font_context
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2260:
-	ldr r1, =0xa
-.Lgk638_2261:
-	ldr r2, =gkfn__x28method_x20set_origin_bang_x20font_context_x29
-	sub r2, r2, r10
-.Lgk638_2262:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2263:
-.Lgk638_2264:
-.Lgk638_2265:
-.Lgk638_2266:
-.Lgk638_2267:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2268:
-.Lgk638_2269:
-	ldr r12, =__gk_symoff_font_context
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2270:
-	ldr r1, =0xb
-.Lgk638_2271:
-	ldr r2, =gkfn__x28method_x20set_depth_bang_x20font_context_x29
-	sub r2, r2, r10
-.Lgk638_2272:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2273:
-.Lgk638_2274:
-.Lgk638_2275:
-.Lgk638_2276:
-.Lgk638_2277:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2278:
-.Lgk638_2279:
-	ldr r12, =__gk_symoff_font_context
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2280:
-	ldr r1, =0xc
-.Lgk638_2281:
-	ldr r2, =gkfn__x28method_x20set_w_bang_x20font_context_x29
-	sub r2, r2, r10
-.Lgk638_2282:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2283:
-.Lgk638_2284:
-.Lgk638_2285:
-.Lgk638_2286:
-.Lgk638_2287:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2288:
-.Lgk638_2289:
-	ldr r12, =__gk_symoff_font_context
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2290:
-	ldr r1, =0xd
-.Lgk638_2291:
-	ldr r2, =gkfn__x28method_x20set_width_bang_x20font_context_x29
-	sub r2, r2, r10
-.Lgk638_2292:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2293:
-.Lgk638_2294:
-.Lgk638_2295:
-.Lgk638_2296:
-.Lgk638_2297:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2298:
-.Lgk638_2299:
-	ldr r12, =__gk_symoff_font_context
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2300:
-	ldr r1, =0xe
-.Lgk638_2301:
-	ldr r2, =gkfn__x28method_x20set_height_bang_x20font_context_x29
-	sub r2, r2, r10
-.Lgk638_2302:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2303:
-.Lgk638_2304:
-.Lgk638_2305:
-.Lgk638_2306:
-.Lgk638_2307:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2308:
-.Lgk638_2309:
-	ldr r12, =__gk_symoff_font_context
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2310:
-	ldr r1, =0xf
-.Lgk638_2311:
-	ldr r2, =gkfn__x28method_x20set_projection_bang_x20font_context_x29
-	sub r2, r2, r10
-.Lgk638_2312:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2313:
-.Lgk638_2314:
-.Lgk638_2315:
-.Lgk638_2316:
-.Lgk638_2317:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2318:
-.Lgk638_2319:
-	ldr r12, =__gk_symoff_font_context
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2320:
-	ldr r1, =0x10
-.Lgk638_2321:
-	ldr r2, =gkfn__x28method_x20set_color_bang_x20font_context_x29
-	sub r2, r2, r10
-.Lgk638_2322:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2323:
-.Lgk638_2324:
-.Lgk638_2325:
-.Lgk638_2326:
-.Lgk638_2327:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2328:
-.Lgk638_2329:
-	ldr r12, =__gk_symoff_font_context
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2330:
-	ldr r1, =0x11
-.Lgk638_2331:
-	ldr r2, =gkfn__x28method_x20set_flags_bang_x20font_context_x29
-	sub r2, r2, r10
-.Lgk638_2332:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2333:
-.Lgk638_2334:
-.Lgk638_2335:
-.Lgk638_2336:
-.Lgk638_2337:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2338:
-.Lgk638_2339:
-	ldr r12, =__gk_symoff_font_context
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2340:
-	ldr r1, =0x12
-.Lgk638_2341:
-	ldr r2, =gkfn__x28method_x20set_start_line_bang_x20font_context_x29
-	sub r2, r2, r10
-.Lgk638_2342:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2343:
-.Lgk638_2344:
-.Lgk638_2345:
-.Lgk638_2346:
-.Lgk638_2347:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2348:
-.Lgk638_2349:
-	ldr r12, =__gk_symoff_font_context
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2350:
-	ldr r1, =0x13
-.Lgk638_2351:
-	ldr r2, =gkfn__x28method_x20set_scale_bang_x20font_context_x29
-	sub r2, r2, r10
-.Lgk638_2352:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2353:
-.Lgk638_2354:
-.Lgk638_2355:
-.Lgk638_2356:
-.Lgk638_2357:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2358:
-.Lgk638_2359:
-	ldr r12, =__gk_symoff_font_context
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2360:
-	ldr r1, =0x0
-.Lgk638_2361:
-	ldr r2, =gkfn__x28method_x20new_x20font_context_x29
-	sub r2, r2, r10
-.Lgk638_2362:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2363:
-.Lgk638_2364:
-.Lgk638_2365:
-.Lgk638_2366:
-.Lgk638_2367:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2368:
-.Lgk638_2369:
-	ldr r3, =gkfn_put_display_alpha_env
+.Lgk651_905:
+	ldr r3, =gkfn_fact
 	sub r3, r3, r10
-.Lgk638_2370:
-	ldr r12, =__gk_symoff_put_display_alpha_env
+.Lgk651_906:
+	ldr r12, =__gk_symoff_fact
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2371:
-	ldr r3, =gkfn_set_display2
+.Lgk651_907:
+	ldr r3, =0x0
+.Lgk651_908:
+	ldr r2, =0x3
+.Lgk651_909:
+.Lgk651_910:
+.Lgk651_911:
+	lsl r3, r3, r2
+.Lgk651_912:
+	ldr r12, =__gk_symoff__starprint_column_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_913:
+	ldr r3, =gkfn_print
 	sub r3, r3, r10
-.Lgk638_2372:
-	ldr r12, =__gk_symoff_set_display2
+.Lgk651_914:
+	ldr r12, =__gk_symoff_print
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2373:
-	ldr r3, =gkfn_allocate_dma_buffers
+.Lgk651_915:
+	ldr r3, =gkfn_inspect
 	sub r3, r3, r10
-.Lgk638_2374:
-	ldr r12, =__gk_symoff_allocate_dma_buffers
+.Lgk651_916:
+	ldr r12, =__gk_symoff_inspect
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2375:
-	ldr r12, =__gk_symoff_profile_bar
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2376:
-	ldr r1, =0xb
-.Lgk638_2377:
-	ldr r2, =gkfn__x28method_x20add_frame_x20profile_bar_x29
-	sub r2, r2, r10
-.Lgk638_2378:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2379:
-.Lgk638_2380:
-.Lgk638_2381:
-.Lgk638_2382:
-.Lgk638_2383:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2384:
-.Lgk638_2385:
-	ldr r12, =__gk_symoff_profile_bar
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2386:
-	ldr r1, =0xa
-.Lgk638_2387:
-	ldr r2, =gkfn__x28method_x20reset_x20profile_bar_x29
-	sub r2, r2, r10
-.Lgk638_2388:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2389:
-.Lgk638_2390:
-.Lgk638_2391:
-.Lgk638_2392:
-.Lgk638_2393:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2394:
-.Lgk638_2395:
-	ldr r12, =__gk_symoff_profile_bar
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2396:
-	ldr r1, =0xc
-.Lgk638_2397:
-	ldr r2, =gkfn__x28method_x20add_end_frame_x20profile_bar_x29
-	sub r2, r2, r10
-.Lgk638_2398:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2399:
-.Lgk638_2400:
-.Lgk638_2401:
-.Lgk638_2402:
-.Lgk638_2403:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2404:
-.Lgk638_2405:
-	ldr r3, =0x710
-.Lgk638_2406:
-	ldr r12, =__gk_symoff__starprofile_x_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2407:
-	ldr r12, =__gk_symoff__starvideo_parms_star
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2408:
-	add r12, r10, r3
-	ldr r3, [r12, #16]
-.Lgk638_2409:
-.Lgk638_2410:
-	ldr r2, =0x8
-.Lgk638_2411:
-	add r3, r3, r2
-.Lgk638_2412:
-	ldr r12, =__gk_symoff__starprofile_y_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2413:
-	ldr r3, =0x1a0
-.Lgk638_2414:
-	ldr r12, =__gk_symoff__starprofile_w_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2415:
-	ldr r3, =0x8
-.Lgk638_2416:
-	ldr r12, =__gk_symoff__starprofile_h_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2417:
-	mov r3, r11
-.Lgk638_2418:
-	ldr r12, =__gk_symoff__starprofile_ticks_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2419:
-	ldr r3, =gkfn_screen_gradient
-	sub r3, r3, r10
-.Lgk638_2420:
-	ldr r12, =__gk_symoff_screen_gradient
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2421:
+.Lgk651_917:
 	ldr r12, =__gk_symoff__stardebug_segment_star
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_2422:
+.Lgk651_918:
 	mov r2, r11
-.Lgk638_2423:
+.Lgk651_919:
 	cmp r3, r2
-	beq .Lgk638_2428
+	beq .Lgk651_924
+.Lgk651_920:
+	ldr r3, =gkfn_mem_print
+	sub r3, r3, r10
+.Lgk651_921:
+	ldr r12, =__gk_symoff_mem_print
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_922:
+.Lgk651_923:
+	b .Lgk651_927
+.Lgk651_924:
+	ldr r12, =__gk_symoff_nothing
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_925:
+	ldr r12, =__gk_symoff_mem_print
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_926:
+.Lgk651_927:
+	add r3, r11, #-10
+.Lgk651_928:
+	ldr r12, =__gk_symoff__startrace_list_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_929:
+	ldr r3, =gkfn_print_tree_bitmask
+	sub r3, r3, r10
+.Lgk651_930:
+	ldr r12, =__gk_symoff_print_tree_bitmask
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_931:
+	ldr r3, =gkfn_breakpoint_range_set_bang
+	sub r3, r3, r10
+.Lgk651_932:
+	ldr r12, =__gk_symoff_breakpoint_range_set_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_933:
+	ldr r3, =gkfn_valid_q
+	sub r3, r3, r10
+.Lgk651_934:
+	ldr r12, =__gk_symoff_valid_q
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_935:
+	mov r3, r11
+.Lgk651_936:
+	ldr r12, =__gk_symoff__staruse_old_listener_print_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_937:
+	ldr r3, =0x2
+.Lgk651_938:
+	ldr r2, =0x10
+.Lgk651_939:
+.Lgk651_940:
+.Lgk651_941:
+	ldr r1, =0x0
+.Lgk651_942:
+	cmp r2, r1
+	ble .Lgk651_948
+.Lgk651_943:
+.Lgk651_944:
+.Lgk651_945:
+	lsl r3, r3, r2
+.Lgk651_946:
+.Lgk651_947:
+	b .Lgk651_954
+.Lgk651_948:
+	ldr r1, =0x0
+.Lgk651_949:
+	sub r1, r1, r2
+.Lgk651_950:
+.Lgk651_951:
+.Lgk651_952:
+	asr r3, r3, r1
+.Lgk651_953:
+.Lgk651_954:
+.Lgk651_955:
+.Lgk651_956:
+	ldr r2, =0x0
+.Lgk651_957:
+	orr r3, r3, r2
+.Lgk651_958:
+	ldr r2, =0x3
+.Lgk651_959:
+.Lgk651_960:
+.Lgk651_961:
+	lsl r3, r3, r2
+.Lgk651_962:
+	ldr r12, =__gk_symoff__starkernel_version_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_963:
+	ldr r3, =0x1
+.Lgk651_964:
+	ldr r2, =0x10
+.Lgk651_965:
+.Lgk651_966:
+.Lgk651_967:
+	ldr r1, =0x0
+.Lgk651_968:
+	cmp r2, r1
+	ble .Lgk651_974
+.Lgk651_969:
+.Lgk651_970:
+.Lgk651_971:
+	lsl r3, r3, r2
+.Lgk651_972:
+.Lgk651_973:
+	b .Lgk651_980
+.Lgk651_974:
+	ldr r1, =0x0
+.Lgk651_975:
+	sub r1, r1, r2
+.Lgk651_976:
+.Lgk651_977:
+.Lgk651_978:
+	asr r3, r3, r1
+.Lgk651_979:
+.Lgk651_980:
+.Lgk651_981:
+.Lgk651_982:
+	ldr r2, =0x2
+.Lgk651_983:
+	orr r3, r3, r2
+.Lgk651_984:
+	ldr r2, =0x3
+.Lgk651_985:
+.Lgk651_986:
+.Lgk651_987:
+	lsl r3, r3, r2
+.Lgk651_988:
+	ldr r12, =__gk_symoff__starirx_version_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_989:
+	ldr r12, =__gk_symoff_listener
+	add r3, r12, r11
+.Lgk651_990:
+	ldr r12, =__gk_symoff__starkernel_boot_mode_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_991:
+	mov r3, r11
+.Lgk651_992:
+.Lgk651_993:
+	ldr r12, =__gk_symoff__starkernel_boot_level_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_994:
+	ldr r3, =0x0
+.Lgk651_995:
+	ldr r12, =__gk_symoff__stardeci_count_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_996:
+	ldr r3, =0x0
+.Lgk651_997:
+	ldr r12, =__gk_symoff__starlast_loado_length_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_998:
+	ldr r3, =0x0
+.Lgk651_999:
+	ldr r12, =__gk_symoff__starlast_loado_global_usage_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1000:
+	ldr r3, =0x0
+.Lgk651_1001:
+	ldr r12, =__gk_symoff__starlast_loado_debug_usage_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1002:
+	ldr r12, =__gk_symoff_object
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1003:
+	ldr r1, =0x7
+.Lgk651_1004:
+	ldr r2, =gkfn__x28method_x20relocate_x20object_x29
+	sub r2, r2, r10
+.Lgk651_1005:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1006:
+.Lgk651_1007:
+.Lgk651_1008:
+.Lgk651_1009:
+.Lgk651_1010:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1011:
+.Lgk651_1012:
+	add r3, r11, #-10
+.Lgk651_1013:
+	ldr r12, =__gk_symoff__starkernel_packages_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1014:
+	ldr r3, =gkfn_load_package
+	sub r3, r3, r10
+.Lgk651_1015:
+	ldr r12, =__gk_symoff_load_package
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1016:
+	ldr r3, =gkfn_unload_package
+	sub r3, r3, r10
+.Lgk651_1017:
+	ldr r12, =__gk_symoff_unload_package
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1018:
+	ldr r12, =__gk_symoff_thread
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1019:
+	ldr r1, =0x1
+.Lgk651_1020:
+	ldr r2, =gkfn__x28method_x20delete_x20thread_x29
+	sub r2, r2, r10
+.Lgk651_1021:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1022:
+.Lgk651_1023:
+.Lgk651_1024:
+.Lgk651_1025:
+.Lgk651_1026:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1027:
+.Lgk651_1028:
+	ldr r12, =__gk_symoff_thread
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1029:
+	ldr r1, =0x2
+.Lgk651_1030:
+	ldr r2, =gkfn__x28method_x20print_x20thread_x29
+	sub r2, r2, r10
+.Lgk651_1031:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1032:
+.Lgk651_1033:
+.Lgk651_1034:
+.Lgk651_1035:
+.Lgk651_1036:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1037:
+.Lgk651_1038:
+	ldr r12, =__gk_symoff_thread
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1039:
+	ldr r1, =0x9
+.Lgk651_1040:
+	ldr r2, =gkfn__x28method_x20stack_size_set_bang_x20thread_x29
+	sub r2, r2, r10
+.Lgk651_1041:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1042:
+.Lgk651_1043:
+.Lgk651_1044:
+.Lgk651_1045:
+.Lgk651_1046:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1047:
+.Lgk651_1048:
+	ldr r12, =__gk_symoff_cpu_thread
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1049:
+	ldr r1, =0x0
+.Lgk651_1050:
+	ldr r2, =gkfn__x28method_x20new_x20cpu_thread_x29
+	sub r2, r2, r10
+.Lgk651_1051:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1052:
+.Lgk651_1053:
+.Lgk651_1054:
+.Lgk651_1055:
+.Lgk651_1056:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1057:
+.Lgk651_1058:
+	ldr r12, =__gk_symoff_cpu_thread
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1059:
+	ldr r1, =0x5
+.Lgk651_1060:
+	ldr r2, =gkfn__x28method_x20asize_of_x20cpu_thread_x29
+	sub r2, r2, r10
+.Lgk651_1061:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1062:
+.Lgk651_1063:
+.Lgk651_1064:
+.Lgk651_1065:
+.Lgk651_1066:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1067:
+.Lgk651_1068:
+	ldr r3, =gkfn_remove_exit
+	sub r3, r3, r10
+.Lgk651_1069:
+	ldr r12, =__gk_symoff_remove_exit
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1070:
+	ldr r12, =__gk_symoff__stardebug_segment_star
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1071:
+	mov r2, r11
+.Lgk651_1072:
+	cmp r3, r2
+	beq .Lgk651_1077
+.Lgk651_1073:
+	ldr r3, =gkfn_stream_lt_process_mask
+	sub r3, r3, r10
+.Lgk651_1074:
+	ldr r12, =__gk_symoff_stream_lt_process_mask
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1075:
+.Lgk651_1076:
+	b .Lgk651_1080
+.Lgk651_1077:
+	ldr r12, =__gk_symoff_nothing
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1078:
+	ldr r12, =__gk_symoff_stream_lt_process_mask
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1079:
+.Lgk651_1080:
+	ldr r12, =__gk_symoff_game
+	add r3, r12, r11
+.Lgk651_1081:
+	ldr r12, =__gk_symoff__starmaster_mode_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1082:
+	mov r3, r11
+.Lgk651_1083:
+	ldr r12, =__gk_symoff__starpause_lock_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1084:
+	ldr r12, =__gk_symoff_process_tree
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1085:
+	ldr r1, =0x2
+.Lgk651_1086:
+	ldr r2, =gkfn__x28method_x20print_x20process_tree_x29
+	sub r2, r2, r10
+.Lgk651_1087:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1088:
+.Lgk651_1089:
+.Lgk651_1090:
+.Lgk651_1091:
+.Lgk651_1092:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1093:
+.Lgk651_1094:
+	ldr r12, =__gk_symoff_process_tree
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1095:
+	ldr r1, =0x0
+.Lgk651_1096:
+	ldr r2, =gkfn__x28method_x20new_x20process_tree_x29
+	sub r2, r2, r10
+.Lgk651_1097:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1098:
+.Lgk651_1099:
+.Lgk651_1100:
+.Lgk651_1101:
+.Lgk651_1102:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1103:
+.Lgk651_1104:
+	ldr r12, =__gk_symoff_process_tree
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1105:
+	ldr r1, =0x3
+.Lgk651_1106:
+	ldr r2, =gkfn__x28method_x20inspect_x20process_tree_x29
+	sub r2, r2, r10
+.Lgk651_1107:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1108:
+.Lgk651_1109:
+.Lgk651_1110:
+.Lgk651_1111:
+.Lgk651_1112:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1113:
+.Lgk651_1114:
+	ldr r12, =__gk_symoff_process
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1115:
+	ldr r1, =0x0
+.Lgk651_1116:
+	ldr r2, =gkfn__x28method_x20new_x20process_x29
+	sub r2, r2, r10
+.Lgk651_1117:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1118:
+.Lgk651_1119:
+.Lgk651_1120:
+.Lgk651_1121:
+.Lgk651_1122:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1123:
+.Lgk651_1124:
+	ldr r3, =gkfn_inspect_process_heap
+	sub r3, r3, r10
+.Lgk651_1125:
+	ldr r12, =__gk_symoff_inspect_process_heap
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1126:
+	ldr r12, =__gk_symoff_process
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1127:
+	ldr r1, =0x3
+.Lgk651_1128:
+	ldr r2, =gkfn__x28method_x20inspect_x20process_x29
+	sub r2, r2, r10
+.Lgk651_1129:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1130:
+.Lgk651_1131:
+.Lgk651_1132:
+.Lgk651_1133:
+.Lgk651_1134:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1135:
+.Lgk651_1136:
+	ldr r12, =__gk_symoff_process
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1137:
+	ldr r1, =0x5
+.Lgk651_1138:
+	ldr r2, =gkfn__x28method_x20asize_of_x20process_x29
+	sub r2, r2, r10
+.Lgk651_1139:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1140:
+.Lgk651_1141:
+.Lgk651_1142:
+.Lgk651_1143:
+.Lgk651_1144:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1145:
+.Lgk651_1146:
+	ldr r12, =__gk_symoff_process
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1147:
+	ldr r1, =0x2
+.Lgk651_1148:
+	ldr r2, =gkfn__x28method_x20print_x20process_x29
+	sub r2, r2, r10
+.Lgk651_1149:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1150:
+.Lgk651_1151:
+.Lgk651_1152:
+.Lgk651_1153:
+.Lgk651_1154:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1155:
+.Lgk651_1156:
+	ldr r12, =__gk_symoff_dead_pool
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1157:
+	ldr r1, =0x0
+.Lgk651_1158:
+	ldr r2, =gkfn__x28method_x20new_x20dead_pool_x29
+	sub r2, r2, r10
+.Lgk651_1159:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1160:
+.Lgk651_1161:
+.Lgk651_1162:
+.Lgk651_1163:
+.Lgk651_1164:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1165:
+.Lgk651_1166:
+	ldr r12, =__gk_symoff_dead_pool
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1167:
+	ldr r1, =0xe
+.Lgk651_1168:
+	ldr r2, =gkfn__x28method_x20get_process_x20dead_pool_x29
+	sub r2, r2, r10
+.Lgk651_1169:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1170:
+.Lgk651_1171:
+.Lgk651_1172:
+.Lgk651_1173:
+.Lgk651_1174:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1175:
+.Lgk651_1176:
+	ldr r12, =__gk_symoff_dead_pool
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1177:
+	ldr r1, =0xf
+.Lgk651_1178:
+	ldr r2, =gkfn__x28method_x20return_process_x20dead_pool_x29
+	sub r2, r2, r10
+.Lgk651_1179:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1180:
+.Lgk651_1181:
+.Lgk651_1182:
+.Lgk651_1183:
+.Lgk651_1184:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1185:
+.Lgk651_1186:
+	ldr r12, =__gk_symoff_dead_pool_heap
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1187:
+	ldr r1, =0x0
+.Lgk651_1188:
+	ldr r2, =gkfn__x28method_x20new_x20dead_pool_heap_x29
+	sub r2, r2, r10
+.Lgk651_1189:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1190:
+.Lgk651_1191:
+.Lgk651_1192:
+.Lgk651_1193:
+.Lgk651_1194:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1195:
+.Lgk651_1196:
+	ldr r12, =__gk_symoff_dead_pool_heap
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1197:
+	ldr r1, =0x16
+.Lgk651_1198:
+	ldr r2, =gkfn__x28method_x20gap_location_x20dead_pool_heap_x29
+	sub r2, r2, r10
+.Lgk651_1199:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1200:
+.Lgk651_1201:
+.Lgk651_1202:
+.Lgk651_1203:
+.Lgk651_1204:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1205:
+.Lgk651_1206:
+	ldr r12, =__gk_symoff_dead_pool_heap
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1207:
+	ldr r1, =0x15
+.Lgk651_1208:
+	ldr r2, =gkfn__x28method_x20gap_size_x20dead_pool_heap_x29
+	sub r2, r2, r10
+.Lgk651_1209:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1210:
+.Lgk651_1211:
+.Lgk651_1212:
+.Lgk651_1213:
+.Lgk651_1214:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1215:
+.Lgk651_1216:
+	ldr r12, =__gk_symoff_dead_pool_heap
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1217:
+	ldr r1, =0x17
+.Lgk651_1218:
+	ldr r2, =gkfn__x28method_x20find_gap_x20dead_pool_heap_x29
+	sub r2, r2, r10
+.Lgk651_1219:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1220:
+.Lgk651_1221:
+.Lgk651_1222:
+.Lgk651_1223:
+.Lgk651_1224:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1225:
+.Lgk651_1226:
+	ldr r12, =__gk_symoff_dead_pool_heap
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1227:
+	ldr r1, =0x3
+.Lgk651_1228:
+	ldr r2, =gkfn__x28method_x20inspect_x20dead_pool_heap_x29
+	sub r2, r2, r10
+.Lgk651_1229:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1230:
+.Lgk651_1231:
+.Lgk651_1232:
+.Lgk651_1233:
+.Lgk651_1234:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1235:
+.Lgk651_1236:
+	ldr r12, =__gk_symoff_dead_pool_heap
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1237:
+	ldr r1, =0x5
+.Lgk651_1238:
+	ldr r2, =gkfn__x28method_x20asize_of_x20dead_pool_heap_x29
+	sub r2, r2, r10
+.Lgk651_1239:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1240:
+.Lgk651_1241:
+.Lgk651_1242:
+.Lgk651_1243:
+.Lgk651_1244:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1245:
+.Lgk651_1246:
+	ldr r12, =__gk_symoff_dead_pool_heap
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1247:
+	ldr r1, =0x13
+.Lgk651_1248:
+	ldr r2, =gkfn__x28method_x20memory_used_x20dead_pool_heap_x29
+	sub r2, r2, r10
+.Lgk651_1249:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1250:
+.Lgk651_1251:
+.Lgk651_1252:
+.Lgk651_1253:
+.Lgk651_1254:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1255:
+.Lgk651_1256:
+	ldr r12, =__gk_symoff_dead_pool_heap
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1257:
+	ldr r1, =0x14
+.Lgk651_1258:
+	ldr r2, =gkfn__x28method_x20memory_total_x20dead_pool_heap_x29
+	sub r2, r2, r10
+.Lgk651_1259:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1260:
+.Lgk651_1261:
+.Lgk651_1262:
+.Lgk651_1263:
+.Lgk651_1264:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1265:
+.Lgk651_1266:
+	ldr r12, =__gk_symoff_dead_pool_heap
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1267:
+	ldr r1, =0x19
+.Lgk651_1268:
+	ldr r2, =gkfn__x28method_x20memory_free_x20dead_pool_heap_x29
+	sub r2, r2, r10
+.Lgk651_1269:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1270:
+.Lgk651_1271:
+.Lgk651_1272:
+.Lgk651_1273:
+.Lgk651_1274:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1275:
+.Lgk651_1276:
+	ldr r12, =__gk_symoff_dead_pool_heap
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1277:
+	ldr r1, =0x1a
+.Lgk651_1278:
+	ldr r2, =gkfn__x28method_x20compact_time_x20dead_pool_heap_x29
+	sub r2, r2, r10
+.Lgk651_1279:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1280:
+.Lgk651_1281:
+.Lgk651_1282:
+.Lgk651_1283:
+.Lgk651_1284:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1285:
+.Lgk651_1286:
+	ldr r12, =__gk_symoff_dead_pool_heap
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1287:
+	ldr r1, =0x18
+.Lgk651_1288:
+	ldr r2, =gkfn__x28method_x20find_gap_by_size_x20dead_pool_heap_x29
+	sub r2, r2, r10
+.Lgk651_1289:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1290:
+.Lgk651_1291:
+.Lgk651_1292:
+.Lgk651_1293:
+.Lgk651_1294:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1295:
+.Lgk651_1296:
+	ldr r12, =__gk_symoff_dead_pool_heap
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1297:
+	ldr r1, =0xe
+.Lgk651_1298:
+	ldr r2, =gkfn__x28method_x20get_process_x20dead_pool_heap_x29
+	sub r2, r2, r10
+.Lgk651_1299:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1300:
+.Lgk651_1301:
+.Lgk651_1302:
+.Lgk651_1303:
+.Lgk651_1304:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1305:
+.Lgk651_1306:
+	ldr r12, =__gk_symoff_dead_pool_heap
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1307:
+	ldr r1, =0xf
+.Lgk651_1308:
+	ldr r2, =gkfn__x28method_x20return_process_x20dead_pool_heap_x29
+	sub r2, r2, r10
+.Lgk651_1309:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1310:
+.Lgk651_1311:
+.Lgk651_1312:
+.Lgk651_1313:
+.Lgk651_1314:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1315:
+.Lgk651_1316:
+	ldr r12, =__gk_symoff_dead_pool_heap
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1317:
+	ldr r1, =0x11
+.Lgk651_1318:
+	ldr r2, =gkfn__x28method_x20shrink_heap_x20dead_pool_heap_x29
+	sub r2, r2, r10
+.Lgk651_1319:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1320:
+.Lgk651_1321:
+.Lgk651_1322:
+.Lgk651_1323:
+.Lgk651_1324:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1325:
+.Lgk651_1326:
+	ldr r12, =__gk_symoff_dead_pool_heap
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1327:
+	ldr r1, =0x10
+.Lgk651_1328:
+	ldr r2, =gkfn__x28method_x20compact_x20dead_pool_heap_x29
+	sub r2, r2, r10
+.Lgk651_1329:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1330:
+.Lgk651_1331:
+.Lgk651_1332:
+.Lgk651_1333:
+.Lgk651_1334:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1335:
+.Lgk651_1336:
+	ldr r12, =__gk_symoff_dead_pool_heap
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1337:
+	ldr r1, =0x12
+.Lgk651_1338:
+	ldr r2, =gkfn__x28method_x20churn_x20dead_pool_heap_x29
+	sub r2, r2, r10
+.Lgk651_1339:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1340:
+.Lgk651_1341:
+.Lgk651_1342:
+.Lgk651_1343:
+.Lgk651_1344:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1345:
+.Lgk651_1346:
+	mov r3, r11
+.Lgk651_1347:
+.Lgk651_1348:
+	ldr r12, =__gk_symoff__starglobal_search_name_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1349:
+	ldr r3, =0x0
+.Lgk651_1350:
+	ldr r12, =__gk_symoff__starglobal_search_count_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1351:
+	ldr r3, =gkfn_process_by_name
+	sub r3, r3, r10
+.Lgk651_1352:
+	ldr r12, =__gk_symoff_process_by_name
+	add r12, r12, r11
+	str r3, [r10, r12]
 	b .Lgkpool_14
 	.ltorg
 .Lgkpool_14:
-.Lgk638_2424:
-	ldr r3, =gkfn_vif1_handler_debug
+.Lgk651_1353:
+	ldr r3, =gkfn_process_not_name
 	sub r3, r3, r10
-.Lgk638_2425:
-	ldr r12, =__gk_symoff_vif1_handler_debug
+.Lgk651_1354:
+	ldr r12, =__gk_symoff_process_not_name
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2426:
-.Lgk638_2427:
-	b .Lgk638_2431
-.Lgk638_2428:
+.Lgk651_1355:
+	ldr r3, =gkfn_process_count
+	sub r3, r3, r10
+.Lgk651_1356:
+	ldr r12, =__gk_symoff_process_count
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1357:
+	ldr r3, =gkfn_kill_by_name
+	sub r3, r3, r10
+.Lgk651_1358:
+	ldr r12, =__gk_symoff_kill_by_name
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1359:
+	ldr r3, =gkfn_kill_by_type
+	sub r3, r3, r10
+.Lgk651_1360:
+	ldr r12, =__gk_symoff_kill_by_type
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1361:
+	ldr r3, =gkfn_kill_not_name
+	sub r3, r3, r10
+.Lgk651_1362:
+	ldr r12, =__gk_symoff_kill_not_name
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1363:
+	ldr r3, =gkfn_kill_not_type
+	sub r3, r3, r10
+.Lgk651_1364:
+	ldr r12, =__gk_symoff_kill_not_type
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1365:
+	ldr r12, =__gk_symoff_process
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1366:
+	ldr r1, =0xc
+.Lgk651_1367:
+	ldr r2, =gkfn__x28method_x20run_logic_q_x20process_x29
+	sub r2, r2, r10
+.Lgk651_1368:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1369:
+.Lgk651_1370:
+.Lgk651_1371:
+.Lgk651_1372:
+.Lgk651_1373:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1374:
+.Lgk651_1375:
+	ldr r3, =gkfn_iterate_process_tree
+	sub r3, r3, r10
+.Lgk651_1376:
+	ldr r12, =__gk_symoff_iterate_process_tree
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1377:
+	ldr r3, =gkfn_execute_process_tree
+	sub r3, r3, r10
+.Lgk651_1378:
+	ldr r12, =__gk_symoff_execute_process_tree
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1379:
+	ldr r3, =gkfn_search_process_tree
+	sub r3, r3, r10
+.Lgk651_1380:
+	ldr r12, =__gk_symoff_search_process_tree
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1381:
+	ldr r3, =gkfn_kernel_dispatcher
+	sub r3, r3, r10
+.Lgk651_1382:
+	ldr r12, =__gk_symoff_kernel_dispatcher
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1383:
+	ldr r3, =gkfn_inspect_process_tree
+	sub r3, r3, r10
+.Lgk651_1384:
+	ldr r12, =__gk_symoff_inspect_process_tree
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1385:
+	ldr r3, =gkfn_throw
+	sub r3, r3, r10
+.Lgk651_1386:
+	ldr r12, =__gk_symoff_throw
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1387:
+	ldr r12, =__gk_symoff_protect_frame
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1388:
+	ldr r1, =0x0
+.Lgk651_1389:
+	ldr r2, =gkfn__x28method_x20new_x20protect_frame_x29
+	sub r2, r2, r10
+.Lgk651_1390:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1391:
+.Lgk651_1392:
+.Lgk651_1393:
+.Lgk651_1394:
+.Lgk651_1395:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1396:
+.Lgk651_1397:
+	ldr r3, =gkfn_previous_brother
+	sub r3, r3, r10
+.Lgk651_1398:
+	ldr r12, =__gk_symoff_previous_brother
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1399:
+	ldr r3, =gkfn_change_parent
+	sub r3, r3, r10
+.Lgk651_1400:
+	ldr r12, =__gk_symoff_change_parent
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1401:
+	ldr r3, =gkfn_change_brother
+	sub r3, r3, r10
+.Lgk651_1402:
+	ldr r12, =__gk_symoff_change_brother
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1403:
+	ldr r3, =gkfn_change_to_last_brother
+	sub r3, r3, r10
+.Lgk651_1404:
+	ldr r12, =__gk_symoff_change_to_last_brother
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1405:
+	ldr r12, =__gk_symoff_process
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1406:
+	ldr r1, =0x9
+.Lgk651_1407:
+	ldr r2, =gkfn__x28method_x20activate_x20process_x29
+	sub r2, r2, r10
+.Lgk651_1408:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1409:
+.Lgk651_1410:
+.Lgk651_1411:
+.Lgk651_1412:
+.Lgk651_1413:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1414:
+.Lgk651_1415:
+	ldr r3, =gkfn_run_function_in_process
+	sub r3, r3, r10
+.Lgk651_1416:
+	ldr r12, =__gk_symoff_run_function_in_process
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1417:
+	ldr r3, =gkfn_set_to_run
+	sub r3, r3, r10
+.Lgk651_1418:
+	ldr r12, =__gk_symoff_set_to_run
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1419:
+	ldr r12, =__gk_symoff_process_tree
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1420:
+	ldr r1, =0xa
+.Lgk651_1421:
+	ldr r2, =gkfn__x28method_x20deactivate_x20process_tree_x29
+	sub r2, r2, r10
+.Lgk651_1422:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1423:
+.Lgk651_1424:
+.Lgk651_1425:
+.Lgk651_1426:
+.Lgk651_1427:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1428:
+.Lgk651_1429:
 	ldr r12, =__gk_symoff_nothing
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_2429:
-	ldr r12, =__gk_symoff_vif1_handler_debug
+.Lgk651_1430:
+.Lgk651_1431:
+	ldr r12, =__gk_symoff_entity_deactivate_handler
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2430:
-.Lgk638_2431:
-	ldr r3, =0x0
-.Lgk638_2432:
-	ldr r12, =__gk_symoff__staroddeven_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2433:
-	ldr r12, =__gk_symoff_connection
+.Lgk651_1432:
+	ldr r12, =__gk_symoff_process
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_2434:
-	ldr r1, =0x3
-.Lgk638_2435:
-	ldr r2, =gkfn__x28method_x20inspect_x20connection_x29
-	sub r2, r2, r10
-.Lgk638_2436:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2437:
-.Lgk638_2438:
-.Lgk638_2439:
-.Lgk638_2440:
-.Lgk638_2441:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2442:
-.Lgk638_2443:
-	ldr r12, =__gk_symoff_connection
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2444:
-	ldr r1, =0xc
-.Lgk638_2445:
-	ldr r2, =gkfn__x28method_x20belongs_to_process_q_x20connection_x29
-	sub r2, r2, r10
-.Lgk638_2446:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2447:
-.Lgk638_2448:
-.Lgk638_2449:
-.Lgk638_2450:
-.Lgk638_2451:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2452:
-.Lgk638_2453:
-	ldr r12, =__gk_symoff_connection
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2454:
-	ldr r1, =0x2
-.Lgk638_2455:
-	ldr r2, =gkfn__x28method_x20print_x20connection_x29
-	sub r2, r2, r10
-.Lgk638_2456:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2457:
-.Lgk638_2458:
-.Lgk638_2459:
-.Lgk638_2460:
-.Lgk638_2461:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2462:
-.Lgk638_2463:
-	ldr r12, =__gk_symoff_connection
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2464:
-	ldr r1, =0x9
-.Lgk638_2465:
-	ldr r2, =gkfn__x28method_x20get_engine_x20connection_x29
-	sub r2, r2, r10
-.Lgk638_2466:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2467:
-.Lgk638_2468:
-.Lgk638_2469:
-.Lgk638_2470:
-.Lgk638_2471:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2472:
-.Lgk638_2473:
-	ldr r12, =__gk_symoff_connection
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2474:
+.Lgk651_1433:
 	ldr r1, =0xa
-.Lgk638_2475:
-	ldr r2, =gkfn__x28method_x20get_process_x20connection_x29
+.Lgk651_1434:
+	ldr r2, =gkfn__x28method_x20deactivate_x20process_x29
 	sub r2, r2, r10
-.Lgk638_2476:
+.Lgk651_1435:
 	ldr r12, =__gk_symoff_method_set_bang
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_2477:
-.Lgk638_2478:
-.Lgk638_2479:
-.Lgk638_2480:
-.Lgk638_2481:
+.Lgk651_1436:
+.Lgk651_1437:
+.Lgk651_1438:
+.Lgk651_1439:
+.Lgk651_1440:
 	add r12, r10, r3
 	blx r12
-.Lgk638_2482:
-.Lgk638_2483:
-	ldr r12, =__gk_symoff_connection
+.Lgk651_1441:
+.Lgk651_1442:
+	mov r3, r11
+.Lgk651_1443:
+	ldr r12, =__gk_symoff__starvis_boot_star
 	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2484:
-	ldr r1, =0xb
-.Lgk638_2485:
-	ldr r2, =gkfn__x28method_x20belongs_to_engine_q_x20connection_x29
-	sub r2, r2, r10
-.Lgk638_2486:
-	ldr r12, =__gk_symoff_method_set_bang
+	str r3, [r10, r12]
+.Lgk651_1444:
+	ldr r12, =__gk_symoff__starnk_dead_pool_star
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_2487:
-.Lgk638_2488:
-.Lgk638_2489:
-.Lgk638_2490:
-.Lgk638_2491:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2492:
-.Lgk638_2493:
-	ldr r12, =__gk_symoff_engine
+.Lgk651_1445:
+.Lgk651_1446:
+	ldr r12, =__gk_symoff__stardefault_dead_pool_star
 	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2494:
-	ldr r1, =0x15
-.Lgk638_2495:
-	ldr r2, =gkfn__x28method_x20get_first_connectable_x20engine_x29
-	sub r2, r2, r10
-.Lgk638_2496:
-	ldr r12, =__gk_symoff_method_set_bang
+	str r3, [r10, r12]
+.Lgk651_1447:
+	ldr r12, =__gk_symoff__starnk_dead_pool_star
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_2497:
-.Lgk638_2498:
-.Lgk638_2499:
-.Lgk638_2500:
-.Lgk638_2501:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2502:
-.Lgk638_2503:
-	ldr r12, =__gk_symoff_engine
+.Lgk651_1448:
+.Lgk651_1449:
+	ldr r12, =__gk_symoff__starpickup_dead_pool_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1450:
+	ldr r3, =0xdd00
+.Lgk651_1451:
+	ldr r12, =__gk_symoff__stardead_pool_list_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1452:
+	ldr r12, =__gk_symoff_string
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_2504:
-	ldr r1, =0x16
-.Lgk638_2505:
-	ldr r2, =gkfn__x28method_x20get_last_connectable_x20engine_x29
-	sub r2, r2, r10
-.Lgk638_2506:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2507:
-.Lgk638_2508:
-.Lgk638_2509:
-.Lgk638_2510:
-.Lgk638_2511:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2512:
-.Lgk638_2513:
-	ldr r12, =__gk_symoff_engine
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2514:
-	ldr r1, =0x17
-.Lgk638_2515:
-	ldr r2, =gkfn__x28method_x20unknown_1_x20engine_x29
-	sub r2, r2, r10
-.Lgk638_2516:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2517:
-.Lgk638_2518:
-.Lgk638_2519:
-.Lgk638_2520:
-.Lgk638_2521:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2522:
-.Lgk638_2523:
-	ldr r12, =__gk_symoff_engine
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2524:
-	ldr r1, =0x0
-.Lgk638_2525:
-	ldr r2, =gkfn__x28method_x20new_x20engine_x29
-	sub r2, r2, r10
-.Lgk638_2526:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2527:
-.Lgk638_2528:
-.Lgk638_2529:
-.Lgk638_2530:
-.Lgk638_2531:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2532:
-.Lgk638_2533:
-	ldr r12, =__gk_symoff_engine
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2534:
-	ldr r1, =0x2
-.Lgk638_2535:
-	ldr r2, =gkfn__x28method_x20print_x20engine_x29
-	sub r2, r2, r10
-.Lgk638_2536:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2537:
-.Lgk638_2538:
-.Lgk638_2539:
-.Lgk638_2540:
-.Lgk638_2541:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2542:
-.Lgk638_2543:
-	ldr r12, =__gk_symoff_engine
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2544:
-	ldr r1, =0x3
-.Lgk638_2545:
-	ldr r2, =gkfn__x28method_x20inspect_x20engine_x29
-	sub r2, r2, r10
-.Lgk638_2546:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2547:
-.Lgk638_2548:
-.Lgk638_2549:
-.Lgk638_2550:
-.Lgk638_2551:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2552:
-.Lgk638_2553:
-	ldr r12, =__gk_symoff_engine
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2554:
+.Lgk651_1453:
 	ldr r1, =0x4
-.Lgk638_2555:
-	ldr r2, =gkfn__x28method_x20length_x20engine_x29
+.Lgk651_1454:
+	ldr r2, =gkfn__x28method_x20length_x20string_x29
 	sub r2, r2, r10
-.Lgk638_2556:
+.Lgk651_1455:
 	ldr r12, =__gk_symoff_method_set_bang
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_2557:
-.Lgk638_2558:
-.Lgk638_2559:
-.Lgk638_2560:
-.Lgk638_2561:
+.Lgk651_1456:
+.Lgk651_1457:
+.Lgk651_1458:
+.Lgk651_1459:
+.Lgk651_1460:
 	add r12, r10, r3
 	blx r12
-.Lgk638_2562:
-.Lgk638_2563:
-	ldr r12, =__gk_symoff_engine
+.Lgk651_1461:
+.Lgk651_1462:
+	ldr r12, =__gk_symoff_string
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_2564:
+.Lgk651_1463:
 	ldr r1, =0x5
-.Lgk638_2565:
-	ldr r2, =gkfn__x28method_x20asize_of_x20engine_x29
+.Lgk651_1464:
+	ldr r2, =gkfn__x28method_x20asize_of_x20string_x29
 	sub r2, r2, r10
-.Lgk638_2566:
+.Lgk651_1465:
 	ldr r12, =__gk_symoff_method_set_bang
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_2567:
-.Lgk638_2568:
-.Lgk638_2569:
-.Lgk638_2570:
-.Lgk638_2571:
+.Lgk651_1466:
+.Lgk651_1467:
+.Lgk651_1468:
+.Lgk651_1469:
+.Lgk651_1470:
 	add r12, r10, r3
 	blx r12
-.Lgk638_2572:
-.Lgk638_2573:
-	ldr r12, =__gk_symoff_engine
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2574:
-	ldr r1, =0xa
-.Lgk638_2575:
-	ldr r2, =gkfn__x28method_x20apply_to_connections_x20engine_x29
-	sub r2, r2, r10
-.Lgk638_2576:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2577:
-.Lgk638_2578:
-.Lgk638_2579:
-.Lgk638_2580:
-.Lgk638_2581:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2582:
-.Lgk638_2583:
-	ldr r12, =__gk_symoff_engine
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2584:
-	ldr r1, =0xb
-.Lgk638_2585:
-	ldr r2, =gkfn__x28method_x20apply_to_connections_reverse_x20engine_x29
-	sub r2, r2, r10
-.Lgk638_2586:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2587:
-.Lgk638_2588:
-.Lgk638_2589:
-.Lgk638_2590:
-.Lgk638_2591:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2592:
-.Lgk638_2593:
-	ldr r12, =__gk_symoff_engine
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2594:
-	ldr r1, =0xc
-.Lgk638_2595:
-	ldr r2, =gkfn__x28method_x20execute_connections_x20engine_x29
-	sub r2, r2, r10
-.Lgk638_2596:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2597:
-.Lgk638_2598:
-.Lgk638_2599:
-.Lgk638_2600:
-.Lgk638_2601:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2602:
-.Lgk638_2603:
-	ldr r12, =__gk_symoff_engine
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2604:
-	ldr r1, =0xd
-.Lgk638_2605:
-	ldr r2, =gkfn__x28method_x20execute_connections_and_move_to_dead_x20engine_x29
-	sub r2, r2, r10
-.Lgk638_2606:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2607:
-.Lgk638_2608:
-.Lgk638_2609:
-.Lgk638_2610:
-.Lgk638_2611:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2612:
-.Lgk638_2613:
-	ldr r12, =__gk_symoff_engine
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2614:
-	ldr r1, =0xe
-.Lgk638_2615:
-	ldr r2, =gkfn__x28method_x20execute_connections_if_needed_x20engine_x29
-	sub r2, r2, r10
-.Lgk638_2616:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2617:
-.Lgk638_2618:
-.Lgk638_2619:
-.Lgk638_2620:
-.Lgk638_2621:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2622:
-.Lgk638_2623:
-	ldr r3, =gkfn_connection_process_apply
+.Lgk651_1471:
+.Lgk651_1472:
+	ldr r3, =gkfn_copy_string_lt_string
 	sub r3, r3, r10
-.Lgk638_2624:
-	ldr r12, =__gk_symoff_connection_process_apply
+.Lgk651_1473:
+	ldr r12, =__gk_symoff_copy_string_lt_string
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2625:
-	ldr r12, =__gk_symoff_engine
+.Lgk651_1474:
+	ldr r3, =gkfn_copyn_string_lt_string
+	sub r3, r3, r10
+.Lgk651_1475:
+	ldr r12, =__gk_symoff_copyn_string_lt_string
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1476:
+	ldr r3, =gkfn_substring_bang
+	sub r3, r3, r10
+.Lgk651_1477:
+	ldr r12, =__gk_symoff_substring_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1478:
+	ldr r12, =__gk_symoff_string
 	add r12, r12, r11
 	ldr r0, [r10, r12]
-.Lgk638_2626:
-	ldr r1, =0xf
-.Lgk638_2627:
-	ldr r2, =gkfn__x28method_x20add_connection_x20engine_x29
-	sub r2, r2, r10
-.Lgk638_2628:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2629:
-.Lgk638_2630:
-.Lgk638_2631:
-.Lgk638_2632:
-.Lgk638_2633:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2634:
-.Lgk638_2635:
-	ldr r12, =__gk_symoff_connection
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2636:
-	ldr r1, =0xd
-.Lgk638_2637:
-	ldr r2, =gkfn__x28method_x20move_to_dead_x20connection_x29
-	sub r2, r2, r10
-.Lgk638_2638:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2639:
-.Lgk638_2640:
-.Lgk638_2641:
-.Lgk638_2642:
-.Lgk638_2643:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2644:
-.Lgk638_2645:
-	ldr r12, =__gk_symoff_engine
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2646:
-	ldr r1, =0x10
-.Lgk638_2647:
-	ldr r2, =gkfn__x28method_x20remove_from_process_x20engine_x29
-	sub r2, r2, r10
-.Lgk638_2648:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2649:
-.Lgk638_2650:
-.Lgk638_2651:
-.Lgk638_2652:
-.Lgk638_2653:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2654:
-.Lgk638_2655:
-	ldr r12, =__gk_symoff_engine
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2656:
-	ldr r1, =0x11
-.Lgk638_2657:
-	ldr r2, =gkfn__x28method_x20remove_matching_x20engine_x29
-	sub r2, r2, r10
-.Lgk638_2658:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2659:
-.Lgk638_2660:
-.Lgk638_2661:
-.Lgk638_2662:
-.Lgk638_2663:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2664:
-.Lgk638_2665:
-	ldr r12, =__gk_symoff_engine
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2666:
-	ldr r1, =0x12
-.Lgk638_2667:
-	ldr r2, =gkfn__x28method_x20remove_all_x20engine_x29
-	sub r2, r2, r10
-.Lgk638_2668:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2669:
-.Lgk638_2670:
-.Lgk638_2671:
-.Lgk638_2672:
-.Lgk638_2673:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2674:
-.Lgk638_2675:
-	ldr r12, =__gk_symoff_engine
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2676:
-	ldr r1, =0x13
-.Lgk638_2677:
-	ldr r2, =gkfn__x28method_x20remove_by_param1_x20engine_x29
-	sub r2, r2, r10
-.Lgk638_2678:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2679:
-.Lgk638_2680:
-.Lgk638_2681:
-.Lgk638_2682:
-.Lgk638_2683:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2684:
-.Lgk638_2685:
-	ldr r12, =__gk_symoff_engine
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2686:
-	ldr r1, =0x14
-.Lgk638_2687:
-	ldr r2, =gkfn__x28method_x20remove_by_param2_x20engine_x29
-	sub r2, r2, r10
-.Lgk638_2688:
-	ldr r12, =__gk_symoff_method_set_bang
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2689:
-.Lgk638_2690:
-.Lgk638_2691:
-.Lgk638_2692:
-.Lgk638_2693:
-	add r12, r10, r3
-	blx r12
-.Lgk638_2694:
-.Lgk638_2695:
-	ldr r12, =__gk_symoff_setting_control
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2696:
+.Lgk651_1479:
 	ldr r1, =0x0
-.Lgk638_2697:
-	ldr r2, =gkfn__x28method_x20new_x20setting_control_x29
+.Lgk651_1480:
+	ldr r2, =gkfn__x28method_x20new_x20string_x29
 	sub r2, r2, r10
-.Lgk638_2698:
+.Lgk651_1481:
 	ldr r12, =__gk_symoff_method_set_bang
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_2699:
-.Lgk638_2700:
-.Lgk638_2701:
-.Lgk638_2702:
-.Lgk638_2703:
+.Lgk651_1482:
+.Lgk651_1483:
+.Lgk651_1484:
+.Lgk651_1485:
+.Lgk651_1486:
 	add r12, r10, r3
 	blx r12
-.Lgk638_2704:
-.Lgk638_2705:
-	mov r3, r11
-.Lgk638_2706:
-	ldr r12, =__gk_symoff__starstats_poly_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2707:
-	mov r3, r11
-.Lgk638_2708:
-	ldr r12, =__gk_symoff__starstats_memory_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2709:
-	mov r3, r11
-.Lgk638_2710:
-	ldr r12, =__gk_symoff__starstats_memory_short_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2711:
-	mov r3, r11
-.Lgk638_2712:
-	ldr r12, =__gk_symoff__starstats_collide_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2713:
-	mov r3, r11
-.Lgk638_2714:
-	ldr r12, =__gk_symoff__starstats_bsp_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2715:
-	mov r3, r11
-.Lgk638_2716:
-	ldr r12, =__gk_symoff__starstats_buffer_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2717:
-	mov r3, r11
-.Lgk638_2718:
-	ldr r12, =__gk_symoff__starstats_target_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2719:
-	mov r3, r11
-.Lgk638_2720:
-	ldr r12, =__gk_symoff__starstats_dma_test_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2721:
-	mov r3, r11
-.Lgk638_2722:
-	ldr r12, =__gk_symoff__starartist_all_visible_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2723:
-	mov r3, r11
-.Lgk638_2724:
-	ldr r12, =__gk_symoff__starartist_flip_visible_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2725:
-	mov r3, r11
-.Lgk638_2726:
-	ldr r12, =__gk_symoff__starartist_fix_visible_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2727:
-	mov r3, r11
-.Lgk638_2728:
-	ldr r12, =__gk_symoff__starartist_fix_frustum_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2729:
-	mov r3, r11
-.Lgk638_2730:
-	ldr r12, =__gk_symoff__starartist_error_spheres_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2731:
-	mov r3, r11
-.Lgk638_2732:
-	ldr r12, =__gk_symoff__starartist_use_menu_subdiv_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2733:
-	add r3, r11, #8
-.Lgk638_2734:
-	ldr r12, =__gk_symoff__stardisplay_profile_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2735:
-	mov r3, r11
-.Lgk638_2736:
-	ldr r12, =__gk_symoff__stardisplay_sidekick_stats_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2737:
-	mov r3, r11
-.Lgk638_2738:
-	ldr r12, =__gk_symoff__stardisplay_quad_stats_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2739:
-	mov r3, r11
-.Lgk638_2740:
-	ldr r12, =__gk_symoff__stardisplay_tri_stats_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2741:
-	mov r3, r11
-.Lgk638_2742:
-	ldr r12, =__gk_symoff__stardisplay_perf_stats_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2743:
-	mov r3, r11
-.Lgk638_2744:
-	ldr r12, =__gk_symoff__stardisplay_ground_stats_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2745:
-	mov r3, r11
-.Lgk638_2746:
-	ldr r12, =__gk_symoff__stardisplay_collision_marks_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2747:
-	mov r3, r11
-.Lgk638_2748:
-	ldr r12, =__gk_symoff__stardisplay_collide_cache_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2749:
-	mov r3, r11
-.Lgk638_2750:
-	ldr r12, =__gk_symoff__stardisplay_render_collision_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2751:
-	mov r3, r11
-.Lgk638_2752:
-	ldr r12, =__gk_symoff__stardisplay_hipri_collision_marks_star
+.Lgk651_1487:
+.Lgk651_1488:
+	ldr r3, =gkfn_string_eq
+	sub r3, r3, r10
+.Lgk651_1489:
+	ldr r12, =__gk_symoff_string_eq
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2753:
-	mov r3, r11
-.Lgk638_2754:
-	ldr r12, =__gk_symoff__stardisplay_edge_collision_marks_star
+.Lgk651_1490:
+	ldr r3, =gkfn_string_charp_eq
+	sub r3, r3, r10
+.Lgk651_1491:
+	ldr r12, =__gk_symoff_string_charp_eq
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2755:
-	mov r3, r11
-.Lgk638_2756:
-	ldr r12, =__gk_symoff__stardisplay_geo_marks_star
+.Lgk651_1492:
+	ldr r3, =gkfn_name_eq
+	sub r3, r3, r10
+.Lgk651_1493:
+	ldr r12, =__gk_symoff_name_eq
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2757:
-	mov r3, r11
-.Lgk638_2758:
-	ldr r12, =__gk_symoff__stardisplay_target_marks_star
+.Lgk651_1494:
+	ldr r3, =gkfn_copyn_string_lt_charp
+	sub r3, r3, r10
+.Lgk651_1495:
+	ldr r12, =__gk_symoff_copyn_string_lt_charp
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2759:
-	ldr r3, =0x0
-.Lgk638_2760:
-	ldr r12, =__gk_symoff__stardisplay_collide_history_star
+.Lgk651_1496:
+	ldr r3, =gkfn_string_lt_charp
+	sub r3, r3, r10
+.Lgk651_1497:
+	ldr r12, =__gk_symoff_string_lt_charp
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2761:
-	mov r3, r11
-.Lgk638_2762:
-	ldr r12, =__gk_symoff__stardisplay_xyz_axes_star
+.Lgk651_1498:
+	ldr r3, =gkfn_charp_lt_string
+	sub r3, r3, r10
+.Lgk651_1499:
+	ldr r12, =__gk_symoff_charp_lt_string
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2763:
-	mov r3, r11
-.Lgk638_2764:
-	ldr r12, =__gk_symoff__stardisplay_cam_collide_history_star
+.Lgk651_1500:
+	ldr r3, =gkfn_copy_charp_lt_charp
+	sub r3, r3, r10
+.Lgk651_1501:
+	ldr r12, =__gk_symoff_copy_charp_lt_charp
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2765:
-	mov r3, r11
-.Lgk638_2766:
-	ldr r12, =__gk_symoff__starrecord_cam_collide_history_star
+.Lgk651_1502:
+	ldr r3, =gkfn_cat_string_lt_string
+	sub r3, r3, r10
+.Lgk651_1503:
+	ldr r12, =__gk_symoff_cat_string_lt_string
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2767:
-	mov r3, r11
-.Lgk638_2768:
-	ldr r12, =__gk_symoff__stardisplay_cam_master_marks_star
+.Lgk651_1504:
+	ldr r3, =gkfn_catn_string_lt_charp
+	sub r3, r3, r10
+.Lgk651_1505:
+	ldr r12, =__gk_symoff_catn_string_lt_charp
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2769:
-	mov r3, r11
-.Lgk638_2770:
-	ldr r12, =__gk_symoff__stardisplay_cam_other_star
+.Lgk651_1506:
+	ldr r3, =gkfn_cat_string_lt_string_x5fto_x5fcharp
+	sub r3, r3, r10
+.Lgk651_1507:
+	ldr r12, =__gk_symoff_cat_string_lt_string_x5fto_x5fcharp
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2771:
-	mov r3, r11
-.Lgk638_2772:
-	ldr r12, =__gk_symoff__stardisplay_camera_marks_star
+.Lgk651_1508:
+	ldr r3, =gkfn_append_character_to_string
+	sub r3, r3, r10
+.Lgk651_1509:
+	ldr r12, =__gk_symoff_append_character_to_string
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2773:
-	mov r3, r11
-.Lgk638_2774:
-	ldr r12, =__gk_symoff__starcamera_no_mip_correction_star
+.Lgk651_1510:
+	ldr r3, =gkfn_string_upcase
+	sub r3, r3, r10
+.Lgk651_1511:
+	ldr r12, =__gk_symoff_string_upcase
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2775:
-	mov r3, r11
-.Lgk638_2776:
-	ldr r12, =__gk_symoff__stardisplay_cam_los_info_star
+.Lgk651_1512:
+	ldr r3, =gkfn_string_downcase
+	sub r3, r3, r10
+.Lgk651_1513:
+	ldr r12, =__gk_symoff_string_downcase
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2777:
-	mov r3, r11
-.Lgk638_2778:
-	ldr r12, =__gk_symoff__stardisplay_cam_los_debug_star
+.Lgk651_1514:
+	ldr r3, =gkfn_charp_basename
+	sub r3, r3, r10
+.Lgk651_1515:
+	ldr r12, =__gk_symoff_charp_basename
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2779:
-	mov r3, r11
-.Lgk638_2780:
-	ldr r12, =__gk_symoff__stardisplay_cam_los_marks_star
+.Lgk651_1516:
+	ldr r3, =gkfn_clear
+	sub r3, r3, r10
+.Lgk651_1517:
+	ldr r12, =__gk_symoff_clear
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2781:
-	mov r3, r11
-.Lgk638_2782:
-	ldr r12, =__gk_symoff__stardisplay_cam_coll_marks_star
+.Lgk651_1518:
+	ldr r3, =gkfn_string_lt_q
+	sub r3, r3, r10
+.Lgk651_1519:
+	ldr r12, =__gk_symoff_string_lt_q
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2783:
-	mov r3, r11
-.Lgk638_2784:
-	ldr r12, =__gk_symoff__stardisplay_camera_info_star
+.Lgk651_1520:
+	ldr r3, =gkfn_string_gt_q
+	sub r3, r3, r10
+.Lgk651_1521:
+	ldr r12, =__gk_symoff_string_gt_q
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2785:
-	mov r3, r11
-.Lgk638_2786:
-	ldr r12, =__gk_symoff__stardisplay_camera_old_stats_star
+.Lgk651_1522:
+	ldr r3, =gkfn_string_lt_eq_q
+	sub r3, r3, r10
+.Lgk651_1523:
+	ldr r12, =__gk_symoff_string_lt_eq_q
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2787:
-	mov r3, r11
-.Lgk638_2788:
-	ldr r12, =__gk_symoff__stardisplay_camera_last_attacker_star
+.Lgk651_1524:
+	ldr r3, =gkfn_string_gt_eq_q
+	sub r3, r3, r10
+.Lgk651_1525:
+	ldr r12, =__gk_symoff_string_gt_eq_q
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2789:
-	mov r3, r11
-.Lgk638_2790:
-	ldr r12, =__gk_symoff__stardisplay_file_info_star
+.Lgk651_1526:
+	ldr r3, =gkfn_string_skip_to_char
+	sub r3, r3, r10
+.Lgk651_1527:
+	ldr r12, =__gk_symoff_string_skip_to_char
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2791:
-	mov r3, r11
-.Lgk638_2792:
-	ldr r12, =__gk_symoff__stardisplay_actor_marks_star
+.Lgk651_1528:
+	ldr r3, =gkfn_string_cat_to_last_char
+	sub r3, r3, r10
+.Lgk651_1529:
+	ldr r12, =__gk_symoff_string_cat_to_last_char
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2793:
-	mov r3, r11
-.Lgk638_2794:
-	ldr r12, =__gk_symoff__stardisplay_ambient_hint_marks_star
+.Lgk651_1530:
+	ldr r3, =gkfn_string_skip_whitespace
+	sub r3, r3, r10
+.Lgk651_1531:
+	ldr r12, =__gk_symoff_string_skip_whitespace
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2795:
-	mov r3, r11
-.Lgk638_2796:
-	ldr r12, =__gk_symoff__stardisplay_ambient_sound_marks_star
+.Lgk651_1532:
+	ldr r3, =gkfn_string_suck_up_bang
+	sub r3, r3, r10
+.Lgk651_1533:
+	ldr r12, =__gk_symoff_string_suck_up_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2797:
-	mov r3, r11
-.Lgk638_2798:
-	ldr r12, =__gk_symoff__stardisplay_ambient_poi_marks_star
+.Lgk651_1534:
+	ldr r3, =gkfn_string_strip_leading_whitespace_bang
+	sub r3, r3, r10
+.Lgk651_1535:
+	ldr r12, =__gk_symoff_string_strip_leading_whitespace_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2799:
-	mov r3, r11
-.Lgk638_2800:
-	ldr r12, =__gk_symoff__stardisplay_ambient_light_marks_star
+.Lgk651_1536:
+	ldr r3, =gkfn_string_strip_trailing_whitespace_bang
+	sub r3, r3, r10
+.Lgk651_1537:
+	ldr r12, =__gk_symoff_string_strip_trailing_whitespace_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2801:
-	mov r3, r11
-.Lgk638_2802:
-	ldr r12, =__gk_symoff__stardisplay_ambient_dark_marks_star
+.Lgk651_1538:
+	ldr r3, =gkfn_string_strip_whitespace_bang
+	sub r3, r3, r10
+.Lgk651_1539:
+	ldr r12, =__gk_symoff_string_strip_whitespace_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2803:
-	mov r3, r11
-.Lgk638_2804:
-	ldr r12, =__gk_symoff__stardisplay_ambient_weather_off_marks_star
+.Lgk651_1540:
+	ldr r3, =gkfn_string_get_arg_bang_bang
+	sub r3, r3, r10
+.Lgk651_1541:
+	ldr r12, =__gk_symoff_string_get_arg_bang_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2805:
-	mov r3, r11
-.Lgk638_2806:
-	ldr r12, =__gk_symoff__stardisplay_ambient_ocean_off_marks_star
+.Lgk651_1542:
+	ldr r3, =gkfn_string__gtint
+	sub r3, r3, r10
+.Lgk651_1543:
+	ldr r12, =__gk_symoff_string__gtint
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2807:
-	mov r3, r11
-.Lgk638_2808:
-	ldr r12, =__gk_symoff__stardisplay_ambient_ocean_near_off_marks_star
+.Lgk651_1544:
+	ldr r3, =gkfn_string__gtfloat
+	sub r3, r3, r10
+.Lgk651_1545:
+	ldr r12, =__gk_symoff_string__gtfloat
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2809:
-	mov r3, r11
-.Lgk638_2810:
-	ldr r12, =__gk_symoff__stardisplay_ambient_music_marks_star
+.Lgk651_1546:
+	ldr r3, =gkfn_string_get_int32_bang_bang
+	sub r3, r3, r10
+.Lgk651_1547:
+	ldr r12, =__gk_symoff_string_get_int32_bang_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2811:
-	mov r3, r11
-.Lgk638_2812:
-	ldr r12, =__gk_symoff__stardisplay_sprite_info_star
+.Lgk651_1548:
+	ldr r3, =gkfn_string_get_float_bang_bang
+	sub r3, r3, r10
+.Lgk651_1549:
+	ldr r12, =__gk_symoff_string_get_float_bang_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2813:
-	add r3, r11, #8
-.Lgk638_2814:
-	ldr r12, =__gk_symoff__stardisplay_entity_errors_star
+.Lgk651_1550:
+	ldr r3, =gkfn_string_get_flag_bang_bang
+	sub r3, r3, r10
+.Lgk651_1551:
+	ldr r12, =__gk_symoff_string_get_flag_bang_bang
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2815:
+.Lgk651_1552:
 	mov r3, r11
-.Lgk638_2816:
-	ldr r12, =__gk_symoff__stardisplay_lights_star
+.Lgk651_1553:
+	ldr r12, =__gk_symoff__stardebug_draw_pauseable_star
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2817:
-	mov r3, r11
-.Lgk638_2818:
-	ldr r12, =__gk_symoff__stardisplay_instance_info_star
+.Lgk651_1554:
+	ldr r12, =__gk_symoff__starstdcon0_star
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2819:
-	mov r3, r11
-.Lgk638_2820:
-	ldr r12, =__gk_symoff__stardisplay_deci_count_star
+	ldr r3, [r10, r12]
+.Lgk651_1555:
+	ldr r12, =__gk_symoff__starstdcon_star
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2821:
-	mov r3, r11
-.Lgk638_2822:
-	ldr r12, =__gk_symoff__starsync_dma_star
+.Lgk651_1556:
+	ldr r12, =__gk_symoff_state
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2823:
-	ldr r3, =0x0
-.Lgk638_2824:
-	ldr r12, =__gk_symoff__stardisplay_strip_lines_star
+	ldr r0, [r10, r12]
+.Lgk651_1557:
+	ldr r1, =0x0
+.Lgk651_1558:
+	ldr r2, =gkfn__x28method_x20new_x20state_x29
+	sub r2, r2, r10
+.Lgk651_1559:
+	ldr r12, =__gk_symoff_method_set_bang
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2825:
-	mov r3, r11
-.Lgk638_2826:
-	ldr r12, =__gk_symoff__stardisplay_nav_marks_star
+	ldr r3, [r10, r12]
+.Lgk651_1560:
+.Lgk651_1561:
+.Lgk651_1562:
+.Lgk651_1563:
+.Lgk651_1564:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1565:
+.Lgk651_1566:
+	ldr r3, =gkfn_inherit_state
+	sub r3, r3, r10
+.Lgk651_1567:
+	ldr r12, =__gk_symoff_inherit_state
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2827:
-	mov r3, r11
-.Lgk638_2828:
-	ldr r12, =__gk_symoff__stardisplay_path_marks_star
+.Lgk651_1568:
+	ldr r12, =__gk_symoff_state
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2829:
-	mov r3, r11
-.Lgk638_2830:
-	ldr r12, =__gk_symoff__stardisplay_vol_marks_star
+	ldr r0, [r10, r12]
+.Lgk651_1569:
+	ldr r1, =0x2
+.Lgk651_1570:
+	ldr r2, =gkfn__x28method_x20print_x20state_x29
+	sub r2, r2, r10
+.Lgk651_1571:
+	ldr r12, =__gk_symoff_method_set_bang
 	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2831:
-	mov r3, r11
-.Lgk638_2832:
-	ldr r12, =__gk_symoff__stardisplay_water_marks_star
+	ldr r3, [r10, r12]
+.Lgk651_1572:
+.Lgk651_1573:
+.Lgk651_1574:
+.Lgk651_1575:
+.Lgk651_1576:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1577:
+.Lgk651_1578:
+	ldr r3, =gkfn_send_event_function
+	sub r3, r3, r10
+.Lgk651_1579:
+	ldr r12, =__gk_symoff_send_event_function
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2833:
-	mov r3, r11
-.Lgk638_2834:
-.Lgk638_2835:
-	ldr r12, =__gk_symoff__stardisplay_actor_anim_star
+.Lgk651_1580:
+	ldr r3, =gkfn_looping_code
+	sub r3, r3, r10
+.Lgk651_1581:
+	ldr r12, =__gk_symoff_looping_code
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2836:
-	mov r3, r11
-.Lgk638_2837:
-.Lgk638_2838:
-	ldr r12, =__gk_symoff__stardisplay_process_anim_star
+.Lgk651_1582:
+	ldr r3, =gkfn_kernel_copy_function
+	sub r3, r3, r10
+.Lgk651_1583:
+	ldr r12, =__gk_symoff_kernel_copy_function
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2839:
-	mov r3, r11
-.Lgk638_2840:
-	ldr r12, =__gk_symoff__stardisplay_actor_vis_star
+.Lgk651_1584:
+	ldr r3, =gkfn_kernel_copy_to_kernel_ram
+	sub r3, r3, r10
+.Lgk651_1585:
+	ldr r12, =__gk_symoff_kernel_copy_to_kernel_ram
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2841:
-	mov r3, r11
-.Lgk638_2842:
-	ldr r12, =__gk_symoff__stardisplay_actor_graph_star
+.Lgk651_1586:
+	ldr r3, =gkfn_kernel_write_function
+	sub r3, r3, r10
+.Lgk651_1587:
+	ldr r12, =__gk_symoff_kernel_write_function
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2843:
-	mov r3, r11
-.Lgk638_2844:
-	ldr r12, =__gk_symoff__stardisplay_level_border_star
+.Lgk651_1588:
+	ldr r3, =gkfn_kernel_write
+	sub r3, r3, r10
+.Lgk651_1589:
+	ldr r12, =__gk_symoff_kernel_write
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2845:
-	mov r3, r11
-.Lgk638_2846:
-	ldr r12, =__gk_symoff__stardisplay_load_boundaries_star
+.Lgk651_1590:
+	ldr r3, =gkfn_kernel_read_function
+	sub r3, r3, r10
+.Lgk651_1591:
+	ldr r12, =__gk_symoff_kernel_read_function
 	add r12, r12, r11
 	str r3, [r10, r12]
-.Lgk638_2847:
-	mov r3, r11
-.Lgk638_2848:
-	ldr r12, =__gk_symoff__stardisplay_memcard_info_star
+.Lgk651_1592:
+	ldr r3, =gkfn_kernel_read
+	sub r3, r3, r10
+.Lgk651_1593:
+	ldr r12, =__gk_symoff_kernel_read
 	add r12, r12, r11
 	str r3, [r10, r12]
+.Lgk651_1594:
+	ldr r3, =gkfn_kernel_check_hardwired_addresses
+	sub r3, r3, r10
+.Lgk651_1595:
+	ldr r12, =__gk_symoff_kernel_check_hardwired_addresses
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1596:
+	ldr r3, =gkfn_install_default_debug_handler
+	sub r3, r3, r10
+.Lgk651_1597:
+	ldr r12, =__gk_symoff_install_default_debug_handler
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1598:
+	ldr r3, =gkfn_return_from_exception
+	sub r3, r3, r10
+.Lgk651_1599:
+	ldr r12, =__gk_symoff_return_from_exception
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1600:
+	ldr r3, =gkfn_kernel_set_exception_vector
+	sub r3, r3, r10
+.Lgk651_1601:
+	ldr r12, =__gk_symoff_kernel_set_exception_vector
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1602:
+	ldr r3, =gkfn_kernel_set_interrupt_vector
+	sub r3, r3, r10
+.Lgk651_1603:
+	ldr r12, =__gk_symoff_kernel_set_interrupt_vector
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1604:
+	ldr r3, =gkfn_kernel_set_level2_vector
+	sub r3, r3, r10
+.Lgk651_1605:
+	ldr r12, =__gk_symoff_kernel_set_level2_vector
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1606:
+	ldr r3, =gkfn_deinstall_debug_handler
+	sub r3, r3, r10
+.Lgk651_1607:
+	ldr r12, =__gk_symoff_deinstall_debug_handler
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1608:
+	ldr r3, =gkfn_deinstall_debug_handlers
+	sub r3, r3, r10
+.Lgk651_1609:
+	ldr r12, =__gk_symoff_deinstall_debug_handlers
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1610:
+	ldr r3, =gkfn_resend_exception
+	sub r3, r3, r10
+.Lgk651_1611:
+	ldr r12, =__gk_symoff_resend_exception
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1612:
+	ldr r12, =__gk_symoff_trsqv
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1613:
+	ldr r1, =0x17
+.Lgk651_1614:
+	ldr r2, =gkfn__x28method_x20global_y_angle_to_point_x20trsqv_x29
+	sub r2, r2, r10
+.Lgk651_1615:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1616:
+.Lgk651_1617:
+.Lgk651_1618:
+.Lgk651_1619:
+.Lgk651_1620:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1621:
+.Lgk651_1622:
+	ldr r12, =__gk_symoff_trsqv
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1623:
+	ldr r1, =0x18
+.Lgk651_1624:
+	ldr r2, =gkfn__x28method_x20relative_y_angle_to_point_x20trsqv_x29
+	sub r2, r2, r10
+.Lgk651_1625:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1626:
+.Lgk651_1627:
+.Lgk651_1628:
+.Lgk651_1629:
+.Lgk651_1630:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1631:
+.Lgk651_1632:
+	ldr r3, =gkfn_box_vector_enside_q
+	sub r3, r3, r10
+.Lgk651_1633:
+	ldr r12, =__gk_symoff_box_vector_enside_q
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1634:
+	ldr r3, =gkfn_box_vector_inside_q
+	sub r3, r3, r10
+.Lgk651_1635:
+	ldr r12, =__gk_symoff_box_vector_inside_q
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1636:
+	ldr r12, =__gk_symoff_bounding_box
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1637:
+	ldr r1, =0xb
+.Lgk651_1638:
+	ldr r2, =gkfn__x28method_x20set_from_point_offset_bang_x20bounding_box_x29
+	sub r2, r2, r10
+.Lgk651_1639:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1640:
+.Lgk651_1641:
+.Lgk651_1642:
+.Lgk651_1643:
+.Lgk651_1644:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1645:
+.Lgk651_1646:
+	ldr r12, =__gk_symoff_bounding_box
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1647:
+	ldr r1, =0xa
+.Lgk651_1648:
+	ldr r2, =gkfn__x28method_x20add_point_bang_x20bounding_box_x29
+	sub r2, r2, r10
+.Lgk651_1649:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1650:
+.Lgk651_1651:
+.Lgk651_1652:
+.Lgk651_1653:
+.Lgk651_1654:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1655:
+.Lgk651_1656:
+	ldr r12, =__gk_symoff_bounding_box
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1657:
+	ldr r1, =0xf
+.Lgk651_1658:
+	ldr r2, =gkfn__x28method_x20add_box_bang_x20bounding_box_x29
+	sub r2, r2, r10
+.Lgk651_1659:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1660:
+.Lgk651_1661:
+.Lgk651_1662:
+.Lgk651_1663:
+.Lgk651_1664:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1665:
+.Lgk651_1666:
+	ldr r12, =__gk_symoff_bounding_box
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1667:
+	ldr r1, =0xc
+.Lgk651_1668:
+	ldr r2, =gkfn__x28method_x20set_from_point_offset_pad_bang_x20bounding_box_x29
+	sub r2, r2, r10
+.Lgk651_1669:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1670:
+.Lgk651_1671:
+.Lgk651_1672:
+.Lgk651_1673:
+.Lgk651_1674:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1675:
+.Lgk651_1676:
+	ldr r12, =__gk_symoff_bounding_box
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1677:
+	ldr r1, =0xd
+.Lgk651_1678:
+	ldr r2, =gkfn__x28method_x20set_from_sphere_bang_x20bounding_box_x29
+	sub r2, r2, r10
+.Lgk651_1679:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1680:
+.Lgk651_1681:
+.Lgk651_1682:
+.Lgk651_1683:
+.Lgk651_1684:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1685:
+.Lgk651_1686:
+	ldr r12, =__gk_symoff_bounding_box
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1687:
+	ldr r1, =0x9
+.Lgk651_1688:
+	ldr r2, =gkfn__x28method_x20add_spheres_bang_x20bounding_box_x29
+	sub r2, r2, r10
+.Lgk651_1689:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1690:
+.Lgk651_1691:
+.Lgk651_1692:
+.Lgk651_1693:
+.Lgk651_1694:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1695:
+.Lgk651_1696:
+	ldr r12, =__gk_symoff_bounding_box
+	add r12, r12, r11
+	ldr r0, [r10, r12]
 	b .Lgkpool_15
 	.ltorg
 .Lgkpool_15:
-.Lgk638_2849:
-	mov r3, r11
-.Lgk638_2850:
-	ldr r12, =__gk_symoff__stardisplay_split_boxes_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2851:
-	mov r3, r11
-.Lgk638_2852:
-	ldr r12, =__gk_symoff__stardisplay_split_box_info_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2853:
-	mov r3, r11
-.Lgk638_2854:
-	ldr r12, =__gk_symoff__stardisplay_texture_download_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2855:
-	mov r3, r11
-.Lgk638_2856:
-	ldr r12, =__gk_symoff__stardisplay_art_control_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2857:
-	mov r3, r11
-.Lgk638_2858:
-	ldr r12, =__gk_symoff__stardisplay_level_spheres_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2859:
-	add r3, r11, #8
-.Lgk638_2860:
-	ldr r12, =__gk_symoff__startime_of_day_effects_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2861:
-	add r3, r11, #8
-.Lgk638_2862:
-	ldr r12, =__gk_symoff__startime_of_day_fast_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2863:
-	mov r3, r11
-.Lgk638_2864:
-	ldr r12, =__gk_symoff__stardisplay_iop_info_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2865:
-	add r3, r11, #8
-.Lgk638_2866:
-	ldr r12, =__gk_symoff__starambient_sound_class_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2867:
-	mov r3, r11
-.Lgk638_2868:
-	ldr r12, =__gk_symoff__starslow_frame_rate_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2869:
-	mov r3, r11
-.Lgk638_2870:
-	ldr r12, =__gk_symoff__starweather_off_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2871:
-	mov r3, r11
-.Lgk638_2872:
-	ldr r12, =__gk_symoff__stardebug_pause_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2873:
-	ldr r3, =0x0
-.Lgk638_2874:
-	ldr r12, =__gk_symoff__starsubdivide_draw_mode_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2875:
-	ldr r3, =0x0
-.Lgk638_2876:
-	ldr r12, =__gk_symoff__starocean_subdivide_draw_mode_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2877:
-	mov r3, r11
-.Lgk638_2878:
-	ldr r12, =__gk_symoff__starrun_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2879:
-	mov r3, r11
-.Lgk638_2880:
-	ldr r12, =__gk_symoff__starteleport_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2881:
-	ldr r3, =0x0
-.Lgk638_2882:
-	ldr r12, =__gk_symoff__starteleport_count_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2883:
-	ldr r12, =__gk_symoff_nothing
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2884:
-	ldr r12, =__gk_symoff__stardraw_hook_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2885:
-	ldr r12, =__gk_symoff_nothing
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2886:
-	ldr r12, =__gk_symoff__stardebug_hook_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2887:
-	ldr r12, =__gk_symoff_nothing
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2888:
-.Lgk638_2889:
-	ldr r12, =__gk_symoff__starmenu_hook_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2890:
-	ldr r12, =__gk_symoff_nothing
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2891:
-	ldr r12, =__gk_symoff__starprogress_hook_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2892:
-	ldr r12, =__gk_symoff_nothing
-	add r12, r12, r11
-	ldr r3, [r10, r12]
-.Lgk638_2893:
-	ldr r12, =__gk_symoff__stardma_timeout_hook_star
-	add r12, r12, r11
-	str r3, [r10, r12]
-.Lgk638_2894:
-	ldr r12, =__gk_symoff_load_state
-	add r12, r12, r11
-	ldr r0, [r10, r12]
-.Lgk638_2895:
-	ldr r1, =0x0
-.Lgk638_2896:
-	ldr r2, =gkfn__x28method_x20new_x20load_state_x29
+.Lgk651_1697:
+	ldr r1, =0xe
+.Lgk651_1698:
+	ldr r2, =gkfn__x28method_x20set_from_spheres_bang_x20bounding_box_x29
 	sub r2, r2, r10
-.Lgk638_2897:
+.Lgk651_1699:
 	ldr r12, =__gk_symoff_method_set_bang
 	add r12, r12, r11
 	ldr r3, [r10, r12]
-.Lgk638_2898:
-.Lgk638_2899:
-.Lgk638_2900:
-.Lgk638_2901:
-.Lgk638_2902:
+.Lgk651_1700:
+.Lgk651_1701:
+.Lgk651_1702:
+.Lgk651_1703:
+.Lgk651_1704:
 	add r12, r10, r3
 	blx r12
-.Lgk638_2903:
-.Lgk638_2904:
-.Lgk638_2905:
+.Lgk651_1705:
+.Lgk651_1706:
+	ldr r12, =__gk_symoff_transform
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1707:
+	ldr r1, =0x2
+.Lgk651_1708:
+	ldr r2, =gkfn__x28method_x20print_x20transform_x29
+	sub r2, r2, r10
+.Lgk651_1709:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1710:
+.Lgk651_1711:
+.Lgk651_1712:
+.Lgk651_1713:
+.Lgk651_1714:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1715:
+.Lgk651_1716:
+	ldr r12, =__gk_symoff_trs
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1717:
+	ldr r1, =0x0
+.Lgk651_1718:
+	ldr r2, =gkfn__x28method_x20new_x20trs_x29
+	sub r2, r2, r10
+.Lgk651_1719:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1720:
+.Lgk651_1721:
+.Lgk651_1722:
+.Lgk651_1723:
+.Lgk651_1724:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1725:
+.Lgk651_1726:
+	ldr r3, =gkfn_transform_matrix_calc_bang
+	sub r3, r3, r10
+.Lgk651_1727:
+	ldr r12, =__gk_symoff_transform_matrix_calc_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1728:
+	ldr r3, =gkfn_transform_matrix_parent_calc_bang
+	sub r3, r3, r10
+.Lgk651_1729:
+	ldr r12, =__gk_symoff_transform_matrix_parent_calc_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1730:
+	ldr r3, =gkfn_trs_matrix_calc_bang
+	sub r3, r3, r10
+.Lgk651_1731:
+	ldr r12, =__gk_symoff_trs_matrix_calc_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1732:
+	ldr r3, =gkfn_set_eul_bang
+	sub r3, r3, r10
+.Lgk651_1733:
+	ldr r12, =__gk_symoff_set_eul_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1734:
+	ldr r3, =gkfn_eul__gtmatrix
+	sub r3, r3, r10
+.Lgk651_1735:
+	ldr r12, =__gk_symoff_eul__gtmatrix
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1736:
+	ldr r3, =gkfn_matrix__gteul
+	sub r3, r3, r10
+.Lgk651_1737:
+	ldr r12, =__gk_symoff_matrix__gteul
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1738:
+	ldr r3, =gkfn_eul__gtquat
+	sub r3, r3, r10
+.Lgk651_1739:
+	ldr r12, =__gk_symoff_eul__gtquat
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1740:
+	ldr r3, =gkfn_quat__gteul
+	sub r3, r3, r10
+.Lgk651_1741:
+	ldr r12, =__gk_symoff_quat__gteul
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1742:
+	ldr r3, =gkfn_vector_flatten_bang
+	sub r3, r3, r10
+.Lgk651_1743:
+	ldr r12, =__gk_symoff_vector_flatten_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1744:
+	ldr r3, =gkfn_vector_reflect_bang
+	sub r3, r3, r10
+.Lgk651_1745:
+	ldr r12, =__gk_symoff_vector_reflect_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1746:
+	ldr r3, =gkfn_vector_reflect_flat_bang
+	sub r3, r3, r10
+.Lgk651_1747:
+	ldr r12, =__gk_symoff_vector_reflect_flat_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1748:
+	ldr r3, =gkfn_vector_reflect_true_flat_bang
+	sub r3, r3, r10
+.Lgk651_1749:
+	ldr r12, =__gk_symoff_vector_reflect_true_flat_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1750:
+	ldr r3, =gkfn_vector_reflect_flat_above_bang
+	sub r3, r3, r10
+.Lgk651_1751:
+	ldr r12, =__gk_symoff_vector_reflect_flat_above_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1752:
+	ldr r3, =gkfn_vector_segment_distance_point_bang
+	sub r3, r3, r10
+.Lgk651_1753:
+	ldr r12, =__gk_symoff_vector_segment_distance_point_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1754:
+	ldr r3, =gkfn_vector_line_distance
+	sub r3, r3, r10
+.Lgk651_1755:
+	ldr r12, =__gk_symoff_vector_line_distance
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1756:
+	ldr r3, =gkfn_vector_line_distance_point_bang
+	sub r3, r3, r10
+.Lgk651_1757:
+	ldr r12, =__gk_symoff_vector_line_distance_point_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1758:
+	ldr r3, =gkfn_vector_orient_by_quat_bang
+	sub r3, r3, r10
+.Lgk651_1759:
+	ldr r12, =__gk_symoff_vector_orient_by_quat_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1760:
+	ldr r3, =gkfn_forward_down__gtinv_matrix
+	sub r3, r3, r10
+.Lgk651_1761:
+	ldr r12, =__gk_symoff_forward_down__gtinv_matrix
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1762:
+	ldr r3, =gkfn_forward_down_nopitch__gtinv_matrix
+	sub r3, r3, r10
+.Lgk651_1763:
+	ldr r12, =__gk_symoff_forward_down_nopitch__gtinv_matrix
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1764:
+	ldr r3, =gkfn_forward_up_nopitch__gtinv_matrix
+	sub r3, r3, r10
+.Lgk651_1765:
+	ldr r12, =__gk_symoff_forward_up_nopitch__gtinv_matrix
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1766:
+	ldr r3, =gkfn_forward_up_nopitch__gtquaternion
+	sub r3, r3, r10
+.Lgk651_1767:
+	ldr r12, =__gk_symoff_forward_up_nopitch__gtquaternion
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1768:
+	ldr r3, =gkfn_forward_up__gtquaternion
+	sub r3, r3, r10
+.Lgk651_1769:
+	ldr r12, =__gk_symoff_forward_up__gtquaternion
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1770:
+	ldr r3, =gkfn_quaternion_from_two_vectors_bang
+	sub r3, r3, r10
+.Lgk651_1771:
+	ldr r12, =__gk_symoff_quaternion_from_two_vectors_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1772:
+	ldr r3, =gkfn_quaternion_from_two_vectors_max_angle_bang
+	sub r3, r3, r10
+.Lgk651_1773:
+	ldr r12, =__gk_symoff_quaternion_from_two_vectors_max_angle_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1774:
+	ldr r3, =gkfn_matrix_from_two_vectors_bang
+	sub r3, r3, r10
+.Lgk651_1775:
+	ldr r12, =__gk_symoff_matrix_from_two_vectors_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1776:
+	ldr r3, =gkfn_matrix_from_two_vectors_max_angle_bang
+	sub r3, r3, r10
+.Lgk651_1777:
+	ldr r12, =__gk_symoff_matrix_from_two_vectors_max_angle_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1778:
+	ldr r3, =gkfn_matrix_from_two_vectors_max_angle_partial_bang
+	sub r3, r3, r10
+.Lgk651_1779:
+	ldr r12, =__gk_symoff_matrix_from_two_vectors_max_angle_partial_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1780:
+	ldr r3, =gkfn_matrix_from_two_vectors_partial_linear_bang
+	sub r3, r3, r10
+.Lgk651_1781:
+	ldr r12, =__gk_symoff_matrix_from_two_vectors_partial_linear_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1782:
+	ldr r3, =gkfn_matrix_remove_z_rot
+	sub r3, r3, r10
+.Lgk651_1783:
+	ldr r12, =__gk_symoff_matrix_remove_z_rot
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1784:
+	ldr r3, =gkfn_matrix_rot_diff_bang
+	sub r3, r3, r10
+.Lgk651_1785:
+	ldr r12, =__gk_symoff_matrix_rot_diff_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1786:
+	ldr r3, =gkfn_quaternion_seek
+	sub r3, r3, r10
+.Lgk651_1787:
+	ldr r12, =__gk_symoff_quaternion_seek
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1788:
+	ldr r3, =gkfn_vector_deg_seek
+	sub r3, r3, r10
+.Lgk651_1789:
+	ldr r12, =__gk_symoff_vector_deg_seek
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1790:
+	ldr r3, =gkfn_vector_deg_slerp
+	sub r3, r3, r10
+.Lgk651_1791:
+	ldr r12, =__gk_symoff_vector_deg_slerp
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1792:
+	ldr r3, =gkfn_vector_vector_deg_slerp_bang
+	sub r3, r3, r10
+.Lgk651_1793:
+	ldr r12, =__gk_symoff_vector_vector_deg_slerp_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1794:
+	ldr r3, =gkfn_normal_of_plane
+	sub r3, r3, r10
+.Lgk651_1795:
+	ldr r12, =__gk_symoff_normal_of_plane
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1796:
+	ldr r3, =gkfn_vector_3pt_cross_bang
+	sub r3, r3, r10
+.Lgk651_1797:
+	ldr r12, =__gk_symoff_vector_3pt_cross_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1798:
+	ldr r3, =gkfn_point_in_triangle_cross
+	sub r3, r3, r10
+.Lgk651_1799:
+	ldr r12, =__gk_symoff_point_in_triangle_cross
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1800:
+	ldr r3, =gkfn_point_in_plane__lt_point_plusnormal_bang
+	sub r3, r3, r10
+.Lgk651_1801:
+	ldr r12, =__gk_symoff_point_in_plane__lt_point_plusnormal_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1802:
+	ldr r3, =gkfn_circle_circle_xz_intersect
+	sub r3, r3, r10
+.Lgk651_1803:
+	ldr r12, =__gk_symoff_circle_circle_xz_intersect
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1804:
+	ldr r3, =gkfn_circle_test
+	sub r3, r3, r10
+.Lgk651_1805:
+	ldr r12, =__gk_symoff_circle_test
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1806:
+	ldr r3, =gkfn_vector_circle_tangent_new
+	sub r3, r3, r10
+.Lgk651_1807:
+	ldr r12, =__gk_symoff_vector_circle_tangent_new
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1808:
+	ldr r3, =gkfn_vector_circle_tangent
+	sub r3, r3, r10
+.Lgk651_1809:
+	ldr r12, =__gk_symoff_vector_circle_tangent
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1810:
+	ldr r3, =gkfn_find_knot_span
+	sub r3, r3, r10
+.Lgk651_1811:
+	ldr r12, =__gk_symoff_find_knot_span
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1812:
+	ldr r3, =gkfn_calculate_basis_functions_vector_bang
+	sub r3, r3, r10
+.Lgk651_1813:
+	ldr r12, =__gk_symoff_calculate_basis_functions_vector_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1814:
+	ldr r3, =gkfn_curve_evaluate_bang
+	sub r3, r3, r10
+.Lgk651_1815:
+	ldr r12, =__gk_symoff_curve_evaluate_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1816:
+	ldr r3, =gkfn_curve_get_pos_bang
+	sub r3, r3, r10
+.Lgk651_1817:
+	ldr r12, =__gk_symoff_curve_get_pos_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1818:
+	ldr r3, =gkfn_curve_length
+	sub r3, r3, r10
+.Lgk651_1819:
+	ldr r12, =__gk_symoff_curve_length
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1820:
+	ldr r3, =gkfn_curve_copy_bang
+	sub r3, r3, r10
+.Lgk651_1821:
+	ldr r12, =__gk_symoff_curve_copy_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1822:
+	ldr r3, =gkfn_curve_closest_point
+	sub r3, r3, r10
+.Lgk651_1823:
+	ldr r12, =__gk_symoff_curve_closest_point
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1824:
+	ldr r3, =gkfn_vector_plane_distance
+	sub r3, r3, r10
+.Lgk651_1825:
+	ldr r12, =__gk_symoff_vector_plane_distance
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1826:
+	ldr r3, =0x10000
+.Lgk651_1827:
+.Lgk651_1828:
+	ldr r12, =__gk_symoff__starcurrent_sound_id_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1829:
+	mov r3, r11
+.Lgk651_1830:
+	ldr r12, =__gk_symoff__starsound_bank_1_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1831:
+	mov r3, r11
+.Lgk651_1832:
+	ldr r12, =__gk_symoff__starsound_bank_2_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1833:
+	ldr r12, =__gk_symoff__stardebug_segment_star
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1834:
+	mov r2, r11
+.Lgk651_1835:
+	cmp r3, r2
+	beq .Lgk651_1840
+.Lgk651_1836:
+	ldr r3, =gkfn_music_flava__gtstring
+	sub r3, r3, r10
+.Lgk651_1837:
+	ldr r12, =__gk_symoff_music_flava__gtstring
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1838:
+.Lgk651_1839:
+	b .Lgk651_1843
+.Lgk651_1840:
+	ldr r12, =__gk_symoff_nothing
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1841:
+	ldr r12, =__gk_symoff_music_flava__gtstring
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1842:
+.Lgk651_1843:
+	ldr r3, =0x0
+.Lgk651_1844:
+.Lgk651_1845:
+	ldr r12, =__gk_symoff__startimer_reset_value_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1846:
+	ldr r3, =0x2625a0
+.Lgk651_1847:
+.Lgk651_1848:
+	asr r3, r3, #8
+.Lgk651_1849:
+	ldr r12, =__gk_symoff__starticks_per_frame_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1850:
+	ldr r3, =gkfn_timer_init
+	sub r3, r3, r10
+.Lgk651_1851:
+	ldr r12, =__gk_symoff_timer_init
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1852:
+	ldr r12, =__gk_symoff_profile_bar
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1853:
+	ldr r1, =0x9
+.Lgk651_1854:
+	ldr r2, =gkfn__x28method_x20get_last_frame_time_stamp_x20profile_bar_x29
+	sub r2, r2, r10
+.Lgk651_1855:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1856:
+.Lgk651_1857:
+.Lgk651_1858:
+.Lgk651_1859:
+.Lgk651_1860:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1861:
+.Lgk651_1862:
+	ldr r3, =gkfn_timer_reset
+	sub r3, r3, r10
+.Lgk651_1863:
+	ldr r12, =__gk_symoff_timer_reset
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1864:
+	ldr r3, =gkfn_timer_count
+	sub r3, r3, r10
+.Lgk651_1865:
+	ldr r12, =__gk_symoff_timer_count
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1866:
+	ldr r3, =gkfn_disable_irq
+	sub r3, r3, r10
+.Lgk651_1867:
+	ldr r12, =__gk_symoff_disable_irq
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1868:
+	ldr r3, =gkfn_enable_irq
+	sub r3, r3, r10
+.Lgk651_1869:
+	ldr r12, =__gk_symoff_enable_irq
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1870:
+	ldr r3, =gkfn_stopwatch_init
+	sub r3, r3, r10
+.Lgk651_1871:
+	ldr r12, =__gk_symoff_stopwatch_init
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1872:
+	ldr r3, =gkfn_stopwatch_reset
+	sub r3, r3, r10
+.Lgk651_1873:
+	ldr r12, =__gk_symoff_stopwatch_reset
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1874:
+	ldr r3, =gkfn_stopwatch_start
+	sub r3, r3, r10
+.Lgk651_1875:
+	ldr r12, =__gk_symoff_stopwatch_start
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1876:
+	ldr r3, =gkfn_stopwatch_stop
+	sub r3, r3, r10
+.Lgk651_1877:
+	ldr r12, =__gk_symoff_stopwatch_stop
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1878:
+	ldr r3, =gkfn_stopwatch_begin
+	sub r3, r3, r10
+.Lgk651_1879:
+	ldr r12, =__gk_symoff_stopwatch_begin
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1880:
+	ldr r3, =gkfn_stopwatch_end
+	sub r3, r3, r10
+.Lgk651_1881:
+	ldr r12, =__gk_symoff_stopwatch_end
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1882:
+	ldr r3, =gkfn_stopwatch_elapsed_ticks
+	sub r3, r3, r10
+.Lgk651_1883:
+	ldr r12, =__gk_symoff_stopwatch_elapsed_ticks
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1884:
+	ldr r3, =gkfn_stopwatch_elapsed_seconds
+	sub r3, r3, r10
+.Lgk651_1885:
+	ldr r12, =__gk_symoff_stopwatch_elapsed_seconds
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1886:
+	ldr r12, =__gk_symoff_dma_chcr
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1887:
+	ldr r1, =0x3
+.Lgk651_1888:
+	ldr r2, =gkfn__x28method_x20inspect_x20dma_chcr_x29
+	sub r2, r2, r10
+.Lgk651_1889:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1890:
+.Lgk651_1891:
+.Lgk651_1892:
+.Lgk651_1893:
+.Lgk651_1894:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1895:
+.Lgk651_1896:
+	ldr r12, =__gk_symoff_vif_tag
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1897:
+	ldr r1, =0x3
+.Lgk651_1898:
+	ldr r2, =gkfn__x28method_x20inspect_x20vif_tag_x29
+	sub r2, r2, r10
+.Lgk651_1899:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1900:
+.Lgk651_1901:
+.Lgk651_1902:
+.Lgk651_1903:
+.Lgk651_1904:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1905:
+.Lgk651_1906:
+	ldr r3, =gkfn_dma_sync_fast
+	sub r3, r3, r10
+.Lgk651_1907:
+	ldr r12, =__gk_symoff_dma_sync_fast
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1908:
+	ldr r3, =gkfn_dma_send_no_scratch
+	sub r3, r3, r10
+.Lgk651_1909:
+	ldr r12, =__gk_symoff_dma_send_no_scratch
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1910:
+	ldr r3, =gkfn_dma_sync_with_count
+	sub r3, r3, r10
+.Lgk651_1911:
+	ldr r12, =__gk_symoff_dma_sync_with_count
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1912:
+	ldr r3, =gkfn_dma_count_until_done
+	sub r3, r3, r10
+.Lgk651_1913:
+	ldr r12, =__gk_symoff_dma_count_until_done
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1914:
+	ldr r3, =0x1ffff8
+.Lgk651_1915:
+	ldr r12, =__gk_symoff__starvu1_enable_user_menu_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1916:
+	ldr r12, =__gk_symoff__starvu1_enable_user_menu_star
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1917:
+	ldr r2, =0x40000
+.Lgk651_1918:
+.Lgk651_1919:
+	mvn r2, r2
+.Lgk651_1920:
+.Lgk651_1921:
+	and r3, r3, r2
+.Lgk651_1922:
+	ldr r12, =__gk_symoff__starvu1_enable_user_menu_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1923:
+	ldr r3, =0x0
+.Lgk651_1924:
+.Lgk651_1925:
+	ldr r12, =__gk_symoff__starvu1_enable_user_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1926:
+	ldr r3, =gkfn_dma_sync_hang
+	sub r3, r3, r10
+.Lgk651_1927:
+	ldr r12, =__gk_symoff_dma_sync_hang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1928:
+	ldr r3, =gkfn_dma_sync_crash
+	sub r3, r3, r10
+.Lgk651_1929:
+	ldr r12, =__gk_symoff_dma_sync_crash
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1930:
+	ldr r3, =gkfn_dma_send
+	sub r3, r3, r10
+.Lgk651_1931:
+	ldr r12, =__gk_symoff_dma_send
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1932:
+	ldr r3, =gkfn_dma_send_chain
+	sub r3, r3, r10
+.Lgk651_1933:
+	ldr r12, =__gk_symoff_dma_send_chain
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1934:
+	ldr r3, =gkfn_dma_send_chain_no_tte
+	sub r3, r3, r10
+.Lgk651_1935:
+	ldr r12, =__gk_symoff_dma_send_chain_no_tte
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1936:
+	ldr r3, =gkfn_dma_send_chain_no_flush
+	sub r3, r3, r10
+.Lgk651_1937:
+	ldr r12, =__gk_symoff_dma_send_chain_no_flush
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1938:
+	ldr r3, =gkfn_dma_send_to_spr
+	sub r3, r3, r10
+.Lgk651_1939:
+	ldr r12, =__gk_symoff_dma_send_to_spr
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1940:
+	ldr r3, =gkfn_dma_send_to_spr_no_flush
+	sub r3, r3, r10
+.Lgk651_1941:
+	ldr r12, =__gk_symoff_dma_send_to_spr_no_flush
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1942:
+	ldr r3, =gkfn_dma_send_from_spr
+	sub r3, r3, r10
+.Lgk651_1943:
+	ldr r12, =__gk_symoff_dma_send_from_spr
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1944:
+	ldr r3, =gkfn_dma_send_from_spr_no_flush
+	sub r3, r3, r10
+.Lgk651_1945:
+	ldr r12, =__gk_symoff_dma_send_from_spr_no_flush
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1946:
+	ldr r3, =gkfn_dma_initialize
+	sub r3, r3, r10
+.Lgk651_1947:
+	ldr r12, =__gk_symoff_dma_initialize
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1948:
+	ldr r3, =gkfn_clear_vu0_mem
+	sub r3, r3, r10
+.Lgk651_1949:
+	ldr r12, =__gk_symoff_clear_vu0_mem
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1950:
+	ldr r3, =gkfn_clear_vu1_mem
+	sub r3, r3, r10
+.Lgk651_1951:
+	ldr r12, =__gk_symoff_clear_vu1_mem
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1952:
+	ldr r3, =gkfn_dump_vu1_mem
+	sub r3, r3, r10
+.Lgk651_1953:
+	ldr r12, =__gk_symoff_dump_vu1_mem
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1954:
+	ldr r3, =gkfn_dump_vu1_range
+	sub r3, r3, r10
+.Lgk651_1955:
+	ldr r12, =__gk_symoff_dump_vu1_range
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1956:
+	ldr r3, =0x2
+.Lgk651_1957:
+	ldr r12, =__gk_symoff__starvideo_reset_parm_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1958:
+	ldr r3, =gkfn_reset_vif1_path
+	sub r3, r3, r10
+.Lgk651_1959:
+	ldr r12, =__gk_symoff_reset_vif1_path
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1960:
+	ldr r3, =gkfn_ultimate_memcpy
+	sub r3, r3, r10
+.Lgk651_1961:
+	ldr r12, =__gk_symoff_ultimate_memcpy
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1962:
+	ldr r3, =gkfn_symlink2
+	sub r3, r3, r10
+.Lgk651_1963:
+	ldr r12, =__gk_symoff_symlink2
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1964:
+	ldr r3, =gkfn_symlink3
+	sub r3, r3, r10
+.Lgk651_1965:
+	ldr r12, =__gk_symoff_symlink3
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1966:
+	ldr r12, =__gk_symoff_dma_buffer
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1967:
+	ldr r1, =0x0
+.Lgk651_1968:
+	ldr r2, =gkfn__x28method_x20new_x20dma_buffer_x29
+	sub r2, r2, r10
+.Lgk651_1969:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1970:
+.Lgk651_1971:
+.Lgk651_1972:
+.Lgk651_1973:
+.Lgk651_1974:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1975:
+.Lgk651_1976:
+	ldr r3, =gkfn_dma_buffer_inplace_new
+	sub r3, r3, r10
+.Lgk651_1977:
+	ldr r12, =__gk_symoff_dma_buffer_inplace_new
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_1978:
+	ldr r12, =__gk_symoff_dma_buffer
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1979:
+	ldr r1, =0x4
+.Lgk651_1980:
+	ldr r2, =gkfn__x28method_x20length_x20dma_buffer_x29
+	sub r2, r2, r10
+.Lgk651_1981:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1982:
+.Lgk651_1983:
+.Lgk651_1984:
+.Lgk651_1985:
+.Lgk651_1986:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1987:
+.Lgk651_1988:
+	ldr r12, =__gk_symoff_dma_buffer
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_1989:
+	ldr r1, =0x5
+.Lgk651_1990:
+	ldr r2, =gkfn__x28method_x20asize_of_x20dma_buffer_x29
+	sub r2, r2, r10
+.Lgk651_1991:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_1992:
+.Lgk651_1993:
+.Lgk651_1994:
+.Lgk651_1995:
+.Lgk651_1996:
+	add r12, r10, r3
+	blx r12
+.Lgk651_1997:
+.Lgk651_1998:
+	ldr r3, =gkfn_dma_buffer_length
+	sub r3, r3, r10
+.Lgk651_1999:
+	ldr r12, =__gk_symoff_dma_buffer_length
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2000:
+	ldr r3, =gkfn_dma_buffer_free
+	sub r3, r3, r10
+.Lgk651_2001:
+	ldr r12, =__gk_symoff_dma_buffer_free
+	add r12, r12, r11
+	str r3, [r10, r12]
+	b .Lgkpool_16
+	.ltorg
+.Lgkpool_16:
+.Lgk651_2002:
+	ldr r3, =gkfn_dma_buffer_send
+	sub r3, r3, r10
+.Lgk651_2003:
+	ldr r12, =__gk_symoff_dma_buffer_send
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2004:
+	ldr r3, =gkfn_dma_buffer_send_chain
+	sub r3, r3, r10
+.Lgk651_2005:
+	ldr r12, =__gk_symoff_dma_buffer_send_chain
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2006:
+	ldr r3, =gkfn_dma_bucket_insert_tag
+	sub r3, r3, r10
+.Lgk651_2007:
+	ldr r12, =__gk_symoff_dma_bucket_insert_tag
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2008:
+	ldr r3, =gkfn_disasm_vif_details
+	sub r3, r3, r10
+.Lgk651_2009:
+	ldr r12, =__gk_symoff_disasm_vif_details
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2010:
+	ldr r3, =gkfn_disasm_vif_tag
+	sub r3, r3, r10
+.Lgk651_2011:
+	ldr r12, =__gk_symoff_disasm_vif_tag
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2012:
+	add r3, r11, #8
+.Lgk651_2013:
+	ldr r12, =__gk_symoff__stardma_disasm_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2014:
+	add r3, r11, #8
+.Lgk651_2015:
+	ldr r12, =__gk_symoff__starcheat_mode_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2016:
+	ldr r3, =gkfn_cpad_invalid_bang
+	sub r3, r3, r10
+.Lgk651_2017:
+	ldr r12, =__gk_symoff_cpad_invalid_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2018:
+	ldr r12, =__gk_symoff_cpad_info
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2019:
+	ldr r1, =0x0
+.Lgk651_2020:
+	ldr r2, =gkfn__x28method_x20new_x20cpad_info_x29
+	sub r2, r2, r10
+.Lgk651_2021:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2022:
+.Lgk651_2023:
+.Lgk651_2024:
+.Lgk651_2025:
+.Lgk651_2026:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2027:
+.Lgk651_2028:
+	ldr r12, =__gk_symoff_cpad_list
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2029:
+	ldr r1, =0x0
+.Lgk651_2030:
+	ldr r2, =gkfn__x28method_x20new_x20cpad_list_x29
+	sub r2, r2, r10
+.Lgk651_2031:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2032:
+.Lgk651_2033:
+.Lgk651_2034:
+.Lgk651_2035:
+.Lgk651_2036:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2037:
+.Lgk651_2038:
+	ldr r12, =__gk_symoff_cpad_history_list
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2039:
+	ldr r1, =0x0
+.Lgk651_2040:
+	ldr r2, =gkfn__x28method_x20new_x20cpad_history_list_x29
+	sub r2, r2, r10
+.Lgk651_2041:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2042:
+.Lgk651_2043:
+.Lgk651_2044:
+.Lgk651_2045:
+.Lgk651_2046:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2047:
+.Lgk651_2048:
+	ldr r3, =gkfn_analog_input
+	sub r3, r3, r10
+.Lgk651_2049:
+	ldr r12, =__gk_symoff_analog_input
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2050:
+	ldr r3, =gkfn_cpad_set_buzz_bang
+	sub r3, r3, r10
+.Lgk651_2051:
+	ldr r12, =__gk_symoff_cpad_set_buzz_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2052:
+	mov r3, r11
+.Lgk651_2053:
+	ldr r12, =__gk_symoff__starcpad_debug_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2054:
+	ldr r3, =gkfn_buzz_stop_bang
+	sub r3, r3, r10
+.Lgk651_2055:
+	ldr r12, =__gk_symoff_buzz_stop_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2056:
+	ldr r3, =gkfn_psm_size
+	sub r3, r3, r10
+.Lgk651_2057:
+	ldr r12, =__gk_symoff_psm_size
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2058:
+	ldr r3, =gkfn_psm_page_height
+	sub r3, r3, r10
+.Lgk651_2059:
+	ldr r12, =__gk_symoff_psm_page_height
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2060:
+	ldr r3, =gkfn_psm__gtstring
+	sub r3, r3, r10
+.Lgk651_2061:
+	ldr r12, =__gk_symoff_psm__gtstring
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2062:
+	ldr r12, =__gk_symoff_gif_packet
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2063:
+	ldr r1, =0x0
+.Lgk651_2064:
+	ldr r2, =gkfn__x28method_x20new_x20gif_packet_x29
+	sub r2, r2, r10
+.Lgk651_2065:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2066:
+.Lgk651_2067:
+.Lgk651_2068:
+.Lgk651_2069:
+.Lgk651_2070:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2071:
+.Lgk651_2072:
+	ldr r3, =gkfn_open_gif_packet
+	sub r3, r3, r10
+.Lgk651_2073:
+	ldr r12, =__gk_symoff_open_gif_packet
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2074:
+	ldr r3, =gkfn_add_reg_gif_packet
+	sub r3, r3, r10
+.Lgk651_2075:
+	ldr r12, =__gk_symoff_add_reg_gif_packet
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2076:
+	ldr r12, =__gk_symoff_draw_context
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2077:
+	ldr r1, =0x0
+.Lgk651_2078:
+	ldr r2, =gkfn__x28method_x20new_x20draw_context_x29
+	sub r2, r2, r10
+.Lgk651_2079:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2080:
+.Lgk651_2081:
+.Lgk651_2082:
+.Lgk651_2083:
+.Lgk651_2084:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2085:
+.Lgk651_2086:
+	ldr r3, =gkfn_draw_context_set_xy
+	sub r3, r3, r10
+.Lgk651_2087:
+	ldr r12, =__gk_symoff_draw_context_set_xy
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2088:
+	ldr r3, =gkfn_put_draw_env
+	sub r3, r3, r10
+.Lgk651_2089:
+	ldr r12, =__gk_symoff_put_draw_env
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2090:
+	ldr r12, =__gk_symoff_display_frame
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2091:
+	ldr r1, =0x0
+.Lgk651_2092:
+	ldr r2, =gkfn__x28method_x20new_x20display_frame_x29
+	sub r2, r2, r10
+.Lgk651_2093:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2094:
+.Lgk651_2095:
+.Lgk651_2096:
+.Lgk651_2097:
+.Lgk651_2098:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2099:
+.Lgk651_2100:
+	ldr r12, =__gk_symoff_display
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2101:
+	ldr r1, =0x0
+.Lgk651_2102:
+	ldr r2, =gkfn__x28method_x20new_x20display_x29
+	sub r2, r2, r10
+.Lgk651_2103:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2104:
+.Lgk651_2105:
+.Lgk651_2106:
+.Lgk651_2107:
+.Lgk651_2108:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2109:
+.Lgk651_2110:
+	ldr r12, =__gk_symoff_nothing
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2111:
+.Lgk651_2112:
+	ldr r12, =__gk_symoff__starpre_draw_hook_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2113:
+	ldr r12, =__gk_symoff_nothing
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2114:
+.Lgk651_2115:
+	ldr r12, =__gk_symoff__starpost_draw_hook_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2116:
+	ldr r12, =__gk_symoff_file_stream
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2117:
+	ldr r1, =0x0
+.Lgk651_2118:
+	ldr r2, =gkfn__x28method_x20new_x20file_stream_x29
+	sub r2, r2, r10
+.Lgk651_2119:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2120:
+.Lgk651_2121:
+.Lgk651_2122:
+.Lgk651_2123:
+.Lgk651_2124:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2125:
+.Lgk651_2126:
+	ldr r3, =gkfn_file_stream_read_string
+	sub r3, r3, r10
+.Lgk651_2127:
+	ldr r12, =__gk_symoff_file_stream_read_string
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2128:
+	ldr r12, =__gk_symoff_file_info
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2129:
+	ldr r1, =0x2
+.Lgk651_2130:
+	ldr r2, =gkfn__x28method_x20print_x20file_info_x29
+	sub r2, r2, r10
+.Lgk651_2131:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2132:
+.Lgk651_2133:
+.Lgk651_2134:
+.Lgk651_2135:
+.Lgk651_2136:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2137:
+.Lgk651_2138:
+	ldr r3, =gkfn_make_file_name
+	sub r3, r3, r10
+.Lgk651_2139:
+	ldr r12, =__gk_symoff_make_file_name
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2140:
+	ldr r3, =gkfn_make_vfile_name
+	sub r3, r3, r10
+.Lgk651_2141:
+	ldr r12, =__gk_symoff_make_vfile_name
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2142:
+	ldr r3, =gkfn_file_info_correct_version_q
+	sub r3, r3, r10
+.Lgk651_2143:
+	ldr r12, =__gk_symoff_file_info_correct_version_q
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2144:
+	ldr r12, =__gk_symoff_load_dir
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2145:
+	ldr r1, =0x0
+.Lgk651_2146:
+	ldr r2, =gkfn__x28method_x20new_x20load_dir_x29
+	sub r2, r2, r10
+.Lgk651_2147:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2148:
+.Lgk651_2149:
+.Lgk651_2150:
+.Lgk651_2151:
+.Lgk651_2152:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2153:
+.Lgk651_2154:
+	ldr r12, =__gk_symoff_load_dir_art_group
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2155:
+	ldr r1, =0x0
+.Lgk651_2156:
+	ldr r2, =gkfn__x28method_x20new_x20load_dir_art_group_x29
+	sub r2, r2, r10
+.Lgk651_2157:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2158:
+.Lgk651_2159:
+.Lgk651_2160:
+.Lgk651_2161:
+.Lgk651_2162:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2163:
+.Lgk651_2164:
+	ldr r12, =__gk_symoff_external_art_buffer
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2165:
+	ldr r1, =0x0
+.Lgk651_2166:
+	ldr r2, =gkfn__x28method_x20new_x20external_art_buffer_x29
+	sub r2, r2, r10
+.Lgk651_2167:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2168:
+.Lgk651_2169:
+.Lgk651_2170:
+.Lgk651_2171:
+.Lgk651_2172:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2173:
+.Lgk651_2174:
+	ldr r12, =__gk_symoff_external_art_control
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2175:
+	ldr r1, =0x0
+.Lgk651_2176:
+	ldr r2, =gkfn__x28method_x20new_x20external_art_control_x29
+	sub r2, r2, r10
+.Lgk651_2177:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2178:
+.Lgk651_2179:
+.Lgk651_2180:
+.Lgk651_2181:
+.Lgk651_2182:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2183:
+.Lgk651_2184:
+	ldr r3, =0x1f
+.Lgk651_2185:
+	ldr r12, =__gk_symoff__startexture_enable_user_menu_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2186:
+	ldr r3, =0x0
+.Lgk651_2187:
+	ldr r12, =__gk_symoff__startexture_enable_user_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2188:
+	ldr r3, =gkfn_texture_mip__gtsegment
+	sub r3, r3, r10
+.Lgk651_2189:
+	ldr r12, =__gk_symoff_texture_mip__gtsegment
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2190:
+	mov r3, r11
+.Lgk651_2191:
+.Lgk651_2192:
+	ldr r12, =__gk_symoff__startexture_page_dir_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2193:
+	ldr r3, =0x0
+.Lgk651_2194:
+	ldr r12, =__gk_symoff__starsky_base_vram_word_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2195:
+	ldr r3, =0x0
+.Lgk651_2196:
+	ldr r12, =__gk_symoff__starsky_base_block_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2197:
+	ldr r3, =0x0
+.Lgk651_2198:
+	ldr r12, =__gk_symoff__starsky_base_page_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2199:
+	ldr r3, =0x0
+.Lgk651_2200:
+	ldr r12, =__gk_symoff__stardepth_cue_base_vram_word_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2201:
+	ldr r3, =0x0
+.Lgk651_2202:
+	ldr r12, =__gk_symoff__stardepth_cue_base_block_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2203:
+	ldr r3, =0x0
+.Lgk651_2204:
+	ldr r12, =__gk_symoff__stardepth_cue_base_page_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2205:
+	ldr r3, =0x0
+.Lgk651_2206:
+	ldr r12, =__gk_symoff__stareyes_base_vram_word_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2207:
+	ldr r3, =0x0
+.Lgk651_2208:
+	ldr r12, =__gk_symoff__stareyes_base_block_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2209:
+	ldr r3, =0x0
+.Lgk651_2210:
+	ldr r12, =__gk_symoff__stareyes_base_page_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2211:
+	ldr r3, =0x0
+.Lgk651_2212:
+	ldr r12, =__gk_symoff__starocean_base_vram_word_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2213:
+	ldr r3, =0x0
+.Lgk651_2214:
+	ldr r12, =__gk_symoff__starocean_base_block_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2215:
+	ldr r3, =0x0
+.Lgk651_2216:
+	ldr r12, =__gk_symoff__starocean_base_page_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2217:
+	ldr r12, =__gk_symoff_level_vis_info
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2218:
+	ldr r1, =0x5
+.Lgk651_2219:
+	ldr r2, =gkfn__x28method_x20asize_of_x20level_vis_info_x29
+	sub r2, r2, r10
+.Lgk651_2220:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2221:
+.Lgk651_2222:
+.Lgk651_2223:
+.Lgk651_2224:
+.Lgk651_2225:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2226:
+.Lgk651_2227:
+	ldr r3, =gkfn_fog_corrector_setup
+	sub r3, r3, r10
+.Lgk651_2228:
+	ldr r12, =__gk_symoff_fog_corrector_setup
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2229:
+	ldr r12, =__gk_symoff_math_camera
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2230:
+	ldr r1, =0x0
+.Lgk651_2231:
+	ldr r2, =gkfn__x28method_x20new_x20math_camera_x29
+	sub r2, r2, r10
+.Lgk651_2232:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2233:
+.Lgk651_2234:
+.Lgk651_2235:
+.Lgk651_2236:
+.Lgk651_2237:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2238:
+.Lgk651_2239:
+	ldr r3, =gkfn_math_cam_start_smoothing
+	sub r3, r3, r10
+.Lgk651_2240:
+	ldr r12, =__gk_symoff_math_cam_start_smoothing
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2241:
+	ldr r3, =gkfn_move_target_from_pad
+	sub r3, r3, r10
+.Lgk651_2242:
+	ldr r12, =__gk_symoff_move_target_from_pad
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2243:
+	ldr r3, =gkfn_transform_point_vector_bang
+	sub r3, r3, r10
+.Lgk651_2244:
+	ldr r12, =__gk_symoff_transform_point_vector_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2245:
+	ldr r3, =gkfn_transform_point_qword_bang
+	sub r3, r3, r10
+.Lgk651_2246:
+	ldr r12, =__gk_symoff_transform_point_qword_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2247:
+	ldr r3, =gkfn_transform_point_vector_scale_bang
+	sub r3, r3, r10
+.Lgk651_2248:
+	ldr r12, =__gk_symoff_transform_point_vector_scale_bang
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2249:
+	ldr r12, =__gk_symoff_font_context
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2250:
+	ldr r1, =0x9
+.Lgk651_2251:
+	ldr r2, =gkfn__x28method_x20set_mat_bang_x20font_context_x29
+	sub r2, r2, r10
+.Lgk651_2252:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2253:
+.Lgk651_2254:
+.Lgk651_2255:
+.Lgk651_2256:
+.Lgk651_2257:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2258:
+.Lgk651_2259:
+	ldr r12, =__gk_symoff_font_context
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2260:
+	ldr r1, =0xa
+.Lgk651_2261:
+	ldr r2, =gkfn__x28method_x20set_origin_bang_x20font_context_x29
+	sub r2, r2, r10
+.Lgk651_2262:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2263:
+.Lgk651_2264:
+.Lgk651_2265:
+.Lgk651_2266:
+.Lgk651_2267:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2268:
+.Lgk651_2269:
+	ldr r12, =__gk_symoff_font_context
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2270:
+	ldr r1, =0xb
+.Lgk651_2271:
+	ldr r2, =gkfn__x28method_x20set_depth_bang_x20font_context_x29
+	sub r2, r2, r10
+.Lgk651_2272:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2273:
+.Lgk651_2274:
+.Lgk651_2275:
+.Lgk651_2276:
+.Lgk651_2277:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2278:
+.Lgk651_2279:
+	ldr r12, =__gk_symoff_font_context
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2280:
+	ldr r1, =0xc
+.Lgk651_2281:
+	ldr r2, =gkfn__x28method_x20set_w_bang_x20font_context_x29
+	sub r2, r2, r10
+.Lgk651_2282:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2283:
+.Lgk651_2284:
+.Lgk651_2285:
+.Lgk651_2286:
+.Lgk651_2287:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2288:
+.Lgk651_2289:
+	ldr r12, =__gk_symoff_font_context
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2290:
+	ldr r1, =0xd
+.Lgk651_2291:
+	ldr r2, =gkfn__x28method_x20set_width_bang_x20font_context_x29
+	sub r2, r2, r10
+.Lgk651_2292:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2293:
+.Lgk651_2294:
+.Lgk651_2295:
+.Lgk651_2296:
+.Lgk651_2297:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2298:
+.Lgk651_2299:
+	ldr r12, =__gk_symoff_font_context
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2300:
+	ldr r1, =0xe
+.Lgk651_2301:
+	ldr r2, =gkfn__x28method_x20set_height_bang_x20font_context_x29
+	sub r2, r2, r10
+.Lgk651_2302:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2303:
+.Lgk651_2304:
+.Lgk651_2305:
+.Lgk651_2306:
+.Lgk651_2307:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2308:
+.Lgk651_2309:
+	ldr r12, =__gk_symoff_font_context
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2310:
+	ldr r1, =0xf
+.Lgk651_2311:
+	ldr r2, =gkfn__x28method_x20set_projection_bang_x20font_context_x29
+	sub r2, r2, r10
+.Lgk651_2312:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2313:
+.Lgk651_2314:
+.Lgk651_2315:
+.Lgk651_2316:
+.Lgk651_2317:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2318:
+.Lgk651_2319:
+	ldr r12, =__gk_symoff_font_context
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2320:
+	ldr r1, =0x10
+.Lgk651_2321:
+	ldr r2, =gkfn__x28method_x20set_color_bang_x20font_context_x29
+	sub r2, r2, r10
+.Lgk651_2322:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2323:
+.Lgk651_2324:
+.Lgk651_2325:
+.Lgk651_2326:
+.Lgk651_2327:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2328:
+.Lgk651_2329:
+	ldr r12, =__gk_symoff_font_context
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2330:
+	ldr r1, =0x11
+.Lgk651_2331:
+	ldr r2, =gkfn__x28method_x20set_flags_bang_x20font_context_x29
+	sub r2, r2, r10
+.Lgk651_2332:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2333:
+.Lgk651_2334:
+.Lgk651_2335:
+.Lgk651_2336:
+.Lgk651_2337:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2338:
+.Lgk651_2339:
+	ldr r12, =__gk_symoff_font_context
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2340:
+	ldr r1, =0x12
+.Lgk651_2341:
+	ldr r2, =gkfn__x28method_x20set_start_line_bang_x20font_context_x29
+	sub r2, r2, r10
+.Lgk651_2342:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2343:
+.Lgk651_2344:
+.Lgk651_2345:
+.Lgk651_2346:
+.Lgk651_2347:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2348:
+.Lgk651_2349:
+	ldr r12, =__gk_symoff_font_context
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2350:
+	ldr r1, =0x13
+.Lgk651_2351:
+	ldr r2, =gkfn__x28method_x20set_scale_bang_x20font_context_x29
+	sub r2, r2, r10
+.Lgk651_2352:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2353:
+.Lgk651_2354:
+.Lgk651_2355:
+.Lgk651_2356:
+.Lgk651_2357:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2358:
+.Lgk651_2359:
+	ldr r12, =__gk_symoff_font_context
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2360:
+	ldr r1, =0x0
+.Lgk651_2361:
+	ldr r2, =gkfn__x28method_x20new_x20font_context_x29
+	sub r2, r2, r10
+.Lgk651_2362:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2363:
+.Lgk651_2364:
+.Lgk651_2365:
+.Lgk651_2366:
+.Lgk651_2367:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2368:
+.Lgk651_2369:
+	ldr r3, =gkfn_put_display_alpha_env
+	sub r3, r3, r10
+.Lgk651_2370:
+	ldr r12, =__gk_symoff_put_display_alpha_env
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2371:
+	ldr r3, =gkfn_set_display2
+	sub r3, r3, r10
+.Lgk651_2372:
+	ldr r12, =__gk_symoff_set_display2
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2373:
+	ldr r3, =gkfn_allocate_dma_buffers
+	sub r3, r3, r10
+.Lgk651_2374:
+	ldr r12, =__gk_symoff_allocate_dma_buffers
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2375:
+	ldr r12, =__gk_symoff_profile_bar
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2376:
+	ldr r1, =0xb
+.Lgk651_2377:
+	ldr r2, =gkfn__x28method_x20add_frame_x20profile_bar_x29
+	sub r2, r2, r10
+.Lgk651_2378:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2379:
+.Lgk651_2380:
+.Lgk651_2381:
+.Lgk651_2382:
+.Lgk651_2383:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2384:
+.Lgk651_2385:
+	ldr r12, =__gk_symoff_profile_bar
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2386:
+	ldr r1, =0xa
+.Lgk651_2387:
+	ldr r2, =gkfn__x28method_x20reset_x20profile_bar_x29
+	sub r2, r2, r10
+.Lgk651_2388:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2389:
+.Lgk651_2390:
+.Lgk651_2391:
+.Lgk651_2392:
+.Lgk651_2393:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2394:
+.Lgk651_2395:
+	ldr r12, =__gk_symoff_profile_bar
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2396:
+	ldr r1, =0xc
+.Lgk651_2397:
+	ldr r2, =gkfn__x28method_x20add_end_frame_x20profile_bar_x29
+	sub r2, r2, r10
+.Lgk651_2398:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2399:
+.Lgk651_2400:
+.Lgk651_2401:
+.Lgk651_2402:
+.Lgk651_2403:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2404:
+.Lgk651_2405:
+	ldr r3, =0x710
+.Lgk651_2406:
+	ldr r12, =__gk_symoff__starprofile_x_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2407:
+	ldr r12, =__gk_symoff__starvideo_parms_star
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2408:
+	add r12, r10, r3
+	ldr r3, [r12, #16]
+.Lgk651_2409:
+.Lgk651_2410:
+	ldr r2, =0x8
+.Lgk651_2411:
+	add r3, r3, r2
+.Lgk651_2412:
+	ldr r12, =__gk_symoff__starprofile_y_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2413:
+	ldr r3, =0x1a0
+.Lgk651_2414:
+	ldr r12, =__gk_symoff__starprofile_w_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2415:
+	ldr r3, =0x8
+.Lgk651_2416:
+	ldr r12, =__gk_symoff__starprofile_h_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2417:
+	mov r3, r11
+.Lgk651_2418:
+	ldr r12, =__gk_symoff__starprofile_ticks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2419:
+	ldr r3, =gkfn_screen_gradient
+	sub r3, r3, r10
+.Lgk651_2420:
+	ldr r12, =__gk_symoff_screen_gradient
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2421:
+	ldr r12, =__gk_symoff__stardebug_segment_star
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2422:
+	mov r2, r11
+.Lgk651_2423:
+	cmp r3, r2
+	beq .Lgk651_2428
+	b .Lgkpool_17
+	.ltorg
+.Lgkpool_17:
+.Lgk651_2424:
+	ldr r3, =gkfn_vif1_handler_debug
+	sub r3, r3, r10
+.Lgk651_2425:
+	ldr r12, =__gk_symoff_vif1_handler_debug
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2426:
+.Lgk651_2427:
+	b .Lgk651_2431
+.Lgk651_2428:
+	ldr r12, =__gk_symoff_nothing
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2429:
+	ldr r12, =__gk_symoff_vif1_handler_debug
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2430:
+.Lgk651_2431:
+	ldr r3, =0x0
+.Lgk651_2432:
+	ldr r12, =__gk_symoff__staroddeven_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2433:
+	ldr r12, =__gk_symoff_connection
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2434:
+	ldr r1, =0x3
+.Lgk651_2435:
+	ldr r2, =gkfn__x28method_x20inspect_x20connection_x29
+	sub r2, r2, r10
+.Lgk651_2436:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2437:
+.Lgk651_2438:
+.Lgk651_2439:
+.Lgk651_2440:
+.Lgk651_2441:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2442:
+.Lgk651_2443:
+	ldr r12, =__gk_symoff_connection
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2444:
+	ldr r1, =0xc
+.Lgk651_2445:
+	ldr r2, =gkfn__x28method_x20belongs_to_process_q_x20connection_x29
+	sub r2, r2, r10
+.Lgk651_2446:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2447:
+.Lgk651_2448:
+.Lgk651_2449:
+.Lgk651_2450:
+.Lgk651_2451:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2452:
+.Lgk651_2453:
+	ldr r12, =__gk_symoff_connection
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2454:
+	ldr r1, =0x2
+.Lgk651_2455:
+	ldr r2, =gkfn__x28method_x20print_x20connection_x29
+	sub r2, r2, r10
+.Lgk651_2456:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2457:
+.Lgk651_2458:
+.Lgk651_2459:
+.Lgk651_2460:
+.Lgk651_2461:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2462:
+.Lgk651_2463:
+	ldr r12, =__gk_symoff_connection
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2464:
+	ldr r1, =0x9
+.Lgk651_2465:
+	ldr r2, =gkfn__x28method_x20get_engine_x20connection_x29
+	sub r2, r2, r10
+.Lgk651_2466:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2467:
+.Lgk651_2468:
+.Lgk651_2469:
+.Lgk651_2470:
+.Lgk651_2471:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2472:
+.Lgk651_2473:
+	ldr r12, =__gk_symoff_connection
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2474:
+	ldr r1, =0xa
+.Lgk651_2475:
+	ldr r2, =gkfn__x28method_x20get_process_x20connection_x29
+	sub r2, r2, r10
+.Lgk651_2476:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2477:
+.Lgk651_2478:
+.Lgk651_2479:
+.Lgk651_2480:
+.Lgk651_2481:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2482:
+.Lgk651_2483:
+	ldr r12, =__gk_symoff_connection
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2484:
+	ldr r1, =0xb
+.Lgk651_2485:
+	ldr r2, =gkfn__x28method_x20belongs_to_engine_q_x20connection_x29
+	sub r2, r2, r10
+.Lgk651_2486:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2487:
+.Lgk651_2488:
+.Lgk651_2489:
+.Lgk651_2490:
+.Lgk651_2491:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2492:
+.Lgk651_2493:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2494:
+	ldr r1, =0x15
+.Lgk651_2495:
+	ldr r2, =gkfn__x28method_x20get_first_connectable_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2496:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2497:
+.Lgk651_2498:
+.Lgk651_2499:
+.Lgk651_2500:
+.Lgk651_2501:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2502:
+.Lgk651_2503:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2504:
+	ldr r1, =0x16
+.Lgk651_2505:
+	ldr r2, =gkfn__x28method_x20get_last_connectable_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2506:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2507:
+.Lgk651_2508:
+.Lgk651_2509:
+.Lgk651_2510:
+.Lgk651_2511:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2512:
+.Lgk651_2513:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2514:
+	ldr r1, =0x17
+.Lgk651_2515:
+	ldr r2, =gkfn__x28method_x20unknown_1_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2516:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2517:
+.Lgk651_2518:
+.Lgk651_2519:
+.Lgk651_2520:
+.Lgk651_2521:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2522:
+.Lgk651_2523:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2524:
+	ldr r1, =0x0
+.Lgk651_2525:
+	ldr r2, =gkfn__x28method_x20new_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2526:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2527:
+.Lgk651_2528:
+.Lgk651_2529:
+.Lgk651_2530:
+.Lgk651_2531:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2532:
+.Lgk651_2533:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2534:
+	ldr r1, =0x2
+.Lgk651_2535:
+	ldr r2, =gkfn__x28method_x20print_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2536:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2537:
+.Lgk651_2538:
+.Lgk651_2539:
+.Lgk651_2540:
+.Lgk651_2541:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2542:
+.Lgk651_2543:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2544:
+	ldr r1, =0x3
+.Lgk651_2545:
+	ldr r2, =gkfn__x28method_x20inspect_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2546:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2547:
+.Lgk651_2548:
+.Lgk651_2549:
+.Lgk651_2550:
+.Lgk651_2551:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2552:
+.Lgk651_2553:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2554:
+	ldr r1, =0x4
+.Lgk651_2555:
+	ldr r2, =gkfn__x28method_x20length_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2556:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2557:
+.Lgk651_2558:
+.Lgk651_2559:
+.Lgk651_2560:
+.Lgk651_2561:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2562:
+.Lgk651_2563:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2564:
+	ldr r1, =0x5
+.Lgk651_2565:
+	ldr r2, =gkfn__x28method_x20asize_of_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2566:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2567:
+.Lgk651_2568:
+.Lgk651_2569:
+.Lgk651_2570:
+.Lgk651_2571:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2572:
+.Lgk651_2573:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2574:
+	ldr r1, =0xa
+.Lgk651_2575:
+	ldr r2, =gkfn__x28method_x20apply_to_connections_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2576:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2577:
+.Lgk651_2578:
+.Lgk651_2579:
+.Lgk651_2580:
+.Lgk651_2581:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2582:
+.Lgk651_2583:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2584:
+	ldr r1, =0xb
+.Lgk651_2585:
+	ldr r2, =gkfn__x28method_x20apply_to_connections_reverse_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2586:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2587:
+.Lgk651_2588:
+.Lgk651_2589:
+.Lgk651_2590:
+.Lgk651_2591:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2592:
+.Lgk651_2593:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2594:
+	ldr r1, =0xc
+.Lgk651_2595:
+	ldr r2, =gkfn__x28method_x20execute_connections_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2596:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2597:
+.Lgk651_2598:
+.Lgk651_2599:
+.Lgk651_2600:
+.Lgk651_2601:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2602:
+.Lgk651_2603:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2604:
+	ldr r1, =0xd
+.Lgk651_2605:
+	ldr r2, =gkfn__x28method_x20execute_connections_and_move_to_dead_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2606:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2607:
+.Lgk651_2608:
+.Lgk651_2609:
+.Lgk651_2610:
+.Lgk651_2611:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2612:
+.Lgk651_2613:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2614:
+	ldr r1, =0xe
+.Lgk651_2615:
+	ldr r2, =gkfn__x28method_x20execute_connections_if_needed_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2616:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2617:
+.Lgk651_2618:
+.Lgk651_2619:
+.Lgk651_2620:
+.Lgk651_2621:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2622:
+.Lgk651_2623:
+	ldr r3, =gkfn_connection_process_apply
+	sub r3, r3, r10
+.Lgk651_2624:
+	ldr r12, =__gk_symoff_connection_process_apply
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2625:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2626:
+	ldr r1, =0xf
+.Lgk651_2627:
+	ldr r2, =gkfn__x28method_x20add_connection_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2628:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2629:
+.Lgk651_2630:
+.Lgk651_2631:
+.Lgk651_2632:
+.Lgk651_2633:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2634:
+.Lgk651_2635:
+	ldr r12, =__gk_symoff_connection
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2636:
+	ldr r1, =0xd
+.Lgk651_2637:
+	ldr r2, =gkfn__x28method_x20move_to_dead_x20connection_x29
+	sub r2, r2, r10
+.Lgk651_2638:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2639:
+.Lgk651_2640:
+.Lgk651_2641:
+.Lgk651_2642:
+.Lgk651_2643:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2644:
+.Lgk651_2645:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2646:
+	ldr r1, =0x10
+.Lgk651_2647:
+	ldr r2, =gkfn__x28method_x20remove_from_process_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2648:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2649:
+.Lgk651_2650:
+.Lgk651_2651:
+.Lgk651_2652:
+.Lgk651_2653:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2654:
+.Lgk651_2655:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2656:
+	ldr r1, =0x11
+.Lgk651_2657:
+	ldr r2, =gkfn__x28method_x20remove_matching_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2658:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2659:
+.Lgk651_2660:
+.Lgk651_2661:
+.Lgk651_2662:
+.Lgk651_2663:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2664:
+.Lgk651_2665:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2666:
+	ldr r1, =0x12
+.Lgk651_2667:
+	ldr r2, =gkfn__x28method_x20remove_all_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2668:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2669:
+.Lgk651_2670:
+.Lgk651_2671:
+.Lgk651_2672:
+.Lgk651_2673:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2674:
+.Lgk651_2675:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2676:
+	ldr r1, =0x13
+.Lgk651_2677:
+	ldr r2, =gkfn__x28method_x20remove_by_param1_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2678:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2679:
+.Lgk651_2680:
+.Lgk651_2681:
+.Lgk651_2682:
+.Lgk651_2683:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2684:
+.Lgk651_2685:
+	ldr r12, =__gk_symoff_engine
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2686:
+	ldr r1, =0x14
+.Lgk651_2687:
+	ldr r2, =gkfn__x28method_x20remove_by_param2_x20engine_x29
+	sub r2, r2, r10
+.Lgk651_2688:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2689:
+.Lgk651_2690:
+.Lgk651_2691:
+.Lgk651_2692:
+.Lgk651_2693:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2694:
+.Lgk651_2695:
+	ldr r12, =__gk_symoff_setting_control
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2696:
+	ldr r1, =0x0
+.Lgk651_2697:
+	ldr r2, =gkfn__x28method_x20new_x20setting_control_x29
+	sub r2, r2, r10
+.Lgk651_2698:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2699:
+.Lgk651_2700:
+.Lgk651_2701:
+.Lgk651_2702:
+.Lgk651_2703:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2704:
+.Lgk651_2705:
+	mov r3, r11
+.Lgk651_2706:
+	ldr r12, =__gk_symoff__starstats_poly_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2707:
+	mov r3, r11
+.Lgk651_2708:
+	ldr r12, =__gk_symoff__starstats_memory_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2709:
+	mov r3, r11
+.Lgk651_2710:
+	ldr r12, =__gk_symoff__starstats_memory_short_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2711:
+	mov r3, r11
+.Lgk651_2712:
+	ldr r12, =__gk_symoff__starstats_collide_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2713:
+	mov r3, r11
+.Lgk651_2714:
+	ldr r12, =__gk_symoff__starstats_bsp_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2715:
+	mov r3, r11
+.Lgk651_2716:
+	ldr r12, =__gk_symoff__starstats_buffer_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2717:
+	mov r3, r11
+.Lgk651_2718:
+	ldr r12, =__gk_symoff__starstats_target_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2719:
+	mov r3, r11
+.Lgk651_2720:
+	ldr r12, =__gk_symoff__starstats_dma_test_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2721:
+	mov r3, r11
+.Lgk651_2722:
+	ldr r12, =__gk_symoff__starartist_all_visible_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2723:
+	mov r3, r11
+.Lgk651_2724:
+	ldr r12, =__gk_symoff__starartist_flip_visible_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2725:
+	mov r3, r11
+.Lgk651_2726:
+	ldr r12, =__gk_symoff__starartist_fix_visible_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2727:
+	mov r3, r11
+.Lgk651_2728:
+	ldr r12, =__gk_symoff__starartist_fix_frustum_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2729:
+	mov r3, r11
+.Lgk651_2730:
+	ldr r12, =__gk_symoff__starartist_error_spheres_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2731:
+	mov r3, r11
+.Lgk651_2732:
+	ldr r12, =__gk_symoff__starartist_use_menu_subdiv_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2733:
+	add r3, r11, #8
+.Lgk651_2734:
+	ldr r12, =__gk_symoff__stardisplay_profile_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2735:
+	mov r3, r11
+.Lgk651_2736:
+	ldr r12, =__gk_symoff__stardisplay_sidekick_stats_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2737:
+	mov r3, r11
+.Lgk651_2738:
+	ldr r12, =__gk_symoff__stardisplay_quad_stats_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2739:
+	mov r3, r11
+.Lgk651_2740:
+	ldr r12, =__gk_symoff__stardisplay_tri_stats_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2741:
+	mov r3, r11
+.Lgk651_2742:
+	ldr r12, =__gk_symoff__stardisplay_perf_stats_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2743:
+	mov r3, r11
+.Lgk651_2744:
+	ldr r12, =__gk_symoff__stardisplay_ground_stats_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2745:
+	mov r3, r11
+.Lgk651_2746:
+	ldr r12, =__gk_symoff__stardisplay_collision_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2747:
+	mov r3, r11
+.Lgk651_2748:
+	ldr r12, =__gk_symoff__stardisplay_collide_cache_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2749:
+	mov r3, r11
+.Lgk651_2750:
+	ldr r12, =__gk_symoff__stardisplay_render_collision_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2751:
+	mov r3, r11
+.Lgk651_2752:
+	ldr r12, =__gk_symoff__stardisplay_hipri_collision_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2753:
+	mov r3, r11
+.Lgk651_2754:
+	ldr r12, =__gk_symoff__stardisplay_edge_collision_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2755:
+	mov r3, r11
+.Lgk651_2756:
+	ldr r12, =__gk_symoff__stardisplay_geo_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2757:
+	mov r3, r11
+.Lgk651_2758:
+	ldr r12, =__gk_symoff__stardisplay_target_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2759:
+	ldr r3, =0x0
+.Lgk651_2760:
+	ldr r12, =__gk_symoff__stardisplay_collide_history_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2761:
+	mov r3, r11
+.Lgk651_2762:
+	ldr r12, =__gk_symoff__stardisplay_xyz_axes_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2763:
+	mov r3, r11
+.Lgk651_2764:
+	ldr r12, =__gk_symoff__stardisplay_cam_collide_history_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2765:
+	mov r3, r11
+.Lgk651_2766:
+	ldr r12, =__gk_symoff__starrecord_cam_collide_history_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2767:
+	mov r3, r11
+.Lgk651_2768:
+	ldr r12, =__gk_symoff__stardisplay_cam_master_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2769:
+	mov r3, r11
+.Lgk651_2770:
+	ldr r12, =__gk_symoff__stardisplay_cam_other_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2771:
+	mov r3, r11
+.Lgk651_2772:
+	ldr r12, =__gk_symoff__stardisplay_camera_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2773:
+	mov r3, r11
+.Lgk651_2774:
+	ldr r12, =__gk_symoff__starcamera_no_mip_correction_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2775:
+	mov r3, r11
+.Lgk651_2776:
+	ldr r12, =__gk_symoff__stardisplay_cam_los_info_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2777:
+	mov r3, r11
+.Lgk651_2778:
+	ldr r12, =__gk_symoff__stardisplay_cam_los_debug_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2779:
+	mov r3, r11
+.Lgk651_2780:
+	ldr r12, =__gk_symoff__stardisplay_cam_los_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2781:
+	mov r3, r11
+.Lgk651_2782:
+	ldr r12, =__gk_symoff__stardisplay_cam_coll_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2783:
+	mov r3, r11
+.Lgk651_2784:
+	ldr r12, =__gk_symoff__stardisplay_camera_info_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2785:
+	mov r3, r11
+.Lgk651_2786:
+	ldr r12, =__gk_symoff__stardisplay_camera_old_stats_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2787:
+	mov r3, r11
+.Lgk651_2788:
+	ldr r12, =__gk_symoff__stardisplay_camera_last_attacker_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2789:
+	mov r3, r11
+.Lgk651_2790:
+	ldr r12, =__gk_symoff__stardisplay_file_info_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2791:
+	mov r3, r11
+.Lgk651_2792:
+	ldr r12, =__gk_symoff__stardisplay_actor_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2793:
+	mov r3, r11
+.Lgk651_2794:
+	ldr r12, =__gk_symoff__stardisplay_ambient_hint_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2795:
+	mov r3, r11
+.Lgk651_2796:
+	ldr r12, =__gk_symoff__stardisplay_ambient_sound_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2797:
+	mov r3, r11
+.Lgk651_2798:
+	ldr r12, =__gk_symoff__stardisplay_ambient_poi_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2799:
+	mov r3, r11
+.Lgk651_2800:
+	ldr r12, =__gk_symoff__stardisplay_ambient_light_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2801:
+	mov r3, r11
+.Lgk651_2802:
+	ldr r12, =__gk_symoff__stardisplay_ambient_dark_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2803:
+	mov r3, r11
+.Lgk651_2804:
+	ldr r12, =__gk_symoff__stardisplay_ambient_weather_off_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2805:
+	mov r3, r11
+.Lgk651_2806:
+	ldr r12, =__gk_symoff__stardisplay_ambient_ocean_off_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2807:
+	mov r3, r11
+.Lgk651_2808:
+	ldr r12, =__gk_symoff__stardisplay_ambient_ocean_near_off_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2809:
+	mov r3, r11
+.Lgk651_2810:
+	ldr r12, =__gk_symoff__stardisplay_ambient_music_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2811:
+	mov r3, r11
+.Lgk651_2812:
+	ldr r12, =__gk_symoff__stardisplay_sprite_info_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2813:
+	add r3, r11, #8
+.Lgk651_2814:
+	ldr r12, =__gk_symoff__stardisplay_entity_errors_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2815:
+	mov r3, r11
+.Lgk651_2816:
+	ldr r12, =__gk_symoff__stardisplay_lights_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2817:
+	mov r3, r11
+.Lgk651_2818:
+	ldr r12, =__gk_symoff__stardisplay_instance_info_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2819:
+	mov r3, r11
+.Lgk651_2820:
+	ldr r12, =__gk_symoff__stardisplay_deci_count_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2821:
+	mov r3, r11
+.Lgk651_2822:
+	ldr r12, =__gk_symoff__starsync_dma_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2823:
+	ldr r3, =0x0
+.Lgk651_2824:
+	ldr r12, =__gk_symoff__stardisplay_strip_lines_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2825:
+	mov r3, r11
+.Lgk651_2826:
+	ldr r12, =__gk_symoff__stardisplay_nav_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2827:
+	mov r3, r11
+.Lgk651_2828:
+	ldr r12, =__gk_symoff__stardisplay_path_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2829:
+	mov r3, r11
+.Lgk651_2830:
+	ldr r12, =__gk_symoff__stardisplay_vol_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2831:
+	mov r3, r11
+.Lgk651_2832:
+	ldr r12, =__gk_symoff__stardisplay_water_marks_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2833:
+	mov r3, r11
+.Lgk651_2834:
+.Lgk651_2835:
+	ldr r12, =__gk_symoff__stardisplay_actor_anim_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2836:
+	mov r3, r11
+.Lgk651_2837:
+.Lgk651_2838:
+	ldr r12, =__gk_symoff__stardisplay_process_anim_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2839:
+	mov r3, r11
+.Lgk651_2840:
+	ldr r12, =__gk_symoff__stardisplay_actor_vis_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2841:
+	mov r3, r11
+.Lgk651_2842:
+	ldr r12, =__gk_symoff__stardisplay_actor_graph_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2843:
+	mov r3, r11
+.Lgk651_2844:
+	ldr r12, =__gk_symoff__stardisplay_level_border_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2845:
+	mov r3, r11
+.Lgk651_2846:
+	ldr r12, =__gk_symoff__stardisplay_load_boundaries_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2847:
+	mov r3, r11
+.Lgk651_2848:
+	ldr r12, =__gk_symoff__stardisplay_memcard_info_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+	b .Lgkpool_18
+	.ltorg
+.Lgkpool_18:
+.Lgk651_2849:
+	mov r3, r11
+.Lgk651_2850:
+	ldr r12, =__gk_symoff__stardisplay_split_boxes_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2851:
+	mov r3, r11
+.Lgk651_2852:
+	ldr r12, =__gk_symoff__stardisplay_split_box_info_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2853:
+	mov r3, r11
+.Lgk651_2854:
+	ldr r12, =__gk_symoff__stardisplay_texture_download_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2855:
+	mov r3, r11
+.Lgk651_2856:
+	ldr r12, =__gk_symoff__stardisplay_art_control_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2857:
+	mov r3, r11
+.Lgk651_2858:
+	ldr r12, =__gk_symoff__stardisplay_level_spheres_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2859:
+	add r3, r11, #8
+.Lgk651_2860:
+	ldr r12, =__gk_symoff__startime_of_day_effects_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2861:
+	add r3, r11, #8
+.Lgk651_2862:
+	ldr r12, =__gk_symoff__startime_of_day_fast_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2863:
+	mov r3, r11
+.Lgk651_2864:
+	ldr r12, =__gk_symoff__stardisplay_iop_info_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2865:
+	add r3, r11, #8
+.Lgk651_2866:
+	ldr r12, =__gk_symoff__starambient_sound_class_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2867:
+	mov r3, r11
+.Lgk651_2868:
+	ldr r12, =__gk_symoff__starslow_frame_rate_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2869:
+	mov r3, r11
+.Lgk651_2870:
+	ldr r12, =__gk_symoff__starweather_off_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2871:
+	mov r3, r11
+.Lgk651_2872:
+	ldr r12, =__gk_symoff__stardebug_pause_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2873:
+	ldr r3, =0x0
+.Lgk651_2874:
+	ldr r12, =__gk_symoff__starsubdivide_draw_mode_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2875:
+	ldr r3, =0x0
+.Lgk651_2876:
+	ldr r12, =__gk_symoff__starocean_subdivide_draw_mode_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2877:
+	mov r3, r11
+.Lgk651_2878:
+	ldr r12, =__gk_symoff__starrun_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2879:
+	mov r3, r11
+.Lgk651_2880:
+	ldr r12, =__gk_symoff__starteleport_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2881:
+	ldr r3, =0x0
+.Lgk651_2882:
+	ldr r12, =__gk_symoff__starteleport_count_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2883:
+	ldr r12, =__gk_symoff_nothing
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2884:
+	ldr r12, =__gk_symoff__stardraw_hook_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2885:
+	ldr r12, =__gk_symoff_nothing
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2886:
+	ldr r12, =__gk_symoff__stardebug_hook_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2887:
+	ldr r12, =__gk_symoff_nothing
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2888:
+.Lgk651_2889:
+	ldr r12, =__gk_symoff__starmenu_hook_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2890:
+	ldr r12, =__gk_symoff_nothing
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2891:
+	ldr r12, =__gk_symoff__starprogress_hook_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2892:
+	ldr r12, =__gk_symoff_nothing
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2893:
+	ldr r12, =__gk_symoff__stardma_timeout_hook_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2894:
+	ldr r12, =__gk_symoff_load_state
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2895:
+	ldr r1, =0x0
+.Lgk651_2896:
+	ldr r2, =gkfn__x28method_x20new_x20load_state_x29
+	sub r2, r2, r10
+.Lgk651_2897:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2898:
+.Lgk651_2899:
+.Lgk651_2900:
+.Lgk651_2901:
+.Lgk651_2902:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2903:
+.Lgk651_2904:
+	mov r3, r11
+.Lgk651_2905:
+	ldr r12, =__gk_symoff__starPC_MIRROR_MODE_SET_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2906:
+	mov r3, r11
+.Lgk651_2907:
+	ldr r12, =__gk_symoff__stardisplay_actor_bank_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2908:
+	mov r3, r11
+.Lgk651_2909:
+	ldr r12, =__gk_symoff__stardisplay_pad_debug_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2910:
+	mov r3, r11
+.Lgk651_2911:
+	ldr r12, =__gk_symoff__stardisplay_led_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2912:
+	mov r3, r11
+.Lgk651_2913:
+	ldr r12, =__gk_symoff__stardisplay_heap_status_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2914:
+	mov r3, r11
+.Lgk651_2915:
+	ldr r12, =__gk_symoff__stardisplay_actor_counts_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2916:
+	mov r3, r11
+.Lgk651_2917:
+	ldr r12, =__gk_symoff__stardisplay_text_box_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2918:
+	ldr r12, =__gk_symoff__stardebug_segment_star
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2919:
+	ldr r12, =__gk_symoff__stardisplay_sha_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2920:
+	mov r3, r11
+.Lgk651_2921:
+	ldr r12, =__gk_symoff__starcollision_renderer_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2922:
+	mov r3, r11
+.Lgk651_2923:
+	ldr r12, =__gk_symoff__starcollision_wireframe_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2924:
+	ldr r3, =0x1
+.Lgk651_2925:
+	ldr r12, =__gk_symoff__starcollision_mode_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2926:
+	ldr r12, =__gk_symoff_pc_settings
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2927:
+	ldr r1, =0x13
+.Lgk651_2928:
+	ldr r2, =gkfn__x28method_x20reset_gfx_x20pc_settings_x29
+	sub r2, r2, r10
+.Lgk651_2929:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2930:
+.Lgk651_2931:
+.Lgk651_2932:
+.Lgk651_2933:
+.Lgk651_2934:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2935:
+.Lgk651_2936:
+	ldr r12, =__gk_symoff_pc_settings
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2937:
+	ldr r1, =0x11
+.Lgk651_2938:
+	ldr r2, =gkfn__x28method_x20reset_audio_x20pc_settings_x29
+	sub r2, r2, r10
+.Lgk651_2939:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2940:
+.Lgk651_2941:
+.Lgk651_2942:
+.Lgk651_2943:
+.Lgk651_2944:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2945:
+.Lgk651_2946:
+	ldr r12, =__gk_symoff_pc_settings
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2947:
+	ldr r1, =0x12
+.Lgk651_2948:
+	ldr r2, =gkfn__x28method_x20reset_input_x20pc_settings_x29
+	sub r2, r2, r10
+.Lgk651_2949:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2950:
+.Lgk651_2951:
+.Lgk651_2952:
+.Lgk651_2953:
+.Lgk651_2954:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2955:
+.Lgk651_2956:
+	ldr r12, =__gk_symoff_pc_settings
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2957:
+	ldr r1, =0x14
+.Lgk651_2958:
+	ldr r2, =gkfn__x28method_x20reset_ps2_x20pc_settings_x29
+	sub r2, r2, r10
+.Lgk651_2959:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2960:
+.Lgk651_2961:
+.Lgk651_2962:
+.Lgk651_2963:
+.Lgk651_2964:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2965:
+.Lgk651_2966:
+	ldr r12, =__gk_symoff_pc_settings
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2967:
+	ldr r1, =0x15
+.Lgk651_2968:
+	ldr r2, =gkfn__x28method_x20reset_misc_x20pc_settings_x29
+	sub r2, r2, r10
+.Lgk651_2969:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2970:
+.Lgk651_2971:
+.Lgk651_2972:
+.Lgk651_2973:
+.Lgk651_2974:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2975:
+.Lgk651_2976:
+	ldr r12, =__gk_symoff_pc_settings
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2977:
+	ldr r1, =0x16
+.Lgk651_2978:
+	ldr r2, =gkfn__x28method_x20reset_camera_x20pc_settings_x29
+	sub r2, r2, r10
+.Lgk651_2979:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2980:
+.Lgk651_2981:
+.Lgk651_2982:
+.Lgk651_2983:
+.Lgk651_2984:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2985:
+.Lgk651_2986:
+	ldr r12, =__gk_symoff_pc_settings
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_2987:
+	ldr r1, =0x17
+.Lgk651_2988:
+	ldr r2, =gkfn__x28method_x20reset_extra_x20pc_settings_x29
+	sub r2, r2, r10
+.Lgk651_2989:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_2990:
+.Lgk651_2991:
+.Lgk651_2992:
+.Lgk651_2993:
+.Lgk651_2994:
+	add r12, r10, r3
+	blx r12
+.Lgk651_2995:
+.Lgk651_2996:
+	ldr r3, =gkfn_bcd__gtdec
+	sub r3, r3, r10
+.Lgk651_2997:
+	ldr r12, =__gk_symoff_bcd__gtdec
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_2998:
+	mov r3, r11
+.Lgk651_2999:
+.Lgk651_3000:
+	ldr r12, =__gk_symoff__starpc_settings_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_3001:
+	add r3, r11, #8
+.Lgk651_3002:
+	ldr r12, =__gk_symoff__starfallback_text_lookup_q_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_3003:
+	mov r3, r11
+.Lgk651_3004:
+	ldr r12, =__gk_symoff__stardisplay_bug_report_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_3005:
+	mov r3, r11
+.Lgk651_3006:
+	ldr r12, =__gk_symoff__starmood_override_debug_star
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_3007:
+	ldr r12, =__gk_symoff_pc_settings_jak1
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_3008:
+	ldr r1, =0x15
+.Lgk651_3009:
+	ldr r2, =gkfn__x28method_x20reset_misc_x20pc_settings_jak1_x29
+	sub r2, r2, r10
+.Lgk651_3010:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_3011:
+.Lgk651_3012:
+.Lgk651_3013:
+.Lgk651_3014:
+.Lgk651_3015:
+	add r12, r10, r3
+	blx r12
+.Lgk651_3016:
+.Lgk651_3017:
+	ldr r12, =__gk_symoff_pc_settings_jak1
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_3018:
+	ldr r1, =0x17
+.Lgk651_3019:
+	ldr r2, =gkfn__x28method_x20reset_extra_x20pc_settings_jak1_x29
+	sub r2, r2, r10
+.Lgk651_3020:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_3021:
+.Lgk651_3022:
+.Lgk651_3023:
+.Lgk651_3024:
+.Lgk651_3025:
+	add r12, r10, r3
+	blx r12
+.Lgk651_3026:
+.Lgk651_3027:
+	ldr r3, =gkfn_get_video_params
+	sub r3, r3, r10
+.Lgk651_3028:
+	ldr r12, =__gk_symoff_get_video_params
+	add r12, r12, r11
+	str r3, [r10, r12]
+.Lgk651_3029:
+	ldr r12, =__gk_symoff_pc_settings_jak1
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_3030:
+	ldr r1, =0x18
+.Lgk651_3031:
+	ldr r2, =gkfn__x28method_x20print_debug_misc_x20pc_settings_jak1_x29
+	sub r2, r2, r10
+.Lgk651_3032:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_3033:
+.Lgk651_3034:
+.Lgk651_3035:
+.Lgk651_3036:
+.Lgk651_3037:
+	add r12, r10, r3
+	blx r12
+.Lgk651_3038:
+.Lgk651_3039:
+	ldr r12, =__gk_symoff_pc_settings
+	add r12, r12, r11
+	ldr r0, [r10, r12]
+.Lgk651_3040:
+	ldr r1, =0x1a
+.Lgk651_3041:
+	ldr r2, =gkfn__x28method_x20draw_memory_x20pc_settings_x29
+	sub r2, r2, r10
+.Lgk651_3042:
+	ldr r12, =__gk_symoff_method_set_bang
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk651_3043:
+.Lgk651_3044:
+.Lgk651_3045:
+.Lgk651_3046:
+.Lgk651_3047:
+	add r12, r10, r3
+	blx r12
+.Lgk651_3048:
+.Lgk651_3049:
+.Lgk651_3050:
 	pop {r4, pc}
 	.size gkfn_top_level, .-gkfn_top_level
 	.ltorg
@@ -93868,6 +99646,202 @@ gk_static_591:
 	.global gk_static_592
 gk_static_592:
 	.word 0x3f800000
+	.balign 16
+	.global gk_static_593
+gk_static_593:
+	.word 0x0
+	.balign 16
+	.global gk_static_594
+gk_static_594:
+	.word 0x3f800000
+	.balign 16
+	.global gk_static_595
+gk_static_595:
+	.word 0x3e99999a
+	.balign 16
+	.global gk_static_596
+gk_static_596:
+	.word 0x43050000
+	.balign 16
+	.global gk_static_597
+gk_static_597:
+	.word 0x3f800000
+	.balign 16
+	.global gk_static_598
+gk_static_598:
+	.word 0x3e800000
+	.balign 16
+	.global gk_static_599
+gk_static_599:
+	.word 0x3f800000
+	.balign 16
+	.global gk_static_600
+gk_static_600:
+	.word 0xc1700000
+	.balign 16
+	.global gk_static_601
+gk_static_601:
+	.word 0x41200000
+	.balign 16
+	.global gk_static_602
+gk_static_602:
+	.word 0x3f800000
+	.balign 16
+	.global gk_static_603
+gk_static_603:
+	.word 0x3f800000
+	.balign 16
+	.global gk_static_604
+gk_static_604:
+	.word 0x42480000
+	.balign 16
+	.global gk_static_605
+gk_static_605:
+	.word 0x42200000
+	.balign 16
+	.global gk_static_606
+gk_static_606:
+	.word 0x42960000
+	.balign 16
+	.global gk_static_607
+gk_static_607:
+	.word 0x0
+	.balign 16
+	.global gk_static_608
+gk_static_608:
+	.word 0x0
+	.balign 16
+	.global gk_static_609
+gk_static_609:
+	.word 0x0
+	.balign 16
+	.global gk_static_610
+gk_static_610:
+	.word 0x3f000000
+	.balign 16
+	.global gk_static_611
+gk_static_611:
+	.word 0x0
+	.balign 16
+	.global gk_static_612
+gk_static_612:
+	.word 0x0
+	.balign 16
+	.global gk_static_613
+gk_static_613:
+	.word 0x0
+	.balign 16
+	.global gk_static_614
+gk_static_614:
+	.word 0x0
+	.balign 16
+	.global gk_static_615
+gk_static_615:
+	.word 0x3f000000
+	.balign 16
+	.global gk_static_616
+gk_static_616:
+	.word 0x0
+	.balign 16
+	.global gk_static_617
+gk_static_617:
+	.word 0x0
+	.balign 16
+	.global gk_static_618
+gk_static_618:
+	.word 0x0
+	.balign 16
+	.global gk_static_619
+gk_static_619:
+	.word 0x0
+	.balign 16
+	.global gk_static_620
+gk_static_620:
+	.word 0x3f000000
+	.balign 16
+	.global gk_static_621
+gk_static_621:
+	.word 0x0
+	.balign 16
+	.global gk_static_622
+gk_static_622:
+	.word 0x0
+	.balign 16
+	.global gk_static_623
+gk_static_623:
+	.word 0x0
+	.balign 16
+	.global gk_static_624
+gk_static_624:
+	.word 0x0
+	.balign 16
+	.global gk_static_625
+gk_static_625:
+	.word 0x3f000000
+	.balign 16
+	.global gk_static_626
+gk_static_626:
+	.word 0x0
+	.balign 16
+	.global gk_static_627
+gk_static_627:
+	.word 0x0
+	.balign 16
+	.global gk_static_628
+gk_static_628:
+	.word 0x0
+	.balign 16
+	.global gk_static_629
+gk_static_629:
+	.word 0x0
+	.balign 16
+	.global gk_static_630
+gk_static_630:
+	.word 0x3f000000
+	.balign 16
+	.global gk_static_631
+gk_static_631:
+	.word 0x0
+	.balign 16
+	.global gk_static_632
+gk_static_632:
+	.word 0x0
+	.balign 16
+	.global gk_static_633
+gk_static_633:
+	.word 0x0
+	.balign 16
+	.global gk_static_634
+gk_static_634:
+	.word 0x0
+	.balign 16
+	.global gk_static_635
+gk_static_635:
+	.word 0x3f000000
+	.balign 16
+	.global gk_static_636
+gk_static_636:
+	.word 0x0
+	.balign 16
+	.global gk_static_637
+gk_static_637:
+	.word 0x0
+	.balign 16
+	.global gk_static_638
+gk_static_638:
+	.word 0x0
+	.balign 16
+	.global gk_static_639
+gk_static_639:
+	.word 0x0
+	.balign 16
+	.global gk_static_640
+gk_static_640:
+	.word 0x3f000000
+	.balign 16
+	.global gk_static_641
+gk_static_641:
+	.word 0x0
 	.balign 16
 	.global gk_static_image
 gk_static_image:
@@ -97315,6 +103289,258 @@ gk_static_image:
 	.word 0x78232040
 	.word 0x257e587e
 	.word 0x0
+	.word 0x0
+	.word 0x3f
+	.word 0x2043505b
+	.word 0x74746553
+	.word 0x73676e69
+	.word 0x56203a5d
+	.word 0x64696c61
+	.word 0x66656420
+	.word 0x746c7561
+	.word 0x6d616720
+	.word 0x69732d65
+	.word 0x7220657a
+	.word 0x6c6f7365
+	.word 0x6f697475
+	.word 0x6573206e
+	.word 0x447e2074
+	.word 0x7e207820
+	.word 0x257e44
+	.word 0x0
+	.word 0x0
+	.word 0x0
+	.word 0x4c
+	.word 0x2043505b
+	.word 0x74746553
+	.word 0x73676e69
+	.word 0x49203a5d
+	.word 0x6c61766e
+	.word 0x67206469
+	.word 0x2d656d61
+	.word 0x657a6973
+	.word 0x73657220
+	.word 0x74756c6f
+	.word 0x206e6f69
+	.word 0x7820447e
+	.word 0x2c447e20
+	.word 0x66656420
+	.word 0x746c7561
+	.word 0x20676e69
+	.word 0x7e206f74
+	.word 0x20782044
+	.word 0x257e447e
+	.word 0x0
+	.word 0x0
+	.word 0x0
+	.word 0x0
+	.word 0x3b
+	.word 0x2043505b
+	.word 0x74746553
+	.word 0x73676e69
+	.word 0x66203a5d
+	.word 0x736c6c75
+	.word 0x65657263
+	.word 0x6572206e
+	.word 0x756c6f73
+	.word 0x6e6f6974
+	.word 0x66656420
+	.word 0x746c7561
+	.word 0x74206465
+	.word 0x447e206f
+	.word 0x7e207820
+	.word 0x257e44
+	.word 0x0
+	.word 0x0
+	.word 0x0
+	.word 0x0
+	.word 0x12
+	.word 0x626b307e
+	.word 0x722d6775
+	.word 0x726f7065
+	.word 0x417e2074
+	.word 0x257e
+	.word 0x0
+	.word 0x0
+	.word 0x15
+	.word 0x6b63696e
+	.word 0x20417e20
+	.word 0x746e6f63
+	.word 0x65756e69
+	.word 0x7e537e20
+	.word 0x25
+	.word 0x0
+	.word 0x12
+	.word 0x6576656c
+	.word 0x447e206c
+	.word 0x32317e20
+	.word 0x417e2041
+	.word 0x257e
+	.word 0x0
+	.word 0x0
+	.word 0x15
+	.word 0x6973756d
+	.word 0x417e2063
+	.word 0x3a662820
+	.word 0x2f447e20
+	.word 0x7e29537e
+	.word 0x25
+	.word 0x0
+	.word 0xd
+	.word 0x6e756f73
+	.word 0x417e2064
+	.word 0x7e417e20
+	.word 0x25
+	.word 0x0
+	.word 0x0
+	.word 0x0
+	.word 0x11
+	.word 0x67726174
+	.word 0x7e207465
+	.word 0x6d7e206d
+	.word 0x7e6d7e20
+	.word 0x25
+	.word 0x0
+	.word 0x0
+	.word 0x14
+	.word 0x2d6d6163
+	.word 0x6e617274
+	.word 0x6d7e2073
+	.word 0x206d7e20
+	.word 0x257e6d7e
+	.word 0x0
+	.word 0x0
+	.word 0x15
+	.word 0x2d6d6163
+	.word 0x20746f72
+	.word 0x7e20667e
+	.word 0x667e2066
+	.word 0x7e667e20
+	.word 0x25
+	.word 0x0
+	.word 0x3
+	.word 0x6b317e
+	.word 0x0
+	.word 0x0
+	.word 0x6
+	.word 0x626f6c67
+	.word 0x6c61
+	.word 0x0
+	.word 0x7
+	.word 0x48204f4e
+	.word 0x504145
+	.word 0x0
+	.word 0x6
+	.word 0x322c2c7e
+	.word 0x2566
+	.word 0x0
+	.word 0x6
+	.word 0x312c2c7e
+	.word 0x4d66
+	.word 0x0
+	.word 0x5
+	.word 0x75626564
+	.word 0x67
+	.word 0x0
+	.word 0x7
+	.word 0x48204f4e
+	.word 0x504145
+	.word 0x0
+	.word 0x6
+	.word 0x322c2c7e
+	.word 0x2566
+	.word 0x0
+	.word 0x6
+	.word 0x312c2c7e
+	.word 0x4d66
+	.word 0x0
+	.word 0x2
+	.word 0x306c
+	.word 0x0
+	.word 0x0
+	.word 0x7
+	.word 0x48204f4e
+	.word 0x504145
+	.word 0x0
+	.word 0x6
+	.word 0x322c2c7e
+	.word 0x2566
+	.word 0x0
+	.word 0x6
+	.word 0x312c2c7e
+	.word 0x4d66
+	.word 0x0
+	.word 0x2
+	.word 0x316c
+	.word 0x0
+	.word 0x0
+	.word 0x7
+	.word 0x48204f4e
+	.word 0x504145
+	.word 0x0
+	.word 0x6
+	.word 0x322c2c7e
+	.word 0x2566
+	.word 0x0
+	.word 0x6
+	.word 0x312c2c7e
+	.word 0x4d66
+	.word 0x0
+	.word 0x5
+	.word 0x6f746361
+	.word 0x72
+	.word 0x0
+	.word 0x7
+	.word 0x48204f4e
+	.word 0x504145
+	.word 0x0
+	.word 0x6
+	.word 0x322c2c7e
+	.word 0x2566
+	.word 0x0
+	.word 0x6
+	.word 0x312c2c7e
+	.word 0x4d66
+	.word 0x0
+	.word 0xa
+	.word 0x2d616d64
+	.word 0x626f6c67
+	.word 0x6c61
+	.word 0x0
+	.word 0x0
+	.word 0x0
+	.word 0x0
+	.word 0x7
+	.word 0x48204f4e
+	.word 0x504145
+	.word 0x0
+	.word 0x6
+	.word 0x322c2c7e
+	.word 0x2566
+	.word 0x0
+	.word 0x6
+	.word 0x312c2c7e
+	.word 0x4d66
+	.word 0x0
+	.word 0x9
+	.word 0x2d616d64
+	.word 0x75626564
+	.word 0x67
+	.word 0x0
+	.word 0x0
+	.word 0x0
+	.word 0x0
+	.word 0x7
+	.word 0x48204f4e
+	.word 0x504145
+	.word 0x0
+	.word 0x6
+	.word 0x322c2c7e
+	.word 0x2566
+	.word 0x0
+	.word 0x6
+	.word 0x312c2c7e
+	.word 0x4d66
 	.global gk_static_image_end
 gk_static_image_end:
 	.text
@@ -97959,6 +104185,19 @@ gk_func_table:
 	.word gkfn__x28method_x20remove_by_param2_x20engine_x29
 	.word gkfn__x28method_x20new_x20setting_control_x29
 	.word gkfn__x28method_x20new_x20load_state_x29
+	.word gkfn__x28method_x20reset_gfx_x20pc_settings_x29
+	.word gkfn__x28method_x20reset_audio_x20pc_settings_x29
+	.word gkfn__x28method_x20reset_input_x20pc_settings_x29
+	.word gkfn__x28method_x20reset_ps2_x20pc_settings_x29
+	.word gkfn__x28method_x20reset_misc_x20pc_settings_x29
+	.word gkfn__x28method_x20reset_camera_x20pc_settings_x29
+	.word gkfn__x28method_x20reset_extra_x20pc_settings_x29
+	.word gkfn_bcd__gtdec
+	.word gkfn__x28method_x20reset_misc_x20pc_settings_jak1_x29
+	.word gkfn__x28method_x20reset_extra_x20pc_settings_jak1_x29
+	.word gkfn_get_video_params
+	.word gkfn__x28method_x20print_debug_misc_x20pc_settings_jak1_x29
+	.word gkfn__x28method_x20draw_memory_x20pc_settings_x29
 	.word gkfn_top_level
 
 	.global gk_func_table1

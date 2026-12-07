@@ -44,7 +44,10 @@ echo "hostgate corpus=$CORPUS"
     --out-slice "$OUT/regen/gkslice.s" --out-manifest "$OUT/regen/gkmanifest.h" \
     --seed-symbols "$ROOT/tools/opengoal/seed-symbols-b35.txt" > "$OUT/regen/goalc.log" 2>&1 ) \
   || { sed 's/\x1b\[[0-9;]*m//g' "$OUT/regen/goalc.log" | tail -40; exit 1; }
-cp "$OUT/regen/gkslice.s" "$TREE/source/gkslice.s"; cp "$OUT/regen/gkmanifest.h" "$TREE/source/gkmanifest.h"
+python3 "$ROOT/tools/opengoal/legalize_slice.py" "$OUT/regen/gkslice.s" "$OUT/regen/gkslice.legal.s"  # Build 61
+cp "$OUT/regen/gkslice.legal.s" "$TREE/source/gkslice.s"; # Build 61: static-string previews in the manifest comment can contain "*/"
+sed -i '/^ \*   image static/ s#\*/#*_/#g' "$OUT/regen/gkmanifest.h"
+cp "$OUT/regen/gkmanifest.h" "$TREE/source/gkmanifest.h"
 # Drop device-build objects that bake GK_*_COUNT from gkmanifest.h so
 # the next scripts/build.sh cannot link a stale gklite.o (B59 failure).
 rm -f "$TREE/build/gklite.o" "$TREE/build/gkslice.o" "$TREE/build/gmath.o"

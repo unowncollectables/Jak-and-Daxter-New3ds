@@ -36,6 +36,8 @@ NAMED = ('defun', 'defun-debug', 'define', 'deftype', 'defmacro', 'defglobalcons
          'defconstant', 'defenum', 'defbehavior')
 
 order = re.findall(r'"([^"]+)\.o"', open(f'{SRC}/dgos/game.gd').read())
+REPLAY = os.environ.get('LADDER_REPLAY')  # Build 61: rebuild from a saved ladder.json
+replay = {e['obj']: e for e in json.load(open(REPLAY))['objs']} if REPLAY else None
 stop = int(sys.argv[1]) if len(sys.argv) > 1 else order.index('main')
 done_rel = set(GAME_B58 + GAME_B59)
 paths = {}
@@ -72,6 +74,20 @@ parts = [ctx, '\n;; ==== Build 61: GAME.CGO ladder (game.gd load order) ====\n']
 report = []
 t0 = time.time()
 
+def mkey(fm):
+    """defmethod identity 'method type' for both old and new syntax."""
+    t = fm.split()
+    if len(t) < 3:
+        return None
+    if t[2].startswith('(('):
+        return f"{t[1]} {t[3].rstrip(')')}" if len(t) > 3 else None
+    return f"{t[1]} {t[2]}"
+
+methods = set()
+for fm in forms(ctx):
+    if fm.startswith('(defmethod'):
+        methods.add(mkey(fm))
+
 def classify(head, name, fm):
     if head in ('in-package', 'bundles', 'require') or 'CGO' in name or name.endswith('.gc'):
         return 'debris'
@@ -87,6 +103,8 @@ def classify(head, name, fm):
         return 'dup'
     if head in NAMED and name in defined:
         return 'dup'
+    if head == 'defmethod' and mkey(fm) in methods:
+        return 'dup-method'  # Build 61: duplicate labels broke the assembler
     return None
 
 for idx, obj in enumerate(order[:stop + 1]):
@@ -132,7 +150,14 @@ for idx, obj in enumerate(order[:stop + 1]):
         mid = len(chunk) // 2
         add(chunk[:mid])
         add(chunk[mid:])
-    add(cand)
+    if replay is not None:
+        if obj not in replay or 'note' in replay[obj]:
+            continue
+        badk = {(g['kind'], g['name']) for g in replay[obj]['gaps']}
+        ent['gaps'] = replay[obj]['gaps']
+        acc = [c for c in cand if (c[0], c[1]) not in badk]
+    else:
+        add(cand)
     parts.append(f'\n;; ---- goal_src/jak1/{rel}.gc (GAME idx {idx}) ----\n')
     for h, n, fm in acc:
         parts.append(fm + '\n')
@@ -140,10 +165,12 @@ for idx, obj in enumerate(order[:stop + 1]):
             defined.add(n); declared.discard(n)
         elif h == 'define-extern':
             declared.add(n)
+        if h == 'defmethod':
+            methods.add(mkey(fm))
         if h in ('defun', 'defun-debug', 'defbehavior'):
             ent['defuns'].append(n)
     ent['ok'], ent['gap'] = len(acc), len(ent['gaps'])
-    print(f'[{idx:3d}] {obj:28s} ok={ent["ok"]:4d} gap={ent["gap"]:3d} skip={sum(ent["skip"].values()):3d} '
+    if replay is None: print(f'[{idx:3d}] {obj:28s} ok={ent["ok"]:4d} gap={ent["gap"]:3d} skip={sum(ent["skip"].values()):3d} '
           f't={time.time()-t0:6.0f}s', flush=True)
     json.dump({'stop': stop, 'objs': report}, open(f'{O}/ladder.json', 'w'), indent=1)
 
