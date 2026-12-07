@@ -1,15 +1,44 @@
 #!/bin/bash
-# Regenerate the slice (PROPER corpus + real engine/math) and run the PROPER
-# host gate under qemu-arm 7.2. Exit 0 only on "verdict=ALL-PASS".
+# Regenerate the slice (PROPER corpus + engine/math + KERNEL boot objects)
+# and run the PROPER host gate under qemu-arm 7.2. Exit 0 only on
+# "verdict=ALL-PASS".
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
 OUT="$TC/out"; mkdir -p "$OUT/regen"
+# Keep the math corpus fresh, then layer KERNEL.CGO forms that the
+# ARMv6 boot inventory already proved compile (Build 57).
 python3 "$ROOT/tools/rung3/mkcorpus.py"
-( cd "$JAK_PROJECT" && ./armv6-bin/goalc-armv6-slice --corpus "$TREE/gklite/corpus-b40.gc" \
+# mkcorpus still writes spike2-b41; sync into the active TREE if needed.
+if [ -f "$ROOT/phase1/spike2-b41/gklite/corpus-b40.gc" ]; then
+  cp "$ROOT/phase1/spike2-b41/gklite/corpus-b40.gc" "$TREE/gklite/corpus-b40.gc"
+fi
+CORPUS_TREE="$TREE" python3 "$ROOT/tools/rung3/mkcorpus_boot.py"
+# Build 58+: layer early GAME.CGO forms (geometry/transform/timer/…)
+if [ -f "$ROOT/tools/rung3/mkcorpus_game.py" ] && \
+   { [ -f "$HOME/jak-toolchain/out/rung3-game/game_inventory.json" ] || \
+     [ -f "$ROOT/tools/rung3/game_inventory.json" ]; }; then
+  CORPUS_TREE="$TREE" python3 "$ROOT/tools/rung3/mkcorpus_game.py"
+  if [ -f "$TREE/gklite/corpus-b59.gc" ]; then
+    CORPUS="$TREE/gklite/corpus-b59.gc"
+  else
+    CORPUS="$TREE/gklite/corpus-b58.gc"
+  fi
+else
+  CORPUS="$TREE/gklite/corpus-b57.gc"
+fi
+if [ ! -f "$CORPUS" ]; then
+  echo "ERROR: missing $CORPUS (mkcorpus_boot/game failed)" >&2
+  exit 1
+fi
+echo "hostgate corpus=$CORPUS"
+( cd "$JAK_PROJECT" && ./armv6-bin/goalc-armv6-slice --corpus "$CORPUS" \
     --out-slice "$OUT/regen/gkslice.s" --out-manifest "$OUT/regen/gkmanifest.h" \
     --seed-symbols "$ROOT/tools/opengoal/seed-symbols-b35.txt" > "$OUT/regen/goalc.log" 2>&1 ) \
-  || { sed 's/\x1b\[[0-9;]*m//g' "$OUT/regen/goalc.log" | tail -20; exit 1; }
+  || { sed 's/\x1b\[[0-9;]*m//g' "$OUT/regen/goalc.log" | tail -40; exit 1; }
 cp "$OUT/regen/gkslice.s" "$TREE/source/gkslice.s"; cp "$OUT/regen/gkmanifest.h" "$TREE/source/gkmanifest.h"
+# Drop device-build objects that bake GK_*_COUNT from gkmanifest.h so
+# the next scripts/build.sh cannot link a stale gklite.o (B59 failure).
+rm -f "$TREE/build/gklite.o" "$TREE/build/gkslice.o" "$TREE/build/gmath.o"
 cd "$TREE"
 /usr/bin/arm-none-eabi-gcc -march=armv6k -mtune=mpcore -mfpu=vfpv2 -mfloat-abi=hard -specs=rdimon.specs -O1 -g \
   -I source -o "$OUT/hostgate.elf" gensrc/hostgate.c source/gklite.c source/gmath.c source/gkslice.s \

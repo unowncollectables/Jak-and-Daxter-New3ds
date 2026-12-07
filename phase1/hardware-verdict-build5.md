@@ -4149,3 +4149,129 @@ claim is withdrawn pending a side-by-side discriminator.
 **d. Next:** Build 44 puts each ETC1 panel beside its RGBA8 twin,
 adds backdrop-gap canaries (expect magenta), and restores param=
 on the vstream TEXUP line.
+
+## Build 44 hardware verdict (Dec 6, 2026 — ALL-PASS; TEXUP param= proven; probe overlay NEVER presents)
+
+Log: hw-logs/build44-log.txt (7,749 lines), SHA1 5FB5A767. Banner 44,
+EXIT clean, PROPER ALL-PASS. SELF 32/32.
+
+a. vstream TEXUP witness works. Lines carry param=/maxlvl= (e.g. ETC1
+param=01002226 maxlvl=5). The B43 instrument gap is closed.
+
+b. Canary convicts the overlay path. Both arms: outside=203040
+(expected) and backdrop-gap=203040 (expected magenta FF00FF). The
+magenta backdrop never landed — no photo could settle class 42.
+Probe overlay PARKED in Build 45 (TEXPROBE_ENABLE 0).
+
+c. World path non-regressions. village1 vstream chunks 16/17, geomiss
+0, tex_resident ~574/1013 (referenced union), CAST 13/13.
+
+d. Direction. Drop the probe-photo chase; Build 45 starts the shared
+bottom UI + game-first menu.
+
+## Build 45 hardware verdict (Dec 6, 2026 — menu PASS; colour FAIL / rainbow regression)
+
+Log: hw-logs/build45-log.txt. Banner 45, Walk path, EXIT path present.
+Bottom UI and load bar: Nate confirms nice. Textures: rainbow puke
+returned. Chunks 16/17, geomiss 0, tex_resident ~574/1013 unchanged
+from B44 world path. Cause filed in build46-worklog (bottom-only GSP
+swap vs C3D dual swap). Fixed in Build 46.
+
+## Build 46 hardware verdict (Dec 6, 2026 — blank UI FAIL)
+
+Log: hw-logs/build46-log.txt (21 lines). Banner 46, selector found
+4 levels, then EXIT clean — Nate never got a visible menu. Paint-once
++ C3D dual-swap left the alternate bottom buffer blank. Fixed in 47.
+
+## Build 47 hardware verdict (Dec 6, 2026 — crash FAIL)
+
+Log: hw-logs/build47-log.txt. Banner 47, then parked teardown. Luma
+ARM11 dump hw-logs/build47-crash.dmp. Every-frame CPU framebuffer
+writes after C3D_Init. Nate: no menu, crashed the 3DS.
+
+## Build 49 hardware verdict (Dec 6, 2026 — menu visible, flash FAIL)
+
+Log: hw-logs/build49-log.txt. Walk completed, EXIT clean. Nate: menu
+is there but the text flashes every frame while loading. Two bottom
+swaps per progress tick, the first revealing the unpainted buffer.
+
+## Build 50 hardware verdict (Dec 6, 2026 — menu PASS; colour FAIL)
+
+Log: hw-logs/build50-log.txt. Banner 50. Nate: 45 menus are back
+perfect; Walk colours are not Build 44. Post-load C3D_TexFlush of
+every resident texture did not repair the session. The menu still
+called gfxFlushBuffers + one bottom swap during load.
+
+## Build 54 hardware note (Dec 6, 2026 — PACKAGING FAIL, not Nate)
+
+CIA stamped tmd 54.0.0 but packed spike2-b45.elf. Log correctly
+said Build 45. Fixed in Build 55 (build-cia.sh packs basename.elf).
+
+## Build 55 hardware verdict (Dec 6, 2026 — packaging PASS; then boot NEED-LINKER)
+
+First log (hw-logs/build55-log.txt): CGO missing → NEED-ISO-EXTRACT.
+ISO extracted to iso_data/jak1; GAME/KERNEL/TITLE staged on SD.
+Second log (hw-logs/build55b-log.txt): KERNEL.CGO YES (8 objs),
+GAME.CGO YES (328 objs, 6.6 MB), TITLE.DGO YES (15 objs). gk_init
+OK. verdict=NEED-LINKER. EXIT clean.
+
+## Build 56 hardware verdict (Dec 6, 2026 — CGO walk PASS; NEED-ARM-OBJECTS)
+
+Log: hw-logs/build56-log.txt. Banner 56. Walked KERNEL 8/8
+(hdr_zero), GAME 328 (main@249, progress@272; 20× ffffffff + 308×
+zero), TITLE 15 (title-obs, logo, ndi, tpages). No standalone
+`play` object (it lives inside linked `main`). verdict=
+NEED-ARM-OBJECTS. EXIT clean. Next: ARMv6 goalc compile of the
+boot/title slice into EE-linkable objects.
+
+## Build 57 hardware verdict (Dec 6, 2026 — ARM KERNEL PASS; NEED-PLAY)
+
+Log: hw-logs/build57-log.txt (two clean boots). Banner 57. CGO walk
+KERNEL 8 / GAME 328 / TITLE 15 unchanged. GK init syms=501
+funcs=432 statics=7012. `BOOTARM have` identity, true/false-func,
+kernel-dispatcher, string=, clear, print; miss play/main/title-start.
+`identity(42)=42 OK`. verdict=NEED-PLAY. EXIT clean.
+Note: `GK method-set BADID id=16..26 (table holds 16)` during
+top-level — method table needs growth for full kernel types.
+`execute-process-tree` is a symbol with func=0 (not a linked
+defun value). Next: GAME/`play` ARM objects (Build 58).
+
+## Build 58 hardware verdict (Dec 6, 2026 — method table + early GAME PASS; NEED-PLAY)
+
+Log: hw-logs/build58-log.txt. Banner 58. No `method-set BADID`.
+GK init syms=580 funcs=510 types=39 statics=9272. BOOTARM have
+transform-matrix-calc!, trs-matrix-calc!, timer-count,
+vector-flatten!, eul->matrix (+ KERNEL set). identity(42)=42 OK.
+miss play/main/title-start. verdict=NEED-PLAY. EXIT clean. Next:
+more GAME.CGO objects toward level.gc / play (Build 59).
+
+## Build 59 hardware verdict (Dec 6, 2026 — PACKAGING/SLICE STALE FAIL)
+
+Log: hw-logs/build59-log.txt. Banner 59, but GK init reported
+syms=580 funcs=510 fixups=216 (B58 counts) while statics=12448
+(B59 image). `BOOTARM miss dma-sync-fast` /
+`dma-initialize` / `dma-buffer-length`. identity OK, NEED-PLAY,
+EXIT clean. Also `?dir:/?mod:…` junk during top-level.
+
+Root cause: `gklite.c` was not rebuilt after hostgate wrote the new
+`gkmanifest.h`, so the EE registered only the old symbol/func
+tables against a newer statics image. Tree/elf on disk are correct
+(632/814/305); the shipped CIA linked a stale `gklite.o`.
+
+Next: Build 60 force-cleans gklite + slice, confirms dma symbols
+on device, continues toward play.
+
+## Build 60 (shipped, awaiting the log) — slice relink fix
+
+Tree `spike2-b60`. hostgate `funcs=632`. CIA SHA1
+`156613514c99ce462baa52a1c108703b0f301a36`, tmd 60.0.0, size
+387008. Expect `BOOTARM have dma-sync-fast` and no stale 510-func
+table. Still NEED-PLAY. Owed: log.
+
+## Build 51 (shipped, awaiting the log)
+
+Menu is drawn on a bottom C3D target inside the same frame as the
+top. No gfxFlushBuffers, no gfxScreenSwapBuffers(GFX_BOTTOM).
+SHA1 8e8ef82d7bbd166649f608c6307660341d77a452, tmd 51.0.0,
+TID 0004000004A4D000. Gate ALL-PASS. Drift vs 50 is app symbols
+only (bottomUiGpu*, present shrunk, get_arg copies swapped).

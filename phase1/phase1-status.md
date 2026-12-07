@@ -1,4 +1,4 @@
-# Jak 1 New 3DS — Phase 1 status at a glance
+﻿# Jak 1 New 3DS — Phase 1 status at a glance
 
 Updated Dec 4, 2026 (night shift 1). Both Phase 0 spikes are
 **closed with hardware verdicts**, and the formal Phase 0 exit
@@ -8,6 +8,44 @@ go / redefine / park. This page is the programme state in one
 read; the evidence lives in the verdict files and work logs it
 points at.
 
+**Build 60 (spike2-b60, SHA1 15661351…) — slice relink fix.**
+Force-rebuild gklite after slice regen. Expect funcs=632 + dma
+BOOTARM have on device. Still NEED-PLAY. Gate ALL-PASS, tmd 60.0.0.
+**Build 59 (spike2-b59, SHA1 50fa4417…) — STALE SLICE on device.**
+Banner 59 but funcs=510; dma miss. Fixed in B60.
+**Build 58 (spike2-b58, SHA1 f38b4104…) — method table 32 + early GAME.**
+Hardware PASS (no BADID; timer/transform have). NEED-PLAY → B59.
+**Build 57 (spike2-b57, SHA1 39ab8451…) — ARM KERNEL PASS on hardware.**
+Log hw-logs/build57-log.txt: `identity(42)=42`, kernel-dispatcher
+linked, verdict=NEED-PLAY. method-set BADID noted. Next was B58.
+**Build 54 (spike2-b54, SHA1 f544f467…) — real game boot path.**
+Copied from Build 45; those menus are frozen. Launch runs DiskBoot
+probe (KERNEL/GAME.CGO → gk_init → stop at missing linker). Walk is
+debug only. Gate ALL-PASS, tmd 54.0.0. Superseded by 55–57.
+
+**Build 52 (spike2-b52, SHA1 bb07f436…) — far plane 4500 m.**
+Includes the Build 51 menu (drawn in the 3D frame, no bottom GSP
+swap). The old 900 m far plane clipped the village sky tie, whose
+centroid sits about 3.1 km out. Lavatube keeps its 600 m clamp.
+Gate ALL-PASS, tmd 52.0.0. Owed: horizon plus Walk colours vs 44.
+**Build 51 (spike2-b51, SHA1 8e8ef82d…) — B45 menu inside the 3D frame.**
+B50 kept the 45 menu and still rainbowed Walk; a post-load TexFlush
+did not repair it. B51 draws that menu on a bottom C3D target in the
+same frame as the top. No bottom GSP swap. Gate ALL-PASS, tmd 51.0.0,
+TID 0004000004A4D000. Owed: Walk colours vs Build 44.
+**Build 47 (spike2-b47, SHA1 6da14e99…) — menu every-frame present.**
+B46 blacked the UI (paint-once vs dual-swap). B47 repaints bottom
+every frame, still no private GSP swap. Gate ALL-PASS. Owed: menu
+visible + Walk + colour eyes + log.
+**Build 46 (spike2-b46, SHA1 c58f211d…) — menu kept, rainbow undo.**
+B45's bottom-only `gfxScreenSwapBuffers` desynced GSP from C3D and
+brought rainbow textures back. B46 writes the bottom back-buffer only
+and re-flushes resident uploads after load. Gate ALL-PASS, tmd_ver
+46.0.0. Owed: Walk + eyes on colour + log.
+**Build 45 (spike2-b45, SHA1 153f35c0…) — bottom UI + game-first menu.**
+Replaces the bottom console with the shared UI composition. Walk is
+first on the menu; PROPER is last (debug). TEXPROBE parked after B44
+canary. Gate ALL-PASS, tmd_ver 45.0.0. Owed: install + menu/walk log.
 **Build 44 (spike2-b44, SHA1 42ea186e…) — colour side-by-side discriminator.**
 B43c withdrew the ETC1-vs-RGBA8 conviction: top rows were clear for
 BOTH formats (row-position artifact). B44 places each ETC1 panel

@@ -1,0 +1,116 @@
+JakP0-Build 59 (GAME dma/level-h toward play; heap pin + B36-matched libctru)
+HEAPGRANT remaining=184852480 heap=100663296 linear=84189184 (pinned to B36's split; libctru 2.7.0's unclamped auto split would have been heap=151298048 linear=33554432)
+selector levels found=4 (village1 village2 lavatube citadel )
+INITSTEP pre lfree=0
+INITSTEP gfx lfree=82576384
+INITSTEP c3d lfree=78382080
+INITSTEP scan lfree=78382080
+INITSTEP bootgfx lfree=78379008
+FB bottom=0x14119400
+AFFINITY declared mask=0x3 core2_access=1 (jak-178.rsf)
+AFFINITY granted res=0x00000000 mask=[3,0,0,0] ideal_res=0x00000000 ideal=0
+AFFINITY create core=1 res=0xe0a01839 REFUSED
+AFFINITY create core=2 res=0x00000000 GRANTED
+AFFINITY verdict loader_core=2 (loader gets a core of its own)
+LOGWRITER on core=2 ring=64 KiB -- flight log writes run here; the render thread never touches the SD card for logging
+BOOT begin (DiskBoot ladder: KERNEL -> GAME.CGO -> play -> title-start)
+BOOT probe KERNEL.CGO=YES name=KERNEL.CGO objs=8 bytes=64960
+BOOT probe GAME.CGO=YES name=GAME.CGO objs=328 bytes=6625072
+BOOT probe TITLE.DGO=YES name=TIT.DGO objs=15 bytes=1325888
+BOOTWALK KERNEL name=KERNEL.CGO objs=8
+BOOTOBJ KERNEL i=0 size=14608 first=00000000 name=gcommon
+BOOTOBJ KERNEL i=1 size=192 first=00000000 name=gstring-h
+BOOTOBJ KERNEL i=2 size=7168 first=00000000 name=gkernel-h
+BOOTOBJ KERNEL i=3 size=25024 first=00000000 name=gkernel
+BOOTOBJ KERNEL i=4 size=6464 first=00000000 name=pskernel
+BOOTOBJ KERNEL i=5 size=7968 first=00000000 name=gstring
+BOOTOBJ KERNEL i=6 size=1008 first=00000000 name=dgo-h
+BOOTOBJ KERNEL i=7 size=1952 first=00000000 name=gstate
+BOOTWALK KERNEL done objs=8 bytes=64384 hdr_ffffffff=0 hdr_zero=8 hdr_other=0 play=0 main=0
+BOOTWALK GAME name=GAME.CGO objs=328
+BOOTOBJ GAME i=0 size=336 first=00000000 name=types-h
+BOOTOBJ GAME i=1 size=192 first=00000000 name=vu1-macros
+BOOTOBJ GAME i=2 size=2640 first=00000000 name=math
+BOOTOBJ GAME i=3 size=13104 first=00000000 name=vector-h
+BOOTOBJ GAME i=4 size=192 first=00000000 name=gravity-h
+BOOTOBJ GAME i=5 size=1280 first=00000000 name=bounding-box-h
+BOOTOBJ GAME i=6 size=1440 first=00000000 name=matrix-h
+BOOTOBJ GAME i=7 size=992 first=00000000 name=quaternion-h
+BOOTOBJ GAME i=8 size=1008 first=00000000 name=euler-h
+BOOTOBJ GAME i=9 size=912 first=00000000 name=transform-h
+BOOTOBJ GAME i=10 size=1264 first=00000000 name=geometry-h
+BOOTOBJ GAME i=11 size=192 first=00000000 name=trigonometry-h
+BOOTOBJ GAME i=12 size=2224 first=00000000 name=transformq-h
+BOOTOBJ GAME i=13 size=1792 first=00000000 name=bounding-box
+BOOTOBJ GAME i=14 size=12400 first=00000000 name=matrix
+BOOTOBJ GAME i=15 size=1968 first=00000000 name=transform
+BOOTOBJ GAME i=16 size=10896 first=00000000 name=quaternion
+BOOTOBJ GAME i=17 size=3024 first=00000000 name=euler
+BOOTOBJ GAME i=18 size=15184 first=00000000 name=geometry
+BOOTOBJ GAME i=19 size=8784 first=00000000 name=trigonometry
+BOOTOBJ GAME i=20 size=14720 first=00000000 name=gsound-h
+BOOTOBJ GAME i=21 size=2688 first=00000000 name=timer-h
+BOOTOBJ GAME i=22 size=1312 first=00000000 name=timer
+BOOTOBJ GAME i=23 size=2752 first=00000000 name=vif-h
+BOOTOBJ GAME i=249 size=19344 first=00000000 name=main
+BOOTOBJ GAME i=272 size=50000 first=00000000 name=progress
+BOOTWALK GAME done objs=328 bytes=6604016 hdr_ffffffff=20 hdr_zero=308 hdr_other=0 play=0 main=1
+BOOTWALK TITLE name=TIT.DGO objs=15
+BOOTOBJ TITLE i=0 size=3760 first=00000000 name=static-screen
+BOOTOBJ TITLE i=1 size=22288 first=00000000 name=title-obs
+BOOTOBJ TITLE i=2 size=459456 first=ffffffff name=tpage-1609
+BOOTOBJ TITLE i=3 size=16960 first=ffffffff name=tpage-416
+BOOTOBJ TITLE i=4 size=115920 first=ffffffff name=tpage-415
+BOOTOBJ TITLE i=5 size=34144 first=ffffffff name=tpage-397
+BOOTOBJ TITLE i=6 size=16960 first=ffffffff name=tpage-1499
+BOOTOBJ TITLE i=7 size=354672 first=ffffffff name=logo
+BOOTOBJ TITLE i=8 size=13456 first=ffffffff name=logo-black
+BOOTOBJ TITLE i=9 size=6160 first=ffffffff name=logo-cam
+BOOTOBJ TITLE i=10 size=37872 first=ffffffff name=logo-volumes
+BOOTOBJ TITLE i=11 size=24640 first=ffffffff name=ndi
+BOOTOBJ TITLE i=12 size=1952 first=ffffffff name=ndi-cam
+BOOTOBJ TITLE i=13 size=23408 first=ffffffff name=ndi-volumes
+BOOTOBJ TITLE i=14 size=193216 first=ffffffff name=title-vis
+BOOTWALK TITLE done objs=15 bytes=1324864 hdr_ffffffff=13 hdr_zero=2 hdr_other=0 play=0 main=0
+GK init EE block 33554432 bytes at 0x8026000 (app heap)
+GK init ee=0x8026000 size=33554432 symtab_off=0x1000 syms=580 funcs=510 types=39 statics=12448 fixups=216
+?dir: -133324348
+?mod: -133324348
+?asp: -133324348
+?tte: -133324348
+?tie: -133324348
+?str: -133324348
+?tag: #xf80da1c4
+GK top-level ran fv=0xf80fed08
+GK CENSUS boot ee_size=33554432 symtab_slots=582 symtab_bytes=4656
+GK CENSUS boot types count=39 region=0x8000 bytes=5616 statics off=0xc000 bytes=12448 fixups=216
+GK CENSUS boot common_heap off=0x10000 size=1048576 used=0 free=1048576 free_blocks=1 largest_free=1048568
+GK CENSUS boot stacks region=0x400000 bytes=524288 ee_headroom=28835840
+BOOTARM have identity func=4161726648 sym=423
+BOOTARM have true-func func=4161727104 sym=439
+BOOTARM have false-func func=4161727092 sym=438
+BOOTARM have kernel-dispatcher func=4161745408 sym=487
+BOOTARM have execute-process-tree func=0 sym=159
+BOOTARM have string= func=4161750060 sym=191
+BOOTARM have clear func=4161752068 sym=509
+BOOTARM have print func=4161730892 sym=458
+BOOTARM have transform-matrix-calc! func=4161761796 sym=212
+BOOTARM have trs-matrix-calc! func=4161763176 sym=529
+BOOTARM have timer-count func=4161792236 sym=570
+BOOTARM have vector-flatten! func=4161767584 sym=222
+BOOTARM have eul->matrix func=4161763264 sym=215
+BOOTARM miss dma-sync-fast
+BOOTARM miss dma-initialize
+BOOTARM miss dma-buffer-length
+BOOTARM miss play
+BOOTARM miss main
+BOOTARM miss title-start
+BOOTARM call identity(42)=42 expect=42 OK
+BOOT walk KERNEL=8 GAME=328; ARM kernel objs linked have=13 miss=6 kdisp=1 play=0
+BOOT verdict=NEED-PLAY
+LOGWRITER stop: dropped=0 bytes sync_timeouts=0
+TEARDOWN begin
+TEARDOWN appExit done
+TEARDOWN C3D_Fini done
+TEARDOWN gfxExit done
+EXIT clean

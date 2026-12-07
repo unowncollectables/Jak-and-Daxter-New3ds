@@ -1,0 +1,52 @@
+JakP0-Build 55 (real game boot; CIA elf fixed; heap pin + B36-matched libctru)
+HEAPGRANT remaining=184987648 heap=100663296 linear=84324352 (pinned to B36's split; libctru 2.7.0's unclamped auto split would have been heap=151433216 linear=33554432)
+selector levels found=4 (village1 village2 lavatube citadel )
+INITSTEP pre lfree=0
+INITSTEP gfx lfree=82711552
+INITSTEP c3d lfree=78517248
+INITSTEP scan lfree=78517248
+INITSTEP bootgfx lfree=78514176
+FB bottom=0x14119400
+AFFINITY declared mask=0x3 core2_access=1 (jak-178.rsf)
+AFFINITY granted res=0x00000000 mask=[3,0,0,0] ideal_res=0x00000000 ideal=0
+AFFINITY create core=1 res=0xe0a01839 REFUSED
+AFFINITY create core=2 res=0x00000000 GRANTED
+AFFINITY verdict loader_core=2 (loader gets a core of its own)
+LOGWRITER on core=2 ring=64 KiB -- flight log writes run here; the render thread never touches the SD card for logging
+BOOT begin (DiskBoot ladder: KERNEL -> GAME.CGO -> play -> title-start)
+BOOT probe KERNEL.CGO=YES name=KERNEL.CGO objs=8 bytes=64960
+BOOT probe GAME.CGO=YES name=GAME.CGO objs=328 bytes=6625072
+BOOT probe TITLE.DGO=YES name=TIT.DGO objs=15 bytes=1325888
+GK init EE block 33554432 bytes at 0x8026000 (app heap)
+GK init ee=0x8026000 size=33554432 symtab_off=0x1000 syms=305 funcs=257 types=20 statics=2448 fixups=37
+GK new-method size=8 -> off=0x500008
+GK new-method size=64 -> off=0x500018
+GK top-level ran fv=0xf80ee8b8
+GK CENSUS boot ee_size=33554432 symtab_slots=307 symtab_bytes=2456
+GK CENSUS boot types count=20 region=0x8000 bytes=1600 statics off=0xc000 bytes=2448 fixups=37
+GK CENSUS boot common_heap off=0x10000 size=1048576 used=0 free=1048576 free_blocks=1 largest_free=1048568
+GK CENSUS boot stacks region=0x400000 bytes=524288 ee_headroom=28835840
+BOOT gk-lite up; GAME.CGO present (328 objs, 6625072 bytes) but load_and_link_dgo_from_c is not ported yet
+BOOT stop: next build ports the OpenGOAL DGO linker and calls play
+BOOT verdict=NEED-LINKER
+BOOT begin (DiskBoot ladder: KERNEL -> GAME.CGO -> play -> title-start)
+BOOT probe KERNEL.CGO=YES name=KERNEL.CGO objs=8 bytes=64960
+BOOT probe GAME.CGO=YES name=GAME.CGO objs=328 bytes=6625072
+BOOT probe TITLE.DGO=YES name=TIT.DGO objs=15 bytes=1325888
+GK init ee=0x8026000 size=33554432 symtab_off=0x1000 syms=305 funcs=257 types=20 statics=2448 fixups=37
+GK new-method size=8 -> off=0x500008
+GK new-method size=64 -> off=0x500018
+GK top-level ran fv=0xf80ee8b8
+GK CENSUS boot ee_size=33554432 symtab_slots=307 symtab_bytes=2456
+GK CENSUS boot types count=20 region=0x8000 bytes=1600 statics off=0xc000 bytes=2448 fixups=37
+GK CENSUS boot common_heap off=0x10000 size=1048576 used=0 free=1048576 free_blocks=1 largest_free=1048568
+GK CENSUS boot stacks region=0x400000 bytes=524288 ee_headroom=28835840
+BOOT gk-lite up; GAME.CGO present (328 objs, 6625072 bytes) but load_and_link_dgo_from_c is not ported yet
+BOOT stop: next build ports the OpenGOAL DGO linker and calls play
+BOOT verdict=NEED-LINKER
+LOGWRITER stop: dropped=0 bytes sync_timeouts=0
+TEARDOWN begin
+TEARDOWN appExit done
+TEARDOWN C3D_Fini done
+TEARDOWN gfxExit done
+EXIT clean

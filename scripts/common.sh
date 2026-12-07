@@ -6,8 +6,8 @@ TC="${JAK_TOOLCHAIN:-$HOME/jak-toolchain}"
 # the repo at $JAK_SRC_LINK (default ~/jak-src) before invoking us. TREE points
 # through that mount so CURDIR has no spaces.
 JAK_SRC_LINK="${JAK_SRC_LINK:-$HOME/jak-src}"
-if [ -d "$JAK_SRC_LINK/phase1/spike2-b44" ] && [ "$(cd "$JAK_SRC_LINK" && pwd -P)" = "$(readlink -f "$ROOT")" ]; then
-  TREE="$JAK_SRC_LINK/phase1/spike2-b44"
+if [ -d "$JAK_SRC_LINK/phase1/spike2-b60" ] && [ "$(cd "$JAK_SRC_LINK" && pwd -P)" = "$(readlink -f "$ROOT")" ]; then
+  TREE="$JAK_SRC_LINK/phase1/spike2-b60"
 else
   # Fallback: try to bind ourselves (passwordless sudo / already root / wsl.exe).
   mkdir -p "$JAK_SRC_LINK"
@@ -27,11 +27,11 @@ else
       return 1 2>/dev/null || exit 1
     fi
   fi
-  if [ ! -d "$JAK_SRC_LINK/phase1/spike2-b44" ]; then
+  if [ ! -d "$JAK_SRC_LINK/phase1/spike2-b60" ]; then
     echo "ERROR: bind mount at $JAK_SRC_LINK did not expose the repo" >&2
     return 1 2>/dev/null || exit 1
   fi
-  TREE="$JAK_SRC_LINK/phase1/spike2-b44"
+  TREE="$JAK_SRC_LINK/phase1/spike2-b60"
 fi
 export DEVKITPRO="${DEVKITPRO:-/opt/devkitpro}"
 export DEVKITARM="$DEVKITPRO/devkitARM"

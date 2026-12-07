@@ -1,0 +1,21 @@
+JakP0-Build 46 (menu without GSP desync; heap pin + B36-matched libctru)
+HEAPGRANT remaining=184991744 heap=100663296 linear=84328448 (pinned to B36's split; libctru 2.7.0's unclamped auto split would have been heap=151437312 linear=33554432)
+selector levels found=4 (village1 village2 lavatube citadel )
+INITSTEP pre lfree=0
+INITSTEP gfx lfree=82715648
+INITSTEP c3d lfree=78521344
+INITSTEP scan lfree=78521344
+INITSTEP bootgfx lfree=78518272
+FB bottom=0x14151800
+AFFINITY declared mask=0x3 core2_access=1 (jak-178.rsf)
+AFFINITY granted res=0x00000000 mask=[3,0,0,0] ideal_res=0x00000000 ideal=0
+AFFINITY create core=1 res=0xe0a01839 REFUSED
+AFFINITY create core=2 res=0x00000000 GRANTED
+AFFINITY verdict loader_core=2 (loader gets a core of its own)
+LOGWRITER on core=2 ring=64 KiB -- flight log writes run here; the render thread never touches the SD card for logging
+LOGWRITER stop: dropped=0 bytes sync_timeouts=0
+TEARDOWN begin
+TEARDOWN appExit done
+TEARDOWN C3D_Fini done
+TEARDOWN gfxExit done
+EXIT clean

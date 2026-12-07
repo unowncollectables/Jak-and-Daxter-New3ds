@@ -1,0 +1,60 @@
+{
+ "ok": 192,
+ "gap": 1,
+ "gaps": [
+  {
+   "file": "engine/ps2/vu1-macros",
+   "kind": "define",
+   "name": "*transform-regs*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/math/euler-h",
+   "kind": "define",
+   "name": "EulSafe",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/math/euler-h",
+   "kind": "define",
+   "name": "EulNext",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/geometry/geometry-h",
+   "kind": "defun-extern",
+   "name": "quaternion-from-two-vectors-max-angle!",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/geometry/geometry",
+   "kind": "defun",
+   "name": "closest-pt-in-triangle",
+   "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  },
+  {
+   "file": "engine/sound/gsound-h",
+   "kind": "defun-extern",
+   "name": "string->sound-name",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/sound/gsound-h",
+   "kind": "defun-extern",
+   "name": "sound-set-ear-trans",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/sound/gsound-h",
+   "kind": "defun-extern",
+   "name": "ear-trans",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/ps2/timer-h",
+   "kind": "#unless",
+   "name": "PC_PORT",
+   "err": "SKIP:cond-new"
+  }
+ ]
+}
