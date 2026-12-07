@@ -35,6 +35,11 @@ DEF_HEADS = {
     # load-time exec, so *last-field-id* (defpart, 125 gaps) and
     # *defstate-type-stack* (defstate, 122 gaps) were never defined.
     'seval', 'desfun',
+    # Build 66: (import "goal_src/jak1/engine/data/*.gc") in texture-h /
+    # art-h: compile-time constant tables (def-tex texture ids, art
+    # elements, part groups). Pulled from the jak-project checkout at
+    # compile time; never copied into this repo.
+    'import',
 }
 NAMED = ('defun', 'defun-debug', 'define', 'deftype', 'defmacro', 'defglobalconstant',
          'defconstant', 'defenum', 'defbehavior')
@@ -121,6 +126,8 @@ for fm in forms(ctx):
         methods.add(mkey(fm))
 
 def classify(head, name, fm, dbg):
+    if head == 'import':
+        return None if 'goal_src/jak1/engine/data/' in fm else 'exec'
     if head in ('in-package', 'bundles', 'require') or 'CGO' in name or name.endswith('.gc'):
         return 'debris'
     if head not in DEF_HEADS and not head.startswith('#'):
@@ -181,12 +188,19 @@ for idx, obj in enumerate(order[:stop + 1]):
     if rel is None:
         ent['note'] = 'no source in goal_src (skipped)'
         continue
+    only_import = False
     if rel in done_rel:
-        ent['note'] = 'already in corpus-b59 (B58/B59)'
-        continue
+        # Build 66: B58/B59 objects (texture-h) still contribute their
+        # engine/data imports (def-tex texture ids)
+        if not re.search(r'\(import "goal_src/jak1/engine/data/', open(f'{SRC}/{rel}.gc', encoding='utf-8').read()):
+            ent['note'] = 'already in corpus-b59 (B58/B59)'
+            continue
+        only_import = True
     cand = []
     for i, fm, dbg in expand(open(f'{SRC}/{rel}.gc', encoding='utf-8').read()):
         head, name = form_name(fm)
+        if only_import and head != 'import':
+            continue
         why = classify(head, name, fm, dbg)
         if why:
             ent['skip'][why] = ent['skip'].get(why, 0) + 1

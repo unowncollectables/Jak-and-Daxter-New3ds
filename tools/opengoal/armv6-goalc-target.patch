@@ -71,7 +71,7 @@ index 0c93cb38..a81711e9 100644
  target_link_libraries(build_actor common Zydis capstone compiler)
 diff --git a/goalc/armv6_slice_main.cpp b/goalc/armv6_slice_main.cpp
 new file mode 100644
-index 00000000..6adb1a8e
+index 00000000..efef0056
 --- /dev/null
 +++ b/goalc/armv6_slice_main.cpp
 @@ -0,0 +1,446 @@
@@ -500,7 +500,7 @@ index 00000000..6adb1a8e
 +    m += " */\n\n";
 +
 +    m += fmt::format("#define GK_FIXUP_COUNT {}\n", out.statics.fixups.size());
-+    m += "static const struct { unsigned short word; unsigned char kind; const char* target; } "
++    m += "static const struct { unsigned int word; unsigned char kind; const char* target; } "
 +         "gk_fixups[GK_FIXUP_COUNT] = {\n";
 +    for (auto& f : out.statics.fixups) {
 +      const char* kind_name = f.kind == 1 ? "SYM" : f.kind == 2 ? "FN" : "TYPE";
@@ -570,10 +570,10 @@ index 8fbb29ed..2bdfe2ba 100644
    FileEnv* m_fe = nullptr;
 diff --git a/goalc/compiler/CodeGenerator_armv6.cpp b/goalc/compiler/CodeGenerator_armv6.cpp
 new file mode 100644
-index 00000000..8a27c9f2
+index 00000000..8f0e7142
 --- /dev/null
 +++ b/goalc/compiler/CodeGenerator_armv6.cpp
-@@ -0,0 +1,818 @@
+@@ -0,0 +1,827 @@
 +/*!
 + * @file CodeGenerator_armv6.cpp (AI-assisted)
 + * The ARMv6 text target's code generator: emits a complete gk-lite
@@ -837,6 +837,15 @@ index 00000000..8a27c9f2
 +
 +void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv6Text* gen) {
 +  const auto& allocs = env->alloc_result();
++  // Build 66: both allocators failed (seen on 8-argument calls: r0-r7
++  // carry args, leaving r8/r9 for everything live across the call).
++  // v1's partial result has no stack_ops; name it instead of a bare
++  // vector range error.
++  if (!allocs.ok || allocs.stack_ops.size() != env->code().size()) {
++    throw std::runtime_error(fmt::format(
++        "do_goal_function_armv6: register allocation failed in {} (GPR pressure; 8-arg call?)",
++        env->name()));
++  }
 +  gen->set_func_index(f_idx);
 +  std::string label = IGenARMv6Text::func_label(env->name());
 +

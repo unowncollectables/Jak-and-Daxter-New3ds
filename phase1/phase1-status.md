@@ -8,6 +8,11 @@ go / redefine / park. This page is the programme state in one
 read; the evidence lives in the verdict files and work logs it
 points at.
 
+**Build 66 (spike2-b66, SHA1 a8a6bfba…, CIA ver 63.3.0; batch, qemu-gated): texture IDs + ladder to gd 286.**
+The ladder now compiles goal_src's engine/data imports (def-tex texture ids, art elts, part groups) from the
+jak-project checkout. Nothing is committed and no pixels are involved (decision noted in build66-worklog).
+16 blocked objects retried, giving +573 forms (4,387). The statics region grew to 464 KiB (u32 fixups). The 8-arg
+regalloc failure is now a named error. syms=3734 funcs=3275. Gate ALL-PASS.
 **Build 65 (spike2-b65, SHA1 e319c0e5…, CIA ver 63.2.0; batch, qemu-gated): 64-bit register pairs + ladder to gd 281.**
 goalc "wide mode" (tainted variables get a high-word frame shadow) covers multi-use 64-bit
 constants, shifts >= 32, carry math, imul64, 64-bit compares, 8-byte load/store and the 128 pack.
