@@ -1,0 +1,61 @@
+JAK/69 W31HEAD file=/tmp/jakw-hostgate/run2/jak-69-witness.log core=1 res2=ffffffffe0a01839 res1=00000000 t=664493 build=69 clock=svcGetSystemTick
+JAK/69 W31NET stream=on socInit=ok tgt=127.0.0.1:39742(base) bound=1
+JAK/69 W31DISC first class=beacon tag=W2BEACON count=1
+JAK/69 W31DISC adopt tgt=127.0.0.1:39731(adopted) (beacon source)
+JAK/69 W31LOAD begin load=KERNEL.CGO t=664791
+JAK/69 W31LOAD stage load=KERNEL.CGO stage=walk t=664791
+JAK/69 W31LOAD stage load=HARNESS stage=walk prog=4/8
+JAK/69 W31 t=665077 seq=2 wp=LOAD_BEGIN(23) dwell=286 engwp=NONE(0) engdwell=0 frames=0 draws=0 live=LOAD load=KERNEL.CGO:walk prog=4/8 gk={syms=-1 funcs=-1 types=-1 statics=0 fixups=-1 verdict=NONE statics_ok=-1 sw=14 rec=3 susp=11 thr=2 exits=5} net=0/7 discrx=6(b6 a0 m0 o0) tgt=127.0.0.1:39731(adopted)
+JAK/69 W31NETERR first sendto failed errno=1 (Operation not permitted) -- stream degraded, file channel continues
+JAK/69 W31 t=665377 seq=2 wp=LOAD_BEGIN(23) dwell=586 engwp=NONE(0) engdwell=0 frames=0 draws=0 live=LOAD load=KERNEL.CGO:walk prog=4/8 gk={syms=-1 funcs=-1 types=-1 statics=0 fixups=-1 verdict=NONE statics_ok=-1 sw=21 rec=3 susp=11 thr=2 exits=5} net=0/9 discrx=6(b6 a0 m0 o0) tgt=127.0.0.1:39731(adopted)
+JAK/69 W31LOAD end load=KERNEL.CGO dur=701 t=665492
+JAK/69 W31 t=670476 seq=1626 wp=SWAP_RET(5) dwell=62 engwp=SWAP_RET(5) engdwell=62 frames=162 draws=162 live=FLOW load=NONE:- prog=4/8 gk={syms=4570 funcs=3999 types=509 statics=563004 fixups=11496 verdict=DISPLAY-LOOP-LINKED statics_ok=1 sw=140 rec=3 susp=11 thr=2 exits=5} net=0/11 discrx=6(b6 a0 m0 o0) tgt=127.0.0.1:39731(adopted)
+JAK/69 W31DISC revert tgt=base (beacon silent 10 s)
+JAK/69 W31 t=676176 seq=3826 wp=SWAP_RET(5) dwell=70 engwp=SWAP_RET(5) engdwell=70 frames=382 draws=382 live=FLOW load=NONE:- prog=4/8 gk={syms=4570 funcs=3999 types=509 statics=563004 fixups=11496 verdict=DISPLAY-LOOP-LINKED statics_ok=1 sw=280 rec=3 susp=11 thr=2 exits=5} net=0/13 discrx=6(b6 a0 m0 o0) tgt=127.0.0.1:39742(base)
+JAK/69 W31 t=677484 seq=4306 wp=SWAP_RET(5) dwell=272 engwp=SWAP_RET(5) engdwell=272 frames=430 draws=430 live=MOVE load=NONE:- prog=4/8 gk={syms=4570 funcs=3999 types=509 statics=563004 fixups=11496 verdict=DISPLAY-LOOP-LINKED statics_ok=1 sw=315 rec=3 susp=11 thr=2 exits=5} net=0/14 discrx=6(b6 a0 m0 o0) tgt=127.0.0.1:39742(base)
+JAK/69 W31 t=677742 seq=4306 wp=SWAP_RET(5) dwell=530 engwp=SWAP_RET(5) engdwell=530 frames=430 draws=430 live=MOVE load=NONE:- prog=4/8 gk={syms=4570 funcs=3999 types=509 statics=563004 fixups=11496 verdict=DISPLAY-LOOP-LINKED statics_ok=1 sw=322 rec=3 susp=11 thr=2 exits=5} net=0/15 discrx=6(b6 a0 m0 o0) tgt=127.0.0.1:39742(base)
+JAK/69 W31 t=677992 seq=4306 wp=SWAP_RET(5) dwell=780 engwp=SWAP_RET(5) engdwell=780 frames=430 draws=430 live=MOVE load=NONE:- prog=4/8 gk={syms=4570 funcs=3999 types=509 statics=563004 fixups=11496 verdict=DISPLAY-LOOP-LINKED statics_ok=1 sw=329 rec=3 susp=11 thr=2 exits=5} net=0/16 discrx=6(b6 a0 m0 o0) tgt=127.0.0.1:39742(base)
+JAK/69 W31 t=678277 seq=4306 wp=SWAP_RET(5) dwell=1065 engwp=SWAP_RET(5) engdwell=1065 frames=430 draws=430 live=MOVE load=NONE:- prog=4/8 gk={syms=4570 funcs=3999 types=509 statics=563004 fixups=11496 verdict=DISPLAY-LOOP-LINKED statics_ok=1 sw=336 rec=3 susp=11 thr=2 exits=5} net=0/17 discrx=6(b6 a0 m0 o0) tgt=127.0.0.1:39742(base)
+JAK/69 W31 t=678532 seq=4306 wp=SWAP_RET(5) dwell=1320 engwp=SWAP_RET(5) engdwell=1320 frames=430 draws=430 live=MOVE load=NONE:- prog=4/8 gk={syms=4570 funcs=3999 types=509 statics=563004 fixups=11496 verdict=DISPLAY-LOOP-LINKED statics_ok=1 sw=343 rec=3 susp=11 thr=2 exits=5} net=0/18 discrx=6(b6 a0 m0 o0) tgt=127.0.0.1:39742(base)
+JAK/69 W31 t=678782 seq=4306 wp=SWAP_RET(5) dwell=1570 engwp=SWAP_RET(5) engdwell=1570 frames=430 draws=430 live=STILL load=NONE:- prog=4/8 gk={syms=4570 funcs=3999 types=509 statics=563004 fixups=11496 verdict=DISPLAY-LOOP-LINKED statics_ok=1 sw=343 rec=3 susp=11 thr=2 exits=5} net=0/19 discrx=6(b6 a0 m0 o0) tgt=127.0.0.1:39742(base)
+JAK/69 W31 t=679033 seq=4306 wp=SWAP_RET(5) dwell=1821 engwp=SWAP_RET(5) engdwell=1821 frames=430 draws=430 live=STILL load=NONE:- prog=4/8 gk={syms=4570 funcs=3999 types=509 statics=563004 fixups=11496 verdict=DISPLAY-LOOP-LINKED statics_ok=1 sw=343 rec=3 susp=11 thr=2 exits=5} net=0/20 discrx=6(b6 a0 m0 o0) tgt=127.0.0.1:39742(base)
+JAK/69 W31 t=679292 seq=4306 wp=SWAP_RET(5) dwell=2080 engwp=SWAP_RET(5) engdwell=2080 frames=430 draws=430 live=STILL load=NONE:- prog=4/8 gk={syms=4570 funcs=3999 types=509 statics=563004 fixups=11496 verdict=DISPLAY-LOOP-LINKED statics_ok=1 sw=343 rec=3 susp=11 thr=2 exits=5} net=0/21 discrx=6(b6 a0 m0 o0) tgt=127.0.0.1:39742(base)
+JAK/69 W31RING seq=4275 wp=ENDFRAME(12) t=677128 frames=426 draws=427
+JAK/69 W31RING seq=4276 wp=SWAP_RET(5) t=677128 frames=427 draws=427
+JAK/69 W31RING seq=4277 wp=FRAME_BEGIN(1) t=677185 frames=427 draws=427
+JAK/69 W31RING seq=4278 wp=BEGINFRAME(6) t=677185 frames=427 draws=427
+JAK/69 W31RING seq=4279 wp=FENCE_IN(10) t=677185 frames=427 draws=427
+JAK/69 W31RING seq=4280 wp=FENCE_OUT(11) t=677185 frames=427 draws=427
+JAK/69 W31RING seq=4281 wp=RENDER_START(2) t=677185 frames=427 draws=427
+JAK/69 W31RING seq=4282 wp=SUBMIT(7) t=677185 frames=427 draws=428
+JAK/69 W31RING seq=4283 wp=RENDER_END(3) t=677185 frames=427 draws=428
+JAK/69 W31RING seq=4284 wp=SWAP_CALL(4) t=677185 frames=427 draws=428
+JAK/69 W31RING seq=4285 wp=ENDFRAME(12) t=677185 frames=427 draws=428
+JAK/69 W31RING seq=4286 wp=SWAP_RET(5) t=677185 frames=428 draws=428
+JAK/69 W31RING seq=4287 wp=FRAME_BEGIN(1) t=677199 frames=428 draws=428
+JAK/69 W31RING seq=4288 wp=BEGINFRAME(6) t=677199 frames=428 draws=428
+JAK/69 W31RING seq=4289 wp=FENCE_IN(10) t=677199 frames=428 draws=428
+JAK/69 W31RING seq=4290 wp=FENCE_OUT(11) t=677199 frames=428 draws=428
+JAK/69 W31RING seq=4291 wp=RENDER_START(2) t=677199 frames=428 draws=428
+JAK/69 W31RING seq=4292 wp=SUBMIT(7) t=677199 frames=428 draws=429
+JAK/69 W31RING seq=4293 wp=RENDER_END(3) t=677199 frames=428 draws=429
+JAK/69 W31RING seq=4294 wp=SWAP_CALL(4) t=677199 frames=428 draws=429
+JAK/69 W31RING seq=4295 wp=ENDFRAME(12) t=677199 frames=428 draws=429
+JAK/69 W31RING seq=4296 wp=SWAP_RET(5) t=677199 frames=429 draws=429
+JAK/69 W31RING seq=4297 wp=FRAME_BEGIN(1) t=677212 frames=429 draws=429
+JAK/69 W31RING seq=4298 wp=BEGINFRAME(6) t=677212 frames=429 draws=429
+JAK/69 W31RING seq=4299 wp=FENCE_IN(10) t=677212 frames=429 draws=429
+JAK/69 W31RING seq=4300 wp=FENCE_OUT(11) t=677212 frames=429 draws=429
+JAK/69 W31RING seq=4301 wp=RENDER_START(2) t=677212 frames=429 draws=429
+JAK/69 W31RING seq=4302 wp=SUBMIT(7) t=677212 frames=429 draws=430
+JAK/69 W31RING seq=4303 wp=RENDER_END(3) t=677212 frames=429 draws=430
+JAK/69 W31RING seq=4304 wp=SWAP_CALL(4) t=677212 frames=429 draws=430
+JAK/69 W31RING seq=4305 wp=ENDFRAME(12) t=677212 frames=429 draws=430
+JAK/69 W31RING seq=4306 wp=SWAP_RET(5) t=677212 frames=430 draws=430
+JAK/69 W31 t=679548 seq=4306 wp=SWAP_RET(5) dwell=2336 engwp=SWAP_RET(5) engdwell=2336 frames=430 draws=430 live=STILL load=NONE:- prog=4/8 gk={syms=4570 funcs=3999 types=509 statics=563004 fixups=11496 verdict=DISPLAY-LOOP-LINKED statics_ok=1 sw=343 rec=3 susp=11 thr=2 exits=5} net=0/54 discrx=6(b6 a0 m0 o0) tgt=127.0.0.1:39742(base)
+JAK/69 W31 t=679799 seq=4306 wp=SWAP_RET(5) dwell=2587 engwp=SWAP_RET(5) engdwell=2587 frames=430 draws=430 live=STILL load=NONE:- prog=4/8 gk={syms=4570 funcs=3999 types=509 statics=563004 fixups=11496 verdict=DISPLAY-LOOP-LINKED statics_ok=1 sw=343 rec=3 susp=11 thr=2 exits=5} net=0/55 discrx=6(b6 a0 m0 o0) tgt=127.0.0.1:39742(base)
+JAK/69 W31 t=680076 seq=4306 wp=SWAP_RET(5) dwell=2864 engwp=SWAP_RET(5) engdwell=2864 frames=430 draws=430 live=STILL load=NONE:- prog=4/8 gk={syms=4570 funcs=3999 types=509 statics=563004 fixups=11496 verdict=DISPLAY-LOOP-LINKED statics_ok=1 sw=343 rec=3 susp=11 thr=2 exits=5} net=0/56 discrx=6(b6 a0 m0 o0) tgt=127.0.0.1:39742(base)
+JAK/69 W31 t=680327 seq=4306 wp=SWAP_RET(5) dwell=3115 engwp=SWAP_RET(5) engdwell=3115 frames=430 draws=430 live=STILL load=NONE:- prog=4/8 gk={syms=4570 funcs=3999 types=509 statics=563004 fixups=11496 verdict=DISPLAY-LOOP-LINKED statics_ok=1 sw=343 rec=3 susp=11 thr=2 exits=5} net=0/57 discrx=6(b6 a0 m0 o0) tgt=127.0.0.1:39742(base)
+JAK/69 W31 t=680577 seq=4306 wp=SWAP_RET(5) dwell=3365 engwp=SWAP_RET(5) engdwell=3365 frames=430 draws=430 live=STILL load=NONE:- prog=4/8 gk={syms=4570 funcs=3999 types=509 statics=563004 fixups=11496 verdict=DISPLAY-LOOP-LINKED statics_ok=1 sw=343 rec=3 susp=11 thr=2 exits=5} net=0/58 discrx=6(b6 a0 m0 o0) tgt=127.0.0.1:39742(base)
+JAK/69 W31 t=680827 seq=4306 wp=SWAP_RET(5) dwell=3615 engwp=SWAP_RET(5) engdwell=3615 frames=430 draws=430 live=STILL load=NONE:- prog=4/8 gk={syms=4570 funcs=3999 types=509 statics=563004 fixups=11496 verdict=DISPLAY-LOOP-LINKED statics_ok=1 sw=343 rec=3 susp=11 thr=2 exits=5} net=0/59 discrx=6(b6 a0 m0 o0) tgt=127.0.0.1:39742(base)
+JAK/69 W31END t=681078 seq=4306 net=0/60 discrx=6
