@@ -1,4 +1,47 @@
-﻿# Jak 1 New 3DS — Phase 1 status at a glance
+# Jak 1 New 3DS — Phase 1 status at a glance
+
+**Build 71 shipped Dec 8, 2026 — BOTH GATES PASS**
+(`phase1/build71-worklog.md`). The retried ladder is the
+GAME image now: record **5,814 forms / 1,654 defuns /
+87 gaps** (the sweep's 204 closures + the cpad fix's 20 —
+target 11/11, target2 9/10, the survivor a shift-IR gap).
+GK init **syms=4722 funcs=4289 types=518 statics=585008
+fixups=12193**, qemu hostgate ALL-PASS, Azahar visual gate
+PASS with the TIT verdict reproducing B70 exactly.
+**Un-deny retest: 0 of 5 admitted** — the boot convicted
+*texture-pool*, the sparticle pair, and the
+*matrix-engine*/*backup-load-state* pair one gate run at a
+time (gdb-traced: load-time constructors dispatching
+through zero function slots); B67's denial stands, and
+*cpad-history-list* — never a deny member — executes
+clean. **Null-parent wart: still 8**, unchanged by the
+cpad closures; suspect pool narrows to the 26 remaining
+defstate gaps. **Stretch landed**: VI1.DGO (a real level)
+links at boot through the proven path — 43 linked /
+12 code / 0 partial / 0 miss, census-exact counts. CIA
+63.8.0 in `builds/`, card issued. Next lanes: the IR
+compiler family (39 root forms), the unfilled-slot
+mechanism behind the un-deny crashes, the remaining
+defstates.
+
+**Build 69 assembled Dec 7–8, 2026 — HELD FROM DELIVERY**
+(`phase1/build69-worklog.md`). B69 carries the DGO linker
+(TITLE.DGO load+link at gameBoot) and the Witness client,
+landed per their integration docs in a fresh `spike2-b69`
+tree. The toolchain was rebuilt locally after Grok's never
+arrived and proven faithful: the B68 baseline gate regenerated
+B68's manifest byte-identically and ran ALL-PASS, and **B69's
+own qemu hostgate is ALL-PASS**; the CIA parse-back shows
+title `0004000004A4D000`, version **63.6.0**; drift vs B68
+shows the two new modules only — no library drift. **But the
+Azahar visual gate FAILED**: the boot dies before the DGO
+attempt on a `svcBreak` from the Witness sampler thread (raw
+`svcCreateThread` + first `snprintf`/`fopen` → no per-thread
+reent → `__syscall_getreent` breaks; it would do the same on
+hardware). The CIA sits in `builds/` flagged HELD, the test
+card is written in the worklog but **not issued**. Next: the
+sampler-thread fix (smallest: libctru `threadCreate` on the
+probed core) as a B70 cycle with both gates re-run.
 
 Updated Dec 4, 2026 (night shift 1). Both Phase 0 spikes are
 **closed with hardware verdicts**, and the formal Phase 0 exit
@@ -8,266 +51,31 @@ go / redefine / park. This page is the programme state in one
 read; the evidence lives in the verdict files and work logs it
 points at.
 
-**Build 68 (spike2-b68, SHA1 3a53bd1b…, CIA ver 63.5.0; batch, qemu-gated): 8-arg calls + ladder through all of game.gd.**
-goalc stages the function value of an 8-arg call on the stack and reloads it into r12 at the call (A8 gate PASS).
-This recovered the 12 regalloc forms, draw-string-xy-scaled and the progress/hud draw methods.
-The ladder covers all 327 GAME objects: 5,590 forms (+749), syms=4570 funcs=3999 statics=563004.
-Whole top-level runs in qemu, ALL-PASS. 311 gaps remain (255 legacy; next: RETRY=1 sweep, PC progress-h types).
-**Build 67 (spike2-b67, SHA1 61aaf65d…, CIA ver 63.4.0; batch, qemu-gated): deferred static/global defines + ladder to gd 291.**
-`(define X (new 'static/'global ...))` forms are no longer dropped: they are bisected in one deferred end pass.
-`(unless *X-alloced*)` blocks unwrap. 5 globals whose constructors call gap methods are denied (gdb-traced crashes).
-Totals: 4,841 forms (+454), syms=4038 funcs=3327. Statics grew to 471 KiB (types moved to 0xA0000).
-8-arg spill is not cheap (~1 batch). Next batch starts at gd 292 ocean-mid. Gate ALL-PASS.
-**Build 66 (spike2-b66, SHA1 a8a6bfba…, CIA ver 63.3.0; batch, qemu-gated): texture IDs + ladder to gd 286.**
-The ladder now compiles goal_src's engine/data imports (def-tex texture ids, art elts, part groups) from the
-jak-project checkout. Nothing is committed and no pixels are involved (decision noted in build66-worklog).
-16 blocked objects retried, giving +573 forms (4,387). The statics region grew to 464 KiB (u32 fixups). The 8-arg
-regalloc failure is now a named error. syms=3734 funcs=3275. Gate ALL-PASS.
-**Build 65 (spike2-b65, SHA1 e319c0e5…, CIA ver 63.2.0; batch, qemu-gated): 64-bit register pairs + ladder to gd 281.**
-goalc "wide mode" (tainted variables get a high-word frame shadow) covers multi-use 64-bit
-constants, shifts >= 32, carry math, imul64, 64-bit compares, 8-byte load/store and the 128 pack.
-8-byte stores now always write the high word. 23 W64 bit-exact gate checks pass.
-main-cheats is linked. syms=3445 funcs=2988. Next blocker class: defpart texture IDs (disc-derived; BYO-ISO design needed).
-**Build 64 (spike2-b64, SHA1 6488a57b…, CIA ver 63.1.0): display-loop LINKED.**
-Unwrapped the debug-segment block, so *entity-debug-inspect* lives on the global heap.
-goalc fuses a true 64-bit constant into a single 8-byte store (gif tags). Ladder records
-are index-based and replay byte-exact. gd 0..275: syms=3306 funcs=2765.
-Verdict DISPLAY-LOOP-LINKED (nothing called). The CIA major version caps at 63, so 64 ships as 63.1.0.
-**Build 63 (spike2-b63, SHA1 9243440a…): GOOS forms + first defstates.**
-seval/desfun are no longer skipped. A retry pass recovered 93 forms, giving
-57 defstates and 46 defparts. The ladder now runs to gd 272 (entity...water):
-syms=3217 funcs=2673. display-loop still waits on the *debug-segment* block in
-pckernel-h. 64-bit is deferred (needs register pairs). Gate ALL-PASS, tmd 63.0.0, CIA only.
-**Build 62 (spike2-b62, SHA1 ff52477d…): GAME ladder reaches main.o.**
-text-h root cause: the statics image overflowed its 16 KiB region, so
-statics_build refused it. EE layout v2 gives statics 256K, types at 0x80000
-with 128 methods, common at 1M. New kmalloc/malloc/__pc-get-mips2c bridges.
-Gate ALL-PASS with gd 0..262: syms=2896 funcs=2319. play/on linked;
-display-loop waits on entity (gd 266). tmd 62.0.0, CIA only.
-**Build 61 (spike2-b61, SHA1 38f048fb…): ept fix + GAME ladder.**
-execute-process-tree really linked (define-extern no longer blocks the
-defun); func=0 counts as a miss; BOOT run=N logged (run 2 = the menu).
-The GAME ladder compiled gd 0..236 (play included, 2,576 forms), but runtime
-blocks at text-h (gd 50: PROPER statics/format clobbered). Shipped at gd
-49: funcs=652 syms=852. Gate ALL-PASS + bootarm 8/8, tmd 61.0.0, CIA only.
-**Build 60 (spike2-b60, SHA1 15661351…) — slice relink fix.**
-Force-rebuild gklite after slice regen. Expect funcs=632 + dma
-BOOTARM have on device. Still NEED-PLAY. Gate ALL-PASS, tmd 60.0.0.
-**Build 59 (spike2-b59, SHA1 50fa4417…) — STALE SLICE on device.**
-Banner 59 but funcs=510; dma miss. Fixed in B60.
-**Build 58 (spike2-b58, SHA1 f38b4104…) — method table 32 + early GAME.**
-Hardware PASS (no BADID; timer/transform have). NEED-PLAY → B59.
-**Build 57 (spike2-b57, SHA1 39ab8451…) — ARM KERNEL PASS on hardware.**
-Log hw-logs/build57-log.txt: `identity(42)=42`, kernel-dispatcher
-linked, verdict=NEED-PLAY. method-set BADID noted. Next was B58.
-**Build 54 (spike2-b54, SHA1 f544f467…) — real game boot path.**
-Copied from Build 45; those menus are frozen. Launch runs DiskBoot
-probe (KERNEL/GAME.CGO → gk_init → stop at missing linker). Walk is
-debug only. Gate ALL-PASS, tmd 54.0.0. Superseded by 55–57.
-
-**Build 52 (spike2-b52, SHA1 bb07f436…) — far plane 4500 m.**
-Includes the Build 51 menu (drawn in the 3D frame, no bottom GSP
-swap). The old 900 m far plane clipped the village sky tie, whose
-centroid sits about 3.1 km out. Lavatube keeps its 600 m clamp.
-Gate ALL-PASS, tmd 52.0.0. Owed: horizon plus Walk colours vs 44.
-**Build 51 (spike2-b51, SHA1 8e8ef82d…) — B45 menu inside the 3D frame.**
-B50 kept the 45 menu and still rainbowed Walk; a post-load TexFlush
-did not repair it. B51 draws that menu on a bottom C3D target in the
-same frame as the top. No bottom GSP swap. Gate ALL-PASS, tmd 51.0.0,
-TID 0004000004A4D000. Owed: Walk colours vs Build 44.
-**Build 47 (spike2-b47, SHA1 6da14e99…) — menu every-frame present.**
-B46 blacked the UI (paint-once vs dual-swap). B47 repaints bottom
-every frame, still no private GSP swap. Gate ALL-PASS. Owed: menu
-visible + Walk + colour eyes + log.
-**Build 46 (spike2-b46, SHA1 c58f211d…) — menu kept, rainbow undo.**
-B45's bottom-only `gfxScreenSwapBuffers` desynced GSP from C3D and
-brought rainbow textures back. B46 writes the bottom back-buffer only
-and re-flushes resident uploads after load. Gate ALL-PASS, tmd_ver
-46.0.0. Owed: Walk + eyes on colour + log.
-**Build 45 (spike2-b45, SHA1 153f35c0…) — bottom UI + game-first menu.**
-Replaces the bottom console with the shared UI composition. Walk is
-first on the menu; PROPER is last (debug). TEXPROBE parked after B44
-canary. Gate ALL-PASS, tmd_ver 45.0.0. Owed: install + menu/walk log.
-**Build 44 (spike2-b44, SHA1 42ea186e…) — colour side-by-side discriminator.**
-B43c withdrew the ETC1-vs-RGBA8 conviction: top rows were clear for
-BOTH formats (row-position artifact). B44 places each ETC1 panel
-beside its RGBA8 twin, adds backdrop-gap canaries (expect magenta),
-and restores param=/maxlvl= on the vstream TEXUP path. Gate ALL-PASS,
-tmd_ver 44.0.0, no library drift. Owed: photo + log.
-
-**Build 43b (same stamp, third rebuild SHA1 390ec4fd…) — probe layout
-rebuilt.** The second log repeated the split exactly (ETC1 52.5% clear
-vs twins 8.8% at 1x, identical in both texmip arms) and exposed two
-layout bugs of mine: grid A was 256 px tall on a 240 px screen (bottom
-rows, all twins, off-screen) and grid C's draw offsets were 4 columns
-wide against a 16-quad VBO. Grid A is now 32x16 cells inside 152 px
-and B/C are two stacked blocks (ETC1 left, twins right) so both sets
-show at every scale, in the sampler table too. Gate ALL-PASS.
-Awaiting one photo.
-
-**Build 43 verdict landed Dec 6, 2026 — the A/B index fix is
-PROVEN (both sets install, `armed count=32`), and the FB leg now
-splits the two: at 1:1 the known-answer ETC1 panels read clear colour
-over ~52% of samples while their RGBA8 twins of the SAME images read
-real panel colours (8.8% clear) — **base-level ETC1 decode convicted
-by the FB leg; TEV is shared and reads fine; mip arm identical both
-ways (52.5 vs 51.2), mip stays acquitted.** Caveats: 0.5x flips, the
-sampler sits ~1 cell off, and no photo came — eyes leg owed. Also
-found: `param=`/`maxlvl=` fell out of TEXUP in the same merges as the
-flushes; restored in this build's tree for the next run. Log
-`hw-logs/build43-log.txt`; section in `hardware-verdict-build5.md`.
-
-**Build 43 (colour lane fix) shipped Dec 6, 2026.**
-B42's verdict: the run was clean and ALL-PASS and the framebuffer
-mapping FINALLY proved itself (`mapping=BGR8-rotated
-off=(sx*240+(239-sy))*3`, repeatable across both visits) — but a
-patch bug of mine (`probe_count = 0` inside `probeLoadOne`) made the
-RGBA8 twins overwrite the ETC1 panels, so the A/B measured only the
-twins. B43 fixes the index (reset moved to `probeLoad`, loop bounded
-by `PROBE_MAX_TEX`); one photo of the walk-path grid is the read.
-CIA 43.0.0, SHA1 5ac46195…, card `builds/TEST-CARD-BUILD43.md`,
-SD unchanged.
-
-**Build 42 (PROPER-3 colour lane) shipped Dec 6, 2026 — verdict in.** Tree `spike2-b42`, stamp 42.0.0, CIA
-(`builds/JakP0-Build42.cia`, SHA1 2bf598a6…; card
-`builds/TEST-CARD-BUILD42.md`) + the SD changed file only
-(`builds/jakp0-build42-sd-changed.zip` = `jak3ds/probe-rgba8.j3dt`,
-132,312 B). Two items: **(1) the flush regression repaired** — B34's
-six `C3D_TexFlush` calls (the branch's only positive eyes movement)
-were dropped by the B35/B37 PROPER merges and absent from every
-PROPER build since; restored in B41's tree and shipped here.
-**(2) the ETC1/RGBA8 A/B** — the probe overlay now draws the 16
-known-answer panels twice: native ETC1/ETC1A4 (rows 0-3) and the same
-panels host-decoded to RGBA8 (rows 4-7), generated by the extended
-`texprobe_gen_b31.cpp` (ship bundle byte-identity verified). One
-photo splits PICA base-level ETC1 decode from TEV/combine from the
-world path with no FB read. Host gate ALL-PASS against the b42 tree.
-Record: `phase1/build42-worklog.md`; lane notes
-`work-b41/g42_classify_note.md`, `work-b41/g42_plan.md`.
-
-**Build 41 hardware verdict landed Dec 6, 2026 — ALL-PASS.** Log
-`hw-logs/build41-log.txt` (1,433 lines). All five rung-3 gaps proven
-on device: the three new gmath checks bit-exact (matrix-transpose!,
-vector-deg-diff, vector-rad<-vector-deg!; rung3 `checks=28
-fails=0`), the G2 64-bit paths exercised with zero divergence,
-quaternion-validate linked through with-pp, kernel method-set!
-registered the defmethods (zero BADTYPE/BADID), and the G5
-`(new 'global X)` dispatch through the type-object `new` method out
-of the global heap worked on hardware — `PROPER5 g5 seed=0x666edd1e
-PASS` + `PROPER5 g5 identity PASS` (EE-memory verified). Census:
-types=20, symtab 307, common heap pristine (global heap took the
-allocations). LOADTIME village1 16.24/16.22 s, CAST 13/13,
-`log_dropped=0`, EXIT clean. Full section in
-`hardware-verdict-build5.md`. The PROPER line is feature-caught-up
-with the harness; next named rock is the base-level texture/TEV
-colour bug (class 42) with the real renderer.
-
-**Build 41 (PROPER-3 gaps G1–G5) shipped Dec 6, 2026.** Tree `spike2-b41`, stamp 41.0.0, CIA-only delivery
-(`builds/JakP0-Build41.cia`, SHA1 f451210f…; card
-`builds/TEST-CARD-BUILD41.md`; SD files unchanged). All five rung-3
-gaps closed: **G1** Int128 ARMv6 lowering (scalarised lanes + stack
-unpacks; 7 functions unblocked); **G2** the four 64-bit cases
-(high-word domain extended: or hi+lo, mixed ADD, hi-vs-zero compares,
-abs() of a hi value, and the imul64 high word via umull + park/pop);
-**G3** `with-pp` in the prelude (pp rides the process register);
-**G4** kernel `method-set!` + GOAL method tables in the type objects
-(method id i at 16+4i); **G5** type objects for every referenced type
-+ `(new 'global X)` through X's `new` method out of a dedicated GOAL
-global heap (8 MiB EE region). Inventory 238/238; slice 257 funcs /
-305 syms / 20 types; host gate ALL-PASS 67 + 2 new PROPER5 evidence
-lines (seed 0x666edd1e + identity matrix verified under qemu); patch
-regenerated and apply-verified; `nm -S` vs B40 clean (only the G4/G5
-kernel pieces grew); CIA parse-back 41.0.0. Record:
-`phase1/build41-worklog.md`.
-
-**Build 40 (PROPER-3) hardware verdict landed Dec 5, 2026 —
-ALL-PASS.** Log `hw-logs/build40-log.txt` (1,426 lines). Every B39
-false-pass fix proven on device: soak wave/rung-2 lines present,
-`evidence_missing=0 log_dropped=0 lossless_waits=0`; soak names
-`soak-w2-0`…`soak-w2-7` (stale pointer gone); HEAPGRANT
-`linear=84332544` (B38.1-class; EE block on the app heap); designed
-ninth-spawn FAIL retained; rung3 `checks=25 fails=0`; village1
-load pre/post OK (16.24 / 16.17 s), census `lfree=53357696
-chunks=17`; EXIT clean, `sync_timeouts=0`. Full section in
-`hardware-verdict-build5.md`. **Next: G1–G5** in
-`build40-worklog.md` (Int128 lowering, 64-bit leftovers, `pp`,
-method tables / type objects) as Build 41.
-
-**Build 40 (PROPER-3 rung 3, step 1 + PROPER-2 fixes) shipped Dec 5, 2026.**
-Tree `spike2-b40`, stamp 40.0.0, CIA-only delivery
-(`builds/JakP0-Build40.cia`; card `builds/TEST-CARD-BUILD40.md`;
-SD files unchanged from B39). Rung 3 step 1: 226 of 238 engine/math
-forms compile, 203 engine functions linked, 25 bit-exact checks in
-the qemu gate. Gap inventory in `build40-worklog.md`.
-
-**Build 39 (PROPER-2) shipped Dec 5, 2026. Hardware verdict filed
-(false ALL-PASS — fixed in B40).**
-Developed as Build 37 in the tree `spike2-b37` and renamed to 39
-because 38.1 is installed. Stamp 39.0.0, card
-`builds/TEST-CARD-BUILD39-PROPER2.md`, zip
-`builds/jakp0-build39-sdcard.zip` (SHA1 2eece492…), CIA SHA1
-93abf6ec…. The regeneration debt is retired: the corpus now compiles
-through the ARMv6 goalc target, and `gkslice1.s` retires. That took 12
-root-cause fixes across the corpus, the target and the kernel, plus
-one corrected soak prediction (`build37-worklog.md`). The host gate
-under qemu-arm 7.2 is ALL-PASS 36/36: PROPER-1 regression bit-exact
-plus rec2, format-tilde, catch-form and the 3-wave soak. Toolchain:
-B36-matched libctru/citro3d + the heap pin; `nm -S` vs B35 shows no
-library drift. The rung-3 plan is in the worklog's last section.
-
-**Build 38.1 hardware verdict (Dec 5, 2026)** — the last harness-line
-run (Nate: the harness tests are defunct; push PROPER).
-`HEAPGRANT heap=100663296 linear=84443136` proves the heap pin (B36's
-split, measured). GXCAL on hardware: presented copy 6/6 + 60/60 PASS
-and LIVE. The B36 "presented frame unreachable" retirement is
-corrected to "CPU-mapping readback unreachable". GXAB village1:
-**MIP-CHAIN ACQUITTED** (n=96, delta 0 for terrain, shrub and cast,
-462/1013 mipped textures toggled), so the colour fault is base-level
-or TEV. Crashed silently about 2,670 frames into lavatube FLY with no
-dump. Cause unknown and harness-only (the lavatube GXAB is void: 0/0
-mips toggled). Verdict in `hardware-verdict-build5.md`.
-
-**Build 38.0 CRASHED at launch on hardware; Build 38.1 is the fix
-(Dec 5, 2026)** — `phase1/build38_1-worklog.md`, card
-`builds/TEST-CARD-BUILD38_1.md`, tree `spike2-b38_1`, stamp 38.1.0.
-Luma dump: svcBreak in `__system_allocateHeaps` before `main()`.
-Root cause confirmed: toolchain drift — this box's libctru 2.7.0 has no
-clamp of the app heap to the kernel's 96 MiB window (upstream 5290d64 added
-it after 2.7.0; B36's builder had it), so the 178 MB grant produced a
-144.5 MiB heap request (dump r3 = 0x09089000). Fix: build against
-libctru/citro3d from upstream master (zero `nm -S` size diffs vs B36's ELF)
-plus a link-time `--wrap` pinning B36's heap split (96 MiB heap, linear =
-remaining-96 MiB ~ 80.5 MiB; the crt0 "48 MiB" patch never applied to CIAs).
-Bug class 80. B38 instrument unchanged; B38.0's zip must not be used.
-Awaiting hardware.
-
-**Build 38 shipped Dec 5, 2026 (Grok handover)** —
-GXCAP, the B36 verdict's next step 1
-(`phase1/build38-worklog.md`; card
-`builds/TEST-CARD-BUILD38.md`; tree `spike2-b38`, base
-spike2-b36; stamp 38.0.0). A GPU-side copy of the
-PRESENTED top frame (GX TextureCopy of the buffer the
-LCD reports scanning out + a GX display-transfer copy of
-the render target, after the frame's queue drains,
-sentinel-checked) self-validates on the known pattern
-before any read counts; then the probe visit runs the
-world texmip A/B itself with the view held (ship/lvl0 x2
-+ shrub-off + cast-off classification, 160 points) and
-prints a one-line verdict. **Building it found that the
-B34/B36 calibration pattern was never drawn** (CCW quads
-culled by citro3d's default + z = +0.5 clipped) and that
-all B<=36 overlays drew rotated under an identity
-projection, so the FBMAP/FBSIG "CPU readback exhausted"
-retirement was scored against a frame with no pattern on
-it. Fixed for the instrument's overlays; on Azahar GXCAL
-now PASSES exactly (presented m0c0, 6/6 + 60/60, unique).
-Azahar also reproduces the blue world + dark shards, and
-the probe panels read pure white there (not verdict-grade;
-worklog section 5). Host gates: GXCAP host gate ALL-PASS,
-statedump identical, grid ALL SETS EQUAL, coalescing PASS,
-skinning unchanged. CIA parse-back 38.0.0 / TID
-0x0004000004A4D000 from the shipped file. Awaiting
-hardware. Not pushed.
+**Build 68 hardware verdict landed Dec 7, 2026**
+(`phase1/hardware-verdict-build68.md`) — the Grok
+proper line's first hardware receipt since B58,
+and a clean **PASS** against the handover's own
+lines: `BOOT verdict=DISPLAY-LOOP-LINKED` printed
+on both runs in the session (auto-launch, then
+menu-start-game), `dropped=0`, full teardown,
+`EXIT clean`. The GK init line reproduces the
+handover's claim **to the digit** on real
+hardware (syms=4570 funcs=3999 types=509
+statics=563004 fixups=11496). The memory risk
+qemu could not model did not bite: the ~45%
+bigger full-GAME image fits the pinned
+heap/linear split with 28,835,840 B of EE
+headroom at the boot census. play + display-loop
+are linked, **not called** — no visible output
+yet, `title-start` still the one BOOTARM miss,
+and the 311 gaps untouched by this run. Eight
+benign `[STATE ERROR]` null-parent lines during
+top-level execution are named in the verdict as
+the first place to look when play is called.
+Road order stands: gaps → level loading →
+calling play/display-loop. The Witness fold-in
+for Jak is queued per Nate's Dec 7 instruction
+(third in the rollout order; kit exists).
 
 **Build 32 shipped Dec 5, 2026** — the B31
 verdict's fix build (`phase1/build32-worklog.md`;
@@ -1790,46 +1598,3 @@ population from B31/B34, unchanged, class 42.
 The ice-blue cast is unchanged under the ship
 arm. Full section in
 hardware-verdict-build5.md.
-
-## Build 38 (Dec 5, 2026) — GXCAP + the world texmip A/B through it, shipped, awaiting hardware
-
-- Tree `phase1/spike2-b38` (copy of spike2-b36), stamp
-  **38.0.0**, worklog `phase1/build38-worklog.md`, card
-  `builds/TEST-CARD-BUILD38.md`, package
-  `builds/jakp0-build38-sdcard.zip` (data byte-identical to
-  B36's; CIA SHA1 a5973b9a17ca1e1f4c94ed2cbdd644f606150710).
-- Instrument: GXCAP (presented + RT-XFER GPU copies,
-  sentinel-checked; GXCAL self-validation under tilt, then
-  identity, overlay projection; liveness check; BMP
-  witnesses). A/B: GXAB phase 2 (held view, 6 captures,
-  per-class stats, verdict line) + GXEYE phase 3 (4 visible
-  flips, orange/cyan marker).
-- Found while building: the B34/B36 calibration pattern was
-  never drawn (culled + clipped); B<=36 overlays (pattern,
-  panels, loading UI) drew rotated under identity. Instrument
-  overlays fixed; the loading UI is not (card asks Nate).
-  **The B36 FB-leg retirement reason needs correcting when the
-  B38 verdict is filed.**
-- Azahar: 3 runs (rule is 1; run 1 found the pattern defect,
-  run 2 validated the fix, run 3 validated the shrub mask +
-  BMPs on the exact shipped .3dsx). GXCAL PASS on the
-  emulator. Emulator-only observations: blue world + dark
-  shards reproduced; probe panels read FFFFFF; A/B delta 0.
-- Push paths staged `repo-push/jak-build38.paths` — NOT
-  pushed.
-
-## Build 38.1 (Dec 5, 2026) — heap-pin fix for B38.0's launch crash, shipped, awaiting hardware
-
-- Tree `phase1/spike2-b38_1` (copy of spike2-b38; instrument untouched),
-  stamp **38.1.0**, worklog `phase1/build38_1-worklog.md`, package
-  `builds/jakp0-build38_1-sdcard.zip` (SHA1 1bc25b44efe2c864e91d2a9d992a7345d587ab47),
-  CIA SHA1 0af82e42cdcf1c77496b04490eb31ac5d9ee8777.
-- B38.0 crash: `__system_allocateHeaps` app-heap commit refused (144.5 MiB
-  requested vs 96 MiB window) under libctru 2.7.0's unclamped auto split.
-  Fix: libctru master 0347d0d + citro3d 9f21cf7 (private prefix
-  `tools/ctru-b36-prefix`) + `--wrap` heap pin; log line HEAPGRANT.
-- Class 80 (toolchain drift across machines) filed in the bug-class
-  registry; Sam PRESENT-unaudited, JK UNKNOWN.
-- The B38 card's legs/questions are unchanged and are a FIRST execution
-  (B38.0 never ran).
-- Push paths staged `repo-push/jak-build38_1.paths` — NOT pushed.
