@@ -1,0 +1,28 @@
+;; Build 71 addendum (Ghost): load-time global defines admitted by name.
+;; Each form is verbatim from the OpenGOAL decomp sources (jak-project
+;; goal_src/jak1) at the file/line noted. *cpad-history-list* is the
+;; game's own definition (pad.gc) whose type + new method already sit
+;; in corpus-b59 but whose define never entered any corpus -- the one
+;; missing global behind all 20 target/target2 defstate gaps. The
+;; other five are the B67 DEFER_DENY globals, admitted here so this
+;; build's boot retest -- not a compile probe -- decides them.
+
+;; ---- engine/ps2/pad.gc: *cpad-history-list* ----
+(define *cpad-history-list* (new 'global 'cpad-history-list))
+
+;; ---- engine/gfx/texture/texture.gc: *texture-pool* ----
+(define *texture-pool* (new 'global 'texture-pool))
+
+;; ---- engine/gfx/sprite/sparticle/sparticle.gc: *sp-particle-system-2d* ----
+(define *sp-particle-system-2d*
+  (new 'global 'sparticle-system 1920 128 #f (-> *sprite-array-2d* vec-data) (-> *sprite-array-2d* adgif-data)))
+
+;; ---- engine/gfx/sprite/sparticle/sparticle.gc: *sp-particle-system-3d* ----
+(define *sp-particle-system-3d*
+  (new 'global 'sparticle-system 256 0 #t (-> *sprite-array-3d* vec-data) (-> *sprite-array-3d* adgif-data)))
+
+;; ---- engine/engine/engines.gc: *matrix-engine* ----
+(define *matrix-engine* (new 'global 'boxed-array handle MATRIX_ENGINE_AMOUNT))
+
+;; ---- engine/level/load-boundary.gc: *backup-load-state* ----
+(define *backup-load-state* (new 'global 'load-state))
