@@ -71,10 +71,10 @@ index 0c93cb3..a81711e 100644
  target_link_libraries(build_actor common Zydis capstone compiler)
 diff --git a/goalc/armv6_slice_main.cpp b/goalc/armv6_slice_main.cpp
 new file mode 100644
-index 0000000..a4264f7
+index 0000000..752349b
 --- /dev/null
 +++ b/goalc/armv6_slice_main.cpp
-@@ -0,0 +1,458 @@
+@@ -0,0 +1,501 @@
 +/*!
 + * @file armv6_slice_main.cpp (AI-assisted)
 + * Driver for the ARMv6 text target: binary `goalc-armv6-slice`.
@@ -439,6 +439,49 @@ index 0000000..a4264f7
 +          it = pending2.erase(it);
 +          progress2 = true;
 +        }
++      }
++    }
++
++    // Build 74 (ARMv6 slice target; from Claude's PR #2, AI-assisted):
++    // re-derive every row's parent from the type system once all rows
++    // exist. The placement loops above pick the nearest ancestor that
++    // happens to be placed at the time a row is added (name order), so
++    // builtins came out with broken chains: object, number, integer
++    // and float were roots and basic's parent was type. type-type?
++    // walks parents until it reaches object, so a broken chain ran
++    // off into EE+0 (array's new method on (new 'global 'boxed-array
++    // ...), B73 un-deny gate U4). Row order and count are unchanged;
++    // only parent indices move.
++    {
++      int object_row = find_row("object");
++      for (auto& row : rows) {
++        if (row.name == "object") {
++          row.parent = -1;
++          continue;
++        }
++        Type* t3 = compiler.type_system().lookup_type_no_throw(row.name);
++        if (!t3) {
++          continue;  // fabricated kernel rows (catch-frame) keep theirs
++        }
++        int pidx = -1;
++        std::string parent = t3->get_parent();
++        int hops = 0;
++        while (!parent.empty() && hops++ < 32) {
++          int r = find_row(parent);
++          if (r >= 0) {
++            pidx = r;
++            break;
++          }
++          Type* pt = compiler.type_system().lookup_type_no_throw(parent);
++          if (!pt || pt->get_parent() == parent) {
++            break;
++          }
++          parent = pt->get_parent();
++        }
++        if (pidx < 0) {
++          pidx = object_row;
++        }
++        row.parent = pidx;
 +      }
 +    }
 +
