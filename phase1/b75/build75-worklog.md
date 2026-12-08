@@ -10,10 +10,14 @@ B74's convention.
 admitted (`phase1/b75/qemu-hostgate-b75.out`). top-level runs to the
 end.
 
-The ladder used is the B71 record plus the five addendum admissions
-(`gklite/ladder-b75-undeny-on-b71-stop326.json`). Ghost's 0-gap
-`ladder-b73-stop326.json` isn't on GitHub. On Ghost's machine the same
-five admissions go on that record instead.
+The ladder record is `gklite/ladder-b75-stop326.json`: **5,879 forms,
+GK `syms=4783 funcs=4370 types=525 statics=592472 fixups=12464`**. Ghost's
+0-gap record was never pushed and can't be recovered, so this one was
+rebuilt here with the B75 compiler. That covers the B71 record, the gap
+retry, a 14-form addendum (the 6 original addendum forms plus
+`gklite/addendum-b75.gc`) and the five DEFER_DENY globals. It leaves 22
+gaps: 20 live, plus the 2 progress-draw/progress-pc supersede entries.
+The branch needs nothing from anyone's PC.
 
 ## What B74 still had: each item reproduced on B74's own code first
 
@@ -77,6 +81,5 @@ record, as in the B73 U1–U5 retests. Each crash was run down in gdb.
 Build tree `spike2-b75`, CIA **63.12.0**. Rebuild goalc from the
 regenerated `tools/opengoal/armv6-goalc-target.patch`. Its round-trip
 was checked here: it applies to upstream@pin and reproduces the live
-tree. Re-run the ladder replay on the 0-gap record with the five
-DEFER_DENY defines admitted, then run the hostgate, Azahar, and
-hardware gates.
+tree. The ladder record is in the tree, so `scripts\\hostgate.ps1` replays it
+as-is. After that come the CIA build, the Azahar gate, and hardware.

@@ -1,8 +1,8 @@
 PROPER host gate (Build 41, tree spike2-b41): gk-lite + goalc-regenerated slice (PROPER corpus + real engine/math, G1 Int128) under qemu-arm
-GK init EE block 33554432 bytes at 0x441000 (app heap)
-GK symtype stamped=4725 type=0xea650
+GK init EE block 33554432 bytes at 0x479000 (app heap)
+GK symtype stamped=4785 type=0xeae90
 GK dgo-load bridge registered
-GK init ee=0x441000 size=33554432 symtab_off=0x1000 syms=4723 funcs=4289 types=519 statics=585008 fixups=12193
+GK init ee=0x479000 size=33554432 symtab_off=0x1000 syms=4783 funcs=4370 types=525 statics=592472 fixups=12464
 GK new-method size=8 -> off=0x50000c
 GK new-method size=64 -> off=0x500024
 GK new-method size=20 -> off=0x500074
@@ -173,16 +173,18 @@ GK kmalloc4 bytes=384 flags=0x0 -> off=0x9ba140
 GK kmalloc4 bytes=442368 flags=0x0 -> off=0x9ba300
 GK new-method size=16 -> off=0xa26344
 GK new-method size=2092 -> off=0xa26364
-GK top-level ran fv=0xffe7d870
-GK CENSUS pre-level ee_size=33554432 symtab_slots=4725 symtab_bytes=37800
-GK CENSUS pre-level types count=519 region=0xb0000 bytes=274032 statics off=0xc000 bytes=585008 fixups=12193
+GK new-method size=8 -> off=0xa26b9c
+GK new-method size=8 -> off=0xa26bb4
+GK top-level ran fv=0xffe78d4c
+GK CENSUS pre-level ee_size=33554432 symtab_slots=4785 symtab_bytes=38280
+GK CENSUS pre-level types count=525 region=0xb0000 bytes=277200 statics off=0xc000 bytes=592472 fixups=12464
 GK CENSUS pre-level common_heap off=0x100000 size=1048576 used=0 free=1048576 free_blocks=1 largest_free=1048568
 GK CENSUS pre-level stacks region=0x400000 bytes=524288 ee_headroom=28835840
 PROPER alloc first-fit A=0x100008 B=0x100110 C=0x100218 want 0x100008/0x100110/0x100218 verdict=PASS
 PROPER alloc coalesce D=0x100008 want 0x100008 (coalesced 520-byte block, no split) verdict=PASS
 PROPER alloc restore E=0x100008 want 0x100008 (heap coalesced back to one block) verdict=PASS
 PROPER alloc churn+oom churn-stable=1 oom=0x0 want oom=0 verdict=PASS
-PROPER statics fixup rec=0xc000 hdr=0xb5ee0 sym=0x1038 fn=0xffbcd474 ty=0xb5cd0 num=1234 verdict=PASS
+PROPER statics fixup rec=0xc000 hdr=0xb5ee0 sym=0x1038 fn=0xffb9546c ty=0xb5cd0 num=1234 verdict=PASS
 PROPER statics gk-rec-num = 1234 want 1234 verdict=PASS
 PROPER-FMT val=4242 hex=abc str=jak-one end
 PROPER format gk-format len=43 want 43 line="PROPER-FMT val=4242 hex=abc str=jak-one end" verdict=PASS
@@ -201,38 +203,38 @@ PROPER math vector-normalize! (zero) bits=0x00000000 (goalc div semantics: +0 ex
 PROPER math vector-matrix*! identity = (7 8 9 10) verdict=PASS
 PROPER math quaternion*! identity*q = (0.5 0.5 0.5 0.5) verdict=PASS
 PROPER math matrix*! identity*B = B verdict=PASS
-GK spawn proc=suspend-test func=gk-proc-suspend-test arg0=0x100338 sp=0x851000 pool=0x200000
+GK spawn proc=suspend-test func=gk-proc-suspend-test arg0=0x100338 sp=0x889000 pool=0x200000
 GK suspend proc=suspend-test
 GK sched proc=suspend-test -> SUSPENDED
 GK sched proc=suspend-test -> RETURNED
 PROPER proc suspend/resume state=RETURNED retval=222 cell=222 suspends=1 verdict=PASS
-GK spawn proc=throw-test func=gk-proc-throw-test arg0=0x100338 sp=0x861000 pool=0x240000
+GK spawn proc=throw-test func=gk-proc-throw-test arg0=0x100338 sp=0x899000 pool=0x240000
 GK throw proc=throw-test code=77
 GK sched proc=throw-test -> THREW
 PROPER proc throw state=THREW code=77 cell=333 verdict=PASS
-GK spawn proc=pool-test func=gk-proc-pool-test arg0=0x100338 sp=0x871000 pool=0x280000
+GK spawn proc=pool-test func=gk-proc-pool-test arg0=0x100338 sp=0x8a9000 pool=0x280000
 GK pool-alloc proc=pool-test bytes=64 -> off=0x280008
 GK exit-process proc=pool-test
 GK sched proc=pool-test -> EXITED
 PROPER proc pool+exit state=EXITED cell=0x280008 pool_used=72 verdict=PASS
-GK spawn proc=catch-test func=gk-proc-catch-test arg0=0x100338 sp=0x881000 pool=0x2c0000
+GK spawn proc=catch-test func=gk-proc-catch-test arg0=0x100338 sp=0x8b9000 pool=0x2c0000
 GK catch-begin proc=catch-test tag=55 frame=0x483000
 GK throw-caught proc=catch-test tag=55 code=777 frame=0x483000
 GK sched proc=catch-test -> RETURNED
 PROPER proc catch-frame state=RETURNED retval=777 cell=777 hits-delta=1 verdict=PASS
-GK spawn proc=catch-nested-test func=gk-proc-catch-nested-test arg0=0x100338 sp=0x891000 pool=0x300000
+GK spawn proc=catch-nested-test func=gk-proc-catch-nested-test arg0=0x100338 sp=0x8c9000 pool=0x300000
 GK catch-begin proc=catch-nested-test tag=11 frame=0x484000
 GK catch-begin proc=catch-nested-test tag=22 frame=0x484090
 GK throw-caught proc=catch-nested-test tag=22 code=555 frame=0x484090
 GK throw-caught proc=catch-nested-test tag=11 code=666 frame=0x484000
 GK sched proc=catch-nested-test -> RETURNED
 PROPER proc catch-nested state=RETURNED retval=999 cells=(555,666) verdict=PASS
-GK spawn proc=catch-miss-test func=gk-proc-catch-miss-test arg0=0x100338 sp=0x8a1000 pool=0x340000
+GK spawn proc=catch-miss-test func=gk-proc-catch-miss-test arg0=0x100338 sp=0x8d9000 pool=0x340000
 GK catch-begin proc=catch-miss-test tag=33 frame=0x485000
 GK throw proc=catch-miss-test code=888
 GK sched proc=catch-miss-test -> THREW
 PROPER proc catch-miss state=THREW code=888 cell=0 verdict=PASS
-GK spawn proc=pool-fl-test func=gk-proc-pool-fl-test arg0=0x100338 sp=0x8b1000 pool=0x380000
+GK spawn proc=pool-fl-test func=gk-proc-pool-fl-test arg0=0x100338 sp=0x8e9000 pool=0x380000
 GK pool-alloc proc=pool-fl-test bytes=64 -> off=0x380008
 GK pool-alloc proc=pool-fl-test bytes=32 -> off=0x380050
 GK pool-free proc=pool-fl-test off=0x380008 -> used=40
@@ -246,14 +248,14 @@ PROPER2 statics rec2 rec=0xc060 hdr=0xb5ee0 sym=0x1038 fn=0x0 ty=0xb5cd0 num=777
 PROPER-FMT2 n=4242 hex=abc ch=A s=jak-two end
 PROPER2 format-tilde hash-t len=45 want 45 line="PROPER-FMT2 n=4242 hex=abc ch=A s=jak-two end" verdict=PASS
 PROPER2 format-tilde string-dest ret=21 len=21 text="FMT2D v=777 s=jak-two" want 21 "FMT2D v=777 s=jak-two" verdict=PASS
-GK spawn proc=catch-form-test func=gk-proc-catch-form-test arg0=0x100338 sp=0x8c1000 pool=0x3c0000
+GK spawn proc=catch-form-test func=gk-proc-catch-form-test arg0=0x100338 sp=0x8f9000 pool=0x3c0000
 GK new size=140 heap=1 -> off=0x3c000c
 GK catch-arm proc=catch-form-test tag=66 frame=0x3c000c
 GK throw-caught proc=catch-form-test tag=66 code=2025 frame=0x3c000c
 GK sched proc=catch-form-test -> RETURNED
 PROPER2 catch-form state=RETURNED retval=2025 cells=(2025,2025) frame=0x3c000c pool=0x3c0000 hits-delta=1 verdict=PASS
 GK spawn RECYCLE slot=0 prev=RETURNED prev_name=suspend-test
-GK spawn proc=catch-form-disarm-test func=gk-proc-catch-form-disarm-test arg0=0x100338 sp=0x851000 pool=0x200000
+GK spawn proc=catch-form-disarm-test func=gk-proc-catch-form-disarm-test arg0=0x100338 sp=0x889000 pool=0x200000
 GK new size=140 heap=1 -> off=0x20000c
 GK catch-arm proc=catch-form-disarm-test tag=67 frame=0x20000c
 GK catch-disarm proc=catch-form-disarm-test frame=0x20000c
@@ -262,21 +264,21 @@ PROPER2 catch-form-disarm state=RETURNED retval=3131 cells=(1,0) frame-in-pool=1
 PROPER5 g5 seed=0x666edd1e want=0x666edd1e verdict=PASS
 PROPER5 g5 identity verdict=PASS
 GK spawn RECYCLE slot=0 prev=RETURNED prev_name=catch-form-disarm-test
-GK spawn proc=soak-w0-0 func=gk-soak-worker arg0=0x100360 sp=0x851000 pool=0x200000
+GK spawn proc=soak-w0-0 func=gk-soak-worker arg0=0x100360 sp=0x889000 pool=0x200000
 GK spawn RECYCLE slot=1 prev=THREW prev_name=throw-test
-GK spawn proc=soak-w0-1 func=gk-soak-worker arg0=0x1003a8 sp=0x861000 pool=0x240000
+GK spawn proc=soak-w0-1 func=gk-soak-worker arg0=0x1003a8 sp=0x899000 pool=0x240000
 GK spawn RECYCLE slot=2 prev=EXITED prev_name=pool-test
-GK spawn proc=soak-w0-2 func=gk-soak-worker arg0=0x1003f0 sp=0x871000 pool=0x280000
+GK spawn proc=soak-w0-2 func=gk-soak-worker arg0=0x1003f0 sp=0x8a9000 pool=0x280000
 GK spawn RECYCLE slot=3 prev=RETURNED prev_name=catch-test
-GK spawn proc=soak-w0-3 func=gk-soak-worker arg0=0x100438 sp=0x881000 pool=0x2c0000
+GK spawn proc=soak-w0-3 func=gk-soak-worker arg0=0x100438 sp=0x8b9000 pool=0x2c0000
 GK spawn RECYCLE slot=4 prev=RETURNED prev_name=catch-nested-test
-GK spawn proc=soak-w0-4 func=gk-soak-worker arg0=0x100480 sp=0x891000 pool=0x300000
+GK spawn proc=soak-w0-4 func=gk-soak-worker arg0=0x100480 sp=0x8c9000 pool=0x300000
 GK spawn RECYCLE slot=5 prev=THREW prev_name=catch-miss-test
-GK spawn proc=soak-w0-5 func=gk-soak-worker arg0=0x1004c8 sp=0x8a1000 pool=0x340000
+GK spawn proc=soak-w0-5 func=gk-soak-worker arg0=0x1004c8 sp=0x8d9000 pool=0x340000
 GK spawn RECYCLE slot=6 prev=RETURNED prev_name=pool-fl-test
-GK spawn proc=soak-w0-6 func=gk-soak-worker arg0=0x100510 sp=0x8b1000 pool=0x380000
+GK spawn proc=soak-w0-6 func=gk-soak-worker arg0=0x100510 sp=0x8e9000 pool=0x380000
 GK spawn RECYCLE slot=7 prev=RETURNED prev_name=catch-form-test
-GK spawn proc=soak-w0-7 func=gk-soak-worker arg0=0x100558 sp=0x8c1000 pool=0x3c0000
+GK spawn proc=soak-w0-7 func=gk-soak-worker arg0=0x100558 sp=0x8f9000 pool=0x3c0000
 GK spawn FAIL: no free process slot
 GK pool-alloc proc=soak-w0-0 bytes=60 -> off=0x200008
 GK pool-alloc proc=soak-w0-0 bytes=48 -> off=0x200050
@@ -1968,21 +1970,21 @@ GK sched proc=soak-w0-6 -> RETURNED
 GK sched proc=soak-w0-7 -> RETURNED
 PROPER2 soak wave=0 spawned=8 ninth=NULL suspends=192 switches=200 throws=24 hits=24 recycles-total=8 cells_ok=1 pools_ok=1 verdict=PASS
 GK spawn RECYCLE slot=0 prev=RETURNED prev_name=soak-w0-0
-GK spawn proc=soak-w1-0 func=gk-soak-worker arg0=0x100360 sp=0x851000 pool=0x200000
+GK spawn proc=soak-w1-0 func=gk-soak-worker arg0=0x100360 sp=0x889000 pool=0x200000
 GK spawn RECYCLE slot=1 prev=RETURNED prev_name=soak-w0-1
-GK spawn proc=soak-w1-1 func=gk-soak-worker arg0=0x1003a8 sp=0x861000 pool=0x240000
+GK spawn proc=soak-w1-1 func=gk-soak-worker arg0=0x1003a8 sp=0x899000 pool=0x240000
 GK spawn RECYCLE slot=2 prev=RETURNED prev_name=soak-w0-2
-GK spawn proc=soak-w1-2 func=gk-soak-worker arg0=0x1003f0 sp=0x871000 pool=0x280000
+GK spawn proc=soak-w1-2 func=gk-soak-worker arg0=0x1003f0 sp=0x8a9000 pool=0x280000
 GK spawn RECYCLE slot=3 prev=RETURNED prev_name=soak-w0-3
-GK spawn proc=soak-w1-3 func=gk-soak-worker arg0=0x100438 sp=0x881000 pool=0x2c0000
+GK spawn proc=soak-w1-3 func=gk-soak-worker arg0=0x100438 sp=0x8b9000 pool=0x2c0000
 GK spawn RECYCLE slot=4 prev=RETURNED prev_name=soak-w0-4
-GK spawn proc=soak-w1-4 func=gk-soak-worker arg0=0x100480 sp=0x891000 pool=0x300000
+GK spawn proc=soak-w1-4 func=gk-soak-worker arg0=0x100480 sp=0x8c9000 pool=0x300000
 GK spawn RECYCLE slot=5 prev=RETURNED prev_name=soak-w0-5
-GK spawn proc=soak-w1-5 func=gk-soak-worker arg0=0x1004c8 sp=0x8a1000 pool=0x340000
+GK spawn proc=soak-w1-5 func=gk-soak-worker arg0=0x1004c8 sp=0x8d9000 pool=0x340000
 GK spawn RECYCLE slot=6 prev=RETURNED prev_name=soak-w0-6
-GK spawn proc=soak-w1-6 func=gk-soak-worker arg0=0x100510 sp=0x8b1000 pool=0x380000
+GK spawn proc=soak-w1-6 func=gk-soak-worker arg0=0x100510 sp=0x8e9000 pool=0x380000
 GK spawn RECYCLE slot=7 prev=RETURNED prev_name=soak-w0-7
-GK spawn proc=soak-w1-7 func=gk-soak-worker arg0=0x100558 sp=0x8c1000 pool=0x3c0000
+GK spawn proc=soak-w1-7 func=gk-soak-worker arg0=0x100558 sp=0x8f9000 pool=0x3c0000
 GK pool-alloc proc=soak-w1-0 bytes=100 -> off=0x200008
 GK pool-alloc proc=soak-w1-0 bytes=72 -> off=0x200078
 GK pool-alloc proc=soak-w1-0 bytes=210 -> off=0x2000c8
@@ -3673,21 +3675,21 @@ GK sched proc=soak-w1-6 -> RETURNED
 GK sched proc=soak-w1-7 -> RETURNED
 PROPER2 soak wave=1 spawned=8 ninth=NULL suspends=192 switches=200 throws=24 hits=24 recycles-total=8 cells_ok=1 pools_ok=1 verdict=PASS
 GK spawn RECYCLE slot=0 prev=RETURNED prev_name=soak-w1-0
-GK spawn proc=soak-w2-0 func=gk-soak-worker arg0=0x100360 sp=0x851000 pool=0x200000
+GK spawn proc=soak-w2-0 func=gk-soak-worker arg0=0x100360 sp=0x889000 pool=0x200000
 GK spawn RECYCLE slot=1 prev=RETURNED prev_name=soak-w1-1
-GK spawn proc=soak-w2-1 func=gk-soak-worker arg0=0x1003a8 sp=0x861000 pool=0x240000
+GK spawn proc=soak-w2-1 func=gk-soak-worker arg0=0x1003a8 sp=0x899000 pool=0x240000
 GK spawn RECYCLE slot=2 prev=RETURNED prev_name=soak-w1-2
-GK spawn proc=soak-w2-2 func=gk-soak-worker arg0=0x1003f0 sp=0x871000 pool=0x280000
+GK spawn proc=soak-w2-2 func=gk-soak-worker arg0=0x1003f0 sp=0x8a9000 pool=0x280000
 GK spawn RECYCLE slot=3 prev=RETURNED prev_name=soak-w1-3
-GK spawn proc=soak-w2-3 func=gk-soak-worker arg0=0x100438 sp=0x881000 pool=0x2c0000
+GK spawn proc=soak-w2-3 func=gk-soak-worker arg0=0x100438 sp=0x8b9000 pool=0x2c0000
 GK spawn RECYCLE slot=4 prev=RETURNED prev_name=soak-w1-4
-GK spawn proc=soak-w2-4 func=gk-soak-worker arg0=0x100480 sp=0x891000 pool=0x300000
+GK spawn proc=soak-w2-4 func=gk-soak-worker arg0=0x100480 sp=0x8c9000 pool=0x300000
 GK spawn RECYCLE slot=5 prev=RETURNED prev_name=soak-w1-5
-GK spawn proc=soak-w2-5 func=gk-soak-worker arg0=0x1004c8 sp=0x8a1000 pool=0x340000
+GK spawn proc=soak-w2-5 func=gk-soak-worker arg0=0x1004c8 sp=0x8d9000 pool=0x340000
 GK spawn RECYCLE slot=6 prev=RETURNED prev_name=soak-w1-6
-GK spawn proc=soak-w2-6 func=gk-soak-worker arg0=0x100510 sp=0x8b1000 pool=0x380000
+GK spawn proc=soak-w2-6 func=gk-soak-worker arg0=0x100510 sp=0x8e9000 pool=0x380000
 GK spawn RECYCLE slot=7 prev=RETURNED prev_name=soak-w1-7
-GK spawn proc=soak-w2-7 func=gk-soak-worker arg0=0x100558 sp=0x8c1000 pool=0x3c0000
+GK spawn proc=soak-w2-7 func=gk-soak-worker arg0=0x100558 sp=0x8f9000 pool=0x3c0000
 GK pool-alloc proc=soak-w2-0 bytes=140 -> off=0x200008
 GK pool-alloc proc=soak-w2-0 bytes=32 -> off=0x2000a0
 GK pool-alloc proc=soak-w2-0 bytes=266 -> off=0x2000c8
@@ -5408,14 +5410,14 @@ PROPER3 gmath matrix-transpose! #25 words=16 w0=0x3f800000 w1=0x40800000 w2=0x40
 PROPER3 gmath vector-deg-diff #26 words=4 w0=0x451e8000 w1=0xc51e8000 w2=0x44df4000 w3=0x3f800000 first-mismatch=-1 verdict=PASS
 PROPER3 gmath vector-rad<-vector-deg! #27 words=4 w0=0x3c8d5f25 w1=0xbc8d5f25 w2=0x3eb0b6ef w3=0x38c90fda first-mismatch=-1 verdict=PASS
 PROPER3 rung3 summary checks=28 fails=0 verdict=PASS
-GATE bootarm identity func=4290648596 PASS
-GATE bootarm kernel-dispatcher func=4290670724 PASS
-GATE bootarm execute-process-tree func=4290668960 PASS
-GATE bootarm iterate-process-tree func=4290668768 PASS
-GATE bootarm search-process-tree func=4290669272 PASS
-GATE bootarm dma-sync-fast func=4290720476 PASS
-GATE bootarm dma-initialize func=4290722000 PASS
-GATE bootarm dma-buffer-length func=4290723592 PASS
+GATE bootarm identity func=4290419212 PASS
+GATE bootarm kernel-dispatcher func=4290441340 PASS
+GATE bootarm execute-process-tree func=4290439576 PASS
+GATE bootarm iterate-process-tree func=4290439384 PASS
+GATE bootarm search-process-tree func=4290439888 PASS
+GATE bootarm dma-sync-fast func=4290491092 PASS
+GATE bootarm dma-initialize func=4290492616 PASS
+GATE bootarm dma-buffer-length func=4290494208 PASS
 GATE bootarm *entity-debug-inspect* val=0x500074 PASS
 GATE bootarm missing=0 verdict=PASS
 W64 const multi-use got=0x123456789abcdef0 want=0x123456789abcdef0 verdict=PASS
@@ -5445,8 +5447,8 @@ W64 summary all-bit-exact=1 verdict=PASS
 A8 call x=7 got=(474,1164,8817,128) want=(474,1164,8817,128) verdict=PASS
 A8 call x=-1234 got=(-14418,-38548,-302674,-4836) want=(-14418,-38548,-302674,-4836) verdict=PASS
 A8 summary 8-arg-calls=1 verdict=PASS
-GK CENSUS post-checks ee_size=33554432 symtab_slots=4725 symtab_bytes=37800
-GK CENSUS post-checks types count=519 region=0xb0000 bytes=274032 statics off=0xc000 bytes=585008 fixups=12193
+GK CENSUS post-checks ee_size=33554432 symtab_slots=4785 symtab_bytes=38280
+GK CENSUS post-checks types count=525 region=0xb0000 bytes=277200 statics off=0xc000 bytes=592472 fixups=12464
 GK CENSUS post-checks common_heap off=0x100000 size=1048576 used=1136 free=1047440 free_blocks=1 largest_free=1047432
 GK CENSUS post-checks pool proc=soak-w2-0 base=0x200000 size=262144 used=0 free=262144 free_blocks=1 largest_free=262136
 GK CENSUS post-checks pool proc=soak-w2-1 base=0x240000 size=262144 used=0 free=262144 free_blocks=1 largest_free=262136

@@ -1833,19 +1833,12 @@
    "i": 92,
    "obj": "res",
    "rel": "engine/entity/res",
-   "ok": 31,
-   "gap": 1,
+   "ok": 32,
+   "gap": 0,
    "skip": {
     "debris": 5
    },
-   "gaps": [
-    {
-     "idx": 16000,
-     "kind": "defmethod",
-     "name": "make-property-data res-lump",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
-    }
-   ],
+   "gaps": [],
    "defuns": [],
    "acc_idx": [
     5000,
@@ -3822,31 +3815,12 @@
    "i": 153,
    "obj": "bsp",
    "rel": "engine/level/bsp",
-   "ok": 13,
-   "gap": 3,
+   "ok": 16,
+   "gap": 0,
    "skip": {
     "debris": 7
    },
-   "gaps": [
-    {
-     "idx": 11000,
-     "kind": "defmethod",
-     "name": "draw bsp-header",
-     "err": "The symbol *transform-regs* was looked up as a global variable, but it does not exist."
-    },
-    {
-     "idx": 12000,
-     "kind": "defmethod",
-     "name": "debug-draw bsp-header",
-     "err": "The symbol *transform-regs* was looked up as a global variable, but it does not exist."
-    },
-    {
-     "idx": 13000,
-     "kind": "defmethod",
-     "name": "collect-stats bsp-header",
-     "err": "The symbol *transform-regs* was looked up as a global variable, but it does not exist."
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "bsp-camera-asm",
     "clear-cl-stat",
@@ -4022,20 +3996,13 @@
    "i": 158,
    "obj": "debug",
    "rel": "engine/debug/debug",
-   "ok": 44,
-   "gap": 1,
+   "ok": 45,
+   "gap": 0,
    "skip": {
     "debris": 10,
     "exec": 4
    },
-   "gaps": [
-    {
-     "idx": 10000,
-     "kind": "defun",
-     "name": "transform-float-point",
-     "err": "The symbol *transform-regs* was looked up as a global variable, but it does not exist."
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "add-debug-outline-triangle",
     "add-debug-triangle-normal",
@@ -4072,7 +4039,8 @@
     "internal-draw-debug-line",
     "internal-draw-debug-text-3d",
     "add-debug-flat-triangle",
-    "add-debug-line2d"
+    "add-debug-line2d",
+    "transform-float-point"
    ],
    "acc_idx": [
     14000,
@@ -4513,25 +4481,19 @@
    "i": 173,
    "obj": "font",
    "rel": "engine/gfx/font",
-   "ok": 14,
-   "gap": 1,
+   "ok": 15,
+   "gap": 0,
    "skip": {
     "debris": 4,
     "defer": 2
    },
-   "gaps": [
-    {
-     "idx": 14000,
-     "kind": "defun",
-     "name": "draw-string",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "draw-string-adv",
     "get-string-length",
     "draw-string-xy",
-    "draw-string-xy-scaled"
+    "draw-string-xy-scaled",
+    "draw-string"
    ],
    "acc_idx": [
     4000,
@@ -4550,19 +4512,12 @@
    "i": 174,
    "obj": "decomp",
    "rel": "engine/load/decomp",
-   "ok": 3,
-   "gap": 1,
+   "ok": 4,
+   "gap": 0,
    "skip": {
     "debris": 6
    },
-   "gaps": [
-    {
-     "idx": 9000,
-     "kind": "defmethod",
-     "name": "update-vis! level",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "unpack-comp-rle",
     "unpack-comp-huf"
@@ -4577,30 +4532,19 @@
    "i": 175,
    "obj": "background",
    "rel": "engine/gfx/background/background",
-   "ok": 5,
-   "gap": 2,
+   "ok": 7,
+   "gap": 0,
    "skip": {
     "debris": 11,
     "defer": 1
    },
-   "gaps": [
-    {
-     "idx": 12000,
-     "kind": "defun",
-     "name": "background-upload-vu0",
-     "err": "The symbol *transform-regs* was looked up as a global variable, but it does not exist."
-    },
-    {
-     "idx": 17000,
-     "kind": "defun",
-     "name": "finish-background",
-     "err": "The symbol *transform-regs* was looked up as a global variable, but it does not exist."
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "init-background",
     "upload-vis-bits",
-    "add-pc-port-background-data"
+    "add-pc-port-background-data",
+    "background-upload-vu0",
+    "finish-background"
    ],
    "acc_idx": [
     13000,
@@ -5277,27 +5221,14 @@
    "i": 195,
    "obj": "game-info",
    "rel": "engine/game/game-info",
-   "ok": 26,
-   "gap": 2,
+   "ok": 28,
+   "gap": 0,
    "skip": {
     "debris": 13,
     "defer": 1,
     "exec": 1
    },
-   "gaps": [
-    {
-     "idx": 22000,
-     "kind": "defmethod",
-     "name": "adjust game-info",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
-    },
-    {
-     "idx": 30000,
-     "kind": "defmethod",
-     "name": "pickup-collectable! fact-info-target",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "game-task->string",
     "trsq->continue-point"
@@ -5474,7 +5405,7 @@
      "idx": 15000,
      "kind": "defun",
      "name": "setup-speedrun-post-blackout",
-     "err": "The symbol *hub1-cell-list* was looked up as a global variable, but it does not exist."
+     "err": "The symbol *hub2-cell-list* was looked up as a global variable, but it does not exist."
     }
    ],
    "defuns": [
@@ -5498,20 +5429,13 @@
    "i": 202,
    "obj": "pckernel-common",
    "rel": "pc/pckernel-common",
-   "ok": 42,
-   "gap": 1,
+   "ok": 43,
+   "gap": 0,
    "skip": {
     "debris": 2,
     "exec": 1
    },
-   "gaps": [
-    {
-     "idx": 38000,
-     "kind": "defmethod",
-     "name": "read-from-file pc-settings",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "get-pckernel-version",
     "real-movie?",
@@ -6163,20 +6087,14 @@
    "i": 216,
    "obj": "text",
    "rel": "engine/ui/text",
-   "ok": 17,
-   "gap": 2,
+   "ok": 18,
+   "gap": 1,
    "skip": {
     "debris": 5,
     "defer": 2,
     "exec": 1
    },
    "gaps": [
-    {
-     "idx": 14000,
-     "kind": "defun",
-     "name": "lookup-text-impl!",
-     "err": "The symbol *fallback-text* was looked up as a global variable, but it does not exist."
-    },
     {
      "idx": 18000,
      "kind": "defun",
@@ -6191,7 +6109,8 @@
     "print-game-text-scaled",
     "disable-level-text-file-loading",
     "enable-level-text-file-loading",
-    "print-game-text"
+    "print-game-text",
+    "lookup-text-impl!"
    ],
    "acc_idx": [
     7000,
@@ -6297,20 +6216,13 @@
    "i": 219,
    "obj": "collide-mesh",
    "rel": "engine/collide/collide-mesh",
-   "ok": 8,
-   "gap": 1,
+   "ok": 9,
+   "gap": 0,
    "skip": {
     "debris": 5,
     "exec": 4
    },
-   "gaps": [
-    {
-     "idx": 17000,
-     "kind": "defmethod",
-     "name": "overlap-test collide-mesh",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    }
-   ],
+   "gaps": [],
    "defuns": [],
    "acc_idx": [
     5000,
@@ -6356,26 +6268,13 @@
    "i": 221,
    "obj": "collide-edge-grab",
    "rel": "engine/collide/collide-edge-grab",
-   "ok": 11,
-   "gap": 2,
+   "ok": 13,
+   "gap": 0,
    "skip": {
     "debris": 9,
     "exec": 6
    },
-   "gaps": [
-    {
-     "idx": 15000,
-     "kind": "defmethod",
-     "name": "edge-grab-info-method-9 edge-grab-info",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
-    },
-    {
-     "idx": 19000,
-     "kind": "defmethod",
-     "name": "should-add-to-list? collide-edge-work",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    }
-   ],
+   "gaps": [],
    "defuns": [],
    "acc_idx": [
     9000,
@@ -7200,7 +7099,7 @@
      "idx": 24000,
      "kind": "defmethod",
      "name": "do-joint-math! process-drawable",
-     "err": "The symbol *display-bones* was looked up as a global variable, but it does not exist."
+     "err": "No method or function named draw-bone-lines for type process-drawable"
     }
    ],
    "defuns": [
@@ -7407,26 +7306,13 @@
    "i": 243,
    "obj": "generic-obs",
    "rel": "engine/common-obs/generic-obs",
-   "ok": 70,
-   "gap": 2,
+   "ok": 72,
+   "gap": 0,
    "skip": {
     "debris": 7,
     "defer": 2
    },
-   "gaps": [
-    {
-     "idx": 12000,
-     "kind": "defbehavior",
-     "name": "clone-anim-once",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
-    },
-    {
-     "idx": 13000,
-     "kind": "defbehavior",
-     "name": "clone-anim",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "part-tracker-notify",
     "command-get-camera",
@@ -7449,7 +7335,9 @@
     "camera-pov-from",
     "camera-anim",
     "launcher-init-by-other",
-    "manipy-init"
+    "manipy-init",
+    "clone-anim-once",
+    "clone-anim"
    ],
    "acc_idx": [
     7000,
@@ -7665,19 +7553,12 @@
    "i": 247,
    "obj": "logic-target",
    "rel": "engine/target/logic-target",
-   "ok": 38,
-   "gap": 1,
+   "ok": 39,
+   "gap": 0,
    "skip": {
     "debris": 9
    },
-   "gaps": [
-    {
-     "idx": 44000,
-     "kind": "defbehavior",
-     "name": "init-target",
-     "err": "get_size_in_memory called on NullType"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "build-conversions",
     "vector-turn-to",
@@ -7715,7 +7596,8 @@
     "start",
     "print-history",
     "target-print-stats",
-    "target-compute-pole"
+    "target-compute-pole",
+    "init-target"
    ],
    "acc_idx": [
     9000,
@@ -7870,20 +7752,13 @@
    "i": 252,
    "obj": "target2",
    "rel": "engine/target/target2",
-   "ok": 44,
-   "gap": 1,
+   "ok": 45,
+   "gap": 0,
    "skip": {
     "debris": 5,
     "new": 1
    },
-   "gaps": [
-    {
-     "idx": 48000,
-     "kind": "defstate",
-     "name": "target-periscope",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "target-swim-tilt",
     "first-person-hud-init-by-other",
@@ -7905,22 +7780,15 @@
    "i": 253,
    "obj": "target-death",
    "rel": "engine/target/target-death",
-   "ok": 14,
-   "gap": 1,
+   "ok": 15,
+   "gap": 0,
    "skip": {
     "debris": 6,
     "new": 2,
     "defer": 1,
     "exec": 1
    },
-   "gaps": [
-    {
-     "idx": 23000,
-     "kind": "defstate",
-     "name": "target-death",
-     "err": "get_size_in_memory called on NullType"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "next-level",
     "velocity-set-to-target!",
@@ -8054,34 +7922,15 @@
    "i": 255,
    "obj": "drawable",
    "rel": "engine/draw/drawable",
-   "ok": 47,
-   "gap": 3,
+   "ok": 50,
+   "gap": 0,
    "skip": {
     "debris": 10,
     "defer": 1,
     "exec": 7,
     "dup": 2
    },
-   "gaps": [
-    {
-     "idx": 11000,
-     "kind": "defun",
-     "name": "guard-band-cull",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    },
-    {
-     "idx": 12000,
-     "kind": "defun",
-     "name": "sphere-in-view-frustum?",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    },
-    {
-     "idx": 13000,
-     "kind": "defun",
-     "name": "line-in-view-frustum?",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "sphere-cull",
     "vis-cull",
@@ -8111,7 +7960,10 @@
     "dma-add-process-drawable",
     "dma-add-process-drawable-hud-merc",
     "display-frame-start",
-    "display-frame-finish"
+    "display-frame-finish",
+    "guard-band-cull",
+    "sphere-in-view-frustum?",
+    "line-in-view-frustum?"
    ],
    "acc_idx": [
     10000,
@@ -8243,32 +8095,17 @@
    "i": 260,
    "obj": "main-collide",
    "rel": "engine/collide/main-collide",
-   "ok": 0,
-   "gap": 3,
+   "ok": 3,
+   "gap": 0,
    "skip": {
     "debris": 7
    },
-   "gaps": [
-    {
-     "idx": 7000,
-     "kind": "defun",
-     "name": "drawable-sphere-box-intersect?",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    },
-    {
-     "idx": 8000,
-     "kind": "defun",
-     "name": "instance-sphere-box-intersect?",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    },
-    {
-     "idx": 9000,
-     "kind": "defun",
-     "name": "instance-tfragment-add-debug-sphere",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    }
+   "gaps": [],
+   "defuns": [
+    "drawable-sphere-box-intersect?",
+    "instance-sphere-box-intersect?",
+    "instance-tfragment-add-debug-sphere"
    ],
-   "defuns": [],
    "acc_idx": []
   },
   {
@@ -8342,8 +8179,8 @@
    "i": 263,
    "obj": "collide-cache",
    "rel": "engine/collide/collide-cache",
-   "ok": 33,
-   "gap": 11,
+   "ok": 43,
+   "gap": 1,
    "skip": {
     "debris": 12,
     "exec": 14,
@@ -8355,70 +8192,13 @@
      "kind": "defmethod",
      "name": "fill-from-background collide-cache",
      "err": "No method or function named __pc-upload-collide-frag for type uint"
-    },
-    {
-     "idx": 36000,
-     "kind": "defun",
-     "name": "collide-cache-using-y-probe-test",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    },
-    {
-     "idx": 40000,
-     "kind": "defmethod",
-     "name": "fill-using-line-sphere collide-cache",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    },
-    {
-     "idx": 41000,
-     "kind": "defun",
-     "name": "collide-cache-using-line-sphere-test",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    },
-    {
-     "idx": 42000,
-     "kind": "defun",
-     "name": "make-collide-list-using-line-sphere-inst-test",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    },
-    {
-     "idx": 45000,
-     "kind": "defmethod",
-     "name": "fill-from-foreground-using-box collide-cache",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    },
-    {
-     "idx": 48000,
-     "kind": "defmethod",
-     "name": "add-fg-prim-using-box collide-shape-prim-group",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    },
-    {
-     "idx": 49000,
-     "kind": "defmethod",
-     "name": "fill-from-foreground-using-y-probe collide-cache",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    },
-    {
-     "idx": 52000,
-     "kind": "defmethod",
-     "name": "add-fg-prim-using-y-probe collide-shape-prim-group",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    },
-    {
-     "idx": 57000,
-     "kind": "defmethod",
-     "name": "fill-from-foreground-using-line-sphere collide-cache",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    },
-    {
-     "idx": 60000,
-     "kind": "defmethod",
-     "name": "add-fg-prim-using-line-sphere collide-shape-prim-group",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
     }
    ],
    "defuns": [
-    "collide-cache-using-box-test"
+    "collide-cache-using-box-test",
+    "collide-cache-using-y-probe-test",
+    "collide-cache-using-line-sphere-test",
+    "make-collide-list-using-line-sphere-inst-test"
    ],
    "acc_idx": [
     12000,
@@ -8663,27 +8443,14 @@
    "i": 269,
    "obj": "navigate",
    "rel": "engine/nav/navigate",
-   "ok": 133,
-   "gap": 2,
+   "ok": 135,
+   "gap": 0,
    "skip": {
     "debris": 6,
     "defer": 35,
     "exec": 2
    },
-   "gaps": [
-    {
-     "idx": 69000,
-     "kind": "defmethod",
-     "name": "find-poly-fast nav-mesh",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    },
-    {
-     "idx": 72000,
-     "kind": "defmethod",
-     "name": "is-in-mesh? nav-mesh",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "pke-nav-hack",
     "debug-report-nav-stats",
@@ -8977,27 +8744,14 @@
    "i": 274,
    "obj": "collectables",
    "rel": "engine/common-obs/collectables",
-   "ok": 88,
-   "gap": 2,
+   "ok": 90,
+   "gap": 0,
    "skip": {
     "debris": 8,
     "defer": 1,
     "exec": 1
    },
-   "gaps": [
-    {
-     "idx": 27000,
-     "kind": "defstate",
-     "name": "pickup",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
-    },
-    {
-     "idx": 90000,
-     "kind": "defstate",
-     "name": "vent-pickup",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "initialize-eco-by-other",
     "add-blue-shake",
@@ -9267,27 +9021,14 @@
    "i": 279,
    "obj": "crates",
    "rel": "engine/common-obs/crates",
-   "ok": 58,
-   "gap": 2,
+   "ok": 60,
+   "gap": 0,
    "skip": {
     "debris": 3,
     "defer": 1,
     "exec": 1
    },
-   "gaps": [
-    {
-     "idx": 46000,
-     "kind": "defmethod",
-     "name": "art-init crate",
-     "err": "get_size_in_memory called on NullType"
-    },
-    {
-     "idx": 61000,
-     "kind": "defmethod",
-     "name": "params-init pickup-spawner",
-     "err": "get_size_in_memory called on NullType"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "crate-post",
     "crate-standard-event-handler",
@@ -9341,19 +9082,12 @@
    "i": 280,
    "obj": "hud",
    "rel": "engine/ui/hud",
-   "ok": 20,
-   "gap": 1,
+   "ok": 21,
+   "gap": 0,
    "skip": {
     "debris": 3
    },
-   "gaps": [
-    {
-     "idx": 23000,
-     "kind": "defstate",
-     "name": "hud-collecting",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "hud-init-by-other",
     "send-hud-increment-event"
@@ -9622,16 +9356,16 @@
    },
    "gaps": [
     {
-     "idx": 29000,
-     "kind": "defmethod",
-     "name": "draw-progress progress",
-     "err": "superseded by a later retried defmethod"
-    },
-    {
      "idx": 25000,
      "kind": "defmethod",
      "name": "draw-notice-screen progress",
-     "err": "superseded by a later retried defmethod"
+     "err": "superseded by progress-pc (later in load order wins)"
+    },
+    {
+     "idx": 29000,
+     "kind": "defmethod",
+     "name": "draw-progress progress",
+     "err": "superseded by progress-pc (later in load order wins)"
     }
    ],
    "defuns": [
@@ -9740,8 +9474,8 @@
    "i": 286,
    "obj": "progress-pc",
    "rel": "pc/progress-pc",
-   "ok": 90,
-   "gap": 8,
+   "ok": 91,
+   "gap": 7,
    "skip": {
     "debris": 2,
     "defer": 25,
@@ -9764,22 +9498,16 @@
      "err": "Type Error: Type game-option has no field named option-disabled-func"
     },
     {
-     "idx": 69000,
-     "kind": "defun",
-     "name": "build-flava-player-options",
-     "err": "The symbol *music-flava-name-list* was looked up as a global variable, but it does not exist."
-    },
-    {
      "idx": 71000,
      "kind": "defun",
      "name": "build-monitor-options",
-     "err": "The symbol *pc-cpp-temp-string* was looked up as a global variable, but it does not exist."
+     "err": "Type Error: Type game-option has no field named name-override"
     },
     {
      "idx": 73000,
      "kind": "defun",
      "name": "build-controller-options",
-     "err": "The symbol *pc-cpp-temp-string* was looked up as a global variable, but it does not exist."
+     "err": "Type Error: Type game-option has no field named name-override"
     },
     {
      "idx": 76000,
@@ -9825,7 +9553,8 @@
     "draw-memcard-speedrun-options",
     "draw-memcard-auto-save-disabled",
     "draw-memcard-disable-auto-save",
-    "progress-draw-carousell-from-string-list"
+    "progress-draw-carousell-from-string-list",
+    "build-flava-player-options"
    ],
    "acc_idx": [
     2000,
@@ -9992,28 +9721,22 @@
    "i": 289,
    "obj": "ocean",
    "rel": "engine/gfx/ocean/ocean",
-   "ok": 9,
-   "gap": 1,
+   "ok": 10,
+   "gap": 0,
    "skip": {
     "debris": 6,
     "exec": 4,
     "defer": 2
    },
-   "gaps": [
-    {
-     "idx": 19000,
-     "kind": "defun",
-     "name": "update-ocean",
-     "err": "get_size_in_memory called on NullType"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "ocean-get-height",
     "render-ocean-far",
     "draw-ocean-far",
     "ocean-init-buffer",
     "ocean-end-buffer",
-    "draw-ocean"
+    "draw-ocean",
+    "update-ocean"
    ],
    "acc_idx": [
     6000,
@@ -10079,38 +9802,13 @@
    "i": 292,
    "obj": "ocean-mid",
    "rel": "engine/gfx/ocean/ocean-mid",
-   "ok": 18,
-   "gap": 4,
+   "ok": 22,
+   "gap": 0,
    "skip": {
     "debris": 6,
     "defer": 1
    },
-   "gaps": [
-    {
-     "idx": 19000,
-     "kind": "defun",
-     "name": "ocean-mid-add-upload-table",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    },
-    {
-     "idx": 24000,
-     "kind": "defun",
-     "name": "sphere-cull-for-ocean",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    },
-    {
-     "idx": 25000,
-     "kind": "defun",
-     "name": "draw-ocean-mid-seams",
-     "err": "No method or function named sphere-cull-for-ocean for type sphere"
-    },
-    {
-     "idx": 27000,
-     "kind": "defun",
-     "name": "draw-ocean-mid",
-     "err": "No method or function named sphere-cull-for-ocean for type sphere"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "ocean-mid-setup-constants",
     "ocean-mid-add-constants",
@@ -10128,7 +9826,11 @@
     "ocean-mid-add-upload-middle",
     "ocean-mid-add-upload-bottom",
     "ocean-seams-add-constants",
-    "debug-draw-ocean-tile"
+    "debug-draw-ocean-tile",
+    "ocean-mid-add-upload-table",
+    "sphere-cull-for-ocean",
+    "draw-ocean-mid-seams",
+    "draw-ocean-mid"
    ],
    "acc_idx": [
     7000,
@@ -10154,25 +9856,12 @@
    "i": 293,
    "obj": "ocean-transition",
    "rel": "engine/gfx/ocean/ocean-transition",
-   "ok": 9,
-   "gap": 2,
+   "ok": 11,
+   "gap": 0,
    "skip": {
     "debris": 4
    },
-   "gaps": [
-    {
-     "idx": 7000,
-     "kind": "defun",
-     "name": "ocean-trans-add-upload-table",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    },
-    {
-     "idx": 8000,
-     "kind": "defun",
-     "name": "ocean-trans-add-upload-strip",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "ocean-trans-camera-masks-bit?",
     "ocean-trans-mask-ptrs-bit?",
@@ -10182,7 +9871,9 @@
     "ocean-trans-add-upload",
     "draw-ocean-transition-seams",
     "ocean-trans-add-constants",
-    "draw-ocean-transition"
+    "draw-ocean-transition",
+    "ocean-trans-add-upload-table",
+    "ocean-trans-add-upload-strip"
    ],
    "acc_idx": [
     4000,
@@ -10200,20 +9891,13 @@
    "i": 294,
    "obj": "ocean-near",
    "rel": "engine/gfx/ocean/ocean-near",
-   "ok": 8,
-   "gap": 1,
+   "ok": 9,
+   "gap": 0,
    "skip": {
     "debris": 3,
     "defer": 1
    },
-   "gaps": [
-    {
-     "idx": 10000,
-     "kind": "defun",
-     "name": "ocean-near-add-upload",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "ocean-near-add-call",
     "ocean-near-add-call-flush",
@@ -10221,7 +9905,8 @@
     "ocean-near-add-constants",
     "ocean-near-add-heights",
     "ocean-near-add-matrices",
-    "draw-ocean-near"
+    "draw-ocean-near",
+    "ocean-near-add-upload"
    ],
    "acc_idx": [
     4000,
@@ -10265,25 +9950,19 @@
    "i": 296,
    "obj": "eye",
    "rel": "engine/gfx/foreground/eye",
-   "ok": 5,
-   "gap": 1,
+   "ok": 6,
+   "gap": 0,
    "skip": {
     "debris": 6,
     "defer": 1
    },
-   "gaps": [
-    {
-     "idx": 10000,
-     "kind": "defun",
-     "name": "convert-eye-data",
-     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "render-eyes",
     "update-eyes",
     "get-eye-block",
-    "merc-eye-anim"
+    "merc-eye-anim",
+    "convert-eye-data"
    ],
    "acc_idx": [
     7000,
@@ -10691,51 +10370,14 @@
    "i": 303,
    "obj": "anim-tester-x",
    "rel": "pc/debug/anim-tester-x",
-   "ok": 30,
-   "gap": 6,
+   "ok": 36,
+   "gap": 0,
    "skip": {
     "debris": 4,
     "exec": 4,
     "defer": 1
    },
-   "gaps": [
-    {
-     "idx": 37000,
-     "kind": "defun",
-     "name": "atx-stop",
-     "err": "The symbol *atx* was looked up as a global variable, but it does not exist."
-    },
-    {
-     "idx": 38000,
-     "kind": "defun",
-     "name": "atx-start",
-     "err": "The symbol *atx* was looked up as a global variable, but it does not exist."
-    },
-    {
-     "idx": 40000,
-     "kind": "defun",
-     "name": "atx-add-group",
-     "err": "The symbol *atx* was looked up as a global variable, but it does not exist."
-    },
-    {
-     "idx": 41000,
-     "kind": "defun",
-     "name": "atx-append-group",
-     "err": "The symbol *atx* was looked up as a global variable, but it does not exist."
-    },
-    {
-     "idx": 42000,
-     "kind": "defun",
-     "name": "atx-add-level-group",
-     "err": "The symbol *atx* was looked up as a global variable, but it does not exist."
-    },
-    {
-     "idx": 43000,
-     "kind": "defun",
-     "name": "atx-add-common-group",
-     "err": "The symbol *atx* was looked up as a global variable, but it does not exist."
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "atx-list-init!",
     "atx-list-size",
@@ -10753,7 +10395,13 @@
     "clean-art-groups",
     "anim-tester-x-interface",
     "anim-tester-x-init-by-other",
-    "atx-add-new-art-group"
+    "atx-add-new-art-group",
+    "atx-stop",
+    "atx-start",
+    "atx-add-group",
+    "atx-append-group",
+    "atx-add-level-group",
+    "atx-add-common-group"
    ],
    "acc_idx": [
     5000,
@@ -10786,22 +10434,17 @@
    "i": 304,
    "obj": "entity-debug",
    "rel": "pc/debug/entity-debug",
-   "ok": 1,
-   "gap": 1,
+   "ok": 2,
+   "gap": 0,
    "skip": {
     "debris": 6,
     "exec": 1,
     "new": 1
    },
-   "gaps": [
-    {
-     "idx": 9000,
-     "kind": "defun-debug",
-     "name": "entity-inspect-draw",
-     "err": "The symbol *debug-temp-string* was looked up as a global variable, but it does not exist."
-    }
+   "gaps": [],
+   "defuns": [
+    "entity-inspect-draw"
    ],
-   "defuns": [],
    "acc_idx": [
     8000
    ]
@@ -10893,38 +10536,13 @@
    "i": 306,
    "obj": "default-menu-pc",
    "rel": "pc/debug/default-menu-pc",
-   "ok": 47,
-   "gap": 4,
+   "ok": 51,
+   "gap": 0,
    "skip": {
     "debris": 7,
     "exec": 2
    },
-   "gaps": [
-    {
-     "idx": 49000,
-     "kind": "defun",
-     "name": "dm-anim-tester-x-refresh",
-     "err": "Unrecognized symbol atx-start as head of form."
-    },
-    {
-     "idx": 50000,
-     "kind": "defun",
-     "name": "dm-anim-tester-x-func",
-     "err": "The symbol *atx* was looked up as a global variable, but it does not exist."
-    },
-    {
-     "idx": 51000,
-     "kind": "defun",
-     "name": "debug-menu-make-anim-tester-x-menu",
-     "err": "The symbol atx-start was looked up as a global variable, but it does not exist."
-    },
-    {
-     "idx": 53000,
-     "kind": "defun",
-     "name": "debug-menu-make-music-player-menu",
-     "err": "The symbol *music-flava-name-list* was looked up as a global variable, but it does not exist."
-    }
-   ],
+   "gaps": [],
    "defuns": [
     "dm-want-level-toggle-pick-func",
     "dm-display-level-toggle-pick-func",
@@ -10960,7 +10578,11 @@
     "bg-custom",
     "dm-mood-override-palette-pick-func",
     "dm-mood-palette-float",
-    "dm-anim-tester-x-flag-func"
+    "dm-anim-tester-x-flag-func",
+    "dm-anim-tester-x-refresh",
+    "dm-anim-tester-x-func",
+    "debug-menu-make-anim-tester-x-menu",
+    "debug-menu-make-music-player-menu"
    ],
    "acc_idx": [
     8000,
@@ -11781,7 +11403,15 @@
   "(define *sp-particle-system-2d*\n  (new 'global 'sparticle-system 1920 128 #f (-> *sprite-array-2d* vec-data) (-> *sprite-array-2d* adgif-data)))",
   "(define *sp-particle-system-3d*\n  (new 'global 'sparticle-system 256 0 #t (-> *sprite-array-3d* vec-data) (-> *sprite-array-3d* adgif-data)))",
   "(define *matrix-engine* (new 'global 'boxed-array handle MATRIX_ENGINE_AMOUNT))",
-  "(define *backup-load-state* (new 'global 'load-state))"
+  "(define *backup-load-state* (new 'global 'load-state))",
+  "(define *display-bones* #f)",
+  "(define *transform-regs* (new 'static 'transform-regs))",
+  "(define *fallback-text* (the-as game-text-info #f))",
+  "(define *hub1-cell-list*\n  (new 'static\n       'boxed-array\n       :type\n       game-task\n       (game-task training-gimmie)\n       (game-task training-door)\n       (game-task training-climb)\n       (game-task training-buzzer)\n       (game-task village1-mayor-money)\n       (game-task village1-uncle-money)\n       (game-task village1-yakow)\n       (game-task village1-oracle-money1)\n       (game-task village1-oracle-money2)\n       (game-task village1-buzzer)\n       (game-task beach-ecorocks)\n       (game-task beach-flutflut)\n       (game-task beach-pelican)\n       (game-task beach-seagull)\n       (game-task beach-cannon)\n       (game-task beach-gimmie)\n       (game-task beach-sentinel)\n       (game-task beach-buzzer)\n       (game-task jungle-lurkerm)\n       (game-task jungle-tower)\n       (game-task jungle-eggtop)\n       (game-task jungle-plant)\n       (game-task jungle-fishgame)\n       (game-task jungle-canyon-end)\n       (game-task jungle-temple-door)\n       (game-task jungle-buzzer)\n       (game-task misty-muse)\n       (game-task misty-boat)\n       (game-task misty-cannon)\n       (game-task misty-warehouse)\n       (game-task misty-bike)\n       (game-task misty-bike-jump)\n       (game-task misty-eco-challenge)\n       (game-task misty-buzzer)\n       (game-task firecanyon-end)\n       (game-task firecanyon-buzzer)))",
+  "(define *music-flava-name-list*\n  (new 'static\n       'boxed-array\n       :type (array text-id)\n       (static-text-list-array village1-level-name\n                               flava-vi1-unused0\n                               flava-sage\n                               flava-sage-hut\n                               flava-birdlady\n                               flava-farmer\n                               flava-assistant\n                               flava-mayor\n                               flava-sculptor\n                               flava-explorer\n                               flava-dock)\n       (static-text-list-array beach-level-name flava-bea-sentinel flava-bea-cannon flava-bea-grotto flava-birdlady)\n       (static-text-list-array jungle-level-name flava-jun-temple-exit flava-jun-lurkerm flava-jun-temple-top)\n       (static-text-list-array fishgame)\n       (static-text-list-array jungleb-level-name flava-jub-eggtop flava-jub-plant-boss)\n       (static-text-list-array misty-level-name flava-mis-battle flava-mis-boat flava-racer flava-mis-unused0)\n       (static-text-list-array firecanyon-level-name flava-racer flava-fic-unused0)\n       (static-text-list-array village2-level-name\n                               flava-sage\n                               flava-assistant\n                               flava-warrior\n                               flava-geologist\n                               flava-gambler\n                               flava-levitator)\n       (static-text-list-array rolling-level-name flava-rol-gorge)\n       (static-text-list-array swamp-level-name flava-swa-game flava-swa-launcher flava-swa-battle flava-flutflut)\n       (static-text-list-array sunken-level-name)\n       (static-text-list-array ogre-level-name flava-ogr-middle flava-ogr-end)\n       (static-text-list-array ogreboss)\n       (static-text-list-array village3-level-name flava-vi3-miners flava-sage flava-assistant flava-vi3-mai flava-vi3-sno)\n       (static-text-list-array snow-level-name flava-sno-battle flava-flutflut flava-sno-cave flava-sno-fort flava-sno-balls)\n       (static-text-list-array cave-level-name flava-mai-rob flava-mai-rob-top flava-mai-mai flava-mai-dar)\n       (static-text-list-array zero lavatube-level-name flava-lav-middle flava-lav-end)\n       (static-text-list-array citadel-level-name\n                               flava-sage\n                               flava-assistant\n                               flava-cit-yellowsage\n                               flava-cit-redsage\n                               flava-cit-bluesage\n                               flava-cit-hub)\n       (static-text-list-array finalboss-level-name flava-fin-middle flava-fin-end)\n       (static-text-list-array credits flava-credits-middle flava-credits-end)\n       (static-text-list-array danger-mus)))",
+  "(define *pc-cpp-temp-string*\n  \"A convenient place to retrieve a string from C++\"\n  (new 'global 'string 256 (the-as string #f)))",
+  "(define-perm *atx* (pointer anim-tester-x) #f)",
+  "(define *debug-temp-string* (new 'debug 'string 4096 (the string #f)))"
  ],
  "retried_idx": [
   [
@@ -16555,6 +16185,298 @@
   [
    "ADDENDUM",
    5
+  ],
+  [
+   "ADDENDUM",
+   6
+  ],
+  [
+   "ADDENDUM",
+   7
+  ],
+  [
+   "ADDENDUM",
+   8
+  ],
+  [
+   "ADDENDUM",
+   9
+  ],
+  [
+   "ADDENDUM",
+   10
+  ],
+  [
+   "ADDENDUM",
+   11
+  ],
+  [
+   "ADDENDUM",
+   12
+  ],
+  [
+   "ADDENDUM",
+   13
+  ],
+  [
+   "res",
+   16000
+  ],
+  [
+   "bsp",
+   11000
+  ],
+  [
+   "bsp",
+   12000
+  ],
+  [
+   "bsp",
+   13000
+  ],
+  [
+   "debug",
+   10000
+  ],
+  [
+   "font",
+   14000
+  ],
+  [
+   "decomp",
+   9000
+  ],
+  [
+   "background",
+   12000
+  ],
+  [
+   "background",
+   17000
+  ],
+  [
+   "game-info",
+   22000
+  ],
+  [
+   "game-info",
+   30000
+  ],
+  [
+   "pckernel-common",
+   38000
+  ],
+  [
+   "text",
+   14000
+  ],
+  [
+   "collide-mesh",
+   17000
+  ],
+  [
+   "collide-edge-grab",
+   15000
+  ],
+  [
+   "collide-edge-grab",
+   19000
+  ],
+  [
+   "generic-obs",
+   12000
+  ],
+  [
+   "generic-obs",
+   13000
+  ],
+  [
+   "logic-target",
+   44000
+  ],
+  [
+   "target2",
+   48000
+  ],
+  [
+   "target-death",
+   23000
+  ],
+  [
+   "drawable",
+   11000
+  ],
+  [
+   "drawable",
+   12000
+  ],
+  [
+   "drawable",
+   13000
+  ],
+  [
+   "main-collide",
+   7000
+  ],
+  [
+   "main-collide",
+   8000
+  ],
+  [
+   "main-collide",
+   9000
+  ],
+  [
+   "collide-cache",
+   36000
+  ],
+  [
+   "collide-cache",
+   40000
+  ],
+  [
+   "collide-cache",
+   41000
+  ],
+  [
+   "collide-cache",
+   42000
+  ],
+  [
+   "collide-cache",
+   45000
+  ],
+  [
+   "collide-cache",
+   48000
+  ],
+  [
+   "collide-cache",
+   49000
+  ],
+  [
+   "collide-cache",
+   52000
+  ],
+  [
+   "collide-cache",
+   57000
+  ],
+  [
+   "collide-cache",
+   60000
+  ],
+  [
+   "navigate",
+   69000
+  ],
+  [
+   "navigate",
+   72000
+  ],
+  [
+   "collectables",
+   27000
+  ],
+  [
+   "collectables",
+   90000
+  ],
+  [
+   "crates",
+   46000
+  ],
+  [
+   "crates",
+   61000
+  ],
+  [
+   "hud",
+   23000
+  ],
+  [
+   "progress-pc",
+   69000
+  ],
+  [
+   "ocean",
+   19000
+  ],
+  [
+   "ocean-mid",
+   19000
+  ],
+  [
+   "ocean-mid",
+   24000
+  ],
+  [
+   "ocean-mid",
+   25000
+  ],
+  [
+   "ocean-mid",
+   27000
+  ],
+  [
+   "ocean-transition",
+   7000
+  ],
+  [
+   "ocean-transition",
+   8000
+  ],
+  [
+   "ocean-near",
+   10000
+  ],
+  [
+   "eye",
+   10000
+  ],
+  [
+   "anim-tester-x",
+   37000
+  ],
+  [
+   "anim-tester-x",
+   38000
+  ],
+  [
+   "anim-tester-x",
+   40000
+  ],
+  [
+   "anim-tester-x",
+   41000
+  ],
+  [
+   "anim-tester-x",
+   42000
+  ],
+  [
+   "anim-tester-x",
+   43000
+  ],
+  [
+   "entity-debug",
+   9000
+  ],
+  [
+   "default-menu-pc",
+   49000
+  ],
+  [
+   "default-menu-pc",
+   50000
+  ],
+  [
+   "default-menu-pc",
+   51000
+  ],
+  [
+   "default-menu-pc",
+   53000
   ]
  ]
 }
