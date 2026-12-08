@@ -1,5 +1,5 @@
 diff --git a/common/type_system/Type.cpp b/common/type_system/Type.cpp
-index 71b7b837..6250369e 100644
+index 71b7b83..6250369 100644
 --- a/common/type_system/Type.cpp
 +++ b/common/type_system/Type.cpp
 @@ -944,8 +944,13 @@ std::string BasicType::print() const {
@@ -18,7 +18,7 @@ index 71b7b837..6250369e 100644
  
  int BasicType::get_inline_array_start_alignment() const {
 diff --git a/common/type_system/Type.h b/common/type_system/Type.h
-index 0d3fa0af..6123a21c 100644
+index 0d3fa0a..6123a21 100644
 --- a/common/type_system/Type.h
 +++ b/common/type_system/Type.h
 @@ -1,5 +1,8 @@
@@ -31,7 +31,7 @@ index 0d3fa0af..6123a21c 100644
   * @file Type.h
   * Representation of a GOAL type in the type system.
 diff --git a/goalc/CMakeLists.txt b/goalc/CMakeLists.txt
-index 0c93cb38..a81711e9 100644
+index 0c93cb3..a81711e 100644
 --- a/goalc/CMakeLists.txt
 +++ b/goalc/CMakeLists.txt
 @@ -6,6 +6,7 @@ add_library(compiler
@@ -71,10 +71,10 @@ index 0c93cb38..a81711e9 100644
  target_link_libraries(build_actor common Zydis capstone compiler)
 diff --git a/goalc/armv6_slice_main.cpp b/goalc/armv6_slice_main.cpp
 new file mode 100644
-index 00000000..efef0056
+index 0000000..a4264f7
 --- /dev/null
 +++ b/goalc/armv6_slice_main.cpp
-@@ -0,0 +1,446 @@
+@@ -0,0 +1,458 @@
 +/*!
 + * @file armv6_slice_main.cpp (AI-assisted)
 + * Driver for the ARMv6 text target: binary `goalc-armv6-slice`.
@@ -404,6 +404,18 @@ index 00000000..efef0056
 +            progress2 = true;
 +            continue;
 +          }
++          // Compiler lane CL2 (AI-assisted): 'none', '_type_' and
++          // '_varargs_' are NullTypes -- pseudo-types with no size
++          // and no runtime type object. A corpus that merely
++          // REFERENCES the symbol 'none as a value reaches this loop
++          // through the symbol scan above and used to die in
++          // get_size_in_memory. They are not runtime types; never
++          // give them a row.
++          if (dynamic_cast<NullType*>(t2)) {
++            it = pending2.erase(it);
++            progress2 = true;
++            continue;
++          }
 +          // walk up the parent chain to the first row that exists (or
 +          // the root); 'structure'/'named-value-type' etc. aren't
 +          // registered runtime types. Bounded hops guard against
@@ -522,7 +534,7 @@ index 00000000..efef0056
 +  }
 +}
 diff --git a/goalc/compiler/CodeGenerator.cpp b/goalc/compiler/CodeGenerator.cpp
-index 4cfbef99..b66553b4 100644
+index 4cfbef9..b66553b 100644
 --- a/goalc/compiler/CodeGenerator.cpp
 +++ b/goalc/compiler/CodeGenerator.cpp
 @@ -128,6 +128,12 @@ CodeGenerator::CodeGenerator(FileEnv* env,
@@ -539,7 +551,7 @@ index 4cfbef99..b66553b4 100644
  
    // first, add each function to the ObjectGenerator (but don't add any data)
 diff --git a/goalc/compiler/CodeGenerator.h b/goalc/compiler/CodeGenerator.h
-index 8fbb29ed..2bdfe2ba 100644
+index 8fbb29e..2bdfe2b 100644
 --- a/goalc/compiler/CodeGenerator.h
 +++ b/goalc/compiler/CodeGenerator.h
 @@ -11,6 +11,7 @@
@@ -570,7 +582,7 @@ index 8fbb29ed..2bdfe2ba 100644
    FileEnv* m_fe = nullptr;
 diff --git a/goalc/compiler/CodeGenerator_armv6.cpp b/goalc/compiler/CodeGenerator_armv6.cpp
 new file mode 100644
-index 00000000..8f0e7142
+index 0000000..8f0e714
 --- /dev/null
 +++ b/goalc/compiler/CodeGenerator_armv6.cpp
 @@ -0,0 +1,827 @@
@@ -1402,7 +1414,7 @@ index 00000000..8f0e7142
 +  gen->pool_emitted();
 +}
 diff --git a/goalc/compiler/Compiler.cpp b/goalc/compiler/Compiler.cpp
-index a36bb463..5feb216b 100644
+index a36bb46..5feb216 100644
 --- a/goalc/compiler/Compiler.cpp
 +++ b/goalc/compiler/Compiler.cpp
 @@ -51,7 +51,9 @@ Compiler::Compiler(GameVersion version,
@@ -1457,7 +1469,7 @@ index a36bb463..5feb216b 100644
        if (f->settings.print_asm) {
          lg::print("{}\n", debug_info->disassemble_function_by_name(f->name(), &ok, &m_goos.reader));
 diff --git a/goalc/compiler/Compiler.h b/goalc/compiler/Compiler.h
-index 727b8152..1144f271 100644
+index 727b815..1144f27 100644
 --- a/goalc/compiler/Compiler.h
 +++ b/goalc/compiler/Compiler.h
 @@ -16,6 +16,7 @@
@@ -1496,7 +1508,7 @@ index 727b8152..1144f271 100644
    std::unique_ptr<GlobalEnv> m_global_env = nullptr;
    std::unique_ptr<None> m_none = nullptr;
 diff --git a/goalc/compiler/IR.cpp b/goalc/compiler/IR.cpp
-index 2f7068d5..d0370547 100644
+index 2f7068d..d037054 100644
 --- a/goalc/compiler/IR.cpp
 +++ b/goalc/compiler/IR.cpp
 @@ -514,7 +514,10 @@ IR_FunctionCall::IR_FunctionCall(const RegVal* func,
@@ -1556,7 +1568,7 @@ index 2f7068d5..d0370547 100644
  
  std::string IR_GetStackAddr::print() {
 diff --git a/goalc/compiler/IR.h b/goalc/compiler/IR.h
-index 5d0b027b..a176a2fe 100644
+index 5d0b027..a176a2f 100644
 --- a/goalc/compiler/IR.h
 +++ b/goalc/compiler/IR.h
 @@ -5,6 +5,7 @@
@@ -2050,10 +2062,10 @@ index 5d0b027b..a176a2fe 100644
    const RegVal* m_dst = nullptr;
 diff --git a/goalc/compiler/IR_armv6.cpp b/goalc/compiler/IR_armv6.cpp
 new file mode 100644
-index 00000000..eab398a8
+index 0000000..3cfaf48
 --- /dev/null
 +++ b/goalc/compiler/IR_armv6.cpp
-@@ -0,0 +1,1522 @@
+@@ -0,0 +1,1672 @@
 +/*!
 + * @file IR_armv6.cpp (AI-assisted)
 + * ARMv6 text-target code generation for every IR class: the
@@ -2740,6 +2752,22 @@ index 00000000..eab398a8
 +      break;
 +    case IntegerMathKind::SHR_64:
 +      if (m_shift_amount >= 32) {
++        if (gen->wide) {
++          // Compiler lane CL1 (AI-assisted): wide mode is on but this
++          // variable has no high-word shadow, so by the Build 65 taint
++          // discipline its high word is the type extension of its low
++          // word and a pair shift by >= 32 is decided by that high word
++          // alone (the `(/ x 4294967296)` idiom on an untainted x).
++          wide_load_hi(gen, "r12", m_dest->ireg().id, d);
++          if (m_shift_amount == 32) {
++            gen->ins(fmt::format("mov {}, r12", d));
++          } else if (m_shift_amount > 63) {
++            gen->ins(fmt::format("mov {}, #0", d));
++          } else {
++            gen->ins(fmt::format("lsr {}, r12, #{}", d, int(m_shift_amount) - 32));
++          }
++          break;
++        }
 +        // Build 40 high-word rule: a 64-bit value whose low word is
 +        // zero (x << 32+n) is held as its high word, so shl/sar/shr by
 +        // 32+n become 32-bit shifts by n. Only allowed where the
@@ -2763,6 +2791,14 @@ index 00000000..eab398a8
 +      break;
 +    case IntegerMathKind::SAR_64:
 +      if (m_shift_amount >= 32) {
++        if (gen->wide) {
++          // Compiler lane CL1 (AI-assisted): as SHR_64 above, except an
++          // arithmetic pair shift by >= 32 of an extension-only value
++          // saturates to the high word itself (0 or -1).
++          wide_load_hi(gen, "r12", m_dest->ireg().id, d);
++          gen->ins(fmt::format("mov {}, r12", d));
++          break;
++        }
 +        // Build 40 high-word rule: a 64-bit value whose low word is
 +        // zero (x << 32+n) is held as its high word, so shl/sar/shr by
 +        // 32+n become 32-bit shifts by n. Only allowed where the
@@ -3571,13 +3607,139 @@ index 00000000..eab398a8
 +      gen->ins("add sp, sp, #32");
 +      return;
 +    }
++    case Kind::POR:
++    case Kind::PXOR:
++    case Kind::PAND: {
++      // Compiler lane CL1 (AI-assisted): lane-wise bitwise ops on
++      // 32-bit lanes (the IR.cpp src2/src1 swap is symmetric here).
++      const char* op = m_kind == Kind::POR ? "orr" : m_kind == Kind::PXOR ? "eor" : "and";
++      gen->ins("push {r0}");
++      for (int i = 0; i < 4; i++) {
++        gen->ins(fmt::format("vmov r0, {}", SL(src1, i)));
++        gen->ins(fmt::format("vmov r12, {}", SL(src2, i)));
++        gen->ins(fmt::format("{} r0, r0, r12", op));
++        gen->ins(fmt::format("vmov {}, r0", SL(dst, i)));
++      }
++      gen->ins("pop {r0}");
++      return;
++    }
++    case Kind::PCGTW: {
++      // Compiler lane CL1 (AI-assisted): pcgtw: dst.lane =
++      // (src1.lane > src2.lane, signed) ? 0xffffffff : 0, 32-bit
++      // lanes. The x86 path (pcmpgtd) is NOT swapped for pcgt*.
++      gen->ins("push {r0, r1}");
++      for (int i = 0; i < 4; i++) {
++        gen->ins(fmt::format("vmov r0, {}", SL(src1, i)));
++        gen->ins(fmt::format("vmov r1, {}", SL(src2, i)));
++        gen->ins("cmp r0, r1");
++        gen->ins("mov r0, #0");
++        gen->ins("it gt");
++        gen->ins("mvngt r0, #0");
++        gen->ins(fmt::format("vmov {}, r0", SL(dst, i)));
++      }
++      gen->ins("pop {r0, r1}");
++      return;
++    }
++    case Kind::PCEQB:
++    case Kind::PCEQH:
++    case Kind::PCGTB:
++    case Kind::PCGTH:
++    case Kind::PADDB:
++    case Kind::PACKUSWB:
++    case Kind::PEXTLB:
++    case Kind::PEXTUB:
++    case Kind::PEXTLH:
++    case Kind::PEXTUH: {
++      // Compiler lane CL1 (AI-assisted): sub-word lane ops, scalarised
++      // through a stack image in the PEXTLW layout ([sp+0]=src2,
++      // [sp+16]=src1) with the result image at [sp+32].
++      gen->ins("push {r0, r1}");
++      gen->ins("sub sp, sp, #48");
++      gen->ins(fmt::format("vstmia sp, {{{}-{}}}", SL(src2, 0), SL(src2, 3)));
++      gen->ins("add r12, sp, #16");
++      gen->ins(fmt::format("vstmia r12, {{{}-{}}}", SL(src1, 0), SL(src1, 3)));
++      if (m_kind == Kind::PCEQB || m_kind == Kind::PCEQH || m_kind == Kind::PCGTB ||
++          m_kind == Kind::PCGTH) {
++        // per-lane compare: equal (pceq*, symmetric) or signed
++        // greater-than (pcgt*, src1 > src2, NOT swapped). Result lane
++        // is all-ones or zero.
++        bool byte = m_kind == Kind::PCEQB || m_kind == Kind::PCGTB;
++        bool gt = m_kind == Kind::PCGTB || m_kind == Kind::PCGTH;
++        int step = byte ? 1 : 2;
++        // both operands sign-extend for a pcgt* compare; plain loads
++        // suffice for pceq* (bit-pattern equality).
++        const char* ld = gt ? (byte ? "ldrsb" : "ldrsh") : (byte ? "ldrb" : "ldrh");
++        const char* st = byte ? "strb" : "strh";
++        for (int off = 0; off < 16; off += step) {
++          gen->ins(fmt::format("{} r0, [sp, #{}]", ld, 16 + off));
++          gen->ins(fmt::format("{} r1, [sp, #{}]", ld, off));
++          gen->ins("cmp r0, r1");
++          gen->ins("mov r0, #0");
++          gen->ins(gt ? "it gt" : "it eq");
++          gen->ins(gt ? "mvngt r0, #0" : "mvneq r0, #0");
++          gen->ins(fmt::format("{} r0, [sp, #{}]", st, 32 + off));
++        }
++      } else if (m_kind == Kind::PADDB) {
++        // per-byte wrapping add (x86 paddb)
++        for (int off = 0; off < 16; off++) {
++          gen->ins(fmt::format("ldrb r0, [sp, #{}]", 16 + off));
++          gen->ins(fmt::format("ldrb r1, [sp, #{}]", off));
++          gen->ins("add r0, r0, r1");
++          gen->ins(fmt::format("strb r0, [sp, #{}]", 32 + off));
++        }
++      } else if (m_kind == Kind::PACKUSWB) {
++        // pack 8 signed halfwords from src1 (low half) and 8 from
++        // src2 (high half), each saturated to an unsigned byte
++        // (x86 packuswb, NOT swapped).
++        for (int i = 0; i < 8; i++) {
++          for (int h = 0; h < 2; h++) {
++            int src_off = (h == 0 ? 16 : 0) + 2 * i;
++            gen->ins(fmt::format("ldrsh r0, [sp, #{}]", src_off));
++            gen->ins("cmp r0, #0");
++            gen->ins("it lt");
++            gen->ins("movlt r0, #0");
++            gen->ins("cmp r0, #255");
++            gen->ins("it gt");
++            gen->ins("movgt r0, #255");
++            gen->ins(fmt::format("strb r0, [sp, #{}]", 32 + h * 8 + i));
++          }
++        }
++      } else {
++        // pextl*/pextu*: interleave the low (L) or high (U) bytes or
++        // halfwords; even result elements come from src2, odd from
++        // src1, as in PEXTLW above.
++        bool byte = m_kind == Kind::PEXTLB || m_kind == Kind::PEXTUB;
++        int base = (m_kind == Kind::PEXTUB || m_kind == Kind::PEXTUH) ? 8 : 0;
++        if (byte) {
++          for (int i = 0; i < 8; i++) {
++            gen->ins(fmt::format("ldrb r0, [sp, #{}]", base + i));
++            gen->ins(fmt::format("strb r0, [sp, #{}]", 32 + 2 * i));
++            gen->ins(fmt::format("ldrb r0, [sp, #{}]", 16 + base + i));
++            gen->ins(fmt::format("strb r0, [sp, #{}]", 32 + 2 * i + 1));
++          }
++        } else {
++          for (int i = 0; i < 4; i++) {
++            gen->ins(fmt::format("ldrh r0, [sp, #{}]", base + 2 * i));
++            gen->ins(fmt::format("strh r0, [sp, #{}]", 32 + 4 * i));
++            gen->ins(fmt::format("ldrh r0, [sp, #{}]", 16 + base + 2 * i));
++            gen->ins(fmt::format("strh r0, [sp, #{}]", 32 + 4 * i + 2));
++          }
++        }
++      }
++      for (int i = 0; i < 4; i++) {
++        gen->ins(fmt::format("vldr {}, [sp, #{}]", SL(dst, i), 32 + 4 * i));
++      }
++      gen->ins("add sp, sp, #48");
++      gen->ins("pop {r0, r1}");
++      return;
++    }
 +    default:
-+      throw_named("Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)");
++      throw_named("Int128Math3Asm kind (G1 + CL1: all 20 kinds implemented)");
 +  }
 +}
 +
 diff --git a/goalc/compiler/StaticObject.cpp b/goalc/compiler/StaticObject.cpp
-index 5bdb7e49..af7eb119 100644
+index 5bdb7e4..af7eb11 100644
 --- a/goalc/compiler/StaticObject.cpp
 +++ b/goalc/compiler/StaticObject.cpp
 @@ -5,6 +5,7 @@
@@ -3598,7 +3760,7 @@ index 5bdb7e49..af7eb119 100644
  
  ///////////////////
 diff --git a/goalc/compiler/compilation/Function.cpp b/goalc/compiler/compilation/Function.cpp
-index 845d6e6f..7841cda3 100644
+index 845d6e6..7841cda 100644
 --- a/goalc/compiler/compilation/Function.cpp
 +++ b/goalc/compiler/compilation/Function.cpp
 @@ -638,6 +638,16 @@ Val* Compiler::compile_real_function_call(const goos::Object& form,
@@ -3643,7 +3805,7 @@ index 845d6e6f..7841cda3 100644
    if (m_settings.emit_move_after_return) {
      auto result_reg = env->make_ireg(return_reg->type(), ret_reg_class);
 diff --git a/goalc/compiler/compilation/Type.cpp b/goalc/compiler/compilation/Type.cpp
-index 3305c3bc..f80c65b5 100644
+index 3305c3b..f80c65b 100644
 --- a/goalc/compiler/compilation/Type.cpp
 +++ b/goalc/compiler/compilation/Type.cpp
 @@ -446,7 +446,14 @@ Val* Compiler::compile_deftype(const goos::Object& form, const goos::Object& res
@@ -3673,7 +3835,7 @@ index 3305c3bc..f80c65b5 100644
        generate_inspector_for_structure_type(form, env, as_structure_type);
 diff --git a/goalc/emitter/IGenARMv6Text.cpp b/goalc/emitter/IGenARMv6Text.cpp
 new file mode 100644
-index 00000000..ef39422a
+index 0000000..ef39422
 --- /dev/null
 +++ b/goalc/emitter/IGenARMv6Text.cpp
 @@ -0,0 +1,145 @@
@@ -3824,7 +3986,7 @@ index 00000000..ef39422a
 +}  // namespace emitter
 diff --git a/goalc/emitter/IGenARMv6Text.h b/goalc/emitter/IGenARMv6Text.h
 new file mode 100644
-index 00000000..b856b692
+index 0000000..b856b69
 --- /dev/null
 +++ b/goalc/emitter/IGenARMv6Text.h
 @@ -0,0 +1,159 @@
@@ -3988,7 +4150,7 @@ index 00000000..b856b692
 +
 +}  // namespace emitter
 diff --git a/goalc/emitter/InstructionSet.h b/goalc/emitter/InstructionSet.h
-index 976929d4..784de429 100644
+index 976929d..784de42 100644
 --- a/goalc/emitter/InstructionSet.h
 +++ b/goalc/emitter/InstructionSet.h
 @@ -1,7 +1,7 @@
@@ -4001,7 +4163,7 @@ index 976929d4..784de429 100644
  //! Native target for tests that execute generated code.
  //! Compiler targets must be selected explicitly.
 diff --git a/goalc/emitter/Register.cpp b/goalc/emitter/Register.cpp
-index 578bd605..877b987d 100644
+index 578bd60..877b987 100644
 --- a/goalc/emitter/Register.cpp
 +++ b/goalc/emitter/Register.cpp
 @@ -169,6 +169,80 @@ RegisterInfo RegisterInfo::make_register_info_arm64() {
@@ -4103,7 +4265,7 @@ index 578bd605..877b987d 100644
        throw std::runtime_error("reg_info: unsupported instruction set");
    }
 diff --git a/goalc/emitter/Register.h b/goalc/emitter/Register.h
-index 09642b83..8cd310ab 100644
+index 09642b8..8cd310a 100644
 --- a/goalc/emitter/Register.h
 +++ b/goalc/emitter/Register.h
 @@ -138,6 +138,38 @@ enum ARM64_REG : s8 {
@@ -4204,7 +4366,7 @@ index 09642b83..8cd310ab 100644
  /*!
   * Register layout for the given backend.
 diff --git a/goalc/regalloc/Allocator_v2.cpp b/goalc/regalloc/Allocator_v2.cpp
-index 672b8f35..9b47b876 100644
+index 672b8f3..9b47b87 100644
 --- a/goalc/regalloc/Allocator_v2.cpp
 +++ b/goalc/regalloc/Allocator_v2.cpp
 @@ -357,7 +357,40 @@ std::vector<emitter::Register> allowable_local_var_move_elim_arm64 = {

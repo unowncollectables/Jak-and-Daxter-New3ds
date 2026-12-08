@@ -53,6 +53,39 @@ REPLAY = os.environ.get('LADDER_REPLAY')
 _rj = json.load(open(REPLAY)) if REPLAY else None
 replay = {e['obj']: e for e in _rj['objs']} if REPLAY else None
 replay_retried = [tuple(x) for x in _rj.get('retried_idx', [])] if REPLAY else []
+# Build 71 (Ghost): LADDER_ADDENDUM names a .gc file of load-time global
+# defines admitted by name (see the addendum pass below). A replayed
+# record carries its addendum forms verbatim ('addendum' key) so a pure
+# replay reproduces the corpus byte-for-byte; a live run reads them
+# from the file instead.
+ADDENDUM_ENV = os.environ.get('LADDER_ADDENDUM')
+addendum_forms = []
+addendum_live = False
+addendum_new_from = None
+if _rj and _rj.get('addendum'):
+    addendum_forms = list(_rj['addendum'])
+    # Build 72 (Ghost): LADDER_ADDENDUM_APPEND=1 -- a replayed record
+    # already carrying an addendum used to make LADDER_ADDENDUM a
+    # no-op, so a later build could never admit NEW defines alongside
+    # the recorded ones. With APPEND, the env file's forms that are
+    # not already recorded (exact-text match) are appended and only
+    # those go through the live pass; recorded forms keep their
+    # recorded admission state (e.g. the 5 DEFER_DENY forms stay
+    # unadmitted -- they are in the list but hold no retried entry).
+    if ADDENDUM_ENV and os.environ.get('LADDER_ADDENDUM_APPEND'):
+        _extra = [fm for fm in forms(open(ADDENDUM_ENV, encoding='utf-8').read())
+                  if fm.startswith('(')]
+        _have = set(addendum_forms)
+        addendum_new_from = len(addendum_forms)
+        for fm in _extra:
+            if fm not in _have:
+                addendum_forms.append(fm)
+        if len(addendum_forms) == addendum_new_from:
+            addendum_new_from = None
+elif ADDENDUM_ENV:
+    addendum_forms = [fm for fm in forms(open(ADDENDUM_ENV, encoding='utf-8').read())
+                      if fm.startswith('(')]
+    addendum_live = True
 UNWRAP = not os.environ.get('LADDER_NO_UNWRAP')
 RETRY = os.environ.get('LADDER_RETRY', '')          # '1' = all objects, else comma list
 stop = int(sys.argv[1]) if len(sys.argv) > 1 else order.index('main')
@@ -310,27 +343,37 @@ for idx, obj in enumerate(order[:stop + 1]):
         if h in ('defun', 'defun-debug', 'defbehavior'):
             ent['defuns'].append(n)
     ent['ok'], ent['gap'] = len(acc), len(ent['gaps'])
-    json.dump({'stop': stop, 'idxver': 2, 'objs': report,
+    json.dump({'stop': stop, 'idxver': 2, 'objs': report, 'addendum': addendum_forms,
                'retried_idx': [list(x) for x in (boot_retry if BOOT else replay_retried)]},
               open(f'{O}/ladder.json', 'w'), indent=1)  # partial record replays too
 
 retried_idx = []
 order_r = boot_retry if BOOT else list(replay_retried)
+# Build 71 (Ghost): addendum forms ride retried_idx as ('ADDENDUM', k);
+# pre-populate held so the replay loop emits them at their recorded
+# position (after the deferred defines, before any retry sections).
+for k, fm in enumerate(addendum_forms):
+    held[('ADDENDUM', k)] = (k,) + form_name(fm) + (fm,)
 last = None
 for o, i in order_r:
     if (o, i) in held:
         c = held[(o, i)]
         key = 'DEFER' if c in deferred.get(o, []) else o
         if key != last:
-            parts.append('\n;; ---- Build 67 deferred static/global defines ----\n' if key == 'DEFER'
-                         else f'\n;; ---- Build 63 retry (forward ref / GOOS) from {o} ----\n')
+            if key == 'DEFER':
+                parts.append('\n;; ---- Build 67 deferred static/global defines ----\n')
+            elif key == 'ADDENDUM':
+                parts.append('\n;; ---- Build 71 addendum (global defines) ----\n')
+            else:
+                parts.append(f'\n;; ---- Build 63 retry (forward ref / GOOS) from {o} ----\n')
             last = key
         parts.append(c[3] + '\n')
         retried_idx.append([o, i])
-        e = next(x for x in report if x['obj'] == o)
-        e['ok'] += 1
-        if c[1] in ('defun', 'defun-debug', 'defbehavior'):
-            e['defuns'].append(c[2])
+        if o != 'ADDENDUM':
+            e = next(x for x in report if x['obj'] == o)
+            e['ok'] += 1
+            if c[1] in ('defun', 'defun-debug', 'defbehavior'):
+                e['defuns'].append(c[2])
 
 if DEFER:
     done = {tuple(x) for x in retried_idx}
@@ -356,6 +399,32 @@ if DEFER:
         e['ok'] += 1
     print(f'defer: {len(got)}/{len(chunk)}', flush=True)
 
+if addendum_live or addendum_new_from is not None:
+    # Build 71 (Ghost): admit the addendum's load-time global defines
+    # one by one against the corpus-so-far. Landed forms join
+    # retried_idx as ('ADDENDUM', k) so the record replays them at this
+    # exact position -- after the deferred defines, before the retry
+    # pass whose forms may reference them (the target/target2 defstates
+    # reference *cpad-history-list*).
+    # Build 72 (Ghost): in APPEND mode only the appended indices are
+    # candidates; the recorded forms were already placed (or not) by
+    # the replay above.
+    todo = list(range(len(addendum_forms))) if addendum_live \
+        else list(range(addendum_new_from, len(addendum_forms)))
+    cur = ''.join(parts)
+    landed = []
+    for k in todo:
+        fm = addendum_forms[k]
+        if compile_text(cur + fm + '\n') is None:
+            cur += fm + '\n'
+            landed.append(k)
+    if landed:
+        parts.append('\n;; ---- Build 71 addendum (global defines) ----\n')
+        for k in landed:
+            parts.append(addendum_forms[k] + '\n')
+            retried_idx.append(['ADDENDUM', k])
+    print(f'addendum: {len(landed)}/{len(todo)}', flush=True)
+
 if RETRY:
     retry_methods = {}
     want = None if RETRY == '1' else set(RETRY.split(','))
@@ -372,10 +441,23 @@ if RETRY:
             if not ch:
                 return
             txt = ''.join(c[3] + '\n' for c in ch)
-            if compile_text(cur + txt) is None:
+            err = compile_text(cur + txt)
+            if err is None:
                 cur += txt; got.extend(ch); return
-            if len(ch) > 1:
-                m = len(ch) // 2; radd(ch[:m]); radd(ch[m:])
+            if len(ch) == 1:
+                # Build 69 (Ghost): error-writeback. NEW work written for
+                # the B69 gap-retry sweep -- not Grok's uncommitted edit
+                # (never transferred). The committed radd discarded the
+                # compiler's error, so a still-failing gap kept its stale
+                # err string (the failure mode that left 253 B61-era gaps
+                # recorded as the literal 'legacy-gap'). Write the fresh
+                # error back so the record states why each survivor fails
+                # today.
+                for g in ent['gaps']:
+                    if g['idx'] == ch[0][0]:
+                        g['err'] = err[:240]
+                return
+            m = len(ch) // 2; radd(ch[:m]); radd(ch[m:])
         radd(chunk)
         if got:
             parts.append(f'\n;; ---- Build 63 retry (forward ref / GOOS) from {ent["obj"]} ----\n')
@@ -404,6 +486,7 @@ if RETRY:
 out = ''.join(parts)
 assert compile_text(out) is None
 open(os.path.join(TREE, 'gklite', 'corpus-b61.gc'), 'w', encoding='utf-8').write(out)
-json.dump({'stop': stop, 'idxver': 2, 'objs': report, 'retried_idx': retried_idx},
+json.dump({'stop': stop, 'idxver': 2, 'objs': report, 'addendum': addendum_forms,
+           'retried_idx': retried_idx},
           open(f'{O}/ladder.json', 'w'), indent=1)
 print('DONE', sum(e['ok'] for e in report), 'forms', round(time.time() - t0), 's')
