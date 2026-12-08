@@ -67,9 +67,14 @@ cp "$OUT/regen/gkmanifest.h" "$TREE/source/gkmanifest.h"
 # the next scripts/build.sh cannot link a stale gklite.o (B59 failure).
 rm -f "$TREE/build/gklite.o" "$TREE/build/gkslice.o" "$TREE/build/gmath.o"
 cd "$TREE"
+# Build 73: B69+ trees link the DGO linker and the Witness (host build:
+# JAK_WITNESS=0 compiles the witness to no-op stubs).
+EXTRA_SRC=""
+[ -f source/gklite_dgo.c ] && EXTRA_SRC="$EXTRA_SRC source/gklite_dgo.c"
+[ -f source/witness_jak.c ] && EXTRA_SRC="$EXTRA_SRC -DJAK_WITNESS=0 source/witness_jak.c"
 /usr/bin/arm-none-eabi-gcc -march=armv6k -mtune=mpcore -mfpu=vfpv2 -mfloat-abi=hard -specs=rdimon.specs -O1 -g \
   -I source -o "$OUT/hostgate.elf" gensrc/hostgate.c source/gklite.c source/gmath.c source/gkslice.s \
-  source/gk_asm.s source/gk_trampoline.s
+  source/gk_asm.s source/gk_trampoline.s $EXTRA_SRC
 set +e
 timeout 120 "$TC/bin/qemu-arm-static-7.2" "$OUT/hostgate.elf" > "$OUT/hostgate.out" 2>&1
 set -e
