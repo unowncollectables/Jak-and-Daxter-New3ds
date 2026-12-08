@@ -1,5 +1,5 @@
 diff --git a/common/type_system/Type.cpp b/common/type_system/Type.cpp
-index 71b7b83..6250369 100644
+index 71b7b8376..6250369ed 100644
 --- a/common/type_system/Type.cpp
 +++ b/common/type_system/Type.cpp
 @@ -944,8 +944,13 @@ std::string BasicType::print() const {
@@ -18,7 +18,7 @@ index 71b7b83..6250369 100644
  
  int BasicType::get_inline_array_start_alignment() const {
 diff --git a/common/type_system/Type.h b/common/type_system/Type.h
-index 0d3fa0a..6123a21 100644
+index 0d3fa0af7..6123a21c4 100644
 --- a/common/type_system/Type.h
 +++ b/common/type_system/Type.h
 @@ -1,5 +1,8 @@
@@ -31,7 +31,7 @@ index 0d3fa0a..6123a21 100644
   * @file Type.h
   * Representation of a GOAL type in the type system.
 diff --git a/goalc/CMakeLists.txt b/goalc/CMakeLists.txt
-index 0c93cb3..a81711e 100644
+index 0c93cb38c..a81711e9c 100644
 --- a/goalc/CMakeLists.txt
 +++ b/goalc/CMakeLists.txt
 @@ -6,6 +6,7 @@ add_library(compiler
@@ -71,10 +71,10 @@ index 0c93cb3..a81711e 100644
  target_link_libraries(build_actor common Zydis capstone compiler)
 diff --git a/goalc/armv6_slice_main.cpp b/goalc/armv6_slice_main.cpp
 new file mode 100644
-index 0000000..a4264f7
+index 000000000..3c377027d
 --- /dev/null
 +++ b/goalc/armv6_slice_main.cpp
-@@ -0,0 +1,458 @@
+@@ -0,0 +1,500 @@
 +/*!
 + * @file armv6_slice_main.cpp (AI-assisted)
 + * Driver for the ARMv6 text target: binary `goalc-armv6-slice`.
@@ -442,6 +442,48 @@ index 0000000..a4264f7
 +      }
 +    }
 +
++    // Build 73 (ARMv6 slice target): re-derive every row's parent from
++    // the type system once all rows exist. The placement loops above
++    // pick the nearest ancestor that happens to be placed at the time a
++    // row is added (name order), so builtins came out with broken
++    // chains: object, number, integer and handle were roots and basic's
++    // parent was type. type-type? walks parents until it reaches
++    // object, so a broken chain ran off into EE+0 (array's new method on
++    // (new 'global 'boxed-array handle N), B73 un-deny gate). Row order
++    // and count are unchanged; only parent indices move.
++    {
++      int object_row = find_row("object");
++      for (auto& row : rows) {
++        if (row.name == "object") {
++          row.parent = -1;
++          continue;
++        }
++        Type* t3 = compiler.type_system().lookup_type_no_throw(row.name);
++        if (!t3) {
++          continue;  // fabricated kernel rows (catch-frame) keep theirs
++        }
++        int pidx = -1;
++        std::string parent = t3->get_parent();
++        int hops = 0;
++        while (!parent.empty() && hops++ < 32) {
++          int r = find_row(parent);
++          if (r >= 0) {
++            pidx = r;
++            break;
++          }
++          Type* pt = compiler.type_system().lookup_type_no_throw(parent);
++          if (!pt || pt->get_parent() == parent) {
++            break;
++          }
++          parent = pt->get_parent();
++        }
++        if (pidx < 0) {
++          pidx = object_row;
++        }
++        row.parent = pidx;
++      }
++    }
++
 +    // ---- statics naming ----
 +    // pair corpus (define <name> ...) forms, in file order, with
 +    // the image statics in creation order (named_offsets order)
@@ -534,7 +576,7 @@ index 0000000..a4264f7
 +  }
 +}
 diff --git a/goalc/compiler/CodeGenerator.cpp b/goalc/compiler/CodeGenerator.cpp
-index 4cfbef9..b66553b 100644
+index 4cfbef99d..b66553b44 100644
 --- a/goalc/compiler/CodeGenerator.cpp
 +++ b/goalc/compiler/CodeGenerator.cpp
 @@ -128,6 +128,12 @@ CodeGenerator::CodeGenerator(FileEnv* env,
@@ -551,7 +593,7 @@ index 4cfbef9..b66553b 100644
  
    // first, add each function to the ObjectGenerator (but don't add any data)
 diff --git a/goalc/compiler/CodeGenerator.h b/goalc/compiler/CodeGenerator.h
-index 8fbb29e..2bdfe2b 100644
+index 8fbb29ed7..2bdfe2ba7 100644
 --- a/goalc/compiler/CodeGenerator.h
 +++ b/goalc/compiler/CodeGenerator.h
 @@ -11,6 +11,7 @@
@@ -582,7 +624,7 @@ index 8fbb29e..2bdfe2b 100644
    FileEnv* m_fe = nullptr;
 diff --git a/goalc/compiler/CodeGenerator_armv6.cpp b/goalc/compiler/CodeGenerator_armv6.cpp
 new file mode 100644
-index 0000000..8f0e714
+index 000000000..8f0e71424
 --- /dev/null
 +++ b/goalc/compiler/CodeGenerator_armv6.cpp
 @@ -0,0 +1,827 @@
@@ -1414,7 +1456,7 @@ index 0000000..8f0e714
 +  gen->pool_emitted();
 +}
 diff --git a/goalc/compiler/Compiler.cpp b/goalc/compiler/Compiler.cpp
-index a36bb46..5feb216 100644
+index a36bb4631..5feb216b0 100644
 --- a/goalc/compiler/Compiler.cpp
 +++ b/goalc/compiler/Compiler.cpp
 @@ -51,7 +51,9 @@ Compiler::Compiler(GameVersion version,
@@ -1469,7 +1511,7 @@ index a36bb46..5feb216 100644
        if (f->settings.print_asm) {
          lg::print("{}\n", debug_info->disassemble_function_by_name(f->name(), &ok, &m_goos.reader));
 diff --git a/goalc/compiler/Compiler.h b/goalc/compiler/Compiler.h
-index 727b815..1144f27 100644
+index 727b81529..1144f2715 100644
 --- a/goalc/compiler/Compiler.h
 +++ b/goalc/compiler/Compiler.h
 @@ -16,6 +16,7 @@
@@ -1508,7 +1550,7 @@ index 727b815..1144f27 100644
    std::unique_ptr<GlobalEnv> m_global_env = nullptr;
    std::unique_ptr<None> m_none = nullptr;
 diff --git a/goalc/compiler/IR.cpp b/goalc/compiler/IR.cpp
-index 2f7068d..d037054 100644
+index 2f7068d59..d0370547c 100644
 --- a/goalc/compiler/IR.cpp
 +++ b/goalc/compiler/IR.cpp
 @@ -514,7 +514,10 @@ IR_FunctionCall::IR_FunctionCall(const RegVal* func,
@@ -1568,7 +1610,7 @@ index 2f7068d..d037054 100644
  
  std::string IR_GetStackAddr::print() {
 diff --git a/goalc/compiler/IR.h b/goalc/compiler/IR.h
-index 5d0b027..a176a2f 100644
+index 5d0b027bd..a176a2fe3 100644
 --- a/goalc/compiler/IR.h
 +++ b/goalc/compiler/IR.h
 @@ -5,6 +5,7 @@
@@ -2062,7 +2104,7 @@ index 5d0b027..a176a2f 100644
    const RegVal* m_dst = nullptr;
 diff --git a/goalc/compiler/IR_armv6.cpp b/goalc/compiler/IR_armv6.cpp
 new file mode 100644
-index 0000000..3cfaf48
+index 000000000..3cfaf48a5
 --- /dev/null
 +++ b/goalc/compiler/IR_armv6.cpp
 @@ -0,0 +1,1672 @@
@@ -3739,7 +3781,7 @@ index 0000000..3cfaf48
 +}
 +
 diff --git a/goalc/compiler/StaticObject.cpp b/goalc/compiler/StaticObject.cpp
-index 5bdb7e4..af7eb11 100644
+index 5bdb7e49a..af7eb119b 100644
 --- a/goalc/compiler/StaticObject.cpp
 +++ b/goalc/compiler/StaticObject.cpp
 @@ -5,6 +5,7 @@
@@ -3760,7 +3802,7 @@ index 5bdb7e4..af7eb11 100644
  
  ///////////////////
 diff --git a/goalc/compiler/compilation/Function.cpp b/goalc/compiler/compilation/Function.cpp
-index 845d6e6..7841cda 100644
+index 845d6e6ff..7841cda32 100644
 --- a/goalc/compiler/compilation/Function.cpp
 +++ b/goalc/compiler/compilation/Function.cpp
 @@ -638,6 +638,16 @@ Val* Compiler::compile_real_function_call(const goos::Object& form,
@@ -3805,10 +3847,39 @@ index 845d6e6..7841cda 100644
    if (m_settings.emit_move_after_return) {
      auto result_reg = env->make_ireg(return_reg->type(), ret_reg_class);
 diff --git a/goalc/compiler/compilation/Type.cpp b/goalc/compiler/compilation/Type.cpp
-index 3305c3b..f80c65b 100644
+index 3305c3bce..5f95d0dc2 100644
 --- a/goalc/compiler/compilation/Type.cpp
 +++ b/goalc/compiler/compilation/Type.cpp
-@@ -446,7 +446,14 @@ Val* Compiler::compile_deftype(const goos::Object& form, const goos::Object& res
+@@ -18,7 +18,11 @@ namespace {
+ int get_offset_of_method(int id) {
+   // todo - something that looks at the type system?
+   // this will need changing if the layout of type ever changes.
+-  return 16 + 4 * id;
++  // ARMv6 slice target (Build 73): basics are header-addressed there,
++  // so the method table sits at its base-relative offset (+20, after
++  // type's symbol/parent/size/psize/heap-base/allocated-length fields)
++  // instead of GOAL's pointer-relative +16.
++  return (g_basic_offset_override == 0 ? 20 : 16) + 4 * id;
+ }
+ }  // namespace
+ 
+@@ -127,7 +131,14 @@ RegVal* Compiler::compile_get_method_of_object(const goos::Object& form,
+     info.size = 4;
+     info.sign_extend = false;
+     info.reg = RegClass::GPR_64;
+-    env->emit_ir<IR_LoadConstOffset>(form, runtime_type, -4, object, info);
++    // ARMv6 slice target (Build 73): the runtime type word sits at
++    // -basic_offset. GOAL's default is -4 (ptr = base+4); gk-lite
++    // addresses basics by header (g_basic_offset_override = 0), so the
++    // type is at +0. The hardcoded -4 here read the heap block header
++    // in gk-lite (texture-pool initialize! -> call to EE+0, B72).
++    env->emit_ir<IR_LoadConstOffset>(
++        form, runtime_type, g_basic_offset_override >= 0 ? -g_basic_offset_override : -4, object,
++        info);
+   } else {
+     // can't look up at runtime
+     runtime_type =
+@@ -446,7 +457,14 @@ Val* Compiler::compile_deftype(const goos::Object& form, const goos::Object& res
      m_symbol_info.add_fwd_dec(state.first, form);
    }
  
@@ -3824,7 +3895,7 @@ index 3305c3b..f80c65b 100644
      // get the new method of type object. this is new_type in kscheme.cpp
      auto new_type_method = compile_get_method_of_type(form, m_ts.make_typespec("type"), "new", env);
      // call (new 'type 'type-name parent-type flags)
-@@ -459,7 +466,7 @@ Val* Compiler::compile_deftype(const goos::Object& form, const goos::Object& res
+@@ -459,7 +477,7 @@ Val* Compiler::compile_deftype(const goos::Object& form, const goos::Object& res
    }
  
    // Auto-generate (inspect) method
@@ -3833,9 +3904,26 @@ index 3305c3b..f80c65b 100644
      auto as_structure_type = dynamic_cast<StructureType*>(result.type_info);
      if (as_structure_type) {  // generate the inspect method
        generate_inspector_for_structure_type(form, env, as_structure_type);
+@@ -705,6 +723,16 @@ Val* Compiler::get_field_of_structure(const StructureType* type,
+   Val* result = nullptr;
+   int offset = -type->get_offset();
+   auto field = m_ts.lookup_field_info(type->get_name(), field_name);
++  // ARMv6 slice target (Build 73): with basics addressed by header
++  // (g_basic_offset_override = 0) a symbol's +0 word is its VALUE, so
++  // (-> sym type) cannot live there. gk-lite keeps each symbol's type
++  // tag in the second word of its 8-byte slot (+4). Without this,
++  // process's new method read 'global's value as its type, took the
++  // "allocation is an address" branch, and built a process on top of
++  // the symbol table (clobbering array, among others).
++  if (g_basic_offset_override == 0 && type->get_name() == "symbol" && field_name == "type") {
++    offset += 4;
++  }
+   if (field.needs_deref) {
+     TypeSpec loc_type = m_ts.make_pointer_typespec(field.type);
+     auto loc =
 diff --git a/goalc/emitter/IGenARMv6Text.cpp b/goalc/emitter/IGenARMv6Text.cpp
 new file mode 100644
-index 0000000..ef39422
+index 000000000..ef39422ad
 --- /dev/null
 +++ b/goalc/emitter/IGenARMv6Text.cpp
 @@ -0,0 +1,145 @@
@@ -3986,7 +4074,7 @@ index 0000000..ef39422
 +}  // namespace emitter
 diff --git a/goalc/emitter/IGenARMv6Text.h b/goalc/emitter/IGenARMv6Text.h
 new file mode 100644
-index 0000000..b856b69
+index 000000000..b856b6926
 --- /dev/null
 +++ b/goalc/emitter/IGenARMv6Text.h
 @@ -0,0 +1,159 @@
@@ -4150,7 +4238,7 @@ index 0000000..b856b69
 +
 +}  // namespace emitter
 diff --git a/goalc/emitter/InstructionSet.h b/goalc/emitter/InstructionSet.h
-index 976929d..784de42 100644
+index 976929d4e..784de4295 100644
 --- a/goalc/emitter/InstructionSet.h
 +++ b/goalc/emitter/InstructionSet.h
 @@ -1,7 +1,7 @@
@@ -4163,7 +4251,7 @@ index 976929d..784de42 100644
  //! Native target for tests that execute generated code.
  //! Compiler targets must be selected explicitly.
 diff --git a/goalc/emitter/Register.cpp b/goalc/emitter/Register.cpp
-index 578bd60..877b987 100644
+index 578bd6056..877b987de 100644
 --- a/goalc/emitter/Register.cpp
 +++ b/goalc/emitter/Register.cpp
 @@ -169,6 +169,80 @@ RegisterInfo RegisterInfo::make_register_info_arm64() {
@@ -4265,7 +4353,7 @@ index 578bd60..877b987 100644
        throw std::runtime_error("reg_info: unsupported instruction set");
    }
 diff --git a/goalc/emitter/Register.h b/goalc/emitter/Register.h
-index 09642b8..8cd310a 100644
+index 09642b839..8cd310ab9 100644
 --- a/goalc/emitter/Register.h
 +++ b/goalc/emitter/Register.h
 @@ -138,6 +138,38 @@ enum ARM64_REG : s8 {
@@ -4366,7 +4454,7 @@ index 09642b8..8cd310a 100644
  /*!
   * Register layout for the given backend.
 diff --git a/goalc/regalloc/Allocator_v2.cpp b/goalc/regalloc/Allocator_v2.cpp
-index 672b8f3..9b47b87 100644
+index 672b8f355..9b47b876b 100644
 --- a/goalc/regalloc/Allocator_v2.cpp
 +++ b/goalc/regalloc/Allocator_v2.cpp
 @@ -357,7 +357,40 @@ std::vector<emitter::Register> allowable_local_var_move_elim_arm64 = {

@@ -6,7 +6,7 @@ TC="${JAK_TOOLCHAIN:-$HOME/jak-toolchain}"
 # the repo at $JAK_SRC_LINK (default ~/jak-src) before invoking us. TREE points
 # through that mount so CURDIR has no spaces.
 JAK_SRC_LINK="${JAK_SRC_LINK:-$HOME/jak-src}"
-TREE_NAME="${TREE_NAME:-spike2-b68}"
+TREE_NAME="${TREE_NAME:-spike2-b73}"
 if [[ "$ROOT" != *" "* ]]; then
   TREE="$ROOT/phase1/$TREE_NAME"   # Build 61: no spaces -> no bind mount needed (Linux box)
 elif [ -d "$JAK_SRC_LINK/phase1/$TREE_NAME" ] && [ "$(cd "$JAK_SRC_LINK" && pwd -P)" = "$(readlink -f "$ROOT")" ]; then
