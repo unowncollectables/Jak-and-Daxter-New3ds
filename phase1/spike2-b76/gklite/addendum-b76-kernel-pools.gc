@@ -1,0 +1,52 @@
+(define *null-process* (new 'global 'process 'listener 16))
+
+(define *vis-boot* #f)
+
+(define *16k-dead-pool* (new 'global 'dead-pool 1 (* 16 1024) '*16k-dead-pool*))
+
+(define *8k-dead-pool* (new 'global 'dead-pool 1 (* 8 1024) '*8k-dead-pool*))
+
+(define *4k-dead-pool* (new 'global 'dead-pool 4 (* 4 1024) '*4k-dead-pool*))
+
+(define *target-dead-pool* (new 'global 'dead-pool 1 (* 48 1024) '*target-dead-pool*))
+
+(define *camera-dead-pool* (new 'global 'dead-pool 7 (* 4 1024) '*camera-dead-pool*))
+
+(define *camera-master-dead-pool* (new 'global 'dead-pool 1 (* 8 1024) '*camera-master-dead-pool*))
+
+(if *debug-segment* (define *debug-dead-pool* (new 'debug 'dead-pool-heap '*debug-dead-pool* 768 (* 1024 1024))))
+
+(define *nk-dead-pool* (new 'global 'dead-pool-heap '*nk-dead-pool* (* PROCESS_HEAP_MULT 768) PROCESS_HEAP_SIZE))
+
+(define *default-dead-pool* (the dead-pool *nk-dead-pool*))
+
+(define *pickup-dead-pool* (the dead-pool *nk-dead-pool*))
+
+(define *dead-pool-list*
+  '(*4k-dead-pool* *8k-dead-pool*
+                  *16k-dead-pool*
+                  *nk-dead-pool*
+                  *target-dead-pool*
+                  *camera-dead-pool*
+                  *camera-master-dead-pool*))
+
+(define *active-pool* (new 'global 'process-tree 'active-pool))
+
+
+(change-parent (define *display-pool* (new 'global 'process-tree 'display-pool)) *active-pool*)
+
+(change-parent (define *camera-pool* (new 'global 'process-tree 'camera-pool)) *active-pool*)
+
+(set! (-> *camera-pool* mask) (process-mask pause menu progress camera process-tree))
+
+(change-parent (define *target-pool* (new 'global 'process-tree 'target-pool)) *active-pool*)
+
+(set! (-> *target-pool* mask) (process-mask pause menu progress process-tree))
+
+(change-parent (define *entity-pool* (new 'global 'process-tree 'entity-pool)) *active-pool*)
+
+(set! (-> *entity-pool* mask) (process-mask pause menu progress entity process-tree))
+
+(change-parent (define *default-pool* (new 'global 'process-tree 'default-pool)) *active-pool*)
+
+(set! (-> *default-pool* mask) (process-mask pause menu progress process-tree))
