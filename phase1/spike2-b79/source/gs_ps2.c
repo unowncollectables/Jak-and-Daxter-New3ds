@@ -561,6 +561,63 @@ void gs_gif_run(const uint8_t* ee, uint32_t ee_size, uint32_t addr)
 /* ------------------------------------------------------------------ */
 /* Textures                                                             */
 
+/* Textures the uploaded pages describe, by VRAM block: what a later
+ * __pc-texture-relocate (fonts) needs to find the original again. */
+typedef struct { uint16_t dest, clutdest; uint8_t width, psm, clutpsm, used; uint16_t w, h; } tex_rec;
+#define TEX_RECS 4096
+static tex_rec tex_recs[TEX_RECS];
+static int tex_rec_n;
+typedef struct { uint32_t dst; uint32_t fmt; uint32_t src; } reloc_rec;
+static reloc_rec relocs[16];
+static int reloc_n;
+
+static const tex_rec* tex_rec_find(uint32_t dest)
+{
+	for (int i = tex_rec_n - 1; i >= 0; i--)
+		if (tex_recs[i].dest == dest)
+			return &tex_recs[i];
+	return NULL;
+}
+
+void gs_note_texture(uint32_t dest, uint32_t width, uint32_t psm, uint32_t clutpsm,
+                     uint32_t clutdest, uint32_t w, uint32_t h)
+{
+	for (int i = 0; i < tex_rec_n; i++)
+		if (tex_recs[i].dest == dest && tex_recs[i].psm == psm) { tex_rec_n = i; break; }
+	if (tex_rec_n >= TEX_RECS)
+		return;
+	tex_rec* r = &tex_recs[tex_rec_n++];
+	r->dest = (uint16_t)dest; r->width = (uint8_t)width; r->psm = (uint8_t)psm;
+	r->clutpsm = (uint8_t)clutpsm; r->clutdest = (uint16_t)clutdest;
+	r->w = (uint16_t)w; r->h = (uint16_t)h; r->used = 1;
+}
+
+void gs_texture_relocate(uint32_t dst, uint32_t src, uint32_t fmt)
+{
+	for (int i = 0; i < reloc_n; i++)
+		if (relocs[i].dst == dst && relocs[i].fmt == fmt) { relocs[i].src = src; gs_vram_gen++; return; }
+	if (reloc_n < 16) { relocs[reloc_n].dst = dst; relocs[reloc_n].fmt = fmt; relocs[reloc_n].src = src; reloc_n++; }
+	gs_vram_gen++;
+}
+
+/* texture-page: length +12, data[] (texture pointers) at +124; texture:
+ * w +0 h +2 psm +6 clutpsm +8 dest[0] +10 clutdest +24 width[0] +26 */
+static void note_page_textures(const uint8_t* ee, uint32_t ee_size, uint32_t page)
+{
+	uint32_t n = ee_word(ee, ee_size, page + 12);
+	if (n > 4096) return;
+	for (uint32_t i = 0; i < n; i++)
+	{
+		uint32_t t = ee_word(ee, ee_size, page + 124 + i * 4);
+		if (t < 0x1000 || t + 32 > ee_size || (t & 3u) != 0)
+			continue; /* #f entries */
+		uint16_t w16, h16, cp, dst, cd;
+		memcpy(&w16, ee + t, 2); memcpy(&h16, ee + t + 2, 2);
+		memcpy(&cp, ee + t + 8, 2); memcpy(&dst, ee + t + 10, 2); memcpy(&cd, ee + t + 24, 2);
+		gs_note_texture(dst, ee[t + 26], ee[t + 6], cp, cd, w16, h16);
+	}
+}
+
 uint32_t gs_texture_page_upload(const uint8_t* ee, uint32_t ee_size, uint32_t page, int mode)
 {
 	/* texture-page fields (offsets from the object pointer, GOAL layout):
@@ -582,6 +639,7 @@ uint32_t gs_texture_page_upload(const uint8_t* ee, uint32_t ee_size, uint32_t pa
 	uint32_t base = (dest_words >> 6) * 256u;
 	uint32_t n = 0;
 	gs_vram_gen++;
+	note_page_textures(ee, ee_size, page);
 	for (uint32_t y = 0; y < rows; y++)
 		for (uint32_t x = 0; x < 128u; x++)
 		{
@@ -638,6 +696,19 @@ static uint32_t clut_lookup(uint32_t idx, uint32_t cbp, uint32_t cpsm, uint32_t 
 	return c16to32(h);
 }
 
+int gs_tex0_available(uint64_t tex0)
+{
+	uint32_t tbp = (uint32_t)(tex0 & 0x3FFF), psm = (uint32_t)((tex0 >> 20) & 0x3F);
+	if (psm == 0x24 || psm == 0x2C)
+	{
+		for (int i = 0; i < reloc_n; i++)
+			if (relocs[i].dst == tbp && relocs[i].fmt == psm)
+				return tex_rec_find(relocs[i].src) != NULL;
+		return 0;
+	}
+	return gs_vram_page_written(tbp * 256u);
+}
+
 int gs_decode_tex0(uint64_t tex0, uint32_t* dst, uint32_t* w_out, uint32_t* h_out)
 {
 	uint8_t* m = gs_vram();
@@ -650,6 +721,20 @@ int gs_decode_tex0(uint64_t tex0, uint32_t* dst, uint32_t* w_out, uint32_t* h_ou
 	uint32_t cpsm = (uint32_t)((tex0 >> 51) & 0xF);
 	uint32_t csa = (uint32_t)((tex0 >> 56) & 0x1F);
 	if (tw > 1024 || th > 1024) return 0;
+	if (psm == 0x24 || psm == 0x2C) /* PSMT4HL/HH: a texture the game relocated (fonts) */
+	{
+		for (int i = 0; i < reloc_n; i++)
+			if (relocs[i].dst == tbp && relocs[i].fmt == psm)
+			{
+				const tex_rec* r = tex_rec_find(relocs[i].src);
+				if (!r || r->psm == 0x24 || r->psm == 0x2C) return 0;
+				uint64_t t2 = (uint64_t)r->dest | ((uint64_t)r->width << 14) | ((uint64_t)r->psm << 20) |
+				              (tex0 & (0xFull << 26)) | (tex0 & (0xFull << 30)) | (tex0 & (3ull << 34)) |
+				              ((uint64_t)r->clutdest << 37) | ((uint64_t)(r->clutpsm & 0xF) << 51);
+				return gs_decode_tex0(t2, dst, w_out, h_out);
+			}
+		return 0;
+	}
 	uint32_t width = tbw * 64u;
 	if (!width) width = 64;
 	uint32_t base = tbp * 256u;
@@ -730,6 +815,14 @@ uint32_t bridge_put_draw_env(uint32_t packet)
 		gk_logf("GS put-draw-env packet=0x%lx xyoffset=(%lu,%lu) scissor=0x%llx",
 		        (unsigned long)packet, (unsigned long)((gs.xyoffset & 0xFFFF) >> 4),
 		        (unsigned long)(((gs.xyoffset >> 32) & 0xFFFF) >> 4), (unsigned long long)gs.scissor);
+	return 0;
+}
+
+uint32_t bridge_pc_texture_relocate(uint32_t dst, uint32_t src, uint32_t fmt)
+{
+	gs_texture_relocate(dst, src, fmt);
+	gk_logf("GS texture-relocate dst=0x%lx src=0x%lx fmt=0x%lx known=%d",
+	        (unsigned long)dst, (unsigned long)src, (unsigned long)fmt, tex_rec_find(src) != NULL);
 	return 0;
 }
 

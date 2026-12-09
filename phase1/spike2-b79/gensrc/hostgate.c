@@ -43,6 +43,7 @@
 #include "gklite_dgo.h"
 #include "gs_ps2.h"
 #include "gs_raster.h"
+#include "texview_gs.h"
 #include "gmath.h"
 
 static int fails;
@@ -1004,6 +1005,41 @@ int main(void)
 				snprintf(b, sizeof(b), "GS79 raster 400x240 lit-in-text-box=%d lit-lower-half=%d\n", lit_box, lit_low);
 				gate_out(b);
 				ok = ok && lit_box > 100 && lit_low == 0;
+			}
+			/* the font path: a 32x16 4-bit texture + 32-bit CLUT written
+			 * into VRAM in GS layout (synthetic pattern), noted as a
+			 * texture, relocated to PSMT4HL the way setup-font-texture!
+			 * moves the font; decoding the relocated TEX0 must give the
+			 * same image as the original. */
+			{
+				uint8_t* m = gs_vram();
+				const uint32_t tbp = 0x2000, cbp = 0x2400;
+				for (uint32_t y = 0; y < 16; y++)
+					for (uint32_t x = 0; x < 32; x++)
+					{
+						uint32_t na = tbp * 512u + gs_addr4(x, y, 128u), idx = (x + y) & 15u;
+						m[na / 2] = (na & 1) ? (uint8_t)((m[na / 2] & 0x0F) | (idx << 4)) : (uint8_t)((m[na / 2] & 0xF0) | idx);
+					}
+				for (uint32_t i = 0; i < 16; i++)
+				{
+					uint32_t cx = (i & 7u), cy = (i >> 3) & 1u;
+					uint32_t col = 0x80000000u | (i * 16u) | ((255u - i * 16u) << 8);
+					memcpy(m + cbp * 256u + gs_addr32(cx, cy, 64u), &col, 4);
+				}
+				gs_note_texture(tbp, 2, 0x14, 0x00, cbp, 32, 16);
+				gs_texture_relocate(0x3800, tbp, 0x24);
+				static uint32_t a_img[32 * 16], b_img[32 * 16];
+				uint32_t w1 = 0, h1 = 0, w2 = 0, h2 = 0;
+				uint64_t t_orig = (uint64_t)tbp | (2ull << 14) | (0x14ull << 20) | (5ull << 26) | (4ull << 30) | (1ull << 34) | ((uint64_t)cbp << 37);
+				uint64_t t_rel = (uint64_t)0x3800 | (2ull << 14) | (0x24ull << 20) | (5ull << 26) | (4ull << 30) | (1ull << 34) | (0x3900ull << 37);
+				int d1 = gs_decode_tex0(t_orig, a_img, &w1, &h1);
+				int d2 = gs_decode_tex0(t_rel, b_img, &w2, &h2);
+				int same = d1 && d2 && w1 == 32 && h1 == 16 && memcmp(a_img, b_img, sizeof(a_img)) == 0;
+				int pattern = d1 && a_img[0] == (0xFF000000u | (255u << 8)) && a_img[5] == (0xFF000000u | 80u | ((255u - 80u) << 8));
+				snprintf(b, sizeof(b), "GS79 font-reloc decode=%d/%d same=%d pattern=%d px0=0x%08lx px5=0x%08lx\n",
+				         d1, d2, same, pattern, (unsigned long)a_img[0], (unsigned long)a_img[5]);
+				gate_out(b);
+				ok = ok && same && pattern;
 			}
 			snprintf(b, sizeof(b), "GS79 summary game-text-prims=%d verdict=%s\n", ok, ok ? "PASS" : "FAIL");
 			gate_out(b);

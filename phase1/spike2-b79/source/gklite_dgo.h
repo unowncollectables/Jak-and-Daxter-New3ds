@@ -77,6 +77,7 @@ typedef struct {
 	uint32_t bytes;      /* payload bytes placed */
 	uint32_t interned_syms;
 	uint32_t interned_types;
+	uint32_t relocated;  /* Build 79: relocate methods run (texture pages) */
 	uint32_t last_obj;   /* Build 78: EE pointer of the last data object logged in (placed + 4) */
 	uint32_t typed_tops; /* Build 78: objects whose first word linked to a type (a GOAL basic at +4) */
 } gk_dgo_result;

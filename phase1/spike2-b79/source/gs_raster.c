@@ -41,7 +41,7 @@ static const tex_ent* tex_get(uint64_t tex0)
 		texc_gen = gs_vram_gen;
 	}
 	/* never uploaded: draw with the vertex colour (no texture yet) */
-	if (!gs_vram_page_written((uint32_t)(tex0 & 0x3FFF) * 256u))
+	if (!gs_tex0_available(tex0))
 		return NULL;
 	int lru = 0;
 	for (int i = 0; i < TEXC_N; i++)

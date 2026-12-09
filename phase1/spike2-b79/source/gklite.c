@@ -2562,6 +2562,7 @@ void gk_init(void)
 	/* Build 79: the game's draw commands and texture uploads go to the
 	 * GS model (gs_ps2.c) instead of C stubs */
 	gk_set_sym_value("__send-gfx-dma-chain", (uint32_t)(uintptr_t)bridge_send_gfx_dma_chain - base);
+	gk_set_sym_value("__pc-texture-relocate", (uint32_t)(uintptr_t)bridge_pc_texture_relocate - base);
 	gk_set_sym_value("put-draw-env", (uint32_t)(uintptr_t)bridge_put_draw_env - base);
 	gk_set_sym_value("__pc-texture-upload-now", (uint32_t)(uintptr_t)bridge_pc_texture_upload_now - base);
 	gk_bind_cstubs();

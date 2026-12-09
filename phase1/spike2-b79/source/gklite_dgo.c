@@ -352,7 +352,6 @@ static int load_object(FILE* f, const char* dgo_name, uint32_t idx,
                        gk_dgo_heap* heap, uint32_t flags,
                        gk_dgo_result* res)
 {
-	(void)flags;
 	uint32_t head[4];
 	if (read_to_host(f, (uint8_t*)head, 16) != 0)
 		return -3;
@@ -469,6 +468,23 @@ static int load_object(FILE* f, const char* dgo_name, uint32_t idx,
 
 		res->bytes += data_size;
 		if (partial) res->partial++; else res->linked++;
+		/* Build 79: run the object's relocate method (method 7), as the
+		 * PS2 kernel's linker does for data objects it executes. Only
+		 * for texture pages and the tpage directory this build: their
+		 * relocate is what registers a page with the game's texture
+		 * system and uploads it (the font comes from here). */
+		if ((flags & GK_DGO_FLAG_EXECUTE) && top_ok && !partial &&
+		    (strcmp(c.top_type, "texture-page") == 0 || strcmp(c.top_type, "texture-page-dir") == 0))
+		{
+			uint32_t type_off = ee_rd32(placed);
+			uint32_t m7 = ee_rd32(type_off + 16u + 4u * 7u);
+			if (m7)
+			{
+				gk_call3((const void*)(gk_ee_base + m7), gk_ee_base, 0, GK_SYMTAB_OFF,
+				         top, gk_sym_value("global"), GK_SYMTAB_OFF);
+				res->relocated++;
+			}
+		}
 		gk_logf("DGOOBJ %s i=%lu name=%s class=%s place=0x%lx obj=0x%lx top=%s size=%lu fixups=%lu sym=%lu typ=%lu verdict=%s",
 		        dgo_name, (unsigned long)idx, obj_name,
 		        head[2] == 4 ? "V4-DATA" : "V2-DATA",

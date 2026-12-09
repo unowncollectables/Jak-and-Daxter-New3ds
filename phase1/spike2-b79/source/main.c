@@ -11369,6 +11369,24 @@ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
 	bottomUiPresent();
 	if (logFile)
 		fflush(logFile);
+	/* Your GAME.CGO: its texture pages (the font among them) link in the
+	 * PS2 layout and run their own relocate method, which registers and
+	 * uploads them; then the game's font setup finds its font. */
+	{
+		gk_dgo_result gr;
+		int grc = gk_dgo_load_c("GAME.CGO",
+			GK_DGO_FLAG_OUTPUT_LOAD | GK_DGO_FLAG_OUTPUT_LOAD_TRUE | GK_DGO_FLAG_EXECUTE, &gr);
+		snprintf(buf, sizeof(buf), "LIVE GAME.CGO rc=%d objs=%lu linked=%lu relocated=%lu code=%lu\n",
+		         grc, (unsigned long)gr.objs, (unsigned long)gr.linked,
+		         (unsigned long)gr.relocated, (unsigned long)gr.code_objs);
+		logLine(buf);
+		uint32_t fs = gk_func_value("gk-b79-font-setup");
+		uint32_t fr = (grc == 0 && fs) ? gk_call1((const void*)(gk_ee_base + fs), ee, 0, symtab, 0) : 0;
+		snprintf(buf, sizeof(buf), "LIVE font %s\n", fr == 1 ? "found (text uses your font)" : "missing (text draws as bars)");
+		logLine(buf);
+		if (logFile)
+			fflush(logFile);
+	}
 	uint32_t frames = 0;
 	while (aptMainLoop())
 	{
