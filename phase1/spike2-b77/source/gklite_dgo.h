@@ -42,7 +42,7 @@
 #include "gklite.h"
 
 #define GK_DGO_LEVEL_OFF  0x2D00000u /* Build 77: above the 40 MiB global heap (arena stays 19 MiB) */
-#define GK_DGO_LEVEL_SIZE (GK_EE_SIZE - GK_DGO_LEVEL_OFF) /* 19 MiB */
+#define GK_DGO_LEVEL_SIZE (GK_SCRATCH_OFF - GK_DGO_LEVEL_OFF) /* 19 MiB - 128 KiB (Build 77: scratchpad + dram stack at the top) */
 
 /* link-flag bitfield (goal_src/jak1/engine/load/load-dgo.gc) */
 #define GK_DGO_FLAG_OUTPUT_LOAD       0x1u

@@ -869,7 +869,9 @@ int main(void)
 			gate_out(b);
 		}
 		gate_out("PLAY call (play #f #f)\n");
-		uint32_t r = gk_call2(FN("play"), gk_ee_base, 0, GK_SYMTAB_OFF, f, f);
+		/* the symbol's value: the last (play) defun wins, as at load (the
+		 * Build 77 ARM override follows level.gc's) */
+		uint32_t r = gk_call2((const void*)(gk_ee_base + gk_sym_value("play")), gk_ee_base, 0, GK_SYMTAB_OFF, f, f);
 		int ok = (r == 0u);
 		if (!ok) fails++;
 		snprintf(b, sizeof(b), "PLAY returned 0x%lx verdict=%s\n", (unsigned long)r, ok ? "PASS" : "FAIL");
@@ -881,17 +883,30 @@ int main(void)
 		 * C kernel's main loop calls once per frame. play's (on #t)
 		 * spawned the display process (display-loop); with the ARM
 		 * thread bridges its main thread starts and suspends. */
-		for (int frame = 0; frame < 3; frame++)
+		/* Build 77: 60 frames (one second at 60 Hz). Every frame must
+		 * resume and suspend the display process at least. */
+		int idle_frames = 0;
+		for (int frame = 0; frame < 60; frame++)
 		{
 			uint32_t s0 = gk_thread_starts, r0 = gk_thread_resumes, p0 = gk_thread_suspends;
-			uint32_t r = gk_call1(FN("kernel-dispatcher"), gk_ee_base, 0, GK_SYMTAB_OFF, 0);
-			snprintf(b, sizeof(b), "DISPATCH frame=%d ret=0x%lx starts=%lu resumes=%lu suspends=%lu\n",
-			         frame, (unsigned long)r,
-			         (unsigned long)(gk_thread_starts - s0),
-			         (unsigned long)(gk_thread_resumes - r0),
-			         (unsigned long)(gk_thread_suspends - p0));
-			gate_out(b);
+			uint32_t r = gk_call1((const void*)(gk_ee_base + gk_sym_value("kernel-dispatcher")), gk_ee_base, 0, GK_SYMTAB_OFF, 0);
+			if (gk_thread_resumes == r0 || gk_thread_suspends == p0)
+				idle_frames++;
+			if (frame < 3 || frame == 59)
+			{
+				snprintf(b, sizeof(b), "DISPATCH frame=%d ret=0x%lx starts=%lu resumes=%lu suspends=%lu\n",
+				         frame, (unsigned long)r,
+				         (unsigned long)(gk_thread_starts - s0),
+				         (unsigned long)(gk_thread_resumes - r0),
+				         (unsigned long)(gk_thread_suspends - p0));
+				gate_out(b);
+			}
 		}
+		snprintf(b, sizeof(b), "DISPATCH summary frames=60 idle=%d verdict=%s\n",
+		         idle_frames, idle_frames ? "FAIL" : "PASS");
+		if (idle_frames)
+			fails++;
+		gate_out(b);
 		gk_census("post-dispatch");
 	}
 #endif

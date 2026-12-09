@@ -71,10 +71,10 @@ index 0c93cb38c..a81711e9c 100644
  target_link_libraries(build_actor common Zydis capstone compiler)
 diff --git a/goalc/armv6_slice_main.cpp b/goalc/armv6_slice_main.cpp
 new file mode 100644
-index 000000000..752349b5f
+index 000000000..290b51486
 --- /dev/null
 +++ b/goalc/armv6_slice_main.cpp
-@@ -0,0 +1,501 @@
+@@ -0,0 +1,511 @@
 +/*!
 + * @file armv6_slice_main.cpp (AI-assisted)
 + * Driver for the ARMv6 text target: binary `goalc-armv6-slice`.
@@ -534,6 +534,16 @@ index 000000000..752349b5f
 +    for (auto& r : rows) {
 +      m += fmt::format("\t{}, /* {} */\n", r.size, r.name);
 +    }
++    m += "};\n";
++    // Build 77: heap-base (process types): activate puts the main thread
++    // at (&-> proc stack heap-base); 0 for camera-combiner put its thread
++    // on its own fields.
++    m += "#define GK_HAVE_TYPE_HEAP_BASES 1\n";
++    m += "static const unsigned short gk_type_heap_bases[GK_TYPE_COUNT] = {\n";
++    for (auto& r : rows) {
++      Type* ht = compiler.type_system().lookup_type_no_throw(r.name);
++      m += fmt::format("\t{}, /* {} */\n", ht ? ht->heap_base() : 0, r.name);
++    }
 +    m += "};\n\n";
 +
 +    // statics offsets: none. Each (define <name> <static>) is a
@@ -625,10 +635,10 @@ index 8fbb29ed7..2bdfe2ba7 100644
    FileEnv* m_fe = nullptr;
 diff --git a/goalc/compiler/CodeGenerator_armv6.cpp b/goalc/compiler/CodeGenerator_armv6.cpp
 new file mode 100644
-index 000000000..51a7fb540
+index 000000000..8d479e0c8
 --- /dev/null
 +++ b/goalc/compiler/CodeGenerator_armv6.cpp
-@@ -0,0 +1,848 @@
+@@ -0,0 +1,861 @@
 +/*!
 + * @file CodeGenerator_armv6.cpp (AI-assisted)
 + * The ARMv6 text target's code generator: emits a complete gk-lite
@@ -779,10 +789,11 @@ index 000000000..51a7fb540
 +        tag_type = tb->type_name.c_str();
 +      }
 +      if (tag_type) {
-+        align_image(image, 4);
-+        while (image.size() % 16 != 12) {
-+          append_u32(image, 0);
-+        }
++        // Build 77: the object sits at 16k+4, like a bridge allocation
++        // (heap block + 4) and like GOAL's own basics: rtype-of tests the
++        // low 3 bits, and a 16-aligned static task-control read as a
++        // binteger (task-control's symbol fixup rejected all 38).
++        align_image(image, 16);
 +        m_armv6_output.statics.fixups.push_back({int(image.size()) / 4, 3, tag_type});
 +        append_u32(image, 0);
 +      } else {
@@ -848,6 +859,18 @@ index 000000000..51a7fb540
 +  // ---- functions ----
 +  std::string funcs_text;
 +  {
++    // Build 77: a name defun'd twice in one corpus (an ARM override of a
++    // game function) must not reuse the first one's label -- the second
++    // gkfn_play broke the assembler. Later ones get a numbered label; the
++    // top level still stores each into the symbol in load order.
++    std::map<std::string, int> seen_names;
++    for (size_t i = 0; i < m_fe->functions().size(); i++) {
++      auto* f = m_fe->functions().at(i).get();
++      int n = seen_names[f->name()]++;
++      if (n > 0) {
++        f->rename_for_armv6(fmt::format("{}--redef{}", f->name(), n));
++      }
++    }
 +    for (size_t i = 0; i < m_fe->functions().size(); i++) {
 +      auto* f = m_fe->functions().at(i).get();
 +      if (f->is_asm_func) {
@@ -1571,6 +1594,19 @@ index 727b81529..1144f2715 100644
    TypeSystem m_ts;
    std::unique_ptr<GlobalEnv> m_global_env = nullptr;
    std::unique_ptr<None> m_none = nullptr;
+diff --git a/goalc/compiler/Env.h b/goalc/compiler/Env.h
+index c26994e9d..b0b3659f6 100644
+--- a/goalc/compiler/Env.h
++++ b/goalc/compiler/Env.h
+@@ -203,6 +203,8 @@ class FunctionEnv : public DeclareEnv {
+     return m_unnamed_labels.back().get();
+   }
+   const std::string& name() const { return m_name; }
++  // ARMv6 slice target (Build 77): give a redefinition its own asm label
++  void rename_for_armv6(const std::string& n) { m_name = n; }
+ 
+   struct StackSpace {
+     int start_slot;
 diff --git a/goalc/compiler/IR.cpp b/goalc/compiler/IR.cpp
 index 2f7068d59..d0370547c 100644
 --- a/goalc/compiler/IR.cpp
@@ -2126,10 +2162,10 @@ index 5d0b027bd..a176a2fe3 100644
    const RegVal* m_dst = nullptr;
 diff --git a/goalc/compiler/IR_armv6.cpp b/goalc/compiler/IR_armv6.cpp
 new file mode 100644
-index 000000000..ba1b7a3df
+index 000000000..9f9bd5f6d
 --- /dev/null
 +++ b/goalc/compiler/IR_armv6.cpp
-@@ -0,0 +1,1675 @@
+@@ -0,0 +1,1681 @@
 +/*!
 + * @file IR_armv6.cpp (AI-assisted)
 + * ARMv6 text-target code generation for every IR class: the
@@ -2922,12 +2958,18 @@ index 000000000..ba1b7a3df
 +      bool wants_rem = m_kind == IntegerMathKind::IMOD_32 || m_kind == IntegerMathKind::UMOD_32;
 +      const char* helper = is_signed ? (wants_rem ? "__aeabi_idivmod" : "__aeabi_idiv")
 +                                     : (wants_rem ? "__aeabi_uidivmod" : "__aeabi_uidiv");
-+      gen->ins("push {r0, r1, lr}");
++      // Build 77: also r2/r3 -- the helpers are AAPCS calls and clobber
++      // every caller-saved register (make-debug-sphere-table lost sin's
++      // address held in r3 across a (/ 180 10)). The divisor goes through
++      // r12 first so an argument already in r0 survives `mov r0, d`.
++      // The quotient rides the saved-r12 stack slot through the pop.
++      gen->ins("push {r0, r1, r2, r3, r12, lr}");
++      gen->ins(fmt::format("mov r12, {}", get_arg()));
 +      gen->ins(fmt::format("mov r0, {}", d));
-+      gen->ins(fmt::format("mov r1, {}", get_arg()));
++      gen->ins("mov r1, r12");
 +      gen->ins(fmt::format("bl {}", helper));
-+      gen->ins(wants_rem ? "mov r12, r1" : "mov r12, r0");
-+      gen->ins("pop {r0, r1, lr}");
++      gen->ins(wants_rem ? "str r1, [sp, #16]" : "str r0, [sp, #16]");
++      gen->ins("pop {r0, r1, r2, r3, r12, lr}");
 +      gen->ins(fmt::format("mov {}, r12", d));
 +    } break;
 +    default:
@@ -3827,10 +3869,10 @@ index 5bdb7e49a..af7eb119b 100644
  
  ///////////////////
 diff --git a/goalc/compiler/compilation/Define.cpp b/goalc/compiler/compilation/Define.cpp
-index e18cb08fd..f3444ee15 100644
+index e18cb08fd..0bfd8ec14 100644
 --- a/goalc/compiler/compilation/Define.cpp
 +++ b/goalc/compiler/compilation/Define.cpp
-@@ -295,6 +295,20 @@ Val* Compiler::do_set(const goos::Object& form, Val* dest, RegVal* src_in_reg, V
+@@ -295,6 +295,22 @@ Val* Compiler::do_set(const goos::Object& form, Val* dest, RegVal* src_in_reg, V
        // if it is a constant offset, we can use a fancy x86-64 addressing mode to simplify
        env->emit_ir<IR_StoreConstOffset>(form, src_in_reg, base_as_mco->offset,
                                          base_as_mco->base->to_gpr(form, env), load_size);
@@ -3839,12 +3881,14 @@ index e18cb08fd..f3444ee15 100644
 +      // built by hand (cpu-thread's new, relocation) set (-> obj type)
 +      // with a plain store at +0 and never had a tag, so their methods
 +      // dispatched through garbage. Mirror every type store to ptr-4.
-+      if (g_basic_offset_override == 0 && base_as_mco->offset == 0 && load_size == 4) {
++      if (g_basic_offset_override == 0 &&
++          (base_as_mco->offset == 0 || base_as_mco->offset == -4) && load_size == 4) {
 +        const auto& bt = base_as_mco->base->type();
 +        if (m_ts.tc(m_ts.make_typespec("basic"), bt) && bt.base_type() != "symbol" &&
 +            bt.base_type() != "type" && bt.base_type() != "basic" &&
 +            bt.base_type() != "object") {
-+          env->emit_ir<IR_StoreConstOffset>(form, src_in_reg, -4,
++          // Build 77: (-> x type) now addresses the tag (-4); mirror to +0
++          env->emit_ir<IR_StoreConstOffset>(form, src_in_reg, base_as_mco->offset == 0 ? -4 : 0,
 +                                            base_as_mco->base->to_gpr(form, env), 4);
 +        }
 +      }
@@ -3897,10 +3941,35 @@ index 845d6e6ff..7841cda32 100644
    if (m_settings.emit_move_after_return) {
      auto result_reg = env->make_ireg(return_reg->type(), ret_reg_class);
 diff --git a/goalc/compiler/compilation/Type.cpp b/goalc/compiler/compilation/Type.cpp
-index 3305c3bce..cc69a9f6a 100644
+index 3305c3bce..56f47094c 100644
 --- a/goalc/compiler/compilation/Type.cpp
 +++ b/goalc/compiler/compilation/Type.cpp
-@@ -446,7 +446,14 @@ Val* Compiler::compile_deftype(const goos::Object& form, const goos::Object& res
+@@ -127,7 +127,23 @@ RegVal* Compiler::compile_get_method_of_object(const goos::Object& form,
+     info.size = 4;
+     info.sign_extend = false;
+     info.reg = RegClass::GPR_64;
+-    env->emit_ir<IR_LoadConstOffset>(form, runtime_type, -4, object, info);
++    int type_off = -4;
++    // Build 77 (ARMv6 header addressing): a strict basic child carries its
++    // type at +0, which is also there for basics laid out inline (the
++    // levels inside the static *level* group), where ptr-4 is the end of
++    // the previous element, not a tag (vis-clear on level0 dispatched
++    // through a 0 tag). Values typed basic/object/symbol/type/function
++    // (or their children) keep the ptr-4 tag.
++    if (g_basic_offset_override == 0) {
++      auto bt = compile_time_type.base_type();
++      auto ts = m_ts.make_typespec(bt);
++      if (bt != "basic" && m_ts.tc(m_ts.make_typespec("basic"), ts) &&
++          !m_ts.tc(m_ts.make_typespec("symbol"), ts) && !m_ts.tc(m_ts.make_typespec("type"), ts) &&
++          !m_ts.tc(m_ts.make_typespec("function"), ts)) {
++        type_off = 0;
++      }
++    }
++    env->emit_ir<IR_LoadConstOffset>(form, runtime_type, type_off, object, info);
+   } else {
+     // can't look up at runtime
+     runtime_type =
+@@ -446,7 +462,14 @@ Val* Compiler::compile_deftype(const goos::Object& form, const goos::Object& res
      m_symbol_info.add_fwd_dec(state.first, form);
    }
  
@@ -3916,7 +3985,7 @@ index 3305c3bce..cc69a9f6a 100644
      // get the new method of type object. this is new_type in kscheme.cpp
      auto new_type_method = compile_get_method_of_type(form, m_ts.make_typespec("type"), "new", env);
      // call (new 'type 'type-name parent-type flags)
-@@ -459,7 +466,7 @@ Val* Compiler::compile_deftype(const goos::Object& form, const goos::Object& res
+@@ -459,7 +482,7 @@ Val* Compiler::compile_deftype(const goos::Object& form, const goos::Object& res
    }
  
    // Auto-generate (inspect) method
@@ -3925,7 +3994,7 @@ index 3305c3bce..cc69a9f6a 100644
      auto as_structure_type = dynamic_cast<StructureType*>(result.type_info);
      if (as_structure_type) {  // generate the inspect method
        generate_inspector_for_structure_type(form, env, as_structure_type);
-@@ -705,6 +712,25 @@ Val* Compiler::get_field_of_structure(const StructureType* type,
+@@ -705,6 +728,41 @@ Val* Compiler::get_field_of_structure(const StructureType* type,
    Val* result = nullptr;
    int offset = -type->get_offset();
    auto field = m_ts.lookup_field_info(type->get_name(), field_name);
@@ -3939,6 +4008,12 @@ index 3305c3bce..cc69a9f6a 100644
 +  if (g_basic_offset_override == 0 && type->get_name() == "symbol" && field_name == "type") {
 +    offset += 4;
 +  }
++  // Build 77: and its value is the +0 word (the field sits after the
++  // 4-byte type slot, at +4, which is the tag): task-control's symbol
++  // fixup read every (-> sym value) as the tag and gave up.
++  if (g_basic_offset_override == 0 && type->get_name() == "symbol" && field_name == "value") {
++    offset -= 4;
++  }
 +  // ARMv6 slice target (Build 75): type objects are built by gk-lite,
 +  // pointer-relative like the GOAL kernel's (symbol +0, parent +4, size
 +  // +8, heap-base +12, methods +16 -- get_offset_of_method's 16+4*id),
@@ -3948,9 +4023,41 @@ index 3305c3bce..cc69a9f6a 100644
 +  if (g_basic_offset_override == 0 && type->get_name() == "type") {
 +    offset -= 4;
 +  }
++  // Build 77: (-> x type) on any other basic reads the ptr-4 tag, as
++  // rtype-of and dispatch of object values do. The +0 word is only right
++  // when x really is that basic: task-control's fixup loop asks
++  // (= (-> elt type) symbol) of quoted symbols stored in a task-control
++  // array, and a symbol's +0 is its value. (A symbol's ptr-4 is the
++  // previous slot's tag word: symbol.) Stores mirror both words.
++  else if (g_basic_offset_override == 0 && field_name == "type" && type->get_name() != "symbol" &&
++           m_ts.tc(m_ts.make_typespec("basic"), m_ts.make_typespec(type->get_name()))) {
++    offset -= 4;
++  }
    if (field.needs_deref) {
      TypeSpec loc_type = m_ts.make_pointer_typespec(field.type);
      auto loc =
+@@ -900,13 +958,19 @@ Val* Compiler::compile_deref(const goos::Object& form, const goos::Object& _rest
+       ASSERT(di.mem_deref);
+       ASSERT(di.can_deref);
+       Val* loc = nullptr;
++      // Build 77 (ARMv6 header addressing): ARRAY_DATA_OFFSET (12) is
++      // relative to a basic's GOAL address (type at -4). Here the type
++      // is at +0, so data starts at +16, as the (-> arr data) field and
++      // the static/dynamic layouts already have it. (-> arr i) read one
++      // element early: *task-controls* 0 was its content-type.
++      const int array_data_offset = ARRAY_DATA_OFFSET + (g_basic_offset_override == 0 ? 4 : 0);
+ 
+       if (has_constant_idx) {
+         loc = fe->alloc_val<MemoryOffsetConstantVal>(
+-            loc_type, result, ARRAY_DATA_OFFSET + di.stride * constant_index_value);
++            loc_type, result, array_data_offset + di.stride * constant_index_value);
+       } else {
+         // the total offset is 12 + stride * idx
+-        auto arr_off = compile_integer(ARRAY_DATA_OFFSET, env)->to_gpr(form, env);
++        auto arr_off = compile_integer(array_data_offset, env)->to_gpr(form, env);
+         RegVal* offset = fe->make_gpr(TypeSpec("int"));
+         compile_constant_product(form, offset, index_value, di.stride, env);
+         env->emit_ir<IR_IntegerMath>(form, IntegerMathKind::ADD_64, offset, arr_off);
 diff --git a/goalc/emitter/IGenARMv6Text.cpp b/goalc/emitter/IGenARMv6Text.cpp
 new file mode 100644
 index 000000000..ef39422ad

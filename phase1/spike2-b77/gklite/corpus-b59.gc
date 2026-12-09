@@ -4953,7 +4953,8 @@
 
 ;; ==== Build 57: KERNEL.CGO ARMv6 objects (boot inventory) ====
 ;; PC_PORT scratchpad stubs (real #cond block does (new 'global) — skipped)
-(define *fake-scratchpad-data* (the pointer 0))
+(define *fake-scratchpad-data* (the pointer #x3fe0000))
+(define *dram-stack* (the-as (pointer uint8) #x3ff0000))
 (define *fake-scratchpad-stack* *fake-scratchpad-data*)
 (defmacro scratchpad-start () '*fake-scratchpad-data*)
 
@@ -9086,7 +9087,114 @@
     (.outer.product.b.vf vf4 vf3 vf2 acc)
     (.svf (&-> arg0 quad) vf4)
     arg0))
-;; SKIP (game gap): defun closest-pt-in-triangle
+(defun closest-pt-in-triangle ((arg0 vector) (arg1 vector) (arg2 matrix) (arg3 vector))
+  "arg2 is the vertices of the triangle, arg3 is the normal, arg1 is the input point, arg0 is the output."
+  ;; (declare (print-asm))
+  (local-vars (v1-0 uint) (v1-4 uint) (v1-5 uint) (v1-6 uint) (v1-7 uint) (v1-10 uint) (a0-1 uint) (a1-1 uint))
+  (rlet ((acc :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf10 :class vf)
+         (vf11 :class vf)
+         (vf12 :class vf)
+         (vf13 :class vf)
+         (vf14 :class vf)
+         (vf15 :class vf)
+         (vf16 :class vf)
+         (vf17 :class vf)
+         (vf18 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf)
+         (vf5 :class vf)
+         (vf6 :class vf)
+         (vf7 :class vf)
+         (vf8 :class vf)
+         (vf9 :class vf))
+    (init-vf0-vector)
+    (nop!)
+    (nop!)
+    (.lvf vf3 (&-> arg2 vector 1 quad))
+    (nop!)
+    (.lvf vf4 (&-> arg2 vector 2 quad))
+    (nop!)
+    (.lvf vf5 (&-> arg1 quad))
+    (.sub.vf vf6 vf3 vf4)
+    (.lvf vf2 (&-> arg2 vector 0 quad))
+    (.sub.vf vf7 vf3 vf5)
+    (.lvf vf1 (&-> arg3 quad))
+    (.sub.vf vf8 vf3 vf2)
+    (.sub.vf vf9 vf5 vf4)
+    (.sub.vf vf10 vf5 vf2)
+    (.outer.product.a.vf acc vf7 vf8)
+    (.outer.product.b.vf vf14 vf8 vf7 acc)
+    (.outer.product.a.vf acc vf6 vf7)
+    (.outer.product.b.vf vf15 vf7 vf6 acc)
+    (.mul.vf vf11 vf14 vf1)
+    (.outer.product.a.vf acc vf9 vf10)
+    (.outer.product.b.vf vf16 vf10 vf9 acc)
+    (.mul.vf vf12 vf15 vf1)
+    (.add.x.vf.y vf11 vf11 vf11)
+    (.mul.vf vf13 vf16 vf1)
+    (.add.x.vf.y vf12 vf12 vf12)
+    (.add.x.vf.y vf13 vf13 vf13)
+    (.add.z.vf.y vf11 vf11 vf11)
+    (.add.z.vf.y vf12 vf12 vf12)
+    (.add.z.vf.y vf13 vf13 vf13)
+    ;; og:preserve-this these types were changed to uint to make this copy 64 bits.
+    (.mov v1-0 vf11)
+    (.mov a1-1 vf12)
+    (.mov a0-1 vf13)
+    (let* ((v1-1 (shr (the-as int v1-0) 63))
+           (a1-2 (shr (the-as int a1-1) 63))
+           (a0-2 (shr (the-as int a0-1) 63))
+           (a1-3 (* a1-2 2))
+           (a0-3 (* a0-2 4))
+           (v1-3 (logior (logior v1-1 a1-3) a0-3)))
+      (b! (nonzero? v1-3) cfg-3 :delay (set! v1-4 (the-as uint (+ v1-3 -1)))))
+    (.sub.vf vf17 vf5 vf2)
+    (.mov.vf.w vf18 vf0)
+    (.outer.product.a.vf acc vf17 vf1)
+    (.outer.product.b.vf vf18 vf1 vf17 acc)
+    (.outer.product.a.vf acc vf1 vf18)
+    (.outer.product.b.vf vf18 vf18 vf1 acc)
+    (.add.vf.xyz vf18 vf18 vf2)
+    (b! #t cfg-24 :delay (.svf (&-> arg0 quad) vf18))
+    (nop!)
+    (label cfg-3)
+    (b! (nonzero? v1-4) cfg-6 :delay (set! v1-5 (the-as uint (+ v1-4 -1))))
+    (vector-segment-distance-point! arg1 (the-as vector (-> arg2 vector)) (-> arg2 vector 1) arg0)
+    (goto cfg-24)
+    (label cfg-6)
+    (b! (nonzero? v1-5) cfg-9 :delay (set! v1-6 (the-as uint (+ v1-5 -1))))
+    (vector-segment-distance-point! arg1 (-> arg2 vector 1) (-> arg2 vector 2) arg0)
+    (goto cfg-24)
+    (label cfg-9)
+    (b! (nonzero? v1-6) cfg-14 :delay (set! v1-7 (the-as uint (+ v1-6 -1))))
+    (let ((f30-0 (vector-segment-distance-point! arg1 (-> arg2 vector 1) (the-as vector (-> arg2 vector)) arg0))
+          (s3-0 (new 'stack-no-clear 'vector)))
+      (if (< (vector-segment-distance-point! arg1 (-> arg2 vector 1) (-> arg2 vector 2) s3-0) f30-0)
+        (set! (-> arg0 quad) (-> s3-0 quad))))
+    (goto cfg-24)
+    (label cfg-14)
+    (b! (nonzero? v1-7) cfg-17 :delay (set! v1-10 (the-as uint (+ v1-7 -1))))
+    (vector-segment-distance-point! arg1 (-> arg2 vector 2) (the-as vector (-> arg2 vector)) arg0)
+    (goto cfg-24)
+    (label cfg-17)
+    (b! (nonzero? v1-10) cfg-22)
+    (let ((f30-1 (vector-segment-distance-point! arg1 (the-as vector (-> arg2 vector)) (-> arg2 vector 1) arg0))
+          (s3-1 (new 'stack-no-clear 'vector)))
+      (if (< (vector-segment-distance-point! arg1 (the-as vector (-> arg2 vector)) (-> arg2 vector 2) s3-1) f30-1)
+        (set! (-> arg0 quad) (-> s3-1 quad))))
+    (goto cfg-24)
+    (label cfg-22)
+    (let ((f30-2 (vector-segment-distance-point! arg1 (-> arg2 vector 2) (the-as vector (-> arg2 vector)) arg0))
+          (s3-2 (new 'stack-no-clear 'vector)))
+      (if (< (vector-segment-distance-point! arg1 (-> arg2 vector 2) (-> arg2 vector 1) s3-2) f30-2)
+        (set! (-> arg0 quad) (-> s3-2 quad))))
+    (label cfg-24)
+    0
+    (none)))
 (defun point-in-triangle-cross ((arg0 vector) (arg1 vector) (arg2 vector) (arg3 vector) (arg4 vector))
   "Check if point is in the triangle using cross product check (so you have to get the order of points right)"
   (local-vars (v1-0 int) (a0-1 int) (a1-1 int))
@@ -10820,7 +10928,34 @@
 (defmacro dma-buffer-add-uint128 (buf &rest body)
   "Add 128-bit words to a dma-buffer. See dma-buffer-add-base-data"
   `(dma-buffer-add-base-data ,buf uint128 ,body))
-;; SKIP (game gap): defun dma-buffer-add-vu-function
+(defun dma-buffer-add-vu-function ((dma-buf dma-buffer) (vu-func vu-function) (flush-path-3 int))
+  "Add DMA tags to load the given VU function. The destination in vu instruction memory
+   is specific inside the vu-function. This does NOT copy the vu-function into the buffer,
+   but creates a reference to the existing VU function."
+  ;; The first 4 bytes of a vu-function object's data are discarded because they aren't aligned.
+  (let ((func-ptr (the-as pointer (&-> vu-func data 4)))
+        ;; og:preserve-this we rely on the vu functions being empty on pc
+        (qlen (#if PC_PORT 0 (-> vu-func qlength))) ;; number of quadwords
+        (origin (-> vu-func origin)) ;; destination address in VU instruction memory.
+        )
+    ;; loop until whole program is transferred.
+    (while (> qlen 0)
+      ;; transfer up to 127 quadwords at a single time.
+      (let ((qwc-now (min 127 qlen)))
+        ;; Set up DMA to transfer the data from the vu-function
+        ;; ref id = reference to data outside of the buffer.
+        (dma-buffer-add-ref-vif2 dma-buf
+                                 qwc-now
+                                 func-ptr
+                                 ;; Set up first vifcode as a flush.
+                                 (new 'static 'vif-tag :cmd (if (zero? flush-path-3) (vif-cmd flushe) (vif-cmd flusha)))
+                                 ;; next vifcode, transfer microprogram. This is in 64-bit units (VU instructions)
+                                 (new 'static 'vif-tag :cmd (vif-cmd mpg) :num (shl qwc-now 1) :imm origin))
+        ;; increment by qwc-now quadwords.
+        (&+! func-ptr (* qwc-now 16))
+        (set! qlen (- qlen qwc-now))
+        (+! origin (* qwc-now 2)))))
+  #f)
 (defun dma-buffer-send ((chan dma-bank) (buf dma-buffer))
   "Send the DMA buffer! DOES NOT TRANSFER TAG, you probably want dma-buffer-send-chain instead."
   (when (< (-> buf allocated-length) (&- (-> buf base) (-> buf data)))
@@ -10904,8 +11039,37 @@
   `(let ((,(caar bindings) ,(cadar bindings))) (with-dma-bucket (,(caar bindings) ,bucket-group ,(cadr bindings)) ,@body)))
 
 ;; ---- goal_src/jak1/engine/dma/dma-bucket.gc ----
-;; SKIP (game gap): defun dma-buffer-add-buckets
-;; SKIP (game gap): defun dma-buffer-patch-buckets
+(defun dma-buffer-add-buckets ((dma-buf dma-buffer) (count int))
+  "Add count buckets. Each bucket is initialized as empty and won't transfer anything."
+  (let* ((initial-bucket (the-as dma-bucket (-> dma-buf base)))
+         (current-bucket initial-bucket))
+    ;;(let ((current-bucket (the-as dma-bucket (-> dma-buf base))))
+    (dotimes (i count)
+      ;; set the DMA tag to next, with a qwc of zero.
+      ;; the address is set to the next bucket.
+      ;; By default, this will do no transfer and just move on in the dma-buf.
+      ;; Data will be added to the bucket later.
+      (set! (-> current-bucket tag)
+            (new 'static 'dma-tag :id (dma-tag-id next) :addr (the-as int (&+ (the-as pointer current-bucket) 16))))
+      ;; Set the last pointer to point to this tag (this lives in the 8 byte gap)
+      (set! (-> current-bucket last) (the-as (pointer dma-tag) current-bucket))
+      ;; Advance to next bucket.
+      (&+! current-bucket 16))
+    ;; update base ptr of dma-buffer to point after the buckets.
+    (set! (-> dma-buf base) (the-as pointer current-bucket))
+    (the (inline-array dma-bucket) initial-bucket)))
+(defun dma-buffer-patch-buckets ((bucket (inline-array dma-bucket)) (count int))
+  "After adding all data to buckets, call this to stitch together the chains for
+  count consecutive buckets"
+  (when (nonzero? bucket)
+    (dotimes (i count)
+      ;; set last tag's address to the next bucket.
+      (set! (-> bucket 0 last 0 addr) (the-as int (the-as pointer (-> bucket 1))))
+      ;; clear last pointer.
+      (set! (-> bucket 0 last) (the-as (pointer dma-tag) 0))
+      ;; next bucket
+      (set! bucket (the-as (inline-array dma-bucket) (-> bucket 1)))))
+  bucket)
 (defun dma-bucket-insert-tag ((base (inline-array dma-bucket)) (idx bucket-id) (tag-start pointer) (tag-end (pointer dma-tag)))
   "Add a DMA chain to the bucket"
   ;; find the bucket
@@ -11113,11 +11277,189 @@
         (+! byte-idx packet-size)
         (&+! data packet-size)))
     (- byte-idx (shl words 2))))
-;; SKIP (game gap): defun disasm-dma-tag
+(defun disasm-dma-tag ((arg0 dma-tag) (arg1 symbol))
+  (format arg1 "(dma-tag ")
+  (format arg1 "~s" (enum->string dma-tag-id (-> arg0 id)))
+  (if (> (the-as uint (-> arg0 addr)) 0) (format arg1 " :addr #x~8x" (-> arg0 addr)))
+  (if (> (the-as uint (-> arg0 qwc)) 0) (format arg1 " :qwc ~d" (-> arg0 qwc)))
+  (if (> (the-as uint (-> arg0 spr)) 0) (format arg1 " :spr ~d" (-> arg0 spr)))
+  (if (> (the-as uint (-> arg0 irq)) 0) (format arg1 " :irq ~d" (-> arg0 irq)))
+  (if (> (the-as uint (-> arg0 pce)) 0) (format arg1 " :pce ~d" (-> arg0 pce)))
+  (format arg1 ")~%")
+  (none))
 (define *dma-disasm* #t)
 (defmacro disasm-dma-buffer (buff)
   `(disasm-dma-list (the dma-packet (-> ,buff data-buffer)) 'details #t #t 0))
-;; SKIP (game gap): defun disasm-dma-list
+(defun disasm-dma-list ((data dma-packet) (mode symbol) (verbose symbol) (stream symbol) (expected-size int))
+  "Disassemble a dma list, starting from the given packet."
+  (local-vars
+    (addr object)
+    (data-2 dma-packet)
+    (qwc int)
+    (ra-1 object)
+    (ra-2 object)
+    (call-depth int)
+    (current-tag dma-tag))
+  ;; this is a little messed up because of stack spills.
+  (set! data-2 data)
+  (let ((mode-2 mode)
+        (verbose-2 verbose)
+        (stream-2 stream)
+        (expected-size-2 expected-size))
+    (if verbose-2 (format stream-2 "~%--- ~X -----------------------------~%" data-2))
+    ;; the end-condition will get set to #t when the end of the chain is reached,
+    ;; or 'error if invalid data is found.
+    (let ((end-condition #f))
+      ;; statistics
+      (let ((total-qwc 0)
+            (total-tags 0))
+        (set! addr 0)
+        (set! qwc 0)
+        ;; for the "call" feature
+        (set! ra-1 0)
+        (set! ra-2 1)
+        (set! call-depth -1)
+        ;; the tag we're currently exploring.
+        (set! current-tag (new 'static 'dma-tag))
+        ;; loop until tag is done
+        (while (not end-condition)
+          ;; first, we should verify that the data pointer is valid so we don't crash
+          (cond
+            ((not (valid? data-2 (the-as type #f) "dma-list tag pointer" #t stream-2))
+             (format stream-2 "ERROR: dma-list tag pointer invalid~%")
+             (set! end-condition 'error))
+            (else
+             ;; load the tag
+             (set! current-tag (-> data-2 dma))
+             ;; check the address. it is unset on the first pass so we skip this check then.
+             (when (not (or (zero? total-tags) (valid? addr (the-as type #f) "dma-list data pointer" #t stream-2)))
+               (format stream-2 "ERROR: dma-list data pointer invalid~%")
+               (set! end-condition 'error))
+             ;; check that the tag's value makes sense.
+             (when (nonzero? (logand #x3ff0000 (the-as int current-tag)))
+               (format stream-2 "ERROR: dma tag has data in reserved bits ~X~%")
+               (set! end-condition 'error))))
+          ;; next, disassembly the dma-tag.
+          ;; only do it if verbose is set, or we have encountered an error.
+          (when (or verbose-2 (= end-condition 'error))
+            (format stream-2 "#x~8x: " data-2)
+            (cond
+              ((zero? call-depth) (format stream-2 "  "))
+              ((= call-depth 1) (format stream-2 "    ")))
+            (disasm-dma-tag current-tag stream-2))
+          ;; now the dma data.
+          (if end-condition
+            (none) ;; do nothing if we want to end.
+            (cond
+              ;; check if we are an addr in addr field dma tag.
+              ((or (zero? (+ (the-as uint (-> current-tag id)) (the-as uint -3))) ;; ref
+                   (zero? (+ (the-as uint (-> current-tag id)) (the-as uint -4))) ;; refs
+                   (zero? (-> current-tag id)) ;; refe
+                   )
+               ;; set addresss and qwc from the tag.
+               (set! addr (-> current-tag addr))
+               (set! qwc (the-as int (-> current-tag qwc)))
+               ;; optionally disassemble vif tags.
+               (if mode-2
+                 ;; I don't quite understand this. The first thing is for the tag transferred due to tte.
+                 ;; but I don't understand what the v0-9 offset is.
+                 (let ((v0-9 (disasm-vif-tag (&-> data-2 vif0) 2 stream-2 (= mode-2 'details))))
+                   (disasm-vif-tag (the-as (pointer vif-tag) (+ (the-as uint addr) (the-as uint v0-9)))
+                                   (the-as int (- (shl (the-as int qwc) 2) (the-as uint (sar v0-9 2))))
+                                   stream-2
+                                   (= mode-2 'details))))
+               ;; move on to next dma-packet. it is adjacent in memory for these modes.
+               (set! data-2 (the-as dma-packet (&-> (the-as (pointer uint64) data-2) 2)))
+               ;; if we were a refe, it is now the end!
+               (if (zero? (-> current-tag id)) ;; check refe.
+                 (set! end-condition #t)))
+              (else
+               (cond
+                 ((= (-> current-tag id) (dma-tag-id cnt))
+                  ;; cnt: address is after tag, next tag is after data.
+                  ;; get the address from after the tag
+                  (set! addr (&-> (the-as (pointer uint64) data-2) 2))
+                  ;; qwc from the tag
+                  (set! qwc (the-as int (-> current-tag qwc)))
+                  ;; disassemble vif.
+                  (if mode-2
+                    (disasm-vif-tag (the-as (pointer vif-tag) (&-> (the-as (pointer uint64) data-2) 1))
+                                    (the-as int (+ (shl (the-as int qwc) 2) 2))
+                                    stream-2
+                                    (= mode-2 'details)))
+                  ;; next data is after vif data.
+                  (set! data-2
+                        (the-as dma-packet (+ (the-as uint data-2) (the-as uint (shl (the-as int (+ (the-as uint qwc) (the-as uint 1))) 4))))))
+                 ((= (-> current-tag id) (dma-tag-id next))
+                  ;; address after tag and qwc in tag.
+                  (set! addr (&-> (the-as (pointer uint64) data-2) 2))
+                  (set! qwc (the-as int (-> current-tag qwc)))
+                  (if mode-2
+                    (disasm-vif-tag (the-as (pointer vif-tag) (&-> (the-as (pointer uint64) data-2) 1))
+                                    (the-as int (+ (shl (the-as int qwc) 2) 2))
+                                    stream-2
+                                    (= mode-2 'details)))
+                  ;; addr is the next tag. check for infinite loop before continuing.
+                  (when (= data-2 (-> current-tag addr))
+                    (format stream-2 "ERROR: next tag creates infinite loop.~%")
+                    (set! end-condition 'error))
+                  (set! data-2 (the-as dma-packet (-> current-tag addr))))
+                 (else
+                  (cond
+                    ((= (-> current-tag id) (dma-tag-id call))
+                     ;; this "calls" a DMA chain, which should then return to here.
+                     ;; the stack is only two deep.
+                     (set! addr (&-> (the-as (pointer uint64) data-2) 2))
+                     (set! qwc (the-as int (-> current-tag qwc)))
+                     (if mode-2
+                       (disasm-vif-tag (the-as (pointer vif-tag) (&-> (the-as (pointer uint64) data-2) 1))
+                                       (the-as int (+ (shl (the-as int qwc) 2) 2))
+                                       stream-2
+                                       (= mode-2 'details)))
+                     (set! data-2 (the-as dma-packet (-> current-tag addr)))
+                     ;; increment stack
+                     (set! call-depth (+ call-depth 1))
+                     ;; and store the return.
+                     (cond
+                       ((zero? call-depth) (set! ra-1 (&+ (the pointer addr) qwc)))
+                       (else (set! ra-2 (&+ (the pointer addr) qwc)))))
+                    ((= (-> current-tag id) (dma-tag-id ret))
+                     ;; return from a "called" dma chain.
+                     (set! addr (&-> (the-as (pointer uint64) data-2) 2))
+                     (set! qwc (the-as int (-> current-tag qwc)))
+                     (if mode-2
+                       (disasm-vif-tag (the-as (pointer vif-tag) (&-> (the-as (pointer uint64) data-2) 1))
+                                       (the-as int (+ (shl (the-as int qwc) 2) 2))
+                                       stream-2
+                                       (= mode-2 'details)))
+                     ;; restore the address from the stack
+                     ;; likely a case.
+                     (let ((v1-123 call-depth))
+                       (cond
+                         ((zero? v1-123) (set! data-2 (the-as dma-packet ra-1)))
+                         ((= v1-123 1) (set! data-2 (the-as dma-packet ra-2)))
+                         (else (set! end-condition #t))))
+                     (set! call-depth (+ call-depth -1)))
+                    ((= (-> current-tag id) (dma-tag-id end))
+                     (set! addr (&-> (the-as (pointer uint64) data-2) 2))
+                     (set! qwc (the-as int (-> current-tag qwc)))
+                     (set! end-condition #t)
+                     (if mode-2
+                       (disasm-vif-tag (the-as (pointer vif-tag) (&-> (the-as (pointer uint64) data-2) 1))
+                                       (the-as int (+ (shl (the-as int qwc) 2) 2))
+                                       stream-2
+                                       (= mode-2 'details))))
+                    (else (format stream-2 "ERROR: Unknown DMA TAG command.~%") (set! end-condition 'error))))))))
+          ;; increment stats
+          (+! total-qwc qwc)
+          (+! total-tags 1)
+          ;; end, if we hit the tag limit.
+          (if (and (>= expected-size-2 0) (>= total-tags expected-size-2)) (set! end-condition #t)))
+        (when (or verbose-2 (= end-condition 'error))
+          (format stream-2 "NOTICE: Total tags: ~d~%" total-tags)
+          (format stream-2 "NOTICE: Total QWC: ~d~%" total-qwc)
+          (format stream-2 "--------------------------------~%~%")))
+      (!= end-condition 'error))))
 
 ;; ---- goal_src/jak1/engine/ps2/pad.gc ----
 (define-extern get-current-time (function time-frame))
@@ -11900,10 +12242,57 @@
   :method-count-assert 9
   :size-assert #x10
   :flag-assert #x900000010)
-;; SKIP (game gap): defmethod inspect ((this
+(defmethod inspect ((this gif-tag))
+  (format #t "[~8x] gif-tag~%" this)
+  (format #t "~Tnloop: ~4d~%" (-> this nloop))
+  (format #t "~Teop  : ~4d~%" (-> this eop))
+  (format #t "~Tid   : ~4d~%" (-> this id))
+  (format #t "~Tpre  : ~4d~%" (-> this pre))
+  (format #t "~Tprim : ~4d~%" (-> this prim))
+  (format #t "~Tflg  : ~4d~%" (-> this flg))
+  (format #t "~Tnreg : ~4d~%" (-> this nreg))
+  (format #t "~Tregs0 : ~4d~%" (-> this regs0))
+  (format #t "~Tregs1 : ~4d~%" (-> this regs1))
+  (format #t "~Tregs2 : ~4d~%" (-> this regs2))
+  (format #t "~Tregs3 : ~4d~%" (-> this regs3))
+  (format #t "~Tregs4 : ~4d~%" (-> this regs4))
+  (format #t "~Tregs5 : ~4d~%" (-> this regs5))
+  (format #t "~Tregs6 : ~4d~%" (-> this regs6))
+  (format #t "~Tregs7 : ~4d~%" (-> this regs7))
+  (format #t "~Tregs8 : ~4d~%" (-> this regs8))
+  (format #t "~Tregs9 : ~4d~%" (-> this regs9))
+  (format #t "~Tregs10: ~4d~%" (-> this regs10))
+  (format #t "~Tregs11: ~4d~%" (-> this regs11))
+  (format #t "~Tregs12: ~4d~%" (-> this regs12))
+  (format #t "~Tregs13: ~4d~%" (-> this regs13))
+  (format #t "~Tregs14: ~4d~%" (-> this regs14))
+  (format #t "~Tregs15: ~4d~%" (-> this regs15))
+  ;; original function failed to return this.
+  this)
 ;; SKIP (top-level new): define *fog-color*
 ;; SKIP (top-level new): define *default-regs-buffer*
-;; SKIP (game gap): defun default-buffer-init
+(defun default-buffer-init ((buff dma-buffer))
+  "Set some GS registers back to default values. Ends with a ret dma-tag.
+   This is intended to live in its own separate dma-buffer and not be added
+   to the global buffer.  Calling this will reset this dma-buffer."
+  ;; reset the buffer.
+  (let ((buff-ptr buff))
+    (set! (-> buff-ptr base) (-> buff-ptr data))
+    (set! (-> buff-ptr end) (&-> buff-ptr data-buffer (-> buff-ptr allocated-length))))
+  ;; set up a GIF transfer
+  (dma-buffer-add-gs-set-flusha buff
+                                (alpha-1 (new 'static 'gs-alpha :b 1 :d 1))
+                                (zbuf-1 (new 'static 'gs-zbuf :zbp #x1c0 :psm (gs-psm ct24)))
+                                (test-1 (new 'static 'gs-test :atst (gs-atest not-equal) :zte #x1 :ztst (gs-ztest greater-equal)))
+                                (pabe 0)
+                                (clamp-1 (new 'static 'gs-clamp :wms (gs-tex-wrap-mode clamp) :wmt (gs-tex-wrap-mode clamp)))
+                                (tex1-1 (new 'static 'gs-tex1 :mmag 1 :mmin 1))
+                                (texa (new 'static 'gs-texa :ta1 #x80))
+                                (texclut (new 'static 'gs-texclut :cbw 4))
+                                (fogcol *fog-color*))
+  ;; return dma-tag.
+  (dma-buffer-add-ret buff)
+  (none))
 ;; SKIP (load-time exec): default-buffer-init *default-regs-buffer*)
 (deftype gif-packet (basic)
   ((reg-count int32)
@@ -11929,7 +12318,10 @@
   (set! (-> packet args (-> packet reg-count)) (the-as uint reg-val))
   (+! (-> packet reg-count) 1)
   (none))
-;; SKIP (game gap): defun close-gif-packet
+(defun close-gif-packet ((arg0 gif-packet) (arg1 int))
+  (set! (-> arg0 gif-tag tag)
+        (new 'static 'gif-tag64 :nloop #x1 :flg (gif-flag reg-list) :eop arg1 :nreg (-> arg0 reg-count)))
+  arg0)
 (deftype draw-context (basic)
   ((orgx   int32)
    (orgy   int32)
@@ -13259,7 +13651,25 @@
    (flags-signed          int32 :overlay-at flags)
    (reg-save              uint32 5)))
 ;; SKIP (top-level new): define *font-work*
-;; SKIP (game gap): defun font-set-tex0
+(defun font-set-tex0 ((ptr-tex0 (pointer gs-tex0)) (tex texture) (tex-addr uint) (psm uint) (clut-addr uint))
+  (set! (-> ptr-tex0 0)
+        (new 'static
+             'gs-tex0
+             :tcc #x1
+             :cld #x1
+             :cbp
+             clut-addr
+             :th
+             (log2 (-> tex h))
+             :tw
+             (log2 (-> tex w))
+             :tbw
+             (-> tex width 0)
+             :tbp0
+             (/ (the-as int tex-addr) 64)
+             :psm
+             psm))
+  (none))
 (define-extern draw-string (function string dma-buffer font-context float))
 (define-extern draw-string-xy (function string dma-buffer int int font-color font-flags float))
 
@@ -13269,13 +13679,101 @@
   (#if (not PC_PORT)
     (* 8 1024 1024) ;; 8M
     (* 16 1024 1024)))
-;; SKIP (already defined): defun get-current-time
-;; SKIP (already defined): defun get-integral-current-time
+(defun get-current-time ()
+  "Get the in game time.  This advances when the game is unpaused.
+   This increases at the same rate for PAL/NTSC and if the game is lagging."
+  (-> *display* base-frame-counter))
+(defun get-integral-current-time ()
+  "Get the game time as a number of frames. This advances at different rates for PAL/NTSC.
+   This counts the number of actual vsyncs done by the PS2, including ones that are missed due to lag.
+   "
+  (-> *display* integral-frame-counter))
 ;; SKIP (game gap): defmethod set-time-ratios ((this
 (defconstant DISPLAY_FPS_RATIO (/ (-> *display* time-factor) 5.0))
-;; SKIP (game gap): defun set-display-env
-;; SKIP (game gap): defun set-draw-env
-;; SKIP (game gap): defun set-draw-env-offset
+(defun set-display-env ((env display-env) (psm int) (width int) (height int) (dx int) (dy int) (fbp int))
+  "Set the commonly used parameters of a display env.
+   psm: texture format
+   width/height: dimensions of the framebuffer
+   dx/dy: location on the TV screen
+   fpb: the framebuffer."
+  ;; these will eventually be consumed by a sony function. I think it just sets GS registers.
+  ;; set these to the mode that makes the GS actually work. Basically every game uses exactly this.
+  (set! (-> env pmode) (new 'static 'gs-pmode :en1 #x1 :mmod #x1 :slbg #x1 :alp #xff))
+  (set! (-> env smode2) (new 'static 'gs-smode2 :int #x1 :ffmd #x1))
+  ;; set up the framebuffer.
+  (set! (-> env dspfb) (new 'static 'gs-display-fb :psm psm :fbw (/ width 64) :fbp fbp))
+  ;; set up the display area (obscure PS2 video output junk)
+  (set! (-> env display)
+        (new 'static
+             'gs-display
+             :dw #x9ff
+             :dy
+             (+ dy 50)
+             :dx
+             (+ (* dx (/ 2560 width)) 652)
+             :dh
+             (+ (* height 2) -1)
+             :magh
+             (+ (/ (+ width 2559) width) -1)))
+  ;; I think bgcolor = 0 is required.
+  (set! (-> env bgcolor) (new 'static 'gs-bgcolor))
+  env)
+(defun set-draw-env ((env draw-env) (psm int) (width int) (height int) (ztest int) (zpsm int) (fbp int))
+  "Set parameters of the draw env"
+  ;; each register needs address + data set.
+  ;; frame buffer:
+  (set! (-> env frame1addr) (gs-reg64 frame-1))
+  (set! (-> env frame1) (new 'static 'gs-frame :fbw (/ width 64) :psm (logand psm 15) :fbp fbp))
+  ;; dithering is enabled/disabled based on the texture format.
+  ;; it's not allowed in psmct32 and psmct24 so I assume it's always off.
+  (set! (-> env dtheaddr) (gs-reg64 dthe))
+  (cond
+    ((not (logtest? psm 2)) (set! (-> env dthe) (new 'static 'gs-dthe)) 0)
+    (else (set! (-> env dthe) (new 'static 'gs-dthe :dthe #x1))))
+  ;; z buffer:
+  (set! (-> env zbuf1addr) (gs-reg64 zbuf-1))
+  (set! (-> env zbuf1) (new 'static 'gs-zbuf :zbp #x1c0 :psm (logand zpsm 15) :zmsk (if (zero? ztest) 1 0)))
+  ;; pixel test. you only get to pick the ztst field.
+  (set! (-> env test1addr) (gs-reg64 test-1))
+  (cond
+    ((zero? ztest) (set! (-> env test1) (new 'static 'gs-test)))
+    (else (set! (-> env test1) (new 'static 'gs-test :zte #x1 :ztst ztest))))
+  ;; offset to window coordinate system (WCS)
+  (set! (-> env xyoffset1addr) (gs-reg64 xyoffset-1))
+  (set! (-> env xyoffset1)
+        (new 'static
+             'gs-xy-offset
+             :ofx #x7000
+             ;; = 1792 px = 2048 - 256, this will make 2048 the center of the screen.
+             :ofy
+             (shl (-> *video-parms* screen-miny) 4) ;; 12.4 fixed point.
+             ))
+  ;; scissor to the given width/height (in WCS pixels)
+  (set! (-> env scissor1addr) (gs-reg64 scissor-1))
+  ;; the lower bound is set to 0: the origin of the WCS which is the xyoffset
+  (set! (-> env scissor1) (new 'static 'gs-scissor :scax1 (+ width -1) :scay1 (+ height -1)))
+  ;; use the prim register for primitive settings, not prmode.
+  (set! (-> env prmodecontaddr) (gs-reg64 prmodecont))
+  (set! (-> env prmodecont) (new 'static 'gs-prmode-cont :ac #x1))
+  ;; clamp colors (don't wrap)
+  (set! (-> env colclampaddr) (gs-reg64 colclamp))
+  (set! (-> env colclamp) (new 'static 'gs-color-clamp :clamp #x1))
+  env)
+(defun set-draw-env-offset ((env draw-env) (x int) (y int) (arg3 int))
+  "Set the drawing offset (origin of the WCS).
+   The input x and y should be in pixels to the _center_ of the scissoring area
+   The width/height of the window are taken from the scissoring settings.
+   It is assumed that scax0 and scay0 are set to 0.
+   To center things in the usual way, call with 2048, 2048, even/odd
+   "
+  (set! (-> env xyoffset1)
+        (new 'static
+             'gs-xy-offset
+             :ofx
+             (* (- x (the-as int (shr (+ (-> env scissor1 scax1) 1) 1))) 16)
+             :ofy
+             (+ (* (- y (the-as int (shr (+ (-> env scissor1 scay1) 1) 1))) 16) (if (zero? arg3) 0 8))))
+  env)
 (defun put-display-alpha-env ((arg0 display-env))
   "Set display1 and dspfb1 directly, right now.
    This is unused."
@@ -13283,7 +13781,40 @@
     (set! (-> v1-0 dspfb1) (-> arg0 dspfb))
     (set! (-> v1-0 display1) (-> arg0 display)))
   (none))
-;; SKIP (game gap): defun set-display
+(defun set-display ((disp display) (psm int) (w int) (h int) (ztest int) (zpsm int))
+  "Set up the entire display structure, both draw and display envs"
+  ;; set up gif-tag for the gif-packet to tset the draw env
+  (let ((v1-0 (-> disp gif-tag0)))
+    ;; 8x registers, data in a+d format.
+    (set! (-> v1-0 tag) (new 'static 'gif-tag64 :nloop #x8 :eop #x1 :nreg #x1))
+    (set! (-> v1-0 regs) (new 'static 'gif-tag-regs :regs0 (gif-reg-id a+d))))
+  ;; copy to the other envs.
+  (set! (-> disp gif-tag1 qword) (-> disp gif-tag0 qword))
+  (set! (-> disp gif-tag2 qword) (-> disp gif-tag0 qword))
+  ;; set the display envs.
+  (set-display-env (-> disp display-env0) psm w h (-> *video-parms* display-dx) (-> *video-parms* display-dy) 320)
+  (set-display-env (-> disp display-env1) psm w h (-> *video-parms* display-dx) (-> *video-parms* display-dy) 384)
+  ;; set the draw envs (note the framebuffers are swapped - draw 0 will draw to the fb for disp 1)
+  (set-draw-env (-> disp draw0) psm w h ztest zpsm 384)
+  (set-draw-env (-> disp draw1) psm w h ztest zpsm 320)
+  ;; initialize a bunch of counters
+  (set! (-> disp base-frame-counter) (seconds 1000))
+  (set! (-> disp game-frame-counter) (seconds 1000))
+  (set! (-> disp real-frame-counter) (seconds 1000))
+  (set! (-> disp part-frame-counter) (seconds 1000))
+  (set! (-> disp integral-frame-counter) (seconds 1000))
+  (set! (-> disp real-integral-frame-counter) (seconds 1000))
+  ;; and fake the "old" versions.  These are normally set to the value on the previous frame
+  ;; (which may jump due to saving/loading or lag)
+  (set! (-> disp old-base-frame-counter) (+ (-> disp base-frame-counter) -1))
+  (set! (-> disp old-game-frame-counter) (+ (-> disp game-frame-counter) -1))
+  (set! (-> disp old-real-frame-counter) (+ (-> disp real-frame-counter) -1))
+  (set! (-> disp old-integral-frame-counter) (+ (-> disp integral-frame-counter) -1))
+  (set! (-> disp old-real-integral-frame-counter) (+ (-> disp real-integral-frame-counter) -1))
+  (set! (-> disp old-part-frame-counter) (+ (-> disp part-frame-counter) -1))
+  (set! (-> disp old-actual-frame-counter) (+ (-> disp actual-frame-counter) -1))
+  (set! (-> disp old-real-actual-frame-counter) (+ (-> disp real-actual-frame-counter) -1))
+  disp)
 (defun set-display2 ((disp display) (psm int) (w int) (h int) (ztest int) (zpsm int))
   "Set the display and draw envs only. This assumes you have already done a set-display and you just need to update the video mode."
   (set-display-env (-> disp display-env0) psm w h (-> *video-parms* display-dx) (-> *video-parms* display-dy) 320)
@@ -13338,10 +13869,149 @@
 (define *profile-w* 416)
 (define *profile-h* 8)
 (define *profile-ticks* #f)
-;; SKIP (game gap): defmethod draw ((this
+(defmethod draw ((this profile-bar) (buf dma-buffer) (bar-pos int))
+  "Draw the bar! The bar pos shouldn't be changed."
+  ;; recompute y stuff based on the current relative-y-scale.
+  (let ((height (the int (* 8.0 (-> *video-parms* relative-y-scale)))))
+    (set! *profile-y* (+ (-> *video-parms* screen-miny) height)) ;; px
+    (set! *profile-h* height) ;; px
+    )
+  (let ((block-idx 1) ;; block to draw (0 is 'start)
+        (block-count (-> this profile-frame-count)) ;; total number of blocks
+        (left (shl *profile-x* 4)) ;; x (12.4) of the current block. initialized to start of bar.
+        (end-time 0) ;; end of last block
+        ;; if there's a single really slow frame, we want its time to appear for
+        ;; a little while so you can actually notice. This caches the worst time
+        ;; over the last quarter second. It's a static array so it won't get reset
+        ;; between runs.
+        (worst-time-cache (new 'static 'array uint32 2 #x0 #x0)))
+    ;; the position for this particular bar in y.
+    (let ((screen-y (the int (* (the float bar-pos) (-> *video-parms* relative-y-scale)))))
+      ;; set up dma/vif tags       ;; 2 qwords for each block except last one + giftag
+      (dma-buffer-add-cnt-vif2 buf
+                               (+ (* block-count 2) -1)
+                               (new 'static 'vif-tag :cmd (vif-cmd nop))
+                               (new 'static 'vif-tag :cmd (vif-cmd direct) :imm (+ (* block-count 2) -1)))
+      ;; set up gif tag
+      (dma-buffer-add-gif-tag buf
+                              (new 'static 'gif-tag64 :eop 1 :flg (gif-flag reg-list) :nreg 4 :nloop (+ block-count -1))
+                              (gs-reg-list prim rgbaq xyzf2 xyzf2))
+      ;; loop through blocks to draw.
+      (while (< block-idx block-count)
+        (let ((block (-> this data block-idx)))
+          ;; add first three regs (prim, color, one vertex)
+          (dma-buffer-add-uint64 buf
+                                 (new 'static 'gs-prim :prim (gs-prim-type sprite) :abe 1)
+                                 (-> block color)
+                                 (new 'static 'gs-xyzf :x left :y (* (+ *profile-y* screen-y) 16) :z #x3fffff))
+          ;; update end-time, when the work for the frame is done.
+          ;; don't include end-draw.
+          (if (!= (-> block name) 'end-draw) (set! end-time (the-as int (-> block time-stamp))))
+          ;; compute left, the end of this bar.
+          (set! left
+                (* (+ *profile-x* ;; bar start
+                      (/ (* (-> block time-stamp) (the-as uint *profile-w*)) ;; fraction of ticks per frame
+                         (the-as uint *ticks-per-frame*)))
+                   16 ;; convert to 12.4
+                   )))
+        ;; add other vertex to end the bar.
+        (dma-buffer-add-uint64 buf (new 'static 'gs-xyzf :x left :y (* (+ *profile-y* screen-y *profile-h*) 16) :z #x3fffff))
+        ;; next block!
+        (+! block-idx 1))
+      ;; end loop over blocks.
+      )
+    ;; update the worst time cache if its more than 0.25 seconds old, or we did worse
+    ;; than the cached value.
+    ;; we use bar-pos/10 as the index into the cache, which is kind of sketchy.
+    (when (or (< (seconds 0.25) (- (-> *display* real-frame-counter) (-> this cache-time)))
+              (>= end-time (the-as int (-> worst-time-cache (/ bar-pos 10)))))
+      (set! (-> worst-time-cache (/ bar-pos 10)) (the-as uint end-time))
+      (set! (-> this cache-time) (-> *display* real-frame-counter)))
+    ;; draw the time, either in ticks or percent.
+    (cond
+      (*profile-ticks*
+       (draw-string-xy (string-format "~5D" (-> worst-time-cache (/ bar-pos 10)))
+                       buf
+                       488
+                       (+ bar-pos 8)
+                       (font-color default)
+                       (font-flags shadow right))
+       (the float (-> worst-time-cache (/ bar-pos 10))))
+      (else
+       ;; for some reason, they use 104% here. This means that when you see
+       ;; 100%, it actually means ~96% of ticks-per-frame.
+       ;; this is possibly because there's some time in between reaching here
+       ;; and when the next one starts (in drawable.gc)
+       (let ((f30-0 (/ (* 104.0 (the float (-> worst-time-cache (/ bar-pos 10)))) (the float *ticks-per-frame*))))
+         (draw-string-xy (string-format "~5,,2f" f30-0)
+                         buf
+                         488
+                         (+ bar-pos 8)
+                         (if (>= f30-0 100.0) (font-color red) (font-color default)) ;; turn red if over 100.
+                         (font-flags shadow right))
+         f30-0)))))
 ;; SKIP (load-time exec): when (not
-;; SKIP (game gap): defun draw-sprite2d-xy
-;; SKIP (game gap): defun draw-quad2d
+(defun draw-sprite2d-xy ((buf dma-buffer) (x int) (y int) (w int) (h int) (color rgba))
+  "Draw a sprite primitive with the given color and dimensions."
+  ;; create context and clip dimensions.
+  (let* ((context (new 'stack 'draw-context x y w h color))
+         (draw-x (max 1792 (min 2304 (+ (-> context orgx) 1792))))
+         (draw-y (max (min (+ (-> context orgy) (-> *video-parms* screen-miny)) (-> *video-parms* screen-maxy))
+                      (-> *video-parms* screen-miny)))
+         (draw-w (-> context width))
+         (draw-h (-> context height))
+         ;; remember the address of the first dma-tag
+         )
+    (with-cnt-vif-block (buf)
+      (dma-buffer-add-gif-tag buf
+                              (new 'static 'gif-tag64 :nloop 1 :eop 1 :flg (gif-flag reg-list) :nreg 4)
+                              (gs-reg-list prim rgbaq xyzf2 xyzf2))
+      (dma-buffer-add-uint64 buf
+                             (new 'static 'gs-prim :prim (gs-prim-type sprite) :abe 1)
+                             (-> context color 0)
+                             (new 'static 'gs-xyzf :x (* draw-x 16) :y (* draw-y 16) :z #x3fffff)
+                             (new 'static
+                                  'gs-xyzf
+                                  :x
+                                  (* (minmax (+ draw-x draw-w) 1792 2304) 16)
+                                  :y
+                                  (* (minmax (+ draw-y draw-h) (-> *video-parms* screen-miny) (-> *video-parms* screen-maxy)) 16)
+                                  :z #x3fffff))))
+  (none))
+(defun draw-quad2d ((buf dma-buffer) (context draw-context))
+  "Draw a quad that fills the entire context"
+  (let ((draw-x (max 1792 (min 2304 (+ (-> context orgx) 1792))))
+        (draw-y (max (min (+ (-> context orgy) (-> *video-parms* screen-miny)) (-> *video-parms* screen-maxy))
+                     (-> *video-parms* screen-miny)))
+        (draw-w (-> context width))
+        (draw-h (-> context height)))
+    (with-cnt-vif-block (buf)
+      (dma-buffer-add-gif-tag buf
+                              (new 'static 'gif-tag64 :nloop 1 :eop 1 :flg (gif-flag reg-list) :nreg 9)
+                              (gs-reg-list prim rgbaq xyzf2 rgbaq xyzf2 rgbaq xyzf2 rgbaq xyzf2))
+      (dma-buffer-add-uint64 buf
+                             (new 'static 'gs-prim :prim (gs-prim-type tri-strip) :iip 1 :abe 1)
+                             (-> context color 0)
+                             (new 'static 'gs-xyzf :x (* draw-x 16) :y (* draw-y 16))
+                             (-> context color 1)
+                             (new 'static 'gs-xyzf :x (* (minmax (+ draw-x draw-w) 1792 2304) 16) :y (* draw-y 16))
+                             (-> context color 2)
+                             (new 'static
+                                  'gs-xyzf
+                                  :x
+                                  (* draw-x 16)
+                                  :y
+                                  (* (minmax (+ draw-y draw-h) (-> *video-parms* screen-miny) (-> *video-parms* screen-maxy)) 16))
+                             (-> context color 3)
+                             (new 'static
+                                  'gs-xyzf
+                                  :x
+                                  (* (minmax (+ draw-x draw-w) 1792 2304) 16)
+                                  :y
+                                  (* (minmax (+ draw-y draw-h) (-> *video-parms* screen-miny) (-> *video-parms* screen-maxy)) 16))
+                             0 ;; pad
+                             )))
+  (none))
 (defun screen-gradient ((arg0 dma-buffer) (arg1 rgba) (arg2 rgba) (arg3 rgba) (arg4 rgba))
   "Fill the screen with a sprite with the given colors."
   (let ((a1-2 (new 'stack 'draw-context 0 0 512 224 (new 'static 'rgba))))
@@ -13362,9 +14032,44 @@
   (none))
 ;; SKIP (load-time exec): if *debug-segment*
 (define *oddeven* 0)
-;; SKIP (game gap): defun set-display-gs-state
-;; SKIP (game gap): defun set-display-gs-state-offset
-;; SKIP (game gap): defun reset-display-gs-state
+(defun set-display-gs-state ((dma-buf dma-buffer) (fbp int) (scx int) (scy int) (fb-msk int) (psm int))
+  "Set various gs state registers"
+  (let ((fbw (sar (+ scx 63) 6))) ;; fbw is in 2^6 units.
+    (dma-buffer-add-gs-set-flusha dma-buf
+                                  (scissor-1 (new 'static 'gs-scissor :scax1 (+ scx -1) :scay1 (+ scy -1)))
+                                  (xyoffset-1 (new 'static 'gs-xy-offset :ofx 0 :ofy 0))
+                                  (frame-1 (new 'static 'gs-frame :fbp fbp :fbw fbw :psm psm :fbmsk fb-msk))
+                                  (test-1 (new 'static 'gs-test :zte 1 :ztst (gs-ztest always)))
+                                  (texa (new 'static 'gs-texa :ta0 #x80 :ta1 #x80))
+                                  (zbuf-1 (new 'static 'gs-zbuf :zbp #x1c0 :psm 1 :zmsk 1))
+                                  (texflush 0)))
+  dma-buf)
+(defun set-display-gs-state-offset ((dma-buf dma-buffer) (fbp int) (width int) (height int) (fb-msk int) (psm int) (off-x int) (off-y int))
+  "Set various gs state registers"
+  (let ((fbw (sar (+ width 63) 6)))
+    (dma-buffer-add-gs-set-flusha dma-buf
+                                  (scissor-1 (new 'static 'gs-scissor :scax1 (+ width -1) :scay1 (+ height -1)))
+                                  (xyoffset-1 (new 'static 'gs-xy-offset :ofx (shl off-x 4) :ofy (shl off-y 4)))
+                                  (frame-1 (new 'static 'gs-frame :fbp fbp :fbw fbw :psm psm :fbmsk fb-msk))
+                                  (test-1 (new 'static 'gs-test :zte 1 :ztst (gs-ztest always)))
+                                  (texa (new 'static 'gs-texa :ta0 #x80 :ta1 #x80))
+                                  (zbuf-1 (new 'static 'gs-zbuf :zbp #x1c0 :psm 1 :zmsk 1))
+                                  (texflush 0)))
+  dma-buf)
+(defun reset-display-gs-state ((disp display) (dma-buf dma-buffer) (oddeven int))
+  "Set the gs state back to something reasonable"
+  (let* ((onscreen (-> disp on-screen))
+         (hoff (* oddeven 8)) ;; half pixel offset.
+         (fbp (-> disp frames onscreen draw frame1 fbp)))
+    (dma-buffer-add-gs-set-flusha dma-buf
+                                  (scissor-1 (new 'static 'gs-scissor :scax1 #x1ff :scay1 (-> *video-parms* screen-masky)))
+                                  (xyoffset-1 (new 'static 'gs-xy-offset :ofx #x7000 :ofy (+ (* (-> *video-parms* screen-miny) 16) hoff)))
+                                  (frame-1 (new 'static 'gs-frame :fbw 8 :fbp (the-as int fbp) :psm (gs-psm ct32)))
+                                  (test-1 (new 'static 'gs-test :atst (gs-atest not-equal) :zte 1 :ztst (gs-ztest greater-equal)))
+                                  (texa (new 'static 'gs-texa :ta0 #x00 :ta1 #x80))
+                                  (zbuf-1 (new 'static 'gs-zbuf :zbp #x1c0 :psm (gs-psm ct24)))
+                                  (texflush 0)))
+  disp)
 ;; SKIP (top-level new): define *vu0-dma-list*
 ;; SKIP (top-level new): define *display*
 ;; SKIP (load-time exec): allocate-dma-buffers *display*)
@@ -13669,7 +14374,16 @@
   ;; decrement the length.
   (set! (-> v1-1 length) (+ (-> v1-1 length) -1))
   this)
-;; SKIP (already defined): defun process-disconnect
+(defun process-disconnect ((arg0 process))
+  "Disconnect all connections for the given process."
+  (local-vars (v0-1 int) (gp-0 connectable))
+  (when arg0
+    ;; use 1 list for process
+    (set! gp-0 (-> arg0 connection-list next1))
+    (while gp-0
+      (move-to-dead (the-as connection gp-0))
+      (set! gp-0 (-> gp-0 next1))))
+  (set! v0-1 0))
 (defmethod remove-from-process ((this engine) (proc process))
   "Remove all connections from process for this engine"
   (local-vars (iter connection))

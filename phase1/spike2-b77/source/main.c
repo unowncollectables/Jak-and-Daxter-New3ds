@@ -12084,10 +12084,47 @@ static void properProof(const bool* avail)
 		logLine("PLAY call (play #f #f)\n");
 		if (logFile)
 			fflush(logFile);
-		uint32_t pr = gk_call2(PROPER_FN("play"), ee, 0, symtab, f_sym, f_sym);
+		/* Build 77: the display process first, so play skips its
+		 * level-wait loop (no level DGO loads yet); then the symbol's
+		 * value, so the ARM override of play (guarded level activation)
+		 * is the one called. */
+		uint32_t dp = gk_spawn_display();
+		snprintf(buf, sizeof(buf), "DISPLAY spawn proc=0x%lx verdict=%s\n", (unsigned long)dp, dp ? "PASS" : "FAIL");
+		logLine(buf);
+		if (logFile)
+			fflush(logFile);
+		uint32_t pr = gk_call2((const void*)(gk_ee_base + gk_sym_value("play")), ee, 0, symtab, f_sym, f_sym);
 		snprintf(buf, sizeof(buf), "PLAY returned 0x%lx\n", (unsigned long)pr);
 		logLine(buf);
 		gk_census("post-play");
+		if (logFile)
+			fflush(logFile);
+		/* Build 77: 60 kernel-dispatcher frames -- the GOAL processes
+		 * (display-loop, camera, time of day...) run and suspend on the
+		 * ARM thread bridges. Each frame is flushed before the next so a
+		 * hardware crash shows the frame it died in. */
+		const void* kdisp = (const void*)(gk_ee_base + gk_sym_value("kernel-dispatcher"));
+		int idle_frames = 0;
+		for (int frame = 0; frame < 60; frame++)
+		{
+			uint32_t r0 = gk_thread_resumes, p0 = gk_thread_suspends, s0 = gk_thread_starts;
+			uint32_t kr = gk_call1(kdisp, ee, 0, symtab, 0);
+			if (gk_thread_resumes == r0 || gk_thread_suspends == p0)
+				idle_frames++;
+			if (frame < 3 || frame == 59)
+			{
+				snprintf(buf, sizeof(buf), "DISPATCH frame=%d ret=0x%lx starts=%lu resumes=%lu suspends=%lu\n",
+				         frame, (unsigned long)kr, (unsigned long)(gk_thread_starts - s0),
+				         (unsigned long)(gk_thread_resumes - r0), (unsigned long)(gk_thread_suspends - p0));
+				logLine(buf);
+			}
+			if (logFile)
+				fflush(logFile);
+		}
+		snprintf(buf, sizeof(buf), "DISPATCH summary frames=60 idle=%d verdict=%s\n",
+		         idle_frames, idle_frames ? "FAIL" : "PASS");
+		logLine(buf);
+		gk_census("post-dispatch");
 		if (logFile)
 			fflush(logFile);
 	}

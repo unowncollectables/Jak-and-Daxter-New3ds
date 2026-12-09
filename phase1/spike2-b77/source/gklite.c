@@ -437,6 +437,7 @@ static uint32_t bridge_object_new(uint32_t allocation, uint32_t type_off, uint32
 	return new_object_sized(type_off, size);
 }
 
+static int type_is_a(uint32_t child_off, uint32_t parent_off);
 static uint32_t new_object_sized(uint32_t type_off, uint32_t req)
 {
 	if (type_off < GK_TYPE_OFF ||
@@ -474,7 +475,14 @@ static uint32_t new_object_sized(uint32_t type_off, uint32_t req)
 	 * ptr+0, while dispatch reads the tag at ptr-4; until B74 that word
 	 * was left 0, so every type test on a bridge-allocated basic said
 	 * "not a <type>". */
-	*(uint32_t*)(gk_ee_base + obj + 4u) = type_off;
+	/* Build 77: only for basics. A structure ('global texscroll-globals,
+	 * blerc-globals...) has data at +0: the type there became its first
+	 * field (texscroll requests = 0x13d7d0 -> display-loop crash). */
+	static uint32_t basic_type;
+	if (!basic_type)
+		basic_type = gk_type_offset("basic");
+	if (basic_type && type_is_a(type_off, basic_type))
+		*(uint32_t*)(gk_ee_base + obj + 4u) = type_off;
 	gk_logf("GK new-method size=%lu -> off=0x%lx",
 	        (unsigned long)size, (unsigned long)obj + 4u);
 	return obj + 4u;
@@ -537,6 +545,9 @@ static void types_build(void)
 		if (strcmp(gk_type_names[i], "object") == 0)
 			t->methods[0] = (uint32_t)(uintptr_t)bridge_object_new - (uint32_t)(uintptr_t)gk_ee_base;
 		t->heap_alloc = (uint32_t)GK_TYPE_NMETHODS << 16;
+#ifdef GK_HAVE_TYPE_HEAP_BASES
+		t->heap_alloc |= gk_type_heap_bases[i]; /* Build 77 */
+#endif
 		for (uint32_t m = 1; m < GK_TYPE_NMETHODS - 1u; m++)
 			t->methods[m] = (uint32_t)(uintptr_t)bridge_unset_method - (uint32_t)(uintptr_t)gk_ee_base;
 	}
@@ -562,6 +573,17 @@ _Static_assert(GK_STACK_OFF + GK_MAX_PROCS * GK_STACK_SIZE <= GK_CATCH_OFF, "sta
 _Static_assert(GK_CATCH_OFF + GK_MAX_PROCS * GK_CATCH_PER_PROC <= GK_GLOBAL_OFF, "catch frames overlap global heap");
 /* Build 66: fixup word index is u32 (manifest), no 256 KiB cap */
 
+/* Build 77: #f and #t live at fixed symbol-table slots (st, st+8) and are
+ * not in the manifest's name list: their lookups returned 0. Static
+ * #f fields (*hud-parts-pc* battle-enemy) read as 0, which GOAL treats
+ * as true -- deactivate on (ppointer->process 0). */
+static int gk_special_symoff(const char* n, uint32_t* out)
+{
+	if (strcmp(n, "#f") == 0) { *out = GK_SYMTAB_OFF; return 1; }
+	if (strcmp(n, "#t") == 0) { *out = GK_SYMTAB_OFF + 8u; return 1; }
+	return 0;
+}
+
 static void statics_build(void)
 {
 	uint32_t n = (uint32_t)(gk_static_image_end - gk_static_image);
@@ -584,6 +606,8 @@ static void statics_build(void)
 		case GK_FIXUP_SYM: {
 			int si = gk_sym_index(gk_fixups[i].target);
 			*word = si >= 0 ? sym_cell_off(si) : 0;
+			if (si < 0)
+				gk_special_symoff(gk_fixups[i].target, word);
 			break;
 		}
 		case GK_FIXUP_FN:
@@ -1447,6 +1471,9 @@ static uint32_t gk_symval(const char* n)
 }
 static uint32_t gk_symoff(const char* n)
 {
+	uint32_t sp;
+	if (gk_special_symoff(n, &sp))
+		return sp;
 	int i = gk_sym_index(n);
 	return i >= 0 ? sym_cell_off(i) : 0u;
 }
@@ -1623,6 +1650,12 @@ static uint32_t bridge_thread_resume(uint32_t thread)
 		return GK_SYMTAB_OFF;
 	}
 	gk_thread_resumes++;
+	{
+		static uint32_t resume_logs;
+		if (resume_logs++ < 24u)
+			gk_logf("GK thread-resume thread=0x%lx proc=0x%lx fn=0x%lx",
+			        (unsigned long)thread, (unsigned long)r->pp, (unsigned long)r->fn);
+	}
 	return gt_run(r);
 }
 
@@ -1644,6 +1677,18 @@ static uint32_t bridge_thread_suspend(uint32_t unused)
 	/* resumed: the kernel convention is pp = the thread's process */
 	return GK_SYMTAB_OFF;
 }
+
+/* Build 77: called by gk_thread_suspend_hook (gk_trampoline.s), which
+ * loads the returned process into pp (r9) for the resumed GOAL code. */
+uint32_t gk_thread_suspend_c(void);
+uint32_t gk_thread_suspend_c(void)
+{
+	gt_rec* r = gt_top();
+	uint32_t thread = r ? r->thread : 0u;
+	bridge_thread_suspend(0);
+	return thread ? ee32(thread + TH_PROCESS) : 0u;
+}
+void gk_thread_suspend_hook(void);
 
 /* ---- catch frames ---- */
 #define GC_MAX 64
@@ -1733,7 +1778,13 @@ static uint32_t bridge_state_jump(uint32_t func, uint32_t a0, uint32_t a1, uint3
 	r->args[0] = a0; r->args[1] = a1; r->args[2] = a2;
 	r->args[3] = a3; r->args[4] = a4; r->args[5] = a5;
 	r->args[6] = r->args[7] = 0;
-	r->pp = pp;
+	/* Build 77: the thread's own process. r9 read from C is not reliable
+	 * (GCC may hold a callee-saved value in r9 before gk_read_pp runs),
+	 * and a main-thread state jump always runs in that process. */
+	{
+		uint32_t tp = ee32(r->thread + TH_PROCESS);
+		r->pp = tp ? tp : pp;
+	}
 	r->dead_on_return = 1;
 	gt_prepare(r);
 	gk_thread_starts--; /* a restart, not a new thread */
@@ -1786,7 +1837,7 @@ void gk_threads_register(void)
 	/* set-to-run stores this value in the thread's pc; resume detects it */
 	gt_bootstrap_val = (uint32_t)(uintptr_t)bridge_return_from_thread_dead - base + 1u;
 	gk_set_sym_value("set-to-run-bootstrap", gt_bootstrap_val);
-	gt_set_method("thread", 10u, (void*)bridge_thread_suspend);
+	gt_set_method("thread", 10u, (void*)gk_thread_suspend_hook);
 	gt_set_method("thread", 11u, (void*)bridge_thread_resume);
 	gt_set_method("catch-frame", 0u, (void*)bridge_catch_new);
 	gk_logf("GK threads registered bootstrap=0x%lx", (unsigned long)gt_bootstrap_val);
@@ -1944,6 +1995,10 @@ static uint32_t gk_cstub_hit(int i)
 	if (gk_cstub_hits[i]++ < 3u)
 		gk_logf("GK C-STUB %s (call %lu)", gk_cstub_names[i], (unsigned long)gk_cstub_hits[i]);
 	size_t n = strlen(gk_cstub_names[i]);
+	/* rpc-busy? answers an int (0 = idle), callers test (nonzero? ...):
+	 * #f there spun the sound-loader wait forever at load */
+	if (strcmp(gk_cstub_names[i], "rpc-busy?") == 0)
+		return 0u;
 	return (n && gk_cstub_names[i][n - 1] == '?') ? GK_SYMTAB_OFF : 0u;
 }
 static uint32_t gk_cstub_0(void) { return gk_cstub_hit(0); }
@@ -2289,6 +2344,10 @@ uint32_t gk_spawn_display(void)
 	int di = gk_sym_index("*dproc*");
 	if (di >= 0)
 		*sym_cell(di) = proc;
+	/* (on) sets *run* #t before it spawns; display-loop is (while *run* ...) */
+	int ri = gk_sym_index("*run*");
+	if (ri >= 0)
+		*sym_cell(ri) = gk_symoff("#t");
 	gk_logf("GK spawn-display proc=0x%lx get-process-id=%lu main-thread=0x%lx",
 	        (unsigned long)proc, (unsigned long)gid, (unsigned long)ee32(proc + PR_MAIN));
 	return proc;
@@ -2299,16 +2358,23 @@ uint32_t gk_spawn_display(void)
  * names itself and returns #f, instead of a call to EE+0. */
 #include "gk_gapfns.h"
 static uint32_t gk_gapfn_hits[GK_GAPFN_COUNT + 1];
-static uint32_t gk_gapfn_hit(int i)
+static uint32_t gk_gapfn_hit(int i, uint32_t a0)
 {
 	if (gk_gapfn_hits[i]++ < 3u)
 		gk_logf("GK GAP-FN %s (call %lu)", gk_gapfn_names[i], (unsigned long)gk_gapfn_hits[i]);
-	return GK_SYMTAB_OFF;
+	/* Build 77: hand back the first argument (predicates: #f). Many GOAL
+	 * functions return the object they fill in, and callers keep it:
+	 * math-camera's new method returned update-math-camera's value, and
+	 * #f there made *math-camera* the #f symbol. */
+	size_t n = strlen(gk_gapfn_names[i]);
+	if ((n && gk_gapfn_names[i][n - 1] == '?') || a0 == 0u)
+		return GK_SYMTAB_OFF;
+	return a0;
 }
-#define GK_GAPFN_DEF(k) static uint32_t gk_gapfn_##k(void) { return gk_gapfn_hit(k); }
+#define GK_GAPFN_DEF(k) static uint32_t gk_gapfn_##k(uint32_t a0) { return gk_gapfn_hit(k, a0); }
 GK_GAPFN_STUBS(GK_GAPFN_DEF)
 #define GK_GAPFN_REF(k) gk_gapfn_##k,
-static uint32_t (*const gk_gapfn_fns[GK_GAPFN_COUNT + 1])(void) = { GK_GAPFN_STUBS(GK_GAPFN_REF) 0 };
+static uint32_t (*const gk_gapfn_fns[GK_GAPFN_COUNT + 1])(uint32_t) = { GK_GAPFN_STUBS(GK_GAPFN_REF) 0 };
 
 static void gk_bind_cstubs(void)
 {

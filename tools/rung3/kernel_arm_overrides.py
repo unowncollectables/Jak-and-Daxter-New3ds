@@ -6,6 +6,7 @@ the OpenGOAL checkout. Reads the forms from $JAK_PROJECT at run time
 
   enter-state: the main-thread state jump  -> (gk-state-jump code a0..a5)
                the non-main-thread abandon -> (return-from-thread)
+  play:        guard level-status-set! on a level that did not load
 
 Writes a .gc file for game_ladder.py's LADDER_ADDENDUM.
 Usage: kernel_arm_overrides.py OUT.gc"""
@@ -74,7 +75,19 @@ def main():
            ';; OpenGOAL checkout; inline asm replaced by gk-lite thread bridges.\n'
            '(define-extern gk-state-jump (function object object object object object object object none))\n'
            '(define-extern return-from-thread (function none))\n')
-    open(sys.argv[1], 'w', encoding='utf-8').write(hdr + fm + '\n')
+    # play: with no DGO loader yet, (level-get *level* startup-level) is #f
+    # and level-status-set! dispatched on it. Guard that one call; the
+    # rest of play (heaps, settings, (on #t)) runs as written.
+    lv = open(f'{JP}/goal_src/jak1/engine/level/level.gc', encoding='utf-8').read()
+    pl = [f for f in forms(lv) if f.startswith('(defun play ')]
+    if len(pl) != 1:
+        raise SystemExit('play not found')
+    old_call = "(level-status-set! (level-get *level* startup-level) 'active)"
+    if old_call not in pl[0]:
+        raise SystemExit('play: level-status-set! call not found')
+    play = pl[0].replace(old_call, "(let ((gk-lev (level-get *level* startup-level))) "
+                                   "(if gk-lev (level-status-set! gk-lev 'active)))")
+    open(sys.argv[1], 'w', encoding='utf-8').write(hdr + fm + '\n' + play + '\n')
     print('wrote', sys.argv[1])
 
 

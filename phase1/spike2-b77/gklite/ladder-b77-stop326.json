@@ -30,7 +30,7 @@
    "i": 2,
    "obj": "math",
    "rel": "engine/math/math",
-   "ok": 0,
+   "ok": 2,
    "gap": 0,
    "skip": {
     "debris": 3,
@@ -45,7 +45,7 @@
    "i": 3,
    "obj": "vector-h",
    "rel": "engine/math/vector-h",
-   "ok": 0,
+   "ok": 2,
    "gap": 0,
    "skip": {
     "debris": 4,
@@ -187,7 +187,7 @@
    "i": 14,
    "obj": "matrix",
    "rel": "engine/math/matrix",
-   "ok": 6,
+   "ok": 7,
    "gap": 0,
    "skip": {
     "debris": 4,
@@ -261,7 +261,7 @@
    "i": 19,
    "obj": "trigonometry",
    "rel": "engine/math/trigonometry",
-   "ok": 0,
+   "ok": 2,
    "gap": 0,
    "skip": {
     "debris": 4,
@@ -782,7 +782,7 @@
    "i": 52,
    "obj": "knuth-rand",
    "rel": "pc/util/knuth-rand",
-   "ok": 9,
+   "ok": 10,
    "gap": 0,
    "skip": {
     "debris": 2,
@@ -847,14 +847,14 @@
    "i": 55,
    "obj": "texture",
    "rel": "engine/gfx/texture/texture",
-   "ok": 75,
+   "ok": 84,
    "gap": 0,
    "skip": {
     "debris": 9,
-    "new": 9,
+    "defer": 10,
     "exec": 3,
-    "defer": 2,
-    "zinit": 1
+    "zinit": 1,
+    "new": 1
    },
    "gaps": [],
    "defuns": [
@@ -973,7 +973,7 @@
    "i": 57,
    "obj": "mspace-h",
    "rel": "engine/anim/mspace-h",
-   "ok": 7,
+   "ok": 9,
    "gap": 0,
    "skip": {
     "debris": 3,
@@ -1288,12 +1288,11 @@
    "i": 70,
    "obj": "ocean-trans-tables",
    "rel": "engine/gfx/ocean/ocean-trans-tables",
-   "ok": 1,
+   "ok": 19,
    "gap": 0,
    "skip": {
     "debris": 3,
-    "new": 18,
-    "defer": 1
+    "defer": 19
    },
    "gaps": [],
    "defuns": [],
@@ -1303,12 +1302,11 @@
    "i": 71,
    "obj": "ocean-tables",
    "rel": "engine/gfx/ocean/ocean-tables",
-   "ok": 17,
+   "ok": 37,
    "gap": 0,
    "skip": {
     "debris": 5,
-    "defer": 17,
-    "new": 2,
+    "defer": 19,
     "exec": 18
    },
    "gaps": [],
@@ -1319,11 +1317,11 @@
    "i": 72,
    "obj": "ocean-frames",
    "rel": "engine/gfx/ocean/ocean-frames",
-   "ok": 0,
+   "ok": 1,
    "gap": 0,
    "skip": {
     "debris": 3,
-    "new": 1
+    "defer": 1
    },
    "gaps": [],
    "defuns": [],
@@ -1333,7 +1331,7 @@
    "i": 73,
    "obj": "sky-h",
    "rel": "engine/gfx/sky/sky-h",
-   "ok": 20,
+   "ok": 21,
    "gap": 0,
    "skip": {
     "debris": 3,
@@ -1489,7 +1487,7 @@
    "i": 78,
    "obj": "merc-h",
    "rel": "engine/gfx/merc/merc-h",
-   "ok": 25,
+   "ok": 26,
    "gap": 0,
    "skip": {
     "debris": 4,
@@ -1697,11 +1695,11 @@
    "i": 86,
    "obj": "wind-h",
    "rel": "engine/gfx/background/wind-h",
-   "ok": 4,
+   "ok": 5,
    "gap": 0,
    "skip": {
     "debris": 3,
-    "new": 1
+    "defer": 1
    },
    "gaps": [],
    "defuns": [
@@ -1797,7 +1795,7 @@
    "i": 90,
    "obj": "engines",
    "rel": "engine/engine/engines",
-   "ok": 3,
+   "ok": 5,
    "gap": 0,
    "skip": {
     "debris": 4,
@@ -1910,13 +1908,12 @@
    "i": 95,
    "obj": "surface-h",
    "rel": "engine/collide/surface-h",
-   "ok": 13,
+   "ok": 52,
    "gap": 0,
    "skip": {
     "debris": 3,
-    "new": 24,
-    "exec": 15,
-    "defer": 1
+    "defer": 25,
+    "exec": 15
    },
    "gaps": [],
    "defuns": [
@@ -1973,11 +1970,11 @@
    "i": 97,
    "obj": "fact-h",
    "rel": "engine/game/fact-h",
-   "ok": 12,
+   "ok": 13,
    "gap": 0,
    "skip": {
     "debris": 5,
-    "new": 1
+    "defer": 1
    },
    "gaps": [],
    "defuns": [
@@ -2265,7 +2262,7 @@
    "i": 108,
    "obj": "collide-mesh-h",
    "rel": "engine/collide/collide-mesh-h",
-   "ok": 10,
+   "ok": 13,
    "gap": 0,
    "skip": {
     "debris": 3,
@@ -2564,7 +2561,7 @@
    "i": 119,
    "obj": "stats-h",
    "rel": "engine/debug/stats-h",
-   "ok": 8,
+   "ok": 10,
    "gap": 0,
    "skip": {
     "debris": 3,
@@ -2808,7 +2805,7 @@
    "i": 128,
    "obj": "entity-h",
    "rel": "engine/entity/entity-h",
-   "ok": 22,
+   "ok": 26,
    "gap": 0,
    "skip": {
     "debris": 5,
@@ -2887,7 +2884,7 @@
    "i": 131,
    "obj": "eye-h",
    "rel": "engine/gfx/foreground/eye-h",
-   "ok": 8,
+   "ok": 9,
    "gap": 0,
    "skip": {
     "debris": 3,
@@ -2910,7 +2907,7 @@
    "i": 132,
    "obj": "sparticle-launcher-h",
    "rel": "engine/gfx/sprite/sparticle/sparticle-launcher-h",
-   "ok": 22,
+   "ok": 23,
    "gap": 0,
    "skip": {
     "debris": 3,
@@ -2947,7 +2944,7 @@
    "i": 133,
    "obj": "sparticle-h",
    "rel": "engine/gfx/sprite/sparticle/sparticle-h",
-   "ok": 11,
+   "ok": 12,
    "gap": 0,
    "skip": {
     "debris": 3,
@@ -3018,12 +3015,12 @@
    "i": 135,
    "obj": "camera-h",
    "rel": "engine/camera/camera-h",
-   "ok": 31,
+   "ok": 32,
    "gap": 0,
    "skip": {
     "debris": 4,
     "dup": 1,
-    "new": 1
+    "defer": 1
    },
    "gaps": [],
    "defuns": [],
@@ -3202,11 +3199,11 @@
    "i": 140,
    "obj": "hud-h",
    "rel": "engine/ui/hud-h",
-   "ok": 25,
+   "ok": 26,
    "gap": 0,
    "skip": {
     "debris": 3,
-    "new": 1
+    "defer": 1
    },
    "gaps": [],
    "defuns": [],
@@ -3367,7 +3364,7 @@
    "i": 145,
    "obj": "load-dgo",
    "rel": "engine/load/load-dgo",
-   "ok": 23,
+   "ok": 24,
    "gap": 0,
    "skip": {
     "debris": 7,
@@ -3447,7 +3444,7 @@
    "i": 147,
    "obj": "gsound",
    "rel": "engine/sound/gsound",
-   "ok": 66,
+   "ok": 87,
    "gap": 0,
    "skip": {
     "debris": 10,
@@ -3894,7 +3891,7 @@
    "i": 155,
    "obj": "sprite",
    "rel": "engine/gfx/sprite/sprite",
-   "ok": 34,
+   "ok": 36,
    "gap": 0,
    "skip": {
     "debris": 7,
@@ -3953,7 +3950,7 @@
    "i": 156,
    "obj": "sprite-distort",
    "rel": "engine/gfx/sprite/sprite-distort",
-   "ok": 6,
+   "ok": 7,
    "gap": 0,
    "skip": {
     "debris": 4,
@@ -3975,7 +3972,7 @@
    "i": 157,
    "obj": "debug-sphere",
    "rel": "engine/debug/debug-sphere",
-   "ok": 7,
+   "ok": 8,
    "gap": 0,
    "skip": {
     "debris": 5,
@@ -4203,13 +4200,12 @@
    "i": 163,
    "obj": "bones",
    "rel": "engine/gfx/foreground/bones",
-   "ok": 49,
+   "ok": 51,
    "gap": 0,
    "skip": {
     "debris": 13,
-    "defer": 5,
-    "exec": 4,
-    "new": 1
+    "defer": 6,
+    "exec": 4
    },
    "gaps": [],
    "defuns": [
@@ -4297,7 +4293,7 @@
    "i": 165,
    "obj": "generic",
    "rel": "engine/gfx/generic/generic",
-   "ok": 4,
+   "ok": 13,
    "gap": 0,
    "skip": {
     "debris": 5,
@@ -4411,12 +4407,11 @@
    "i": 170,
    "obj": "shadow-cpu",
    "rel": "engine/gfx/shadow/shadow-cpu",
-   "ok": 11,
+   "ok": 12,
    "gap": 0,
    "skip": {
     "debris": 9,
-    "defer": 1,
-    "new": 1,
+    "defer": 2,
     "exec": 2
    },
    "gaps": [],
@@ -4587,11 +4582,11 @@
    "i": 177,
    "obj": "shrubbery",
    "rel": "engine/gfx/shrub/shrubbery",
-   "ok": 26,
+   "ok": 27,
    "gap": 0,
    "skip": {
     "debris": 7,
-    "new": 1
+    "defer": 1
    },
    "gaps": [],
    "defuns": [
@@ -4635,7 +4630,7 @@
    "i": 178,
    "obj": "shrub-work",
    "rel": "engine/gfx/shrub/shrub-work",
-   "ok": 2,
+   "ok": 4,
    "gap": 0,
    "skip": {
     "debris": 6,
@@ -4672,7 +4667,7 @@
    "i": 180,
    "obj": "tfrag",
    "rel": "engine/gfx/tfrag/tfrag",
-   "ok": 21,
+   "ok": 24,
    "gap": 0,
    "skip": {
     "debris": 6,
@@ -4759,7 +4754,7 @@
    "i": 182,
    "obj": "tfrag-work",
    "rel": "engine/gfx/tfrag/tfrag-work",
-   "ok": 1,
+   "ok": 5,
    "gap": 0,
    "skip": {
     "debris": 6,
@@ -4838,7 +4833,7 @@
    "i": 185,
    "obj": "tie-work",
    "rel": "engine/gfx/tie/tie-work",
-   "ok": 2,
+   "ok": 8,
    "gap": 0,
    "skip": {
     "debris": 5,
@@ -4960,7 +4955,7 @@
    "i": 189,
    "obj": "sparticle-launcher",
    "rel": "engine/gfx/sprite/sparticle/sparticle-launcher",
-   "ok": 43,
+   "ok": 44,
    "gap": 0,
    "skip": {
     "debris": 8,
@@ -5110,11 +5105,11 @@
    "i": 191,
    "obj": "entity-table",
    "rel": "engine/entity/entity-table",
-   "ok": 1,
+   "ok": 2,
    "gap": 0,
    "skip": {
     "debris": 3,
-    "new": 1
+    "defer": 1
    },
    "gaps": [],
    "defuns": [
@@ -5229,7 +5224,7 @@
    "i": 195,
    "obj": "game-info",
    "rel": "engine/game/game-info",
-   "ok": 28,
+   "ok": 29,
    "gap": 0,
    "skip": {
     "debris": 13,
@@ -5271,7 +5266,7 @@
    "i": 196,
    "obj": "game-save",
    "rel": "engine/game/game-save",
-   "ok": 35,
+   "ok": 36,
    "gap": 0,
    "skip": {
     "debris": 7,
@@ -5380,7 +5375,7 @@
    "i": 200,
    "obj": "autosplit",
    "rel": "pc/features/autosplit",
-   "ok": 4,
+   "ok": 7,
    "gap": 0,
    "skip": {
     "debris": 3,
@@ -5401,12 +5396,11 @@
    "i": 201,
    "obj": "speedruns",
    "rel": "pc/features/speedruns",
-   "ok": 12,
+   "ok": 15,
    "gap": 1,
    "skip": {
     "debris": 5,
-    "defer": 3,
-    "new": 3
+    "defer": 6
    },
    "gaps": [
     {
@@ -5437,7 +5431,7 @@
    "i": 202,
    "obj": "pckernel-common",
    "rel": "pc/pckernel-common",
-   "ok": 43,
+   "ok": 44,
    "gap": 0,
    "skip": {
     "debris": 2,
@@ -5492,7 +5486,7 @@
    "i": 203,
    "obj": "pckernel",
    "rel": "pc/pckernel",
-   "ok": 22,
+   "ok": 23,
    "gap": 0,
    "skip": {
     "debris": 5,
@@ -5532,7 +5526,7 @@
    "i": 204,
    "obj": "mood-tables",
    "rel": "engine/gfx/mood/mood-tables",
-   "ok": 91,
+   "ok": 350,
    "gap": 0,
    "skip": {
     "debris": 8,
@@ -5567,12 +5561,11 @@
    "i": 205,
    "obj": "mood",
    "rel": "engine/gfx/mood/mood",
-   "ok": 81,
+   "ok": 85,
    "gap": 0,
    "skip": {
     "debris": 6,
-    "defer": 14,
-    "new": 1,
+    "defer": 15,
     "exec": 3
    },
    "gaps": [],
@@ -5707,7 +5700,7 @@
    "i": 207,
    "obj": "time-of-day",
    "rel": "engine/gfx/mood/time-of-day",
-   "ok": 12,
+   "ok": 14,
    "gap": 0,
    "skip": {
     "debris": 4,
@@ -5767,7 +5760,7 @@
    "i": 209,
    "obj": "sky",
    "rel": "engine/gfx/sky/sky",
-   "ok": 5,
+   "ok": 11,
    "gap": 0,
    "skip": {
     "debris": 4,
@@ -5791,13 +5784,12 @@
    "i": 210,
    "obj": "sky-tng",
    "rel": "engine/gfx/sky/sky-tng",
-   "ok": 14,
+   "ok": 17,
    "gap": 1,
    "skip": {
     "debris": 7,
-    "defer": 5,
-    "exec": 8,
-    "new": 1
+    "defer": 6,
+    "exec": 8
    },
    "gaps": [
     {
@@ -5852,7 +5844,7 @@
    "i": 212,
    "obj": "load-boundary",
    "rel": "engine/level/load-boundary",
-   "ok": 67,
+   "ok": 68,
    "gap": 2,
    "skip": {
     "debris": 7,
@@ -5988,7 +5980,7 @@
    "i": 213,
    "obj": "load-boundary-data",
    "rel": "engine/level/load-boundary-data",
-   "ok": 1,
+   "ok": 3,
    "gap": 0,
    "skip": {
     "debris": 3,
@@ -6004,7 +5996,7 @@
    "i": 214,
    "obj": "level-info",
    "rel": "engine/level/level-info",
-   "ok": 28,
+   "ok": 29,
    "gap": 0,
    "skip": {
     "debris": 6,
@@ -6021,7 +6013,7 @@
    "i": 215,
    "obj": "level",
    "rel": "engine/level/level",
-   "ok": 50,
+   "ok": 51,
    "gap": 0,
    "skip": {
     "debris": 11,
@@ -6096,7 +6088,7 @@
    "i": 216,
    "obj": "text",
    "rel": "engine/ui/text",
-   "ok": 18,
+   "ok": 19,
    "gap": 1,
    "skip": {
     "debris": 5,
@@ -6277,7 +6269,7 @@
    "i": 221,
    "obj": "collide-edge-grab",
    "rel": "engine/collide/collide-edge-grab",
-   "ok": 13,
+   "ok": 15,
    "gap": 0,
    "skip": {
     "debris": 9,
@@ -6422,11 +6414,11 @@
    "i": 224,
    "obj": "collide",
    "rel": "engine/collide/collide",
-   "ok": 0,
+   "ok": 1,
    "gap": 0,
    "skip": {
     "debris": 3,
-    "new": 1
+    "defer": 1
    },
    "gaps": [],
    "defuns": [],
@@ -6608,11 +6600,11 @@
    "i": 230,
    "obj": "cam-master",
    "rel": "engine/camera/cam-master",
-   "ok": 19,
+   "ok": 20,
    "gap": 0,
    "skip": {
     "debris": 8,
-    "new": 1
+    "defer": 1
    },
    "gaps": [],
    "defuns": [
@@ -6725,7 +6717,7 @@
    "i": 232,
    "obj": "cam-states-dbg",
    "rel": "engine/camera/cam-states-dbg",
-   "ok": 14,
+   "ok": 17,
    "gap": 0,
    "skip": {
     "debris": 4,
@@ -6768,7 +6760,7 @@
    "i": 234,
    "obj": "cam-update",
    "rel": "engine/camera/cam-update",
-   "ok": 12,
+   "ok": 13,
    "gap": 0,
    "skip": {
     "debris": 11,
@@ -6819,13 +6811,13 @@
    "i": 236,
    "obj": "cam-layout",
    "rel": "engine/camera/cam-layout",
-   "ok": 99,
+   "ok": 101,
    "gap": 0,
    "skip": {
     "debris": 5,
     "exec": 2,
-    "new": 4,
-    "defer": 11
+    "defer": 12,
+    "new": 3
    },
    "gaps": [],
    "defuns": [
@@ -6988,7 +6980,7 @@
    "i": 237,
    "obj": "cam-debug",
    "rel": "engine/camera/cam-debug",
-   "ok": 49,
+   "ok": 53,
    "gap": 0,
    "skip": {
     "debris": 9,
@@ -7078,7 +7070,7 @@
    "i": 238,
    "obj": "cam-start",
    "rel": "engine/camera/cam-start",
-   "ok": 2,
+   "ok": 3,
    "gap": 0,
    "skip": {
     "debris": 3,
@@ -7202,7 +7194,7 @@
    "i": 240,
    "obj": "hint-control",
    "rel": "engine/game/task/hint-control",
-   "ok": 6,
+   "ok": 8,
    "gap": 0,
    "skip": {
     "debris": 6,
@@ -7762,11 +7754,11 @@
    "i": 252,
    "obj": "target2",
    "rel": "engine/target/target2",
-   "ok": 45,
+   "ok": 46,
    "gap": 0,
    "skip": {
     "debris": 5,
-    "new": 1
+    "defer": 1
    },
    "gaps": [],
    "defuns": [
@@ -7790,12 +7782,11 @@
    "i": 253,
    "obj": "target-death",
    "rel": "engine/target/target-death",
-   "ok": 15,
+   "ok": 18,
    "gap": 0,
    "skip": {
     "debris": 6,
-    "new": 2,
-    "defer": 1,
+    "defer": 3,
     "exec": 1
    },
    "gaps": [],
@@ -7932,7 +7923,7 @@
    "i": 255,
    "obj": "drawable",
    "rel": "engine/draw/drawable",
-   "ok": 50,
+   "ok": 57,
    "gap": 0,
    "skip": {
     "debris": 10,
@@ -8453,7 +8444,7 @@
    "i": 269,
    "obj": "navigate",
    "rel": "engine/nav/navigate",
-   "ok": 135,
+   "ok": 137,
    "gap": 0,
    "skip": {
     "debris": 6,
@@ -8754,7 +8745,7 @@
    "i": 274,
    "obj": "collectables",
    "rel": "engine/common-obs/collectables",
-   "ok": 90,
+   "ok": 91,
    "gap": 0,
    "skip": {
     "debris": 8,
@@ -8839,12 +8830,11 @@
    "i": 275,
    "obj": "task-control",
    "rel": "engine/game/task/task-control",
-   "ok": 28,
+   "ok": 47,
    "gap": 0,
    "skip": {
     "debris": 4,
-    "defer": 1,
-    "new": 17,
+    "defer": 18,
     "exec": 2
    },
    "gaps": [],
@@ -9031,7 +9021,7 @@
    "i": 279,
    "obj": "crates",
    "rel": "engine/common-obs/crates",
-   "ok": 60,
+   "ok": 61,
    "gap": 0,
    "skip": {
     "debris": 3,
@@ -9241,12 +9231,11 @@
    "i": 282,
    "obj": "progress-static",
    "rel": "engine/ui/progress/progress-static",
-   "ok": 21,
+   "ok": 23,
    "gap": 0,
    "skip": {
     "debris": 5,
-    "defer": 19,
-    "new": 2
+    "defer": 21
    },
    "gaps": [],
    "defuns": [],
@@ -9484,13 +9473,12 @@
    "i": 286,
    "obj": "progress-pc",
    "rel": "pc/progress-pc",
-   "ok": 92,
+   "ok": 108,
    "gap": 7,
    "skip": {
     "debris": 2,
-    "defer": 25,
+    "defer": 28,
     "exec": 15,
-    "new": 3,
     "zinit": 1,
     "dup-method": 3,
     "dup": 1
@@ -9732,7 +9720,7 @@
    "i": 289,
    "obj": "ocean",
    "rel": "engine/gfx/ocean/ocean",
-   "ok": 10,
+   "ok": 12,
    "gap": 0,
    "skip": {
     "debris": 6,
@@ -9778,12 +9766,11 @@
    "i": 291,
    "obj": "ocean-texture",
    "rel": "engine/gfx/ocean/ocean-texture",
-   "ok": 10,
+   "ok": 11,
    "gap": 0,
    "skip": {
     "debris": 4,
-    "defer": 1,
-    "new": 1
+    "defer": 2
    },
    "gaps": [],
    "defuns": [
@@ -10067,14 +10054,13 @@
    "i": 299,
    "obj": "anim-tester",
    "rel": "engine/debug/anim-tester",
-   "ok": 54,
+   "ok": 56,
    "gap": 0,
    "skip": {
     "debris": 4,
     "exec": 1,
-    "new": 2,
-    "zinit": 1,
-    "defer": 1
+    "defer": 3,
+    "zinit": 1
    },
    "gaps": [],
    "defuns": [
@@ -10383,7 +10369,7 @@
    "i": 303,
    "obj": "anim-tester-x",
    "rel": "pc/debug/anim-tester-x",
-   "ok": 37,
+   "ok": 39,
    "gap": 0,
    "skip": {
     "debris": 4,
@@ -10467,7 +10453,7 @@
    "i": 305,
    "obj": "subtitle",
    "rel": "pc/subtitle",
-   "ok": 32,
+   "ok": 33,
    "gap": 5,
    "skip": {
     "debris": 3,
@@ -10649,7 +10635,7 @@
    "i": 307,
    "obj": "texture-upload",
    "rel": "engine/gfx/texture/texture-upload",
-   "ok": 0,
+   "ok": 2,
    "gap": 0,
    "skip": {
     "debris": 3,
@@ -10780,12 +10766,12 @@
    "i": 311,
    "obj": "rigid-body",
    "rel": "engine/common-obs/rigid-body",
-   "ok": 35,
+   "ok": 37,
    "gap": 0,
    "skip": {
     "debris": 5,
     "exec": 1,
-    "new": 1
+    "defer": 1
    },
    "gaps": [],
    "defuns": [
@@ -11046,12 +11032,11 @@
    "i": 315,
    "obj": "basebutton",
    "rel": "engine/common-obs/basebutton",
-   "ok": 20,
+   "ok": 21,
    "gap": 0,
    "skip": {
     "debris": 4,
-    "defer": 1,
-    "new": 1
+    "defer": 2
    },
    "gaps": [],
    "defuns": [
@@ -11140,11 +11125,11 @@
    "i": 318,
    "obj": "babak",
    "rel": "engine/common-obs/babak",
-   "ok": 10,
+   "ok": 11,
    "gap": 0,
    "skip": {
     "debris": 3,
-    "new": 1
+    "defer": 1
    },
    "gaps": [],
    "defuns": [],
@@ -11165,11 +11150,11 @@
    "i": 319,
    "obj": "sharkey",
    "rel": "engine/common-obs/sharkey",
-   "ok": 24,
+   "ok": 25,
    "gap": 0,
    "skip": {
     "debris": 4,
-    "new": 1
+    "defer": 1
    },
    "gaps": [],
    "defuns": [
@@ -11378,7 +11363,7 @@
    "i": 326,
    "obj": "hud-classes-pc",
    "rel": "pc/hud-classes-pc",
-   "ok": 23,
+   "ok": 30,
    "gap": 0,
    "skip": {
     "debris": 3,
@@ -11452,7 +11437,8 @@
   "(if (zero? *level*)\n  (set! *level*\n        (new 'static\n             'level-group\n             :length 2\n             :log-in-level-bsp #f\n             :loading-level #f\n             :entity-link #f\n             :border? #f\n             :want-level #f\n             :load-commands\n             '()\n             :play? #f\n             :level0\n             (new 'static\n                  'level\n                  :name #f\n                  :status 'inactive\n                  :tfrag-tex-foreground-sink-group\n                  (new 'static\n                       'dma-foreground-sink-group\n                       :sink\n                       (new 'static\n                            'array\n                            dma-foreground-sink\n                            3\n                            (new 'static 'dma-foreground-sink :bucket (bucket-id merc-tfrag-tex0))\n                            (new 'static 'generic-dma-foreground-sink :bucket (bucket-id generic-tfrag-tex0) :foreground-output-bucket 1)))\n                  :pris-tex-foreground-sink-group\n                  (new 'static\n                       'dma-foreground-sink-group\n                       :sink\n                       (new 'static\n                            'array\n                            dma-foreground-sink\n                            3\n                            (new 'static 'dma-foreground-sink :bucket (bucket-id merc-pris0) :foreground-texture-page 1)\n                            (new 'static\n                                 'generic-dma-foreground-sink\n                                 :bucket (bucket-id generic-pris0)\n                                 :foreground-texture-page 1\n                                 :foreground-output-bucket 1)))\n                  :water-tex-foreground-sink-group\n                  (new 'static\n                       'dma-foreground-sink-group\n                       :sink\n                       (new 'static\n                            'array\n                            dma-foreground-sink\n                            3\n                            (new 'static 'dma-foreground-sink :bucket (bucket-id merc-water0) :foreground-texture-page 2)\n                            (new 'static\n                                 'generic-dma-foreground-sink\n                                 :bucket (bucket-id generic-water0)\n                                 :foreground-texture-page 2\n                                 :foreground-output-bucket 1)))\n                  :inside-sphere? #f\n                  :inside-boxes? #f\n                  :force-inside? #f)\n             :level1\n             (new 'static\n                  'level\n                  :name #f\n                  :index 1\n                  :status 'inactive\n                  :tfrag-tex-foreground-sink-group\n                  (new 'static\n                       'dma-foreground-sink-group\n                       :sink\n                       (new 'static\n                            'array\n                            dma-foreground-sink\n                            3\n                            (new 'static 'dma-foreground-sink :bucket (bucket-id merc-tfrag-tex1) :foreground-texture-level 1)\n                            (new 'static\n                                 'generic-dma-foreground-sink\n                                 :bucket (bucket-id generic-tfrag-tex1)\n                                 :foreground-texture-level 1\n                                 :foreground-output-bucket 1)))\n                  :pris-tex-foreground-sink-group\n                  (new 'static\n                       'dma-foreground-sink-group\n                       :sink\n                       (new 'static\n                            'array\n                            dma-foreground-sink\n                            3\n                            (new 'static 'dma-foreground-sink :bucket (bucket-id merc-pris1) :foreground-texture-page 1 :foreground-texture-level 1)\n                            (new 'static\n                                 'generic-dma-foreground-sink\n                                 :bucket (bucket-id generic-pris1)\n                                 :foreground-texture-page 1\n                                 :foreground-texture-level 1\n                                 :foreground-output-bucket 1)))\n                  :water-tex-foreground-sink-group\n                  (new 'static\n                       'dma-foreground-sink-group\n                       :sink\n                       (new 'static\n                            'array\n                            dma-foreground-sink\n                            3\n                            (new 'static 'dma-foreground-sink :bucket (bucket-id merc-water1) :foreground-texture-page 2 :foreground-texture-level 1)\n                            (new 'static\n                                 'generic-dma-foreground-sink\n                                 :bucket (bucket-id generic-water1)\n                                 :foreground-texture-page 2\n                                 :foreground-texture-level 1\n                                 :foreground-output-bucket 1)))\n                  :inside-sphere? #f\n                  :inside-boxes? #f\n                  :force-inside? #f)\n             :level-default\n             (new 'static\n                  'level\n                  :name 'default\n                  :index 2\n                  :status 'reserved\n                  :tfrag-tex-foreground-sink-group\n                  (new 'static\n                       'dma-foreground-sink-group\n                       :sink\n                       (new 'static\n                            'array\n                            dma-foreground-sink\n                            3\n                            (new 'static 'dma-foreground-sink :bucket (bucket-id merc-alpha-tex) :foreground-texture-level 2)\n                            (new 'static\n                                 'generic-dma-foreground-sink\n                                 :bucket (bucket-id generic-alpha-tex)\n                                 :foreground-texture-level 2\n                                 :foreground-output-bucket 1)))\n                  :pris-tex-foreground-sink-group\n                  (new 'static\n                       'dma-foreground-sink-group\n                       :sink\n                       (new 'static\n                            'array\n                            dma-foreground-sink\n                            3\n                            (new 'static\n                                 'dma-foreground-sink\n                                 :bucket (bucket-id merc-pris-common)\n                                 :foreground-texture-page 1\n                                 :foreground-texture-level 2)\n                            (new 'static\n                                 'generic-dma-foreground-sink\n                                 :bucket (bucket-id generic-pris-common)\n                                 :foreground-texture-page 1\n                                 :foreground-texture-level 2\n                                 :foreground-output-bucket 1)))\n                  :water-tex-foreground-sink-group\n                  (new 'static\n                       'dma-foreground-sink-group\n                       :sink\n                       (new 'static\n                            'array\n                            dma-foreground-sink\n                            3\n                            (new 'static 'dma-foreground-sink :bucket (bucket-id merc-water0) :foreground-texture-page 2 :foreground-texture-level 2)\n                            (new 'static\n                                 'generic-dma-foreground-sink\n                                 :bucket (bucket-id generic-water0)\n                                 :foreground-texture-page 2\n                                 :foreground-texture-level 2\n                                 :foreground-output-bucket 1)))\n                  :inside-sphere? #f\n                  :inside-boxes? #f\n                  :force-inside? #f))))",
   "(define-extern gk-state-jump (function object object object object object object object none))",
   "(define-extern return-from-thread (function none))",
-  "(defun enter-state (arg0 arg1 arg2 arg3 arg4 arg5)\n  \"Make the process stored in pp enter the state in pp next-state\"\n  (with-pp\n    ;; unsleep us\n    (process-mask-clear! (-> pp mask) sleep sleep-code)\n    ;; mark as going\n    (process-mask-set! (-> pp mask) going)\n    (cond\n      ((= (-> pp status) 'initialize)\n       ;; did a go during initialize.\n       ;; remove the old trans hook, if there was one\n       (set! (-> pp trans-hook) #f)\n       ;; set us up to run enter-state again, the next time we're scheduled.\n       (set-to-run (-> pp main-thread) enter-state arg0 arg1 arg2 arg3 arg4 arg5)\n       ;; tell the kernel that we did a go during init\n       (set! (-> pp status) 'initialize-go)\n       ;; abandon this thread, go back to what initialized us!\n       (throw 'initialize #t)\n       #t)\n      ((!= (-> *kernel-context* current-process) pp)\n       ;; we aren't actually in process pp right now.\n       ;; so set us up to go in the next run\n       (let ((status-backup (-> pp status)))\n         (set! (-> pp trans-hook) #f)\n         ;; will set waiting-to-run\n         (set-to-run (-> pp main-thread) enter-state arg0 arg1 arg2 arg3 arg4 arg5)\n         ;; restore the old status.\n         (set! (-> pp status) status-backup)\n         #t))\n      ((= (-> pp main-thread) (-> pp top-thread))\n       ;; we are in the right process, and in the main thread!\n       ;; we will do a nonlocal control transfer to the new state's code.\n       ;; the new state can then suspend and get back to the kernel dispatcher lambda\n       ;; like normal.\n       ;; change state!\n       (set! (-> pp state) (-> pp next-state))\n       ;; do exits\n       (let ((frame (-> pp stack-frame-top)))\n         (while frame\n           (case (-> frame type)\n             ((protect-frame state) ((-> (the-as protect-frame frame) exit))))\n           (set! frame (-> frame next))))\n       ;; done with going, clear the mask\n       (process-mask-clear! (-> pp mask) going)\n       ;; now, update the process:\n       (let ((new-state (-> pp state)))\n         ;; event hook from the current state\n         (set! (-> pp event-hook) (-> new-state event))\n         ;; if we have an exit, push it onto the stack frame\n         ;; and also blow away the old stack frame\n         (if (-> new-state exit) (set! (-> pp stack-frame-top) new-state) (set! (-> pp stack-frame-top) #f))\n         (set! (-> pp post-hook) (-> new-state post))\n         (set! (-> pp trans-hook) (-> new-state trans))\n         ;; start up the new state. First run the enter function\n         (let ((enter-func (-> new-state enter)))\n           (if enter-func ((the (function _varargs_ none) enter-func) arg0 arg1 arg2 arg3 arg4 arg5)))\n         ;; run the trans function before the code.\n         (let ((trans-func (-> new-state trans))) (if trans-func (trans-func)))\n         ;; now we run the code, but in a tricky way.\n         ;; we need to:\n         ;; - make sure that when this code returns, we do a deactivate\n         ;; - reset the stack to the top, so we can't just call the code.\n         (gk-state-jump (-> new-state code) arg0 arg1 arg2 arg3 arg4 arg5)))\n      (else\n       ;; not in the main-thread.\n       ;; so we set up the main thread to try again.\n       (set! (-> pp trans-hook) #f)\n       (set-to-run (-> pp main-thread) enter-state arg0 arg1 arg2 arg3 arg4 arg5)\n       (when (!= (-> pp top-thread name) 'post)\n         ;; abandon this one too.\n         ;; NOTE - this is different from GOAL.\n         ;; GOAL installs this as the return address for this function and returns normally.\n         ;; but we don't because I don't have an easy way to find where to stick this.\n         ;; I can't see how this makes a difference, as all non-main threads seem\n         ;; temporary, but if this turns out to be false, we will need to change this.\n         (return-from-thread))))))"
+  "(defun enter-state (arg0 arg1 arg2 arg3 arg4 arg5)\n  \"Make the process stored in pp enter the state in pp next-state\"\n  (with-pp\n    ;; unsleep us\n    (process-mask-clear! (-> pp mask) sleep sleep-code)\n    ;; mark as going\n    (process-mask-set! (-> pp mask) going)\n    (cond\n      ((= (-> pp status) 'initialize)\n       ;; did a go during initialize.\n       ;; remove the old trans hook, if there was one\n       (set! (-> pp trans-hook) #f)\n       ;; set us up to run enter-state again, the next time we're scheduled.\n       (set-to-run (-> pp main-thread) enter-state arg0 arg1 arg2 arg3 arg4 arg5)\n       ;; tell the kernel that we did a go during init\n       (set! (-> pp status) 'initialize-go)\n       ;; abandon this thread, go back to what initialized us!\n       (throw 'initialize #t)\n       #t)\n      ((!= (-> *kernel-context* current-process) pp)\n       ;; we aren't actually in process pp right now.\n       ;; so set us up to go in the next run\n       (let ((status-backup (-> pp status)))\n         (set! (-> pp trans-hook) #f)\n         ;; will set waiting-to-run\n         (set-to-run (-> pp main-thread) enter-state arg0 arg1 arg2 arg3 arg4 arg5)\n         ;; restore the old status.\n         (set! (-> pp status) status-backup)\n         #t))\n      ((= (-> pp main-thread) (-> pp top-thread))\n       ;; we are in the right process, and in the main thread!\n       ;; we will do a nonlocal control transfer to the new state's code.\n       ;; the new state can then suspend and get back to the kernel dispatcher lambda\n       ;; like normal.\n       ;; change state!\n       (set! (-> pp state) (-> pp next-state))\n       ;; do exits\n       (let ((frame (-> pp stack-frame-top)))\n         (while frame\n           (case (-> frame type)\n             ((protect-frame state) ((-> (the-as protect-frame frame) exit))))\n           (set! frame (-> frame next))))\n       ;; done with going, clear the mask\n       (process-mask-clear! (-> pp mask) going)\n       ;; now, update the process:\n       (let ((new-state (-> pp state)))\n         ;; event hook from the current state\n         (set! (-> pp event-hook) (-> new-state event))\n         ;; if we have an exit, push it onto the stack frame\n         ;; and also blow away the old stack frame\n         (if (-> new-state exit) (set! (-> pp stack-frame-top) new-state) (set! (-> pp stack-frame-top) #f))\n         (set! (-> pp post-hook) (-> new-state post))\n         (set! (-> pp trans-hook) (-> new-state trans))\n         ;; start up the new state. First run the enter function\n         (let ((enter-func (-> new-state enter)))\n           (if enter-func ((the (function _varargs_ none) enter-func) arg0 arg1 arg2 arg3 arg4 arg5)))\n         ;; run the trans function before the code.\n         (let ((trans-func (-> new-state trans))) (if trans-func (trans-func)))\n         ;; now we run the code, but in a tricky way.\n         ;; we need to:\n         ;; - make sure that when this code returns, we do a deactivate\n         ;; - reset the stack to the top, so we can't just call the code.\n         (gk-state-jump (-> new-state code) arg0 arg1 arg2 arg3 arg4 arg5)))\n      (else\n       ;; not in the main-thread.\n       ;; so we set up the main thread to try again.\n       (set! (-> pp trans-hook) #f)\n       (set-to-run (-> pp main-thread) enter-state arg0 arg1 arg2 arg3 arg4 arg5)\n       (when (!= (-> pp top-thread name) 'post)\n         ;; abandon this one too.\n         ;; NOTE - this is different from GOAL.\n         ;; GOAL installs this as the return address for this function and returns normally.\n         ;; but we don't because I don't have an easy way to find where to stick this.\n         ;; I can't see how this makes a difference, as all non-main threads seem\n         ;; temporary, but if this turns out to be false, we will need to change this.\n         (return-from-thread))))))",
+  "(defun play ((use-vis symbol) (init-game symbol))\n  \"The entry point to the actual game! This allocates the level heaps, loads some data, sets some default parameters and sets the startup level.\"\n  ;; temp\n  (format #t \"(play :use-vis ~A :init-game ~A) has been called!~%\" use-vis init-game)\n  (format 0 \"(play :use-vis ~A :init-game ~A) has been called!~%\" use-vis init-game)\n  (format 0 \"*kernel-boot-message*: ~A~%\" *kernel-boot-message*)\n  ;;(kernel-shutdown)\n  (let ((startup-level (case *kernel-boot-message*\n                         (('play) (if *debug-segment* 'village1 'title))\n                         (else 'demo))))\n    (stop 'play)\n    (set! (-> *level* vis?) use-vis)\n    (set! (-> *level* want-level) #f)\n    (set! (-> *level* border?) #t)\n    (set! (-> *setting-control* default border-mode) #t)\n    (set! (-> *level* play?) #t)\n    (alloc-levels! *level* #f) ;;#t)\n    (set! *display-profile* #f)\n    (set! *cheat-mode* (if *debug-segment* 'debug #f))\n    (set! *time-of-day-fast* #f)\n    (load-commands-set! *level* '())\n    (when *time-of-day-proc*\n      (set! (-> *time-of-day-proc* 0 time-ratio) (fsec 1.0))\n      (set! (-> *time-of-day-proc* 0 hour) 7) ;; 7AM waking up in the morning\n      )\n    (set-blackout-frames 6)\n    (unless *dproc*\n      (reset! *load-state*)\n      (let ((s4-1 (level-get-for-use *level* startup-level 'active)))\n        (load-state-want-levels startup-level #f)\n        (load-state-want-display-level startup-level 'display)\n        (load-state-want-vis (-> (lookup-level-info startup-level) nickname))\n        (while (and s4-1 (or (= (-> s4-1 status) 'loading) (= (-> s4-1 status) 'loading-bt) (= (-> s4-1 status) 'login)))\n          (set-blackout-frames 6)\n          (load-continue s4-1))))\n    (set! *print-login* #f)\n    (let ((gk-lev (level-get *level* startup-level))) (if gk-lev (level-status-set! gk-lev 'active))))\n  (load-dbg \"Load complete. Level: ~A. Now starting display!~%\" (-> *level* level0))\n  (on #t)\n  (load-dbg \"Display started: ~A~%\" *dproc*)\n  (when init-game\n    (initialize! *game-info* 'game (the-as game-save #f) (the-as string #f)))\n  0)"
  ],
  "retried_idx": [
   [
@@ -16882,6 +16868,2238 @@
   [
    "anim-tester-x",
    31000
+  ],
+  [
+   "texture",
+   18000
+  ],
+  [
+   "texture",
+   19000
+  ],
+  [
+   "texture",
+   20000
+  ],
+  [
+   "texture",
+   21000
+  ],
+  [
+   "texture",
+   22000
+  ],
+  [
+   "texture",
+   23000
+  ],
+  [
+   "texture",
+   24000
+  ],
+  [
+   "texture",
+   25000
+  ],
+  [
+   "ocean-trans-tables",
+   3000
+  ],
+  [
+   "ocean-trans-tables",
+   4000
+  ],
+  [
+   "ocean-trans-tables",
+   5000
+  ],
+  [
+   "ocean-trans-tables",
+   6000
+  ],
+  [
+   "ocean-trans-tables",
+   7000
+  ],
+  [
+   "ocean-trans-tables",
+   8000
+  ],
+  [
+   "ocean-trans-tables",
+   9000
+  ],
+  [
+   "ocean-trans-tables",
+   10000
+  ],
+  [
+   "ocean-trans-tables",
+   11000
+  ],
+  [
+   "ocean-trans-tables",
+   12000
+  ],
+  [
+   "ocean-trans-tables",
+   13000
+  ],
+  [
+   "ocean-trans-tables",
+   14000
+  ],
+  [
+   "ocean-trans-tables",
+   15000
+  ],
+  [
+   "ocean-trans-tables",
+   16000
+  ],
+  [
+   "ocean-trans-tables",
+   17000
+  ],
+  [
+   "ocean-trans-tables",
+   18000
+  ],
+  [
+   "ocean-trans-tables",
+   19000
+  ],
+  [
+   "ocean-trans-tables",
+   20000
+  ],
+  [
+   "ocean-tables",
+   9000
+  ],
+  [
+   "ocean-tables",
+   15000
+  ],
+  [
+   "ocean-frames",
+   3000
+  ],
+  [
+   "wind-h",
+   4000
+  ],
+  [
+   "surface-h",
+   12000
+  ],
+  [
+   "surface-h",
+   13000
+  ],
+  [
+   "surface-h",
+   14000
+  ],
+  [
+   "surface-h",
+   16000
+  ],
+  [
+   "surface-h",
+   17000
+  ],
+  [
+   "surface-h",
+   18000
+  ],
+  [
+   "surface-h",
+   19000
+  ],
+  [
+   "surface-h",
+   20000
+  ],
+  [
+   "surface-h",
+   21000
+  ],
+  [
+   "surface-h",
+   22000
+  ],
+  [
+   "surface-h",
+   23000
+  ],
+  [
+   "surface-h",
+   24000
+  ],
+  [
+   "surface-h",
+   25000
+  ],
+  [
+   "surface-h",
+   26000
+  ],
+  [
+   "surface-h",
+   27000
+  ],
+  [
+   "surface-h",
+   29000
+  ],
+  [
+   "surface-h",
+   30000
+  ],
+  [
+   "surface-h",
+   31000
+  ],
+  [
+   "surface-h",
+   32000
+  ],
+  [
+   "surface-h",
+   34000
+  ],
+  [
+   "surface-h",
+   35000
+  ],
+  [
+   "surface-h",
+   36000
+  ],
+  [
+   "surface-h",
+   37000
+  ],
+  [
+   "surface-h",
+   42000
+  ],
+  [
+   "fact-h",
+   6000
+  ],
+  [
+   "camera-h",
+   20000
+  ],
+  [
+   "hud-h",
+   26000
+  ],
+  [
+   "bones",
+   28000
+  ],
+  [
+   "shadow-cpu",
+   16000
+  ],
+  [
+   "shrubbery",
+   21000
+  ],
+  [
+   "entity-table",
+   3000
+  ],
+  [
+   "speedruns",
+   6000
+  ],
+  [
+   "speedruns",
+   8000
+  ],
+  [
+   "speedruns",
+   10000
+  ],
+  [
+   "mood",
+   23000
+  ],
+  [
+   "sky-tng",
+   23000
+  ],
+  [
+   "collide",
+   3000
+  ],
+  [
+   "cam-master",
+   10000
+  ],
+  [
+   "cam-layout",
+   8000
+  ],
+  [
+   "target2",
+   34000
+  ],
+  [
+   "target-death",
+   10000
+  ],
+  [
+   "target-death",
+   11000
+  ],
+  [
+   "task-control",
+   23000
+  ],
+  [
+   "task-control",
+   24000
+  ],
+  [
+   "task-control",
+   25000
+  ],
+  [
+   "task-control",
+   26000
+  ],
+  [
+   "task-control",
+   27000
+  ],
+  [
+   "task-control",
+   28000
+  ],
+  [
+   "task-control",
+   29000
+  ],
+  [
+   "task-control",
+   30000
+  ],
+  [
+   "task-control",
+   31000
+  ],
+  [
+   "task-control",
+   32000
+  ],
+  [
+   "task-control",
+   33000
+  ],
+  [
+   "task-control",
+   34000
+  ],
+  [
+   "task-control",
+   35000
+  ],
+  [
+   "task-control",
+   36000
+  ],
+  [
+   "task-control",
+   37000
+  ],
+  [
+   "task-control",
+   38000
+  ],
+  [
+   "task-control",
+   39000
+  ],
+  [
+   "progress-static",
+   23000
+  ],
+  [
+   "progress-static",
+   24000
+  ],
+  [
+   "progress-pc",
+   57000
+  ],
+  [
+   "progress-pc",
+   74000
+  ],
+  [
+   "progress-pc",
+   75000
+  ],
+  [
+   "ocean-texture",
+   5000
+  ],
+  [
+   "anim-tester",
+   14000
+  ],
+  [
+   "anim-tester",
+   17000
+  ],
+  [
+   "rigid-body",
+   38000
+  ],
+  [
+   "basebutton",
+   23000
+  ],
+  [
+   "babak",
+   10000
+  ],
+  [
+   "sharkey",
+   27000
+  ],
+  [
+   "ADDENDUM",
+   41
+  ],
+  [
+   "math-camera",
+   11000
+  ],
+  [
+   "math-camera",
+   19000
+  ],
+  [
+   "display",
+   8000
+  ],
+  [
+   "math",
+   22000
+  ],
+  [
+   "math",
+   31000
+  ],
+  [
+   "vector-h",
+   39000
+  ],
+  [
+   "vector-h",
+   50000
+  ],
+  [
+   "matrix",
+   8000
+  ],
+  [
+   "trigonometry",
+   17000
+  ],
+  [
+   "trigonometry",
+   18000
+  ],
+  [
+   "knuth-rand",
+   11000
+  ],
+  [
+   "texture",
+   90000
+  ],
+  [
+   "mspace-h",
+   7000
+  ],
+  [
+   "mspace-h",
+   10000
+  ],
+  [
+   "ocean-tables",
+   22000
+  ],
+  [
+   "ocean-tables",
+   23000
+  ],
+  [
+   "ocean-tables",
+   24000
+  ],
+  [
+   "ocean-tables",
+   25000
+  ],
+  [
+   "ocean-tables",
+   26000
+  ],
+  [
+   "ocean-tables",
+   27000
+  ],
+  [
+   "ocean-tables",
+   29000
+  ],
+  [
+   "ocean-tables",
+   30000
+  ],
+  [
+   "ocean-tables",
+   31000
+  ],
+  [
+   "ocean-tables",
+   32000
+  ],
+  [
+   "ocean-tables",
+   33000
+  ],
+  [
+   "ocean-tables",
+   34000
+  ],
+  [
+   "ocean-tables",
+   36000
+  ],
+  [
+   "ocean-tables",
+   37000
+  ],
+  [
+   "ocean-tables",
+   38000
+  ],
+  [
+   "ocean-tables",
+   39000
+  ],
+  [
+   "ocean-tables",
+   40000
+  ],
+  [
+   "ocean-tables",
+   41000
+  ],
+  [
+   "sky-h",
+   14000
+  ],
+  [
+   "merc-h",
+   5000
+  ],
+  [
+   "engines",
+   7000
+  ],
+  [
+   "engines",
+   9000
+  ],
+  [
+   "surface-h",
+   15000
+  ],
+  [
+   "surface-h",
+   28000
+  ],
+  [
+   "surface-h",
+   33000
+  ],
+  [
+   "surface-h",
+   38000
+  ],
+  [
+   "surface-h",
+   39000
+  ],
+  [
+   "surface-h",
+   40000
+  ],
+  [
+   "surface-h",
+   43000
+  ],
+  [
+   "surface-h",
+   44000
+  ],
+  [
+   "surface-h",
+   45000
+  ],
+  [
+   "surface-h",
+   46000
+  ],
+  [
+   "surface-h",
+   47000
+  ],
+  [
+   "surface-h",
+   48000
+  ],
+  [
+   "surface-h",
+   49000
+  ],
+  [
+   "surface-h",
+   50000
+  ],
+  [
+   "surface-h",
+   51000
+  ],
+  [
+   "collide-mesh-h",
+   13000
+  ],
+  [
+   "collide-mesh-h",
+   14000
+  ],
+  [
+   "collide-mesh-h",
+   15000
+  ],
+  [
+   "stats-h",
+   7000
+  ],
+  [
+   "stats-h",
+   12000
+  ],
+  [
+   "entity-h",
+   19000
+  ],
+  [
+   "entity-h",
+   21000
+  ],
+  [
+   "entity-h",
+   26000
+  ],
+  [
+   "entity-h",
+   31000
+  ],
+  [
+   "eye-h",
+   11000
+  ],
+  [
+   "sparticle-launcher-h",
+   16000
+  ],
+  [
+   "sparticle-h",
+   4000
+  ],
+  [
+   "load-dgo",
+   12000
+  ],
+  [
+   "gsound",
+   15000
+  ],
+  [
+   "gsound",
+   23000
+  ],
+  [
+   "gsound",
+   28000
+  ],
+  [
+   "gsound",
+   84000
+  ],
+  [
+   "gsound",
+   87000
+  ],
+  [
+   "gsound",
+   88000
+  ],
+  [
+   "gsound",
+   89000
+  ],
+  [
+   "gsound",
+   90000
+  ],
+  [
+   "gsound",
+   91000
+  ],
+  [
+   "gsound",
+   92000
+  ],
+  [
+   "gsound",
+   93000
+  ],
+  [
+   "gsound",
+   94000
+  ],
+  [
+   "gsound",
+   95000
+  ],
+  [
+   "gsound",
+   96000
+  ],
+  [
+   "gsound",
+   97000
+  ],
+  [
+   "gsound",
+   98000
+  ],
+  [
+   "gsound",
+   99000
+  ],
+  [
+   "gsound",
+   100000
+  ],
+  [
+   "gsound",
+   101000
+  ],
+  [
+   "gsound",
+   102000
+  ],
+  [
+   "gsound",
+   103000
+  ],
+  [
+   "sprite",
+   14000
+  ],
+  [
+   "sprite",
+   15000
+  ],
+  [
+   "sprite-distort",
+   10000
+  ],
+  [
+   "debug-sphere",
+   11000
+  ],
+  [
+   "bones",
+   19000
+  ],
+  [
+   "generic",
+   6000
+  ],
+  [
+   "generic",
+   7000
+  ],
+  [
+   "generic",
+   8000
+  ],
+  [
+   "generic",
+   9000
+  ],
+  [
+   "generic",
+   10000
+  ],
+  [
+   "generic",
+   11000
+  ],
+  [
+   "generic",
+   12000
+  ],
+  [
+   "generic",
+   13000
+  ],
+  [
+   "generic",
+   14000
+  ],
+  [
+   "shrub-work",
+   7000
+  ],
+  [
+   "shrub-work",
+   8000
+  ],
+  [
+   "tfrag",
+   22000
+  ],
+  [
+   "tfrag",
+   23000
+  ],
+  [
+   "tfrag",
+   24000
+  ],
+  [
+   "tfrag-work",
+   7000
+  ],
+  [
+   "tfrag-work",
+   8000
+  ],
+  [
+   "tfrag-work",
+   9000
+  ],
+  [
+   "tfrag-work",
+   10000
+  ],
+  [
+   "tie-work",
+   6000
+  ],
+  [
+   "tie-work",
+   7000
+  ],
+  [
+   "tie-work",
+   9000
+  ],
+  [
+   "tie-work",
+   10000
+  ],
+  [
+   "tie-work",
+   11000
+  ],
+  [
+   "tie-work",
+   12000
+  ],
+  [
+   "sparticle-launcher",
+   28000
+  ],
+  [
+   "game-info",
+   39000
+  ],
+  [
+   "game-save",
+   30000
+  ],
+  [
+   "autosplit",
+   4000
+  ],
+  [
+   "autosplit",
+   5000
+  ],
+  [
+   "autosplit",
+   6000
+  ],
+  [
+   "pckernel-common",
+   2000
+  ],
+  [
+   "pckernel",
+   25000
+  ],
+  [
+   "mood-tables",
+   26000
+  ],
+  [
+   "mood-tables",
+   27000
+  ],
+  [
+   "mood-tables",
+   28000
+  ],
+  [
+   "mood-tables",
+   29000
+  ],
+  [
+   "mood-tables",
+   30000
+  ],
+  [
+   "mood-tables",
+   31000
+  ],
+  [
+   "mood-tables",
+   32000
+  ],
+  [
+   "mood-tables",
+   33000
+  ],
+  [
+   "mood-tables",
+   38000
+  ],
+  [
+   "mood-tables",
+   39000
+  ],
+  [
+   "mood-tables",
+   40000
+  ],
+  [
+   "mood-tables",
+   41000
+  ],
+  [
+   "mood-tables",
+   42000
+  ],
+  [
+   "mood-tables",
+   43000
+  ],
+  [
+   "mood-tables",
+   44000
+  ],
+  [
+   "mood-tables",
+   45000
+  ],
+  [
+   "mood-tables",
+   46000
+  ],
+  [
+   "mood-tables",
+   47000
+  ],
+  [
+   "mood-tables",
+   48000
+  ],
+  [
+   "mood-tables",
+   49000
+  ],
+  [
+   "mood-tables",
+   50000
+  ],
+  [
+   "mood-tables",
+   51000
+  ],
+  [
+   "mood-tables",
+   52000
+  ],
+  [
+   "mood-tables",
+   53000
+  ],
+  [
+   "mood-tables",
+   54000
+  ],
+  [
+   "mood-tables",
+   55000
+  ],
+  [
+   "mood-tables",
+   56000
+  ],
+  [
+   "mood-tables",
+   57000
+  ],
+  [
+   "mood-tables",
+   71000
+  ],
+  [
+   "mood-tables",
+   72000
+  ],
+  [
+   "mood-tables",
+   76000
+  ],
+  [
+   "mood-tables",
+   77000
+  ],
+  [
+   "mood-tables",
+   78000
+  ],
+  [
+   "mood-tables",
+   79000
+  ],
+  [
+   "mood-tables",
+   83000
+  ],
+  [
+   "mood-tables",
+   84000
+  ],
+  [
+   "mood-tables",
+   85000
+  ],
+  [
+   "mood-tables",
+   86000
+  ],
+  [
+   "mood-tables",
+   90000
+  ],
+  [
+   "mood-tables",
+   91000
+  ],
+  [
+   "mood-tables",
+   95000
+  ],
+  [
+   "mood-tables",
+   96000
+  ],
+  [
+   "mood-tables",
+   97000
+  ],
+  [
+   "mood-tables",
+   98000
+  ],
+  [
+   "mood-tables",
+   102000
+  ],
+  [
+   "mood-tables",
+   103000
+  ],
+  [
+   "mood-tables",
+   104000
+  ],
+  [
+   "mood-tables",
+   105000
+  ],
+  [
+   "mood-tables",
+   109000
+  ],
+  [
+   "mood-tables",
+   110000
+  ],
+  [
+   "mood-tables",
+   111000
+  ],
+  [
+   "mood-tables",
+   112000
+  ],
+  [
+   "mood-tables",
+   113000
+  ],
+  [
+   "mood-tables",
+   114000
+  ],
+  [
+   "mood-tables",
+   116000
+  ],
+  [
+   "mood-tables",
+   117000
+  ],
+  [
+   "mood-tables",
+   118000
+  ],
+  [
+   "mood-tables",
+   119000
+  ],
+  [
+   "mood-tables",
+   120000
+  ],
+  [
+   "mood-tables",
+   121000
+  ],
+  [
+   "mood-tables",
+   124000
+  ],
+  [
+   "mood-tables",
+   129000
+  ],
+  [
+   "mood-tables",
+   133000
+  ],
+  [
+   "mood-tables",
+   134000
+  ],
+  [
+   "mood-tables",
+   135000
+  ],
+  [
+   "mood-tables",
+   136000
+  ],
+  [
+   "mood-tables",
+   137000
+  ],
+  [
+   "mood-tables",
+   138000
+  ],
+  [
+   "mood-tables",
+   139000
+  ],
+  [
+   "mood-tables",
+   140000
+  ],
+  [
+   "mood-tables",
+   141000
+  ],
+  [
+   "mood-tables",
+   142000
+  ],
+  [
+   "mood-tables",
+   143000
+  ],
+  [
+   "mood-tables",
+   144000
+  ],
+  [
+   "mood-tables",
+   145000
+  ],
+  [
+   "mood-tables",
+   146000
+  ],
+  [
+   "mood-tables",
+   147000
+  ],
+  [
+   "mood-tables",
+   148000
+  ],
+  [
+   "mood-tables",
+   153000
+  ],
+  [
+   "mood-tables",
+   154000
+  ],
+  [
+   "mood-tables",
+   155000
+  ],
+  [
+   "mood-tables",
+   156000
+  ],
+  [
+   "mood-tables",
+   157000
+  ],
+  [
+   "mood-tables",
+   158000
+  ],
+  [
+   "mood-tables",
+   159000
+  ],
+  [
+   "mood-tables",
+   161000
+  ],
+  [
+   "mood-tables",
+   162000
+  ],
+  [
+   "mood-tables",
+   163000
+  ],
+  [
+   "mood-tables",
+   164000
+  ],
+  [
+   "mood-tables",
+   165000
+  ],
+  [
+   "mood-tables",
+   166000
+  ],
+  [
+   "mood-tables",
+   167000
+  ],
+  [
+   "mood-tables",
+   168000
+  ],
+  [
+   "mood-tables",
+   170000
+  ],
+  [
+   "mood-tables",
+   171000
+  ],
+  [
+   "mood-tables",
+   172000
+  ],
+  [
+   "mood-tables",
+   173000
+  ],
+  [
+   "mood-tables",
+   174000
+  ],
+  [
+   "mood-tables",
+   175000
+  ],
+  [
+   "mood-tables",
+   176000
+  ],
+  [
+   "mood-tables",
+   177000
+  ],
+  [
+   "mood-tables",
+   179000
+  ],
+  [
+   "mood-tables",
+   180000
+  ],
+  [
+   "mood-tables",
+   181000
+  ],
+  [
+   "mood-tables",
+   182000
+  ],
+  [
+   "mood-tables",
+   183000
+  ],
+  [
+   "mood-tables",
+   184000
+  ],
+  [
+   "mood-tables",
+   185000
+  ],
+  [
+   "mood-tables",
+   187000
+  ],
+  [
+   "mood-tables",
+   188000
+  ],
+  [
+   "mood-tables",
+   189000
+  ],
+  [
+   "mood-tables",
+   190000
+  ],
+  [
+   "mood-tables",
+   191000
+  ],
+  [
+   "mood-tables",
+   192000
+  ],
+  [
+   "mood-tables",
+   193000
+  ],
+  [
+   "mood-tables",
+   195000
+  ],
+  [
+   "mood-tables",
+   196000
+  ],
+  [
+   "mood-tables",
+   197000
+  ],
+  [
+   "mood-tables",
+   198000
+  ],
+  [
+   "mood-tables",
+   199000
+  ],
+  [
+   "mood-tables",
+   200000
+  ],
+  [
+   "mood-tables",
+   201000
+  ],
+  [
+   "mood-tables",
+   202000
+  ],
+  [
+   "mood-tables",
+   204000
+  ],
+  [
+   "mood-tables",
+   205000
+  ],
+  [
+   "mood-tables",
+   206000
+  ],
+  [
+   "mood-tables",
+   207000
+  ],
+  [
+   "mood-tables",
+   208000
+  ],
+  [
+   "mood-tables",
+   209000
+  ],
+  [
+   "mood-tables",
+   210000
+  ],
+  [
+   "mood-tables",
+   212000
+  ],
+  [
+   "mood-tables",
+   213000
+  ],
+  [
+   "mood-tables",
+   214000
+  ],
+  [
+   "mood-tables",
+   215000
+  ],
+  [
+   "mood-tables",
+   216000
+  ],
+  [
+   "mood-tables",
+   217000
+  ],
+  [
+   "mood-tables",
+   218000
+  ],
+  [
+   "mood-tables",
+   219000
+  ],
+  [
+   "mood-tables",
+   221000
+  ],
+  [
+   "mood-tables",
+   222000
+  ],
+  [
+   "mood-tables",
+   223000
+  ],
+  [
+   "mood-tables",
+   224000
+  ],
+  [
+   "mood-tables",
+   225000
+  ],
+  [
+   "mood-tables",
+   226000
+  ],
+  [
+   "mood-tables",
+   227000
+  ],
+  [
+   "mood-tables",
+   229000
+  ],
+  [
+   "mood-tables",
+   230000
+  ],
+  [
+   "mood-tables",
+   231000
+  ],
+  [
+   "mood-tables",
+   232000
+  ],
+  [
+   "mood-tables",
+   233000
+  ],
+  [
+   "mood-tables",
+   234000
+  ],
+  [
+   "mood-tables",
+   235000
+  ],
+  [
+   "mood-tables",
+   237000
+  ],
+  [
+   "mood-tables",
+   238000
+  ],
+  [
+   "mood-tables",
+   239000
+  ],
+  [
+   "mood-tables",
+   240000
+  ],
+  [
+   "mood-tables",
+   241000
+  ],
+  [
+   "mood-tables",
+   242000
+  ],
+  [
+   "mood-tables",
+   243000
+  ],
+  [
+   "mood-tables",
+   245000
+  ],
+  [
+   "mood-tables",
+   246000
+  ],
+  [
+   "mood-tables",
+   247000
+  ],
+  [
+   "mood-tables",
+   248000
+  ],
+  [
+   "mood-tables",
+   249000
+  ],
+  [
+   "mood-tables",
+   250000
+  ],
+  [
+   "mood-tables",
+   251000
+  ],
+  [
+   "mood-tables",
+   252000
+  ],
+  [
+   "mood-tables",
+   254000
+  ],
+  [
+   "mood-tables",
+   255000
+  ],
+  [
+   "mood-tables",
+   256000
+  ],
+  [
+   "mood-tables",
+   257000
+  ],
+  [
+   "mood-tables",
+   258000
+  ],
+  [
+   "mood-tables",
+   259000
+  ],
+  [
+   "mood-tables",
+   260000
+  ],
+  [
+   "mood-tables",
+   262000
+  ],
+  [
+   "mood-tables",
+   263000
+  ],
+  [
+   "mood-tables",
+   264000
+  ],
+  [
+   "mood-tables",
+   265000
+  ],
+  [
+   "mood-tables",
+   266000
+  ],
+  [
+   "mood-tables",
+   267000
+  ],
+  [
+   "mood-tables",
+   268000
+  ],
+  [
+   "mood-tables",
+   270000
+  ],
+  [
+   "mood-tables",
+   271000
+  ],
+  [
+   "mood-tables",
+   272000
+  ],
+  [
+   "mood-tables",
+   273000
+  ],
+  [
+   "mood-tables",
+   274000
+  ],
+  [
+   "mood-tables",
+   275000
+  ],
+  [
+   "mood-tables",
+   276000
+  ],
+  [
+   "mood-tables",
+   278000
+  ],
+  [
+   "mood-tables",
+   279000
+  ],
+  [
+   "mood-tables",
+   280000
+  ],
+  [
+   "mood-tables",
+   281000
+  ],
+  [
+   "mood-tables",
+   282000
+  ],
+  [
+   "mood-tables",
+   283000
+  ],
+  [
+   "mood-tables",
+   284000
+  ],
+  [
+   "mood-tables",
+   286000
+  ],
+  [
+   "mood-tables",
+   287000
+  ],
+  [
+   "mood-tables",
+   288000
+  ],
+  [
+   "mood-tables",
+   289000
+  ],
+  [
+   "mood-tables",
+   290000
+  ],
+  [
+   "mood-tables",
+   291000
+  ],
+  [
+   "mood-tables",
+   292000
+  ],
+  [
+   "mood-tables",
+   294000
+  ],
+  [
+   "mood-tables",
+   295000
+  ],
+  [
+   "mood-tables",
+   296000
+  ],
+  [
+   "mood-tables",
+   297000
+  ],
+  [
+   "mood-tables",
+   298000
+  ],
+  [
+   "mood-tables",
+   299000
+  ],
+  [
+   "mood-tables",
+   300000
+  ],
+  [
+   "mood-tables",
+   302000
+  ],
+  [
+   "mood-tables",
+   303000
+  ],
+  [
+   "mood-tables",
+   304000
+  ],
+  [
+   "mood-tables",
+   305000
+  ],
+  [
+   "mood-tables",
+   306000
+  ],
+  [
+   "mood-tables",
+   307000
+  ],
+  [
+   "mood-tables",
+   308000
+  ],
+  [
+   "mood-tables",
+   310000
+  ],
+  [
+   "mood-tables",
+   311000
+  ],
+  [
+   "mood-tables",
+   312000
+  ],
+  [
+   "mood-tables",
+   313000
+  ],
+  [
+   "mood-tables",
+   314000
+  ],
+  [
+   "mood-tables",
+   315000
+  ],
+  [
+   "mood-tables",
+   316000
+  ],
+  [
+   "mood-tables",
+   318000
+  ],
+  [
+   "mood-tables",
+   319000
+  ],
+  [
+   "mood-tables",
+   320000
+  ],
+  [
+   "mood-tables",
+   321000
+  ],
+  [
+   "mood-tables",
+   322000
+  ],
+  [
+   "mood-tables",
+   323000
+  ],
+  [
+   "mood-tables",
+   324000
+  ],
+  [
+   "mood-tables",
+   325000
+  ],
+  [
+   "mood-tables",
+   327000
+  ],
+  [
+   "mood-tables",
+   328000
+  ],
+  [
+   "mood-tables",
+   329000
+  ],
+  [
+   "mood-tables",
+   330000
+  ],
+  [
+   "mood-tables",
+   331000
+  ],
+  [
+   "mood-tables",
+   332000
+  ],
+  [
+   "mood-tables",
+   333000
+  ],
+  [
+   "mood-tables",
+   335000
+  ],
+  [
+   "mood-tables",
+   336000
+  ],
+  [
+   "mood-tables",
+   337000
+  ],
+  [
+   "mood-tables",
+   338000
+  ],
+  [
+   "mood-tables",
+   339000
+  ],
+  [
+   "mood-tables",
+   340000
+  ],
+  [
+   "mood-tables",
+   341000
+  ],
+  [
+   "mood-tables",
+   343000
+  ],
+  [
+   "mood-tables",
+   344000
+  ],
+  [
+   "mood-tables",
+   345000
+  ],
+  [
+   "mood-tables",
+   346000
+  ],
+  [
+   "mood-tables",
+   347000
+  ],
+  [
+   "mood-tables",
+   348000
+  ],
+  [
+   "mood-tables",
+   349000
+  ],
+  [
+   "mood-tables",
+   351000
+  ],
+  [
+   "mood-tables",
+   352000
+  ],
+  [
+   "mood-tables",
+   353000
+  ],
+  [
+   "mood-tables",
+   354000
+  ],
+  [
+   "mood-tables",
+   355000
+  ],
+  [
+   "mood-tables",
+   356000
+  ],
+  [
+   "mood-tables",
+   357000
+  ],
+  [
+   "mood",
+   58000
+  ],
+  [
+   "mood",
+   82000
+  ],
+  [
+   "mood",
+   89000
+  ],
+  [
+   "time-of-day",
+   6000
+  ],
+  [
+   "time-of-day",
+   18000
+  ],
+  [
+   "sky",
+   9000
+  ],
+  [
+   "sky",
+   10000
+  ],
+  [
+   "sky",
+   11000
+  ],
+  [
+   "sky",
+   12000
+  ],
+  [
+   "sky",
+   13000
+  ],
+  [
+   "sky",
+   14000
+  ],
+  [
+   "sky-tng",
+   10000
+  ],
+  [
+   "sky-tng",
+   26000
+  ],
+  [
+   "load-boundary",
+   9000
+  ],
+  [
+   "load-boundary-data",
+   3000
+  ],
+  [
+   "load-boundary-data",
+   4000
+  ],
+  [
+   "level-info",
+   34000
+  ],
+  [
+   "level",
+   60000
+  ],
+  [
+   "text",
+   8000
+  ],
+  [
+   "collide-edge-grab",
+   26000
+  ],
+  [
+   "collide-edge-grab",
+   27000
+  ],
+  [
+   "cam-states-dbg",
+   17000
+  ],
+  [
+   "cam-states-dbg",
+   18000
+  ],
+  [
+   "cam-states-dbg",
+   19000
+  ],
+  [
+   "cam-update",
+   17000
+  ],
+  [
+   "cam-layout",
+   21000
+  ],
+  [
+   "cam-debug",
+   10000
+  ],
+  [
+   "cam-debug",
+   11000
+  ],
+  [
+   "cam-debug",
+   12000
+  ],
+  [
+   "cam-debug",
+   54000
+  ],
+  [
+   "cam-start",
+   5000
+  ],
+  [
+   "hint-control",
+   6000
+  ],
+  [
+   "hint-control",
+   7000
+  ],
+  [
+   "target-death",
+   20000
+  ],
+  [
+   "drawable",
+   34000
+  ],
+  [
+   "drawable",
+   35000
+  ],
+  [
+   "drawable",
+   36000
+  ],
+  [
+   "drawable",
+   37000
+  ],
+  [
+   "drawable",
+   38000
+  ],
+  [
+   "drawable",
+   39000
+  ],
+  [
+   "drawable",
+   40000
+  ],
+  [
+   "navigate",
+   50000
+  ],
+  [
+   "navigate",
+   54000
+  ],
+  [
+   "collectables",
+   62000
+  ],
+  [
+   "task-control",
+   49000
+  ],
+  [
+   "task-control",
+   50000
+  ],
+  [
+   "crates",
+   14000
+  ],
+  [
+   "progress-pc",
+   21000
+  ],
+  [
+   "progress-pc",
+   22000
+  ],
+  [
+   "progress-pc",
+   23000
+  ],
+  [
+   "progress-pc",
+   24000
+  ],
+  [
+   "progress-pc",
+   25000
+  ],
+  [
+   "progress-pc",
+   26000
+  ],
+  [
+   "progress-pc",
+   27000
+  ],
+  [
+   "progress-pc",
+   59000
+  ],
+  [
+   "progress-pc",
+   126000
+  ],
+  [
+   "progress-pc",
+   127000
+  ],
+  [
+   "progress-pc",
+   128000
+  ],
+  [
+   "progress-pc",
+   129000
+  ],
+  [
+   "progress-pc",
+   130000
+  ],
+  [
+   "ocean",
+   12000
+  ],
+  [
+   "ocean",
+   17000
+  ],
+  [
+   "anim-tester-x",
+   29000
+  ],
+  [
+   "anim-tester-x",
+   30000
+  ],
+  [
+   "subtitle",
+   20000
+  ],
+  [
+   "texture-upload",
+   3000
+  ],
+  [
+   "texture-upload",
+   4000
+  ],
+  [
+   "rigid-body",
+   22000
+  ],
+  [
+   "hud-classes-pc",
+   12000
+  ],
+  [
+   "hud-classes-pc",
+   13000
+  ],
+  [
+   "hud-classes-pc",
+   14000
+  ],
+  [
+   "hud-classes-pc",
+   15000
+  ],
+  [
+   "hud-classes-pc",
+   16000
+  ],
+  [
+   "hud-classes-pc",
+   17000
+  ],
+  [
+   "hud-classes-pc",
+   18000
   ]
  ]
 }

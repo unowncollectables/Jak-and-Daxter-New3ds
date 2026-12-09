@@ -159,3 +159,17 @@ gk_read_pp:
 	mov r0, r9
 	bx lr
 	.size gk_read_pp, .-gk_read_pp
+
+	@ Build 77: thread-suspend hook. The (suspend) macro sets pp to the
+	@ top thread before the call; the GOAL kernel's resume path hands the
+	@ code back with pp = the thread's process. gk_thread_suspend_c
+	@ switches out and, once resumed, returns that process.
+	.global gk_thread_suspend_hook
+	.type gk_thread_suspend_hook, %function
+gk_thread_suspend_hook:
+	push {r4, lr}
+	bl gk_thread_suspend_c
+	mov r9, r0
+	mov r0, r11
+	pop {r4, pc}
+	.size gk_thread_suspend_hook, .-gk_thread_suspend_hook

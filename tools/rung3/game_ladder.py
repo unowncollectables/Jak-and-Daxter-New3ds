@@ -165,6 +165,10 @@ for fm in forms(ctx):
 # or a non-runtime element type; each crashed the qemu boot (gdb-traced)
 ZINIT_RE = re.compile(r'\((when|if)\s+\(zero\?\s+\*[\w-]+\*\)|\(define-perm\s+\*[\w-]+\*\s')
 zinit = {}      # Build 77: obj -> [(idx, head, name, form)] classified 'zinit'
+gameexec = {}   # Build 77: obj -> load-time exec forms, for LADDER_GAMEINIT
+# compile-time declarations, PC-port C++ hooks, IOP/RPC calls: not load-time init
+GAMEINIT_SKIP = {'defun-extern', 'def-mips2c', 'defmethod-mips2c', 'declare-file',
+                 'sound-bank-load', 'defun-debug-recursive', 'define-perm'}
 INLINE_GLOBAL = {'*part-id-table*', '*part-group-id-table*'}
 DEFER_DENY = {'*texture-pool*', '*sp-particle-system-2d*', '*sp-particle-system-3d*',
               '*matrix-engine*', '*backup-load-state*'}
@@ -191,7 +195,7 @@ def classify(head, name, fm, dbg):
         # Build 64: inside an unwrapped debug-segment block, a static-heap
         # (new 'debug X) / (new 'global X) define is allowed (G5 path:
         # the type's new method -> bridge_new_method -> global heap).
-        if not (dbg and re.search(r"\(new '(debug|global) '", fm)):
+        if not (dbg and re.search(r"\(new\s+'(debug|global)\s+'", fm)):
             # Build 67: static-data / global-heap defines are deferred to
             # one end pass (LADDER_DEFER=1) instead of dropped
             # LADDER_DEFER=static: only static-data defines. A 'global
@@ -206,7 +210,7 @@ def classify(head, name, fm, dbg):
             # wrote through 0 -- into the symbol table (mem-copy!'s cell).
             if name in INLINE_GLOBAL:
                 return None
-            if re.search(r"\(new '(" + kinds + ") '", fm):
+            if re.search(r"\(new\s+'(" + kinds + r")\s+'", fm):
                 return 'defer'
             return 'new'
     if name in HOST_OWNED and head in ('define', 'defun', 'defun-debug', 'define-extern'):
@@ -278,6 +282,10 @@ for idx, obj in enumerate(order[:stop + 1]):
             deferred.setdefault(obj, []).append((i, head, name, fm))
         if why == 'zinit':
             zinit.setdefault(obj, []).append((i, head, name, fm))
+        # (dbg: unwrapped (when *debug-segment* ...) blocks -- retail runs
+        # with *debug-segment* #f, so their load-time code never runs)
+        if why == 'exec' and head not in GAMEINIT_SKIP and not only_import and not dbg:
+            gameexec.setdefault(obj, []).append((i, head, name, fm))
         if why:
             ent['skip'][why] = ent['skip'].get(why, 0) + 1
             continue
@@ -327,7 +335,7 @@ for idx, obj in enumerate(order[:stop + 1]):
             gapset = {g['idx'] for g in rec['gaps']}
             ent['gaps'] = list(rec['gaps'])
             fresh = [c for c in cand if c[0] not in okset | rset | gapset]
-        for c in cand + deferred.get(obj, []) + zinit.get(obj, []):
+        for c in cand + deferred.get(obj, []) + zinit.get(obj, []) + gameexec.get(obj, []):
             if c[0] in rset:
                 held[(obj, c[0])] = c
         acc = [c for c in cand if c[0] in okset or
@@ -580,6 +588,103 @@ if RETRY:
                 ent['defuns'].append(c[2])
         print(f'retry {ent["obj"]}: {len(got)}/{len(chunk)} {[c[2] for c in got][:8]}', flush=True)
 
+if os.environ.get('LADDER_BASEGAP'):
+    # Build 77: base-object (B58/B59) functions that failed only because a
+    # symbol they use comes from a later object (update-math-camera needs
+    # pckernel's ASPECT_4X3 and *pc-settings*). Retried here, after every
+    # ladder object, so the names exist. Its gap stub returned #f, which
+    # math-camera's new method returned too: *math-camera* was #f and the
+    # camera wrote 1.0 into the symbol table.
+    done = {tuple(x) for x in retried_idx}
+    want = set(re.findall(r'^;; SKIP \(game gap\): (defun|defmethod) (\S+)', ctx, re.M))
+    cur = ''.join(parts)
+    got = []
+    for o in base_forms:
+        for i in sorted(base_forms[o]):
+            c = base_forms[o][i]
+            t = c[3].split()
+            if (o, i) in done or len(t) < 2 or (c[1], t[1]) not in want:
+                continue
+            if compile_text(cur + c[3] + '\n') is None:
+                cur += c[3] + '\n'
+                got.append((o, c))
+            else:
+                print(f'basegap still a gap: {o} {c[1]} {t[1]}', flush=True)
+    if got:
+        parts.append('\n;; ---- Build 77 base-object gap retry ----\n')
+    for o, c in got:
+        parts.append(c[3] + '\n')
+        retried_idx.append([o, c[0]])
+        held[(o, c[0])] = c
+    print(f'basegap: {len(got)} {[c[2] for _, c in got]}', flush=True)
+
+if os.environ.get('LADDER_GAMEINIT'):
+    # Build 77: the ladder objects' own load-time exec forms -- 260 set!s
+    # plus table builders (mood tables, sky, identity matrix). Without
+    # them *matrix-engine* kept length 1024*3 from its new method (the
+    # (set! (-> *matrix-engine* length) 0) right after it was dropped) and
+    # display-loop's execute-math-engine walked 3072 empty handles.
+    # Admitted in load order after every define/defun/retry, so each runs
+    # with the functions it calls already bound. Batched with bisection.
+    done = {tuple(x) for x in retried_idx}
+    gapfns = set(re.findall(r'^;; SKIP \((?:game gap|boot gap)\): (?:defun|defun-debug|defbehavior) (\S+)', ctx, re.M))
+    for ent in report:
+        for g in ent['gaps']:
+            if g['kind'] in ('defun', 'defun-debug', 'defbehavior'):
+                gapfns.add(g['name'])
+    for _root, _ds, _fs in os.walk(SRC):
+        for _fn in _fs:
+            if _fn.endswith('.gc'):
+                with open(os.path.join(_root, _fn), encoding='utf-8', errors='replace') as _src:
+                    gapfns.update(re.findall(r'^\(def-mips2c (\S+)', _src.read(), re.M))
+    gap_call = re.compile(r'\((' + '|'.join(re.escape(n) for n in sorted(gapfns)) + r')[\s)]')
+    chunk = []
+    for ent in report:
+        for c in gameexec.get(ent['obj'], []):
+            if (ent['obj'], c[0]) in done:
+                continue
+            if 'debug-menu' in c[3] or 'popup-menu' in c[3] or ent['obj'].startswith('default-menu'):
+                # debug menus (default-menu-pc adds its own at load): a
+                # dev-kit feature; their templates are quoted lists too
+                print(f'gameinit skip (debug menu): {ent["obj"]} {c[0]}', flush=True)
+                continue
+            if '(activate-hud-pc' in c[3]:
+                # spawns HUD processes whose skeletons need GAME.CGO art;
+                # no DGO is loaded yet (the next rung)
+                print(f'gameinit skip (needs art): {ent["obj"]} {c[0]}', flush=True)
+                continue
+            if 'load-boundary-from-template' in c[3]:
+                # static boundary templates hold quoted lists whose static
+                # pairs read back as garbage on ARMv6 (open: B78). Level
+                # boundaries only matter once levels load.
+                print(f'gameinit skip (static load boundaries): {ent["obj"]} {c[0]}', flush=True)
+                continue
+            if gap_call.search(c[3]):
+                print(f'gameinit skip (calls a gap function): {ent["obj"]} {c[0]} {c[1]}', flush=True)
+                continue
+            chunk.append((ent['obj'], c))
+    cur = ''.join(parts)
+    got = []
+    def gadd(ch):
+        global cur
+        if not ch:
+            return
+        txt = ''.join(c[3] + '\n' for _, c in ch)
+        if compile_text(cur + txt) is None:
+            cur += txt; got.extend(ch); return
+        if len(ch) > 1:
+            m = len(ch) // 2; gadd(ch[:m]); gadd(ch[m:])
+        else:
+            print(f'gameinit gap: {ch[0][0]} {ch[0][1][0]} {ch[0][1][1]}', flush=True)
+    gadd(chunk)
+    if got:
+        parts.append('\n;; ---- Build 77 ladder-object load-time init ----\n')
+    for o, c in got:
+        parts.append(c[3] + '\n')
+        retried_idx.append([o, c[0]])
+        next(x for x in report if x['obj'] == o)['ok'] += 1
+    print(f'gameinit: {len(got)}/{len(chunk)}', flush=True)
+
 out = ''.join(parts)
 assert compile_text(out) is None
 open(os.path.join(TREE, 'gklite', 'corpus-b61.gc'), 'w', encoding='utf-8').write(out)
@@ -597,6 +702,15 @@ for _e in report:
     for _g in _e['gaps']:
         if _g['kind'] in ('defun', 'defun-debug', 'defbehavior'):
             _gap.add(_g['name'])
+# Build 77: def-mips2c functions are hand-ported C++ in the PC port and do
+# not exist here at all (ripple-execute-init from display-loop's first
+# frame). Stub them too, by name from the checkout.
+_JP = os.path.expanduser('~/jak-toolchain/jak-project/goal_src/jak1')
+for _root, _ds, _fs in os.walk(_JP):
+    for _fn in _fs:
+        if _fn.endswith('.gc'):
+            with open(os.path.join(_root, _fn), encoding='utf-8', errors='replace') as _src:
+                _gap.update(re.findall(r'^\(def-mips2c (\S+)', _src.read(), re.M))
 _gap = sorted(n for n in _gap if '"' not in n and '\\' not in n)
 with open(os.path.join(TREE, 'source', 'gk_gapfns.h'), 'w', encoding='utf-8') as _f:
     _f.write('/* generated by tools/rung3/game_ladder.py -- gap functions */\n')

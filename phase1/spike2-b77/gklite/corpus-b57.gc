@@ -4953,7 +4953,8 @@
 
 ;; ==== Build 57: KERNEL.CGO ARMv6 objects (boot inventory) ====
 ;; PC_PORT scratchpad stubs (real #cond block does (new 'global) — skipped)
-(define *fake-scratchpad-data* (the pointer 0))
+(define *fake-scratchpad-data* (the pointer #x3fe0000))
+(define *dram-stack* (the-as (pointer uint8) #x3ff0000))
 (define *fake-scratchpad-stack* *fake-scratchpad-data*)
 (defmacro scratchpad-start () '*fake-scratchpad-data*)
 

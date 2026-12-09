@@ -37,16 +37,27 @@ if not inv_path:
 inv = json.load(open(inv_path))
 gaps = inv.get('gaps', []) if isinstance(inv, dict) else [r for r in inv if r.get('err')]
 bad = {(r['file'], r['name']) for r in gaps if not str(r.get('err', '')).startswith('SKIP:')}
+# Build 77: the inventory pre-dates Build 65 wide mode. Codegen gaps from
+# 64-bit shifts / 64-bit constants now compile (verified one by one against the
+# b59 base), so only symbol-missing gaps stay out. GAME_REGAP=0 restores the
+# old behaviour.
+if os.environ.get('GAME_REGAP', '1') != '0':
+    bad = {(r['file'], r['name']) for r in gaps
+           if not str(r.get('err', '')).startswith('SKIP:')
+           and 'do_codegen_armv6' not in str(r.get('err', ''))}
 
 # Prefer KERNEL+b58 game base; fall back to KERNEL-only.
 _base = os.path.join(TREE, 'gklite', 'corpus-b57.gc')
 base = open(_base, encoding='utf-8').read()
 cnames = set()
+# Build 77: a define-extern is a forward declaration, not a definition: the
+# real defun that follows it must still be admitted (set-display was lost).
+externs = set()
 for fm in forms(base):
     t = fm.split()
     if t and t[0] in ('(defun', '(define', '(deftype', '(defmacro', '(defglobalconstant',
                       '(defun-debug', '(define-extern', '(defconstant', '(defenum') and len(t) > 1:
-        cnames.add(t[1])
+        (externs if t[0] == '(define-extern' else cnames).add(t[1])
 
 out = [base, '\n;; ==== Build 58: early GAME.CGO ARMv6 objects ====\n']
 # scratchpad stubs already in b57 corpus
@@ -84,7 +95,8 @@ for rel in GAME:
             skipped.append(key)
             continue
         if head in ('defun', 'defun-debug', 'define', 'define-extern', 'defmacro',
-                    'defglobalconstant', 'deftype', 'defconstant', 'defenum') and name in cnames:
+                    'defglobalconstant', 'deftype', 'defconstant', 'defenum') and (
+                        name in cnames or (head == 'define-extern' and name in externs)):
             out.append(f';; SKIP (already defined): {head} {name}\n')
             skipped.append(key)
             continue
@@ -98,8 +110,10 @@ for rel in GAME:
             fm = f'(defconstant {name} {CONST_OVERRIDE[name]}) ;; Build 77 ARMv6 override'
         out.append(fm + '\n')
         added += 1
-        if head in ('defun', 'defun-debug', 'define', 'deftype', 'defmacro',
-                    'defglobalconstant', 'define-extern', 'defconstant', 'defenum'):
+        if head == 'define-extern':
+            externs.add(name)
+        elif head in ('defun', 'defun-debug', 'define', 'deftype', 'defmacro',
+                      'defglobalconstant', 'defconstant', 'defenum'):
             cnames.add(name)
 
 # Write both the legacy b58 name (hostgate may look for it) and b59.

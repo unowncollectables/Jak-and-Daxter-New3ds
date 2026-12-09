@@ -16,6 +16,11 @@
  * symbol name is load-bearing (the generated .s references
  * gk_ee_base for function values and the function table). */
 extern unsigned char* gk_ee_base; /* Build 40: app-heap block, set by gk_init */
+/* Build 77: the top 128 KiB of the EE block: the PC port's fake
+ * scratchpad (64 KiB aligned, mkcorpus_boot.py defines it there) and
+ * the 32 KiB *dram-stack* (temp threads of the kernel dispatcher). */
+#define GK_SCRATCH_OFF    0x3FE0000u
+#define GK_DRAM_STACK_OFF 0x3FF0000u
 #define GK_EE_SIZE (64u * 1024u * 1024u) /* Build 77: 64 MiB (B76 56, B75 32): global heap 40 MiB for the core globals + level heaps */
 
 /* EE layout (offsets from gk_ee_base) */
