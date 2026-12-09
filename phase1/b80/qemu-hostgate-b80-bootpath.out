@@ -1,0 +1,1006 @@
+PROPER host gate (Build 41, tree spike2-b41): gk-lite + goalc-regenerated slice (PROPER corpus + real engine/math, G1 Int128) under qemu-arm
+GK init EE block 67108864 bytes at 0x624000 (app heap)
+GK symtype stamped=4863 type=0x13e010
+GK dgo-load bridge registered
+GK threads registered bootstrap=0xff9e5441
+GK GAP-FN stubs bound=37 of 76
+GK C-STUBS bound=85 of 139
+GK init ee=0x624000 size=67108864 symtab_off=0x1000 syms=4861 funcs=4896 types=557 statics=723996 fixups=20432
+GK new-method size=8 -> off=0x500014
+GK new-method size=64 -> off=0x500034
+GK new-method size=20 -> off=0x500084
+GK kmalloc4 bytes=9216 flags=0x40 -> off=0x5000c0
+GK kmalloc4 bytes=128 flags=0x0 -> off=0x502500
+GK kmalloc4 bytes=320000 flags=0x0 -> off=0x5025c0
+GK kmalloc4 bytes=1600 flags=0x0 -> off=0x550840
+GK kmalloc4 bytes=1600 flags=0x0 -> off=0x550ec0
+GK kmalloc4 bytes=1600 flags=0x0 -> off=0x551540
+GK kmalloc4 bytes=1600 flags=0x0 -> off=0x551bc0
+GK kmalloc4 bytes=1600 flags=0x0 -> off=0x552280
+GK kmalloc4 bytes=3380 flags=0x0 -> off=0x552900
+GK kmalloc4 bytes=1048576 flags=0x0 -> off=0x553680
+GK new-method size=12 -> off=0x6536b4
+GK kmalloc4 bytes=24576 flags=0x0 -> off=0x653700
+GK new-method size=12 -> off=0x659724
+GK mips2c-lookup draw-string -> stub
+GK new-method size=14352 -> off=0x659744
+GK new-method size=4112 -> off=0x65cf64
+GK kmalloc4 bytes=64 flags=0x0 -> off=0x65df80
+GK kmalloc4 bytes=4096 flags=0x0 -> off=0x65e040
+GK kmalloc4 bytes=36800 flags=0x0 -> off=0x65f080
+GK kmalloc4 bytes=36800 flags=0x0 -> off=0x668080
+GK new-method size=16393 -> off=0x671084
+GK kmalloc4 bytes=14336 flags=0x0 -> off=0x6750c0
+GK new-method size=1760 -> off=0x6788f4
+GK kmalloc4 bytes=20 flags=0x0 -> off=0x679000
+GK kmalloc4 bytes=14336 flags=0x0 -> off=0x679040
+GK new-method size=24 -> off=0x67c894
+GK new-method size=136 -> off=0x67c8c4
+GK C-STUB cpad-open (call 1)
+GK new-method size=136 -> off=0x67c964
+GK C-STUB cpad-open (call 2)
+GK new-method size=136 -> off=0x67ca04
+GK C-STUB cpad-open (call 3)
+GK new-method size=136 -> off=0x67caa4
+GK new-method size=24 -> off=0x67cb44
+GK new-method size=124 -> off=0x67cb74
+GK new-method size=124 -> off=0x67cc04
+GK new-method size=124 -> off=0x67cc94
+GK new-method size=124 -> off=0x67cd24
+GK new-method size=1044 -> off=0x67cdb4
+GK new-method size=137 -> off=0x67d1d4
+GK new-method size=28 -> off=0x67d274
+GK new-method size=8 -> off=0x67d2a4
+GK new-method size=1060 -> off=0x67d2c4
+GK new-method size=88 -> off=0x67d6f4
+GK new-method size=88 -> off=0x67d764
+GK new-method size=4116 -> off=0x67d7d4
+GK new-method size=924 -> off=0x67e7f4
+GK new-method size=64 -> off=0x67eba4
+GK new-method size=64 -> off=0x67ebf4
+GK new-method size=10020 -> off=0x67ec44
+GK new-method size=10020 -> off=0x681374
+GK new-method size=1753108 -> off=0x683aa4
+GK new-method size=1753108 -> off=0x82fac4
+GK new-method size=944 -> off=0x9dbae4
+GK new-method size=272 -> off=0x9dbea4
+GK new-method size=272 -> off=0x9dbfc4
+GK new-method size=1033 -> off=0x9dc0e4
+GK new-method size=2057 -> off=0x9dc504
+GK kmalloc4 bytes=32 flags=0x0 -> off=0x9dcd40
+GK new-method size=16 -> off=0x9dcd94
+GK new-method size=4116 -> off=0x9dcdb4
+GK new-method size=1248 -> off=0x9dddd4
+GK new-method size=448 -> off=0x9de2c4
+GK new-method size=412 -> off=0x9de494
+GK new-method size=248 -> off=0x9de644
+GK new-method size=416 -> off=0x9de754
+GK new-method size=4192 -> off=0x9de904
+GK new-method size=73 -> off=0x9df974
+GK new-method size=112 -> off=0x9df9d4
+GK new-method size=24 -> off=0x9dfa54
+GK new-method size=24672 -> off=0x9dfa84
+GK new-method size=8288 -> off=0x9e5af4
+GK new-method size=3168 -> off=0x9e7b64
+GK new-method size=1120 -> off=0x9e87d4
+GK new-method size=256 -> off=0x9e8c44
+GK new-method size=128 -> off=0x9e8d54
+GK new-method size=1032 -> off=0x9e8de4
+GK new-method size=1032 -> off=0x9e9204
+GK new-method size=16 -> off=0x9e9624
+GK new-method size=24 -> off=0x9e9644
+GK new-method size=127 -> off=0x9e9674
+GK new-method size=127 -> off=0x9e9704
+GK new-method size=24 -> off=0x9e9794
+GK new-method size=10335 -> off=0x9e97c4
+GK new-method size=10335 -> off=0x9ec034
+GK new-method size=24 -> off=0x9ee8a4
+GK new-method size=175 -> off=0x9ee8d4
+GK new-method size=175 -> off=0x9ee994
+GK new-method size=276 -> off=0x9eea54
+GK new-method size=1288 -> off=0x9eeb74
+GK new-method size=1168 -> off=0x9ef094
+GK new-method size=1332 -> off=0x9ef534
+GK new-method size=32 -> off=0x9efa74
+GK new-method size=137 -> off=0x9efaa4
+GK new-method size=137 -> off=0x9efb44
+GK new-method size=137 -> off=0x9efbe4
+GK new-method size=76 -> off=0x9efc84
+GK new-method size=16560 -> off=0x9efce4
+GK new-method size=1216 -> off=0x9f3da4
+GK new-method size=76 -> off=0x9f4274
+GK new-method size=12300 -> off=0x9f42d4
+GK new-method size=2965600 -> off=0x9f72f4
+GK new-method size=393248 -> off=0xccb364
+GK new-method size=2240 -> off=0xd2b394
+GK new-method size=24 -> off=0xd2bc64
+GK new-method size=132 -> off=0xd2bc94
+GK new-method size=8 -> off=0xd2bd24
+GK new-method size=132 -> off=0xd2bd44
+GK new-method size=252 -> off=0xd2bdd4
+GK new-method size=132 -> off=0xd2bee4
+GK new-method size=584 -> off=0xd2bf74
+GK new-method size=64 -> off=0xd2c1d4
+GK new-method size=8 -> off=0xd2c224
+GK new-method size=16 -> off=0xd2c244
+GK new-method size=1040 -> off=0xd2c264
+GK new-method size=6576 -> off=0xd2c684
+GK new-method size=300 -> off=0xd2e044
+GK kmalloc4 bytes=18 flags=0x0 -> off=0xd2e180
+GK new-method size=32 -> off=0xd2e1e4
+GK new-method size=16496 -> off=0xd2e214
+GK new-method size=16496 -> off=0xd32294
+GK new-method size=16496 -> off=0xd36314
+GK new-method size=16496 -> off=0xd3a394
+GK new-method size=1940 -> off=0xd3e414
+GK new-method size=1940 -> off=0xd3ebb4
+GK new-method size=1940 -> off=0xd3f354
+GK new-method size=1940 -> off=0xd3faf4
+GK new-method size=1940 -> off=0xd40294
+GK new-method size=1940 -> off=0xd40a34
+GK new-method size=1940 -> off=0xd411d4
+GK new-method size=1940 -> off=0xd41974
+GK new-method size=1940 -> off=0xd42114
+GK new-method size=1940 -> off=0xd428b4
+GK new-method size=1940 -> off=0xd43054
+GK new-method size=1940 -> off=0xd437f4
+GK new-method size=1940 -> off=0xd43f94
+GK new-method size=1940 -> off=0xd44734
+GK new-method size=1940 -> off=0xd44ed4
+GK new-method size=1940 -> off=0xd45674
+GK new-method size=1940 -> off=0xd45e14
+GK new-method size=1940 -> off=0xd465b4
+GK new-method size=1940 -> off=0xd46d54
+GK new-method size=1940 -> off=0xd474f4
+GK new-method size=1940 -> off=0xd47c94
+GK new-method size=1940 -> off=0xd48434
+GK new-method size=1940 -> off=0xd48bd4
+GK new-method size=1940 -> off=0xd49374
+GK new-method size=1940 -> off=0xd49b14
+GK new-method size=124 -> off=0xd4a2b4
+GK new-method size=20 -> off=0xd4a344
+GK new-method size=80 -> off=0xd4a364
+GK new-method size=137 -> off=0xd4a3c4
+GK new-method size=265 -> off=0xd4a464
+GK new-method size=48 -> off=0xd4a584
+GK new-method size=28 -> off=0xd4a5c4
+GK new-method size=28 -> off=0xd4a5f4
+GK new-method size=16 -> off=0xd4a624
+GK new-method size=73 -> off=0xd4a644
+GK new-method size=64 -> off=0xd4a6a4
+GK new-method size=16 -> off=0xd4a6f4
+GK new-method size=73 -> off=0xd4a714
+GK new-method size=112 -> off=0xd4a774
+GK new-method size=64 -> off=0xd4a7f4
+GK new-method size=28 -> off=0xd4a844
+GK new-method size=28 -> off=0xd4a874
+GK new-method size=28 -> off=0xd4a8a4
+GK new-method size=28 -> off=0xd4a8d4
+GK new-method size=16 -> off=0xd4a904
+GK new-method size=300 -> off=0xd4a924
+GK new-method size=84 -> off=0xd4aa64
+GK new-method size=16 -> off=0xd4aac4
+GK new-method size=16 -> off=0xd4aae4
+GK new-method size=73 -> off=0xd4ab04
+GK new-method size=73 -> off=0xd4ab64
+GK new-method size=73 -> off=0xd4abc4
+GK new-method size=112 -> off=0xd4ac24
+GK new-method size=24 -> off=0xd4aca4
+GK new-method size=124 -> off=0xd4acd4
+GK new-method size=124 -> off=0xd4ad64
+GK new-method size=124 -> off=0xd4adf4
+GK new-method size=124 -> off=0xd4ae84
+GK new-method size=688 -> off=0xd4af14
+GK new-method size=52 -> off=0xd4b264
+GK kmalloc4 bytes=2896 flags=0x0 -> off=0xd4b2c0
+GK kmalloc4 bytes=3336192 flags=0x0 -> off=0xd4be40
+GK new-method size=52 -> off=0x107a694
+GK kmalloc4 bytes=384 flags=0x0 -> off=0x107a700
+GK kmalloc4 bytes=442368 flags=0x0 -> off=0x107a8c0
+GK new-method size=24592 -> off=0x10e68f4
+GK new-method size=2092 -> off=0x10ec914
+GK new-method size=265 -> off=0x10ed154
+GK new-method size=4105 -> off=0x10ed274
+GK new-method size=128 -> off=0x10ee294
+GK new-method size=32 -> off=0x10ee324
+GK new-method size=16496 -> off=0x10ee354
+GK new-method size=32 -> off=0x10f23d4
+GK new-method size=8304 -> off=0x10f2404
+GK new-method size=32 -> off=0x10f4484
+GK new-method size=4208 -> off=0x10f44b4
+GK new-method size=4208 -> off=0x10f5534
+GK new-method size=4208 -> off=0x10f65b4
+GK new-method size=4208 -> off=0x10f7634
+GK new-method size=32 -> off=0x10f86b4
+GK new-method size=49264 -> off=0x10f86e4
+GK new-method size=32 -> off=0x1104764
+GK new-method size=4208 -> off=0x1104794
+GK new-method size=4208 -> off=0x1105814
+GK new-method size=4208 -> off=0x1106894
+GK new-method size=4208 -> off=0x1107914
+GK new-method size=4208 -> off=0x1108994
+GK new-method size=4208 -> off=0x1109a14
+GK new-method size=4208 -> off=0x110aa94
+GK new-method size=32 -> off=0x110bb14
+GK new-method size=8304 -> off=0x110bb44
+GK new-method size=3050600 -> off=0x110dbc4
+GK new-method size=32 -> off=0x13f6844
+GK new-method size=32 -> off=0x13f6874
+GK new-method size=32 -> off=0x13f68a4
+GK new-method size=32 -> off=0x13f68d4
+GK new-method size=32 -> off=0x13f6904
+GK new-method size=32 -> off=0x13f6934
+GK new-method size=280 -> off=0x13f6964
+GK new-method size=104 -> off=0x13f6a94
+GK new-method size=104 -> off=0x13f6b14
+GK new-method size=632 -> off=0x13f6b94
+GK new-method size=1120 -> off=0x13f6e24
+GK C-STUB scf-get-volume (call 1)
+GK C-STUB scf-get-language (call 1)
+GK C-STUB scf-get-aspect (call 1)
+GK new-method size=272 -> off=0x13f7294
+GK new-method size=40992 -> off=0x13f73b4
+GK new-method size=15376 -> off=0x14013e4
+GK new-method size=520 -> off=0x1405004
+GK new-method size=324 -> off=0x1405224
+GK new-method size=112 -> off=0x1405374
+GK new-method size=34416 -> off=0x14053f4
+GK new-method size=4112 -> off=0x140da74
+GK new-method size=16 -> off=0x140ea94
+GK new-method size=64 -> off=0x140eab4
+GK new-method size=32 -> off=0x140eb04
+GK new-method size=16 -> off=0x140eb34
+GK new-method size=2092 -> off=0x140eb54
+GK new-method size=16 -> off=0x140f394
+GK new-method size=137 -> off=0x140f3b4
+GK new-method size=137 -> off=0x140f454
+GK new-method size=137 -> off=0x140f4f4
+GK new-method size=137 -> off=0x140f594
+GK new-method size=32 -> off=0x140f634
+GK new-method size=65648 -> off=0x140f664
+GK C-STUB scf-get-time (call 1)
+GK new-method size=152 -> off=0x141f6e4
+GK new-method size=152 -> off=0x141f794
+GK new-method size=152 -> off=0x141f844
+GK new-method size=24 -> off=0x141f8f4
+GK new-method size=127 -> off=0x141f924
+GK new-method size=127 -> off=0x141f9b4
+GK new-method size=24 -> off=0x141fa44
+GK new-method size=159 -> off=0x141fa74
+GK new-method size=159 -> off=0x141fb24
+GK new-method size=24 -> off=0x141fbd4
+GK new-method size=223 -> off=0x141fc04
+GK new-method size=223 -> off=0x141fcf4
+GK new-method size=73 -> off=0x141fde4
+GK C-STUB rpc-call (call 1)
+GK C-STUB rpc-busy? (call 1)
+IRX version 0.0
+ERROR: IRX is the wrong version - need 2.0
+
+
+Please do (:mch) then mkee on linux-dog
+
+GK C-STUB scf-get-territory (call 1)
+GK C-STUB rpc-call (call 2)
+GK new-method size=65552 -> off=0x141fe44
+GK new-method size=1872 -> off=0x142fe64
+GK new-method size=524 -> off=0x14305c4
+GK new-method size=1040 -> off=0x14307e4
+pckernel version: -1.0
+GK new-method size=900 -> off=0x1430c04
+pc settings reset
+GK C-STUB pc-get-os (call 1)
+GK C-STUB pc-get-display-mode (call 1)
+Setting borderless/fullscreen size to 640 x 480
+GK C-STUB pc-get-display-mode (call 2)
+GK C-STUB pc-get-active-display-refresh-rate (call 1)
+GK C-STUB pc-get-active-display-size (call 1)
+GK C-STUB pc-is-supported-resolution? (call 1)
+GK C-STUB pc-get-active-display-size (call 2)
+[PC Settings]: Invalid game-size resolution 640 x 480, defaulting to 640 x 480
+[PC Settings]: fullscreen resolution defaulted to 640 x 480
+GK C-STUB scf-get-language (call 2)
+GK C-STUB scf-get-language (call 3)
+GK C-STUB pc-filepath-exists? (call 1)
+[PC] PC Settings not found at '0/pc-settings.gc'...initializing with defaults!
+pc settings reset
+GK C-STUB pc-get-os (call 2)
+GK C-STUB pc-get-display-mode (call 3)
+Setting borderless/fullscreen size to 640 x 480
+GK C-STUB pc-set-frame-rate (call 1)
+GK C-STUB pc-get-active-display-refresh-rate (call 2)
+GK C-STUB pc-get-active-display-size (call 3)
+GK C-STUB pc-is-supported-resolution? (call 2)
+[PC Settings]: Invalid game-size resolution 640 x 480, defaulting to 640 x 480
+[PC Settings]: fullscreen resolution defaulted to 640 x 480
+GK C-STUB pc-mkdir-file-path (call 1)
+GK new-method size=20 -> off=0x1430f94
+GK C-STUB file-stream-open (call 1)
+(settings #xffffffff
+  (fps 60)
+  (msaa 1)
+  (aspect-state 6416 4 3 4104)
+  (window-size 0 0)
+  (game-size 640 480)
+  (letterbox 4104)
+  (vsync 4104)
+  (debug-font-scale ?)
+  (debug-font-scale-auto? 4104)
+  (lod-force-tfrag 0)
+  (lod-force-tie 0)
+  (lod-force-ocean 0)
+  (lod-force-actor 0)
+  (ignore-controller-win-unfocused? 4096)
+  (controller-hp-led? 4104)
+  (controller-eco-led? 4104)
+  (controller-heat-led? 4104)
+  (controller-led-brightness ?)
+  (controller-led-min-brightness ?)
+  (controller-led-max-brightness ?)
+  (stick-deadzone ?)
+  (mouse-enabled? 4096)
+  (mouse-camera? 4096)
+  (mouse-xsens ?)
+  (mouse-ysens ?)
+  (mouse-movement? 4096)
+  (auto-hide-cursor? 4104)
+  (ps2-read-speed? 4096)
+  (ps2-parts? 4096)
+  (ps2-music? 4104)
+  (ps2-se? 4104)
+  (ps2-hints? 4104)
+  (ps2-shadow? 4096)
+  (ps2-lod-dist? 4096)
+  (force-envmap? 4104)
+  (use-vis? 4096)
+  (discord-rpc? 4104)
+  (speedrunner-mode? 4096)
+  (first-camera-h-inverted? 4096)
+  (first-camera-v-inverted? 4104)
+  (third-camera-h-inverted? 4104)
+  (third-camera-v-inverted? 4104)
+  (force-actors? 4096)
+  (music-fadein? 4104)
+  (music-fadeout? 4104)
+  (hinttitles? 4104)
+  (game-language 0)
+  (subtitle-speaker 6664)
+  (territory -1)
+  (memcard-volume-sfx ?)
+  (memcard-volume-music ?)
+  (memcard-volume-dialog ?)
+  (memcard-vibration? 4104)
+  (money-starburst? 4096)
+  (extra-hud? 4096)
+  (skip-movies? 4104)
+  (subtitles? 4096)
+  (subtitle-language 0)
+  (text-language 0)
+  (memcard-play-hints? 4104)
+  (secrets
+    (cheats #x0 #x0)
+    (music
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      (4096 #x0)
+      )
+    )
+  )
+GK C-STUB file-stream-close (call 1)
+pc settings file write: 0/pc-settings.gc
+GK C-STUB pc-get-keyboard-enabled? (call 1)
+GK C-STUB pc-get-pressure-sensitivity-enabled? (call 1)
+GK C-STUB pc-get-axis-scale (call 1)
+GK C-STUB pc-set-mouse-options! (call 1)
+GK C-STUB pc-set-mouse-camera-sens! (call 1)
+GK C-STUB pc-set-auto-hide-cursor! (call 1)
+GK new-method size=160 -> off=0x1430fb4
+GK new-method size=160 -> off=0x1431064
+GK new-method size=160 -> off=0x1431114
+GK new-method size=48 -> off=0x14311c4
+GK new-method size=48 -> off=0x1431204
+GK new-method size=48 -> off=0x1431244
+GK new-method size=48 -> off=0x1431284
+GK new-method size=48 -> off=0x14312c4
+GK new-method size=48 -> off=0x1431304
+GK new-method size=48 -> off=0x1431344
+GK new-method size=48 -> off=0x1431384
+GK new-method size=48 -> off=0x14313c4
+GK new-method size=48 -> off=0x1431404
+GK new-method size=48 -> off=0x1431444
+GK new-method size=48 -> off=0x1431484
+GK new-method size=48 -> off=0x14314c4
+GK new-method size=48 -> off=0x1431504
+GK new-method size=48 -> off=0x1431544
+GK new-method size=48 -> off=0x1431584
+GK new-method size=48 -> off=0x14315c4
+GK new-method size=48 -> off=0x1431604
+GK new-method size=48 -> off=0x1431644
+GK new-method size=48 -> off=0x1431684
+GK new-method size=48 -> off=0x14316c4
+GK new-method size=48 -> off=0x1431704
+GK new-method size=48 -> off=0x1431744
+GK new-method size=48 -> off=0x1431784
+GK new-method size=16 -> off=0x14317d4
+GK new-method size=216 -> off=0x14317f4
+GK new-method size=216 -> off=0x14318e4
+GK new-method size=26976 -> off=0x14319d4
+GK new-method size=26976 -> off=0x1438344
+GK new-method size=1632 -> off=0x143ecb4
+GK new-method size=16 -> off=0x143f324
+GK new-method size=216 -> off=0x143f344
+GK new-method size=216 -> off=0x143f434
+GK new-method size=26976 -> off=0x143f524
+GK new-method size=26976 -> off=0x1445e94
+GK new-method size=1632 -> off=0x144c804
+GK new-method size=16 -> off=0x144ce74
+GK new-method size=216 -> off=0x144ce94
+GK new-method size=216 -> off=0x144cf84
+GK new-method size=26976 -> off=0x144d074
+GK new-method size=1056 -> off=0x14539e4
+GK kmalloc4 bytes=2048 flags=0x0 -> off=0x1453e40
+GK kmalloc4 bytes=2048 flags=0x0 -> off=0x1454680
+GK kmalloc4 bytes=65536 flags=0x0 -> off=0x1454ec0
+GK new-method size=1120 -> off=0x1464f04
+GK new-method size=16 -> off=0x1465374
+GK kmalloc4 bytes=262144 flags=0x0 -> off=0x14653c0
+NOTE: skipped texture setup in texture-upload.gc, textures were not loaded.
+GK top-level ran fv=0xffcdd3c8
+GK CENSUS pre-level ee_size=67108864 symtab_slots=4863 symtab_bytes=38904
+GK CENSUS pre-level types count=557 region=0x100000 bytes=294096 statics off=0xc000 bytes=723996 fixups=20432
+GK CENSUS pre-level common_heap off=0x150000 size=720896 used=0 free=720896 free_blocks=1 largest_free=720888
+GK CENSUS pre-level stacks region=0x400000 bytes=524288 ee_headroom=62390272
+GK CENSUS post-checks ee_size=67108864 symtab_slots=4863 symtab_bytes=38904
+GK CENSUS post-checks types count=557 region=0x100000 bytes=294096 statics off=0xc000 bytes=723996 fixups=20432
+GK CENSUS post-checks common_heap off=0x150000 size=720896 used=0 free=720896 free_blocks=1 largest_free=720888
+GK CENSUS post-checks stacks region=0x400000 bytes=524288 ee_headroom=62390272
+GK threads deactivate-id=10
+GK spawn-display proc=0x10f7634 get-process-id=14 main-thread=0x10f76a4
+DISPLAY spawn proc=0x10f7634 verdict=PASS
+PLAY call (play #f #f)
+(play :use-vis 4096 :init-game 4096) has been called!
+(play :use-vis 4096 :init-game 4096) has been called!
+*kernel-boot-message*: 0
+DGO open FAIL path=sdmc:/jak3ds/ART.CGO
+GK kmalloc4 bytes=11264000 flags=0x0 -> off=0x14a5400
+GK kmalloc4 bytes=11264000 flags=0x0 -> off=0x1f63440
+PLAY returned 0x0 verdict=PASS
+GK CENSUS post-play ee_size=67108864 symtab_slots=4863 symtab_bytes=38904
+GK CENSUS post-play types count=557 region=0x100000 bytes=294096 statics off=0xc000 bytes=723996 fixups=20432
+GK CENSUS post-play common_heap off=0x150000 size=720896 used=0 free=720896 free_blocks=1 largest_free=720888
+GK CENSUS post-play stacks region=0x400000 bytes=524288 ee_headroom=62390272
+GK new-method size=88 -> off=0x2a21494
+GK C-STUB pc-prof (call 1)
+GK C-STUB pc-prof (call 2)
+GK thread-resume thread=0x11148f4 proc=0x1114834 fn=0xffcd20a4
+GK C-STUB nothing (call 1)
+GK C-STUB pc-prof (call 3)
+GK thread-resume thread=0x110c4b4 proc=0x110bb44 fn=0xffab1838
+GK new-method size=2176 -> off=0x2a21504
+GK thread-resume thread=0x11093a4 proc=0x1108994 fn=0xffaaafbc
+GK thread-resume thread=0x1109a94 proc=0x1109a14 fn=0xffab1800
+GK thread-resume thread=0x11093a4 proc=0x1108994 fn=0xffbc2cb4
+GK thread-resume thread=0x1109a94 proc=0x1109a14 fn=0xffbbc3d8
+GK thread-resume thread=0x110ac74 proc=0x110aa94 fn=0xffcd20a4
+GK thread-resume thread=0x10f76a4 proc=0x10f7634 fn=0xffbcfb28
+GK C-STUB kset-language (call 1)
+GK C-STUB rpc-busy? (call 2)
+GK C-STUB rpc-call (call 3)
+GK C-STUB sync-path (call 1)
+GK C-STUB syncv (call 1)
+GK C-STUB reset-graph (call 1)
+GK C-STUB put-display-env (call 1)
+GK C-STUB __read-ee-timer (call 1)
+GK C-STUB __read-ee-timer (call 2)
+GK C-STUB __read-ee-timer (call 3)
+GK C-STUB nothing (call 2)
+GK C-STUB nothing (call 3)
+GK GAP-FN service-cpads (call 1)
+GK C-STUB flush-cache (call 1)
+GK C-STUB sync-path (call 2)
+GK C-STUB syncv (call 2)
+GK C-STUB put-display-env (call 2)
+GS frame=1 tags=357 qw=713 bad=0 direct=713 mscal=0 unpack=0 gif=72/0/0 prims=0 tri=0 strip=0 fan=0 sprite=0 verts=0 draws=0 xfer=0 drop=0 fb=512x224
+GK GAP-FN service-cpads (call 2)
+DISPATCH frame=0 ret=0x1008 starts=7 resumes=8 suspends=8
+GK new-method size=88 -> off=0x2a21d94
+GK thread-resume thread=0x11148f4 proc=0x1114834 fn=0xffbbbe9c
+GK thread-resume thread=0x110c4b4 proc=0x110bb44 fn=0xffc67880
+GK thread-resume thread=0x11093a4 proc=0x1108994 fn=0xffbc2cb4
+GK thread-resume thread=0x1109a94 proc=0x1109a14 fn=0xffbbc3d8
+GK thread-resume thread=0x110ac74 proc=0x110aa94 fn=0xffbc430c
+GK thread-resume thread=0x10f76a4 proc=0x10f7634 fn=0xffbcfb28
+GK GAP-FN ripple-execute-init (call 1)
+GK new-method size=16 -> off=0x2a21e04
+GK C-STUB scf-get-timeout (call 1)
+GK C-STUB scf-get-inactive-timeout (call 1)
+GK new-method size=128 -> off=0x2a21e24
+GK new-method size=128 -> off=0x2a21eb4
+GK C-STUB pc-rand (call 1)
+GK C-STUB pc-rand (call 2)
+GK GAP-FN load-level-text-files (call 1)
+GK C-STUB sync-path (call 3)
+GK new-method size=88 -> off=0x2a21f44
+GK C-STUB flush-cache (call 2)
+GK C-STUB syncv (call 3)
+GK C-STUB put-display-env (call 3)
+GS frame=2 tags=398 qw=1245 bad=0 direct=1245 mscal=0 unpack=0 gif=110/0/0 prims=0 tri=0 strip=0 fan=0 sprite=0 verts=0 draws=0 xfer=0 drop=0 fb=512x224
+GK GAP-FN service-cpads (call 3)
+GK C-STUB flush-cache (call 3)
+GK C-STUB rpc-busy? (call 3)
+GK C-STUB __pc-set-levels (call 1)
+GK C-STUB mc-run (call 1)
+GK C-STUB pc-get-window-size (call 1)
+GK C-STUB pc-get-window-scale (call 1)
+GK C-STUB pc-set-letterbox (call 1)
+GK C-STUB pc-get-active-display-refresh-rate (call 3)
+GK C-STUB pc-set-vsync (call 1)
+GK C-STUB pc-set-frame-rate (call 2)
+GK C-STUB pc-set-game-resolution (call 1)
+GK C-STUB pc-set-msaa (call 1)
+GK C-STUB pc-discord-rpc-set (call 1)
+GK C-STUB pc-renderer-tree-set-lod (call 1)
+GK C-STUB pc-renderer-tree-set-lod (call 2)
+GK C-STUB pc-sound-set-flava-hack (call 1)
+GK C-STUB pc-sound-set-fade-hack (call 1)
+GK C-STUB pc-set-controller-led! (call 1)
+GK new-method size=48 -> off=0x2a21fb4
+GK C-STUB pc-discord-rpc-update (call 1)
+GK C-STUB pc-set-gfx-hack (call 1)
+DISPATCH frame=1 ret=0x1008 starts=2 resumes=6 suspends=6
+GK new-method size=88 -> off=0x2a21ff4
+GK thread-resume thread=0x11148f4 proc=0x1114834 fn=0xffbbbe9c
+GK thread-resume thread=0x110c4b4 proc=0x110bb44 fn=0xffc67880
+GK thread-resume thread=0x11093a4 proc=0x1108994 fn=0xffbc2cb4
+GK thread-resume thread=0x1109a94 proc=0x1109a14 fn=0xffbbc3d8
+GK thread-resume thread=0x110ac74 proc=0x110aa94 fn=0xffbc430c
+GK thread-resume thread=0x10f76a4 proc=0x10f7634 fn=0xffbcfb28
+GK GAP-FN ripple-execute-init (call 2)
+GK new-method size=16 -> off=0x2a22064
+GK C-STUB scf-get-timeout (call 2)
+GK C-STUB scf-get-inactive-timeout (call 2)
+GK new-method size=128 -> off=0x2a22084
+GK new-method size=128 -> off=0x2a22114
+GK C-STUB pc-rand (call 3)
+GK GAP-FN load-level-text-files (call 2)
+GK new-method size=88 -> off=0x2a221a4
+GS frame=3 tags=398 qw=1245 bad=0 direct=1245 mscal=0 unpack=0 gif=110/0/0 prims=0 tri=0 strip=0 fan=0 sprite=0 verts=0 draws=0 xfer=0 drop=0 fb=512x224
+GK C-STUB __pc-set-levels (call 2)
+GK C-STUB mc-run (call 2)
+GK C-STUB pc-get-window-size (call 2)
+GK C-STUB pc-get-window-scale (call 2)
+GK C-STUB pc-set-letterbox (call 2)
+GK C-STUB pc-set-vsync (call 2)
+GK C-STUB pc-set-frame-rate (call 3)
+GK C-STUB pc-set-game-resolution (call 2)
+GK C-STUB pc-set-msaa (call 2)
+GK C-STUB pc-discord-rpc-set (call 2)
+GK C-STUB pc-renderer-tree-set-lod (call 3)
+GK C-STUB pc-sound-set-flava-hack (call 2)
+GK C-STUB pc-sound-set-fade-hack (call 2)
+GK C-STUB pc-set-controller-led! (call 2)
+GK new-method size=48 -> off=0x2a22214
+GK C-STUB pc-discord-rpc-update (call 2)
+GK C-STUB pc-set-gfx-hack (call 2)
+DISPATCH frame=2 ret=0x1008 starts=2 resumes=6 suspends=6
+GK new-method size=88 -> off=0x2a22254
+GK thread-resume thread=0x11148f4 proc=0x1114834 fn=0xffbbbe9c
+GK thread-resume thread=0x110c4b4 proc=0x110bb44 fn=0xffc67880
+GK thread-resume thread=0x11093a4 proc=0x1108994 fn=0xffbc2cb4
+GK thread-resume thread=0x1109a94 proc=0x1109a14 fn=0xffbbc3d8
+GK GAP-FN ripple-execute-init (call 3)
+GK new-method size=16 -> off=0x2a222c4
+GK C-STUB scf-get-timeout (call 3)
+GK C-STUB scf-get-inactive-timeout (call 3)
+GK new-method size=128 -> off=0x2a222e4
+GK new-method size=128 -> off=0x2a22374
+GK GAP-FN load-level-text-files (call 3)
+GK new-method size=88 -> off=0x2a22404
+GK C-STUB __pc-set-levels (call 3)
+GK C-STUB mc-run (call 3)
+GK C-STUB pc-get-window-size (call 3)
+GK C-STUB pc-get-window-scale (call 3)
+GK C-STUB pc-set-letterbox (call 3)
+GK C-STUB pc-set-vsync (call 3)
+GK C-STUB pc-set-game-resolution (call 3)
+GK C-STUB pc-set-msaa (call 3)
+GK C-STUB pc-discord-rpc-set (call 3)
+GK C-STUB pc-sound-set-flava-hack (call 3)
+GK C-STUB pc-sound-set-fade-hack (call 3)
+GK C-STUB pc-set-controller-led! (call 3)
+GK new-method size=48 -> off=0x2a22474
+GK C-STUB pc-discord-rpc-update (call 3)
+GK C-STUB pc-set-gfx-hack (call 3)
+GK new-method size=88 -> off=0x2a224b4
+GK new-method size=16 -> off=0x2a22524
+GK new-method size=128 -> off=0x2a22544
+GK new-method size=128 -> off=0x2a225d4
+GK new-method size=88 -> off=0x2a22664
+GK new-method size=48 -> off=0x2a226d4
+GK new-method size=88 -> off=0x2a22714
+GK new-method size=16 -> off=0x2a22784
+GK new-method size=128 -> off=0x2a227a4
+GK new-method size=128 -> off=0x2a22834
+GK new-method size=88 -> off=0x2a228c4
+GK new-method size=48 -> off=0x2a22934
+GK new-method size=88 -> off=0x2a22974
+GK new-method size=16 -> off=0x2a229e4
+GK new-method size=128 -> off=0x2a22a04
+GK new-method size=128 -> off=0x2a22a94
+GK new-method size=88 -> off=0x2a22b24
+GK new-method size=48 -> off=0x2a22b94
+GK new-method size=88 -> off=0x2a22bd4
+GK new-method size=16 -> off=0x2a22c44
+GK new-method size=128 -> off=0x2a22c64
+GK new-method size=128 -> off=0x2a22cf4
+GK new-method size=88 -> off=0x2a22d84
+GK new-method size=48 -> off=0x2a22df4
+GK new-method size=88 -> off=0x2a22e34
+GK new-method size=16 -> off=0x2a22ea4
+GK new-method size=128 -> off=0x2a22ec4
+GK new-method size=128 -> off=0x2a22f54
+GK new-method size=88 -> off=0x2a22fe4
+GK new-method size=48 -> off=0x2a23054
+GK new-method size=88 -> off=0x2a23094
+GK new-method size=16 -> off=0x2a23104
+GK new-method size=128 -> off=0x2a23124
+GK new-method size=128 -> off=0x2a231b4
+GK new-method size=88 -> off=0x2a23244
+GK new-method size=48 -> off=0x2a232b4
+GK new-method size=88 -> off=0x2a232f4
+GK new-method size=16 -> off=0x2a23364
+GK new-method size=128 -> off=0x2a23384
+GK new-method size=128 -> off=0x2a23414
+GK new-method size=88 -> off=0x2a234a4
+GK new-method size=48 -> off=0x2a23514
+GK new-method size=88 -> off=0x2a23554
+GK new-method size=16 -> off=0x2a235c4
+GK new-method size=128 -> off=0x2a235e4
+GK new-method size=128 -> off=0x2a23674
+GK new-method size=88 -> off=0x2a23704
+GK new-method size=48 -> off=0x2a23774
+GK new-method size=88 -> off=0x2a237b4
+GK new-method size=16 -> off=0x2a23824
+GK new-method size=128 -> off=0x2a23844
+GK new-method size=128 -> off=0x2a238d4
+GK new-method size=88 -> off=0x2a23964
+GK new-method size=48 -> off=0x2a239d4
+GK new-method size=88 -> off=0x2a23a14
+GK new-method size=16 -> off=0x2a23a84
+GK new-method size=128 -> off=0x2a23aa4
+GK new-method size=128 -> off=0x2a23b34
+GK new-method size=88 -> off=0x2a23bc4
+GK new-method size=48 -> off=0x2a23c34
+GK new-method size=88 -> off=0x2a23c74
+GK new-method size=16 -> off=0x2a23ce4
+GK new-method size=128 -> off=0x2a23d04
+GK new-method size=128 -> off=0x2a23d94
+GK new-method size=88 -> off=0x2a23e24
+GK new-method size=48 -> off=0x2a23e94
+GK new-method size=88 -> off=0x2a23ed4
+GK new-method size=16 -> off=0x2a23f44
+GK new-method size=128 -> off=0x2a23f64
+GK new-method size=128 -> off=0x2a23ff4
+GK new-method size=88 -> off=0x2a24084
+GK new-method size=48 -> off=0x2a240f4
+GK new-method size=88 -> off=0x2a24134
+GK new-method size=16 -> off=0x2a241a4
+GK new-method size=128 -> off=0x2a241c4
+GK new-method size=128 -> off=0x2a24254
+GK new-method size=88 -> off=0x2a242e4
+GK new-method size=48 -> off=0x2a24354
+GK new-method size=88 -> off=0x2a24394
+GK new-method size=16 -> off=0x2a24404
+GK new-method size=128 -> off=0x2a24424
+GK new-method size=128 -> off=0x2a244b4
+GK new-method size=88 -> off=0x2a24544
+GK new-method size=48 -> off=0x2a245b4
+GK new-method size=88 -> off=0x2a245f4
+GK new-method size=16 -> off=0x2a24664
+GK new-method size=128 -> off=0x2a24684
+GK new-method size=128 -> off=0x2a24714
+GK new-method size=88 -> off=0x2a247a4
+GK new-method size=48 -> off=0x2a24814
+GK new-method size=88 -> off=0x2a24854
+GK new-method size=16 -> off=0x2a248c4
+GK new-method size=128 -> off=0x2a248e4
+GK new-method size=128 -> off=0x2a24974
+GK new-method size=88 -> off=0x2a24a04
+GK new-method size=48 -> off=0x2a24a74
+GK new-method size=88 -> off=0x2a24ab4
+GK new-method size=16 -> off=0x2a24b24
+GK new-method size=128 -> off=0x2a24b44
+GK new-method size=128 -> off=0x2a24bd4
+GK new-method size=88 -> off=0x2a24c64
+GK new-method size=48 -> off=0x2a24cd4
+GK new-method size=88 -> off=0x2a24d14
+GK new-method size=16 -> off=0x2a24d84
+GK new-method size=128 -> off=0x2a24da4
+GK new-method size=128 -> off=0x2a24e34
+GK new-method size=88 -> off=0x2a24ec4
+GK new-method size=48 -> off=0x2a24f34
+GK new-method size=88 -> off=0x2a24f74
+GK new-method size=16 -> off=0x2a24fe4
+GK new-method size=128 -> off=0x2a25004
+GK new-method size=128 -> off=0x2a25094
+GK new-method size=88 -> off=0x2a25124
+GK new-method size=48 -> off=0x2a25194
+GK new-method size=88 -> off=0x2a251d4
+GK new-method size=16 -> off=0x2a25244
+GK new-method size=128 -> off=0x2a25264
+GK new-method size=128 -> off=0x2a252f4
+GK new-method size=88 -> off=0x2a25384
+GK new-method size=48 -> off=0x2a253f4
+GK new-method size=88 -> off=0x2a25434
+GK new-method size=16 -> off=0x2a254a4
+GK new-method size=128 -> off=0x2a254c4
+GK new-method size=128 -> off=0x2a25554
+GK new-method size=88 -> off=0x2a255e4
+GK new-method size=48 -> off=0x2a25654
+GK new-method size=88 -> off=0x2a25694
+GK new-method size=16 -> off=0x2a25704
+GK new-method size=128 -> off=0x2a25724
+GK new-method size=128 -> off=0x2a257b4
+GK new-method size=88 -> off=0x2a25844
+GK new-method size=48 -> off=0x2a258b4
+GK new-method size=88 -> off=0x2a258f4
+GK new-method size=16 -> off=0x2a25964
+GK new-method size=128 -> off=0x2a25984
+GK new-method size=128 -> off=0x2a25a14
+GK new-method size=88 -> off=0x2a25aa4
+GK new-method size=48 -> off=0x2a25b14
+GK new-method size=88 -> off=0x2a25b54
+GK new-method size=16 -> off=0x2a25bc4
+GK new-method size=128 -> off=0x2a25be4
+GK new-method size=128 -> off=0x2a25c74
+GK new-method size=88 -> off=0x2a25d04
+GK new-method size=48 -> off=0x2a25d74
+GK new-method size=88 -> off=0x2a25db4
+GK new-method size=16 -> off=0x2a25e24
+GK new-method size=128 -> off=0x2a25e44
+GK new-method size=128 -> off=0x2a25ed4
+GK new-method size=88 -> off=0x2a25f64
+GK new-method size=48 -> off=0x2a25fd4
+GK new-method size=88 -> off=0x2a26014
+GK new-method size=16 -> off=0x2a26084
+GK new-method size=128 -> off=0x2a260a4
+GK new-method size=128 -> off=0x2a26134
+GK new-method size=88 -> off=0x2a261c4
+GK new-method size=48 -> off=0x2a26234
+GK new-method size=88 -> off=0x2a26274
+GK new-method size=16 -> off=0x2a262e4
+GK new-method size=128 -> off=0x2a26304
+GK new-method size=128 -> off=0x2a26394
+GK new-method size=88 -> off=0x2a26424
+GK new-method size=48 -> off=0x2a26494
+GK new-method size=88 -> off=0x2a264d4
+GK new-method size=16 -> off=0x2a26544
+GK new-method size=128 -> off=0x2a26564
+GK new-method size=128 -> off=0x2a265f4
+GK new-method size=88 -> off=0x2a26684
+GK new-method size=48 -> off=0x2a266f4
+GK new-method size=88 -> off=0x2a26734
+GK new-method size=16 -> off=0x2a267a4
+GK new-method size=128 -> off=0x2a267c4
+GK new-method size=128 -> off=0x2a26854
+GK new-method size=88 -> off=0x2a268e4
+GK new-method size=48 -> off=0x2a26954
+GK new-method size=88 -> off=0x2a26994
+GK new-method size=16 -> off=0x2a26a04
+GK new-method size=128 -> off=0x2a26a24
+GK new-method size=128 -> off=0x2a26ab4
+GK new-method size=88 -> off=0x2a26b44
+GK new-method size=48 -> off=0x2a26bb4
+GK new-method size=88 -> off=0x2a26bf4
+GK new-method size=16 -> off=0x2a26c64
+GK new-method size=128 -> off=0x2a26c84
+GK new-method size=128 -> off=0x2a26d14
+GK new-method size=88 -> off=0x2a26da4
+GK new-method size=48 -> off=0x2a26e14
+GK new-method size=88 -> off=0x2a26e54
+GK new-method size=16 -> off=0x2a26ec4
+GK new-method size=128 -> off=0x2a26ee4
+GK new-method size=128 -> off=0x2a26f74
+GK new-method size=88 -> off=0x2a27004
+GK new-method size=48 -> off=0x2a27074
+GK new-method size=88 -> off=0x2a270b4
+GK new-method size=16 -> off=0x2a27124
+GK new-method size=128 -> off=0x2a27144
+GK new-method size=128 -> off=0x2a271d4
+GK new-method size=88 -> off=0x2a27264
+GK new-method size=48 -> off=0x2a272d4
+GK new-method size=88 -> off=0x2a27314
+GK new-method size=16 -> off=0x2a27384
+GK new-method size=128 -> off=0x2a273a4
+GK new-method size=128 -> off=0x2a27434
+GK new-method size=88 -> off=0x2a274c4
+GK new-method size=48 -> off=0x2a27534
+GK new-method size=88 -> off=0x2a27574
+GK new-method size=16 -> off=0x2a275e4
+GK new-method size=128 -> off=0x2a27604
+GK new-method size=128 -> off=0x2a27694
+GK new-method size=88 -> off=0x2a27724
+GK new-method size=48 -> off=0x2a27794
+GK new-method size=88 -> off=0x2a277d4
+GK new-method size=16 -> off=0x2a27844
+GK new-method size=128 -> off=0x2a27864
+GK new-method size=128 -> off=0x2a278f4
+GK new-method size=88 -> off=0x2a27984
+GK new-method size=48 -> off=0x2a279f4
+GK new-method size=88 -> off=0x2a27a34
+GK new-method size=16 -> off=0x2a27aa4
+GK new-method size=128 -> off=0x2a27ac4
+GK new-method size=128 -> off=0x2a27b54
+GK new-method size=88 -> off=0x2a27be4
+GK new-method size=48 -> off=0x2a27c54
+GK new-method size=88 -> off=0x2a27c94
+GK new-method size=16 -> off=0x2a27d04
+GK new-method size=128 -> off=0x2a27d24
+GK new-method size=128 -> off=0x2a27db4
+GK new-method size=88 -> off=0x2a27e44
+GK new-method size=48 -> off=0x2a27eb4
+GK new-method size=88 -> off=0x2a27ef4
+GK new-method size=16 -> off=0x2a27f64
+GK new-method size=128 -> off=0x2a27f84
+GK new-method size=128 -> off=0x2a28014
+GK new-method size=88 -> off=0x2a280a4
+GK new-method size=48 -> off=0x2a28114
+GK new-method size=88 -> off=0x2a28154
+GK new-method size=16 -> off=0x2a281c4
+GK new-method size=128 -> off=0x2a281e4
+GK new-method size=128 -> off=0x2a28274
+GK new-method size=88 -> off=0x2a28304
+GK new-method size=48 -> off=0x2a28374
+GK new-method size=88 -> off=0x2a283b4
+GK new-method size=16 -> off=0x2a28424
+GK new-method size=128 -> off=0x2a28444
+GK new-method size=128 -> off=0x2a284d4
+GK new-method size=88 -> off=0x2a28564
+GK new-method size=48 -> off=0x2a285d4
+GK new-method size=88 -> off=0x2a28614
+GK new-method size=16 -> off=0x2a28684
+GK new-method size=128 -> off=0x2a286a4
+GK new-method size=128 -> off=0x2a28734
+GK new-method size=88 -> off=0x2a287c4
+GK new-method size=48 -> off=0x2a28834
+GK new-method size=88 -> off=0x2a28874
+GK new-method size=16 -> off=0x2a288e4
+GK new-method size=128 -> off=0x2a28904
+GK new-method size=128 -> off=0x2a28994
+GK new-method size=88 -> off=0x2a28a24
+GK new-method size=48 -> off=0x2a28a94
+GK new-method size=88 -> off=0x2a28ad4
+GK new-method size=16 -> off=0x2a28b44
+GK new-method size=128 -> off=0x2a28b64
+GK new-method size=128 -> off=0x2a28bf4
+GK new-method size=88 -> off=0x2a28c84
+GK new-method size=48 -> off=0x2a28cf4
+GK new-method size=88 -> off=0x2a28d34
+GK new-method size=16 -> off=0x2a28da4
+GK new-method size=128 -> off=0x2a28dc4
+GK new-method size=128 -> off=0x2a28e54
+GK new-method size=88 -> off=0x2a28ee4
+GK new-method size=48 -> off=0x2a28f54
+GK new-method size=88 -> off=0x2a28f94
+GK new-method size=16 -> off=0x2a29004
+GK new-method size=128 -> off=0x2a29024
+GK new-method size=128 -> off=0x2a290b4
+GK new-method size=88 -> off=0x2a29144
+GK new-method size=48 -> off=0x2a291b4
+GK new-method size=88 -> off=0x2a291f4
+GK new-method size=16 -> off=0x2a29264
+GK new-method size=128 -> off=0x2a29284
+GK new-method size=128 -> off=0x2a29314
+GK new-method size=88 -> off=0x2a293a4
+GK new-method size=48 -> off=0x2a29414
+GK new-method size=88 -> off=0x2a29454
+GK new-method size=16 -> off=0x2a294c4
+GK new-method size=128 -> off=0x2a294e4
+GK new-method size=128 -> off=0x2a29574
+GK new-method size=88 -> off=0x2a29604
+GK new-method size=48 -> off=0x2a29674
+GK new-method size=88 -> off=0x2a296b4
+GK new-method size=16 -> off=0x2a29724
+GK new-method size=128 -> off=0x2a29744
+GK new-method size=128 -> off=0x2a297d4
+GK new-method size=88 -> off=0x2a29864
+GK new-method size=48 -> off=0x2a298d4
+GK new-method size=88 -> off=0x2a29914
+GK new-method size=16 -> off=0x2a29984
+GK new-method size=128 -> off=0x2a299a4
+GK new-method size=128 -> off=0x2a29a34
+GK new-method size=88 -> off=0x2a29ac4
+GK new-method size=48 -> off=0x2a29b34
+GK new-method size=88 -> off=0x2a29b74
+GK new-method size=16 -> off=0x2a29be4
+GK new-method size=128 -> off=0x2a29c04
+GK new-method size=128 -> off=0x2a29c94
+GK new-method size=88 -> off=0x2a29d24
+GK new-method size=48 -> off=0x2a29d94
+GK new-method size=88 -> off=0x2a29dd4
+GK new-method size=16 -> off=0x2a29e44
+GK new-method size=128 -> off=0x2a29e64
+GK new-method size=128 -> off=0x2a29ef4
+GK new-method size=88 -> off=0x2a29f84
+GK new-method size=48 -> off=0x2a29ff4
+GK new-method size=88 -> off=0x2a2a034
+GK new-method size=16 -> off=0x2a2a0a4
+GK new-method size=128 -> off=0x2a2a0c4
+GK new-method size=128 -> off=0x2a2a154
+GK new-method size=88 -> off=0x2a2a1e4
+GK new-method size=48 -> off=0x2a2a254
+GK new-method size=88 -> off=0x2a2a294
+GK new-method size=16 -> off=0x2a2a304
+GK new-method size=128 -> off=0x2a2a324
+GK new-method size=128 -> off=0x2a2a3b4
+GK new-method size=88 -> off=0x2a2a444
+GK new-method size=48 -> off=0x2a2a4b4
+GK new-method size=88 -> off=0x2a2a4f4
+GK new-method size=16 -> off=0x2a2a564
+GK new-method size=128 -> off=0x2a2a584
+GK new-method size=128 -> off=0x2a2a614
+GK new-method size=88 -> off=0x2a2a6a4
+GK new-method size=48 -> off=0x2a2a714
+GK new-method size=88 -> off=0x2a2a754
+GK new-method size=16 -> off=0x2a2a7c4
+GK new-method size=128 -> off=0x2a2a7e4
+GK new-method size=128 -> off=0x2a2a874
+GK new-method size=88 -> off=0x2a2a904
+GS frame=60 tags=398 qw=1245 bad=0 direct=1245 mscal=0 unpack=0 gif=110/0/0 prims=76 tri=0 strip=76 fan=0 sprite=0 verts=228 draws=1 xfer=0 drop=0 fb=512x224
+GK new-method size=48 -> off=0x2a2a974
+DISPATCH frame=59 ret=0x1008 starts=2 resumes=6 suspends=6
+DISPATCH summary frames=60 idle=0 verdict=PASS
+GK CENSUS post-dispatch ee_size=67108864 symtab_slots=4863 symtab_bytes=38904
+GK CENSUS post-dispatch types count=557 region=0x100000 bytes=294096 statics off=0xc000 bytes=723996 fixups=20432
+GK CENSUS post-dispatch common_heap off=0x150000 size=720896 used=0 free=720896 free_blocks=1 largest_free=720888
+GK CENSUS post-dispatch stacks region=0x400000 bytes=524288 ee_headroom=62390272
+GS79 frames=60 sprites=0 tris=76 verts=228 draws=1 on-screen=228 in-text-box=228 bbox=(32,24)-(169,33) fb=512x224
+GS79 raster 400x240 lit-in-text-box=672 lit-lower-half=0
+GS79 font-reloc decode=1/1 same=1 pattern=1 px0=0xff00ff00 px5=0xff00af50
+GS79 summary game-text-prims=1 verdict=PASS
+GATE evidence MISSING prefix="PROPER alloc " reported=0 want=4
+GATE evidence MISSING prefix="PROPER statics " reported=0 want=2
+GATE evidence MISSING prefix="PROPER format " reported=0 want=1
+GATE evidence MISSING prefix="PROPER new " reported=0 want=2
+GATE evidence MISSING prefix="PROPER math " reported=0 want=10
+GATE evidence MISSING prefix="PROPER proc " reported=0 want=8
+GATE evidence MISSING prefix="PROPER2 statics rec2" reported=0 want=1
+GATE evidence MISSING prefix="PROPER2 format-tilde " reported=0 want=2
+GATE evidence MISSING prefix="PROPER2 catch-form" reported=0 want=2
+GATE evidence MISSING prefix="PROPER2 soak wave=" reported=0 want=3
+GATE evidence MISSING prefix="PROPER2 soak common-heap" reported=0 want=1
+GATE evidence MISSING prefix="PROPER2 soak timing" reported=0 want=1
+GATE evidence MISSING prefix="PROPER3 gmath " reported=0 want=28
+GATE evidence MISSING prefix="PROPER3 rung3 summary" reported=0 want=1
+GATE evidence MISSING prefix="PROPER5 g5 " reported=0 want=2
+GATE evidence MISSING prefix="A8 " reported=0 want=3
+GATE name-check lines=0 mismatches=0 verdict=FAIL
+GATE ring-model device-proof-bytes=22665 ring=65536 quiet-suppressed=0 verdict=PASS
+PROPER summary fails=0 fail_lines=0 evidence_missing=16 name_mismatch=0 ring_bytes=22749 verdict=HAS-FAILS
