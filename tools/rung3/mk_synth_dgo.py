@@ -32,7 +32,21 @@ def name60(s):
     b = s.encode() + b'\0'
     return b + b'\0' * (60 - len(b))
 
-dgo = struct.pack('<I', 1) + name60('B78SYNTH.DGO')
-dgo += struct.pack('<I', len(obj)) + name60('b78-synth') + obj
+if len(sys.argv) > 2 and sys.argv[2] == '--b82':
+    # Build 82: plus one V3 (code-first) object named like an ARM function,
+    # GAME.CGO's depth-cue.o (display-loop calls the function depth-cue). Header words then a name at +16;
+    # the body is zero filler (not code). Loading it must not touch the
+    # function's symbol.
+    code = struct.pack('<4I', 0, 48, 3, 0) + name60('depth-cue')[:44] + bytes(68)
+    # and a data object named like an ARM function (GAME.CGO's art groups
+    # are named money, crate, buzzer...: names of the game's own types)
+    dgo = struct.pack('<I', 3) + name60('B82SYNTH.DGO')
+    pad = bytes((-len(obj)) % 16)  # DGO entries start 16-aligned
+    dgo += struct.pack('<I', len(obj)) + name60('b78-synth') + obj + pad
+    dgo += struct.pack('<I', len(code)) + name60('depth-cue') + code
+    dgo += struct.pack('<I', len(obj)) + name60('vector-dot') + obj + pad
+else:
+    dgo = struct.pack('<I', 1) + name60('B78SYNTH.DGO')
+    dgo += struct.pack('<I', len(obj)) + name60('b78-synth') + obj
 open(sys.argv[1], 'wb').write(dgo)
 print('wrote', sys.argv[1], len(dgo), 'bytes')

@@ -87,10 +87,11 @@ EXTRA_SRC=""
   source/gk_asm.s source/gk_trampoline.s $EXTRA_SRC
 # Build 78: the synthetic DGO the gate links (written here, never tracked)
 [ -f gensrc/.b78-dgo ] && python3 "$ROOT/tools/rung3/mk_synth_dgo.py" "$OUT/B78SYNTH.DGO" >/dev/null && cp "$OUT/B78SYNTH.DGO" B78SYNTH.DGO
+[ -f gensrc/.b82-codelogin ] && python3 "$ROOT/tools/rung3/mk_synth_dgo.py" "$OUT/B82SYNTH.DGO" --b82 >/dev/null && cp "$OUT/B82SYNTH.DGO" B82SYNTH.DGO  # Build 82
 set +e
 timeout 120 "$TC/bin/qemu-arm-static-7.2" "$OUT/hostgate.elf" > "$OUT/hostgate.out" 2>&1
 set -e
 grep -n "FAIL\|MISSING\|^GATE\|summary" "$OUT/hostgate.out" | grep -v "GK spawn FAIL: no free process slot" | cut -c1-200 || true
 echo "full output: $OUT/hostgate.out"
-rm -f B78SYNTH.DGO
+rm -f B78SYNTH.DGO B82SYNTH.DGO
 tail -1 "$OUT/hostgate.out" | grep -q "verdict=ALL-PASS"
