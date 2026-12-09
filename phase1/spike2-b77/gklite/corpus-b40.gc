@@ -1,0 +1,4952 @@
+;; corpus.gc -- PROPER-0 slice corpus for the ARMv6 text target.
+;; (AI-assisted)
+;;
+;; Plain-GOAL definitions of the Build 7 math slice (the functions
+;; the standalone IGenARMv6 backend proved on hardware), written
+;; against the real jak1 types from all-types.gc, plus the small
+;; process-model test functions the gk-lite kernel drives. Operation
+;; order in each body follows the standalone backend's emission
+;; (phase1/armv6-backend/src/gen_math_slice.cpp) so the Build 7
+;; checks' bit-exact expectations carry over.
+;;
+;; No statics, no asm functions: the text route rejects both by name.
+
+(in-package goal)
+
+;; ---- kernel primitives (implemented by gk-lite in the harness) ----
+
+(define-extern gk-suspend (function none))
+(define-extern gk-throw (function int uint))
+(define-extern gk-pool-alloc (function int uint))
+(define-extern gk-exit-process (function none))
+
+;; ---- math slice ----
+
+(defun vector-dot ((a vector) (b vector))
+  "xyz dot product, the real vector-h.gc scalar body."
+  (let ((result 0.))
+    (+! result (* (-> a x) (-> b x)))
+    (+! result (* (-> a y) (-> b y)))
+    (+! result (* (-> a z) (-> b z)))
+    result))
+
+(defun vector-length ((a vector))
+  "sqrt(x*x + y*y + z*z), accumulated in xyz order."
+  (sqrtf (+ (+ (* (-> a x) (-> a x))
+               (* (-> a y) (-> a y)))
+            (* (-> a z) (-> a z)))))
+
+(defun vector+! ((dst vector) (a vector) (b vector))
+  "dst = a + b, all four lanes (the Build 7 form)."
+  (set! (-> dst x) (+ (-> a x) (-> b x)))
+  (set! (-> dst y) (+ (-> a y) (-> b y)))
+  (set! (-> dst z) (+ (-> a z) (-> b z)))
+  (set! (-> dst w) (+ (-> a w) (-> b w)))
+  dst)
+
+(defun vector+*! ((dst vector) (a vector) (b vector) (scale float))
+  "dst = a + b * scale, all four lanes."
+  (set! (-> dst x) (+ (-> a x) (* (-> b x) scale)))
+  (set! (-> dst y) (+ (-> a y) (* (-> b y) scale)))
+  (set! (-> dst z) (+ (-> a z) (* (-> b z) scale)))
+  (set! (-> dst w) (+ (-> a w) (* (-> b w) scale)))
+  dst)
+
+(defun vector-cross! ((dst vector) (a vector) (b vector))
+  "dst = a x b; w follows the standalone backend (a's z)."
+  (set! (-> dst x) (- (* (-> a y) (-> b z)) (* (-> a z) (-> b y))))
+  (set! (-> dst y) (- (* (-> a z) (-> b x)) (* (-> a x) (-> b z))))
+  (set! (-> dst z) (- (* (-> a x) (-> b y)) (* (-> a y) (-> b x))))
+  (set! (-> dst w) (-> a z))
+  dst)
+
+(defun vector-normalize! ((vec vector) (scale float))
+  "vec *= scale / length(vec), all four lanes. A zero vector gives
+   scale/0 under goalc's division semantics (saturate to
+   +-FLT_MAX), so the lanes are 0 * FLT_MAX = +0 -- the game's own
+   semantics, which differ from the standalone backend's ARM
+   default-NaN policy (see build33-worklog)."
+  (let ((inv (/ scale (vector-length vec))))
+    (set! (-> vec x) (* (-> vec x) inv))
+    (set! (-> vec y) (* (-> vec y) inv))
+    (set! (-> vec z) (* (-> vec z) inv))
+    (set! (-> vec w) (* (-> vec w) inv))
+    vec))
+
+(defun vector-matrix*! ((dst vector) (vec vector) (mat matrix))
+  "dst = vec * mat (row vector): dst[j] = sum_i vec[i] * row_i[j]."
+  (let ((vx (-> vec x))
+        (vy (-> vec y))
+        (vz (-> vec z))
+        (vw (-> vec w)))
+    (set! (-> dst x) (+ (+ (* vx (-> mat vector 0 x)) (* vy (-> mat vector 1 x)))
+                        (+ (* vz (-> mat vector 2 x)) (* vw (-> mat vector 3 x)))))
+    (set! (-> dst y) (+ (+ (* vx (-> mat vector 0 y)) (* vy (-> mat vector 1 y)))
+                        (+ (* vz (-> mat vector 2 y)) (* vw (-> mat vector 3 y)))))
+    (set! (-> dst z) (+ (+ (* vx (-> mat vector 0 z)) (* vy (-> mat vector 1 z)))
+                        (+ (* vz (-> mat vector 2 z)) (* vw (-> mat vector 3 z)))))
+    (set! (-> dst w) (+ (+ (* vx (-> mat vector 0 w)) (* vy (-> mat vector 1 w)))
+                        (+ (* vz (-> mat vector 2 w)) (* vw (-> mat vector 3 w)))))
+    dst))
+
+(defun quaternion*! ((dst quaternion) (a quaternion) (b quaternion))
+  "dst = a * b, Hamilton product, the standalone backend's order."
+  (let ((ax (-> a x)) (ay (-> a y)) (az (-> a z)) (aw (-> a w))
+        (bx (-> b x)) (by (-> b y)) (bz (-> b z)) (bw (-> b w)))
+    (set! (-> dst x) (- (+ (+ (* aw bx) (* ax bw)) (* ay bz)) (* az by)))
+    (set! (-> dst y) (- (+ (- (* aw by) (* ax bz)) (* ay bw)) (* az bx)))
+    (set! (-> dst z) (- (+ (- (* aw bz) (* ax by)) (* ay bx)) (* az bw)))
+    (set! (-> dst w) (- (- (- (* aw bw) (* ax bx)) (* ay by)) (* az bz)))
+    dst))
+
+(defun matrix*! ((dst matrix) (src1 matrix) (src2 matrix))
+  "dst = src1 * src2, alias-safe: every input lane is read into a
+   local before any store."
+  (let ((t00 (+ (+ (* (-> src1 vector 0 x) (-> src2 vector 0 x))
+                   (* (-> src1 vector 0 y) (-> src2 vector 1 x)))
+                (+ (* (-> src1 vector 0 z) (-> src2 vector 2 x))
+                   (* (-> src1 vector 0 w) (-> src2 vector 3 x)))))
+        (t01 (+ (+ (* (-> src1 vector 0 x) (-> src2 vector 0 y))
+                   (* (-> src1 vector 0 y) (-> src2 vector 1 y)))
+                (+ (* (-> src1 vector 0 z) (-> src2 vector 2 y))
+                   (* (-> src1 vector 0 w) (-> src2 vector 3 y)))))
+        (t02 (+ (+ (* (-> src1 vector 0 x) (-> src2 vector 0 z))
+                   (* (-> src1 vector 0 y) (-> src2 vector 1 z)))
+                (+ (* (-> src1 vector 0 z) (-> src2 vector 2 z))
+                   (* (-> src1 vector 0 w) (-> src2 vector 3 z)))))
+        (t03 (+ (+ (* (-> src1 vector 0 x) (-> src2 vector 0 w))
+                   (* (-> src1 vector 0 y) (-> src2 vector 1 w)))
+                (+ (* (-> src1 vector 0 z) (-> src2 vector 2 w))
+                   (* (-> src1 vector 0 w) (-> src2 vector 3 w)))))
+        (t10 (+ (+ (* (-> src1 vector 1 x) (-> src2 vector 0 x))
+                   (* (-> src1 vector 1 y) (-> src2 vector 1 x)))
+                (+ (* (-> src1 vector 1 z) (-> src2 vector 2 x))
+                   (* (-> src1 vector 1 w) (-> src2 vector 3 x)))))
+        (t11 (+ (+ (* (-> src1 vector 1 x) (-> src2 vector 0 y))
+                   (* (-> src1 vector 1 y) (-> src2 vector 1 y)))
+                (+ (* (-> src1 vector 1 z) (-> src2 vector 2 y))
+                   (* (-> src1 vector 1 w) (-> src2 vector 3 y)))))
+        (t12 (+ (+ (* (-> src1 vector 1 x) (-> src2 vector 0 z))
+                   (* (-> src1 vector 1 y) (-> src2 vector 1 z)))
+                (+ (* (-> src1 vector 1 z) (-> src2 vector 2 z))
+                   (* (-> src1 vector 1 w) (-> src2 vector 3 z)))))
+        (t13 (+ (+ (* (-> src1 vector 1 x) (-> src2 vector 0 w))
+                   (* (-> src1 vector 1 y) (-> src2 vector 1 w)))
+                (+ (* (-> src1 vector 1 z) (-> src2 vector 2 w))
+                   (* (-> src1 vector 1 w) (-> src2 vector 3 w)))))
+        (t20 (+ (+ (* (-> src1 vector 2 x) (-> src2 vector 0 x))
+                   (* (-> src1 vector 2 y) (-> src2 vector 1 x)))
+                (+ (* (-> src1 vector 2 z) (-> src2 vector 2 x))
+                   (* (-> src1 vector 2 w) (-> src2 vector 3 x)))))
+        (t21 (+ (+ (* (-> src1 vector 2 x) (-> src2 vector 0 y))
+                   (* (-> src1 vector 2 y) (-> src2 vector 1 y)))
+                (+ (* (-> src1 vector 2 z) (-> src2 vector 2 y))
+                   (* (-> src1 vector 2 w) (-> src2 vector 3 y)))))
+        (t22 (+ (+ (* (-> src1 vector 2 x) (-> src2 vector 0 z))
+                   (* (-> src1 vector 2 y) (-> src2 vector 1 z)))
+                (+ (* (-> src1 vector 2 z) (-> src2 vector 2 z))
+                   (* (-> src1 vector 2 w) (-> src2 vector 3 z)))))
+        (t23 (+ (+ (* (-> src1 vector 2 x) (-> src2 vector 0 w))
+                   (* (-> src1 vector 2 y) (-> src2 vector 1 w)))
+                (+ (* (-> src1 vector 2 z) (-> src2 vector 2 w))
+                   (* (-> src1 vector 2 w) (-> src2 vector 3 w)))))
+        (t30 (+ (+ (* (-> src1 vector 3 x) (-> src2 vector 0 x))
+                   (* (-> src1 vector 3 y) (-> src2 vector 1 x)))
+                (+ (* (-> src1 vector 3 z) (-> src2 vector 2 x))
+                   (* (-> src1 vector 3 w) (-> src2 vector 3 x)))))
+        (t31 (+ (+ (* (-> src1 vector 3 x) (-> src2 vector 0 y))
+                   (* (-> src1 vector 3 y) (-> src2 vector 1 y)))
+                (+ (* (-> src1 vector 3 z) (-> src2 vector 2 y))
+                   (* (-> src1 vector 3 w) (-> src2 vector 3 y)))))
+        (t32 (+ (+ (* (-> src1 vector 3 x) (-> src2 vector 0 z))
+                   (* (-> src1 vector 3 y) (-> src2 vector 1 z)))
+                (+ (* (-> src1 vector 3 z) (-> src2 vector 2 z))
+                   (* (-> src1 vector 3 w) (-> src2 vector 3 z)))))
+        (t33 (+ (+ (* (-> src1 vector 3 x) (-> src2 vector 0 w))
+                   (* (-> src1 vector 3 y) (-> src2 vector 1 w)))
+                (+ (* (-> src1 vector 3 z) (-> src2 vector 2 w))
+                   (* (-> src1 vector 3 w) (-> src2 vector 3 w))))))
+    (set! (-> dst vector 0 x) t00)
+    (set! (-> dst vector 0 y) t01)
+    (set! (-> dst vector 0 z) t02)
+    (set! (-> dst vector 0 w) t03)
+    (set! (-> dst vector 1 x) t10)
+    (set! (-> dst vector 1 y) t11)
+    (set! (-> dst vector 1 z) t12)
+    (set! (-> dst vector 1 w) t13)
+    (set! (-> dst vector 2 x) t20)
+    (set! (-> dst vector 2 y) t21)
+    (set! (-> dst vector 2 z) t22)
+    (set! (-> dst vector 2 w) t23)
+    (set! (-> dst vector 3 x) t30)
+    (set! (-> dst vector 3 y) t31)
+    (set! (-> dst vector 3 z) t32)
+    (set! (-> dst vector 3 w) t33)
+    dst))
+
+;; ---- process-model checks (driven by gk-lite, one process each) ----
+
+(defun gk-proc-suspend-test ((cell (pointer int32)))
+  "Writes 111, suspends, and after resume writes 222 and returns it."
+  (set! (-> cell 0) 111)
+  (gk-suspend)
+  (set! (-> cell 0) 222)
+  222)
+
+(defun gk-proc-throw-test ((cell (pointer int32)))
+  "Writes 333, throws code 77 across the process boundary; the 444
+   write must never execute."
+  (set! (-> cell 0) 333)
+  (gk-throw 77)
+  (set! (-> cell 0) 444)
+  444)
+
+(defun gk-proc-pool-test ((cell (pointer int32)))
+  "Allocates 64 bytes from the process pool, records the offset in
+   the cell, and exits through the kernel primitive; the -1 write
+   must never execute."
+  (let ((blk (gk-pool-alloc 64)))
+    (set! (-> cell 0) (the int blk))
+    (gk-exit-process)
+    (set! (-> cell 0) -1)
+    0))
+
+;; =====================================================================
+;; PROPER-1 (Build 35) rung-1 additions. The shipped slice for
+;; these is hand-emitted in the generator's style
+;; (source/gkslice1.s + the type/fixup tables in
+;; source/gkmanifest.h) because the goalc clone did not survive;
+;; a regeneration from this file must reproduce them.
+;;
+;; Kernel primitives the rung-1 code uses (bound by gk-lite):
+;;   (gk-catch-begin tag)  -> 0 on entry; on a matching throw,
+;;                            control returns here with the code
+;;   (gk-catch-end tag)    -> depth after popping through tag
+;;   (gk-catch-depth)      -> current frame depth
+;;   (gk-throw2 tag code)  -> caught by the process' own frame
+;;                            with that tag, else the process dies
+;;   (gk-format fmt ...)   -> renders through the log sink,
+;;                            returns the character count
+;;   (gk-kmalloc bytes) / (gk-kfree ptr)   common-heap primitives
+;;   (gk-pool-free ptr)                     pool free-list free
+;;   (gk-new type-cell heap) -> a zeroed object of the type;
+;;                            type-cell is the EE offset of the
+;;                            type symbol's value cell, heap is
+;;                            0 (common/global) or 1 (process pool)
+
+(deftype proper-pair (basic)
+  ((first  int32)
+   (second int32)))
+
+(deftype proper-rec (basic)
+  ((fn-sym symbol)  ;; a symbol record: the symbol's value cell
+   (fn     function) ;; a function record: the function value
+   (ty     type)    ;; a type record: the type object
+   (num    int32))) ;; an immediate
+
+;; a static carrying symbol / function / type records -- the
+;; record-fixing pass resolves the first four words at kernel
+;; init (the num field is immediate and needs no fixup).
+;; (new 'static ...): gk-lite has no method tables, so the
+;; object is a zeroed static and the set! forms below -- run by
+;; the generated top-level function -- write its records.
+(define *proper-rec* (new 'static 'proper-rec))
+(set! (-> *proper-rec* fn-sym) 'vector-dot)
+(set! (-> *proper-rec* fn) vector-dot)
+(set! (-> *proper-rec* ty) proper-pair)
+(set! (-> *proper-rec* num) 1234)
+
+(define *proper-fmt* "PROPER-FMT val=%d hex=%x str=%s end")
+(define *proper-str* "jak-one")
+
+(defun gk-make-pair ((a int) (b int))
+  (let ((obj (gk-new (the int (symbol-cell proper-pair)) 0)))
+    (when (!= obj 0)
+      (set! (-> (the proper-pair obj) first) a)
+      (set! (-> (the proper-pair obj) second) b))
+    obj))
+
+(defun gk-rec-num ()
+  (-> *proper-rec* num))
+
+(defun gk-fmt-test ()
+  (gk-format *proper-fmt* 4242 2748 *proper-str*))
+
+(defun gk-proc-catch-test ((cell (pointer int32)))
+  (set! (-> cell 0) 0)
+  (let ((rc (gk-catch-begin 55)))
+    (if (!= rc 0)
+        (begin (set! (-> cell 0) rc) rc)
+        (begin (gk-throw2 55 777) -1))))
+
+(defun gk-proc-catch-nested-test ((cell (pointer int32)))
+  (set! (-> cell 0) 0)
+  (set! (-> cell 1) 0)
+  (let ((rc (gk-catch-begin 11)))
+    (if (!= rc 0)
+        (begin (set! (-> cell 1) rc) 999)
+        (let ((rc2 (gk-catch-begin 22)))
+          (if (!= rc2 0)
+              (begin (set! (-> cell 0) rc2)
+                     (gk-throw2 11 666) -2)
+              (begin (gk-throw2 22 555) -1))))))
+
+(defun gk-proc-catch-miss-test ((cell (pointer int32)))
+  (set! (-> cell 0) 0)
+  (gk-catch-begin 33)
+  (gk-throw2 44 888)
+  -1)
+
+(defun gk-proc-pool-fl-test ((cell (pointer int32)))
+  (let ((x (gk-pool-alloc 64))
+        (y (gk-pool-alloc 32)))
+    (gk-pool-free x)
+    (let ((z (gk-pool-alloc 48)))
+      (set! (-> cell 0) (the int x))
+      (set! (-> cell 1) (the int y))
+      (set! (-> cell 2) (the int z))
+      (let ((rc (gk-catch-begin 99)))
+        (if (!= rc 0)
+            (begin (set! (-> cell 3) rc) rc)
+            (begin
+              (set! (-> cell 3) (gk-catch-depth))
+              (set! (-> cell 4) (gk-catch-end 99))
+              4242))))))
+
+;; =====================================================================
+;; PROPER-2 (Build 37) rung-2 additions.
+;;
+;; New kernel primitives (bound by gk-lite):
+;;   (gk-catch-arm frame)     -> 0 on arm; on a matching throw,
+;;                               control returns here with the code.
+;;                               The frame is a gk-catch-frame object
+;;                               the GOAL code allocated itself.
+;;   (gk-catch-disarm frame)  -> 1 if the frame was the process'
+;;                               top frame and got unlinked, else 0
+;;   format (all-types extern, (function _varargs_ object)): the
+;;   real GOAL format -- destination (#t or a string object),
+;;   ~D / ~X / ~S / ~C / ~% / ~~ directives.
+;;
+;; Vocabulary discipline: only compiler forms and the primitives
+;; above -- no goal-lib macros (while / when are goal-lib, and
+;; the slice driver does not load goal-lib). Loops are recursion;
+;; conditionals are if.
+
+(define-extern gk-catch-arm (function int int))
+(define-extern gk-catch-disarm (function int int))
+
+;; ---- compiler-emitted record statics, second form ----
+;;
+;; *proper-rec* above carries its records through top-level
+;; set! forms (executed when the kernel runs the generated
+;; top-level function). *proper-rec2* is the same object built
+;; by static construction instead: the field initialisers are
+;; part of the static itself, so the compiler's static builder
+;; emits the symbol / function / type records and the kernel's
+;; record-fixing pass resolves them. Same field values, num
+;; differs so the two objects are distinguishable in the image.
+;; GOAL's static builder takes a quoted symbol and a (type-ref
+;; ...) but not a named function's value -- a function value is
+;; not a compile-time constant (real GOAL statics reach functions
+;; through symbol records). So rec2's fn word stays 0 (unset),
+;; and the function is reached through its fn-sym record.
+(define *proper-rec2*
+  (new 'static 'proper-rec
+       :fn-sym 'vector-dot
+       :ty (type-ref proper-pair)
+       :num 777))
+
+(defun gk-rec2-num ()
+  (-> *proper-rec2* num))
+
+;; ---- format with the real ~ syntax and destinations ----
+
+(define *proper-str2* "jak-two")
+
+(defun gk-fmt2-test ()
+  "The #t destination: renders through the log sink. Expected
+   text: PROPER-FMT2 n=4242 hex=abc ch=A s=jak-two end (45
+   characters, the return value)."
+  (format #t "PROPER-FMT2 n=~D hex=~X ch=~C s=~S end"
+          4242 2748 65 *proper-str2*))
+
+(defun gk-fmt2-dest ((dest int))
+  "The string destination: writes into the caller's string
+   object and returns the character count. Expected text:
+   FMT2D v=777 s=jak-two (21 characters)."
+  (format dest "FMT2D v=~D s=~S" 777 *proper-str2*))
+
+;; ---- catch frames created by GOAL's own construction ----
+;;
+;; The frame is a GOAL object of a corpus-defined type whose
+;; layout matches the kernel's catch frame word for word:
+;; header (the type object), tag, code, prev, then the
+;; captured-context words. PROPER-1's frames were allocated
+;; by the C bridge out of a kernel region; here GOAL allocates
+;; the object from the process' own pool with gk-new, writes
+;; the tag, and arms it. The kernel only links it and captures
+;; the continuation (gk-catch-arm), and gk-throw2 finds it on
+;; the same per-process list the bridge frames use.
+
+(deftype gk-catch-frame (basic)
+  ((tag  int32)
+   (code int32)
+   (prev uint32)
+   (ctx  uint32 31))) ;; 124 B of captured context: 140 B total
+
+(defun gk-catch-form-thrower ((tag int) (code int))
+  (gk-throw2 tag code)
+  -9)
+
+(defun gk-proc-catch-form-test ((cell (pointer int32)))
+  "cell: [0] landed code, [1] the frame's code field after the
+   landing, [2] the frame's EE offset (must sit in the process
+   pool region -- proof the object is GOAL-allocated)."
+  (set! (-> cell 0) 0)
+  (let ((frame (gk-new (the int (symbol-cell gk-catch-frame)) 1)))
+    (set! (-> cell 2) (the int frame))
+    (set! (-> (the gk-catch-frame frame) tag) 66)
+    (let ((rc (gk-catch-arm (the int frame))))
+      (if (!= rc 0)
+          (begin (set! (-> cell 0) rc)
+                 (set! (-> cell 1) (-> (the gk-catch-frame frame) code))
+                 2025)
+          (begin (gk-catch-form-thrower 66 2025)
+                 -1)))))
+
+(defun gk-proc-catch-form-disarm-test ((cell (pointer int32)))
+  "The normal path: arm a GOAL frame, throw nothing, disarm
+   it. cell: [0] disarm result (1), [1] frame offset,
+   [2] catch depth after the disarm (0). Returns 3131."
+  (let ((frame (gk-new (the int (symbol-cell gk-catch-frame)) 1)))
+    (set! (-> cell 1) (the int frame))
+    (set! (-> (the gk-catch-frame frame) tag) 67)
+    (let ((rc (gk-catch-arm (the int frame))))
+      (if (!= rc 0)
+          (begin (set! (-> cell 0) -7) -7)
+          (begin (set! (-> cell 0) (gk-catch-disarm (the int frame)))
+                 (set! (-> cell 2) (gk-catch-depth))
+                 3131)))))
+
+;; ---- the process-mix soak worker ----
+;;
+;; One process of the rung-2 soak. All cross-activation state
+;; lives in the cell (memory survives suspends and landings by
+;; construction; locals do not have to):
+;;   [0] rounds done   [1] suspends   [2] pattern errors
+;;   [3] rounds target [4] seed       [5] final magic
+;;   [6] catch landings [7] common-heap errors
+;; Each round: three pool blocks of seed/i-derived sizes are
+;; pattern-written, verified, and freed (free order rotates --
+;; fragmentation pressure), every fourth round churns the
+;; common heap, rounds with (i & 7) == 3 run a catch/throw2
+;; cycle, and the round ends with a suspend. The worker frees
+;; everything it allocates, every round: after the run, its
+;; pool must show used=0 with a single coalesced free block.
+
+(define-extern gk-soak-step (function (pointer int32) int)) ;; self-recursive: declare first
+
+(defun gk-soak-step ((cell (pointer int32)))
+  (let ((i (-> cell 0))
+        (seed (-> cell 4)))
+    (if (>= i (-> cell 3))
+        (begin (set! (-> cell 5) (+ 5000 seed))
+               (+ 5000 seed))
+        (begin
+          (let ((s1 (+ 40 (logand (* (+ seed 3) (+ i 5)) 127)))
+                (s2 (+ 24 (logand (* (+ seed 7) (+ i 11)) 63)))
+                (s3 (+ 56 (logand (* (+ seed 13) (+ i 7)) 255))))
+            (let ((a (gk-pool-alloc s1))
+                  (b (gk-pool-alloc s2))
+                  (c (gk-pool-alloc s3)))
+              (if (= a 0)
+                  (set! (-> cell 2) (+ (-> cell 2) 100))
+                  (if (= b 0)
+                      (set! (-> cell 2) (+ (-> cell 2) 100))
+                      (if (= c 0)
+                          (set! (-> cell 2) (+ (-> cell 2) 100))
+                          (begin
+                            (set! (-> (the (pointer int32) a) 0) (+ seed i))
+                            (set! (-> (the (pointer int32) b) 0) (+ seed (* i 2)))
+                            (set! (-> (the (pointer int32) c) 0) (+ seed (* i 3)))
+                            (if (!= (-> (the (pointer int32) a) 0) (+ seed i))
+                                (set! (-> cell 2) (+ (-> cell 2) 1))
+                                0)
+                            (if (!= (-> (the (pointer int32) b) 0) (+ seed (* i 2)))
+                                (set! (-> cell 2) (+ (-> cell 2) 1))
+                                0)
+                            (if (!= (-> (the (pointer int32) c) 0) (+ seed (* i 3)))
+                                (set! (-> cell 2) (+ (-> cell 2) 1))
+                                0)
+                            (if (= (logand i 1) 0)
+                                (begin (gk-pool-free b)
+                                       (gk-pool-free a)
+                                       (gk-pool-free c))
+                                (begin (gk-pool-free c)
+                                       (gk-pool-free b)
+                                       (gk-pool-free a)))))))))
+          (if (= (logand i 3) 0)
+              (let ((k (gk-kmalloc (+ 96 seed))))
+                (if (= k 0)
+                    (set! (-> cell 7) (+ (-> cell 7) 1))
+                    (begin
+                      (set! (-> (the (pointer int32) k) 0) (+ 9000 i))
+                      (if (!= (-> (the (pointer int32) k) 0) (+ 9000 i))
+                          (set! (-> cell 7) (+ (-> cell 7) 1))
+                          0)
+                      (gk-kfree k))))
+              0)
+          (if (= (logand i 7) 3)
+              (let ((rc (gk-catch-begin (+ 200 seed))))
+                (if (!= rc 0)
+                    (set! (-> cell 6) (+ (-> cell 6) 1))
+                    (begin (gk-throw2 (+ 200 seed) (+ 300 seed))
+                           (set! (-> cell 2) (+ (-> cell 2) 1000)))))
+              0)
+          (set! (-> cell 0) (+ i 1))
+          (set! (-> cell 1) (+ (-> cell 1) 1))
+          (gk-suspend)
+          (gk-soak-step cell)))))
+
+(defun gk-soak-worker ((cell (pointer int32)))
+  (gk-soak-step cell))
+
+;; ==== Build 40 / PROPER-3: real engine/math sources follow ====
+;; ---- prelude: kernel/gcommon.gc + engine/util/types-h.gc forms ----
+(defglobalconstant PC_PORT #t)
+(defglobalconstant TICKS_PER_SECOND 300)
+(defmacro seconds (x)
+  "Convert number to seconds unit.
+   Returns uint."
+  (cond
+    ((integer? x) (* TICKS_PER_SECOND x))
+    ((float? x) (* 1 (* 1.0 x TICKS_PER_SECOND)))
+    (#t `(the uint (* TICKS_PER_SECOND ,x)))))
+(defmacro fsec (x)
+  "Convert number to seconds unit.
+   Returns float."
+  (cond
+    ((or (integer? x) (float? x)) (* 1.0 TICKS_PER_SECOND x))
+    (#t `(* 1.0 TICKS_PER_SECOND ,x))))
+(defmacro with-pp (&rest body)
+  "execute the body with pp bound to the current process register."
+  `(rlet ((pp :reg r13 :reset-here #t :type process)) ,@body))
+
+;; ---- goal_src/jak1/engine/math/math.gc ----
+(bundles "ENGINE.CGO" "GAME.CGO")
+(require "kernel/gcommon.gc")
+(defmacro square (x)
+  `(* ,x ,x))
+(defun truncate ((x float))
+  "Truncate a floating point number to an integer value.
+  Positive values round down and negative values round up."
+  (declare (inline))
+  (the float (the int x)))
+(defun integral? ((x float))
+  "Is a float an exact integer?"
+  (= (truncate x) x))
+(defun fractional-part ((x float))
+  "Get the fractional part of a float"
+  (- x (truncate x)))
+(deftype rgba (uint32)
+  ((r uint8 :offset 0)
+   (g uint8 :offset 8)
+   (b uint8 :offset 16)
+   (a uint8 :offset 24)))
+(defmacro static-rgba (r g b a)
+  "make a new static rgba"
+  `(new 'static 'rgba :r ,r :g ,g :b ,b :a ,a))
+(defmacro static-rgba-uint (col)
+  "make a new static rgba"
+  `(the-as rgba ,col))
+(deftype xyzw (uint128) ())
+(deftype xyzwh (uint128) ())
+(defun log2 ((x int))
+  "Straight out of Bit Twiddling Hacks graphics.stanford.edu.
+   This website is old enough that they possibly used this back
+   in 1999."
+  (- (sar (the-as int (the float x)) 23) 127))
+(defun seek ((x float) (target float) (diff float))
+  "Move x toward target by at most diff, with floats"
+  (let ((err (- target x)))
+    (cond
+      ((>= diff (fabs err))
+       ;; can get there in one go
+       target)
+      ((>= err 0)
+       ;; increase
+       (+ x diff))
+      (else (- x diff)))))
+(defun lerp ((minimum float) (maximum float) (amount float))
+  "Interpolate between minimum and maximum.  The output is not clamped."
+  (+ minimum (* amount (- maximum minimum))))
+(defun lerp-scale ((min-out float) (max-out float) (in float) (min-in float) (max-in float))
+  "Interpolate from [min-in, max-in] to [min-out, max-out].
+   If the output is out of range, it will be clamped.
+   This is not a great implementation."
+  (let ((scale (fmax 0.0 (fmin 1.0 (/ (- in min-in) (- max-in min-in))))))
+    (+ (* (- 1.0 scale) min-out) (* scale max-out))))
+(defun lerp-clamp ((minimum float) (maximum float) (amount float))
+  "Interpolate between minimum and maximum, but saturate the amount to [0, 1]"
+  (cond
+    ((>= 0.0 amount) minimum)
+    ((>= amount 1.0) maximum)
+    (else
+     ;; the implementation in lerp uses fewer operations...
+     (+ (* (- 1.0 amount) minimum) (* amount maximum)))))
+(defmacro seek! (place target rate)
+  "Macro to use seek in-place. place is the base, and where the result is stored."
+  `(set! ,place (seek ,place ,target ,rate)))
+(defmacro seekl! (place target rate)
+  "Macro to use seekl in-place. place is the base, and where the result is stored."
+  `(set! ,place (seekl ,place ,target ,rate)))
+(defun seekl ((x int) (target int) (diff int))
+  "Move x toward a target by at most diff, with integers"
+  (let ((err (- target x))) (if (< (abs err) diff) (return-from #f target)) (if (>= err 0) (+ x diff) (- x diff))))
+(define *_vu-reg-R_* 0)
+(defun rand-vu-init ((seed float))
+  "Initialize the VU0 random generator"
+  ;; (.ctc2.i R arg0)
+  ;; (.cfc2.i v0 R)
+  (set! *_vu-reg-R_* (logior #x3F800000 (logand (the-as int seed) #x007FFFFF)))
+  (the-as float *_vu-reg-R_*))
+(rand-vu-init 1.418091058731079)
+(defun rand-vu ()
+  "Get a random number in [0, 1) and advance the random generator."
+  ;; (.vrget.xyzw vf1) - get current random
+  (let ((current-random *_vu-reg-R_*))
+    ;; here they update the random generate with some junk
+    ;; for now, we don't do this in OpenGOAL.
+    ;; (.vsqrty Q vf1)
+    ;; (.vaddq.x vf2 vf0 Q) ;; you're not allowed to do this!
+    ;; (.vrxorw vf2)
+    ;; and advance
+    ;; (.vrnext.xyzw vf1)
+    (let ((x (logand 1 (shr current-random 4)))
+          (y (logand 1 (shr current-random 22))))
+      (set! current-random (shl current-random 1))
+      (set! current-random (logxor current-random (logxor x y)))
+      (logxor! current-random (pc-rand))
+      (set! *_vu-reg-R_* (logior #x3f800000 (logand current-random #x7fffff)))))
+  ;; (.vsubw.xyzw vf1 vf1 vf0)
+  ;; (.qmfc2.i v0 vf1)
+  (- (the-as float *_vu-reg-R_*) 1.0))
+(defun rand-vu-nostep ()
+  "Get the number currently in the random generator.
+   This will be equal to the last call of (rand-vu)
+   This will not update the random generator"
+  (- (the-as float *_vu-reg-R_*) 1.0))
+(defun rand-vu-float-range ((minimum float) (maximum float))
+  "Get a random number in the given range.
+  TODO: is this inclusive? I think it's [min, max)"
+  (+ minimum (* (rand-vu) (- maximum minimum))))
+(defun rand-vu-percent? ((prob float))
+  "Get a boolean that's true with the given probability."
+  (>= prob (rand-vu)))
+(defun rand-vu-int-range ((first int) (second int))
+  "Get an integer the given range. Inclusive of both?
+   It looks like they actually did this right??"
+  (local-vars (float-in-range float))
+  ;; increment the larger of the range, so it is inclusive
+  ;; (we should have (max - min) + 1 buckets)
+  (if (< first second) (set! second (+ second 1)) (set! first (+ first 1)))
+  ;; get a float in the range
+  (set! float-in-range (rand-vu-float-range (the float first) (the float second)))
+  ;; negatives round up and positives round down.
+  ;; but we want all to round consistently, so we subtract one from negatives.
+  (when (< float-in-range 0)
+    (set! float-in-range (+ -1.0 float-in-range)))
+  ;; and back to integer.
+  (the int float-in-range))
+(defun rand-vu-int-count ((maximum int))
+  "Get an integer in [0, maximum)"
+  (the int (* (rand-vu) (the float maximum))))
+(deftype random-generator (basic)
+  ((seed uint32)))
+(define *random-generator* (new 'global 'random-generator))
+(set! (-> *random-generator* seed) #x666edd1e)
+(defmacro sext32-64 (x)
+  "Sign extend a 32-bit value to 64-bits"
+  `(sar (shl ,x 32) 32))
+(defun rand-uint31-gen ((gen random-generator))
+  "Generate a supposedly random integer.
+  Note, this might not quite be right.
+  But the highest bit is always zero, like it says
+  and it looks kinda random to me."
+  (let* ((sd (-> gen seed))
+         ;; addiu v1, r0, 16807
+         ;; mult3 v0, v1, a1
+         (prod (imul64 16807 sd))
+         ;; mfhi v1
+         (hi (shr prod 32)) ;; sign extend this?
+         (lo (sar (shl prod 32) 32))
+         ;; daddu v1, v1, v1
+         (v1 (+ hi hi))
+         ;; srl a1, v0, 31
+         (a1 (logand #xffffffff (shr lo 31)))
+         ;; or v1, v1, a1
+         ;; daddu v0, v0 v1
+         (result (+ lo (logior v1 a1))))
+    (set! result (shr (logand #xffffffff (shl result 1)) 1))
+    (set! (-> gen seed) result)
+    (the uint result)))
+(defmacro rand-float-gen (&key (gen *random-generator*))
+  "Generate a float from [0, 1)"
+  `(+ -1.0 (the-as float (logior #x3f800000 (/ (rand-uint31-gen ,gen) 256)))))
+
+;; ---- goal_src/jak1/engine/math/vector-h.gc ----
+(bundles "ENGINE.CGO" "GAME.CGO")
+(require "kernel/gcommon.gc")
+(require "engine/util/types-h.gc")
+(deftype bit-array (basic)
+  ((length           int32)
+   (allocated-length int32)
+   ;; neither of these show up in the inspect.
+   ;; it seems like there's a single byte of data array
+   ;; included in the type already
+   (_pad             uint8)
+   (bytes            uint8 :dynamic :overlay-at _pad))
+  (:methods
+   (new (symbol type int) _type_)
+   (get-bit (_type_ int) symbol)
+   (clear-bit (_type_ int) int)
+   (set-bit (_type_ int) int)
+   (clear-all! (_type_) _type_)))
+(defmethod new bit-array ((allocation symbol) (type-to-make type) (length int))
+  "Allocate a new bit-array which can hold length bits.
+   Sets both the length and the allocated-length to this length."
+  (let ((this (object-new allocation type-to-make (+ (+ (/ (logand -8 (+ length 7)) 8) -1) (the-as int (-> type-to-make size))))))
+    (set! (-> this length) length)
+    (set! (-> this allocated-length) length)
+    this))
+(defmethod length ((this bit-array))
+  "Get the length (in bits)"
+  (-> this length))
+(defmethod asize-of ((this bit-array))
+  "Get the size in memory.
+   It is wrong and says its one byte longer, which is safe."
+  (the-as int (+ (-> this type size) (/ (logand -8 (+ (-> this allocated-length) 7)) 8))))
+(defmethod get-bit ((this bit-array) (arg0 int))
+  "Is the bit at idx set or not?"
+  (let ((v1-2 (-> this bytes (/ arg0 8)))) (logtest? v1-2 (ash 1 (logand arg0 7)))))
+(defmethod clear-bit ((this bit-array) (arg0 int))
+  "Clear the bit at position idx"
+  (logclear! (-> this bytes (/ arg0 8)) (ash 1 (logand arg0 7)))
+  0)
+(defmethod set-bit ((this bit-array) (arg0 int))
+  "Set the bit at position idx"
+  (logior! (-> this bytes (/ arg0 8)) (ash 1 (logand arg0 7)))
+  0)
+(defmethod clear-all! ((this bit-array))
+  "Set all bits to zero."
+  (countdown (idx (/ (logand -8 (+ (-> this allocated-length) 7)) 8))
+    (set! (-> this bytes idx) (the-as uint 0)))
+  this)
+(defmacro init-vf0-vector ()
+  "Initializes the VF0 vector which is a constant vector in the VU set to <0,0,0,1>"
+  `(.lvf vf0 (new 'static 'vector :x 0.0 :y 0.0 :z 0.0 :w 1.0)))
+(deftype vector4ub (structure)
+  ((data uint8 4)
+   (x    uint8 :overlay-at (-> data 0))
+   (y    uint8 :overlay-at (-> data 1))
+   (z    uint8 :overlay-at (-> data 2))
+   (w    uint8 :overlay-at (-> data 3))
+   (clr  uint32 :overlay-at (-> data 0)))
+  :pack-me)
+(deftype vector4b (structure)
+  ((data int8 4)
+   (x    int8 :overlay-at (-> data 0))
+   (y    int8 :overlay-at (-> data 1))
+   (z    int8 :overlay-at (-> data 2))
+   (w    int8 :overlay-at (-> data 3))))
+(deftype vector2h (structure)
+  ((data int16 2)
+   (x    int16 :overlay-at (-> data 0))
+   (y    int16 :overlay-at (-> data 1)))
+  :pack-me)
+(deftype vector2uh (structure)
+  ((data uint16 2)
+   (x    uint16 :overlay-at (-> data 0))
+   (y    uint16 :overlay-at (-> data 1))
+   (val  uint32 :overlay-at (-> data 0)))
+  :pack-me)
+(deftype vector3h (structure)
+  ((data int16 2)
+   (x    int16 :overlay-at (-> data 0))
+   (y    int16 :overlay-at (-> data 1))
+   (z    int16)))
+(deftype vector2w (structure)
+  ((data int32 2)
+   (x    int32 :overlay-at (-> data 0))
+   (y    int32 :overlay-at (-> data 1)))
+  :pack-me)
+(deftype vector3w (structure)
+  ((data int32 3)
+   (x    int32 :overlay-at (-> data 0))
+   (y    int32 :overlay-at (-> data 1))
+   (z    int32 :overlay-at (-> data 2)))
+  :allow-misaligned)
+(deftype vector4w (structure)
+  ((data  uint32 4)
+   (x     int32 :overlay-at (-> data 0))
+   (y     int32 :overlay-at (-> data 1))
+   (z     int32 :overlay-at (-> data 2))
+   (w     int32 :overlay-at (-> data 3))
+   (dword uint64 2 :overlay-at (-> data 0))
+   (quad  uint128 :overlay-at (-> data 0))))
+(defmethod print ((this vector4w))
+  (format #t "#<vector4w ~D ~D ~D ~D @ #x~X>" (-> this x) (-> this y) (-> this z) (-> this w) this)
+  this)
+(deftype vector4w-2 (structure)
+  ((data   int32 8)
+   (quad   uint128 2 :overlay-at (-> data 0))
+   (vector vector4w 2 :inline :overlay-at (-> data 0))))
+(deftype vector4w-3 (structure)
+  ((data   int32 12)
+   (quad   uint128 3 :overlay-at (-> data 0))
+   (vector vector4w 3 :inline :overlay-at (-> data 0))))
+(deftype vector4w-4 (structure)
+  ((data   int32 16)
+   (quad   uint128 4 :overlay-at (-> data 0))
+   (vector vector4w 4 :inline :overlay-at (-> data 0))))
+(deftype vector4h (structure)
+  ((data int16 4)
+   (x    int16 :overlay-at (-> data 0))
+   (y    int16 :overlay-at (-> data 1))
+   (z    int16 :overlay-at (-> data 2))
+   (w    int16 :overlay-at (-> data 3))
+   (long uint64 :overlay-at (-> data 0)))
+  :pack-me)
+(deftype vector8h (structure)
+  ((data int16 8)
+   (quad uint128 :overlay-at (-> data 0))))
+(deftype vector16b (structure)
+  ((data int8 16)
+   (quad uint128 :overlay-at (-> data 0))))
+(deftype vector (structure)
+  ((x    float :offset 0)
+   (y    float :offset 4)
+   (z    float :offset 8)
+   (w    float :offset 12)
+   (data float 4 :overlay-at x)
+   (quad uint128 :overlay-at x)))
+(defmethod inspect ((this vector))
+  (format #t "[~8x] vector~%" this)
+  (format #t "~T[~F] [~F] [~F] [~F]~%" (-> this x) (-> this y) (-> this z) (-> this w))
+  this)
+(defmethod print ((this vector))
+  (format #t "#<vector ~F ~F ~F ~F @ #x~X>" (-> this x) (-> this y) (-> this z) (-> this w) this)
+  this)
+(define *null-vector* (new 'static 'vector :x 0. :y 0. :z 0. :w 1.))
+(define *identity-vector* (new 'static 'vector :x 1. :y 1. :z 1. :w 1.))
+(define *x-vector* (new 'static 'vector :x 1. :y 0. :z 0. :w 1.))
+(define *y-vector* (new 'static 'vector :x 0. :y 1. :z 0. :w 1.))
+(define *z-vector* (new 'static 'vector :x 0. :y 0. :z 1. :w 1.))
+(define *up-vector* (new 'static 'vector :x 0. :y 1. :z 0. :w 1.))
+(deftype vector4s-3 (structure)
+  ((data   float 12)
+   (quad   uint128 3 :overlay-at (-> data 0))
+   (vector vector 3 :inline :overlay-at (-> data 0))))
+(deftype vector-array (inline-array-class)
+  ((data vector :inline :dynamic :offset 16)))
+(set! (-> vector-array heap-base) 16)
+(deftype rgbaf (vector)
+  ((r float :overlay-at x)
+   (g float :overlay-at y)
+   (b float :overlay-at z)
+   (a float :overlay-at w)))
+(deftype plane (vector)
+  ((a float :overlay-at x)
+   (b float :overlay-at y)
+   (c float :overlay-at z)
+   (d float :overlay-at w)))
+(deftype sphere (vector)
+  ((r float :overlay-at w)))
+(deftype isphere (vec4s) ())
+(defmacro static-vector (x y z w)
+  "creates a static vector."
+  `(new 'static 'vector :x ,x :y ,y :z ,z :w ,w))
+(defmacro static-vectorm (x y z)
+  "creates a static vector using meters. w is set to 1.0"
+  `(new 'static 'vector :x (meters ,x) :y (meters ,y) :z (meters ,z) :w 1.0))
+(defmacro static-spherem (x y z r)
+  "creates a static vector using meters where the w component is used as sphere radius. for a 'real' sphere use static-bspherem."
+  `(new 'static 'vector :x (meters ,x) :y (meters ,y) :z (meters ,z) :w (meters ,r)))
+(defmacro static-bspherem (x y z r)
+  "creates a static sphere using meters."
+  `(new 'static 'sphere :x (meters ,x) :y (meters ,y) :z (meters ,z) :w (meters ,r)))
+(deftype box8s (structure)
+  ((data   float 8)
+   (quad   uint128 2 :overlay-at (-> data 0))
+   (vector vector 2 :overlay-at (-> data 0))
+   (min    vector :inline :overlay-at (-> data 0))
+   (max    vector :inline :overlay-at (-> data 4))))
+(deftype box8s-array (inline-array-class)
+  ((data box8s :inline :dynamic :offset 16)))
+(set! (-> box8s-array heap-base) 32)
+(deftype cylinder (structure)
+  ((origin vector :inline)
+   (axis   vector :inline)
+   (radius float)
+   (length float))
+  (:methods
+   (debug-draw (_type_ vector4w) none)
+   (ray-capsule-intersect (_type_ vector vector) float)))
+(deftype cylinder-flat (structure)
+  ((origin vector :inline)
+   (axis   vector :inline)
+   (radius float)
+   (length float))
+  (:methods
+   (debug-draw (_type_ vector4w) none)
+   (ray-flat-cyl-intersect (_type_ vector vector) float)))
+(deftype vertical-planes (structure)
+  ((data uint128 4)))
+(deftype vertical-planes-array (basic)
+  ((length uint32)
+   (data   vertical-planes :inline :dynamic)))
+(deftype qword (structure)
+  ((data     uint32 4)
+   (byte     uint8 16 :overlay-at (-> data 0))
+   (hword    uint16 8 :overlay-at (-> data 0))
+   (word     uint32 4 :overlay-at (-> data 0))
+   (dword    uint64 2 :overlay-at (-> data 0))
+   (quad     uint128 :overlay-at (-> data 0))
+   (vector   vector :inline :overlay-at (-> data 0))
+   (vector4w vector4w :inline :overlay-at (-> data 0))))
+(deftype vector3s (structure)
+  ((data float 3)
+   (x    float :overlay-at (-> data 0))
+   (y    float :overlay-at (-> data 1))
+   (z    float :overlay-at (-> data 2))))
+(defmacro set-vector! (v xv yv zv wv)
+  "Set all fields in a vector"
+  (with-gensyms (vec)
+    `(let ((,vec ,v)) (set! (-> ,vec x) ,xv) (set! (-> ,vec y) ,yv) (set! (-> ,vec z) ,zv) (set! (-> ,vec w) ,wv) ,vec)))
+(defmacro set-vector-xyz! (v xv yv zv)
+  "Set xyz fields in a vector"
+  (with-gensyms (vec)
+    `(let ((,vec ,v)) (set! (-> ,vec x) ,xv) (set! (-> ,vec y) ,yv) (set! (-> ,vec z) ,zv) ,vec)))
+;; SKIP (PROPER corpus defines it): defun vector-dot
+(defun vector-dot-vu ((a vector) (b vector))
+  "Take the dot product of two vectors.
+   Only does the x, y, z components.
+   Originally implemented using VU macro ops"
+  (declare (inline))
+  (rlet ((vf1 :class vf)
+         (vf2 :class vf)
+         (result :class fpr :type float))
+    ;; (.lqc2 vf1 0 arg0)
+    (.lvf vf1 a)
+    ;; (.lqc2 vf2 0 arg1)
+    (.lvf vf2 b)
+    ;; (.vmul.xyzw vf1 vf1 vf2)
+    (.mul.vf vf1 vf1 vf2)
+    ;; (.vaddy.x vf1 vf1 vf1)
+    (.add.y.vf.x vf1 vf1 vf1)
+    ;; (.vaddz.x vf1 vf1 vf1)
+    (.add.z.vf.x vf1 vf1 vf1)
+    ;; (.qmfc2.i v0-0 vf1)
+    (.mov result vf1)
+    result))
+(defun vector4-dot ((a vector) (b vector))
+  "Take the dot product of two vectors.
+   Does the x, y, z, and w compoments"
+  (declare (inline))
+  (let ((result 0.))
+    (+! result (* (-> a x) (-> b x)))
+    (+! result (* (-> a y) (-> b y)))
+    (+! result (* (-> a z) (-> b z)))
+    (+! result (* (-> a w) (-> b w)))
+    result))
+(defmacro print-vf (vf &key (name #f))
+  "Print out a vf register as a vector."
+  `(let ((temp (new 'stack 'vector)))
+    (.svf temp ,vf)
+    ,(if name `(format #t "~A: ~`vector`P~%" (quote ,name) temp) `(format #t "~`vector`P~%" temp))))
+(defmacro print-vf-hex (vf)
+  "Print out a vf register as 4x 32-bit hexadecimal integers"
+  `(let ((temp (new 'stack 'vector4w))) (.svf temp ,vf) (format #t "~`vector4w`P~%" temp)))
+(defmacro print-vf-dec (vf)
+  "Print out a vf register as 4x 32-bit base-10 integers"
+  `(let ((temp (new 'stack 'vector4w)))
+    (.svf temp ,vf)
+    (format #t " ~d ~d ~d ~d~%" (-> temp data 0) (-> temp data 1) (-> temp data 2) (-> temp data 3))))
+(defun vector4-dot-vu ((a vector) (b vector))
+  "Take the dot product of two vectors.
+   Does the x, y, z, and w compoments
+   Originally implemented using VU macro ops"
+  (declare (inline))
+  (rlet ((vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (acc :class vf)
+         (vf0 :class vf)
+         (result :class fpr :type float))
+    (.lvf vf0 (new 'static 'vector :x 0.0 :y 0.0 :z 0.0 :w 1.0))
+    ;; (.lqc2 vf1 0 arg0)
+    (.lvf vf1 a)
+    ;; (.lqc2 vf2 0 arg1)
+    (.lvf vf2 b)
+    ;; (.vmul.xyzw vf1 vf1 vf2)
+    ;; set vf1 to element-wise products
+    (.mul.vf vf1 vf1 vf2)
+    ;; (.vaddw.x vf3 vf0 vf0)
+    ;; set vf3x to 1
+    (.xor.vf vf3 vf3 vf3)
+    (.add.w.vf.x vf3 vf0 vf0)
+    ;; (.vmulax.x acc vf3 vf1)
+    ;; acc.x is now (xa * xb)
+    (.mul.x.vf.x acc vf3 vf1)
+    ;; (.vmadday.x acc vf3 vf1)
+    ;;  acc += thing
+    (.add.mul.y.vf.x acc vf3 vf1 acc)
+    ;; (.vmaddaz.x acc vf3 vf1)
+    (.add.mul.z.vf.x acc vf3 vf1 acc)
+    ;; (.vmaddw.x vf1 vf3 vf1)
+    (.add.mul.w.vf.x vf1 vf3 vf1 acc)
+    ;; (.qmfc2.i v0-0 vf1)
+    (.mov result vf1)
+    result))
+;; SKIP (PROPER corpus defines it): defun vector+!
+(defun vector-! ((dst vector) (a vector) (b vector))
+  "Set dst = a - b. The w componenent of dst is set to 0."
+  (declare (inline))
+  (rlet ((vf0 :class vf :reset-here #t)
+         (vf1 :class vf :reset-here #t)
+         (vf2 :class vf :reset-here #t)
+         (vf3 :class vf :reset-here #t))
+    ;; load vectors
+    (.lvf vf2 a)
+    (.lvf vf3 b)
+    (init-vf0-vector)
+    ;; subtract
+    (.sub.vf vf1 vf2 vf3)
+    ;; set w = 1
+    (.blend.vf.w vf1 vf1 vf0)
+    ;; store
+    (.svf dst vf1))
+  dst)
+(defun vector-zero! ((dest vector))
+  "Set xyzw to 0."
+  (declare (inline))
+  (rlet ((vf1 :class vf :reset-here #t))
+    ;; set vf1 = 0
+    (.xor.vf vf1 vf1 vf1)
+    ;; store the 0
+    (.svf dest vf1))
+  dest)
+(defun vector-reset! ((dst vector))
+  "Set vector to 0,0,0,1."
+  (declare (inline))
+  (vector-zero! dst)
+  (set! (-> dst w) 1.0)
+  dst)
+(defun vector-copy! ((dst vector) (src vector))
+  "Copy vector src to dst. Copies the entire quadword (xyzw).
+   The vectors must be aligned."
+  (declare (inline))
+  (rlet ((vf1 :class vf :reset-here #t)) (.lvf vf1 src) (.svf dst vf1))
+  dst)
+(defmacro new-stack-vector0 ()
+  "Get a stack vector that's set to 0.
+   This is more efficient than (new 'stack 'vector) because
+   this doesn't call the constructor."
+  `(let ((vec (new 'stack-no-clear 'vector))) (set! (-> vec quad) (the-as uint128 0)) vec))
+(defmacro print-vector4m (vec &key (dst #t))
+  `(format ,dst "~m ~m ~m ~m~%" (-> ,vec x) (-> ,vec y) (-> ,vec z) (-> ,vec w)))
+(define *zero-vector* (new 'static 'vector :x 0. :y 0. :z 0. :w 0.))
+(define-extern vector-identity! (function vector vector))
+;; SKIP (PROPER corpus defines it): define-extern vector-length
+(define-extern vector-xz-normalize! (function vector float vector))
+(define-extern vector-xz-length (function vector float))
+(defun-extern vector+float*! vector vector vector float vector)
+;; SKIP (PROPER corpus defines it): defun-extern vector-normalize!
+(defun-extern vector-float*! vector vector float vector)
+(define-extern vector-normalize-copy! (function vector vector float vector))
+;; SKIP (PROPER corpus defines it): define-extern vector-cross!
+(define-extern vector-negate! (function vector vector vector))
+(define-extern vector-normalize-ret-len! (function vector float float))
+(define-extern vector-vector-distance (function vector vector float))
+(define-extern vector-vector-distance-squared (function vector vector float))
+
+;; ---- goal_src/jak1/engine/math/matrix-h.gc ----
+(bundles "ENGINE.CGO" "GAME.CGO")
+(require "kernel-defs.gc")
+(deftype matrix (structure)
+  ((vector vector 4 :inline :offset 0)
+   (quad   uint128 4 :overlay-at vector)
+   (data   float 16 :overlay-at vector))
+  (:methods
+   (transform-vectors! (_type_ (inline-array vector) (inline-array vector) int) none)))
+(deftype matrix3 (structure)
+  ((data   float 12)
+   (vector vector 3 :inline :overlay-at (-> data 0))
+   (quad   uint128 3 :overlay-at (-> data 0))))
+(deftype matrix4h (structure)
+  ((data     int16 16)
+   (vector4h vector4h 4 :inline :overlay-at (-> data 0))
+   (long     int64 4 :overlay-at (-> data 0))))
+(defun matrix-copy! ((dst matrix) (src matrix))
+  "Copy src to dst"
+  (let ((v1-0 (-> src vector 0 quad))
+        (a2-0 (-> src vector 1 quad))
+        (a3-0 (-> src vector 2 quad))
+        (a1-1 (-> src vector 3 quad)))
+    (set! (-> dst vector 0 quad) v1-0)
+    (set! (-> dst vector 1 quad) a2-0)
+    (set! (-> dst vector 2 quad) a3-0)
+    (set! (-> dst vector 3 quad) a1-1))
+  dst)
+(defmacro new-stack-matrix0 ()
+  "Get a new matrix on the stack that's set to zero."
+  `(let ((mat (new 'stack-no-clear 'matrix)))
+    (set! (-> mat quad 0) (the-as uint128 0))
+    (set! (-> mat quad 1) (the-as uint128 0))
+    (set! (-> mat quad 2) (the-as uint128 0))
+    (set! (-> mat quad 3) (the-as uint128 0))
+    mat))
+
+;; ---- goal_src/jak1/engine/math/quaternion-h.gc ----
+(bundles "ENGINE.CGO" "GAME.CGO")
+(require "kernel-defs.gc")
+(deftype quaternion (structure)
+  ((x    float)
+   (y    float)
+   (z    float)
+   (w    float)
+   (data float 4 :overlay-at x)
+   (vec  vector :inline :overlay-at x)
+   (quad uint128 :overlay-at x)))
+(define *unity-quaternion* (new 'static 'quaternion :x 0.0 :y 0.0 :z 0.0 :w 1.0))
+(define-extern matrix->quaternion (function quaternion matrix quaternion))
+(define-extern vector-y-angle (function vector float))
+(defmacro new-stack-quaternion0 ()
+  "Get a stack quaternion that's set to 0.
+   This is more efficient than (new 'stack 'quaternion) because
+   this doesn't call the constructor."
+  `(let ((q (new 'stack-no-clear 'quaternion))) (set! (-> q quad) (the-as uint128 0)) q))
+
+;; ---- goal_src/jak1/engine/math/trigonometry-h.gc ----
+(bundles "ENGINE.CGO" "GAME.CGO")
+(require "kernel-defs.gc")
+(defun-extern sin float float)
+(defun-extern cos float float)
+(defun-extern vector-sincos! vector vector vector int)
+(defun-extern atan float float float)
+(defun-extern acos float float)
+(defun-extern acos-rad float float)
+(defun-extern atan2-rad float float float)
+(defun-extern sincos-rad! (pointer float) float int)
+(defun-extern atan-series-rad float float)
+(defun-extern vector-sin-rad! vector vector vector)
+(defun-extern vector-rad<-vector-deg/2! vector vector int)
+(defun-extern vector-sincos-rad! vector vector vector int)
+(defun-extern deg-diff float float float)
+
+;; ---- goal_src/jak1/engine/math/vector.gc ----
+(bundles "ENGINE.CGO" "GAME.CGO")
+(require "engine/gfx/hw/display-h.gc")
+(require "engine/math/trigonometry.gc")
+;; SKIP (PROPER corpus defines it): defun vector-cross!
+(defun vector+float! ((arg0 vector) (arg1 vector) (arg2 float))
+  "Add float to each component of vector. The w component is set to 1"
+  (rlet ((vf0 :class vf)
+         (vf4 :class vf)
+         (vf5 :class vf)
+         (vf6 :class vf))
+    (init-vf0-vector)
+    (.mov vf6 arg2)
+    (.lvf vf4 (&-> arg1 quad))
+    (.add.x.vf.w vf5 vf0 vf0)
+    (.add.x.vf.xyz vf5 vf4 vf6)
+    (.svf (&-> arg0 quad) vf5)
+    arg0))
+(defun vector*! ((arg0 vector) (arg1 vector) (arg2 vector))
+  "Elementwise product. Set w = 1"
+  (rlet ((vf0 :class vf)
+         (vf4 :class vf)
+         (vf5 :class vf)
+         (vf6 :class vf))
+    (init-vf0-vector)
+    (.lvf vf4 (&-> arg1 quad))
+    (.lvf vf5 (&-> arg2 quad))
+    (.add.x.vf.w vf6 vf0 vf0)
+    (.mul.vf.xyz vf6 vf4 vf5)
+    (.svf (&-> arg0 quad) vf6)
+    arg0))
+;; SKIP (PROPER corpus defines it): defun vector+*!
+(defun vector-*! ((arg0 vector) (arg1 vector) (arg2 vector) (arg3 float))
+  "Set arg0 = arg1 - (arg3 * arg2). The w component will be set to 1."
+  (rlet ((acc :class vf)
+         (vf0 :class vf)
+         (vf4 :class vf)
+         (vf5 :class vf)
+         (vf6 :class vf)
+         (vf7 :class vf))
+    (init-vf0-vector)
+    (.mov vf7 arg3)
+    (.lvf vf5 (&-> arg2 quad))
+    (.lvf vf4 (&-> arg1 quad))
+    (.add.x.vf.w vf6 vf0 vf0)
+    (.mul.w.vf.xyz acc vf4 vf0)
+    (.sub.mul.x.vf.xyz vf6 vf5 vf7 acc)
+    (.svf (&-> arg0 quad) vf6)
+    arg0))
+(defun vector/! ((arg0 vector) (arg1 vector) (arg2 vector))
+  "Set arg0 = arg1 / arg2. The w component will be set to 1.
+   The implementation is kind of crazy."
+  (rlet ((Q :class vf)
+         (vf0 :class vf)
+         (vf4 :class vf)
+         (vf5 :class vf)
+         (vf6 :class vf)
+         (vf7 :class vf))
+    (init-vf0-vector)
+    (.lvf vf5 (&-> arg2 quad))
+    ;; get started on the first divide ASAP.
+    ;; do this before loading the second value.
+    ;; q = 1 / arg2.y
+    (.div.vf Q vf0 vf5 :fsf #b11 :ftf #b1)
+    (.add.x.vf.w vf6 vf0 vf0)
+    (.lvf vf4 (&-> arg1 quad))
+    ;; use FPU to divide x while VU0 is dividing y.
+    (let ((v1-0 (/ (-> arg1 data 0) (-> arg2 data 0))))
+      (.wait.vf)
+      (.mul.vf.y vf6 vf4 Q)
+      (.nop.vf)
+      (.nop.vf)
+      (.div.vf Q vf0 vf5 :fsf #b11 :ftf #b10)
+      (.mov vf7 v1-0))
+    (.add.x.vf.x vf6 vf0 vf7)
+    (.wait.vf)
+    (.mul.vf.z vf6 vf4 Q)
+    (.nop.vf)
+    (.nop.vf)
+    (.svf (&-> arg0 quad) vf6)
+    arg0))
+(defun vector-float*! ((arg0 vector) (arg1 vector) (arg2 float))
+  "Multiply all values in a vector by arg2. Set w to 1."
+  (rlet ((vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf))
+    (init-vf0-vector)
+    (.lvf vf1 (&-> arg1 quad))
+    (.mov vf2 arg2)
+    (.add.x.vf.w vf1 vf0 vf0)
+    (.mul.x.vf.xyz vf1 vf1 vf2)
+    (.svf (&-> arg0 quad) vf1)
+    arg0))
+(defun vector-average! ((arg0 vector) (arg1 vector) (arg2 vector))
+  "Set arg0 to the average of arg1 and arg2. Set w to 1."
+  (rlet ((acc :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf))
+    (init-vf0-vector)
+    (let ((v1-0 #x3f000000)) (.lvf vf1 (&-> arg1 quad)) (.lvf vf2 (&-> arg2 quad)) (.mov vf3 v1-0))
+    (.add.x.vf.w vf4 vf0 vf0)
+    (.mul.x.vf acc vf1 vf3)
+    (.add.mul.x.vf.xyz vf4 vf2 vf3 acc)
+    (.svf (&-> arg0 quad) vf4)
+    arg0))
+(defun vector+float*! ((arg0 vector) (arg1 vector) (arg2 vector) (arg3 float))
+  "Set arg0 = arg1 + (arg2 * arg3). The w component will be set to 1.
+   Is this different at all from vector+*! ? The implementation is slightly different
+   but I think it comes out to the same thing."
+  (rlet ((acc :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf))
+    (init-vf0-vector)
+    (.lvf vf2 (&-> arg2 quad))
+    (.lvf vf1 (&-> arg1 quad))
+    (.mov vf3 arg3)
+    (.add.x.vf.w vf4 vf0 vf0)
+    (.mul.x.vf acc vf2 vf3)
+    (.add.mul.w.vf.xyz vf4 vf1 vf0 acc)
+    (.svf (&-> arg0 quad) vf4)
+    arg0))
+(defun vector--float*! ((arg0 vector) (arg1 vector) (arg2 vector) (arg3 float))
+  "Set arg0 = arg1 - (arg2 * arg3). The w component will be set to 1
+   Is this different from vector-*!"
+  (rlet ((acc :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf))
+    (init-vf0-vector)
+    (.lvf vf2 (&-> arg2 quad))
+    (.lvf vf1 (&-> arg1 quad))
+    (.mov vf3 arg3)
+    (.add.x.vf.w vf4 vf0 vf0)
+    (.mul.w.vf acc vf1 vf0)
+    (.sub.mul.x.vf.xyz vf4 vf2 vf3 acc)
+    (.svf (&-> arg0 quad) vf4)
+    arg0))
+(defun vector-float/! ((arg0 vector) (arg1 vector) (arg2 float))
+  "Divide all components by arg2. The w component will be set to 1."
+  (rlet ((Q :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf))
+    (init-vf0-vector)
+    (.mov vf3 arg2)
+    (.div.vf Q vf0 vf3 :fsf #b11 :ftf #b0)
+    (.lvf vf1 (&-> arg1 quad))
+    (.add.x.vf.w vf4 vf0 vf0)
+    (.wait.vf)
+    (.mul.vf.xyz vf4 vf1 Q)
+    (.nop.vf)
+    (.nop.vf)
+    (.svf (&-> arg0 quad) vf4)
+    arg0))
+(defun vector-negate! ((arg0 vector) (arg1 vector))
+  "Negate xyz, set w to 1"
+  (rlet ((vf0 :class vf)
+         (vf1 :class vf)
+         (vf4 :class vf))
+    (init-vf0-vector)
+    (.lvf vf1 (&-> arg1 quad))
+    (.sub.vf.xyz vf4 vf0 vf1)
+    (.add.x.vf.w vf4 vf0 vf0)
+    (.svf (&-> arg0 quad) vf4)
+    arg0))
+(defun vector-negate-in-place! ((arg0 vector))
+  "Negate xyz. Doesn't touch w."
+  (rlet ((vf0 :class vf)
+         (vf1 :class vf))
+    (init-vf0-vector)
+    (.lvf vf1 (&-> arg0 quad))
+    (.sub.vf.xyz vf1 vf0 vf1)
+    (.svf (&-> arg0 quad) vf1)
+    arg0))
+(defun vector= ((arg0 vector) (arg1 vector))
+  "Are the two vectors equal? Does not compare the w component.
+   The implementation is cool."
+  ;; (label L91)
+  ;;   (set! v0-0 #t)
+  ;;   (set! v1-0 #xffff)
+  (let* ((v1-0 #xffff)
+         ;;   (set! a0-1 (l.q a0-0))
+         (a0-1 (-> arg0 quad))
+         ;;   (set! v1-1 (sll v1-0 48))
+         (v1-1 (shl v1-0 48))
+         ;;   (set! a1-1 (l.q a1-0))
+         (a1-1 (-> arg1 quad))
+         (a0-2 (the uint128 0))
+         (r0 (the uint128 0)))
+    ;;   (.pceqw a0-2 a0-1 a1-1)
+    (.pceqw a0-2 a0-1 a1-1)
+    ;;   (.ppach a0-3 r0-0 a0-2)
+    (.ppach a0-2 r0 a0-2)
+    ;;   (set! v1-2 (logior a0-3 v1-1))
+    (set! v1-1 (logior (the int a0-2) v1-1))
+    ;;   (set! v1-3 (+ v1-2 1))
+    ;; will overflow the 64-bit integer if xyz is equal.
+    (set! v1-1 (+ v1-1 1))
+    (zero? v1-1))
+  ;;   (b! (zero? v1-3) L92 (nop!))
+  ;;   (set! v0-0 #f)
+  ;; (label L92)
+  ;;   (ret-value v0-0)
+  )
+(defun vector-delta ((arg0 vector) (arg1 vector))
+  "Sum of the elementwise absolute value of differences"
+  (local-vars (v0-0 float))
+  (rlet ((acc :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf))
+    (init-vf0-vector)
+    (.lvf vf1 (&-> arg0 quad))
+    (.lvf vf2 (&-> arg1 quad))
+    (.sub.vf vf1 vf2 vf1)
+    (.abs.vf vf1 vf1)
+    ;; put abs.x in acc.w
+    (.mul.x.vf.w acc vf0 vf1)
+    ;; add abs.y
+    (.add.mul.y.vf.w acc vf0 vf1 acc)
+    ;; add abs.z
+    (.add.mul.z.vf.w vf3 vf0 vf1 acc)
+    ;; set acc.x = acc.w
+    (.add.w.vf.x vf3 vf0 vf3)
+    (.mov v0-0 vf3)
+    v0-0))
+(defun vector-seek! ((arg0 vector) (arg1 vector) (arg2 float))
+  "Seek arg0 toward arg1. The arg0 is both read and written.
+   arg2 is saturated to (0, 1)"
+  (rlet ((vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf)
+         (vf5 :class vf))
+    (init-vf0-vector)
+    (.mov vf4 arg2)
+    (.lvf vf1 (&-> arg1 quad))
+    (.lvf vf2 (&-> arg0 quad))
+    (.add.x.vf.w vf1 vf0 vf0)
+    (.sub.x.vf.x vf5 vf0 vf4)
+    (.sub.vf.xyz vf3 vf1 vf2)
+    (.min.x.vf.xyz vf3 vf3 vf4)
+    (.max.x.vf.xyz vf3 vf3 vf5)
+    (.add.vf.xyz vf1 vf2 vf3)
+    (.svf (&-> arg0 quad) vf1)
+    arg0))
+(defun vector-seek-2d-xz-smooth! ((vec vector) (target vector) (max-step float) (alpha float))
+  "Smoothly seek vec's x and z components toward target.
+   The step always points toward the target and has length (dist * alpha)
+   If the step is longer than max-step, the step is projected onto a circle of radius max-step.
+   Doesn't touch y or w."
+  ;; how much we have to go to get to the target
+  (let ((x-diff (- (-> target data 0) (-> vec data 0)))
+        (z-diff (- (-> target data 2) (-> vec data 2))))
+    ;; do we have to move?
+    (if (or (!= x-diff 0.0) (!= z-diff 0.0))
+      ;; if so, scale by alpha,
+      (let* ((x-step (* x-diff alpha))
+             (z-step (* z-diff alpha))
+             ;; and get the length of this step
+             (step-len (sqrtf (+ (* x-step x-step) (* z-step z-step)))))
+        (cond
+          ((>= max-step step-len)
+           ;; step is within max-step, just do it.
+           (+! (-> vec data 0) x-step)
+           (+! (-> vec data 2) z-step))
+          (else
+           ;; not in range.
+           (let ((f2-6 (/ max-step step-len))) (+! (-> vec data 0) (* f2-6 x-step)) (+! (-> vec data 2) (* f2-6 z-step))))))))
+  vec)
+(defun vector-seek-2d-yz-smooth! ((vec vector) (target vector) (max-step float) (alpha float))
+  "Smoothly seek vec's y and z components toward target.
+   The step always points toward the target and has length (dist * alpha)
+   If the step is longer than max-step, the step is projected onto a circle of radius max-step.
+   Doesn't touch x or w."
+  (let ((y-diff (- (-> target data 1) (-> vec data 1)))
+        (z-diff (- (-> target data 2) (-> vec data 2))))
+    (if (or (!= y-diff 0.0) (!= z-diff 0.0))
+      (let* ((y-step (* y-diff alpha))
+             (z-step (* z-diff alpha))
+             (step-len (sqrtf (+ (* y-step y-step) (* z-step z-step)))))
+        (cond
+          ((>= max-step step-len)
+           (set! (-> vec data 1) (+ (-> vec data 1) y-step))
+           (let ((f0-4 (+ (-> vec data 2) z-step))) (set! (-> vec data 2) f0-4)))
+          (else
+           (let ((step-scale (/ max-step step-len)))
+             (set! (-> vec data 1) (+ (-> vec data 1) (* step-scale y-step)))
+             (let ((f0-6 (+ (-> vec data 2) (* step-scale z-step)))) (set! (-> vec data 2) f0-6))))))))
+  vec)
+(defun vector-seek-3d-smooth! ((vec vector) (target vector) (max-step float) (alpha float))
+  "Smoothly seek vec's x, y, and z components toward target.
+   The step always points toward the target and has length (dist * alpha)
+   If the step is longer than max-step, the step is projected onto a circle of radius max-step.
+   Doesn't touch  w."
+  (let ((x-diff (- (-> target data 0) (-> vec data 0)))
+        (y-diff (- (-> target data 1) (-> vec data 1)))
+        (z-diff (- (-> target data 2) (-> vec data 2))))
+    (if (or (!= x-diff 0.0) (!= y-diff 0.0) (!= z-diff 0.0))
+      (let* ((x-step (* x-diff alpha))
+             (y-step (* y-diff alpha))
+             (z-step (* z-diff alpha))
+             (step-len (sqrtf (+ (+ (* x-step x-step) (* y-step y-step)) (* z-step z-step)))))
+        (cond
+          ((>= max-step step-len)
+           (set! (-> vec data 0) (+ (-> vec data 0) x-step))
+           (set! (-> vec data 1) (+ (-> vec data 1) y-step))
+           (let ((f0-5 (+ (-> vec data 2) z-step))) (set! (-> vec data 2) f0-5)))
+          (else
+           (let ((step-scale (/ max-step step-len)))
+             (set! (-> vec data 0) (+ (-> vec data 0) (* step-scale x-step)))
+             (set! (-> vec data 1) (+ (-> vec data 1) (* step-scale y-step)))
+             (let ((f0-7 (+ (-> vec data 2) (* step-scale z-step)))) (set! (-> vec data 2) f0-7))))))))
+  vec)
+(defun seek-with-smooth ((value float) (target float) (max-step float) (alpha float) (deadband float))
+  "Move value closer to target.
+   If we are within deadband, just go straight to target.
+   If not, try to go alpha*err. If that is a larger step than max-step, limit to max-step"
+  (let ((diff (- target value)))
+    (if (>= deadband (fabs diff))
+      target
+      (let ((step (* diff alpha)))
+        (let ((min-step (- max-step)))
+          (cond
+            ((< step min-step) (set! step min-step))
+            ((< max-step step) (set! step max-step))))
+        (+ step value)))))
+(defun vector-identity! ((arg0 vector))
+  "Set arg0 to 1, 1, 1, 1"
+  (set! (-> arg0 data 0) 1.0)
+  (set! (-> arg0 data 1) 1.0)
+  (set! (-> arg0 data 2) 1.0)
+  (set! (-> arg0 data 3) 1.0)
+  arg0)
+(defun vector-seconds ((arg0 vector) (arg1 vector))
+  "Convert from actual seconds to the seconds unit."
+  (set! (-> arg0 data 0) (fsec (-> arg1 data 0)))
+  (set! (-> arg0 data 1) (fsec (-> arg1 data 1)))
+  (set! (-> arg0 data 2) (fsec (-> arg1 data 2)))
+  arg0)
+(defun vector-seconds! ((arg0 vector))
+  "Convert from actual seconds to seconds, in place"
+  (set! (-> arg0 data 0) (fsec (-> arg0 data 0)))
+  (set! (-> arg0 data 1) (fsec (-> arg0 data 1)))
+  (set! (-> arg0 data 2) (fsec (-> arg0 data 2)))
+  arg0)
+(defun vector-v! ((arg0 vector))
+  "Convert a velocity to a displacement per frame. The velocity should be in X/actual_second"
+  (vector-float*! arg0 arg0 (-> *display* seconds-per-frame))
+  arg0)
+(defun vector-v+! ((result vector) (position vector) (velocity vector))
+  "Euler forward step, using the current display time settings"
+  (vector+float*! result position velocity (-> *display* seconds-per-frame))
+  result)
+(defun vector-v*float+! ((result vector) (position vector) (velocity vector) (velocity-scale float))
+  "Euler forward step, scaling velocity by velocity-scale"
+  (vector+float*! result position velocity (* velocity-scale (-> *display* seconds-per-frame)))
+  result)
+(defun vector-v++! ((position vector) (velocity vector))
+  "Update position in place, using display's current timing"
+  (vector+float*! position position velocity (-> *display* seconds-per-frame))
+  position)
+(defun vector-v*float! ((delta-p vector) (velocity vector) (scale float))
+  "Go from velocity to delta-p per frame, scaling by scale"
+  (vector-float*! delta-p velocity (* scale (-> *display* seconds-per-frame))))
+(defun vector-v*float++! ((position vector) (velocity vector) (scale float))
+  "update position with given velocity, scaled by scale."
+  (vector+float*! position position velocity (* scale (-> *display* seconds-per-frame)))
+  position)
+(defun vector-to-ups! ((arg0 vector) (arg1 vector))
+  "Go from units per frame to units per second?"
+  (local-vars (at-0 int))
+  (rlet ((vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf))
+    (init-vf0-vector)
+    (.lvf vf1 (&-> arg1 quad))
+    (let ((f0-0 (-> *display* frames-per-second))) (.mov at-0 f0-0))
+    (.mov vf2 at-0)
+    (.mov.vf.w vf1 vf0)
+    (.mul.x.vf.xyz vf1 vf1 vf2)
+    (.svf (&-> arg0 quad) vf1)
+    arg0))
+(defun vector-from-ups! ((arg0 vector) (arg1 vector))
+  "Go from units per second to units per frame?"
+  (local-vars (at-0 int))
+  (rlet ((vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf))
+    (init-vf0-vector)
+    (.lvf vf1 (&-> arg1 quad))
+    (let ((f0-0 (-> *display* seconds-per-frame))) (.mov at-0 f0-0))
+    (.mov vf2 at-0)
+    (.mov.vf.w vf1 vf0)
+    (.mul.x.vf.xyz vf1 vf1 vf2)
+    (.svf (&-> arg0 quad) vf1)
+    arg0))
+;; SKIP (PROPER corpus defines it): defun vector-length
+(defun vector-length-squared ((arg0 vector))
+  "Get the squared length of the xyz part."
+  (local-vars (v0-0 float))
+  (rlet ((acc :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf))
+    (init-vf0-vector)
+    (.lvf vf1 (&-> arg0 quad))
+    (.add.w.vf.x vf2 vf0 vf0)
+    (.mul.vf vf1 vf1 vf1)
+    (.mul.x.vf.x acc vf2 vf1)
+    (.add.mul.y.vf.x acc vf2 vf1 acc)
+    (.add.mul.z.vf.x vf1 vf2 vf1 acc)
+    (.mov v0-0 vf1)
+    v0-0))
+(defun vector-xz-length-squared ((arg0 vector))
+  "Get the length of the xz part, squared."
+  (+ (* (-> arg0 data 0) (-> arg0 data 0)) (* (-> arg0 data 2) (-> arg0 data 2))))
+(defun vector-xz-length ((arg0 vector))
+  "Get the length of the xz part"
+  (sqrtf (+ (* (-> arg0 data 0) (-> arg0 data 0)) (* (-> arg0 data 2) (-> arg0 data 2)))))
+(defun vector-vector-distance ((arg0 vector) (arg1 vector))
+  "Subtract the xyz parts and get the norm"
+  (local-vars (v0-0 float))
+  (rlet ((acc :class vf)
+         (Q :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf))
+    (init-vf0-vector)
+    (.lvf vf2 (&-> arg0 quad))
+    (.lvf vf3 (&-> arg1 quad))
+    (.sub.vf vf1 vf3 vf2)
+    (.mul.vf vf1 vf1 vf1)
+    (.mul.x.vf.w acc vf0 vf1)
+    (.add.mul.y.vf.w acc vf0 vf1 acc)
+    (.add.mul.z.vf.w vf1 vf0 vf1 acc)
+    (.sqrt.vf Q vf1 :ftf #b11)
+    (.add.w.vf.x vf1 vf0 vf0)
+    (.wait.vf)
+    (.mul.vf.x vf1 vf1 Q)
+    (.nop.vf)
+    (.nop.vf)
+    (.mov v0-0 vf1)
+    v0-0))
+(defun vector-vector-distance-squared ((arg0 vector) (arg1 vector))
+  "Squared norm of the difference of the xyz parts"
+  (local-vars (v0-0 float))
+  (rlet ((vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf))
+    (.lvf vf2 (&-> arg0 quad))
+    (.lvf vf3 (&-> arg1 quad))
+    (.sub.vf vf1 vf3 vf2)
+    (.mul.vf vf1 vf1 vf1)
+    (.add.y.vf.x vf1 vf1 vf1)
+    (.add.z.vf.x vf1 vf1 vf1)
+    (.mov v0-0 vf1)
+    v0-0))
+(defun vector-vector-xz-distance ((arg0 vector) (arg1 vector))
+  "Distance on the xz plane"
+  (local-vars (v0-0 float))
+  (rlet ((acc :class vf)
+         (Q :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf))
+    (init-vf0-vector)
+    (.lvf vf2 (&-> arg0 quad))
+    (.lvf vf3 (&-> arg1 quad))
+    (.sub.vf vf1 vf3 vf2)
+    (.mul.vf vf1 vf1 vf1)
+    (.mul.x.vf.w acc vf0 vf1)
+    (.add.mul.z.vf.w vf1 vf0 vf1 acc)
+    (.sqrt.vf Q vf1 :ftf #b11)
+    (.add.w.vf.x vf1 vf0 vf0)
+    (.wait.vf)
+    (.mul.vf.x vf1 vf1 Q)
+    (.nop.vf)
+    (.nop.vf)
+    (.mov v0-0 vf1)
+    v0-0))
+(defun vector-vector-xz-distance-squared ((arg0 vector) (arg1 vector))
+  "Squared distance on the xz plane"
+  (local-vars (v0-0 float))
+  (rlet ((vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf))
+    (.lvf vf2 (&-> arg0 quad))
+    (.lvf vf3 (&-> arg1 quad))
+    (.sub.vf vf1 vf3 vf2)
+    (.mul.vf vf1 vf1 vf1)
+    (.add.z.vf.x vf1 vf1 vf1)
+    (.mov v0-0 vf1)
+    v0-0))
+;; SKIP (PROPER corpus defines it): defun vector-normalize!
+(defun vector-normalize-ret-len! ((arg0 vector) (arg1 float))
+  "Modify arg0 in place to have length arg1 for its xyz components.
+   The w part isn't changed and the _original_ length is returned."
+  (let ((f0-0 (vector-length arg0)))
+    (let ((v1-1 (/ arg1 f0-0)))
+      (set! (-> arg0 data 0) (* (-> arg0 data 0) v1-1))
+      (set! (-> arg0 data 1) (* (-> arg0 data 1) v1-1))
+      (set! (-> arg0 data 2) (* (-> arg0 data 2) v1-1)))
+    f0-0)
+  ; (local-vars (v1-1 float))
+  ; (rlet ((acc :class vf)
+  ;        (Q :class vf)
+  ;        (vf0 :class vf)
+  ;        (vf1 :class vf)
+  ;        (vf2 :class vf)
+  ;        (vf3 :class vf)
+  ;        )
+  ;  (init-vf0-vector)
+  ;  (.lvf vf1 (&-> arg0 quad))
+  ;  (.mul.vf.xyz vf2 vf1 vf1)
+  ;  (let ((v1-0 arg1))
+  ;   (.mov vf3 v1-0)
+  ;   )
+  ;  (.mul.x.vf.w acc vf0 vf2)
+  ;  (.add.mul.y.vf.w acc vf0 vf2 acc)
+  ;  (.add.mul.z.vf.w vf2 vf0 vf2 acc)
+  ;  (.isqrt.vf Q vf3 vf2 :fsf #b0 :ftf #b11)
+  ;  (.add.w.vf.x vf2 vf0 vf2)
+  ;  (.mov v1-1 vf2)
+  ;  (let ((v0-0 (sqrtf v1-1)))
+  ;   (.wait.vf)
+  ;   (.mul.vf.xyz vf1 vf1 Q)
+  ;   (.nop.vf)
+  ;   (.nop.vf)
+  ;   (.nop.vf)
+  ;   (.svf (&-> arg0 quad) vf1)
+  ;   v0-0
+  ;   )
+  ;  )
+  )
+(defun vector-normalize-copy! ((arg0 vector) (arg1 vector) (arg2 float))
+  "Normalize, but not in place.
+   This implementation is very good compared to the vector-normalize! one.
+   The w component is set to 1."
+  (let ((f0-0 (vector-length arg1)))
+    (if (= f0-0 0.0)
+      (set! (-> arg0 quad) (-> arg1 quad))
+      (let ((v1-1 (/ arg2 f0-0)))
+        (set! (-> arg0 data 0) (* (-> arg1 data 0) v1-1))
+        (set! (-> arg0 data 1) (* (-> arg1 data 1) v1-1))
+        (let ((f0-7 (* (-> arg1 data 2) v1-1))) (set! (-> arg0 data 2) f0-7)))))
+  (set! (-> arg0 data 3) 1.0)
+  arg0)
+(defun vector-xz-normalize! ((arg0 vector) (arg1 float))
+  "Normalize, xz components only"
+  (let ((f0-0 (vector-xz-length arg0)))
+    (if (!= f0-0 0.0)
+      (let ((v1-1 (/ arg1 f0-0)))
+        (set! (-> arg0 data 0) (* (-> arg0 data 0) v1-1))
+        (set! (-> arg0 data 2) (* (-> arg0 data 2) v1-1)))))
+  arg0)
+(defun vector-length-max! ((arg0 vector) (arg1 float))
+  "Make vector at most arg1 length (xyz only).
+   If it is larger, project onto sphere.
+   Doesn't touch w"
+  (let ((f0-0 (vector-length arg0)))
+    (when (not (or (= f0-0 0.0) (< f0-0 arg1)))
+      (set! f0-0 (/ f0-0 arg1))
+      (when (!= f0-0 0.0)
+        (set! (-> arg0 data 0) (/ (-> arg0 data 0) f0-0))
+        (set! (-> arg0 data 1) (/ (-> arg0 data 1) f0-0))
+        (set! (-> arg0 data 2) (/ (-> arg0 data 2) f0-0)))))
+  arg0)
+(defun vector-xz-length-max! ((arg0 vector) (arg1 float))
+  "Make vector at most arg1 length (xz only).
+   It it is larger, project onto circle.
+   Doesn't touch w or y"
+  (let ((f0-0 (vector-xz-length arg0)))
+    (when (not (or (= f0-0 0.0) (< f0-0 arg1)))
+      (set! f0-0 (/ f0-0 arg1))
+      (when (!= f0-0 0.0)
+        (set! (-> arg0 data 0) (/ (-> arg0 data 0) f0-0))
+        (let ((f0-1 (/ (-> arg0 data 2) f0-0))) (set! (-> arg0 data 2) f0-1)))))
+  arg0)
+(defun vector-rotate-around-y! ((arg0 vector) (arg1 vector) (arg2 float))
+  "Rotate a vector around the y axis"
+  (let ((f26-0 (-> arg1 data 2))
+        (f30-0 (-> arg1 data 0))
+        (f28-0 (cos arg2))
+        (f0-0 (sin arg2)))
+    (set! (-> arg0 quad) (-> arg1 quad))
+    (set! (-> arg0 data 2) (- (* f26-0 f28-0) (* f30-0 f0-0)))
+    (set! (-> arg0 data 0) (+ (* f26-0 f0-0) (* f30-0 f28-0))))
+  arg0)
+(defun rotate-y<-vector+vector ((arg0 vector) (arg1 vector))
+  "Get the y rotation between vectors. These should have the same length."
+  (atan (- (-> arg1 data 0) (-> arg0 data 0)) (- (-> arg1 data 2) (-> arg0 data 2))))
+(defun vector-cvt.w.s! ((arg0 vector) (arg1 vector))
+  "Convert float to int32. Truncate."
+  (rlet ((vf1 :class vf)) (.lvf vf1 (&-> arg1 quad)) (.ftoi.vf vf1 vf1) (.svf (&-> arg0 quad) vf1) arg0))
+(defun vector-cvt.s.w! ((arg0 vector) (arg1 vector))
+  "Convert float to int32."
+  (rlet ((vf1 :class vf)) (.lvf vf1 (&-> arg1 quad)) (.itof.vf vf1 vf1) (.svf (&-> arg0 quad) vf1) arg0))
+(defun rot-zxy-from-vector! ((arg0 vector) (arg1 vector))
+  "I think this gives you a vector of euler angles to rotate some unit vector
+   to arg1."
+  (let* ((f28-0 (-> arg1 data 2))
+         (f30-0 (-> arg1 data 0))
+         (f0-0 (atan f30-0 f28-0)))
+    (set! (-> arg0 data 1) f0-0)
+    (let* ((f26-0 (- f0-0))
+           (f0-4 (- (* f28-0 (cos f26-0)) (* f30-0 (sin f26-0))))
+           (f0-5 (atan (- (-> arg1 data 1)) f0-4)))
+      (set! (-> arg0 data 0) f0-5)))
+  (set! (-> arg0 data 2) 0.0)
+  arg0)
+(defun rot-zyx-from-vector! ((arg0 vector) (arg1 vector))
+  "I think this gives you a vector of euler angles to rotate some unit vector
+   to arg1."
+  (let* ((f28-0 (-> arg1 data 2))
+         (f30-0 (- (-> arg1 data 1)))
+         (f0-1 (atan f30-0 f28-0)))
+    (set! (-> arg0 data 0) f0-1)
+    (let* ((f26-0 (- f0-1))
+           (f0-5 (- (* f28-0 (cos f26-0)) (* f30-0 (sin f26-0))))
+           (f0-6 (atan (-> arg1 data 0) f0-5)))
+      (set! (-> arg0 data 1) f0-6)))
+  (set! (-> arg0 data 2) 0.0)
+  arg0)
+(defun vector-lerp! ((out vector) (a vector) (b vector) (alpha float))
+  "Linearly interpolate between two vectors. Alpha isn't clamped.
+   w will be set to 1."
+  (rlet ((vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf))
+    (init-vf0-vector)
+    (.lvf vf1 (&-> a quad))
+    (.lvf vf2 (&-> b quad))
+    (.mov vf4 alpha)
+    (.add.x.vf.w vf3 vf0 vf0)
+    (.sub.vf vf2 vf2 vf1)
+    (.mul.x.vf vf2 vf2 vf4)
+    (.add.vf.xyz vf3 vf1 vf2)
+    (.svf (&-> out quad) vf3)
+    out))
+(defun vector-lerp-clamp! ((out vector) (a vector) (b vector) (alpha float))
+  "Linearly interpolate between two vectors, clamping alpha to 0, 1
+   w will be set to 1."
+  (rlet ((vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf))
+    (init-vf0-vector)
+    (cond
+      ((>= 0.0 alpha) (set! (-> out quad) (-> a quad)))
+      ((>= alpha 1.0) (set! (-> out quad) (-> b quad)))
+      (else
+       (let ((v1-2 out))
+         (let ((f0-2 alpha)) (.lvf vf1 (&-> a quad)) (.lvf vf2 (&-> b quad)) (let ((a1-1 f0-2)) (.mov vf4 a1-1)))
+         (.add.x.vf.w vf3 vf0 vf0)
+         (.sub.vf vf2 vf2 vf1)
+         (.mul.x.vf vf2 vf2 vf4)
+         (.add.vf.xyz vf3 vf1 vf2)
+         (.svf (&-> v1-2 quad) vf3))))
+    out))
+(defun vector4-lerp! ((out vector) (a vector) (b vector) (alpha float))
+  "Interpolate all 4 elements of a vector. Alpha is not clamped"
+  (rlet ((vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf))
+    (.lvf vf1 (&-> a quad))
+    (.lvf vf2 (&-> b quad))
+    (.mov vf4 alpha)
+    (.sub.vf vf2 vf2 vf1)
+    (.mul.x.vf vf2 vf2 vf4)
+    (.add.vf vf3 vf1 vf2)
+    (.svf (&-> out quad) vf3)
+    out))
+(defun vector4-lerp-clamp! ((out vector) (a vector) (b vector) (alpha float))
+  "Interpolate all 4 elements of a vector. Alpha is clamped to [0, 1]"
+  (rlet ((vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf))
+    (cond
+      ((>= 0.0 alpha) (set! (-> out quad) (-> a quad)))
+      ((>= alpha 1.0) (set! (-> out quad) (-> b quad)))
+      (else
+       (let ((v1-2 out))
+         (let ((f0-2 alpha)) (.lvf vf1 (&-> a quad)) (.lvf vf2 (&-> b quad)) (let ((a1-1 f0-2)) (.mov vf4 a1-1)))
+         (.sub.vf vf2 vf2 vf1)
+         (.mul.x.vf vf2 vf2 vf4)
+         (.add.vf vf3 vf1 vf2)
+         (.svf (&-> v1-2 quad) vf3))))
+    out))
+(defun vector-degi ((arg0 vector) (arg1 vector))
+  "Convert a vector (in _rotations_) to degrees units, stored in an int.
+   Truncates to the nearest _rotation_.
+   Neither the input or output is a commonly used form.
+   Unsurprisingly, this strange function is never used."
+  (local-vars (v1-0 uint128) (v1-1 uint128))
+  (rlet ((vf1 :class vf))
+    (.lvf vf1 (&-> arg1 quad))
+    (.ftoi.vf vf1 vf1)
+    (.mov v1-0 vf1)
+    (.pw.sll v1-1 v1-0 16)
+    (set! (-> arg0 quad) (the-as uint128 v1-1))
+    arg0))
+(defun vector-degf ((arg0 vector) (arg1 vector))
+  "Convert a vector (in integer degree units) to floating point rotations.
+   Truncates to the nearest _rotation_.
+   Like the previous function, this is stupid and unused"
+  (local-vars (v1-1 uint128))
+  (rlet ((vf1 :class vf))
+    (let ((v1-0 (-> arg1 quad))) (.pw.sra v1-1 v1-0 16))
+    (.mov vf1 v1-1)
+    (.itof.vf vf1 vf1)
+    (.svf (&-> arg0 quad) vf1)
+    arg0))
+(defun vector-degmod ((arg0 vector) (arg1 vector))
+  "This one is actually right. Wraps degrees units (in floats, like they should be)
+  to +/- half a rotation."
+  (local-vars (v1-0 uint128) (v1-1 uint128) (v1-2 uint128))
+  (rlet ((vf1 :class vf))
+    (.lvf vf1 (&-> arg1 quad))
+    (.ftoi.vf vf1 vf1)
+    (.mov v1-0 vf1)
+    (.pw.sll v1-1 v1-0 16)
+    (.pw.sra v1-2 v1-1 16)
+    (.mov vf1 v1-2)
+    (.itof.vf vf1 vf1)
+    (.svf (&-> arg0 quad) vf1)
+    arg0))
+(defun vector-deg-diff ((arg0 vector) (arg1 vector) (arg2 vector))
+  "Wrapped difference, degrees units. Will have the usual 16-bit accuracy issue"
+  (local-vars (v0-0 float) (v1-0 uint128) (v1-1 uint128) (v1-2 uint128) (v1-3 uint128) (a1-1 uint128) (a1-2 uint128))
+  (rlet ((vf1 :class vf)
+         (vf2 :class vf))
+    (.lvf vf1 (&-> arg1 quad))
+    (.lvf vf2 (&-> arg2 quad))
+    (.ftoi.vf vf1 vf1)
+    (.ftoi.vf vf2 vf2)
+    (.mov a1-1 vf1)
+    (.mov v1-0 vf2)
+    (.pw.sll a1-2 a1-1 16)
+    (.pw.sll v1-1 v1-0 16)
+    (.psubw v1-2 a1-2 v1-1)
+    (.pw.sra v1-3 v1-2 16)
+    (.mov vf1 v1-3)
+    (.itof.vf vf1 vf1)
+    (.svf (&-> arg0 quad) vf1)
+    (.mov v0-0 vf1)
+    (none)))
+(defun vector-deg-lerp-clamp! ((out vector) (min-val vector) (max-val vector) (in float))
+  "Apply deg-lerp-clamp to the xyz components of a vector. Sets w = 1."
+  (cond
+    ((>= 0.0 in)
+     ;; there is actually something weird here where it is not possible
+     ;; this was written like you would expect. Perhaps this is from a macro?
+     (let ((v1-0 out)) (set! (-> v1-0 quad) (-> min-val quad))))
+    ((>= in 1.0) (let ((v1-1 out)) (set! (-> v1-1 quad) (-> max-val quad))))
+    (else
+     (set! (-> out data 0) (deg-lerp-clamp (-> min-val data 0) (-> max-val data 0) in))
+     (set! (-> out data 1) (deg-lerp-clamp (-> min-val data 1) (-> max-val data 1) in))
+     (set! (-> out data 2) (deg-lerp-clamp (-> min-val data 2) (-> max-val data 2) in))
+     (set! (-> out data 3) 1.0)))
+  out)
+(defun vector3s-copy! ((arg0 vector) (arg1 vector))
+  (let ((v1-0 "Copy a vector3s")))
+  (set! (-> arg0 data 0) (-> arg1 data 0))
+  (set! (-> arg0 data 1) (-> arg1 data 1))
+  (set! (-> arg0 data 2) (-> arg1 data 2))
+  arg0)
+(defun vector3s+! ((arg0 vector) (arg1 vector) (arg2 vector))
+  (let ((v1-0 "Add 2 vectors3.")))
+  (set! (-> arg0 data 0) (+ (-> arg1 data 0) (-> arg2 data 0)))
+  (set! (-> arg0 data 1) (+ (-> arg1 data 1) (-> arg2 data 1)))
+  (set! (-> arg0 data 2) (+ (-> arg1 data 2) (-> arg2 data 2)))
+  arg0)
+(defun vector3s*float! ((arg0 vector) (arg1 vector) (arg2 float))
+  (let ((v1-0 "mult vectors3 by float")))
+  (set! (-> arg0 data 0) (* (-> arg1 data 0) arg2))
+  (set! (-> arg0 data 1) (* (-> arg1 data 1) arg2))
+  (set! (-> arg0 data 2) (* (-> arg1 data 2) arg2))
+  arg0)
+(defun vector3s-! ((arg0 vector) (arg1 vector) (arg2 vector))
+  (let ((v1-0 "Subtract 2 vectors3: c = (a - b).")))
+  (set! (-> arg0 data 0) (- (-> arg1 data 0) (-> arg2 data 0)))
+  (set! (-> arg0 data 1) (- (-> arg1 data 1) (-> arg2 data 1)))
+  (set! (-> arg0 data 2) (- (-> arg1 data 2) (-> arg2 data 2)))
+  arg0)
+(defun spheres-overlap? ((arg0 sphere) (arg1 sphere))
+  "Do the spheres overlap?"
+  (local-vars (v1-0 float) (a0-1 float))
+  (rlet ((vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf))
+    (init-vf0-vector)
+    (.lvf vf1 (&-> arg0 quad))
+    (.lvf vf2 (&-> arg1 quad))
+    (.sub.vf.xyz vf3 vf1 vf2)
+    (.mul.vf.xyz vf3 vf3 vf3)
+    (.add.w.vf.w vf4 vf1 vf2)
+    (.mul.w.vf.w vf4 vf4 vf4)
+    (.add.y.vf.x vf3 vf3 vf3)
+    (.add.z.vf.x vf3 vf3 vf3)
+    (.add.w.vf.x vf4 vf0 vf4)
+    (.mov a0-1 vf4)
+    (.mov v1-0 vf3)
+    (>= a0-1 v1-0)))
+(defun sphere<-vector! ((arg0 sphere) (arg1 vector))
+  "Set the position of the sphere to arg1. Does not change the radius"
+  (let ((f0-0 (-> arg0 data 3))) (set! (-> arg0 quad) (-> arg1 quad)) (set! (-> arg0 data 3) f0-0))
+  arg0)
+(defun sphere<-vector+r! ((arg0 sphere) (arg1 vector) (arg2 float))
+  "Set the position of the sphere from arg1 and the radius from arg2"
+  (set! (-> arg0 quad) (-> arg1 quad))
+  (set! (-> arg0 data 3) arg2)
+  arg0)
+(defun rand-vu-sphere-point! ((arg0 vector) (arg1 float))
+  "Get a random point on the sphere at the origin with radius arg1.
+   The point is on the surface of the sphere."
+  (set-vector! arg0 (rand-vu-float-range -1.0 1.0) (rand-vu-float-range -1.0 1.0) (rand-vu-float-range -1.0 1.0) 1.0)
+  (vector-normalize! arg0 (rand-vu-float-range 0.0 arg1)))
+
+;; ---- goal_src/jak1/engine/math/matrix.gc ----
+(bundles "ENGINE.CGO" "GAME.CGO")
+(require "engine/math/vector-h.gc")
+(require "engine/math/matrix-h.gc")
+(defmethod inspect ((this matrix))
+  "Print out all the values in a matrix."
+  (format #t "[~8x] matrix~%" this)
+  (format #t "~T[~F] [~F] [~F] [~F]~%" (-> this data 0) (-> this data 1) (-> this data 2) (-> this data 3))
+  (format #t "~T[~F] [~F] [~F] [~F]~%" (-> this data 4) (-> this data 5) (-> this data 6) (-> this data 7))
+  (format #t "~T[~F] [~F] [~F] [~F]~%" (-> this data 8) (-> this data 9) (-> this data 10) (-> this data 11))
+  (format #t "~T[~F] [~F] [~F] [~F]~%" (-> this data 12) (-> this data 13) (-> this data 14) (-> this data 15))
+  this)
+(defmethod inspect ((this matrix3))
+  "Print out the values in a 3x3 matrix."
+  (format #t "[~8x] matrix3~%" this)
+  (format #t "~T[~F] [~F] [~F]~%" (-> this data 0) (-> this data 1) (-> this data 2))
+  (format #t "~T[~F] [~F] [~F]~%" (-> this data 4) (-> this data 5) (-> this data 6))
+  (format #t "~T[~F] [~F] [~F]~%" (-> this data 8) (-> this data 9) (-> this data 10))
+  this)
+(defun matrix-identity! ((dst matrix))
+  "Set dst to the identity matrix."
+  ;; zero matrix
+  (set! (-> dst vector 0 quad) (the-as uint128 0))
+  (set! (-> dst vector 1 quad) (the-as uint128 0))
+  (set! (-> dst vector 2 quad) (the-as uint128 0))
+  (set! (-> dst vector 3 quad) (the-as uint128 0))
+  ;; set diagonal to 1.0
+  ;; doing it like this is a slight optimization and avoids
+  ;; reloading the 1.0 constant from memory each time.
+  (let ((one 1.0))
+    (set! (-> dst data 15) one)
+    (set! (-> dst data 10) one)
+    (set! (-> dst data 5) one)
+    (set! (-> dst data 0) one))
+  dst)
+(define *identity-matrix* (the-as matrix (new 'global 'matrix)))
+(matrix-identity! *identity-matrix*)
+(defun matrix+! ((dst matrix) (src1 matrix) (src2 matrix))
+  "Set dst = src1 + src2. It is okay for any arguments to be the same data.
+   This is not an efficient implementation."
+  (dotimes (i 16)
+    (set! (-> dst data i) (+ (-> src1 data i) (-> src2 data i))))
+  dst)
+(defun matrix-! ((dst matrix) (src1 matrix) (src2 matrix))
+  "Set dst = src1 - src1. It is okay for any arugments to be the same data.
+   This is not an efficient implementation."
+  (dotimes (i 16)
+    (set! (-> dst data i) (- (-> src1 data i) (-> src2 data i))))
+  dst)
+(desfun .vf.vec (reg1 &rest regs)
+  "make a vector for assembly regs.
+   A vector is simply a list of 4 regs, the locations of each of the 4 components (x, y, z, w).
+   If you supply less than 4 regs, the last one will expand to the remaining components.
+   Examples: (.vf.vec vf1) -> (vf1 vf1 vf1 vf1); (.vf.vec vf2 vf2 vf5) -> (vf2 vf2 vf5 vf5)
+   TODO: make keys"
+  (let ((x reg1)
+        (y #f)
+        (z #f)
+        (w #f))
+    (cond
+      ((= (length regs) 1) (set! y (car regs)) (set! z (car regs)) (set! w (car regs)))
+      ((= (length regs) 2) (set! y (car regs)) (set! z (cadr regs)) (set! w (cadr regs)))
+      ((>= (length regs) 3) (set! y (car regs)) (set! z (cadr regs)) (set! w (caddr regs)))
+      (#t (set! y reg1) (set! z reg1) (set! w reg1)))
+    (cons x (cons y (cons z (cons w '()))))))
+(desfun .vf.x (vec)
+  (car vec))
+(desfun .vf.y (vec)
+  (cadr vec))
+(desfun .vf.z (vec)
+  (caddr vec))
+(desfun .vf.w (vec)
+  (cadddr vec))
+(desfun .vf.vec<-arg (arg)
+  (if (pair? arg)
+    (if (= (length arg) 1)
+      (.vf.vec (car arg))
+      (if (= (length arg) 2)
+        (.vf.vec (car arg) (cadr arg))
+        (if (= (length arg) 3) (.vf.vec (car arg) (cadr arg) (caddr arg)) (.vf.vec (car arg) (cadr arg) (caddr arg) (cadddr arg)))))
+    (.vf.vec arg)))
+(defmacro .matrix*! (acc dest-mat src1-mat src2-mat)
+  "macro for assembly matrix multiplication. dest and src2 shall not overlap.
+   The mats are a list of 4 vectors."
+  (let ((dest-r1 (.vf.x (.vf.vec<-arg (car dest-mat))))
+        (dest-r2 (.vf.x (.vf.vec<-arg (cadr dest-mat))))
+        (dest-r3 (.vf.x (.vf.vec<-arg (caddr dest-mat))))
+        (dest-r4 (.vf.x (.vf.vec<-arg (cadddr dest-mat))))
+        (src1-r1 (.vf.vec<-arg (car src1-mat)))
+        (src1-r2 (.vf.vec<-arg (cadr src1-mat)))
+        (src1-r3 (.vf.vec<-arg (caddr src1-mat)))
+        (src1-r4 (.vf.vec<-arg (cadddr src1-mat)))
+        (src2-r1 (.vf.vec<-arg (car src2-mat)))
+        (src2-r2 (.vf.vec<-arg (cadr src2-mat)))
+        (src2-r3 (.vf.vec<-arg (caddr src2-mat)))
+        (src2-r4 (.vf.vec<-arg (cadddr src2-mat))))
+    `(begin
+      (.mul.x.vf ,acc ,(.vf.x src2-r1) ,(.vf.x src1-r1))
+      (.add.mul.y.vf ,acc ,(.vf.x src2-r2) ,(.vf.y src1-r1) ,acc)
+      (.add.mul.z.vf ,acc ,(.vf.x src2-r3) ,(.vf.z src1-r1) ,acc)
+      (.add.mul.w.vf ,dest-r1 ,(.vf.x src2-r4) ,(.vf.w src1-r1) ,acc)
+      (.mul.x.vf ,acc ,(.vf.y src2-r1) ,(.vf.x src1-r2))
+      (.add.mul.y.vf ,acc ,(.vf.y src2-r2) ,(.vf.y src1-r2) ,acc)
+      (.add.mul.z.vf ,acc ,(.vf.y src2-r3) ,(.vf.z src1-r2) ,acc)
+      (.add.mul.w.vf ,dest-r2 ,(.vf.y src2-r4) ,(.vf.w src1-r2) ,acc)
+      (.mul.x.vf ,acc ,(.vf.z src2-r1) ,(.vf.x src1-r3))
+      (.add.mul.y.vf ,acc ,(.vf.z src2-r2) ,(.vf.y src1-r3) ,acc)
+      (.add.mul.z.vf ,acc ,(.vf.z src2-r3) ,(.vf.z src1-r3) ,acc)
+      (.add.mul.w.vf ,dest-r3 ,(.vf.z src2-r4) ,(.vf.w src1-r3) ,acc)
+      (.mul.x.vf ,acc ,(.vf.w src2-r1) ,(.vf.x src1-r4))
+      (.add.mul.y.vf ,acc ,(.vf.w src2-r2) ,(.vf.y src1-r4) ,acc)
+      (.add.mul.z.vf ,acc ,(.vf.w src2-r3) ,(.vf.z src1-r4) ,acc)
+      (.add.mul.w.vf ,dest-r4 ,(.vf.w src2-r4) ,(.vf.w src1-r4) ,acc))))
+;; SKIP (PROPER corpus defines it): defun matrix*!
+(defun matrixp*! ((dst matrix) (src1 matrix) (src2 matrix))
+  "Set dst = src1 * src2. NOTE: this function is a wrapper around matrix*!
+   that adds no additional functionality. It seems to be a leftover from
+   a time when matrix*! wasn't safe to use in place. This is unused."
+  (let ((temp-mat (new-stack-matrix0)))
+    (matrix*! temp-mat src1 src2)
+    (set! (-> dst vector 0 quad) (-> temp-mat vector 0 quad))
+    (set! (-> dst vector 1 quad) (-> temp-mat vector 1 quad))
+    (set! (-> dst vector 2 quad) (-> temp-mat vector 2 quad))
+    (set! (-> dst vector 3 quad) (-> temp-mat vector 3 quad)))
+  dst)
+;; SKIP (PROPER corpus defines it): defun vector-matrix*!
+(defun vector-rotate*! ((dst vector) (vec vector) (mat matrix))
+  "Set dst to be the input vector rotated by the rotation part of mat.
+   The input matrix should be a homogeneous transform with a rotation matrix as its upper-left 3x3.
+   dst may be equal to src."
+  (rlet ((acc :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf)
+         (vf5 :class vf))
+    ;; this implementation is better than vector-matrix*!
+    (.lvf vf5 (&-> vec quad))
+    (.lvf vf1 (&-> mat vector 0 quad))
+    (.lvf vf2 (&-> mat vector 1 quad))
+    ;; the mul's assume the right-most column of the input matrix are 0,0,0,X
+    (.mul.x.vf acc vf1 vf5)
+    (.lvf vf3 (&-> mat vector 2 quad))
+    (.add.mul.y.vf acc vf2 vf5 acc)
+    ;; this load doesn't need to be here!
+    (.lvf vf4 (&-> mat vector 3 quad))
+    (.add.mul.z.vf vf5 vf3 vf5 acc)
+    (.svf (&-> dst quad) vf5)
+    dst))
+(defun vector3s-matrix*! ((dst vector3s) (vec vector3s) (mat matrix))
+  "Set dst to be ([src 1.0] * mat).xyz.  Doesn't touch the w of dst.
+   dst and vec can be the same memory"
+  (let ((temp-vec3 (new-stack-vector0)))
+    (set-vector! temp-vec3 (-> vec x) (-> vec y) (-> vec z) 1.0)
+    (vector-matrix*! temp-vec3 temp-vec3 mat)
+    (set! (-> dst x) (-> temp-vec3 x))
+    (set! (-> dst y) (-> temp-vec3 y))
+    (set! (-> dst z) (-> temp-vec3 z)))
+  dst)
+(defun vector3s-rotate*! ((dst vector3s) (vec vector3s) (mat matrix))
+  "Set dst to vec rotated by the rotation in the homogeneous transform mat.
+   mat should not have a scale/shear (the upper 3x3 should be a pure rotation)."
+  (let ((temp-vec3 (new-stack-vector0)))
+    (set-vector! temp-vec3 (-> vec x) (-> vec y) (-> vec z) 1.0)
+    (vector-rotate*! temp-vec3 temp-vec3 mat)
+    (set! (-> dst x) (-> temp-vec3 x))
+    (set! (-> dst y) (-> temp-vec3 y))
+    (set! (-> dst z) (-> temp-vec3 z)))
+  dst)
+(defun matrix-transpose! ((dst matrix) (src matrix))
+  "Set dst = src^T. src and dst can be the same."
+  (local-vars
+    (v1-0 uint128)
+    (v1-1 uint128)
+    (v1-2 uint128)
+    (a1-1 uint128)
+    (a2-1 uint128)
+    (a3-1 uint128)
+    (a3-2 uint128)
+    (t0-1 uint128))
+  (let ((t0-0 (-> src vector 0 quad)))
+    (let ((t1-0 (-> src vector 1 quad)))
+      (let ((a2-0 (-> src vector 2 quad)))
+        (.pextlw v1-0 t1-0 t0-0)
+        (let ((a3-0 (-> src vector 3 quad)))
+          (.pextuw a1-1 t1-0 t0-0)
+          ;; (.mov r0-0 f31-0) not sure what this weird thing is.
+          ;; it has no effect, but they use it instead of nop sometimes?
+          (.pextlw t0-1 a3-0 a2-0)
+          ;; (.mov r0-1 f31-0)
+          (.pextuw a2-1 a3-0 a2-0)))))
+  ;; (.mov r0-2 f31-0)
+  (.pcpyld a3-1 t0-1 v1-0)
+  ;; (.mov r0-3 f31-0)
+  (.pcpyud v1-1 v1-0 t0-1)
+  (set! (-> dst vector 0 quad) a3-1)
+  (.pcpyld a3-2 a2-1 a1-1)
+  (set! (-> dst vector 1 quad) v1-1)
+  (.pcpyud v1-2 a1-1 a2-1)
+  (set! (-> dst vector 2 quad) a3-2)
+  (set! (-> dst vector 3 quad) v1-2)
+  dst)
+(defun matrix-inverse-of-rot-trans! ((dst matrix) (src matrix))
+  "Set dst = src^-1, assuming src is a homogeneous tranform with only rotation/translation.
+   NOTE: THIS FUNCTION REQUIRES dst != src"
+  (rlet ((acc :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf)
+         (vf8 :class vf))
+    (init-vf0-vector)
+    ;; this makes the upper 3x3 correct because R^-1 = R^T for any rotation.
+    ;; but now the transform is in the wrong spot, and needs to be rotated
+    ;; and inverted.
+    (matrix-transpose! dst src)
+    ;; load the inverted rotation
+    (.lvf vf1 (&-> dst vector 0 quad))
+    (.lvf vf2 (&-> dst vector 1 quad))
+    (.lvf vf3 (&-> dst vector 2 quad))
+    ;; set the right most column to [0, 0, 0]
+    (.sub.vf.w vf1 vf1 vf1)
+    (.sub.vf.w vf2 vf2 vf2)
+    (.sub.vf.w vf3 vf3 vf3)
+    ;; load the original [translation, 1]
+    (.lvf vf8 (&-> src vector 3 quad))
+    ;; rotate the translation
+    (.mul.x.vf acc vf1 vf8)
+    (.add.mul.y.vf acc vf2 vf8 acc)
+    (.add.mul.z.vf vf4 vf3 vf8 acc)
+    ;; negate translation
+    (.sub.vf vf4 vf0 vf4)
+    ;; set the w to 1.0
+    (.mov.vf.w vf4 vf0)
+    ;; write back the rotation with fixed right column
+    (.svf (&-> dst vector 0 quad) vf1)
+    (.svf (&-> dst vector 1 quad) vf2)
+    (.svf (&-> dst vector 2 quad) vf3)
+    ;; write back the negated and rotated translation.
+    (.svf (&-> dst vector 3 quad) vf4)
+    dst))
+(defun matrix-4x4-inverse! ((dst matrix) (src matrix))
+  "Invert a 4x4 matrix. This assumes that the input is a homogeneous transform.
+   Src and dst can be the same."
+  (rlet ((acc :class vf)
+         (Q :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf10 :class vf)
+         (vf11 :class vf)
+         (vf12 :class vf)
+         (vf13 :class vf)
+         (vf14 :class vf)
+         (vf15 :class vf)
+         (vf16 :class vf)
+         (vf17 :class vf)
+         (vf18 :class vf)
+         (vf19 :class vf)
+         (vf2 :class vf)
+         (vf20 :class vf)
+         (vf23 :class vf)
+         (vf24 :class vf)
+         (vf25 :class vf)
+         (vf26 :class vf)
+         (vf27 :class vf)
+         (vf28 :class vf)
+         (vf29 :class vf)
+         (vf3 :class vf)
+         (vf30 :class vf)
+         (vf31 :class vf)
+         (vf4 :class vf)
+         (vf5 :class vf)
+         (vf6 :class vf)
+         (vf7 :class vf)
+         (vf8 :class vf)
+         (vf9 :class vf))
+    ;; ADDED: the original implementation does math on vectors where some values are
+    ;; uninitialized. It doesn't use the result, so there's no problem, but this
+    ;; may cause strange slowdowns on x86 where doing math on NaNs can be extremely slow.
+    ;; ideally we should find a better solution.
+    (.xor.vf vf26 vf26 vf26)
+    (.xor.vf vf27 vf27 vf27)
+    (.xor.vf vf28 vf28 vf28)
+    (.xor.vf vf29 vf29 vf29)
+    (.xor.vf vf30 vf30 vf30)
+    (.xor.vf vf31 vf31 vf31)
+    (.xor.vf vf16 vf16 vf16)
+    (.xor.vf vf17 vf17 vf17)
+    (.xor.vf vf18 vf18 vf18)
+    (.xor.vf vf23 vf23 vf23)
+    (.xor.vf vf19 vf19 vf19)
+    (.xor.vf vf3 vf3 vf3)
+    (.xor.vf vf4 vf4 vf4)
+    (.xor.vf vf5 vf5 vf5)
+    (init-vf0-vector)
+    (.lvf vf23 (&-> src vector 0 quad))
+    (.lvf vf24 (&-> src vector 1 quad))
+    (.lvf vf25 (&-> src vector 2 quad))
+    (.lvf vf1 (&-> src vector 3 quad))
+    (.mul.x.vf vf7 vf24 vf23)
+    (.mul.y.vf vf8 vf24 vf23)
+    (.mul.z.vf vf9 vf24 vf23)
+    (.mul.x.vf vf10 vf25 vf23)
+    (.mul.y.vf vf11 vf25 vf23)
+    (.mul.z.vf vf12 vf25 vf23)
+    (.mul.x.vf vf13 vf25 vf24)
+    (.mul.y.vf vf14 vf25 vf24)
+    (.mul.z.vf vf15 vf25 vf24)
+    (.mul.z.vf.y vf26 vf7 vf25)
+    (.mul.z.vf.x vf27 vf11 vf24)
+    (.mul.y.vf.x vf28 vf9 vf25)
+    (.mul.z.vf.x vf29 vf14 vf23)
+    (.mul.z.vf.x vf30 vf8 vf25)
+    (.mul.y.vf.z vf31 vf7 vf25)
+    (.add.y.vf.x vf16 vf27 vf26)
+    (.sub.vf vf1 vf0 vf1)
+    (.add.x.vf.x vf17 vf29 vf30)
+    (.sub.z.vf.x vf18 vf28 vf31)
+    (.sub.y.vf.z vf23 vf14 vf15)
+    (.sub.z.vf.x vf26 vf15 vf13)
+    (.sub.x.vf.y vf29 vf13 vf14)
+    (.sub.vf.x vf19 vf16 vf17)
+    (.sub.z.vf.y vf24 vf12 vf11)
+    (.sub.x.vf.z vf27 vf10 vf12)
+    (.sub.y.vf.x vf30 vf11 vf10)
+    (.add.vf.x vf20 vf19 vf18)
+    (.sub.y.vf.z vf25 vf8 vf9)
+    (.sub.z.vf.x vf28 vf9 vf7)
+    (.sub.x.vf.y vf31 vf7 vf8)
+    (.div.vf Q vf0 vf20 :fsf #b11 :ftf #b0)
+    ;;(.sub.w.vf.w vf3 vf3 vf3)
+    (.xor.vf vf3 vf3 vf3)
+    ;;(.sub.w.vf.w vf4 vf4 vf4)
+    (.xor.vf vf4 vf4 vf4)
+    ;;(.sub.w.vf.w vf5 vf5 vf5)
+    (.xor.vf vf5 vf5 vf5)
+    (.mov.vf.w vf6 vf0)
+    (.wait.vf)
+    (.add.vf.x vf2 vf0 Q)
+    (.add.x.vf.xyz vf2 vf0 vf2)
+    (.mul.z.vf.x vf3 vf2 vf23)
+    (.mul.x.vf.x vf4 vf2 vf26)
+    (.mul.y.vf.x vf5 vf2 vf29)
+    (.mul.y.vf.y vf3 vf2 vf24)
+    (.mul.z.vf.y vf4 vf2 vf27)
+    (.mul.x.vf.y vf5 vf2 vf30)
+    (.mul.z.vf.z vf3 vf2 vf25)
+    (.mul.x.vf.z vf4 vf2 vf28)
+    (.mul.y.vf.z vf5 vf2 vf31)
+    (.mul.x.vf acc vf3 vf1)
+    (.svf (&-> dst vector 0 quad) vf3)
+    (.add.mul.y.vf acc vf4 vf1 acc)
+    (.svf (&-> dst vector 1 quad) vf4)
+    (.add.mul.z.vf.xyz vf6 vf5 vf1 acc)
+    (.svf (&-> dst vector 2 quad) vf5)
+    (.svf (&-> dst vector 3 quad) vf6)
+    dst))
+(defun matrix-translate! ((dst matrix) (trans vector))
+  "Set dst to a homogeneous transform with only a translation of trans"
+  (matrix-identity! dst)
+  (set! (-> dst data 12) (-> trans data 0))
+  (set! (-> dst data 13) (-> trans data 1))
+  (set! (-> dst data 14) (-> trans data 2))
+  dst)
+(defun matrix-translate+! ((dst matrix) (src matrix) (trans vector))
+  "Add the given translation to the translation of homogenous transform mat src
+   and store in dst.  It is okay for dst = src."
+  (set! (-> dst data 12) (+ (-> src data 12) (-> trans data 0)))
+  (set! (-> dst data 13) (+ (-> src data 13) (-> trans data 1)))
+  (set! (-> dst data 14) (+ (-> src data 14) (-> trans data 2)))
+  (when (!= dst src)
+    ;; only copy the untouched rows if we are storing in somewhere that's not the source
+    (set! (-> dst vector 0 quad) (-> src vector 0 quad))
+    (set! (-> dst vector 1 quad) (-> src vector 1 quad))
+    (set! (-> dst vector 2 quad) (-> src vector 2 quad)))
+  dst)
+(defun matrix-scale! ((dst matrix) (scale vector))
+  "Set dst to a homogenous transform with only a scale. The x,y,z components
+   of scale become the x,y,z scaling factors"
+  (set! (-> dst vector 0 quad) (the-as uint128 0))
+  (set! (-> dst vector 1 quad) (the-as uint128 0))
+  (set! (-> dst vector 2 quad) (the-as uint128 0))
+  (set! (-> dst vector 3 quad) (the-as uint128 0))
+  (set! (-> dst data 0) (-> scale data 0))
+  (set! (-> dst data 5) (-> scale data 1))
+  (set! (-> dst data 10) (-> scale data 2))
+  (set! (-> dst data 15) 1.0)
+  dst)
+(defun scale-matrix! ((dst matrix) (scale vector) (src matrix))
+  "Scale an existing matrix. Okay for dst = src. The scaling is applied per row.
+   This means the x component of scale is used to scale the first row of src.
+   The w component of scale IS USED!!"
+  (rlet ((vf4 :class vf)
+         (vf5 :class vf)
+         (vf6 :class vf)
+         (vf7 :class vf)
+         (vf8 :class vf))
+    (.lvf vf4 (&-> scale quad))
+    (.lvf vf5 (&-> src vector 0 quad))
+    (.lvf vf6 (&-> src vector 1 quad))
+    (.lvf vf7 (&-> src vector 2 quad))
+    (.lvf vf8 (&-> src vector 3 quad))
+    (.mul.x.vf vf5 vf5 vf4)
+    (.mul.y.vf vf6 vf6 vf4)
+    (.mul.z.vf vf7 vf7 vf4)
+    (.mul.w.vf vf8 vf8 vf4)
+    (.svf (&-> dst vector 0 quad) vf5)
+    (.svf (&-> dst vector 1 quad) vf6)
+    (.svf (&-> dst vector 2 quad) vf7)
+    (.svf (&-> dst vector 3 quad) vf8)
+    dst))
+(defun matrix-inv-scale! ((dst matrix) (scale vector))
+  "Set dst to a homogeneous transform with only a scale.
+   The x,y,z components of scale are inverted and used as the x,y,z scaling factors"
+  (set! (-> dst vector 0 quad) (the-as uint128 0))
+  (set! (-> dst vector 1 quad) (the-as uint128 0))
+  (set! (-> dst vector 2 quad) (the-as uint128 0))
+  (set! (-> dst vector 3 quad) (the-as uint128 0))
+  (set! (-> dst data 0) (/ 1.0 (-> scale data 0)))
+  (set! (-> dst data 5) (/ 1.0 (-> scale data 1)))
+  (set! (-> dst data 10) (/ 1.0 (-> scale data 2)))
+  (set! (-> dst data 15) 1.0)
+  dst)
+(defun column-scale-matrix! ((dst matrix) (scale vector) (src matrix))
+  "Scale an existing matrix. Okay for dst = src. The scaling is applied column-wise.
+   Meaning the x component of scale will scale the first column of src."
+  (rlet ((vf4 :class vf)
+         (vf5 :class vf)
+         (vf6 :class vf)
+         (vf7 :class vf)
+         (vf8 :class vf))
+    (.lvf vf4 (&-> scale quad))
+    (.lvf vf5 (&-> src vector 0 quad))
+    (.lvf vf6 (&-> src vector 1 quad))
+    (.lvf vf7 (&-> src vector 2 quad))
+    (.lvf vf8 (&-> src vector 3 quad))
+    (.mul.vf vf5 vf5 vf4)
+    (.mul.vf vf6 vf6 vf4)
+    (.mul.vf vf7 vf7 vf4)
+    (.mul.vf vf8 vf8 vf4)
+    (.svf (&-> dst vector 0 quad) vf5)
+    (.svf (&-> dst vector 1 quad) vf6)
+    (.svf (&-> dst vector 2 quad) vf7)
+    (.svf (&-> dst vector 3 quad) vf8)
+    dst))
+(defun matrix-rotate-x! ((dst matrix) (rot-deg float))
+  "Set dst to a homogeneous transform  matrix for a rotation around the x-axis (degrees)"
+  (let ((rot-sin (sin rot-deg))
+        (rot-cos (cos rot-deg)))
+    (set! (-> dst vector 0 quad) (the-as uint128 0))
+    (set! (-> dst vector 1 quad) (the-as uint128 0))
+    (set! (-> dst vector 2 quad) (the-as uint128 0))
+    (set! (-> dst vector 3 quad) (the-as uint128 0))
+    (set! (-> dst data 0) 1.0)
+    (set! (-> dst data 5) rot-cos)
+    (set! (-> dst data 6) rot-sin)
+    (set! (-> dst data 9) (- rot-sin))
+    (set! (-> dst data 10) rot-cos))
+  (set! (-> dst data 15) 1.0)
+  dst)
+(defun matrix-rotate-y! ((dst matrix) (rot-deg float))
+  "Set dst to a homoegeneous transform matrix for a rotation around the y axis (degrees)"
+  (let ((rot-sin (sin rot-deg))
+        (rot-cos (cos rot-deg)))
+    (set! (-> dst vector 0 quad) (the-as uint128 0))
+    (set! (-> dst vector 1 quad) (the-as uint128 0))
+    (set! (-> dst vector 2 quad) (the-as uint128 0))
+    (set! (-> dst vector 3 quad) (the-as uint128 0))
+    (set! (-> dst data 0) rot-cos)
+    (set! (-> dst data 2) (- rot-sin))
+    (set! (-> dst data 5) 1.0)
+    (set! (-> dst data 8) rot-sin)
+    (set! (-> dst data 10) rot-cos))
+  (set! (-> dst data 15) 1.0)
+  dst)
+(defun matrix-rotate-z! ((dst matrix) (rot-deg float))
+  "Set dst to a homogeneous transform matrix for a rotation around the z-axis (degrees)"
+  (let ((rot-sin (sin rot-deg))
+        (rot-cos (cos rot-deg)))
+    (set! (-> dst vector 0 quad) (the-as uint128 0))
+    (set! (-> dst vector 1 quad) (the-as uint128 0))
+    (set! (-> dst vector 2 quad) (the-as uint128 0))
+    (set! (-> dst vector 3 quad) (the-as uint128 0))
+    (set! (-> dst data 0) rot-cos)
+    (set! (-> dst data 1) rot-sin)
+    (set! (-> dst data 4) (- rot-sin))
+    (set! (-> dst data 5) rot-cos))
+  (set! (-> dst data 10) 1.0)
+  (set! (-> dst data 15) 1.0)
+  dst)
+(defun matrix-rotate-zyx! ((dst matrix) (rot-xyz-deg vector))
+  "Rotate in z,y,x order."
+  (let ((temp-mat (new-stack-matrix0))
+        (rot-mat (new-stack-matrix0)))
+    ;; x-rot
+    (matrix-rotate-x! dst (-> rot-xyz-deg data 0))
+    ;; y-rot
+    (matrix-rotate-y! temp-mat (-> rot-xyz-deg data 1))
+    ;; rot-mat = yx
+    (matrix*! rot-mat temp-mat dst)
+    (matrix-rotate-z! temp-mat (-> rot-xyz-deg data 2))
+    ;; dst = z*yz
+    (matrix*! dst temp-mat rot-mat))
+  dst)
+(defun matrix-rotate-xyz! ((dst matrix) (rot-xyz-deg vector))
+  "Rotate in x,y,z order"
+  (let ((temp-mat (new-stack-matrix0))
+        (rot-mat (new-stack-matrix0)))
+    (matrix-rotate-z! dst (-> rot-xyz-deg data 2))
+    (matrix-rotate-y! temp-mat (-> rot-xyz-deg data 1))
+    (matrix*! rot-mat temp-mat dst)
+    (matrix-rotate-x! temp-mat (-> rot-xyz-deg data 0))
+    (matrix*! dst temp-mat rot-mat))
+  dst)
+(defun matrix-rotate-zxy! ((dst matrix) (rot-xyz-deg vector))
+  "Rotate in z,x,y order"
+  (let ((temp-mat (new-stack-matrix0))
+        (rot-mat (new-stack-matrix0)))
+    (matrix-rotate-y! dst (-> rot-xyz-deg data 1))
+    (matrix-rotate-x! temp-mat (-> rot-xyz-deg data 0))
+    (matrix*! rot-mat temp-mat dst)
+    (matrix-rotate-z! temp-mat (-> rot-xyz-deg data 2))
+    (matrix*! dst temp-mat rot-mat))
+  dst)
+(defun matrix-rotate-yxz! ((dst matrix) (rot-xyz-deg vector))
+  "Rotate in y,x,z order."
+  (let ((temp-mat (new-stack-matrix0))
+        (rot-mat (new-stack-matrix0)))
+    (matrix-rotate-z! dst (-> rot-xyz-deg data 2))
+    (matrix-rotate-x! temp-mat (-> rot-xyz-deg data 0))
+    (matrix*! rot-mat temp-mat dst)
+    (matrix-rotate-y! temp-mat (-> rot-xyz-deg data 1))
+    (matrix*! dst temp-mat rot-mat))
+  dst)
+(defun matrix-rotate-yzx! ((dst matrix) (rot-xyz-deg vector))
+  "Rotate in y,z,x order"
+  (let ((temp-mat (new-stack-matrix0))
+        (rot-mat (new-stack-matrix0)))
+    (matrix-rotate-z! dst (-> rot-xyz-deg data 0))
+    (matrix-rotate-x! temp-mat (-> rot-xyz-deg data 2))
+    (matrix*! rot-mat temp-mat dst)
+    (matrix-rotate-y! temp-mat (-> rot-xyz-deg data 1))
+    (matrix*! dst temp-mat rot-mat))
+  dst)
+(defun matrix-rotate-yxy! ((dst matrix) (rots-deg vector))
+  "Rotate. I believe in yxy order? Compared to the other rotations, this one
+   is quite a bit more optimized and avoid repeated trig operations."
+  (let ((sincos-input (new 'stack-no-clear 'vector))
+        (sin-vec (new 'stack-no-clear 'vector))
+        (cos-vec (new 'stack-no-clear 'vector)))
+    ;; the vector-sincos! lets us take the sine and cosine of 4 floats at a time.
+    ;; it uses vector operations and reuses the taylor series coefficients to do this quickly
+    (set-vector! sincos-input (-> rots-deg x) (- (-> rots-deg y) (-> rots-deg z)) (-> rots-deg z) 1.0)
+    (vector-sincos! sin-vec cos-vec sincos-input)
+    (let ((cos-y (-> cos-vec data 1))
+          (sin-y (-> sin-vec data 1))
+          (cos-x (-> cos-vec data 0))
+          (sin-x (-> sin-vec data 0))
+          (cos-z (-> cos-vec data 2))
+          (sin-z (-> sin-vec data 2)))
+      ;; just directly set the coefficients instead of doing wasteful multiplies.
+      (set! (-> dst data 0) (- (* cos-y cos-z) (* (* sin-y cos-x) sin-z)))
+      (set! (-> dst data 1) (* sin-y sin-x))
+      (set! (-> dst data 2) (- (+ (* cos-y sin-z) (* (* sin-y cos-x) cos-z))))
+      (set! (-> dst data 3) 0.0)
+      (set! (-> dst data 4) (* sin-x sin-z))
+      (set! (-> dst data 5) cos-x)
+      (set! (-> dst data 6) (* sin-x cos-z))
+      (set! (-> dst data 7) 0.0)
+      (set! (-> dst data 8) (+ (* sin-y cos-z) (* (* cos-y cos-x) sin-z)))
+      (set! (-> dst data 9) (- (* cos-y sin-x)))
+      (set! (-> dst data 10) (- (* (* cos-y cos-x) cos-z) (* sin-y sin-z)))))
+  (set! (-> dst data 11) 0.0)
+  (set! (-> dst data 12) 0.0)
+  (set! (-> dst data 13) 0.0)
+  (set! (-> dst data 14) 0.0)
+  (set! (-> dst data 15) 1.0)
+  dst)
+(defun matrix-rotate-yx! ((dst matrix) (rot-y-deg float) (rot-x-deg float))
+  "Rotate by y then x."
+  (matrix-rotate-y! dst rot-y-deg)
+  ;; this is weird. probably there is an inlined ctor in a new 'stack expression, used directly
+  ;; in an argument. like (matrix-rotate-x! (new 'stack-with-ctor 'matrix) ...)
+  (matrix*! dst (matrix-rotate-x! (new-stack-matrix0) rot-x-deg) dst)
+  dst)
+(defun matrix-axis-sin-cos-vu! ((dst matrix) (axis vector) (s float) (c float))
+  "Create an axis-angle rotation matrix. But given the sin/cos of the angle."
+  ;; this is unused and basically identital to the non-VU version, so I'm leaving this out.
+  (/ 0 0)
+  (none))
+(defun matrix-axis-sin-cos! ((dst matrix) (axis vector) (s float) (c float))
+  "Create an axis-angle rotation matrix. But given the sin/cos of the angle."
+  ;;or v0, a0, r0
+  ;;or v1, a1, r0
+  ;;mtc1 f0, a2
+  ;;mtc1 f1, a3
+  ;;sll r0, r0, 0
+  ;; input scramble:
+  ;;  - v0 = dst
+  ;;  - v1 = axis
+  ;;  - f0 = sine
+  ;;  - f1 = cosine
+  (rlet ((vf5 :class vf) ;; vf5.x will be sine, vf5.w will be -cosine
+         (vf6 :class vf) ;; vf6.x will be cosine
+         (vf1 :class vf) ;; vector.
+         (vf0 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf)
+         (vf11 :class vf)
+         (vf7 :class vf)
+         (vf8 :class vf)
+         (vf9 :class vf)
+         (vf10 :class vf)
+         (a1 :class i128 :type uint128)
+         (r0 :class i128 :type uint128)) ;; will be used for zero check.
+    ;; initialize constant vectors
+    (init-vf0-vector)
+    (.xor.p r0 r0 r0)
+    ;; this is an overly complicated check to see if xyz = 0.
+    (let ((a0 65535) ;; ori a0, r0, 65535
+          (v1 (-> axis quad))) ;; lq v1, 0(v1)
+      ;; this a0 constant has ffff in the upper 16 bits to mask out w, later on.
+      ;; dsll32 a0, a0, 16
+      (set! a0 (shl a0 48)) ;; a0 = ffff'0000'0000'0000
+      ;;mfc1 a1, f1
+      ;;qmtc2.i vf6, a1
+      (.mov vf6 c) ;; will set vf6.x to cosine.
+      ;;pceqw a1, v1, r0
+      ;; compare for equality with zero.
+      ;; this will set 32-bits for each component.
+      (.pceqw a1 v1 r0)
+      ;; so we pack: [upper64, w0?16, z0?16, y0?16, x0?16]
+      (.ppach a1 r0 a1)
+      ;;qmtc2.i vf1, v1
+      (.mov vf1 v1) ;; should be quad move!
+      ;;or v1, a1, a0
+      ;;  make it seem like w is zero. If x,y,z = 0, but w != 0, we want
+      ;; it to act like zero.
+      (let ((xyz-zero (logior a0 (the uint a1))))
+        ;;mfc1 a0, f0
+        ;;qmtc2.i vf5, a0
+        (.mov vf5 s)
+        ;;daddiu v1, v1, 1
+        ;; if all is zero, this will overflow and give us 0.
+        (+! xyz-zero 1)
+        ;;vsubx.w vf5, vf0, vf6
+        (.sub.x.vf.w vf5 vf0 vf6)
+        ;;beq v1, r0, L15
+        ;;vaddx.y vf5, vf0, vf6
+        (.add.x.vf.y vf5 vf0 vf6)
+        (when-goto (zero? xyz-zero) zero-case)))
+    ;; Nonzero case:
+    ;; vsubw.w vf2, vf0, vf0
+    ;; vsubw.w vf3, vf0, vf0
+    ;; vsubw.w vf4, vf0, vf0
+    (.xor.vf vf2 vf2 vf2)
+    (.xor.vf vf3 vf3 vf3)
+    (.xor.vf vf4 vf4 vf4)
+    ;;vmulx.xyz vf11, vf1, vf5
+    (.mul.x.vf.xyz vf11 vf1 vf5)
+    ;;vaddy.x vf7, vf0, vf5
+    (.add.y.vf.x vf7 vf0 vf5)
+    ;;vaddy.y vf8, vf0, vf5
+    (.add.y.vf.y vf8 vf0 vf5)
+    ;;vaddy.z vf9, vf0, vf5
+    (.add.y.vf.z vf9 vf0 vf5)
+    ;;vmulw.xyz vf10, vf1, vf5
+    (.mul.w.vf.xyz vf10 vf1 vf5)
+    ;;vsubz.y vf7, vf0, vf11
+    (.sub.z.vf.y vf7 vf0 vf11)
+    ;;vaddy.z vf7, vf0, vf11
+    (.add.y.vf.z vf7 vf0 vf11)
+    ;;vaddz.x vf8, vf0, vf11
+    (.add.z.vf.x vf8 vf0 vf11)
+    ;;vsubx.z vf8, vf0, vf11
+    (.sub.x.vf.z vf8 vf0 vf11)
+    ;;vmulx.xyz vf2, vf10, vf1
+    (.mul.x.vf.xyz vf2 vf10 vf1)
+    ;;vmuly.xyz vf3, vf10, vf1
+    (.mul.y.vf.xyz vf3 vf10 vf1)
+    ;;vmulz.xyz vf4, vf10, vf1
+    (.mul.z.vf.xyz vf4 vf10 vf1)
+    ;;vsuby.x vf9, vf0, vf11
+    (.sub.y.vf.x vf9 vf0 vf11)
+    ;;vaddx.y vf9, vf0, vf11
+    (.add.x.vf.y vf9 vf0 vf11)
+    ;;vadd.xyz vf2, vf2, vf7
+    (.add.vf.xyz vf2 vf2 vf7)
+    ;;vadd.xyz vf3, vf3, vf8
+    (.add.vf.xyz vf3 vf3 vf8)
+    ;;vadd.xyz vf4, vf4, vf9
+    (.add.vf.xyz vf4 vf4 vf9)
+    ;;sqc2 vf2, 0(v0)
+    ;;sqc2 vf3, 16(v0)
+    ;;sqc2 vf0, 48(v0)
+    ;;sqc2 vf4, 32(v0)
+    (.svf (-> dst vector 0) vf2)
+    (.svf (-> dst vector 1) vf3)
+    (.svf (-> dst vector 3) vf0)
+    (.svf (-> dst vector 2) vf4)
+    (goto end)
+    (label zero-case)
+    ;; overly clever way to set identity matrix
+    ;;lui v1, 16256
+    ;;sqc2 vf0, 48(v0)
+    ;;pcpyld v1, r0, v1
+    ;;mfc1 r0, f31
+    ;;prot3w a0, v1
+    ;;mfc1 r0, f31
+    ;;prot3w a1, a0
+    ;;sq v1, 0(v0)
+    ;;sll r0, r0, 0
+    ;;sq a0, 32(v0)
+    ;;sll r0, r0, 0
+    ;;sq a1, 16(v0)
+    (matrix-identity! dst)
+    (label end))
+  dst)
+(defun matrix-axis-angle! ((dst matrix) (axis vector) (angle-deg float))
+  "Create an axis-angle rotation matrix."
+  (matrix-axis-sin-cos! dst axis (sin angle-deg) (cos angle-deg))
+  (none))
+(defun matrix-lerp! ((dst matrix) (src1 matrix) (src2 matrix) (alpha float))
+  "Lerp an entire matrix, coefficient-wise."
+  (rlet ((vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf)
+         (vf5 :class vf)
+         (vf6 :class vf)
+         (vf7 :class vf)
+         (vf8 :class vf)
+         (vf9 :class vf))
+    ;; this uses src1 + alpha * (src2 - src1)
+    ;; it seems like src1 * (1 - alpha) + src2 * alpha might have been faster?
+    (.mov vf9 alpha)
+    (.lvf vf1 (&-> src1 vector 0 quad))
+    (.lvf vf2 (&-> src1 vector 1 quad))
+    (.lvf vf3 (&-> src1 vector 2 quad))
+    (.lvf vf4 (&-> src1 vector 3 quad))
+    (.lvf vf5 (&-> src2 vector 0 quad))
+    (.lvf vf6 (&-> src2 vector 1 quad))
+    (.lvf vf7 (&-> src2 vector 2 quad))
+    (.lvf vf8 (&-> src2 vector 3 quad))
+    (.sub.vf vf5 vf5 vf1)
+    (.sub.vf vf6 vf6 vf2)
+    (.sub.vf vf7 vf7 vf3)
+    (.sub.vf vf8 vf8 vf4)
+    (.mul.x.vf vf5 vf5 vf9)
+    (.mul.x.vf vf6 vf6 vf9)
+    (.mul.x.vf vf7 vf7 vf9)
+    (.mul.x.vf vf8 vf8 vf9)
+    (.add.vf vf1 vf1 vf5)
+    (.add.vf vf2 vf2 vf6)
+    (.add.vf vf3 vf3 vf7)
+    (.add.vf vf4 vf4 vf8)
+    (.svf (&-> dst vector 0 quad) vf1)
+    (.svf (&-> dst vector 1 quad) vf2)
+    (.svf (&-> dst vector 2 quad) vf3)
+    (.svf (&-> dst vector 3 quad) vf4)
+    dst))
+(defun matrix-3x3-determinant ((mat matrix))
+  "Compute the determinant of a 3x3 matrix"
+  (let ((f8-0 (-> mat data 0))
+        (f1-0 (-> mat data 1))
+        (f4-0 (-> mat data 2))
+        (f2-0 (-> mat data 4))
+        (f5-0 (-> mat data 5))
+        (f9-0 (-> mat data 6))
+        (f3-0 (-> mat data 8))
+        (f6-0 (-> mat data 9))
+        (f0-0 (-> mat data 10)))
+    (- (+ (+ (* (* f8-0 f5-0) f0-0) (* (* f1-0 f9-0) f3-0)) (* (* f4-0 f2-0) f6-0))
+       (+ (+ (* (* f8-0 f9-0) f6-0) (* (* f4-0 f5-0) f3-0)) (* (* f1-0 f2-0) f0-0)))))
+(defun matrix3-determinant ((arg0 matrix))
+  "Unused. Not sure if this has limitations compared to the above version."
+  (local-vars (v0-0 int))
+  (rlet ((acc :class vf)
+         (vf10 :class vf)
+         (vf11 :class vf)
+         (vf12 :class vf)
+         (vf13 :class vf))
+    (.lvf vf11 (&-> arg0 vector 1 quad))
+    (.lvf vf12 (&-> arg0 vector 2 quad))
+    (.lvf vf10 (&-> arg0 vector 0 quad))
+    (.outer.product.a.vf acc vf11 vf12)
+    (.outer.product.b.vf vf13 vf12 vf11 acc)
+    (.mul.vf.xyz vf13 vf13 vf10)
+    (.add.y.vf.x vf13 vf13 vf13)
+    (.add.z.vf.x vf13 vf13 vf13)
+    (.mov v0-0 vf13)
+    (the-as float v0-0)))
+(defun matrix-3x3-inverse! ((dst matrix) (src matrix))
+  "Compute the inverse of a 3x3 matrix. Not very efficient.
+   Requires src != dst."
+  (let ((f0-0 (matrix-3x3-determinant src)))
+    (set! (-> dst vector 0 x)
+          (/ (- (* (-> src vector 1 y) (-> src vector 2 z)) (* (-> src vector 1 z) (-> src vector 2 y))) f0-0))
+    (set! (-> dst vector 1 x)
+          (/ (- (* (-> src vector 1 z) (-> src vector 2 x)) (* (-> src vector 1 x) (-> src vector 2 z))) f0-0))
+    (set! (-> dst vector 2 x)
+          (/ (- (* (-> src vector 1 x) (-> src vector 2 y)) (* (-> src vector 1 y) (-> src vector 2 x))) f0-0))
+    (set! (-> dst vector 0 y)
+          (/ (- (* (-> src vector 2 y) (-> src vector 0 z)) (* (-> src vector 2 z) (-> src vector 0 y))) f0-0))
+    (set! (-> dst vector 1 y)
+          (/ (- (* (-> src vector 2 z) (-> src vector 0 x)) (* (-> src vector 2 x) (-> src vector 0 z))) f0-0))
+    (set! (-> dst vector 2 y)
+          (/ (- (* (-> src vector 2 x) (-> src vector 0 y)) (* (-> src vector 2 y) (-> src vector 0 x))) f0-0))
+    (set! (-> dst vector 0 z)
+          (/ (- (* (-> src vector 0 y) (-> src vector 1 z)) (* (-> src vector 0 z) (-> src vector 1 y))) f0-0))
+    (set! (-> dst vector 1 z)
+          (/ (- (* (-> src vector 0 z) (-> src vector 1 x)) (* (-> src vector 0 x) (-> src vector 1 z))) f0-0))
+    (set! (-> dst vector 2 z)
+          (/ (- (* (-> src vector 0 x) (-> src vector 1 y)) (* (-> src vector 0 y) (-> src vector 1 x))) f0-0)))
+  dst)
+(defun matrix-3x3-inverse-transpose! ((dst matrix) (src matrix))
+  "Invert and transpose.
+   Requires dst != src."
+  (let ((f0-0 (matrix-3x3-determinant src)))
+    (set! (-> dst vector 0 x)
+          (/ (- (* (-> src vector 1 y) (-> src vector 2 z)) (* (-> src vector 1 z) (-> src vector 2 y))) f0-0))
+    (set! (-> dst vector 0 y)
+          (/ (- (* (-> src vector 1 z) (-> src vector 2 x)) (* (-> src vector 1 x) (-> src vector 2 z))) f0-0))
+    (set! (-> dst vector 0 z)
+          (/ (- (* (-> src vector 1 x) (-> src vector 2 y)) (* (-> src vector 1 y) (-> src vector 2 x))) f0-0))
+    (set! (-> dst vector 1 x)
+          (/ (- (* (-> src vector 2 y) (-> src vector 0 z)) (* (-> src vector 2 z) (-> src vector 0 y))) f0-0))
+    (set! (-> dst vector 1 y)
+          (/ (- (* (-> src vector 2 z) (-> src vector 0 x)) (* (-> src vector 2 x) (-> src vector 0 z))) f0-0))
+    (set! (-> dst vector 1 z)
+          (/ (- (* (-> src vector 2 x) (-> src vector 0 y)) (* (-> src vector 2 y) (-> src vector 0 x))) f0-0))
+    (set! (-> dst vector 2 x)
+          (/ (- (* (-> src vector 0 y) (-> src vector 1 z)) (* (-> src vector 0 z) (-> src vector 1 y))) f0-0))
+    (set! (-> dst vector 2 y)
+          (/ (- (* (-> src vector 0 z) (-> src vector 1 x)) (* (-> src vector 0 x) (-> src vector 1 z))) f0-0))
+    (set! (-> dst vector 2 z)
+          (/ (- (* (-> src vector 0 x) (-> src vector 1 y)) (* (-> src vector 0 y) (-> src vector 1 x))) f0-0)))
+  dst)
+(defun matrix3-inverse-transpose! ((dst matrix) (src matrix))
+  "Unused. Not sure if this has limitations compared to other version."
+  (rlet ((acc :class vf)
+         (Q :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf10 :class vf)
+         (vf11 :class vf)
+         (vf12 :class vf)
+         (vf13 :class vf)
+         (vf14 :class vf)
+         (vf15 :class vf))
+    (init-vf0-vector)
+    ;; added to make the right most column always zero.
+    ;; it seems like they didn't care about these values
+    ;; but this makes the test repeatable, and there
+    ;; really could be anything here. This function is unused anyway
+    (.xor.vf vf13 vf13 vf13)
+    (.xor.vf vf14 vf14 vf14)
+    (.xor.vf vf15 vf15 vf15)
+    (.lvf vf10 (&-> src vector 0 quad))
+    (.lvf vf11 (&-> src vector 1 quad))
+    (.lvf vf12 (&-> src vector 2 quad))
+    (.outer.product.a.vf acc vf11 vf12)
+    (.outer.product.b.vf vf13 vf12 vf11 acc)
+    (.outer.product.a.vf acc vf12 vf10)
+    (.outer.product.b.vf vf14 vf10 vf12 acc)
+    (.mul.vf.xyz vf1 vf10 vf13)
+    (.outer.product.a.vf acc vf10 vf11)
+    (.outer.product.b.vf vf15 vf11 vf10 acc)
+    (.nop.vf)
+    (.add.y.vf.x vf1 vf1 vf1)
+    (.nop.vf)
+    (.nop.vf)
+    (.nop.vf)
+    (.add.z.vf.x vf1 vf1 vf1)
+    (.nop.vf)
+    (.nop.vf)
+    (.nop.vf)
+    (.div.vf Q vf0 vf1 :fsf #b11 :ftf #b0)
+    (.wait.vf)
+    (.mul.vf vf13 vf13 Q)
+    (.mul.vf vf14 vf14 Q)
+    (.mul.vf vf15 vf15 Q)
+    (.nop.vf)
+    (.nop.vf)
+    (.svf (&-> dst vector 0 quad) vf13)
+    (.svf (&-> dst vector 1 quad) vf14)
+    (.svf (&-> dst vector 2 quad) vf15)
+    dst))
+(defun matrix-4x4-determinant ((dst matrix))
+  "Take the determinant of a 4x4 matrix, but this is wrong."
+  (let ((f15-0 (-> dst vector 0 x))
+        (f14-0 (-> dst vector 0 y))
+        (f10-0 (-> dst vector 0 z))
+        (f2-0 (-> dst vector 0 w))
+        (f9-0 (-> dst vector 1 x))
+        (f6-0 (-> dst vector 1 y))
+        (f3-0 (-> dst vector 1 z))
+        (f11-0 (-> dst vector 1 w))
+        (f5-0 (-> dst vector 2 x))
+        (f1-0 (-> dst vector 2 y))
+        (f8-0 (-> dst vector 2 z))
+        (f13-0 (-> dst vector 2 w))
+        (f0-0 (-> dst vector 3 x))
+        (f7-0 (-> dst vector 3 y))
+        (f4-0 (-> dst vector 3 z))
+        (f12-0 (-> dst vector 3 w)))
+    (- (+ (* f15-0 f6-0 f8-0 f12-0)
+          (* f15-0 f3-0 f13-0 f7-0)
+          (* f15-0 f11-0 f1-0 f4-0)
+          (* f14-0 f9-0 f13-0 f4-0)
+          (* f14-0 f3-0 f5-0 f4-0)
+          (* f14-0 f11-0 f8-0 f0-0)
+          (* f10-0 f9-0 f1-0 f12-0)
+          (* f10-0 f6-0 f13-0 f0-0)
+          (* f10-0 f11-0 f5-0 f7-0)
+          (* f2-0 f9-0 f1-0 f4-0)
+          (* f2-0 f6-0 f8-0 f0-0)
+          (* f2-0 f3-0 f5-0 f7-0))
+       (+ (* f15-0 f6-0 f13-0 f4-0)
+          (* f15-0 f3-0 f1-0 f12-0)
+          (* f15-0 f11-0 f8-0 f7-0)
+          (* f14-0 f9-0 f8-0 f12-0)
+          (* f14-0 f3-0 f13-0 f0-0)
+          (* f14-0 f11-0 f5-0 f4-0)
+          (* f10-0 f9-0 f13-0 f7-0)
+          (* f10-0 f6-0 f5-0 f12-0)
+          (* f10-0 f11-0 f1-0 f0-0)
+          (* f2-0 f9-0 f8-0 f7-0)
+          (* f2-0 f6-0 f5-0 f4-0)
+          (* f2-0 f3-0 f1-0 f0-0)))))
+(defun matrix-4x4-inverse-transpose! ((dst matrix) (src matrix))
+  "Invert and transpose an entire 4x4. I think has no restrictions, other than dst != src. Unused.
+   The answer is wrong. The determinant function is wrong."
+  (let ((f0-0 (matrix-4x4-determinant src)))
+    (let ((f9-0 (-> src vector 1 y))
+          (f2-0 (-> src vector 1 z))
+          (f5-0 (-> src vector 1 w))
+          (f3-0 (-> src vector 2 y))
+          (f6-0 (-> src vector 2 z))
+          (f10-0 (-> src vector 2 w))
+          (f4-0 (-> src vector 3 y))
+          (f7-0 (-> src vector 3 z))
+          (f1-0 (-> src vector 3 w)))
+      (set! (-> dst vector 0 x)
+            (/ (- (+ (* f9-0 f6-0 f1-0) (* f2-0 f10-0 f4-0) (* f5-0 f3-0 f7-0))
+                  (+ (* f9-0 f10-0 f7-0) (* f5-0 f6-0 f4-0) (* f2-0 f3-0 f1-0)))
+               f0-0)))
+    (let ((f9-2 (-> src vector 1 x))
+          (f2-2 (-> src vector 1 z))
+          (f5-2 (-> src vector 1 w))
+          (f3-1 (-> src vector 2 x))
+          (f6-1 (-> src vector 2 z))
+          (f10-1 (-> src vector 2 w))
+          (f4-3 (-> src vector 3 x))
+          (f7-2 (-> src vector 3 z))
+          (f1-6 (-> src vector 3 w)))
+      (set! (-> dst vector 0 y)
+            (- (/ (- (+ (* f9-2 f6-1 f1-6) (* f2-2 f10-1 f4-3) (* f5-2 f3-1 f7-2))
+                     (+ (* f9-2 f10-1 f7-2) (* f5-2 f6-1 f4-3) (* f2-2 f3-1 f1-6)))
+                  f0-0))))
+    (let ((f9-4 (-> src vector 1 x))
+          (f2-4 (-> src vector 1 y))
+          (f5-4 (-> src vector 1 w))
+          (f3-2 (-> src vector 2 x))
+          (f6-2 (-> src vector 2 y))
+          (f10-2 (-> src vector 2 w))
+          (f4-6 (-> src vector 3 x))
+          (f7-4 (-> src vector 3 y))
+          (f1-13 (-> src vector 3 w)))
+      (set! (-> dst vector 0 z)
+            (/ (- (+ (* f9-4 f6-2 f1-13) (* f2-4 f10-2 f4-6) (* f5-4 f3-2 f7-4))
+                  (+ (* f9-4 f10-2 f7-4) (* f5-4 f6-2 f4-6) (* f2-4 f3-2 f1-13)))
+               f0-0)))
+    (let ((f9-6 (-> src vector 1 x))
+          (f2-6 (-> src vector 1 y))
+          (f5-6 (-> src vector 1 z))
+          (f3-3 (-> src vector 2 x))
+          (f6-3 (-> src vector 2 y))
+          (f10-3 (-> src vector 2 z))
+          (f4-9 (-> src vector 3 x))
+          (f7-6 (-> src vector 3 y))
+          (f1-19 (-> src vector 3 z)))
+      (set! (-> dst vector 0 w)
+            (- (/ (- (+ (* f9-6 f6-3 f1-19) (* f2-6 f10-3 f4-9) (* f5-6 f3-3 f7-6))
+                     (+ (* f9-6 f10-3 f7-6) (* f5-6 f6-3 f4-9) (* f2-6 f3-3 f1-19)))
+                  f0-0))))
+    (let ((f9-8 (-> src vector 0 y))
+          (f2-8 (-> src vector 0 z))
+          (f5-8 (-> src vector 0 w))
+          (f3-4 (-> src vector 2 y))
+          (f6-4 (-> src vector 2 z))
+          (f10-4 (-> src vector 2 w))
+          (f4-12 (-> src vector 3 y))
+          (f7-8 (-> src vector 3 z))
+          (f1-26 (-> src vector 3 w)))
+      (set! (-> dst vector 1 x)
+            (- (/ (- (+ (* f9-8 f6-4 f1-26) (* f2-8 f10-4 f4-12) (* f5-8 f3-4 f7-8))
+                     (+ (* f9-8 f10-4 f7-8) (* f5-8 f6-4 f4-12) (* f2-8 f3-4 f1-26)))
+                  f0-0))))
+    (let ((f9-10 (-> src vector 0 x))
+          (f2-10 (-> src vector 0 z))
+          (f5-10 (-> src vector 0 w))
+          (f3-5 (-> src vector 2 x))
+          (f6-5 (-> src vector 2 z))
+          (f10-5 (-> src vector 2 w))
+          (f4-15 (-> src vector 3 x))
+          (f7-10 (-> src vector 3 z))
+          (f1-33 (-> src vector 3 w)))
+      (set! (-> dst vector 1 y)
+            (/ (- (+ (* f9-10 f6-5 f1-33) (* f2-10 f10-5 f4-15) (* f5-10 f3-5 f7-10))
+                  (+ (* f9-10 f10-5 f7-10) (* f5-10 f6-5 f4-15) (* f2-10 f3-5 f1-33)))
+               f0-0)))
+    (let ((f9-12 (-> src vector 0 x))
+          (f2-12 (-> src vector 0 y))
+          (f5-12 (-> src vector 0 w))
+          (f3-6 (-> src vector 2 x))
+          (f6-6 (-> src vector 2 y))
+          (f10-6 (-> src vector 2 w))
+          (f4-18 (-> src vector 3 x))
+          (f7-12 (-> src vector 3 y))
+          (f1-39 (-> src vector 3 w)))
+      (set! (-> dst vector 1 z)
+            (- (/ (- (+ (* f9-12 f6-6 f1-39) (* f2-12 f10-6 f4-18) (* f5-12 f3-6 f7-12))
+                     (+ (* f9-12 f10-6 f7-12) (* f5-12 f6-6 f4-18) (* f2-12 f3-6 f1-39)))
+                  f0-0))))
+    (let ((f9-14 (-> src vector 0 x))
+          (f2-14 (-> src vector 0 y))
+          (f5-14 (-> src vector 0 z))
+          (f3-7 (-> src vector 2 x))
+          (f6-7 (-> src vector 2 y))
+          (f10-7 (-> src vector 2 z))
+          (f4-21 (-> src vector 3 x))
+          (f7-14 (-> src vector 3 y))
+          (f1-46 (-> src vector 3 z)))
+      (set! (-> dst vector 1 w)
+            (/ (- (+ (* f9-14 f6-7 f1-46) (* f2-14 f10-7 f4-21) (* f5-14 f3-7 f7-14))
+                  (+ (* f9-14 f10-7 f7-14) (* f5-14 f6-7 f4-21) (* f2-14 f3-7 f1-46)))
+               f0-0)))
+    (let ((f9-16 (-> src vector 0 y))
+          (f2-16 (-> src vector 0 z))
+          (f5-16 (-> src vector 0 w))
+          (f3-8 (-> src vector 1 y))
+          (f6-8 (-> src vector 1 z))
+          (f10-8 (-> src vector 1 w))
+          (f4-24 (-> src vector 3 y))
+          (f7-16 (-> src vector 3 z))
+          (f1-52 (-> src vector 3 w)))
+      (set! (-> dst vector 2 x)
+            (/ (- (+ (* f9-16 f6-8 f1-52) (* f2-16 f10-8 f4-24) (* f5-16 f3-8 f7-16))
+                  (+ (* f9-16 f10-8 f7-16) (* f5-16 f6-8 f4-24) (* f2-16 f3-8 f1-52)))
+               f0-0)))
+    (let ((f9-18 (-> src vector 0 x))
+          (f2-18 (-> src vector 0 z))
+          (f5-18 (-> src vector 0 w))
+          (f3-9 (-> src vector 1 x))
+          (f6-9 (-> src vector 1 z))
+          (f10-9 (-> src vector 1 w))
+          (f4-27 (-> src vector 3 x))
+          (f7-18 (-> src vector 3 z))
+          (f1-58 (-> src vector 3 w)))
+      (set! (-> dst vector 2 y)
+            (- (/ (- (+ (* f9-18 f6-9 f1-58) (* f2-18 f10-9 f4-27) (* f5-18 f3-9 f7-18))
+                     (+ (* f9-18 f10-9 f7-18) (* f5-18 f6-9 f4-27) (* f2-18 f3-9 f1-58)))
+                  f0-0))))
+    (let ((f9-20 (-> src vector 0 x))
+          (f2-20 (-> src vector 0 y))
+          (f5-20 (-> src vector 0 w))
+          (f3-10 (-> src vector 1 x))
+          (f6-10 (-> src vector 1 y))
+          (f10-10 (-> src vector 1 w))
+          (f4-30 (-> src vector 3 x))
+          (f7-20 (-> src vector 3 y))
+          (f1-65 (-> src vector 3 w)))
+      (set! (-> dst vector 2 z)
+            (/ (- (+ (* f9-20 f6-10 f1-65) (* f2-20 f10-10 f4-30) (* f5-20 f3-10 f7-20))
+                  (+ (* f9-20 f10-10 f7-20) (* f5-20 f6-10 f4-30) (* f2-20 f3-10 f1-65)))
+               f0-0)))
+    (let ((f9-22 (-> src vector 0 x))
+          (f2-22 (-> src vector 0 y))
+          (f5-22 (-> src vector 0 z))
+          (f3-11 (-> src vector 1 x))
+          (f6-11 (-> src vector 1 y))
+          (f10-11 (-> src vector 1 z))
+          (f4-33 (-> src vector 3 x))
+          (f7-22 (-> src vector 3 y))
+          (f1-71 (-> src vector 3 z)))
+      (set! (-> dst vector 2 w)
+            (- (/ (- (+ (* f9-22 f6-11 f1-71) (* f2-22 f10-11 f4-33) (* f5-22 f3-11 f7-22))
+                     (+ (* f9-22 f10-11 f7-22) (* f5-22 f6-11 f4-33) (* f2-22 f3-11 f1-71)))
+                  f0-0))))
+    (let ((f9-24 (-> src vector 0 y))
+          (f2-24 (-> src vector 0 z))
+          (f5-24 (-> src vector 0 w))
+          (f3-12 (-> src vector 1 y))
+          (f6-12 (-> src vector 1 z))
+          (f10-12 (-> src vector 1 w))
+          (f4-36 (-> src vector 2 y))
+          (f7-24 (-> src vector 2 z))
+          (f1-78 (-> src vector 2 w)))
+      (set! (-> dst vector 3 x)
+            (- (/ (- (+ (* f9-24 f6-12 f1-78) (* f2-24 f10-12 f4-36) (* f5-24 f3-12 f7-24))
+                     (+ (* f9-24 f10-12 f7-24) (* f5-24 f6-12 f4-36) (* f2-24 f3-12 f1-78)))
+                  f0-0))))
+    (let ((f9-26 (-> src vector 0 x))
+          (f2-26 (-> src vector 0 z))
+          (f5-26 (-> src vector 0 w))
+          (f3-13 (-> src vector 1 x))
+          (f6-13 (-> src vector 1 z))
+          (f10-13 (-> src vector 1 w))
+          (f4-39 (-> src vector 2 x))
+          (f7-26 (-> src vector 2 z))
+          (f1-85 (-> src vector 2 w)))
+      (set! (-> dst vector 3 y)
+            (/ (- (+ (* f9-26 f6-13 f1-85) (* f2-26 f10-13 f4-39) (* f5-26 f3-13 f7-26))
+                  (+ (* f9-26 f10-13 f7-26) (* f5-26 f6-13 f4-39) (* f2-26 f3-13 f1-85)))
+               f0-0)))
+    (let ((f9-28 (-> src vector 0 x))
+          (f2-28 (-> src vector 0 y))
+          (f5-28 (-> src vector 0 w))
+          (f3-14 (-> src vector 1 x))
+          (f6-14 (-> src vector 1 y))
+          (f10-14 (-> src vector 1 w))
+          (f4-42 (-> src vector 2 x))
+          (f7-28 (-> src vector 2 y))
+          (f1-91 (-> src vector 2 w)))
+      (set! (-> dst vector 3 z)
+            (- (/ (- (+ (* f9-28 f6-14 f1-91) (* f2-28 f10-14 f4-42) (* f5-28 f3-14 f7-28))
+                     (+ (* f9-28 f10-14 f7-28) (* f5-28 f6-14 f4-42) (* f2-28 f3-14 f1-91)))
+                  f0-0))))
+    (let ((f8-60 (-> src vector 0 x))
+          (f1-98 (-> src vector 0 y))
+          (f5-30 (-> src vector 0 z))
+          (f2-30 (-> src vector 1 x))
+          (f6-15 (-> src vector 1 y))
+          (f9-30 (-> src vector 1 z))
+          (f4-45 (-> src vector 2 x))
+          (f7-30 (-> src vector 2 y))
+          (f3-15 (-> src vector 2 z)))
+      (set! (-> dst vector 3 w)
+            (/ (- (+ (* f8-60 f6-15 f3-15) (* f1-98 f9-30 f4-45) (* f5-30 f2-30 f7-30))
+                  (+ (* f8-60 f9-30 f7-30) (* f5-30 f6-15 f4-45) (* f1-98 f2-30 f3-15)))
+               f0-0))))
+  dst)
+(defun matrix-y-angle ((mat matrix))
+  "If mat has its upper 3x3 as a rotation, gets the y axis rotation."
+  (let ((z-row (&-> mat data 8))) (atan (-> z-row 0) (-> z-row 2))))
+(defmethod transform-vectors! ((this matrix) (dst (inline-array vector)) (src (inline-array vector)) (count int))
+  "Transform many vectors. This acts like w = 1, even if it isn't. The value of w is copied."
+  (rlet ((vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf)
+         (vf5 :class vf)
+         (vf6 :class vf)
+         (vf7 :class vf)
+         (vf8 :class vf)
+         (acc :class vf)
+         (v1 :type int))
+    (init-vf0-vector)
+    ;; blez a3, L3
+    (when-goto (<= count 0) end)
+    ;; lqc2 vf1, 0(a0)
+    (.lvf vf1 (-> this vector 0))
+    ;; lqc2 vf2, 16(a0)
+    (.lvf vf2 (-> this vector 1))
+    ;; lqc2 vf3, 32(a0)
+    (.lvf vf3 (-> this vector 2))
+    ;; lqc2 vf4, 48(a0)
+    (.lvf vf4 (-> this vector 3))
+    ;; lqc2 vf5, 0(a2)
+    (.lvf vf5 (-> src 0))
+    ;; lqc2 vf6, 16(a2)
+    (.lvf vf6 (-> src 1))
+    (label loop-top)
+    ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+    ;;vmulaw.xyzw acc, vf4, vf0
+    (.mul.w.vf acc vf4 vf0)
+    ;; lqc2 vf7, 32(a2)
+    (.lvf vf7 (-> src 2))
+    ;;vmaddax.xyzw acc, vf1, vf5
+    (.add.mul.x.vf acc vf1 vf5 acc)
+    ;;lqc2 vf8, 48(a2)
+    (.lvf vf8 (-> src 3))
+    ;;vmadday.xyzw acc, vf2, vf5
+    (.add.mul.y.vf acc vf2 vf5 acc)
+    ;;daddiu a2, a2, 64
+    ;;(&+! src 64)
+    (set! src (the (inline-array vector) (+ 64 (the int src))))
+    ;;vmaddz.xyz vf5, vf3, vf5
+    (.add.mul.z.vf.xyz vf5 vf3 vf5 acc)
+    ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+    ;;daddiu v1, a3, -1
+    (set! v1 (- count 1))
+    ;;vmulaw.xyzw acc, vf4, vf0
+    (.mul.w.vf acc vf4 vf0)
+    ;;vmaddax.xyzw acc, vf1, vf6
+    (.add.mul.x.vf acc vf1 vf6 acc)
+    ;; vmadday.xyzw acc, vf2, vf6
+    (.add.mul.y.vf acc vf2 vf6 acc)
+    ;; vmaddz.xyz vf6, vf3, vf6
+    (.add.mul.z.vf.xyz vf6 vf3 vf6 acc)
+    ;;sqc2 vf5, 0(a1)
+    (.svf (-> dst 0) vf5)
+    ;;beq v1, r0, L3
+    ;;vmulaw.xyzw acc, vf4, vf0
+    (.mul.w.vf acc vf4 vf0)
+    (when-goto (zero? v1) end)
+    ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+    ;;vmaddax.xyzw acc, vf1, vf7
+    (.add.mul.x.vf acc vf1 vf7 acc)
+    ;;daddiu v1, v1, -1
+    (+! v1 -1)
+    ;;vmadday.xyzw acc, vf2, vf7
+    (.add.mul.y.vf acc vf2 vf7 acc)
+    ;;lqc2 vf5, 0(a2)
+    (.lvf vf5 (-> src 0))
+    ;;vmaddz.xyz vf7, vf3, vf7
+    (.add.mul.z.vf.xyz vf7 vf3 vf7 acc)
+    ;;sqc2 vf6, 16(a1)
+    (.svf (-> dst 1) vf6)
+    ;;beq v1, r0, L3
+    ;;vmulaw.xyzw acc, vf4, vf0
+    (.mul.w.vf acc vf4 vf0)
+    (when-goto (zero? v1) end)
+    ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+    ;;vmaddax.xyzw acc, vf1, vf8
+    (.add.mul.x.vf acc vf1 vf8 acc)
+    ;;daddiu v1, v1, -1
+    (+! v1 -1)
+    ;;vmadday.xyzw acc, vf2, vf8
+    (.add.mul.y.vf acc vf2 vf8 acc)
+    ;;lqc2 vf6, 16(a2)
+    (.lvf vf6 (-> src 1))
+    ;;vmaddz.xyz vf8, vf3, vf8
+    (.add.mul.z.vf.xyz vf8 vf3 vf8 acc)
+    ;;sqc2 vf7, 32(a1)
+    (.svf (-> dst 2) vf7)
+    ;;beq v1, r0, L3
+    ;;daddiu a1, a1, 64
+    ;;(&!+ dst 64)
+    (set! dst (the (inline-array vector) (+ 64 (the int dst))))
+    (when-goto (zero? v1) end)
+    ;;daddiu a3, v1, -1
+    (set! count (- v1 1))
+    ;;sqc2 vf8, -16(a1)
+    (.svf dst vf8 :offset -16)
+    (when-goto (not (zero? count)) loop-top)
+    (label end)
+    (none)))
+
+;; ---- goal_src/jak1/engine/math/quaternion.gc ----
+(bundles "ENGINE.CGO" "GAME.CGO")
+(require "engine/math/quaternion-h.gc")
+(require "engine/math/matrix.gc")
+(defmethod inspect ((this quaternion))
+  "Print a quaternion. Prints the values and axis-angle"
+  (format #t "[~8x] quaternion~%" this)
+  (format #t "~T[~F] [~F] [~F] [~F]~%" (-> this x) (-> this y) (-> this z) (-> this w))
+  (let ((f0-5 (/ 1.0 (sqrtf (+ (* (-> this x) (-> this x)) (* (-> this y) (-> this y)) (* (-> this z) (-> this z)))))))
+    (format #t "~Taxis: ~F ~F ~F" (* f0-5 (-> this x)) (* f0-5 (-> this y)) (* f0-5 (-> this z))))
+  (let ((f0-9 (* 2.0 (acos (-> this w))))) (format #t "~T~Tangle: (deg ~R)~%" f0-9))
+  this)
+(defun quaternion-axis-angle! ((quat quaternion) (x float) (y float) (z float) (angle float))
+  "Construct a quaternion from an axis and angle. The axis should be normalized."
+  (let* ((f28-0 (* 0.5 angle))
+         (f30-0 (sin f28-0))
+         (f0-1 (cos f28-0)))
+    (set! (-> quat x) (* x f30-0))
+    (set! (-> quat y) (* y f30-0))
+    (set! (-> quat z) (* z f30-0))
+    (set! (-> quat w) f0-1))
+  quat)
+(defun quaternion-vector-angle! ((quat quaternion) (axis vector) (angle float))
+  "Construct a quaternion from an axis and angle. The axis should be normalized."
+  (let* ((f28-0 (* 0.5 angle))
+         (f30-0 (sin f28-0))
+         (f0-1 (cos f28-0)))
+    (set! (-> quat x) (* (-> axis x) f30-0))
+    (set! (-> quat y) (* (-> axis y) f30-0))
+    (set! (-> quat z) (* (-> axis z) f30-0))
+    (set! (-> quat w) f0-1))
+  quat)
+(defun vector-angle<-quaternion! ((arg0 vector) (arg1 quaternion))
+  "Convert the quaternion arg1 to axis-angle form and store in arg0 (angle goes in w)"
+  (let* ((f0-0 1.0)
+         (f1-0 1.0)
+         (f2-0 (-> arg1 w))
+         (f30-0 (/ f0-0 (sqrtf (- f1-0 (* f2-0 f2-0)))))
+         (f0-3 (* 2.0 (acos-rad (-> arg1 w)))))
+    (set! (-> arg0 x) (* (-> arg1 x) f30-0))
+    (set! (-> arg0 y) (* (-> arg1 y) f30-0))
+    (set! (-> arg0 z) (* (-> arg1 z) f30-0))
+    (set! (-> arg0 w) f0-3))
+  arg0)
+(defun quaternion-zero! ((arg0 quaternion))
+  "Set quaternion to all 0's"
+  (set! (-> arg0 vec quad) (the-as uint128 0))
+  arg0)
+(defun quaternion-identity! ((arg0 quaternion))
+  "Set quaternion to 0,0,0,1 (identity)"
+  (set! (-> arg0 vec quad) (the-as uint128 0))
+  (set! (-> arg0 w) 1.0)
+  arg0)
+(defun quaternion-i! ((arg0 quaternion))
+  "Create unit i quaternion"
+  (set! (-> arg0 vec quad) (the-as uint128 0))
+  (set! (-> arg0 x) 1.0)
+  arg0)
+(defun quaternion-j! ((arg0 quaternion))
+  "Create unit j quaternion."
+  (set! (-> arg0 vec quad) (the-as uint128 0))
+  (set! (-> arg0 y) 1.0)
+  arg0)
+(defun quaternion-k! ((arg0 quaternion))
+  "Create unit k quaternion"
+  (set! (-> arg0 vec quad) (the-as uint128 0))
+  (set! (-> arg0 z) 1.0)
+  arg0)
+(defun quaternion-copy! ((arg0 quaternion) (arg1 quaternion))
+  "Set arg0 = arg1"
+  (set! (-> arg0 vec quad) (-> arg1 vec quad))
+  arg0)
+(defun quaternion-set! ((arg0 quaternion) (arg1 float) (arg2 float) (arg3 float) (arg4 float))
+  "Set arg0 = [arg1, arg2, arg3, arg4]"
+  (set! (-> arg0 x) arg1)
+  (set! (-> arg0 y) arg2)
+  (set! (-> arg0 z) arg3)
+  (set! (-> arg0 w) arg4)
+  arg0)
+(defun quaternion+! ((arg0 quaternion) (arg1 quaternion) (arg2 quaternion))
+  "Add quaternions as vectors."
+  (rlet ((vf1 :class vf)
+         (vf2 :class vf))
+    (.lvf vf1 (&-> arg1 vec quad))
+    (.lvf vf2 (&-> arg2 vec quad))
+    (.add.vf vf1 vf1 vf2)
+    (.svf (&-> arg0 vec quad) vf1)
+    arg0))
+(defun quaternion-! ((arg0 quaternion) (arg1 quaternion) (arg2 quaternion))
+  "Subtract quaternions as vectors."
+  (rlet ((vf1 :class vf)
+         (vf2 :class vf))
+    (.lvf vf1 (&-> arg1 vec quad))
+    (.lvf vf2 (&-> arg2 vec quad))
+    (.sub.vf vf1 vf1 vf2)
+    (.svf (&-> arg0 vec quad) vf1)
+    arg0))
+(defun quaternion-negate! ((arg0 quaternion) (arg1 quaternion))
+  "Set arg0 = -arg1."
+  (rlet ((vf1 :class vf)
+         (vf2 :class vf))
+    (.lvf vf1 (&-> arg1 vec quad))
+    ;;(.sub.vf vf2 vf2 vf2)
+    (.xor.vf vf2 vf2 vf2)
+    (.sub.vf vf1 vf2 vf1)
+    (.svf (&-> arg0 vec quad) vf1)
+    arg0))
+(defun quaternion-conjugate! ((arg0 quaternion) (arg1 quaternion))
+  "Set arg0 to the conjugate of arg1 (negate only ijk).
+   If arg1 is normalized, this is equivalent to the inverse
+   NOTE: this gives you the inverse rotation."
+  (rlet ((vf1 :class vf)
+         (vf2 :class vf))
+    (.lvf vf1 (&-> arg1 vec quad))
+    ;;(.sub.vf vf2 vf2 vf2)
+    (.xor.vf vf2 vf2 vf2)
+    (.sub.vf.xyz vf2 vf2 vf1)
+    (.add.vf.w vf2 vf2 vf1)
+    (.svf (&-> arg0 vec quad) vf2)
+    arg0))
+(defun quaternion-float*! ((arg0 quaternion) (arg1 quaternion) (arg2 float))
+  "Multiply each element"
+  (rlet ((vf1 :class vf)
+         (vf2 :class vf))
+    (.lvf vf1 (&-> arg1 vec quad))
+    (.mov vf2 arg2)
+    (.mul.x.vf vf1 vf1 vf2)
+    (.svf (&-> arg0 vec quad) vf1)
+    arg0))
+(defun quaternion-float/! ((arg0 quaternion) (arg1 quaternion) (arg2 float))
+  "Divide each element"
+  (let ((f0-1 (/ 1.0 arg2))) (quaternion-float*! arg0 arg1 f0-1))
+  arg0)
+(defun quaternion-norm2 ((arg0 quaternion))
+  "Get the squared norm of a quaternion"
+  (local-vars (v0-0 float))
+  (rlet ((acc :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf))
+    (init-vf0-vector)
+    (.lvf vf1 (&-> arg0 vec quad))
+    (.mul.vf vf1 vf1 vf1)
+    (.add.z.vf.w acc vf1 vf1)
+    (.add.mul.y.vf.w acc vf0 vf1 acc)
+    (.add.mul.x.vf.w vf1 vf0 vf1 acc)
+    (.add.w.vf vf1 vf0 vf1)
+    (.mov v0-0 vf1)
+    v0-0))
+(defun quaternion-norm ((arg0 quaternion))
+  "Get the norm of a quaternion."
+  (local-vars (v1-1 float))
+  (rlet ((acc :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf))
+    (init-vf0-vector)
+    (.lvf vf1 (&-> arg0 vec quad))
+    (.mul.vf vf1 vf1 vf1)
+    (.add.z.vf.w acc vf1 vf1)
+    (.add.mul.y.vf.w acc vf0 vf1 acc)
+    (.add.mul.x.vf.w vf1 vf0 vf1 acc)
+    (.add.w.vf vf1 vf0 vf1)
+    (.mov v1-1 vf1)
+    (sqrtf v1-1)))
+(defun quaternion-normalize! ((arg0 quaternion))
+  "Normalize a quaternion"
+  (rlet ((acc :class vf)
+         (Q :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf))
+    (init-vf0-vector)
+    (.lvf vf1 (&-> arg0 vec quad))
+    (.mul.vf vf2 vf1 vf1)
+    (.add.z.vf.w acc vf2 vf2)
+    (.add.mul.y.vf.w acc vf0 vf2 acc)
+    (.add.mul.x.vf.w vf2 vf0 vf2 acc)
+    (.isqrt.vf Q vf0 vf2 :fsf #b11 :ftf #b11)
+    ;;(.wait.vf)
+    (.mul.vf vf2 vf1 Q)
+    ;;(.nop.vf)
+    ;;(.nop.vf)
+    (.svf (&-> arg0 vec quad) vf2)
+    arg0))
+(defun quaternion-inverse! ((arg0 quaternion) (arg1 quaternion))
+  "Invert a quaternion. The inverse will satisfy q * q^-1 = identity, even if q is not normalized.
+   If your quaternion is normalized, it is faster/more accurate to do quaternion-conjugate!"
+  (rlet ((acc :class vf)
+         (Q :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf))
+    (init-vf0-vector)
+    (.lvf vf1 (&-> arg1 vec quad))
+    (.mul.vf vf2 vf1 vf1)
+    ;; (.sub.vf vf3 vf3 vf3)
+    (.xor.vf vf3 vf3 vf3)
+    (.add.z.vf.w acc vf2 vf2)
+    (.add.mul.y.vf.w acc vf0 vf2 acc)
+    (.add.mul.x.vf.w vf2 vf0 vf2 acc)
+    (.sub.vf.xyz vf3 vf3 vf1)
+    (.div.vf Q vf0 vf2 :fsf #b11 :ftf #b11)
+    (.add.vf.w vf3 vf3 vf1)
+    (.wait.vf)
+    (.mul.vf vf3 vf3 Q)
+    (.nop.vf)
+    (.nop.vf)
+    (.svf (&-> arg0 vec quad) vf3)
+    arg0))
+(defun quaternion-dot ((arg0 quaternion) (arg1 quaternion))
+  "Treat quaternions as vectors and take the dot product."
+  (local-vars (v0-0 float))
+  (rlet ((acc :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf))
+    (init-vf0-vector)
+    (.lvf vf1 (&-> arg0 vec quad))
+    (.lvf vf2 (&-> arg1 vec quad))
+    (.mul.vf vf1 vf1 vf2)
+    (.add.z.vf.w acc vf1 vf1)
+    (.add.mul.y.vf.w acc vf0 vf1 acc)
+    (.add.mul.x.vf.w vf1 vf0 vf1 acc)
+    (.add.w.vf vf1 vf0 vf1)
+    (.mov v0-0 vf1)
+    v0-0))
+;; SKIP (PROPER corpus defines it): defun quaternion*!
+(defun quaternion-right-mult-matrix! ((arg0 matrix) (arg1 quaternion))
+  "Place quaternion coefficients into a matrix.
+   You can convert a quaternion to a matrix by taking the product of this
+   right-mult and left-mult matrix, but this method is not used.
+   Instead, quaternion->matrix is a more efficient implementation."
+  (let ((f3-0 (-> arg1 x))
+        (f2-0 (-> arg1 y))
+        (f1-0 (-> arg1 z))
+        (f0-0 (-> arg1 w)))
+    (set! (-> arg0 vector 0 x) f0-0)
+    (set! (-> arg0 vector 0 y) f1-0)
+    (set! (-> arg0 vector 0 z) (- f2-0))
+    (set! (-> arg0 vector 0 w) f3-0)
+    (set! (-> arg0 vector 1 x) (- f1-0))
+    (set! (-> arg0 vector 1 y) f0-0)
+    (set! (-> arg0 vector 1 z) f3-0)
+    (set! (-> arg0 vector 1 w) f2-0)
+    (set! (-> arg0 vector 2 x) f2-0)
+    (set! (-> arg0 vector 2 y) (- f3-0))
+    (set! (-> arg0 vector 2 z) f0-0)
+    (set! (-> arg0 vector 2 w) f1-0)
+    (set! (-> arg0 vector 3 x) (- f3-0))
+    (set! (-> arg0 vector 3 y) (- f2-0))
+    (set! (-> arg0 vector 3 z) (- f1-0))
+    (set! (-> arg0 vector 3 w) f0-0))
+  arg0)
+(defun quaternion-left-mult-matrix! ((arg0 matrix) (arg1 quaternion))
+  "Place quaternion coefficients into a matrix. Unused."
+  (let ((f2-0 (-> arg1 x))
+        (f1-0 (-> arg1 y))
+        (f0-0 (-> arg1 z)))
+    (let ((f3-0 (-> arg1 w)))
+      (set! (-> arg0 vector 0 x) f2-0)
+      (set! (-> arg0 vector 0 y) f3-0)
+      (set! (-> arg0 vector 0 z) (- f0-0))
+      (set! (-> arg0 vector 0 w) f1-0)
+      (set! (-> arg0 vector 1 x) f1-0)
+      (set! (-> arg0 vector 1 y) f0-0)
+      (set! (-> arg0 vector 1 z) f3-0)
+      (set! (-> arg0 vector 1 w) (- f3-0))
+      (set! (-> arg0 vector 2 x) f0-0)
+      (set! (-> arg0 vector 2 y) (- f1-0))
+      (set! (-> arg0 vector 2 z) f2-0)
+      (set! (-> arg0 vector 2 w) f3-0)
+      (set! (-> arg0 vector 3 x) f3-0))
+    (set! (-> arg0 vector 3 y) (- f2-0))
+    (set! (-> arg0 vector 3 z) (- f1-0))
+    (set! (-> arg0 vector 3 w) (- f0-0)))
+  arg0)
+(defun quaternion->matrix ((arg0 matrix) (arg1 quaternion))
+  "Convert quaternion to matrix."
+  (rlet ((acc :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf)
+         (vf5 :class vf))
+    (init-vf0-vector)
+    (.lvf vf1 (&-> arg1 vec quad))
+    (.add.vf vf5 vf1 vf1)
+    (.add.w.vf.x vf2 vf0 vf1)
+    (.add.z.vf.y vf2 vf0 vf1)
+    (.sub.y.vf.z vf2 vf0 vf1)
+    (.sub.w.vf.w vf2 vf0 vf0)
+    (.sub.z.vf.x vf3 vf0 vf1)
+    (.add.w.vf.y vf3 vf0 vf1)
+    (.add.x.vf.z vf3 vf0 vf1)
+    (.sub.w.vf.w vf3 vf0 vf0)
+    (.add.y.vf.x vf4 vf0 vf1)
+    (.sub.x.vf.y vf4 vf0 vf1)
+    (.add.w.vf.z vf4 vf0 vf1)
+    (.sub.w.vf.w vf4 vf0 vf0)
+    (.outer.product.a.vf acc vf5 vf2)
+    (.outer.product.b.vf vf2 vf2 vf5 acc)
+    (.outer.product.a.vf acc vf5 vf3)
+    (.outer.product.b.vf vf3 vf3 vf5 acc)
+    (.outer.product.a.vf acc vf5 vf4)
+    (.outer.product.b.vf vf4 vf4 vf5 acc)
+    (.add.w.vf.x vf2 vf2 vf0)
+    (.add.w.vf.y vf3 vf3 vf0)
+    (.add.w.vf.z vf4 vf4 vf0)
+    (.svf (&-> arg0 vector 3 quad) vf0)
+    (.svf (&-> arg0 vector 0 quad) vf2)
+    (.svf (&-> arg0 vector 1 quad) vf3)
+    (.svf (&-> arg0 vector 2 quad) vf4)
+    arg0))
+(defun matrix->quaternion ((arg0 quaternion) (arg1 matrix))
+  "Convert a rotation matrix to a quaternion."
+  (let ((f0-2 (+ (-> arg1 vector 0 x) (-> arg1 vector 1 y) (-> arg1 vector 2 z))))
+    (cond
+      ((< 0.0 f0-2)
+       (let ((f0-4 (sqrtf (+ 1.0 f0-2))))
+         (set! (-> arg0 w) (* 0.5 f0-4))
+         (let ((f0-5 (/ 0.5 f0-4)))
+           (set! (-> arg0 x) (* f0-5 (- (-> arg1 vector 1 z) (-> arg1 vector 2 y))))
+           (set! (-> arg0 y) (* f0-5 (- (-> arg1 vector 2 x) (-> arg1 vector 0 z))))
+           (set! (-> arg0 z) (* f0-5 (- (-> arg1 vector 0 y) (-> arg1 vector 1 x)))))))
+      (else
+       (let ((a2-0 0)
+             (a3-0 1)
+             (v1-1 2))
+         (when (< (-> arg1 vector 0 x) (-> arg1 vector 1 y))
+           (set! a2-0 1)
+           (set! a3-0 2)
+           (set! v1-1 0))
+         (when (< (-> (the-as (pointer float) (+ (+ (* a2-0 4) (* a2-0 16)) (the-as int arg1)))) (-> arg1 vector 2 z))
+           (set! a2-0 2)
+           (set! a3-0 0)
+           (set! v1-1 1))
+         (let ((f0-12 (sqrtf (+ (- 1.0
+                                   (+ (-> (the-as (pointer float) (+ (+ (* a3-0 4) (* a3-0 16)) (the-as int arg1))))
+                                      (-> (the-as (pointer float) (+ (+ (* v1-1 4) (* v1-1 16)) (the-as int arg1))))))
+                                (-> (the-as (pointer float) (+ (+ (* a2-0 4) (* a2-0 16)) (the-as int arg1))))))))
+           (set! (-> arg0 data a2-0) (* 0.5 f0-12))
+           (if (!= f0-12 0.0) (set! f0-12 (/ 0.5 f0-12)))
+           (set! (-> arg0 w)
+                 (* (- (-> (the-as (pointer float) (+ (+ (* v1-1 4) (* a3-0 16)) (the-as int arg1))))
+                       (-> (the-as (pointer float) (+ (+ (* a3-0 4) (* v1-1 16)) (the-as int arg1)))))
+                    f0-12))
+           (set! (-> arg0 data a3-0)
+                 (* (+ (-> (the-as (pointer float) (+ (+ (* a3-0 4) (* a2-0 16)) (the-as int arg1))))
+                       (-> (the-as (pointer float) (+ (+ (* a2-0 4) (* a3-0 16)) (the-as int arg1)))))
+                    f0-12))
+           (set! (-> arg0 data v1-1)
+                 (* (+ (-> (the-as (pointer float) (+ (+ (* v1-1 4) (* a2-0 16)) (the-as int arg1))))
+                       (-> (the-as (pointer float) (+ (+ (* a2-0 4) (* v1-1 16)) (the-as int arg1)))))
+                    f0-12)))))))
+  arg0)
+(defun matrix-with-scale->quaternion ((arg0 quaternion) (arg1 matrix))
+  "Convert a matrix with a rotation and scale into a quaternion (just the rotation)"
+  (rlet ((vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf)
+         (vf5 :class vf)
+         (vf6 :class vf)
+         (vf7 :class vf))
+    (let ((v1-0 (new-stack-matrix0)))
+      ;; compute norm of rows of rotation matrix (vector-dot does only xyz)
+      (let ((f0-2 (vector-dot (-> arg1 vector 0) (-> arg1 vector 0))))
+        (let ((f1-3 (vector-dot (-> arg1 vector 1) (-> arg1 vector 1))))
+          (let* ((f2-4 (vector-dot (-> arg1 vector 2) (-> arg1 vector 2)))
+                 ;; compute scaling factors.
+                 (f0-4 (/ 1.0 (sqrtf f0-2)))
+                 (f1-5 (/ 1.0 (sqrtf f1-3)))
+                 (f2-6 (/ 1.0 (sqrtf f2-4))))
+            ;; load the origin matrix.
+            (.lvf vf1 (&-> arg1 vector 0 quad))
+            (.lvf vf2 (&-> arg1 vector 1 quad))
+            (.lvf vf3 (&-> arg1 vector 2 quad))
+            (.lvf vf4 (&-> arg1 vector 3 quad))
+            ;; move scaling factors into vector regs
+            (let ((a1-1 f0-4)) (.mov vf5 a1-1))
+            (let ((a1-2 f1-5)) (.mov vf6 a1-2))
+            (let ((a1-3 f2-6)) (.mov vf7 a1-3)))))
+      ;; scale!
+      (.mul.x.vf vf1 vf1 vf5)
+      (.mul.x.vf vf2 vf2 vf6)
+      (.mul.x.vf vf3 vf3 vf7)
+      ;; store in temp matrix
+      (.svf (&-> v1-0 vector 0 quad) vf1)
+      (.svf (&-> v1-0 vector 1 quad) vf2)
+      (.svf (&-> v1-0 vector 2 quad) vf3)
+      (.svf (&-> v1-0 vector 3 quad) vf4)
+      ;; and convert!
+      (matrix->quaternion arg0 v1-0))))
+(defun quaternion-vector-len ((arg0 quaternion))
+  "Assuming quaternion is normalized, get the length of the xyz part."
+  (let ((f0-0 1.0)
+        (f1-0 (-> arg0 w)))
+    ;; sqrt(1 - w^2) = sqrt(x^2 + y^2 + z^2) = length
+    (sqrtf (- f0-0 (* f1-0 f1-0)))))
+(defun quaternion-log! ((arg0 quaternion) (arg1 quaternion))
+  "Take the log of a quaternion. Unused."
+  (cond
+    ((= (-> arg1 w) 0.0)
+     (set! (-> arg0 x) (* 1.5707963 (-> arg1 x)))
+     (set! (-> arg0 y) (* 1.5707963 (-> arg1 y)))
+     (set! (-> arg0 z) (* 1.5707963 (-> arg1 z))))
+    (else
+     (let* ((f30-0 (quaternion-vector-len arg1))
+            (f0-9 (/ (atan2-rad (-> arg1 w) f30-0) f30-0)))
+       (set! (-> arg0 x) (* (-> arg1 x) f0-9))
+       (set! (-> arg0 y) (* (-> arg1 y) f0-9))
+       (set! (-> arg0 z) (* (-> arg1 z) f0-9)))))
+  arg0)
+(defun quaternion-exp! ((arg0 quaternion) (arg1 quaternion))
+  "Quaternion exponentiation. Unused"
+  (let ((f30-0 (vector-length (the-as vector arg1))))
+    (cond
+      ((= f30-0 0.0) (set! (-> arg0 x) 0.0) (set! (-> arg0 y) 0.0) (set! (-> arg0 z) 0.0) (set! (-> arg0 w) 1.0))
+      (else
+       (let ((s5-0 (new 'stack-no-clear 'vector)))
+         (sincos-rad! (the-as (pointer float) s5-0) f30-0)
+         (let ((f0-6 (/ (-> s5-0 x) f30-0)))
+           (set! (-> arg0 x) (* (-> arg1 x) f0-6))
+           (set! (-> arg0 y) (* (-> arg1 y) f0-6))
+           (set! (-> arg0 z) (* (-> arg1 z) f0-6)))
+         (set! (-> arg0 w) (-> s5-0 y))))))
+  arg0)
+(defun quaternion-slerp! ((arg0 quaternion) (arg1 quaternion) (arg2 quaternion) (arg3 float))
+  "Real quaternion slerp. Spherical-linear interpolation is a nice way to interpolate
+   between quaternions."
+  (local-vars (v1-7 float))
+  (rlet ((acc :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf))
+    (let ((f0-0 (quaternion-dot arg1 arg2))
+          (f30-0 1.0))
+      (when (< f0-0 0.0)
+        (set! f0-0 (- f0-0))
+        (set! f30-0 -1.0))
+      (cond
+        ((< (- 1.0 f0-0) 0.0001)
+         (let ((v1-2 (- 1.0 arg3))) (.mov vf1 v1-2))
+         (let ((v1-3 (* arg3 f30-0))) (.mov vf2 v1-3))
+         (.lvf vf3 (&-> arg1 vec quad))
+         (.lvf vf4 (&-> arg2 vec quad))
+         (.mul.x.vf acc vf3 vf1)
+         (.add.mul.x.vf vf3 vf4 vf2 acc)
+         (.svf (&-> arg0 vec quad) vf3)
+         (quaternion-normalize! arg0))
+        (else
+         (let* ((f1-4 1.0)
+                (f2-1 f0-0)
+                (f1-6 (sqrtf (- f1-4 (* f2-1 f2-1))))
+                (f0-6 (/ (- f1-6 f0-0) (+ f1-6 f0-0)))
+                (f28-0 (/ 1.0 f1-6)))
+           (let ((f0-7 (atan-series-rad f0-6))
+                 (s2-0 (new 'stack-no-clear 'vector)))
+             (set! (-> s2-0 x) (* (- 1.0 arg3) f0-7))
+             (set! (-> s2-0 y) (* arg3 f0-7 f30-0))
+             (vector-sin-rad! s2-0 s2-0)
+             (.lvf vf1 (&-> s2-0 quad)))
+           (let ((v1-6 f28-0)) (.mov vf2 v1-6)))
+         (.mul.x.vf vf1 vf1 vf2)
+         (.lvf vf3 (&-> arg1 vec quad))
+         (.lvf vf4 (&-> arg2 vec quad))
+         (.mul.x.vf acc vf3 vf1)
+         (.add.mul.y.vf vf3 vf4 vf1 acc)
+         (.svf (&-> arg0 vec quad) vf3)
+         (.mov v1-7 vf3))))
+    arg0))
+(defun quaternion-pseudo-slerp! ((arg0 quaternion) (arg1 quaternion) (arg2 quaternion) (arg3 float))
+  "This is a bad interpolation between quaternions. It lerps then normalizes.
+   It will behave extremely poorly for 180 rotations.
+   It is unused."
+  (rlet ((acc :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf))
+    (let ((f1-0 (quaternion-dot arg1 arg2))
+          (f0-0 1.0))
+      (when (< f1-0 0.0)
+        (- f1-0)
+        (set! f0-0 -1.0))
+      (let ((v1-2 (- 1.0 arg3))) (.mov vf1 v1-2))
+      (let ((v1-3 (* arg3 f0-0))) (.mov vf2 v1-3)))
+    (.lvf vf3 (&-> arg1 vec quad))
+    (.lvf vf4 (&-> arg2 vec quad))
+    (.mul.x.vf acc vf3 vf1)
+    (.add.mul.x.vf vf3 vf4 vf2 acc)
+    (.svf (&-> arg0 vec quad) vf3)
+    (quaternion-normalize! arg0)
+    arg0))
+(defmacro quaternion-vompula-hack (vf-out vf-in)
+  `(let ((in-vec (new 'stack-no-clear 'vector))
+        (out-vec (new 'stack-no-clear 'vector)))
+    (.svf (&-> in-vec quad) ,vf-in)
+    (set! (-> out-vec x) (* (-> in-vec y) (-> in-vec z)))
+    (set! (-> out-vec y) (* (-> in-vec z) (-> in-vec x)))
+    (set! (-> out-vec z) (* (-> in-vec x) (-> in-vec y)))
+    ;;(set! (-> out-vec w) (-> in-vec w))
+    (.lvf ,vf-out (&-> out-vec quad))))
+(defun quaternion-zxy! ((arg0 quaternion) (arg1 vector))
+  "Make a quaternion from a sequence of z, x, y axis rotations."
+  (rlet ((acc :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf)
+         (vf5 :class vf)
+         (vf6 :class vf)
+         (vf7 :class vf))
+    (init-vf0-vector)
+    (let ((s4-0 (new 'stack-no-clear 'vector))
+          (gp-0 (new 'stack-no-clear 'vector))
+          (s5-0 (new 'stack-no-clear 'vector)))
+      (vector-rad<-vector-deg/2! s4-0 arg1)
+      (vector-sincos-rad! gp-0 s5-0 s4-0)
+      (.lvf vf1 (&-> gp-0 quad))
+      (.lvf vf2 (&-> s5-0 quad)))
+    (.mul.x.vf.w vf4 vf0 vf1)
+    (.add.vf.xyz vf4 vf0 vf2)
+    (.sub.vf.yz vf4 vf0 vf4)
+    (.add.vf.xyz vf3 vf0 vf1)
+    (.mul.x.vf.w vf3 vf0 vf2)
+    (.outer.product.a.vf acc vf1 vf1)
+    (.outer.product.b.vf vf6 vf0 vf0 acc)
+    (.outer.product.a.vf acc vf2 vf2)
+    (.outer.product.b.vf vf5 vf0 vf0 acc)
+    (.mul.x.vf.w vf6 vf0 vf6)
+    (.mul.x.vf.w vf5 vf0 vf5)
+    (.mul.vf acc vf6 vf4)
+    (.add.mul.vf vf7 vf5 vf3 acc)
+    (.svf (&-> arg0 vec quad) vf7)
+    arg0))
+(defun vector-x-quaternion! ((arg0 vector) (arg1 quaternion))
+  "Get the first row of the rotation matrix for this quaternion"
+  (let ((s5-0 (new-stack-matrix0)))
+    (quaternion->matrix s5-0 arg1)
+    (set! (-> arg0 quad) (-> (the-as (pointer uint128) (-> s5-0 vector)) 0)))
+  arg0)
+(defun vector-y-quaternion! ((arg0 vector) (arg1 quaternion))
+  "Get the second row of the rotation matrix for this quaternion"
+  (let ((s5-0 (new-stack-matrix0)))
+    (quaternion->matrix s5-0 arg1)
+    (set! (-> arg0 quad) (-> (the-as (pointer uint128) (-> s5-0 vector 1)) 0)))
+  arg0)
+(defun vector-z-quaternion! ((arg0 vector) (arg1 quaternion))
+  "Get the third row of the rotation matrix for this quaternion"
+  (let ((s5-0 (new-stack-matrix0)))
+    (quaternion->matrix s5-0 arg1)
+    (set! (-> arg0 quad) (-> (the-as (pointer uint128) (-> s5-0 vector 2)) 0)))
+  arg0)
+(defun quaternion-y-angle ((arg0 quaternion))
+  "Get the y rotation angle. Not very efficient"
+  (let ((v1-1 (vector-z-quaternion! (new 'stack-no-clear 'vector) arg0))) (atan (-> v1-1 x) (-> v1-1 z))))
+(defun quaternion-vector-y-angle ((arg0 quaternion) (arg1 vector))
+  "Not sure. Angle between quaternion and axis, projected in xz plane?"
+  (let ((f30-0 (quaternion-y-angle arg0))
+        (f0-2 (atan (-> arg1 x) (-> arg1 z))))
+    (deg-diff f30-0 f0-2)))
+(defun quaternion-rotate-local-x! ((arg0 quaternion) (arg1 quaternion) (arg2 float))
+  "Rotate existing quaternion along x axis."
+  (let ((a2-1 (quaternion-vector-angle! (new-stack-quaternion0) (new 'static 'vector :x 1.0 :w 1.0) arg2)))
+    (quaternion-normalize! (quaternion*! arg0 arg1 a2-1))))
+(defun quaternion-rotate-local-y! ((arg0 quaternion) (arg1 quaternion) (arg2 float))
+  "Rotate existing quaternion along y axis"
+  (let ((a2-1 (quaternion-vector-angle! (new-stack-quaternion0) (new 'static 'vector :y 1.0 :w 1.0) arg2)))
+    (quaternion-normalize! (quaternion*! arg0 arg1 a2-1))))
+(defun quaternion-rotate-local-z! ((arg0 quaternion) (arg1 quaternion) (arg2 float))
+  "Rotate existing quaternion along z axis."
+  (let ((a2-1 (quaternion-vector-angle! (new-stack-quaternion0) (new 'static 'vector :z 1.0 :w 1.0) arg2)))
+    (quaternion-normalize! (quaternion*! arg0 arg1 a2-1))))
+(defun quaternion-rotate-y! ((arg0 quaternion) (arg1 quaternion) (arg2 float))
+  "Rotate existing quaternion along y axis (right multiply)"
+  (let ((a1-2 (quaternion-vector-angle! (new-stack-quaternion0) (new 'static 'vector :y 1.0 :w 1.0) arg2)))
+    (quaternion-normalize! (quaternion*! arg0 a1-2 arg1))))
+(defun quaternion-rotate-x! ((arg0 quaternion) (arg1 quaternion) (arg2 float))
+  "Rotate existing quaternion along x axis. This has a different implementation
+   from the others for some reason."
+  (let ((a1-3 (quaternion-vector-angle! (new-stack-quaternion0) (vector-x-quaternion! (new-stack-vector0) arg1) arg2)))
+    (quaternion-normalize! (quaternion*! arg0 a1-3 arg1))))
+(defun quaternion-rotate-z! ((arg0 quaternion) (arg1 quaternion) (arg2 float))
+  "Rotate existing quaternion along z axis. Has the weird implementation too."
+  (let ((a1-3 (quaternion-vector-angle! (new-stack-quaternion0) (vector-z-quaternion! (new-stack-vector0) arg1) arg2)))
+    (quaternion-normalize! (quaternion*! arg0 a1-3 arg1))))
+(defun quaternion-delta-y ((arg0 quaternion) (arg1 quaternion))
+  "Difference in yaw between two quaternions"
+  (acos (vector-dot (vector-z-quaternion! (new 'stack-no-clear 'vector) arg0)
+                    (vector-z-quaternion! (new 'stack-no-clear 'vector) arg1))))
+(defun quaternion-rotate-y-to-vector! ((arg0 quaternion) (arg1 quaternion) (arg2 quaternion) (arg3 float))
+  "Rotate along y so z-axis points to match another. Use arg3 as the max rotation amount."
+  (let ((s5-0 (new 'stack-no-clear 'quaternion)))
+    (let ((t9-0 vector-xz-normalize!)
+          (a0-1 (new 'stack-no-clear 'vector)))
+      (set! (-> a0-1 x) (-> arg2 x))
+      (set! (-> a0-1 y) 0.0)
+      (set! (-> a0-1 z) (-> arg2 z))
+      (set! (-> a0-1 w) 1.0)
+      (let ((s0-0 (t9-0 a0-1 1.0)))
+        (quaternion-from-two-vectors-max-angle! s5-0
+                                                (vector-z-quaternion! (the-as vector (new 'stack-no-clear 'quaternion)) arg1)
+                                                s0-0
+                                                arg3)))
+    (quaternion-normalize! (quaternion*! arg0 s5-0 arg1))))
+(defun vector-rotate-y! ((arg0 vector) (arg1 vector) (arg2 float))
+  "Rotate vector along y axis. Not very efficient."
+  (let ((a1-2 (quaternion-vector-angle! (new 'stack-no-clear 'quaternion) (new 'static 'vector :y 1.0 :w 1.0) arg2))
+        (s4-0 (new 'stack-no-clear 'matrix)))
+    (quaternion->matrix s4-0 a1-2)
+    (vector-matrix*! arg0 arg1 s4-0)))
+(defun vector-y-angle ((arg0 vector))
+  "Get the yaw angle of a vector."
+  (atan (-> arg0 x) (-> arg0 z)))
+(defun vector-x-angle ((arg0 vector))
+  "Get the pitch angle of a vector."
+  (atan (-> arg0 y) (vector-xz-length arg0)))
+(defun quaterion<-rotate-y-vector ((arg0 quaternion) (arg1 vector))
+  "Create a quaternion representing only the yaw of the given vector"
+  (quaternion-vector-angle! arg0 (new 'static 'vector :y 1.0 :w 1.0) (vector-y-angle arg1)))
+(defun-debug quaternion-validate ((arg0 quaternion))
+  "Verify that a quaternion is valid, print an error if not."
+  (with-pp
+    (let ((f0-0 (quaternion-norm arg0)))
+      (when (or (< 1.01 f0-0) (< f0-0 0.99))
+        (format #t "WARNING: bad quaternion (magnitude ~F) process is " f0-0)
+        (if (and pp (type-type? (-> pp type) process-tree)) (format #t "~A~%" (-> pp name)) (format #t "#f~%"))))
+    0
+    (none)))
+(defun quaternion-xz-angle ((arg0 quaternion))
+  "yet another function to compute the yaw of a quaternion. This is a particularly inefficient version."
+  (let ((gp-0 (new 'stack-no-clear 'matrix))
+        (s5-0 (new 'stack-no-clear 'vector)))
+    (quaternion->matrix gp-0 arg0)
+    (set-vector! s5-0 0.0 0.0 1.0 1.0)
+    (vector-matrix*! s5-0 s5-0 gp-0)
+    (vector-y-angle s5-0)))
+
+;; ---- goal_src/jak1/engine/math/trigonometry.gc ----
+(bundles "ENGINE.CGO" "GAME.CGO")
+(require "engine/math/vector-h.gc")
+(require "engine/math/math.gc")
+(defglobalconstant FIX_COSINE_BUG #f)
+(defconstant ROT_TO_RAD (the-as float #x38c90fda))
+(defconstant PI (the-as float #x40490fda))
+(defconstant MINUS_PI (the-as float #xc0490fda))
+(defconstant PI_OVER_2 (the-as float #x3fc90fda))
+(defconstant TWO_PI (the-as float #x40c90fda))
+(defun radmod ((arg0 float))
+  "Wrap arg0 to be within (-pi, pi)."
+  (let ((f0-1 (+ PI arg0)))
+    (if (< 0.0 f0-1)
+      (+ MINUS_PI (- f0-1 (* (the float (the int (/ f0-1 6.283185))) 6.283185)))
+      (+ PI (- f0-1 (* (the float (the int (/ f0-1 6.283185))) 6.283185))))))
+(defun deg- ((arg0 float) (arg1 float))
+  "Compute arg0-arg1, unwrapped, using rotation units.
+   Result should be in the range (-180, 180)"
+  (the float (sar (- (shl (the int arg0) 48) (shl (the int arg1) 48)) 48)))
+(defun deg-diff ((arg0 float) (arg1 float))
+  "Very similar to the function above, but computes arg1 - arg0 instead."
+  (the float (sar (- (shl (the int arg1) 48) (shl (the int arg0) 48)) 48)))
+(defun deg-seek ((in float) (target float) (max-diff float))
+  "Move in toward target by at most max-diff, using rotation units"
+  (let ((in-int (shl (the int in) 48))
+        (target-int (shl (the int target) 48)))
+    (let* ((max-diff-int (shl (the int max-diff) 48))
+           (diff (- target-int in-int))
+           (abs-diff (abs diff)))
+      (set! target-int
+            (cond
+              ((< abs-diff 0) (+ in-int max-diff-int))
+              ((>= max-diff-int abs-diff) target-int)
+              ((>= diff 0) (+ in-int max-diff-int))
+              (else (- in-int max-diff-int)))))
+    (the float (sar target-int 48))))
+(defun deg-seek-smooth ((in float) (target float) (max-diff float) (amount float))
+  "Step amount of the way from in to target, by at most max-diff, using rotation units"
+  (let ((step (* (deg- target in) amount)))
+    (if (< max-diff (fabs step)) (set! step (if (>= step 0.0) max-diff (- max-diff))))
+    (+ in step)))
+(defun deg-lerp-clamp ((min-val float) (max-val float) (in float))
+  "Map [0, 1] to min-val, max-val, handling wrapping and saturating, using rotation units."
+  (cond
+    ((>= 0.00000000 in) min-val)
+    ((>= in 1.00000000) max-val)
+    (else (the float (sar (shl (the int (+ min-val (* in (deg-diff min-val max-val)))) 48) 48)))))
+(defmacro make-float-table (name size vals)
+  `(define ,name (new 'static 'boxed-array :type float :length ,size ,@(apply (lambda (x) `(the-as float ,x)) vals))))
+(make-float-table binary-table
+                  32
+                  (#x3f800000 ;; 1.0
+                   #x3f000000 ;; 0.5
+                   #x3e800000 ;; 0.25
+                   #x3e000000 ;; ...
+                   #x3d800000
+                   #x3d000000
+                   #x3c800000
+                   #x3c000000
+                   #x3b800000
+                   #x3b000000
+                   #x3a800000
+                   #x3a000000
+                   #x39800000
+                   #x39000000
+                   #x38800000
+                   #x38000000
+                   #x37800000
+                   #x37000000
+                   #x36800000
+                   #x36000000
+                   #x35800000
+                   #x35000000
+                   #x34800000
+                   #x34000000
+                   #x33800000
+                   #x33000000
+                   #x32800000
+                   #x32000000
+                   #x31800000
+                   #x31000000
+                   #x30800000
+                   #x30000000))
+(make-float-table sincos-table
+                  32
+                  (#x3f490fdb
+                   #x3eed6338
+                   #x3e7adbb0
+                   #x3dfeadd5
+                   #x3d7faade
+                   #x3cffeaae
+                   #x3c7ffaab
+                   #x3bfffeab
+                   #x3b7fffab
+                   #x3affffeb
+                   #x3a7ffffb
+                   #x39fffffe
+                   #x39800000
+                   #x39000000
+                   #x38800000
+                   #x38000000
+                   #x37800000
+                   #x37000000
+                   #x36800000
+                   #x36000000
+                   #x35800000
+                   #x35000000
+                   #x34800000
+                   #x34000000
+                   #x33800000
+                   #x33000000
+                   #x32800000
+                   #x32000000
+                   #x31800000
+                   #x31000000
+                   #x30800000
+                   #x30000000))
+(defun sin ((arg0 float))
+  "Compute the sine of an angle in rotation units. Unwraps it."
+  ;; convert
+  (let ((f2-0 (* 0.000095873795 (the float (sar (shl (the int arg0) 48) 48)))))
+    (let ((f0-1 f2-0)))
+    (let* ((f1-4 (* 0.999998 f2-0))
+           (f0-3 (* f2-0 f2-0))
+           (f2-1 (* f2-0 f0-3))
+           (f1-5 (+ f1-4 (* -0.16666014 f2-1)))
+           (f2-2 (* f2-1 f0-3))
+           (f1-6 (+ f1-5 (* 0.008326521 f2-2)))
+           (f2-3 (* f2-2 f0-3))
+           (f1-7 (+ f1-6 (* -0.0001956241 f2-3)))
+           (f0-4 (* f2-3 f0-3)))
+      (+ f1-7 (* 0.0000023042373 f0-4)))))
+(defun sin-rad ((arg0 float))
+  "Compute the sine of an angle in radians.
+   No unwrap is done, should be in -pi, pi"
+  (local-vars
+    (f1-0 float)
+    (f2-0 float)
+    (f3-0 float)
+    (f4-0 float)
+    (f5-0 float)
+    (f6-0 float)
+    (f7-0 float)
+    (f8-0 float)
+    (f9-0 float)
+    (f10-0 float)
+    (f11-0 float)
+    (acc float))
+  (set! f1-0 (* arg0 arg0))
+  (set! f7-0 (the-as float #x3f7fffde))
+  (set! f8-0 (the-as float #xbe2aa8f5))
+  (set! f2-0 (* arg0 f1-0))
+  (set! f3-0 (* f1-0 f1-0))
+  (set! f9-0 (the-as float #x3c086bf6))
+  (set! f4-0 (* f2-0 f1-0))
+  (set! f5-0 (* f3-0 f2-0))
+  (set! f10-0 (the-as float #xb94d2072))
+  (set! f6-0 (* f4-0 f3-0))
+  (set! f11-0 (the-as float #x361aa27f))
+  ;;(.mula.s arg0 f7-0)
+  (set! acc (* arg0 f7-0))
+  ;;(.madda.s f2-0 f8-0)
+  (set! acc (+ acc (* f2-0 f8-0)))
+  ;;(.madda.s f4-0 f9-0)
+  (set! acc (+ acc (* f4-0 f9-0)))
+  ;;(.madda.s f5-0 f10-0)
+  (set! acc (+ acc (* f5-0 f10-0)))
+  ;;(.madd.s f12-0 f6-0 f11-0)
+  (+ acc (* f6-0 f11-0)))
+(define *sin-poly-vec*
+  (new 'static
+       'vector
+       :x
+       (the-as float #xbe2aa8f5) ;; -1/3!
+       :y
+       (the-as float #x3c086bf6) ;; 1/5!
+       :z
+       (the-as float #xb94d2072) ;; -1/7!
+       :w
+       (the-as float #x361aa27f) ;; 1/9?
+       ))
+(define *sin-poly-vec2* (new 'static 'vector :x (the-as float #x3f7fffde) :y 0.0 :z 0.0 :w 0.0))
+(defun vector-sin-rad! ((dst vector) (src vector))
+  "Taylor series approximation of sine on all 4 elements in a vector.
+   Inputs should be in radians, in -pi to pi.
+   Somehow their coefficients are a little bit off.
+   Like the first coefficient, which should obviously be 1, is not quite 1."
+  (rlet ((vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf)
+         (vf5 :class vf)
+         (vf6 :class vf)
+         (vf7 :class vf)
+         (vf8 :class vf)
+         (vf9 :class vf)
+         (vf10 :class vf)
+         (acc :class vf))
+    ;; (.lqc2 vf1 0 arg1)
+    (.lvf vf1 src)
+    ;; (.vmul.xyzw vf3 vf1 vf1)
+    (.mul.vf vf3 vf1 vf1)
+    ;; (set! v1-0 *sin-poly-vec2*)
+    ;; (.lqc2 vf10 0 v1-0)
+    (.lvf vf10 *sin-poly-vec2*)
+    ;; (set! v1-1 *sin-poly-vec*)
+    ;; (.lqc2 vf9 0 v1-1)
+    (.lvf vf9 *sin-poly-vec*)
+    ;; (.vmul.xyzw vf4 vf3 vf1)
+    (.mul.vf vf4 vf3 vf1)
+    ;; (.vmul.xyzw vf5 vf3 vf3)
+    (.mul.vf vf5 vf3 vf3)
+    ;; (.vmulax.xyzw acc vf1 vf10)
+    (.mul.x.vf acc vf1 vf10)
+    ;; (.vmul.xyzw vf6 vf4 vf3)
+    (.mul.vf vf6 vf4 vf3)
+    ;; (.vmul.xyzw vf7 vf5 vf4)
+    (.mul.vf vf7 vf5 vf4)
+    ;; (.vmaddax.xyzw acc vf4 vf9)
+    (.add.mul.x.vf acc vf4 vf9 acc)
+    ;; (.vmul.xyzw vf8 vf6 vf5)
+    (.mul.vf vf8 vf6 vf5)
+    ;; (.vmadday.xyzw acc vf6 vf9)
+    (.add.mul.y.vf acc vf6 vf9 acc)
+    ;; (.vmaddaz.xyzw acc vf7 vf9)
+    (.add.mul.z.vf acc vf7 vf9 acc)
+    ;; (.vmaddw.xyzw vf2 vf8 vf9)
+    (.add.mul.w.vf vf2 vf8 vf9 acc)
+    ;; (.sqc2 vf2 0 arg0)
+    (.svf dst vf2)
+    dst
+    ;; arg0
+    ))
+(defun cos-rad ((arg0 float))
+  "Cosine with taylor series. Input is in radians, in -pi, pi.
+   - TODO constants"
+  (local-vars
+    (f1-0 float)
+    (f3-0 float)
+    (f4-0 float)
+    (f5-0 float)
+    (f7-0 float)
+    (f8-0 float)
+    (f9-0 float)
+    (f10-0 float)
+    (f11-0 float)
+    (acc float))
+  (set! f1-0 (* arg0 arg0))
+  (set! f7-0 1.000000)
+  (set! f8-0 (the-as float #xbefffd62))
+  (set! f3-0 (* f1-0 f1-0))
+  (set! f9-0 (the-as float #x3d2a7a28))
+  (set! f10-0 (the-as float #xbab2bc31))
+  (set! f4-0 (* f3-0 f1-0))
+  (set! f5-0 (* f3-0 f3-0))
+  (set! f11-0 (the-as float #x37a933eb))
+  ;;(.mula.s f7-0 f7-0)
+  (set! acc (* f7-0 f7-0))
+  ;;(.madda.s f8-0 f1-0)
+  (set! acc (+ acc (* f8-0 f1-0)))
+  ;;(.madda.s f9-0 f3-0)
+  (set! acc (+ acc (* f9-0 f3-0)))
+  ;;(.madda.s f10-0 f4-0)
+  (set! acc (+ acc (* f10-0 f4-0)))
+  ;;(.madd.s f12-0 f11-0 f5-0)
+  (+ acc (* f11-0 f5-0))
+  ;;(the-as float f12-0)
+  )
+(define *cos-poly-vec*
+  (new 'static
+       'vector
+       :x
+       (the-as float #xbefffd62)
+       :y
+       (the-as float #x3d2a7a28)
+       :z
+       (the-as float #xbab2bc31)
+       :w
+       (the-as float #x37a933eb)))
+(defun vector-cos-rad! ((dst vector) (src vector))
+  "Compute the cosine of all 4 vector elements.
+   Radians, with no wrapping. Uses taylor series with 4 coefficients."
+  (rlet ((vf0 :class vf) ;; 0,0,0,1
+         (vf1 :class vf) ;; src
+         (vf2 :class vf) ;;
+         (vf3 :class vf) ;; src^2's
+         (vf4 :class vf)
+         (vf5 :class vf)
+         (vf6 :class vf)
+         (vf9 :class vf) ;; coeffs
+         (acc :class vf))
+    (init-vf0-vector)
+    ;;(.lqc2 vf1 0 arg1)
+    (.lvf vf1 src)
+    ;;(.vsub.xyzw vf2 vf2 vf2)
+    (.xor.vf vf2 vf2 vf2)
+    ;;(set! v1-0 *cos-poly-vec*)
+    ;;(.lqc2 vf9 0 v1-0)
+    (.lvf vf9 *cos-poly-vec*)
+    ;;(.vmul.xyzw vf3 vf1 vf1)
+    (.mul.vf vf3 vf1 vf1) ;; squareds
+    ;;(.vaddaw.xyzw acc vf2 vf0)
+    (.add.w.vf acc vf2 vf0)
+    ;;(.vmul.xyzw vf4 vf3 vf3)
+    (.mul.vf vf4 vf3 vf3)
+    ;;(.vmaddax.xyzw acc vf3 vf9)
+    (.add.mul.x.vf acc vf3 vf9 acc)
+    ;;(.vmul.xyzw vf5 vf4 vf3)
+    (.mul.vf vf5 vf4 vf3)
+    ;;(.vmadday.xyzw acc vf4 vf9)
+    (.add.mul.y.vf acc vf4 vf9 acc)
+    ;;(.vmul.xyzw vf6 vf4 vf4)
+    (.mul.vf vf6 vf4 vf4)
+    ;;(.vmaddaz.xyzw acc vf5 vf9)
+    (.add.mul.z.vf acc vf5 vf9 acc)
+    ;;(.vmaddw.xyzw vf2 vf6 vf9)
+    (.add.mul.w.vf vf2 vf6 vf9 acc)
+    ;;(.sqc2 vf2 0 arg0)
+    (.svf dst vf2)
+    dst))
+(defun vector-sincos-rad! ((dst-sin vector) (dst-cos vector) (src vector))
+  "Compute the sine and cosine of each element of src, storing it in dst-sin and dst-cos.
+   This is more efficient than separate calls to sin and cos.
+   Inputs should be radians in -pi to pi."
+  (rlet ((vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf)
+         (vf5 :class vf)
+         (vf6 :class vf)
+         (vf7 :class vf)
+         (vf8 :class vf)
+         (vf9 :class vf)
+         (vf10 :class vf)
+         (vf11 :class vf)
+         (vf12 :class vf)
+         (vf13 :class vf)
+         (vf14 :class vf)
+         (acc :class vf))
+    (init-vf0-vector)
+    ;; (.lqc2 vf1 0 arg2)
+    (.lvf vf1 src)
+    ;; (.vsub.xyzw vf14 vf14 vf14)
+    (.xor.vf vf14 vf14 vf14)
+    ;; (set! v1-0 *sin-poly-vec2*)
+    ;; (.lqc2 vf11 0 v1-0)
+    (.lvf vf11 *sin-poly-vec2*)
+    ;; (.vmul.xyzw vf2 vf1 vf1)
+    (.mul.vf vf2 vf1 vf1)
+    ;; (set! v1-1 *sin-poly-vec*)
+    ;; (.lqc2 vf10 0 v1-1)
+    (.lvf vf10 *sin-poly-vec*)
+    ;; (set! v1-2 *cos-poly-vec*)
+    ;; (.lqc2 vf13 0 v1-2)
+    (.lvf vf13 *cos-poly-vec*)
+    ;; (.vmulax.xyzw acc vf1 vf11)
+    (.mul.x.vf acc vf1 vf11)
+    ;; (.vmul.xyzw vf3 vf2 vf1)
+    (.mul.vf vf3 vf2 vf1)
+    ;; (.vmul.xyzw vf4 vf2 vf2)
+    (.mul.vf vf4 vf2 vf2)
+    ;; (.vmul.xyzw vf5 vf3 vf2)
+    (.mul.vf vf5 vf3 vf2)
+    ;; (.vmul.xyzw vf6 vf3 vf3)
+    (.mul.vf vf6 vf3 vf3)
+    ;; (.vmul.xyzw vf7 vf4 vf3)
+    (.mul.vf vf7 vf4 vf3)
+    ;; (.vmul.xyzw vf8 vf4 vf4)
+    (.mul.vf vf8 vf4 vf4)
+    ;; (.vmul.xyzw vf9 vf5 vf4)
+    (.mul.vf vf9 vf5 vf4)
+    ;; (.vmaddax.xyzw acc vf3 vf10)
+    (.add.mul.x.vf acc vf3 vf10 acc)
+    ;; (.vmadday.xyzw acc vf5 vf10)
+    (.add.mul.y.vf acc vf5 vf10 acc)
+    ;; (.vmaddaz.xyzw acc vf7 vf10)
+    (.add.mul.z.vf acc vf7 vf10 acc)
+    ;; (.vmaddw.xyzw vf12 vf9 vf10)
+    (.add.mul.w.vf vf12 vf9 vf10 acc)
+    ;; (.vaddaw.xyzw acc vf14 vf0)
+    (.add.w.vf acc vf14 vf0)
+    ;; (.vmaddax.xyzw acc vf2 vf13)
+    (.add.mul.x.vf acc vf2 vf13 acc)
+    ;; (.vmadday.xyzw acc vf4 vf13)
+    (.add.mul.y.vf acc vf4 vf13 acc)
+    ;; (.vmaddaz.xyzw acc vf6 vf13)
+    (.add.mul.z.vf acc vf6 vf13 acc)
+    ;; (.vmaddw.xyzw vf14 vf8 vf13)
+    (.add.mul.w.vf vf14 vf8 vf13 acc)
+    ;; (.sqc2 vf12 0 arg0)
+    (.svf dst-sin vf12)
+    ;; (.sqc2 vf14 0 arg1)
+    (.svf dst-cos vf14)
+    ;; (set! v0-0 0)
+    0))
+(defmacro sincos-rad-asm (out x)
+  ;; Compute the sine and cosine of x, store it in the output array
+  ;; this assembly is shared in two functions.
+  `(rlet ((f10 :class fpr :type float) ;; coeff 1.0
+         (f11 :class fpr :type float) ;; coeff -1/3!
+         (f12 :class fpr :type float) ;; coeff 1/5!
+         (f14 :class fpr :type float) ;; coeff -1/7!
+         (f15 :class fpr :type float) ;; coeff 1/9!
+         (f1 :class fpr :type float) ;; x
+         (f2 :class fpr :type float) ;; x^2
+         (f3 :class fpr :type float) ;; x^3
+         (f4 :class fpr :type float) ;; x^4
+         (f5 :class fpr :type float) ;; x^5
+         (f6 :class fpr :type float) ;; x^6
+         (f7 :class fpr :type float) ;; x^7
+         (f8 :class fpr :type float) ;; x^8
+         (f9 :class fpr :type float) ;; x^9
+         (f21 :class fpr :type float)
+         (f22 :class fpr :type float) ;; 0 ?
+         (acc :class fpr :type float) ;; temp
+         (f16 :class fpr :type float) ;; 1.0
+         (f17 :class fpr :type float) ;; cos coeff 1
+         (f18 :class fpr :type float) ;; cos coeff 2
+         (f19 :class fpr :type float) ;; cos coeff 3
+         (f20 :class fpr :type float) ;; cos coeff 4
+         )
+    ;; lui v1, 16255
+    ;; lui a2, -16854
+    ;; ori v1, v1, 65502
+    ;; mtc1 f1, a1
+    (set! f1 ,x)
+    ;; ori a1, a2, 43253
+    ;; sub.s f22, f22, f22
+    (set! f22 (the-as float 0))
+    ;; lui a2, 15368
+    ;; mtc1 f10, v1
+    (set! f10 (the-as float #x3F7FFFDE)) ;; almost 1.0
+    ;; ori v1, a2, 27638
+    ;; mtc1 f11, a1
+    (set! f11 (the-as float #xBE2AA8F5)) ;; -0.166, 1/3!
+    ;; lui a1, -18099
+    ;; mul.s f2, f1, f1
+    (set! f2 (* f1 f1))
+    ;; ori a1, a1, 8306
+    ;; mtc1 f12, v1
+    (set! f12 (the-as float #x3C086BF6)) ;; 1/5!
+    ;; lui v1, 13850
+    ;; mtc1 f14, a1
+    (set! f14 (the-as float #xB94D2072)) ;; 1/7!
+    ;; ori a1, v1, 41599
+    ;; mula.s f1, f10
+    (set! acc (* f1 f10)) ;; x * c_1
+    ;; lui v1, 16256
+    ;; mul.s f3, f2, f1
+    (set! f3 (* f2 f1)) ;; x^3
+    ;; or v1, v1, r0
+    ;; mul.s f4, f2, f2
+    (set! f4 (* f2 f2)) ;; x^4
+    ;; lui a2, -16641
+    ;; mtc1 f15, a1
+    (set! f15 (the-as float #x361AA27F)) ;; 1/9!
+    ;; lui a1, -16641 ;; I think this is a typo...
+    ;; or a1, a2, a1  ;; this should set the lower 16 bits.
+    ;; mtc1 f16, v1
+    (set! f16 (the-as float #x3f800000)) ;; 1.0
+    ;; sll r0, r0, 0
+    ;; mtc1 f17, a1
+    ;; it looks like they set the lower 16-bits of the x^2
+    ;; coefficient for cosine incorrectly
+    (#cond
+      (FIX_COSINE_BUG
+       ;; the constant used in *cos-poly-vec*
+       (set! f17 (the-as float #xbefffd62)))
+      (#t
+       ;; missing the lower 16 bits.
+       (set! f17 (the-as float #xBEFF0000))))
+    ;; sll r0, r0, 0
+    ;; mul.s f5, f3, f2
+    (set! f5 (* f3 f2))
+    ;; sll r0, r0, 0
+    ;; mul.s f6, f3, f3
+    (set! f6 (* f3 f3))
+    ;; sll r0, r0, 0
+    ;; mul.s f7, f4, f3
+    (set! f7 (* f4 f3))
+    ;; sll r0, r0, 0
+    ;; mul.s f8, f4, f4
+    (set! f8 (* f4 f4))
+    ;; sll r0, r0, 0
+    ;; mul.s f9, f5, f4
+    (set! f9 (* f5 f4))
+    ;; lui v1, 15658
+    ;; madda.s f3, f11
+    (set! acc (+ acc (* f3 f11))) ;; add x^3 sine term
+    ;; ori v1, v1, 31272
+    ;; madda.s f5, f12
+    (set! acc (+ acc (* f5 f12))) ;; add x^5 sine term
+    ;; lui a1, -17742
+    ;; madda.s f7, f14
+    (set! acc (+ acc (* f7 f14))) ;; add x^7 sine term
+    ;; ori a1, a1, 48177
+    ;; madd.s f21, f9, f15
+    (set! f21 (+ acc (* f9 f15))) ;; add x^9 sine term
+    ;; lui a2, 14249
+    ;; mtc1 f18, v1
+    (set! f18 (the-as float #x3D2A7A28)) ;; cos coeff
+    ;; ori v1, a2, 13291
+    ;; mtc1 f19, a1
+    (set! f19 (the-as float #xBAB2BC31)) ;; cos coeff
+    ;; sll r0, r0, 0
+    ;; mtc1 f20, v1
+    (set! f20 (the-as float #x37A933EB))
+    ;; sll r0, r0, 0
+    ;; mula.s f16, f16
+    (set! acc (* f16 f16)) ;; acc = 1, constant cos term.
+    ;; sll r0, r0, 0
+    ;; madda.s f2, f17
+    (set! acc (+ acc (* f2 f17)))
+    ;; sll r0, r0, 0
+    ;; madda.s f4, f18
+    (set! acc (+ acc (* f4 f18)))
+    ;; sll r0, r0, 0
+    ;; madda.s f6, f19
+    (set! acc (+ acc (* f6 f19)))
+    ;; sll r0, r0, 0
+    ;; madd.s f22, f8, f20
+    (set! f22 (+ acc (* f8 f20)))
+    ;; sll r0, r0, 0
+    ;; swc1 f21, 0(a0)
+    (set! (-> ,out 0) f21)
+    ;; sll r0, r0, 0
+    ;; swc1 f22, 4(a0)
+    (set! (-> ,out 1) f22)
+    ;; or v0, r0, r0
+    0))
+(defun sincos-rad! ((out (pointer float)) (x float))
+  "Compute the sine and cosine of x, store it in the output array.
+   Has the cosine bug."
+  (sincos-rad-asm out x))
+(defun sincos! ((out (pointer float)) (x float))
+  "Compute the sine and cosine of x, store it in the output array.
+   The input is in rotation units, and is unwrapped properly.
+   Also has the cosine bug"
+  (sincos-rad-asm out (* ROT_TO_RAD (the float (sar (shl (the int x) 48) 48)))))
+(defun vector-rad<-vector-deg! ((out vector) (in vector))
+  "Convert a vector in rotation units to radians, and unwrap.
+   Input can be anything, output will be -2pi to pi."
+  (rlet ((rot-to-rad :class vf)
+         (vf1 :class vf))
+    (.mov rot-to-rad (the-as float ROT_TO_RAD))
+    (.lvf vf1 in)
+    (.ftoi.vf vf1 vf1) ;; to int
+    (.pw.sll vf1 vf1 16) ;; shifts
+    (.pw.sra vf1 vf1 16)
+    (.itof.vf vf1 vf1) ;; to float
+    (.mul.x.vf vf1 vf1 rot-to-rad)
+    (.svf out vf1)))
+(defun vector-rad<-vector-deg/2! ((out vector) (in vector))
+  "Divide the input by two, and then convert from rotation units to radians, unwrapping.
+   Not sure why this really needs to be separate the from previous function..."
+  (rlet ((temp :class vf)
+         (vf1 :class vf))
+    ;;(set! v1-0 952700890)
+    ;;(set! a2-0 1056964608)
+    ;;(.lqc2 vf1 0 a1-0)
+    (.lvf vf1 in)
+    ;; multiply by 0.5.
+    ;;(.qmtc2.i vf2 a2-0)
+    (.mov temp (the-as float #x3f000000)) ;; 0.5
+    ;;(.vmulx.xyzw vf1 vf1 vf2)
+    (.mul.x.vf vf1 vf1 temp)
+    ;;(.vftoi0.xyzw vf1 vf1)
+    (.ftoi.vf vf1 vf1)
+    ;;(.qmtc2.i vf2 v1-0)
+    ;;(.qmfc2.i v1-1 vf1)
+    ;;(.psllw v1-2 v1-1 16)
+    (.pw.sll vf1 vf1 16)
+    ;;(.psraw v1-3 v1-2 16)
+    (.pw.sra vf1 vf1 16)
+    ;;(.qmtc2.i vf1 v1-3)
+    ;;(.vitof0.xyzw vf1 vf1)
+    (.itof.vf vf1 vf1)
+    ;;(.vmulx.xyzw vf1 vf1 vf2)
+    (.mov temp (the-as float ROT_TO_RAD))
+    (.mul.x.vf vf1 vf1 temp)
+    ;;(.sqc2 vf1 0 arg0)
+    ;;(.qmfc2.i v0-0 vf1)
+    (.svf out vf1)
+    0))
+(defun vector-sincos! ((out-sin vector) (out-cos vector) (in vector))
+  "Compute sine and cosine of each element in a vector, in rotation units"
+  (let ((temp (new 'stack-no-clear 'vector))) (vector-rad<-vector-deg! temp in) (vector-sincos-rad! out-sin out-cos temp)))
+(defun-extern cos float float)
+(defun tan-rad ((arg0 float))
+  "This function appears to be named wrong and actually operates on rotation units."
+  (/ (sin arg0) (cos arg0)))
+(defun cos ((arg0 float))
+  "Cosine of rotation units"
+  (sin (+ 16384.000000 arg0)))
+(defun tan ((arg0 float))
+  "Correctly named tangent of rotation units"
+  (/ (sin arg0) (cos arg0)))
+(defun atan0 ((arg0 float) (arg1 float))
+  "inverse tangent, to rotation units. y,x order. Does not handle signs correctly.
+   Do not use this function directly, instead use atan2"
+  (rlet ((f20 :class fpr :type float)
+         (f21 :class fpr :type float)
+         (f1 :class fpr :type float)
+         (f2 :class fpr :type float)
+         (f3 :class fpr :type float)
+         (f4 :class fpr :type float)
+         (f5 :class fpr :type float)
+         (f6 :class fpr :type float)
+         (f7 :class fpr :type float)
+         (f8 :class fpr :type float)
+         (f9 :class fpr :type float)
+         (f10 :class fpr :type float)
+         (f19 :class fpr :type float)
+         (f11 :class fpr :type float)
+         (f12 :class fpr :type float)
+         (f13 :class fpr :type float)
+         (f14 :class fpr :type float)
+         (f15 :class fpr :type float)
+         (f16 :class fpr :type float)
+         (f17 :class fpr :type float)
+         (f18 :class fpr :type float)
+         (acc :class fpr :type float))
+    ;;mtc1 f20, a1
+    (set! f20 arg1)
+    ;;mtc1 f21, a0
+    (set! f21 arg0)
+    ;;sub.s f1, f21, f20
+    (set! f1 (- f21 f20))
+    ;;add.s f2, f21, f20
+    (set! f2 (+ f21 f20))
+    ;;div.s f1, f1, f2
+    (set! f1 (/ f1 f2))
+    ;;lwc1 f19, L132(fp)
+    (set! f19 (the-as float #x46000000))
+    ;;lwc1 f11, L140(fp)
+    (set! f11 (the-as float #x4622f97c))
+    ;;lwc1 f12, L151(fp)
+    (set! f12 (the-as float #xc55946e1))
+    ;;lwc1 f13, L120(fp)
+    (set! f13 (the-as float #x450207fd))
+    ;;lwc1 f14, L126(fp)
+    (set! f14 (the-as float #xc4b556ce))
+    ;;lwc1 f15, L113(fp)
+    (set! f15 (the-as float #x447b6ca4))
+    ;;mul.s f2, f1, f1
+    (set! f2 (* f1 f1))
+    ;;lwc1 f16, L142(fp)
+    (set! f16 (the-as float #xc411ca52))
+    ;;lwc1 f17, L118(fp)
+    (set! f17 (the-as float #x43640558))
+    ;;mul.s f3, f1, f2
+    (set! f3 (* f1 f2))
+    ;;mul.s f1, f1, f11
+    (set! f1 (* f1 f11))
+    ;;mul.s f4, f2, f2
+    (set! f4 (* f2 f2))
+    ;;lwc1 f18, L141(fp)
+    (set! f18 (the-as float #xc2292434))
+    ;;mul.s f5, f3, f2
+    (set! f5 (* f3 f2))
+    ;;mul.s f6, f4, f3
+    (set! f6 (* f4 f3))
+    ;;mul.s f7, f5, f4
+    (set! f7 (* f5 f4))
+    ;;mul.s f8, f6, f4
+    (set! f8 (* f6 f4))
+    ;;mul.s f9, f7, f4
+    (set! f9 (* f7 f4))
+    ;;mul.s f10, f8, f4
+    (set! f10 (* f8 f4))
+    ;;adda.s f1, f19
+    (set! acc (+ f1 f19))
+    ;;madda.s f3, f12
+    (set! acc (+ acc (* f3 f12)))
+    ;;madda.s f5, f13
+    (set! acc (+ acc (* f5 f13)))
+    ;;madda.s f6, f14
+    (set! acc (+ acc (* f6 f14)))
+    ;;madda.s f7, f15
+    (set! acc (+ acc (* f7 f15)))
+    ;;madda.s f8, f16
+    (set! acc (+ acc (* f8 f16)))
+    ;;madda.s f9, f17
+    (set! acc (+ acc (* f9 f17)))
+    ;;madd.s f19, f10, f18
+    ;;mfc1 v0, f19
+    (+ acc (* f10 f18))))
+(defmacro .adda.s (a b)
+  `(set! acc (+ ,a ,b)))
+(defmacro .madda.s (a b)
+  `(set! acc (+ acc (* ,a ,b))))
+(defmacro .madd.s (a b c)
+  `(set! ,a (+ acc (* ,b ,c))))
+(defun atan-series-rad ((arg0 float))
+  "A helper function for atan"
+  (local-vars
+    (f0-1 float)
+    (f1-0 float)
+    (f2-0 float)
+    (f3-0 float)
+    (f4-0 float)
+    (f5-0 float)
+    (f6-0 float)
+    (f7-0 float)
+    (f8-0 float)
+    (f9-0 float)
+    (f10-0 float)
+    (f11-0 float)
+    (f12-0 float)
+    (f13-0 float)
+    (f14-0 float)
+    (f15-0 float)
+    (f16-0 float)
+    (f17-0 float)
+    (f18-0 float)
+    (acc float)
+    (f18-1 float))
+  (set! f1-0 (* arg0 arg0))
+  (set! f10-0 (the-as float #x3f7ffff5))
+  (set! f11-0 (the-as float #xbeaaa61c))
+  (set! f2-0 (* arg0 f1-0))
+  (set! f3-0 (* f1-0 f1-0))
+  (set! f12-0 (the-as float #x3e4c40a6))
+  (set! f4-0 (* f2-0 f1-0))
+  (set! f5-0 (* f3-0 f2-0))
+  (set! f13-0 (the-as float #xbe0e6c63))
+  (set! f6-0 (* f4-0 f3-0))
+  (set! f7-0 (* f5-0 f3-0))
+  (set! f14-0 (the-as float #x3dc577df))
+  (set! f8-0 (* f6-0 f3-0))
+  (set! f9-0 (* f7-0 f3-0))
+  (set! f15-0 (the-as float #xbd6501c4))
+  (set! f18-0 (the-as float #x3f490fdb))
+  (set! f0-1 (* arg0 f10-0))
+  (set! f16-0 (the-as float #x3cb31652))
+  (set! f17-0 (the-as float #xbb84d7e7))
+  (.adda.s f0-1 f18-0)
+  (.madda.s f2-0 f11-0)
+  (.madda.s f4-0 f12-0)
+  (.madda.s f5-0 f13-0)
+  (.madda.s f6-0 f14-0)
+  (.madda.s f7-0 f15-0)
+  (.madda.s f8-0 f16-0)
+  (.madd.s f18-1 f9-0 f17-0)
+  ;;(the-as float f18-1)
+  f18-1)
+(defun atan-rad ((arg0 float))
+  "inverse tangent in radians"
+  (atan-series-rad (/ (+ -1.0 arg0) (+ 1.0 arg0))))
+(defun sign ((arg0 float))
+  "Returns -1.0, 0.0, or 1.0 depending on the sign of the argument"
+  (cond
+    ((< 0.000000 arg0) 1.000000)
+    ((< arg0 0.000000) -1.000000)
+    (else 0.000000)))
+(defun atan2-rad ((arg0 float) (arg1 float))
+  (cond
+    ((= arg1 0.0) (* 1.5707963 (sign arg0)))
+    (else
+     (cond
+       ((and (< arg0 0.0) (< arg1 0.0))
+        (let ((f30-1 MINUS_PI)
+              (f0-6 (/ arg0 arg1)))
+          (+ f30-1 (atan-series-rad (/ (+ -1.0 f0-6) (+ 1.0 f0-6))))))
+       ((< arg0 0.0) (let ((f0-14 (- (/ arg0 arg1)))) (- (atan-series-rad (/ (+ -1.0 f0-14) (+ 1.0 f0-14))))))
+       ((< arg1 0.0)
+        (let ((f30-2 PI)
+              (f0-22 (- (/ arg0 arg1))))
+          (- f30-2 (atan-series-rad (/ (+ -1.0 f0-22) (+ 1.0 f0-22))))))
+       (else (let ((f0-28 (/ arg0 arg1))) (atan-series-rad (/ (+ -1.0 f0-28) (+ 1.0 f0-28)))))))))
+(deftype float-type (uint32) ())
+(define exp-slead
+  (new 'static
+       'array
+       float
+       32
+       (the-as float #x3f800000)
+       (the-as float #x3f82cd80)
+       (the-as float #x3f85aac0)
+       (the-as float #x3f889800)
+       (the-as float #x3f8b95c0)
+       (the-as float #x3f8ea400)
+       (the-as float #x3f91c3c0)
+       (the-as float #x3f94f4c0)
+       (the-as float #x3f9837c0)
+       (the-as float #x3f9b8d00)
+       (the-as float #x3f9ef500)
+       (the-as float #x3fa27040)
+       (the-as float #x3fa5fec0)
+       (the-as float #x3fa9a140)
+       (the-as float #x3fad5800)
+       (the-as float #x3fb123c0)
+       (the-as float #x3fb504c0)
+       (the-as float #x3fb8fb80)
+       (the-as float #x3fbd0880)
+       (the-as float #x3fc12c40)
+       (the-as float #x3fc56700)
+       (the-as float #x3fc9b980)
+       (the-as float #x3fce2480)
+       (the-as float #x3fd2a800)
+       (the-as float #x3fd744c0)
+       (the-as float #x3fdbfb80)
+       (the-as float #x3fe0ccc0)
+       (the-as float #x3fe5b900)
+       (the-as float #x3feac0c0)
+       (the-as float #x3fefe480)
+       (the-as float #x3ff52540)
+       (the-as float #x3ffa8380)))
+(define exp-strail
+  (new 'static
+       'array
+       float
+       32
+       (the-as float #x0)
+       (the-as float #x35531585)
+       (the-as float #x34d9f312)
+       (the-as float #x35e8092e)
+       (the-as float #x3471f546)
+       (the-as float #x36e62d17)
+       (the-as float #x361b9d59)
+       (the-as float #x36bea3fc)
+       (the-as float #x36c14637)
+       (the-as float #x36e6e755)
+       (the-as float #x36c98247)
+       (the-as float #x34c0c312)
+       (the-as float #x36354d8b)
+       (the-as float #x3655a754)
+       (the-as float #x36fba90b)
+       (the-as float #x36d6074b)
+       (the-as float #x36cccfe7)
+       (the-as float #x36bd1d8c)
+       (the-as float #x368e7d60)
+       (the-as float #x35cca667)
+       (the-as float #x36a84554)
+       (the-as float #x36f619b9)
+       (the-as float #x35c151f8)
+       (the-as float #x366c8f89)
+       (the-as float #x36f32b5a)
+       (the-as float #x36de5f6c)
+       (the-as float #x36776155)
+       (the-as float #x355cef90)
+       (the-as float #x355cfba5)
+       (the-as float #x36e66f73)
+       (the-as float #x36f45492)
+       (the-as float #x36cb6dc9)))
+(defun exp ((arg float))
+  (local-vars
+    (f0 float)
+    (f1 float)
+    (f2 float)
+    (f3 float)
+    (f4 float)
+    (f5 float)
+    (f6 float)
+    (f7 float)
+    (f8 float)
+    (f10 float)
+    (f11 float)
+    (f12 float)
+    (f13 float)
+    (f14 float)
+    (f15 float)
+    (f16 float)
+    (f17 float)
+    (f18 float)
+    (a2 int)
+    (v0 float)
+    (v1 int)
+    (a1 int)
+    (a3 int)
+    (t0 int)
+    (a0-2 int))
+  (set! f0 arg)
+  (set! f0 (fabs f0))
+  (set! f1 (the-as float #x435c6bba))
+  ;;(b! (>=.s f1 f0) L44 (nop!))
+  (when-goto (>= f1 f0) L44)
+  (set! f0 0.0)
+  (set! f1 arg)
+  ;;(b! (>=.s f0 f1) L42 (nop!))
+  (when-goto (>= f0 f1) L42)
+  (set! v0 (the-as float #x7f7fffff))
+  ;;(b! #t L43 (nop!))
+  (goto L43)
+  (label L42)
+  (set! v0 (the-as float #x0))
+  (label L43)
+  ;;(b! #t L49 (nop!))
+  (goto L49)
+  (label L44)
+  (set! f1 (the-as float #x33000000))
+  ;;(b! (>=.s f0 f1) L45 (nop!))
+  (when-goto (>= f0 f1) L45)
+  (set! f0 (the-as float #x3f800000))
+  (set! f1 arg)
+  (set! f0 (+ f0 f1))
+  (set! v0 f0)
+  ;;(b! #t L49 (nop!))
+  (goto L49)
+  (label L45)
+  (set! f16 (the-as float #x4238aa3b))
+  (set! f12 (the-as float #x3cb17200))
+  (set! f13 (the-as float #x333fbe8e))
+  (set! f14 (the-as float #x3f000044))
+  (set! f15 (the-as float #x3e2aaaec))
+  (set! f0 arg)
+  (set! f0 (* f0 f16))
+  ;;(set! f0 (f2i f0))
+  ;;(set! a2 (fpr->gpr f0))
+  (set! a2 (the int f0))
+  (set! v1 (logand a2 31))
+  (set! a1 (- a2 v1))
+  (set! a3 512)
+  (set! t0 a2)
+  ;;(bl! (<0.si t0) L46 (no-delay!))
+  ;;(set! t0 (- t0))
+  (set! t0 (abs t0))
+  ;;(label L46)
+  ;;(b! (>=.si a3 t0) L47 (nop!))
+  (when-goto (>= a3 t0) L47)
+  ;;(set! f17 a1)
+  ;;(set! f18 v1)
+  ;;(set! f17 (i2f f17))
+  ;;(set! f18 (i2f f18))
+  (set! f17 (the float a1))
+  (set! f18 (the float v1))
+  (set! f17 (* f17 f12))
+  (set! f18 (* f18 f12))
+  (set! f0 arg)
+  (set! f17 (- f0 f17))
+  ;;(b! #t L48 (set! f2 (-.s f17 f18)))
+  (set! f2 (- f17 f18))
+  (goto L48)
+  (label L47)
+  ;;(set! f17 (gpr->fpr a2))
+  ;;(set! f17 (i2f f17))
+  (set! f17 (the float a2))
+  (set! f17 (* f17 f12))
+  (set! f0 arg)
+  (set! f2 (- f0 f17))
+  (label L48)
+  (set! a0-2 (- a2))
+  ;;(set! f17 (gpr->fpr a0))
+  ;;(set! f17 (i2f f17))
+  (set! f17 (the float a0-2))
+  (set! f3 (* f17 f13))
+  (set! a0-2 (sar a1 5))
+  (set! f4 (+ f2 f3))
+  (set! f6 (* f4 f15))
+  (set! f6 (+ f14 f6))
+  (set! f6 (* f4 f6))
+  (set! f6 (* f4 f6))
+  (set! f5 (+ f3 f6))
+  (set! f5 (+ f2 f5))
+  ;;(set! a1 exp-slead)
+  ;;(set! a2 (sll v1 2))
+  ;;(set! a1 (+ a1 a2))
+  ;;(set! f10 (l.f a1))
+  (set! f10 (-> exp-slead v1))
+  ;;(set! a1 exp-strail)
+  ;;(set! v1 (sll v1 2))
+  ;;(set! v1 (+ a1 v1))
+  ;;(set! f11 (l.f v1))
+  (set! f11 (-> exp-strail v1))
+  (set! f7 (+ f10 f11))
+  (set! f8 (* f7 f5))
+  (set! f8 (+ f11 f8))
+  (set! f8 (+ f8 f10))
+  (set! v1 (the-as int f8))
+  (set! a0-2 (logand a0-2 511))
+  (set! a0-2 (shl a0-2 23))
+  (set! v0 (the-as float (+ v1 a0-2)))
+  (label L49)
+  v0)
+(defun atan ((arg0 float) (arg1 float))
+  "atan2, for rotation units"
+  (if (and (= arg1 0.0) (= arg0 0.0))
+    0.000000
+    (cond
+      ((and (< arg1 0.0) (< arg0 0.0)) (+ -32768.0 (atan0 (- arg0) (- arg1))))
+      ((< arg0 0.) (- (atan0 (- arg0) arg1)))
+      ((< arg1 0.) (- 32768.0 (atan0 arg0 (- arg1))))
+      (else (atan0 arg0 arg1)))))
+(defun asin ((arg0 float))
+  "Inverse sine. Returns rotation units"
+  (let ((gp-0 #f))
+    (let ((f0-0 0.0)))
+    (when (< arg0 0.0)
+      (set! arg0 (- arg0))
+      (set! gp-0 #t))
+    (let ((f0-5 (cond
+                  ((< 1.0 arg0) 16383.996)
+                  (else
+                   (let* ((f0-6 1.0)
+                          (f1-2 arg0)
+                          (f0-8 (sqrtf (- f0-6 (* f1-2 f1-2)))))
+                     (atan0 arg0 f0-8))))))
+      (if gp-0 (- f0-5) f0-5))))
+(defun acos ((arg0 float))
+  "Inverse cosine. Returns rotation units"
+  (let ((result (- 16384.000000 (asin arg0))))
+    (#when PC_PORT
+      ;; to avoid punch glitch:
+      ;; (note: it might be a better fix to change the global rounding mode,
+      ;;  but it's not super clear to me that the mode picked by PCSX2 is
+      ;;  more accurate than normal in all cases. So, we'll do this for now.)
+      (when (= result 0.0)
+        (set! result 0.00000000001)))
+    result))
+(defun acos-rad ((arg0 float))
+  "Inverse cosine, returning radians."
+  (cond
+    ((>= arg0 0.0)
+     (let* ((f0-1 1.0)
+            (f1-1 arg0)
+            (f0-3 (sqrtf (- f0-1 (* f1-1 f1-1))))
+            (f0-5 (/ (- f0-3 arg0) (+ f0-3 arg0))))
+       (atan-series-rad f0-5)))
+    (else
+     (let* ((f0-6 1.0)
+            (f1-6 arg0)
+            (f0-8 (sqrtf (- f0-6 (* f1-6 f1-6))))
+            (f0-10 (/ (+ f0-8 arg0) (- f0-8 arg0))))
+       (- PI (atan-series-rad f0-10))))))
+(defun sinerp ((minimum float) (maximum float) (amount float))
+  "map amount to min,max using sine. Kinda weird, usually people use cosine."
+  (lerp minimum maximum (sin (* 16384.000000 amount))))
+(defun sinerp-clamp ((minimum float) (maximum float) (amount float))
+  "Like sinerp, but clamp to min,max"
+  (cond
+    ((>= 0.000000 amount) minimum)
+    ((>= amount 1.000000) maximum)
+    (else (sinerp minimum maximum amount))))
+(defun coserp ((minimum float) (maximum float) (amount float))
+  "Weird lerp with cosine (over 90 degrees?)"
+  (lerp minimum maximum (- 1.000000 (cos (* 16384.000000 amount)))))
+(defun coserp-clamp ((minimum float) (maximum float) (amount float))
+  "Weird 90 degree lerp with cosine, clamped to min,max"
+  (cond
+    ((>= 0.000000 amount) minimum)
+    ((>= amount 1.000000) maximum)
+    (else (coserp minimum maximum amount))))
+(defun coserp180 ((minimum float) (maximum float) (amount float))
+  "Classic lerp with cosine"
+  (lerp minimum maximum (* 0.5 (- 1.000000 (cos (* 32768.000000 amount))))))
+(defun coserp180-clamp ((minimum float) (maximum float) (amount float))
+  "Classic coserp with saturation"
+  (cond
+    ((>= 0.000000 amount) minimum)
+    ((>= amount 1.000000) maximum)
+    (else (coserp180 minimum maximum amount))))
+(defun ease-in-out ((total int) (progress int))
+  "Weird coserp like mapping from 0 to 1 as progress goes from 0 to total"
+  (local-vars (v1-0 int) (a0-1 int))
+  (cond
+    ((>= progress total)
+     ;; past the end
+     1.000000)
+    ((<= progress 0)
+     ;; negative progress
+     0.000000)
+    ((begin
+       (set! v1-0 (sar total 1))
+       (< v1-0 progress))
+     ;; more than half way there!
+     (set! a0-1 (- progress total))
+     (+ 0.500000 (* 0.500000 (sin (- 16384.000000 (/ (* 16384.000000 (the float a0-1)) (the float v1-0)))))))
+    (else
+     ;; less than half way there.
+     (- 0.500000 (* 0.500000 (cos (/ (* 16384.000000 (the float progress)) (the float v1-0))))))))

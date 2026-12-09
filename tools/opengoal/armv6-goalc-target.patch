@@ -2126,10 +2126,10 @@ index 5d0b027bd..a176a2fe3 100644
    const RegVal* m_dst = nullptr;
 diff --git a/goalc/compiler/IR_armv6.cpp b/goalc/compiler/IR_armv6.cpp
 new file mode 100644
-index 000000000..3cfaf48a5
+index 000000000..ba1b7a3df
 --- /dev/null
 +++ b/goalc/compiler/IR_armv6.cpp
-@@ -0,0 +1,1672 @@
+@@ -0,0 +1,1675 @@
 +/*!
 + * @file IR_armv6.cpp (AI-assisted)
 + * ARMv6 text-target code generation for every IR class: the
@@ -3257,7 +3257,10 @@ index 000000000..3cfaf48a5
 +// Asm forms
 +/////////////////////
 +void IR_AsmRet::do_codegen_armv6(IGenARMv6Text* gen, const AllocationResult&, int) {
-+  gen->ins("bx lr");
++  // Build 77: x86 `ret` pops its target from the stack. The kernel's
++  // "(.push temp) (.ret)" idiom (abandon-thread / go / deactivate) is a
++  // jump to temp; `bx lr` returned to the caller with temp left pushed.
++  gen->ins("pop {pc}");
 +}
 +
 +void IR_AsmBreak::do_codegen_armv6(IGenARMv6Text* gen, const AllocationResult&, int) {
@@ -3823,6 +3826,31 @@ index 5bdb7e49a..af7eb119b 100644
  }
  
  ///////////////////
+diff --git a/goalc/compiler/compilation/Define.cpp b/goalc/compiler/compilation/Define.cpp
+index e18cb08fd..f3444ee15 100644
+--- a/goalc/compiler/compilation/Define.cpp
++++ b/goalc/compiler/compilation/Define.cpp
+@@ -295,6 +295,20 @@ Val* Compiler::do_set(const goos::Object& form, Val* dest, RegVal* src_in_reg, V
+       // if it is a constant offset, we can use a fancy x86-64 addressing mode to simplify
+       env->emit_ir<IR_StoreConstOffset>(form, src_in_reg, base_as_mco->offset,
+                                         base_as_mco->base->to_gpr(form, env), load_size);
++      // ARMv6 slice target (Build 77): header-addressed basics keep their
++      // type at +0, but virtual dispatch reads the tag at ptr-4. Objects
++      // built by hand (cpu-thread's new, relocation) set (-> obj type)
++      // with a plain store at +0 and never had a tag, so their methods
++      // dispatched through garbage. Mirror every type store to ptr-4.
++      if (g_basic_offset_override == 0 && base_as_mco->offset == 0 && load_size == 4) {
++        const auto& bt = base_as_mco->base->type();
++        if (m_ts.tc(m_ts.make_typespec("basic"), bt) && bt.base_type() != "symbol" &&
++            bt.base_type() != "type" && bt.base_type() != "basic" &&
++            bt.base_type() != "object") {
++          env->emit_ir<IR_StoreConstOffset>(form, src_in_reg, -4,
++                                            base_as_mco->base->to_gpr(form, env), 4);
++        }
++      }
+       return src_in_reg;
+     } else {
+       // nope, the pointer to dereference is some complicated thing.
 diff --git a/goalc/compiler/compilation/Function.cpp b/goalc/compiler/compilation/Function.cpp
 index 845d6e6ff..7841cda32 100644
 --- a/goalc/compiler/compilation/Function.cpp

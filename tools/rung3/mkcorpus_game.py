@@ -52,6 +52,9 @@ out = [base, '\n;; ==== Build 58: early GAME.CGO ARMv6 objects ====\n']
 # scratchpad stubs already in b57 corpus
 skipped = []
 added = 0
+# Build 77: PS2 retail value (display.gc's non-PC branch)
+CONST_OVERRIDE = {'DMA_BUFFER_GLOBAL_SIZE': '(* 1712 1024)'}
+
 for rel in GAME:
     out.append(f'\n;; ---- goal_src/jak1/{rel}.gc ----\n')
     text = open(f'{JP}/goal_src/jak1/{rel}.gc', encoding='utf-8').read()
@@ -89,6 +92,10 @@ for rel in GAME:
             out.append(f';; SKIP (host-owned): {head} {name}\n')
             skipped.append(key)
             continue
+        # Build 77: ARMv6 sizes for PC-port constants that do not fit the
+        # 3DS EE block (the PC port triples the per-frame DMA buffers)
+        if head == 'defconstant' and name in CONST_OVERRIDE:
+            fm = f'(defconstant {name} {CONST_OVERRIDE[name]}) ;; Build 77 ARMv6 override'
         out.append(fm + '\n')
         added += 1
         if head in ('defun', 'defun-debug', 'define', 'deftype', 'defmacro',
