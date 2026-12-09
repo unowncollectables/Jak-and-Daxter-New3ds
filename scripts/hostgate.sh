@@ -52,7 +52,8 @@ if [ ! -f "$CORPUS" ]; then
   exit 1
 fi
 # Build 65: 64-bit register-pair tests ride at the end of the gate corpus
-cat "$CORPUS" "$ROOT/tools/rung3/w64-tests.gc" "$ROOT/tools/rung3/a8-tests.gc" > "$OUT/regen/corpus-gate.gc"
+B78_GC=""; [ -f "$TREE/gensrc/.b78-dgo" ] && B78_GC="$ROOT/tools/rung3/b78-dgo-tests.gc"  # Build 78
+cat "$CORPUS" "$ROOT/tools/rung3/w64-tests.gc" "$ROOT/tools/rung3/a8-tests.gc" $B78_GC > "$OUT/regen/corpus-gate.gc"
 CORPUS="$OUT/regen/corpus-gate.gc"
 echo "hostgate corpus=$CORPUS"
 ( cd "$JAK_PROJECT" && ./armv6-bin/goalc-armv6-slice --corpus "$CORPUS" \
@@ -75,9 +76,12 @@ EXTRA_SRC=""
 /usr/bin/arm-none-eabi-gcc -march=armv6k -mtune=mpcore -mfpu=vfpv2 -mfloat-abi=hard -specs=rdimon.specs -O1 -g \
   -I source -o "$OUT/hostgate.elf" gensrc/hostgate.c source/gklite.c source/gmath.c source/gkslice.s \
   source/gk_asm.s source/gk_trampoline.s $EXTRA_SRC
+# Build 78: the synthetic DGO the gate links (written here, never tracked)
+[ -f gensrc/.b78-dgo ] && python3 "$ROOT/tools/rung3/mk_synth_dgo.py" "$OUT/B78SYNTH.DGO" >/dev/null && cp "$OUT/B78SYNTH.DGO" B78SYNTH.DGO
 set +e
 timeout 120 "$TC/bin/qemu-arm-static-7.2" "$OUT/hostgate.elf" > "$OUT/hostgate.out" 2>&1
 set -e
 grep -n "FAIL\|MISSING\|^GATE\|summary" "$OUT/hostgate.out" | grep -v "GK spawn FAIL: no free process slot" | cut -c1-200 || true
 echo "full output: $OUT/hostgate.out"
+rm -f B78SYNTH.DGO
 tail -1 "$OUT/hostgate.out" | grep -q "verdict=ALL-PASS"
