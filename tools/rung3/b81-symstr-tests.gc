@@ -1,0 +1,56 @@
+;; ---- Build 81: symbol names (tools/rung3/b81-symstr-tests.gc) ----
+;; Appended to the gate corpus by scripts/hostgate.sh (trees with
+;; gensrc/.b81-symstr). B80 on hardware crashed in name= the first time the
+;; game checked a texture page's file-info: symbol->string read a statics
+;; word as a string pointer. These run the same game functions on the gate.
+(defun gk-b81-name-eq ((a basic) (b basic))
+  (if (name= a b) 1 0))
+
+(defun gk-b81-symstr-len ((s symbol))
+  (length (symbol->string s)))
+
+;; the exact check texture-page's relocate makes on every tpage it loads.
+;; On disc the file-type word is a TYPE link (klink: relocation & 0x80), so
+;; it holds the texture-page type object; (-> file-type value) reads the
+;; type's first word, its name symbol, and name= turns that into a string.
+(defun gk-b81-fileinfo-ok ((major int))
+  (let ((info (new 'global 'file-info)))
+    (set! (-> info file-type) (the-as symbol texture-page))
+    (set! (-> info file-name) "gate-tpage")
+    (set! (-> info major-version) (the-as uint major))
+    (set! (-> info minor-version) (the-as uint 0))
+    (if (file-info-correct-version? info (file-kind tpage) 0) 1 0)))
+
+;; The rest of what the game's linker runs for every disc tpage (ART.CGO
+;; tpage-463 was where B80 died): texture-page's own relocate method on a
+;; built-here empty page (no disc data), id 0 of a built-here directory.
+;; It runs the version check above, the pool's allocate-func (VRAM words,
+;; relocate-dests!, upload-now! -> __pc-texture-upload-now, remove-from-heap)
+;; and the directory registration. Returns 1 when the directory took the page.
+(defun gk-b81-tpage-reloc ()
+  (let ((old-dir *texture-page-dir*)
+        (dir (new 'global 'texture-page-dir))
+        (pg (new 'global 'texture-page))
+        (info (new 'global 'file-info))
+        (hp (new 'global 'kheap))
+        (ok 0))
+    (set! (-> info file-type) (the-as symbol texture-page))
+    (set! (-> info file-name) "gate-tpage")
+    (set! (-> info major-version) (the-as uint 7))
+    (set! (-> dir length) 1)
+    (set! (-> dir entries 0 length) 0)
+    (set! (-> dir entries 0 page) #f)
+    (set! (-> dir entries 0 link) #f)
+    (set! (-> pg info) info)
+    (set! (-> pg name) "gate-tpage")
+    (set! (-> pg id) (the-as uint 0))
+    (set! (-> pg length) 0)
+    (dotimes (i 3)
+      (set! (-> pg segment i block-data) (the-as pointer hp))
+      (set! (-> pg segment i size) (the-as uint 0)))
+    (set! (-> hp current) (the-as pointer 0))
+    (set! *texture-page-dir* dir)
+    (relocate pg hp (the-as (pointer uint8) #f))
+    (if (= (-> dir entries 0 page) pg) (set! ok 1))
+    (set! *texture-page-dir* old-dir)
+    ok))

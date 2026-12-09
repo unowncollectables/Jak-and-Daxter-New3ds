@@ -54,8 +54,15 @@ fi
 # Build 65: 64-bit register-pair tests ride at the end of the gate corpus
 B78_GC=""; [ -f "$TREE/gensrc/.b78-dgo" ] && B78_GC="$ROOT/tools/rung3/b78-dgo-tests.gc"  # Build 78
 [ -f "$TREE/gensrc/.b79-gs" ] && B78_GC="$B78_GC $ROOT/tools/rung3/b79-gs-tests.gc"  # Build 79
+[ -f "$TREE/gensrc/.b81-symstr" ] && B78_GC="$B78_GC $ROOT/tools/rung3/b81-symstr-tests.gc"  # Build 81
 cat "$CORPUS" "$ROOT/tools/rung3/w64-tests.gc" "$ROOT/tools/rung3/a8-tests.gc" $B78_GC > "$OUT/regen/corpus-gate.gc"
 CORPUS="$OUT/regen/corpus-gate.gc"
+# Build 81: symbol->string reads sym + SYM_TO_STRING_OFFSET; gk-lite keeps the
+# name table at GK_SYMSTR_DELTA (OpenGOAL's 0x20000 is inside the statics here)
+if [ -f "$TREE/gensrc/.b81-symstr" ]; then
+  sed -i 's/^(defconstant SYM_TO_STRING_OFFSET #x20000)$/(defconstant SYM_TO_STRING_OFFSET #x1ef000)/' "$CORPUS"
+  grep -q '^(defconstant SYM_TO_STRING_OFFSET #x1ef000)$' "$CORPUS" || { echo "ERROR: SYM_TO_STRING_OFFSET not rewritten" >&2; exit 1; }
+fi
 echo "hostgate corpus=$CORPUS"
 ( cd "$JAK_PROJECT" && ./armv6-bin/goalc-armv6-slice --corpus "$CORPUS" \
     --out-slice "$OUT/regen/gkslice.s" --out-manifest "$OUT/regen/gkmanifest.h" \
