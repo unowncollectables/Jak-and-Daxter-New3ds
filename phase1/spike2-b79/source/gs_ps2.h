@@ -1,0 +1,87 @@
+/* gs_ps2.h -- the game's own draw commands, interpreted (Build 79).
+ *
+ * Each frame the game hands its finished DMA chain to
+ * __send-gfx-dma-chain (drawable.gc, display-frame-finish). On a PS2 that
+ * chain goes to the VIF1/GIF and the GS draws it. Here gs_frame_submit()
+ * walks the chain itself (DMA tags), runs the VIF commands that carry GIF
+ * data (DIRECT/DIRECTHL), and runs the GIF packets against a model of the
+ * GS register file. Every primitive the GS would have drawn comes out as
+ * screen-space vertices in a frame list, grouped into draws that share
+ * the GS state that matters for them (texture, alpha blend, z test).
+ *
+ * VU1 programs (MSCAL and UNPACK data: the 3D renderers) are counted and
+ * skipped: they need their own ports, the way OpenGOAL replaced them.
+ * Everything the EE builds straight into GIF packets -- text, menus, HUD,
+ * sprites, fades, screen filters -- comes through.
+ *
+ * Textures: the GS model keeps a 4 MiB local memory. The PC-port texture
+ * path (__pc-texture-upload-now) and GIF IMAGE transfers both write it in
+ * the GS's own swizzled layout (texview_gs.h); draws decode from it.
+ *
+ * No 3DS dependencies: the host gate runs it under qemu.
+ */
+#ifndef GS_PS2_H
+#define GS_PS2_H
+#include <stdint.h>
+
+#define GS_VRAM_BYTES (4u * 1024u * 1024u)
+#define GS_MAX_VERTS  12288
+#define GS_MAX_DRAWS  1024
+
+typedef struct {
+	float x, y, z;     /* screen pixels (PS2 frame, offset removed), z 0..1 */
+	float s, t;        /* texture coords, normalized 0..1 */
+	uint8_t r, g, b, a;/* a: PS2 scale, 0x80 = opaque */
+} gs_vert;
+
+typedef struct {
+	uint32_t first, count; /* vertices, a triangle list */
+	uint64_t tex0;         /* 0 = untextured */
+	uint64_t alpha;        /* ALPHA_1 when blending, else 0 */
+	uint8_t  abe, tme, zte, fst;
+	uint16_t clamp;        /* CLAMP_1 wms/wmt */
+} gs_draw;
+
+typedef struct {
+	/* census */
+	uint32_t dma_tags, dma_qw, dma_bad;
+	uint32_t vif_direct_qw, vif_mscal, vif_unpack, vif_mpg, vif_other;
+	uint32_t gif_tags, gif_packed, gif_reglist, gif_image;
+	uint32_t prims, prim_kind[8]; /* point line lstrip tri tstrip tfan sprite - */
+	uint32_t verts, draws, tex_uploads, dropped;
+	uint32_t frame_w, frame_h;    /* from FRAME_1/SCISSOR, best guess */
+	/* output */
+	gs_vert verts_buf[GS_MAX_VERTS];
+	gs_draw draws_buf[GS_MAX_DRAWS];
+} gs_frame;
+
+/* VRAM the GS model draws textures from (lazily allocated). */
+uint8_t* gs_vram(void);
+extern uint32_t gs_vram_gen;               /* bumps on every VRAM upload */
+int gs_vram_page_written(uint32_t byte_addr); /* any upload touched this 8 KiB page */
+
+/* Walk one DMA chain starting at EE offset `chain` and fill `out`.
+ * `ee` is the EE block base (gk_ee_base). */
+void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_frame* out);
+
+/* PC-port texture path: place a texture-page's data in VRAM the way the
+ * PS2 upload did (32-bit transfer, 128 wide, at the page's segment dest).
+ * `page` is the EE pointer of the texture-page basic. Returns bytes. */
+uint32_t gs_texture_page_upload(const uint8_t* ee, uint32_t ee_size, uint32_t page, int mode);
+
+/* Decode a texture from VRAM by its TEX0 register into RGBA8 (alpha
+ * already doubled to 0..255). w/h out are the texture size. Returns 0 on
+ * an unsupported format. dst must hold (1<<tw)*(1<<th) words. */
+int gs_decode_tex0(uint64_t tex0, uint32_t* dst, uint32_t* w, uint32_t* h);
+
+/* The latest frame the game submitted, and how many it has submitted. */
+gs_frame* gs_last_frame(void);
+uint32_t gs_frames_submitted(void);
+
+/* GOAL bridges: (__send-gfx-dma-chain bank chain), (__pc-texture-upload-now page mode) */
+uint32_t bridge_send_gfx_dma_chain(uint32_t bank, uint32_t chain);
+uint32_t bridge_pc_texture_upload_now(uint32_t page, uint32_t mode);
+uint32_t bridge_put_draw_env(uint32_t packet);
+void gs_gif_run(const uint8_t* ee, uint32_t ee_size, uint32_t addr);
+
+#endif

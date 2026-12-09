@@ -53,6 +53,7 @@ if [ ! -f "$CORPUS" ]; then
 fi
 # Build 65: 64-bit register-pair tests ride at the end of the gate corpus
 B78_GC=""; [ -f "$TREE/gensrc/.b78-dgo" ] && B78_GC="$ROOT/tools/rung3/b78-dgo-tests.gc"  # Build 78
+[ -f "$TREE/gensrc/.b79-gs" ] && B78_GC="$B78_GC $ROOT/tools/rung3/b79-gs-tests.gc"  # Build 79
 cat "$CORPUS" "$ROOT/tools/rung3/w64-tests.gc" "$ROOT/tools/rung3/a8-tests.gc" $B78_GC > "$OUT/regen/corpus-gate.gc"
 CORPUS="$OUT/regen/corpus-gate.gc"
 echo "hostgate corpus=$CORPUS"
@@ -72,6 +73,7 @@ cd "$TREE"
 # JAK_WITNESS=0 compiles the witness to no-op stubs).
 EXTRA_SRC=""
 [ -f source/gklite_dgo.c ] && EXTRA_SRC="$EXTRA_SRC source/gklite_dgo.c"
+[ -f source/gs_ps2.c ] && EXTRA_SRC="$EXTRA_SRC source/gs_ps2.c source/gs_raster.c"  # Build 79: GS model
 [ -f source/witness_jak.c ] && EXTRA_SRC="$EXTRA_SRC -DJAK_WITNESS=0 source/witness_jak.c"
 /usr/bin/arm-none-eabi-gcc -march=armv6k -mtune=mpcore -mfpu=vfpv2 -mfloat-abi=hard -specs=rdimon.specs -O1 -g \
   -I source -o "$OUT/hostgate.elf" gensrc/hostgate.c source/gklite.c source/gmath.c source/gkslice.s \

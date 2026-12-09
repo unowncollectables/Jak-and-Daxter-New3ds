@@ -1,0 +1,11 @@
+;; ---- Build 79: the game's own text renderer into its own frame (tools/rung3/b79-gs-tests.gc) ----
+;; Appended to the gate corpus by scripts/hostgate.sh (trees with
+;; gensrc/.b79-gs). gk-b79-hud asks the game's font code (draw-string-xy,
+;; engine/gfx/font.gc, compiled for ARM) to put one status line into the
+;; current frame's debug bucket. The frame then goes out through the
+;; game's own display-frame-finish -> __send-gfx-dma-chain, where gs_ps2.c
+;; turns it into primitives for the 3DS GPU.
+(defun gk-b79-hud ()
+  (with-dma-buffer-add-bucket ((buf (-> (current-frame) global-buf)) (bucket-id debug-no-zbuf))
+    (draw-string-xy "3DS PORT - BUILD 79" buf 32 24 (font-color yellow) (font-flags shadow kerning)))
+  0)
