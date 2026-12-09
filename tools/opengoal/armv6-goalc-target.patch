@@ -71,10 +71,11 @@ index 0c93cb38c..a81711e9c 100644
  target_link_libraries(build_actor common Zydis capstone compiler)
 diff --git a/goalc/armv6_slice_main.cpp b/goalc/armv6_slice_main.cpp
 new file mode 100644
-index 000000000..290b51486
+index 000000000..3ac5a91bb
 --- /dev/null
 +++ b/goalc/armv6_slice_main.cpp
-@@ -0,0 +1,511 @@
+@@ -0,0 +1,517 @@
++#include <cstdlib>
 +/*!
 + * @file armv6_slice_main.cpp (AI-assisted)
 + * Driver for the ARMv6 text target: binary `goalc-armv6-slice`.
@@ -282,9 +283,14 @@ index 000000000..290b51486
 +        }
 +      }
 +    }
-+    // gk-lite addresses basics by header (type word at +0); the
-+    // PROPER-1 hand slice and every kernel check use that layout
-+    g_basic_offset_override = 0;
++    // Build 78: GOAL's own basic layout (pointer = type word + 4), the
++    // layout of the PS2 data objects in the user's DGO files. Until B77
++    // gk-lite addressed basics by header (type word at +0);
++    // GOALC_ARMV6_HEADER_ADDR=1 keeps that for the B37-B77 trees.
++    {
++      const char* ha = std::getenv("GOALC_ARMV6_HEADER_ADDR");
++      g_basic_offset_override = (ha && ha[0] == '1') ? 0 : -1;
++    }
 +    Compiler compiler(GameVersion::Jak1, emitter::InstructionSet::ARMV6);
 +    auto& goos = compiler.get_goos();
 +
@@ -635,10 +641,10 @@ index 8fbb29ed7..2bdfe2ba7 100644
    FileEnv* m_fe = nullptr;
 diff --git a/goalc/compiler/CodeGenerator_armv6.cpp b/goalc/compiler/CodeGenerator_armv6.cpp
 new file mode 100644
-index 000000000..8d479e0c8
+index 000000000..40262d7fe
 --- /dev/null
 +++ b/goalc/compiler/CodeGenerator_armv6.cpp
-@@ -0,0 +1,861 @@
+@@ -0,0 +1,872 @@
 +/*!
 + * @file CodeGenerator_armv6.cpp (AI-assisted)
 + * The ARMv6 text target's code generator: emits a complete gk-lite
@@ -788,7 +794,13 @@ index 000000000..8d479e0c8
 +      } else if (auto* tb = dynamic_cast<StaticBasic*>(s)) {
 +        tag_type = tb->type_name.c_str();
 +      }
-+      if (tag_type) {
++      if (tag_type && g_basic_offset_override < 0) {
++        // Build 78: GOAL's layout. The type word is the object's first data
++        // word (StaticBasic's type record at 0, fixed up as a TYPE word);
++        // the pointer is +4 (get_addr_offset). Nothing extra to place.
++        align_image(image, 16);
++        tag_type = nullptr;
++      } else if (tag_type) {
 +        // Build 77: the object sits at 16k+4, like a bridge allocation
 +        // (heap block + 4) and like GOAL's own basics: rtype-of tests the
 +        // low 3 bits, and a 16-aligned static task-control read as a
@@ -805,6 +817,11 @@ index 000000000..8d479e0c8
 +      if (auto* str = dynamic_cast<StaticString*>(s)) {
 +        // a real GOAL string object: header word, length word,
 +        // chars at +8 (the kernel reads the length at +4)
++        // Build 78: the header word is the type (pointer = +4, so the
++        // length is at ptr+0 and the chars at ptr+4, as in GOAL)
++        if (g_basic_offset_override < 0) {
++          m_armv6_output.statics.fixups.push_back({int(image.size()) / 4, 3, "string"});
++        }
 +        append_u32(image, 0);
 +        append_u32(image, u32(str->text.size()));
 +        for (char c : str->text) {
@@ -2162,10 +2179,10 @@ index 5d0b027bd..a176a2fe3 100644
    const RegVal* m_dst = nullptr;
 diff --git a/goalc/compiler/IR_armv6.cpp b/goalc/compiler/IR_armv6.cpp
 new file mode 100644
-index 000000000..9f9bd5f6d
+index 000000000..91c313599
 --- /dev/null
 +++ b/goalc/compiler/IR_armv6.cpp
-@@ -0,0 +1,1681 @@
+@@ -0,0 +1,1686 @@
 +/*!
 + * @file IR_armv6.cpp (AI-assisted)
 + * ARMv6 text-target code generation for every IR class: the
@@ -2618,8 +2635,11 @@ index 000000000..9f9bd5f6d
 +    throw_named("StaticVarAddr with no static placement");
 +  }
 +  if (place->in_image) {
-+    // the GOAL address of an EE static is its EE offset
-+    gen->ins(fmt::format("ldr {}, =0x{:x}", G(dr), 0xC000 + place->image_offset));
++    // the GOAL address of an EE static is its EE offset, plus the
++    // object's address offset (Build 78: basics +4, pairs +2 -- GOAL's
++    // own; until B77 this was dropped and static pairs read wrong)
++    gen->ins(fmt::format("ldr {}, =0x{:x}", G(dr),
++                         0xC000 + place->image_offset + m_src->get_addr_offset()));
 +  } else {
 +    gen->ins(fmt::format("ldr {}, =gk_static_{}", G(dr), place->host_idx));
 +    gen->ins(fmt::format("sub {}, {}, r10", G(dr), G(dr)));
@@ -2639,7 +2659,8 @@ index 000000000..9f9bd5f6d
 +  }
 +  if (m_dest->ireg().reg_class == RegClass::FLOAT) {
 +    if (place->in_image) {
-+      gen->ins(fmt::format("ldr r12, =0x{:x}", 0xC000 + place->image_offset));
++      gen->ins(fmt::format("ldr r12, =0x{:x}",
++                           0xC000 + place->image_offset + m_src->get_addr_offset()));
 +      gen->ins("add r12, r12, r10");
 +      gen->ins(fmt::format("vldr {}, [r12]", S(dst_reg)));
 +    } else {
@@ -2648,7 +2669,8 @@ index 000000000..9f9bd5f6d
 +    }
 +  } else if (m_dest->ireg().reg_class == RegClass::VECTOR_FLOAT) {
 +    if (place->in_image) {
-+      gen->ins(fmt::format("ldr r12, =0x{:x}", 0xC000 + place->image_offset));
++      gen->ins(fmt::format("ldr r12, =0x{:x}",
++                           0xC000 + place->image_offset + m_src->get_addr_offset()));
 +      gen->ins("add r12, r12, r10");
 +    } else {
 +      gen->ins(fmt::format("ldr r12, =gk_static_{}", place->host_idx));
