@@ -93,11 +93,19 @@ for fm in forms(base):
 
 out = [base, '\n;; ==== Build 57: KERNEL.CGO ARMv6 objects (boot inventory) ====\n',
        ';; PC_PORT scratchpad stubs (real #cond block does (new \'global) — skipped)\n',
-       '(define *fake-scratchpad-data* (the pointer 0))\n',
+       # Build 77: a real 64 KiB-aligned region at the top of the EE block
+       # (gklite.h GK_SCRATCH_OFF). At 0, every (scratchpad-object ...)
+       # wrote into low EE and the symbol table above it.
+       '(define *fake-scratchpad-data* (the pointer #x3fe0000))\n',
+       # *dram-stack* is a (new 'global ...) skipped below; the dispatcher's
+       # post/trans temp threads sit at (*kernel-dram-stack* - #x6000), so
+       # at 0 they landed on the symbol table (*sound-loader-rpc*).
+       '(define *dram-stack* (the-as (pointer uint8) #x3ff0000))\n',
        '(define *fake-scratchpad-stack* *fake-scratchpad-data*)\n',
        '(defmacro scratchpad-start () \'*fake-scratchpad-data*)\n']
 cnames.add('*fake-scratchpad-data*')
 cnames.add('*fake-scratchpad-stack*')
+cnames.add('*dram-stack*')
 skipped = []
 added = 0
 for rel in KERNEL:
