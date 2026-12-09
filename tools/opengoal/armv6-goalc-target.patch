@@ -625,10 +625,10 @@ index 8fbb29ed7..2bdfe2ba7 100644
    FileEnv* m_fe = nullptr;
 diff --git a/goalc/compiler/CodeGenerator_armv6.cpp b/goalc/compiler/CodeGenerator_armv6.cpp
 new file mode 100644
-index 000000000..8f0e71424
+index 000000000..51a7fb540
 --- /dev/null
 +++ b/goalc/compiler/CodeGenerator_armv6.cpp
-@@ -0,0 +1,827 @@
+@@ -0,0 +1,848 @@
 +/*!
 + * @file CodeGenerator_armv6.cpp (AI-assisted)
 + * The ARMv6 text target's code generator: emits a complete gk-lite
@@ -766,7 +766,28 @@ index 000000000..8f0e71424
 +      host_floats.push_back({f, host_idx});
 +      host_idx++;
 +    } else if (auto* s = dynamic_cast<StaticStructure*>(static_obj.get())) {
-+      align_image(image, 16);
++      // Build 76: basics (and strings) carry a type tag word at ptr-4,
++      // like the kernel bridges' dynamic objects (base tag, base+4 ptr,
++      // type also at ptr+0). Virtual dispatch reads ptr-4; static
++      // basics had none, so (alloc-levels! *level*) jumped through 0.
++      // The tag slot sits in the 16-byte alignment padding: the object
++      // itself stays 16-aligned.
++      const char* tag_type = nullptr;
++      if (dynamic_cast<StaticString*>(s)) {
++        tag_type = "string";
++      } else if (auto* tb = dynamic_cast<StaticBasic*>(s)) {
++        tag_type = tb->type_name.c_str();
++      }
++      if (tag_type) {
++        align_image(image, 4);
++        while (image.size() % 16 != 12) {
++          append_u32(image, 0);
++        }
++        m_armv6_output.statics.fixups.push_back({int(image.size()) / 4, 3, tag_type});
++        append_u32(image, 0);
++      } else {
++        align_image(image, 16);
++      }
 +      int off = int(image.size());
 +      gen.set_static_placement(static_obj.get(), {true, off, -1});
 +      image_structures.push_back({s, off});
