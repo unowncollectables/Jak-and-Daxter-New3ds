@@ -52,8 +52,17 @@ if [ ! -f "$CORPUS" ]; then
   exit 1
 fi
 # Build 65: 64-bit register-pair tests ride at the end of the gate corpus
-cat "$CORPUS" "$ROOT/tools/rung3/w64-tests.gc" "$ROOT/tools/rung3/a8-tests.gc" > "$OUT/regen/corpus-gate.gc"
+B78_GC=""; [ -f "$TREE/gensrc/.b78-dgo" ] && B78_GC="$ROOT/tools/rung3/b78-dgo-tests.gc"  # Build 78
+[ -f "$TREE/gensrc/.b79-gs" ] && B78_GC="$B78_GC $ROOT/tools/rung3/b79-gs-tests.gc"  # Build 79
+[ -f "$TREE/gensrc/.b81-symstr" ] && B78_GC="$B78_GC $ROOT/tools/rung3/b81-symstr-tests.gc"  # Build 81
+cat "$CORPUS" "$ROOT/tools/rung3/w64-tests.gc" "$ROOT/tools/rung3/a8-tests.gc" $B78_GC > "$OUT/regen/corpus-gate.gc"
 CORPUS="$OUT/regen/corpus-gate.gc"
+# Build 81: symbol->string reads sym + SYM_TO_STRING_OFFSET; gk-lite keeps the
+# name table at GK_SYMSTR_DELTA (OpenGOAL's 0x20000 is inside the statics here)
+if [ -f "$TREE/gensrc/.b81-symstr" ]; then
+  sed -i 's/^(defconstant SYM_TO_STRING_OFFSET #x20000)$/(defconstant SYM_TO_STRING_OFFSET #x1ef000)/' "$CORPUS"
+  grep -q '^(defconstant SYM_TO_STRING_OFFSET #x1ef000)$' "$CORPUS" || { echo "ERROR: SYM_TO_STRING_OFFSET not rewritten" >&2; exit 1; }
+fi
 echo "hostgate corpus=$CORPUS"
 ( cd "$JAK_PROJECT" && ./armv6-bin/goalc-armv6-slice --corpus "$CORPUS" \
     --out-slice "$OUT/regen/gkslice.s" --out-manifest "$OUT/regen/gkmanifest.h" \
@@ -67,12 +76,21 @@ cp "$OUT/regen/gkmanifest.h" "$TREE/source/gkmanifest.h"
 # the next scripts/build.sh cannot link a stale gklite.o (B59 failure).
 rm -f "$TREE/build/gklite.o" "$TREE/build/gkslice.o" "$TREE/build/gmath.o"
 cd "$TREE"
+# Build 73: B69+ trees link the DGO linker and the Witness (host build:
+# JAK_WITNESS=0 compiles the witness to no-op stubs).
+EXTRA_SRC=""
+[ -f source/gklite_dgo.c ] && EXTRA_SRC="$EXTRA_SRC source/gklite_dgo.c"
+[ -f source/gs_ps2.c ] && EXTRA_SRC="$EXTRA_SRC source/gs_ps2.c source/gs_raster.c"  # Build 79: GS model
+[ -f source/witness_jak.c ] && EXTRA_SRC="$EXTRA_SRC -DJAK_WITNESS=0 source/witness_jak.c"
 /usr/bin/arm-none-eabi-gcc -march=armv6k -mtune=mpcore -mfpu=vfpv2 -mfloat-abi=hard -specs=rdimon.specs -O1 -g \
   -I source -o "$OUT/hostgate.elf" gensrc/hostgate.c source/gklite.c source/gmath.c source/gkslice.s \
-  source/gk_asm.s source/gk_trampoline.s
+  source/gk_asm.s source/gk_trampoline.s $EXTRA_SRC
+# Build 78: the synthetic DGO the gate links (written here, never tracked)
+[ -f gensrc/.b78-dgo ] && python3 "$ROOT/tools/rung3/mk_synth_dgo.py" "$OUT/B78SYNTH.DGO" >/dev/null && cp "$OUT/B78SYNTH.DGO" B78SYNTH.DGO
 set +e
 timeout 120 "$TC/bin/qemu-arm-static-7.2" "$OUT/hostgate.elf" > "$OUT/hostgate.out" 2>&1
 set -e
 grep -n "FAIL\|MISSING\|^GATE\|summary" "$OUT/hostgate.out" | grep -v "GK spawn FAIL: no free process slot" | cut -c1-200 || true
 echo "full output: $OUT/hostgate.out"
+rm -f B78SYNTH.DGO
 tail -1 "$OUT/hostgate.out" | grep -q "verdict=ALL-PASS"
