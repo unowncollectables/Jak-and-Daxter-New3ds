@@ -1,0 +1,859 @@
+/* gs_ps2.c -- the game's own draw commands, interpreted (Build 79).
+ * See gs_ps2.h. Written from the PS2 hardware documentation (DMAC
+ * chain tags, VIF1 command set, GIF tag/packing formats, GS register
+ * map); no disc data and no upstream renderer code. */
+#include <stdlib.h>
+#include <string.h>
+#include "gs_ps2.h"
+#include "texview_gs.h"
+
+#ifndef GS_NO_GKLITE
+#include "gklite.h"
+#endif
+
+static uint8_t* vram;
+static uint8_t vram_page_written[GS_VRAM_BYTES / 8192u];
+uint32_t gs_vram_gen;
+static inline void vram_mark(uint32_t byte_addr)
+{
+	if (byte_addr < GS_VRAM_BYTES && !vram_page_written[byte_addr / 8192u])
+		vram_page_written[byte_addr / 8192u] = 1;
+}
+int gs_vram_page_written(uint32_t byte_addr)
+{
+	return byte_addr < GS_VRAM_BYTES && vram_page_written[byte_addr / 8192u];
+}
+uint8_t* gs_vram(void)
+{
+	if (!vram)
+		vram = (uint8_t*)calloc(1, GS_VRAM_BYTES);
+	return vram;
+}
+
+/* ------------------------------------------------------------------ */
+/* GS register model                                                   */
+
+enum {
+	GS_PRIM = 0x00, GS_RGBAQ = 0x01, GS_ST = 0x02, GS_UV = 0x03,
+	GS_XYZF2 = 0x04, GS_XYZ2 = 0x05, GS_TEX0_1 = 0x06, GS_TEX0_2 = 0x07,
+	GS_CLAMP_1 = 0x08, GS_FOG = 0x0A, GS_XYZF3 = 0x0C, GS_XYZ3 = 0x0D,
+	GS_XYOFFSET_1 = 0x18, GS_PRMODECONT = 0x1A, GS_PRMODE = 0x1B,
+	GS_SCISSOR_1 = 0x40, GS_ALPHA_1 = 0x42, GS_TEST_1 = 0x47,
+	GS_FRAME_1 = 0x4C, GS_BITBLTBUF = 0x50, GS_TRXPOS = 0x51,
+	GS_TRXREG = 0x52, GS_TRXDIR = 0x53,
+};
+
+typedef struct {
+	uint32_t x, y, z;   /* raw GS units (x,y 12.4 fixed) */
+	uint8_t r, g, b, a;
+	float s, t, q;
+	uint32_t u, v;      /* 10.4 fixed */
+} gs_rawv;
+
+typedef struct {
+	uint64_t prim, prmode, tex0, clamp, alpha, test, xyoffset, scissor, frame;
+	int prmodecont;
+	uint8_t r, g, b, a;
+	float s, t, q;
+	uint32_t u, v;
+	gs_rawv q3[3];
+	int nq;      /* vertices queued for the current primitive */
+	int strip_n; /* vertices seen since PRIM (strip/fan parity) */
+	/* IMAGE transfer */
+	uint64_t bitbltbuf, trxpos, trxreg;
+	int xfer_on;
+	uint32_t xfer_x, xfer_y;
+	gs_frame* out;
+} gs_state;
+
+static gs_state gs;
+
+static uint64_t prim_bits(void)
+{
+	/* PRMODECONT=1: PRIM's attribute bits apply; else PRMODE's */
+	return gs.prmodecont ? gs.prim : ((gs.prim & 7u) | (gs.prmode & ~7ull));
+}
+
+static void draw_key_check(void)
+{
+	gs_frame* f = gs.out;
+	uint64_t p = prim_bits();
+	uint8_t tme = (uint8_t)((p >> 4) & 1u), abe = (uint8_t)((p >> 6) & 1u), fst = (uint8_t)((p >> 8) & 1u);
+	uint64_t tex0 = tme ? (gs.tex0 & ~(7ull << 61)) : 0;
+	uint64_t alpha = abe ? gs.alpha : 0;
+	uint8_t zte = (uint8_t)((gs.test >> 16) & 1u);
+	uint16_t clamp = (uint16_t)(gs.clamp & 0xF);
+	if (f->draws)
+	{
+		gs_draw* d = &f->draws_buf[f->draws - 1];
+		if (d->tex0 == tex0 && d->alpha == alpha && d->abe == abe && d->tme == tme &&
+		    d->zte == zte && d->fst == fst && d->clamp == clamp)
+			return;
+		if (d->count == 0)
+		{
+			f->draws--; /* reuse an empty draw */
+		}
+	}
+	if (f->draws >= GS_MAX_DRAWS)
+	{
+		f->dropped++;
+		return;
+	}
+	gs_draw* d = &f->draws_buf[f->draws++];
+	d->first = f->verts;
+	d->count = 0;
+	d->tex0 = tex0;
+	d->alpha = alpha;
+	d->abe = abe;
+	d->tme = tme;
+	d->zte = zte;
+	d->fst = fst;
+	d->clamp = clamp;
+}
+
+static void emit_vert(const gs_rawv* v, const gs_rawv* colsrc)
+{
+	gs_frame* f = gs.out;
+	if (f->verts >= GS_MAX_VERTS || !f->draws)
+	{
+		f->dropped++;
+		return;
+	}
+	gs_vert* o = &f->verts_buf[f->verts++];
+	float ofx = (float)(gs.xyoffset & 0xFFFF) / 16.0f;
+	float ofy = (float)((gs.xyoffset >> 32) & 0xFFFF) / 16.0f;
+	o->x = (float)(v->x) / 16.0f - ofx;
+	o->y = (float)(v->y) / 16.0f - ofy;
+	o->z = (float)v->z / 16777216.0f;
+	uint64_t p = prim_bits();
+	if ((p >> 8) & 1u) /* FST: UV in texels */
+	{
+		uint32_t tw = 1u << ((gs.tex0 >> 26) & 0xF), th = 1u << ((gs.tex0 >> 30) & 0xF);
+		o->s = ((float)v->u / 16.0f) / (float)tw;
+		o->t = ((float)v->v / 16.0f) / (float)th;
+	}
+	else
+	{
+		float q = v->q != 0.0f ? v->q : 1.0f;
+		o->s = v->s / q;
+		o->t = v->t / q;
+	}
+	o->r = colsrc->r; o->g = colsrc->g; o->b = colsrc->b; o->a = colsrc->a;
+	f->draws_buf[f->draws - 1].count++;
+}
+
+static void emit_tri(const gs_rawv* a, const gs_rawv* b, const gs_rawv* c)
+{
+	int gouraud = (int)((prim_bits() >> 3) & 1u);
+	draw_key_check();
+	if (gs.out->verts + 3 > GS_MAX_VERTS)
+	{
+		gs.out->dropped++;
+		return;
+	}
+	emit_vert(a, gouraud ? a : c);
+	emit_vert(b, gouraud ? b : c);
+	emit_vert(c, c);
+}
+
+static void emit_sprite(const gs_rawv* a, const gs_rawv* b)
+{
+	gs_rawv c0 = *b, c1 = *b, c2 = *b, c3 = *b; /* colour/z from the 2nd vertex */
+	c0.x = a->x; c0.y = a->y; c0.u = a->u; c0.v = a->v; c0.s = a->s; c0.t = a->t; c0.q = a->q;
+	c1.x = b->x; c1.y = a->y; c1.u = b->u; c1.v = a->v; c1.s = b->s; c1.t = a->t;
+	c2.x = a->x; c2.y = b->y; c2.u = a->u; c2.v = b->v; c2.s = a->s; c2.t = b->t;
+	c3 = *b;
+	draw_key_check();
+	if (gs.out->verts + 6 > GS_MAX_VERTS)
+	{
+		gs.out->dropped++;
+		return;
+	}
+	emit_vert(&c0, &c3); emit_vert(&c1, &c3); emit_vert(&c2, &c3);
+	emit_vert(&c1, &c3); emit_vert(&c3, &c3); emit_vert(&c2, &c3);
+}
+
+static void vertex_kick(uint32_t x, uint32_t y, uint32_t z, int draw)
+{
+	gs_rawv v;
+	v.x = x; v.y = y; v.z = z;
+	v.r = gs.r; v.g = gs.g; v.b = gs.b; v.a = gs.a;
+	v.s = gs.s; v.t = gs.t; v.q = gs.q;
+	v.u = gs.u; v.v = gs.v;
+	unsigned kind = (unsigned)(gs.prim & 7u);
+	gs.out->verts += 0; /* (counted per emitted vertex) */
+	switch (kind)
+	{
+	case 3: /* triangle */
+		gs.q3[gs.nq++] = v;
+		if (gs.nq == 3)
+		{
+			if (draw) { emit_tri(&gs.q3[0], &gs.q3[1], &gs.q3[2]); gs.out->prims++; gs.out->prim_kind[3]++; }
+			gs.nq = 0;
+		}
+		break;
+	case 4: /* triangle strip */
+		if (gs.nq < 3) gs.q3[gs.nq++] = v;
+		else { gs.q3[0] = gs.q3[1]; gs.q3[1] = gs.q3[2]; gs.q3[2] = v; }
+		if (gs.nq == 3 && draw) { emit_tri(&gs.q3[0], &gs.q3[1], &gs.q3[2]); gs.out->prims++; gs.out->prim_kind[4]++; }
+		break;
+	case 5: /* triangle fan */
+		if (gs.nq < 3) gs.q3[gs.nq++] = v;
+		else { gs.q3[1] = gs.q3[2]; gs.q3[2] = v; }
+		if (gs.nq == 3 && draw) { emit_tri(&gs.q3[0], &gs.q3[1], &gs.q3[2]); gs.out->prims++; gs.out->prim_kind[5]++; }
+		break;
+	case 6: /* sprite */
+		gs.q3[gs.nq++] = v;
+		if (gs.nq == 2)
+		{
+			if (draw) { emit_sprite(&gs.q3[0], &gs.q3[1]); gs.out->prims++; gs.out->prim_kind[6]++; }
+			gs.nq = 0;
+		}
+		break;
+	default: /* points and lines: counted, not drawn */
+		if (draw) { gs.out->prims++; gs.out->prim_kind[kind]++; }
+		gs.nq = 0;
+		break;
+	}
+}
+
+/* ---- IMAGE (host -> local) transfers ---- */
+static void xfer_word(uint32_t w)
+{
+	uint32_t dbp = (uint32_t)((gs.bitbltbuf >> 32) & 0x3FFF);
+	uint32_t dbw = (uint32_t)((gs.bitbltbuf >> 48) & 0x3F);
+	uint32_t psm = (uint32_t)((gs.bitbltbuf >> 56) & 0x3F);
+	uint32_t dsax = (uint32_t)((gs.trxpos >> 32) & 0x7FF), dsay = (uint32_t)((gs.trxpos >> 48) & 0x7FF);
+	uint32_t rrw = (uint32_t)(gs.trxreg & 0xFFF), rrh = (uint32_t)((gs.trxreg >> 32) & 0xFFF);
+	uint8_t* m = gs_vram();
+	if (!m || !rrw || !dbw)
+	{
+		gs.xfer_on = 0;
+		return;
+	}
+	uint32_t width = dbw * 64u, base = dbp * 256u;
+	int per = psm == 0x00 ? 1 : psm == 0x02 ? 2 : psm == 0x13 ? 4 : psm == 0x14 ? 8 : 1;
+	for (int i = 0; i < per && gs.xfer_on; i++)
+	{
+		uint32_t x = dsax + gs.xfer_x, y = dsay + gs.xfer_y;
+		if (psm == 0x00)
+		{
+			uint32_t a = base + gs_addr32(x, y, width);
+			if (a + 4 <= GS_VRAM_BYTES) { memcpy(m + a, &w, 4); vram_mark(a); }
+		}
+		else if (psm == 0x02)
+		{
+			uint32_t a = base + gs_addr16(x, y, width);
+			uint16_t h = (uint16_t)(w >> (16 * i));
+			if (a + 2 <= GS_VRAM_BYTES) { memcpy(m + a, &h, 2); vram_mark(a); }
+		}
+		else if (psm == 0x13)
+		{
+			uint32_t a = base + gs_addr8(x, y, width < 128 ? 128 : width);
+			if (a < GS_VRAM_BYTES) { m[a] = (uint8_t)(w >> (8 * i)); vram_mark(a); }
+		}
+		else if (psm == 0x14)
+		{
+			uint32_t na = base * 2u + gs_addr4(x, y, width < 128 ? 128 : width);
+			uint8_t nib = (uint8_t)((w >> (4 * i)) & 0xF);
+			vram_mark(na / 2);
+			if (na / 2 < GS_VRAM_BYTES)
+				m[na / 2] = (na & 1) ? (uint8_t)((m[na / 2] & 0x0F) | (nib << 4)) : (uint8_t)((m[na / 2] & 0xF0) | nib);
+		}
+		if (++gs.xfer_x >= rrw)
+		{
+			gs.xfer_x = 0;
+			if (++gs.xfer_y >= rrh)
+				gs.xfer_on = 0;
+		}
+	}
+}
+
+static void gs_write(uint32_t reg, uint64_t d)
+{
+	switch (reg)
+	{
+	case GS_PRIM: gs.prim = d & 0x7FF; gs.nq = 0; gs.strip_n = 0; break;
+	case GS_RGBAQ:
+		gs.r = (uint8_t)d; gs.g = (uint8_t)(d >> 8); gs.b = (uint8_t)(d >> 16); gs.a = (uint8_t)(d >> 24);
+		{ uint32_t qb = (uint32_t)(d >> 32); memcpy(&gs.q, &qb, 4); }
+		break;
+	case GS_ST:
+		{ uint32_t sb = (uint32_t)d, tb = (uint32_t)(d >> 32); memcpy(&gs.s, &sb, 4); memcpy(&gs.t, &tb, 4); }
+		break;
+	case GS_UV: gs.u = (uint32_t)(d & 0x3FFF); gs.v = (uint32_t)((d >> 16) & 0x3FFF); break;
+	case GS_XYZF2: vertex_kick((uint32_t)(d & 0xFFFF), (uint32_t)((d >> 16) & 0xFFFF), (uint32_t)((d >> 32) & 0xFFFFFF) << 8, 1); break;
+	case GS_XYZ2: vertex_kick((uint32_t)(d & 0xFFFF), (uint32_t)((d >> 16) & 0xFFFF), (uint32_t)(d >> 32), 1); break;
+	case GS_XYZF3: vertex_kick((uint32_t)(d & 0xFFFF), (uint32_t)((d >> 16) & 0xFFFF), (uint32_t)((d >> 32) & 0xFFFFFF) << 8, 0); break;
+	case GS_XYZ3: vertex_kick((uint32_t)(d & 0xFFFF), (uint32_t)((d >> 16) & 0xFFFF), (uint32_t)(d >> 32), 0); break;
+	case GS_TEX0_1: gs.tex0 = d; break;
+	case GS_CLAMP_1: gs.clamp = d; break;
+	case GS_XYOFFSET_1: gs.xyoffset = d; break;
+	case GS_PRMODECONT: gs.prmodecont = (int)(d & 1u); break;
+	case GS_PRMODE: gs.prmode = d & 0x7F8; break;
+	case GS_SCISSOR_1:
+		gs.scissor = d;
+		{
+			uint32_t w = (uint32_t)((d >> 16) & 0x7FF) + 1u, h = (uint32_t)((d >> 48) & 0x7FF) + 1u;
+			if (w > gs.out->frame_w) gs.out->frame_w = w;
+			if (h > gs.out->frame_h) gs.out->frame_h = h;
+		}
+		break;
+	case GS_ALPHA_1: gs.alpha = d; break;
+	case GS_TEST_1: gs.test = d; break;
+	case GS_FRAME_1: gs.frame = d; break;
+	case GS_BITBLTBUF: gs.bitbltbuf = d; break;
+	case GS_TRXPOS: gs.trxpos = d; break;
+	case GS_TRXREG: gs.trxreg = d; break;
+	case GS_TRXDIR:
+		gs.xfer_on = ((d & 3u) == 0); gs.xfer_x = 0; gs.xfer_y = 0;
+		if (gs.xfer_on) { gs.out->tex_uploads++; gs_vram_gen++; }
+		break;
+	default: break;
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* GIF: tags and packets, fed one qword at a time                      */
+
+typedef struct {
+	uint32_t nloop, nreg, flg, eop, reg_i, active;
+	uint64_t regs;
+	uint32_t pending_lo; /* REGLIST: a 64-bit half carried to the next qword */
+} gif_state;
+static gif_state gif;
+
+static void gif_packed(uint32_t r, const uint32_t* w)
+{
+	uint64_t lo = (uint64_t)w[0] | ((uint64_t)w[1] << 32);
+	switch (r)
+	{
+	case 0x0: gs_write(GS_PRIM, lo); break;
+	case 0x1:
+		gs.r = (uint8_t)w[0]; gs.g = (uint8_t)w[1]; gs.b = (uint8_t)w[2]; gs.a = (uint8_t)w[3];
+		break;
+	case 0x2: memcpy(&gs.s, &w[0], 4); memcpy(&gs.t, &w[1], 4); memcpy(&gs.q, &w[2], 4); break;
+	case 0x3: gs.u = w[0] & 0x3FFF; gs.v = w[1] & 0x3FFF; break;
+	case 0x4:
+		vertex_kick(w[0] & 0xFFFF, w[1] & 0xFFFF, ((w[2] >> 4) & 0xFFFFFF) << 8, !((w[3] >> 15) & 1u));
+		break;
+	case 0x5:
+		vertex_kick(w[0] & 0xFFFF, w[1] & 0xFFFF, w[2], !((w[3] >> 15) & 1u));
+		break;
+	case 0xC: vertex_kick(w[0] & 0xFFFF, w[1] & 0xFFFF, ((w[2] >> 4) & 0xFFFFFF) << 8, 0); break;
+	case 0xD: vertex_kick(w[0] & 0xFFFF, w[1] & 0xFFFF, w[2], 0); break;
+	case 0xE: gs_write(w[2] & 0xFF, lo); break;
+	case 0xF: break; /* NOP */
+	case 0xA: break; /* FOG */
+	default: gs_write(r, lo); break; /* 6..9: TEX0/CLAMP straight */
+	}
+}
+
+static void gif_qword(const uint32_t* w)
+{
+	gs_frame* f = gs.out;
+	if (!gif.active)
+	{
+		gif.nloop = w[0] & 0x7FFF;
+		gif.eop = (w[0] >> 15) & 1u;
+		uint32_t pre = (w[1] >> 14) & 1u;
+		uint32_t prim = (w[1] >> 15) & 0x7FF;
+		gif.flg = (w[1] >> 26) & 3u;
+		gif.nreg = (w[1] >> 28) & 0xF;
+		if (gif.nreg == 0) gif.nreg = 16;
+		gif.regs = (uint64_t)w[2] | ((uint64_t)w[3] << 32);
+		gif.reg_i = 0;
+		f->gif_tags++;
+		if (gif.flg == 0) f->gif_packed++; else if (gif.flg == 1) f->gif_reglist++; else f->gif_image++;
+		if (pre && gif.flg == 0) gs_write(GS_PRIM, prim);
+		gif.active = gif.nloop != 0;
+		return;
+	}
+	if (gif.flg == 0) /* PACKED: one register per qword */
+	{
+		gif_packed((uint32_t)((gif.regs >> (4 * gif.reg_i)) & 0xF), w);
+		if (++gif.reg_i >= gif.nreg) { gif.reg_i = 0; if (--gif.nloop == 0) gif.active = 0; }
+	}
+	else if (gif.flg == 1) /* REGLIST: two 64-bit register values per qword */
+	{
+		for (int h = 0; h < 2 && gif.active; h++)
+		{
+			uint64_t d = (uint64_t)w[2 * h] | ((uint64_t)w[2 * h + 1] << 32);
+			uint32_t r = (uint32_t)((gif.regs >> (4 * gif.reg_i)) & 0xF);
+			if (r == 0xE || r == 0xF) { /* no A+D in reglist */ }
+			else if (r == 0x1) gs_write(GS_RGBAQ, d);
+			else if (r == 0x2) gs_write(GS_ST, d);
+			else if (r == 0x3) gs_write(GS_UV, d);
+			else if (r == 0x4) gs_write(GS_XYZF2, d);
+			else if (r == 0x5) gs_write(GS_XYZ2, d);
+			else gs_write(r, d);
+			if (++gif.reg_i >= gif.nreg) { gif.reg_i = 0; if (--gif.nloop == 0) gif.active = 0; }
+		}
+		/* an odd nloop*nreg leaves the last 64 bits as padding */
+	}
+	else /* IMAGE: nloop qwords of pixel data */
+	{
+		for (int i = 0; i < 4; i++)
+			if (gs.xfer_on) xfer_word(w[i]);
+		if (--gif.nloop == 0) gif.active = 0;
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* VIF1: commands, fed one 32-bit word at a time                        */
+
+typedef struct {
+	uint32_t skip_words;   /* data words of a skipped command */
+	uint32_t direct_qw;    /* qwords of GIF data still to come */
+	uint32_t qbuf[4];
+	uint32_t qn;           /* words collected toward a qword */
+	uint32_t align_pad;    /* words to drop before DIRECT data (qword align) */
+	uint32_t wpos;         /* word position mod 4 in the stream */
+} vif_state;
+static vif_state vif;
+
+static void vif_word(uint32_t w)
+{
+	gs_frame* f = gs.out;
+	uint32_t pos = vif.wpos;
+	vif.wpos = (vif.wpos + 1u) & 3u;
+	if (vif.skip_words) { vif.skip_words--; return; }
+	if (vif.direct_qw)
+	{
+		if (vif.qn == 0 && pos != 0) return; /* padding up to the qword boundary */
+		vif.qbuf[vif.qn++] = w;
+		if (vif.qn == 4)
+		{
+			vif.qn = 0;
+			gif_qword(vif.qbuf);
+			f->vif_direct_qw++;
+			vif.direct_qw--;
+		}
+		return;
+	}
+	uint32_t cmd = (w >> 24) & 0x7F, imm = w & 0xFFFF, num = (w >> 16) & 0xFF;
+	if (cmd == 0x50 || cmd == 0x51) /* DIRECT / DIRECTHL */
+	{
+		vif.direct_qw = imm ? imm : 65536u;
+		vif.qn = 0;
+	}
+	else if (cmd == 0x20) vif.skip_words = 1;       /* STMASK */
+	else if (cmd == 0x30 || cmd == 0x31) vif.skip_words = 4; /* STROW / STCOL */
+	else if (cmd == 0x4A) { vif.skip_words = (num ? num : 256u) * 2u; f->vif_mpg++; }
+	else if (cmd >= 0x60)
+	{
+		uint32_t vn = (cmd >> 2) & 3u, vl = cmd & 3u, n = num ? num : 256u;
+		uint32_t bits = (vn == 3 && vl == 3) ? 16u : (32u >> vl) * (vn + 1u);
+		vif.skip_words = (n * bits + 31u) / 32u;
+		f->vif_unpack++;
+	}
+	else if (cmd == 0x14 || cmd == 0x15 || cmd == 0x17) f->vif_mscal++;
+	else if (cmd != 0) f->vif_other++;
+}
+
+/* ------------------------------------------------------------------ */
+/* DMA chain                                                            */
+
+static uint32_t ee_word(const uint8_t* ee, uint32_t ee_size, uint32_t a)
+{
+	if (a + 4 > ee_size) return 0;
+	uint32_t v;
+	memcpy(&v, ee + a, 4);
+	return v;
+}
+
+static int feed_qwords(const uint8_t* ee, uint32_t ee_size, uint32_t a, uint32_t qwc)
+{
+	gs_frame* f = gs.out;
+	if ((uint64_t)a + (uint64_t)qwc * 16u > ee_size) { f->dma_bad++; return 0; }
+	for (uint32_t i = 0; i < qwc * 4u; i++)
+		vif_word(ee_word(ee, ee_size, a + i * 4u));
+	f->dma_qw += qwc;
+	return 1;
+}
+
+static gs_frame frames[2];
+static uint32_t frame_count;
+gs_frame* gs_last_frame(void) { return frame_count ? &frames[(frame_count - 1) & 1] : NULL; }
+uint32_t gs_frames_submitted(void) { return frame_count; }
+
+void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_frame* out)
+{
+	uint32_t keep_w = out->frame_w, keep_h = out->frame_h;
+	memset(out, 0, (size_t)((uint8_t*)&out->verts_buf - (uint8_t*)out));
+	out->frame_w = keep_w; out->frame_h = keep_h;
+	gs.out = out;
+	gs.nq = 0;
+	if (gs.xyoffset == 0)
+	{
+		/* The PC-port game skips put-draw-env (display.gc returns early
+		 * under PC_PORT), so the draw environment never reaches the GS.
+		 * Use the one set-draw-env builds: window centre at (2048, 2048)
+		 * on a 512x224 field -> offset (1792, 1936). */
+		gs.xyoffset = ((uint64_t)(1936u * 16u) << 32) | (1792u * 16u);
+		gs.prmodecont = 1;
+	}
+	if (!out->frame_w) { out->frame_w = 512; out->frame_h = 224; }
+	memset(&vif, 0, sizeof(vif));
+	memset(&gif, 0, sizeof(gif));
+	uint32_t stack[2] = {0, 0};
+	int sp = 0;
+	uint32_t tag = chain & 0x7FFFFFF0u;
+	for (int guard = 0; guard < 400000 && tag; guard++)
+	{
+		if (tag + 16 > ee_size) { out->dma_bad++; break; }
+		uint32_t w0 = ee_word(ee, ee_size, tag), w1 = ee_word(ee, ee_size, tag + 4);
+		uint32_t qwc = w0 & 0xFFFF, id = (w0 >> 28) & 7u, addr = w1 & 0x7FFFFFF0u;
+		out->dma_tags++;
+		/* the tag's upper 64 bits go to the VIF as two command words */
+		vif.wpos = 2;
+		vif_word(ee_word(ee, ee_size, tag + 8));
+		vif_word(ee_word(ee, ee_size, tag + 12));
+		uint32_t next = 0;
+		switch (id)
+		{
+		case 0: feed_qwords(ee, ee_size, addr, qwc); next = 0; break;          /* refe */
+		case 1: feed_qwords(ee, ee_size, tag + 16, qwc); next = tag + 16 + qwc * 16; break; /* cnt */
+		case 2: feed_qwords(ee, ee_size, tag + 16, qwc); next = addr; break;  /* next */
+		case 3: case 4: feed_qwords(ee, ee_size, addr, qwc); next = tag + 16; break; /* ref/refs */
+		case 5: /* call */
+			feed_qwords(ee, ee_size, tag + 16, qwc);
+			if (sp < 2) stack[sp++] = tag + 16 + qwc * 16; else out->dma_bad++;
+			next = addr;
+			break;
+		case 6: /* ret */
+			feed_qwords(ee, ee_size, tag + 16, qwc);
+			next = sp ? stack[--sp] : 0;
+			break;
+		default: feed_qwords(ee, ee_size, tag + 16, qwc); next = 0; break; /* end */
+		}
+		tag = next;
+	}
+}
+
+/* A bare GIF packet (tag + data, ending at the EOP tag), as the kernel's
+ * put-draw-env sends the frame's draw environment: FRAME, ZBUF,
+ * XYOFFSET, SCISSOR, TEST... The registers persist into later frames. */
+void gs_gif_run(const uint8_t* ee, uint32_t ee_size, uint32_t addr)
+{
+	static gs_frame scratch; /* environment packets draw nothing */
+	gs_frame* keep = gs.out;
+	if (!keep)
+		gs.out = &scratch;
+	memset(&gif, 0, sizeof(gif));
+	uint32_t a = addr & ~15u;
+	for (int q = 0; q < 4096 && a + 16 <= ee_size; q++, a += 16)
+	{
+		uint32_t w[4];
+		memcpy(w, ee + a, 16);
+		int was_tag = !gif.active;
+		uint32_t eop = was_tag ? ((w[0] >> 15) & 1u) : 0u;
+		gif_qword(w);
+		if (was_tag && eop && !gif.active)
+			break;
+		if (!gif.active && gif.eop)
+			break;
+	}
+	if (keep)
+		gs.out = keep;
+}
+
+/* ------------------------------------------------------------------ */
+/* Textures                                                             */
+
+/* Textures the uploaded pages describe, by VRAM block: what a later
+ * __pc-texture-relocate (fonts) needs to find the original again. */
+typedef struct { uint16_t dest, clutdest; uint8_t width, psm, clutpsm, used; uint16_t w, h; } tex_rec;
+#define TEX_RECS 4096
+static tex_rec tex_recs[TEX_RECS];
+static int tex_rec_n;
+typedef struct { uint32_t dst; uint32_t fmt; uint32_t src; } reloc_rec;
+static reloc_rec relocs[16];
+static int reloc_n;
+
+static const tex_rec* tex_rec_find(uint32_t dest)
+{
+	for (int i = tex_rec_n - 1; i >= 0; i--)
+		if (tex_recs[i].dest == dest)
+			return &tex_recs[i];
+	return NULL;
+}
+
+void gs_note_texture(uint32_t dest, uint32_t width, uint32_t psm, uint32_t clutpsm,
+                     uint32_t clutdest, uint32_t w, uint32_t h)
+{
+	/* Build 83: replace the record with the same dest+psm IN PLACE. B79-B82
+	 * cut the list there (tex_rec_n = i), which dropped every record noted
+	 * after it: the level's pages share VRAM blocks, so each later page
+	 * upload wiped the ones before -- including the font page's, and the
+	 * font relocate found "known=0" (text stayed a bar). */
+	tex_rec* r = NULL;
+	for (int i = 0; i < tex_rec_n; i++)
+		if (tex_recs[i].dest == dest && tex_recs[i].psm == psm) { r = &tex_recs[i]; break; }
+	if (!r)
+	{
+		if (tex_rec_n >= TEX_RECS)
+			return;
+		r = &tex_recs[tex_rec_n++];
+	}
+	r->dest = (uint16_t)dest; r->width = (uint8_t)width; r->psm = (uint8_t)psm;
+	r->clutpsm = (uint8_t)clutpsm; r->clutdest = (uint16_t)clutdest;
+	r->w = (uint16_t)w; r->h = (uint16_t)h; r->used = 1;
+}
+
+void gs_texture_relocate(uint32_t dst, uint32_t src, uint32_t fmt)
+{
+	for (int i = 0; i < reloc_n; i++)
+		if (relocs[i].dst == dst && relocs[i].fmt == fmt) { relocs[i].src = src; gs_vram_gen++; return; }
+	if (reloc_n < 16) { relocs[reloc_n].dst = dst; relocs[reloc_n].fmt = fmt; relocs[reloc_n].src = src; reloc_n++; }
+	gs_vram_gen++;
+}
+
+/* texture-page: length +12, data[] (texture pointers) at +124; texture:
+ * w +0 h +2 psm +6 clutpsm +8 dest[0] +10 clutdest +24 width[0] +26 */
+static void note_page_textures(const uint8_t* ee, uint32_t ee_size, uint32_t page)
+{
+	uint32_t n = ee_word(ee, ee_size, page + 12);
+	if (n > 4096) return;
+	for (uint32_t i = 0; i < n; i++)
+	{
+		uint32_t t = ee_word(ee, ee_size, page + 124 + i * 4);
+		if (t < 0x1000 || t + 32 > ee_size || (t & 3u) != 0)
+			continue; /* #f entries */
+		uint16_t w16, h16, cp, dst, cd;
+		memcpy(&w16, ee + t, 2); memcpy(&h16, ee + t + 2, 2);
+		memcpy(&cp, ee + t + 8, 2); memcpy(&dst, ee + t + 10, 2); memcpy(&cd, ee + t + 24, 2);
+		gs_note_texture(dst, ee[t + 26], ee[t + 6], cp, cd, w16, h16);
+	}
+}
+
+uint32_t gs_texture_page_upload(const uint8_t* ee, uint32_t ee_size, uint32_t page, int mode)
+{
+	/* texture-page fields (offsets from the object pointer, GOAL layout):
+	 * size +20, segment[3] at +24 (block-data +0, size +4, dest +8) */
+	uint8_t* m = gs_vram();
+	if (!m || page < 4 || page + 64 > ee_size)
+		return 0;
+	uint32_t seg = page + 24u;
+	uint32_t total;
+	if (mode == -3) total = 0;
+	else if (mode == -2) total = ee_word(ee, ee_size, seg + 4) + ee_word(ee, ee_size, seg + 16);
+	else if (mode == -1) total = ee_word(ee, ee_size, page + 20);
+	else if (mode >= 0 && mode <= 2) total = ee_word(ee, ee_size, seg + 12u * (uint32_t)mode + 4);
+	else return 0;
+	uint32_t start = mode > 0 ? (uint32_t)mode : 0u;
+	uint32_t dest_words = ee_word(ee, ee_size, seg + 12u * start + 8);
+	uint32_t data = ee_word(ee, ee_size, seg + 12u * start);
+	uint32_t rows = ((total / 64u + 63u) / 64u) * 32u;
+	uint32_t base = (dest_words >> 6) * 256u;
+	uint32_t n = 0;
+	gs_vram_gen++;
+	note_page_textures(ee, ee_size, page);
+	for (uint32_t y = 0; y < rows; y++)
+		for (uint32_t x = 0; x < 128u; x++)
+		{
+			uint32_t src = data + (y * 128u + x) * 4u;
+			uint32_t a = base + gs_addr32(x, y, 128u);
+			if (src + 4 > ee_size || a + 4 > GS_VRAM_BYTES)
+				continue;
+			memcpy(m + a, ee + src, 4);
+			vram_mark(a);
+			n += 4;
+		}
+	return n;
+}
+
+static uint32_t c16to32(uint16_t c)
+{
+	uint32_t r = (c & 0x1Fu) << 3, g = ((c >> 5) & 0x1Fu) << 3, b = ((c >> 10) & 0x1Fu) << 3;
+	uint32_t a = (c & 0x8000u) ? 0x80u : 0u;
+	return r | (g << 8) | (b << 16) | (a << 24);
+}
+
+static uint32_t clut_lookup(uint32_t idx, uint32_t cbp, uint32_t cpsm, uint32_t csa, int is4)
+{
+	uint8_t* m = gs_vram();
+	uint32_t base = cbp * 256u;
+	uint32_t cx, cy;
+	if (is4)
+	{
+		/* CSM1 4-bit: 16 entries, an 8x2 block; CSA picks the 16-entry set */
+		uint32_t e = idx + (cpsm == 0x00 ? (csa & 15u) * 16u : (csa & 31u) * 16u);
+		cx = e % 8u; cy = e / 8u;
+		if (cpsm == 0x00) { cx = (e & 7u); cy = (e >> 3) & 1u; cx += 8u * ((e >> 4) & 1u); cy += 2u * (e >> 5); }
+	}
+	else
+	{
+		/* CSM1 8-bit: 256 entries as 16x16, 8x2 strips interleaved */
+		uint32_t chunk = idx / 16u, off = idx % 16u;
+		cx = (chunk & 1u) ? 8u : 0u;
+		cy = (chunk >> 1) * 2u;
+		if (off >= 8u) { off -= 8u; cy++; }
+		cx += off;
+	}
+	if (cpsm == 0x00)
+	{
+		uint32_t a = base + gs_addr32(cx, cy, 64u), v;
+		if (a + 4 > GS_VRAM_BYTES) return 0;
+		memcpy(&v, m + a, 4);
+		return v;
+	}
+	uint32_t a = base + gs_addr16(cx, cy, 64u);
+	uint16_t h;
+	if (a + 2 > GS_VRAM_BYTES) return 0;
+	memcpy(&h, m + a, 2);
+	return c16to32(h);
+}
+
+int gs_tex0_available(uint64_t tex0)
+{
+	uint32_t tbp = (uint32_t)(tex0 & 0x3FFF), psm = (uint32_t)((tex0 >> 20) & 0x3F);
+	if (psm == 0x24 || psm == 0x2C)
+	{
+		for (int i = 0; i < reloc_n; i++)
+			if (relocs[i].dst == tbp && relocs[i].fmt == psm)
+				return tex_rec_find(relocs[i].src) != NULL;
+		return 0;
+	}
+	return gs_vram_page_written(tbp * 256u);
+}
+
+int gs_decode_tex0(uint64_t tex0, uint32_t* dst, uint32_t* w_out, uint32_t* h_out)
+{
+	uint8_t* m = gs_vram();
+	if (!m) return 0;
+	uint32_t tbp = (uint32_t)(tex0 & 0x3FFF);
+	uint32_t tbw = (uint32_t)((tex0 >> 14) & 0x3F);
+	uint32_t psm = (uint32_t)((tex0 >> 20) & 0x3F);
+	uint32_t tw = 1u << ((tex0 >> 26) & 0xF), th = 1u << ((tex0 >> 30) & 0xF);
+	uint32_t cbp = (uint32_t)((tex0 >> 37) & 0x3FFF);
+	uint32_t cpsm = (uint32_t)((tex0 >> 51) & 0xF);
+	uint32_t csa = (uint32_t)((tex0 >> 56) & 0x1F);
+	if (tw > 1024 || th > 1024) return 0;
+	if (psm == 0x24 || psm == 0x2C) /* PSMT4HL/HH: a texture the game relocated (fonts) */
+	{
+		for (int i = 0; i < reloc_n; i++)
+			if (relocs[i].dst == tbp && relocs[i].fmt == psm)
+			{
+				const tex_rec* r = tex_rec_find(relocs[i].src);
+				if (!r || r->psm == 0x24 || r->psm == 0x2C) return 0;
+				uint64_t t2 = (uint64_t)r->dest | ((uint64_t)r->width << 14) | ((uint64_t)r->psm << 20) |
+				              (tex0 & (0xFull << 26)) | (tex0 & (0xFull << 30)) | (tex0 & (3ull << 34)) |
+				              ((uint64_t)r->clutdest << 37) | ((uint64_t)(r->clutpsm & 0xF) << 51);
+				return gs_decode_tex0(t2, dst, w_out, h_out);
+			}
+		return 0;
+	}
+	uint32_t width = tbw * 64u;
+	if (!width) width = 64;
+	uint32_t base = tbp * 256u;
+	*w_out = tw; *h_out = th;
+	for (uint32_t y = 0; y < th; y++)
+		for (uint32_t x = 0; x < tw; x++)
+		{
+			uint32_t c = 0;
+			if (psm == 0x00 || psm == 0x01)
+			{
+				uint32_t a = base + gs_addr32(x, y, width);
+				if (a + 4 <= GS_VRAM_BYTES) memcpy(&c, m + a, 4);
+				if (psm == 0x01) c |= 0x80000000u;
+			}
+			else if (psm == 0x02 || psm == 0x0A)
+			{
+				uint16_t h = 0;
+				uint32_t a = base + gs_addr16(x, y, width);
+				if (a + 2 <= GS_VRAM_BYTES) memcpy(&h, m + a, 2);
+				c = c16to32(h);
+			}
+			else if (psm == 0x13)
+			{
+				uint32_t a = base + gs_addr8(x, y, width < 128 ? 128 : width);
+				c = clut_lookup(a < GS_VRAM_BYTES ? m[a] : 0, cbp, cpsm, csa, 0);
+			}
+			else if (psm == 0x14)
+			{
+				uint32_t na = base * 2u + gs_addr4(x, y, width < 128 ? 128 : width);
+				uint8_t b = na / 2 < GS_VRAM_BYTES ? m[na / 2] : 0;
+				c = clut_lookup((na & 1) ? (b >> 4) : (b & 0xF), cbp, cpsm, csa, 1);
+			}
+			else
+				return 0;
+			uint32_t a8 = (c >> 24) & 0xFF;
+			a8 = a8 >= 0x80 ? 255u : a8 * 2u;
+			dst[y * tw + x] = (c & 0x00FFFFFFu) | (a8 << 24);
+		}
+	return 1;
+}
+
+/* ------------------------------------------------------------------ */
+/* GOAL bridges                                                         */
+
+#ifndef GS_NO_GKLITE
+uint32_t bridge_send_gfx_dma_chain(uint32_t bank, uint32_t chain)
+{
+	(void)bank;
+	gs_frame* f = &frames[frame_count & 1];
+#ifdef GS_DUMP
+	if (frame_count < 2)
+		for (uint32_t i = 0; i < 24; i++)
+		{
+			const uint32_t* q = (const uint32_t*)(gk_ee_base + (chain & ~15u) + i * 16u);
+			gk_logf("GSDUMP %lx: %08lx %08lx %08lx %08lx", (unsigned long)((chain & ~15u) + i * 16u),
+			        (unsigned long)q[0], (unsigned long)q[1], (unsigned long)q[2], (unsigned long)q[3]);
+		}
+#endif
+	gs_frame_submit(gk_ee_base, GK_EE_SIZE, chain, f);
+	frame_count++;
+	if (frame_count <= 3 || (frame_count % 60u) == 0)
+		gk_logf("GS frame=%lu tags=%lu qw=%lu bad=%lu direct=%lu mscal=%lu unpack=%lu gif=%lu/%lu/%lu prims=%lu tri=%lu strip=%lu fan=%lu sprite=%lu verts=%lu draws=%lu xfer=%lu drop=%lu fb=%lux%lu",
+		        (unsigned long)frame_count, (unsigned long)f->dma_tags, (unsigned long)f->dma_qw,
+		        (unsigned long)f->dma_bad, (unsigned long)f->vif_direct_qw, (unsigned long)f->vif_mscal,
+		        (unsigned long)f->vif_unpack, (unsigned long)f->gif_packed, (unsigned long)f->gif_reglist,
+		        (unsigned long)f->gif_image, (unsigned long)f->prims, (unsigned long)f->prim_kind[3],
+		        (unsigned long)f->prim_kind[4], (unsigned long)f->prim_kind[5], (unsigned long)f->prim_kind[6],
+		        (unsigned long)f->verts, (unsigned long)f->draws, (unsigned long)f->tex_uploads,
+		        (unsigned long)f->dropped, (unsigned long)f->frame_w, (unsigned long)f->frame_h);
+	return 0;
+}
+
+uint32_t bridge_put_draw_env(uint32_t packet)
+{
+	gs_gif_run(gk_ee_base, GK_EE_SIZE, packet);
+	static uint32_t n;
+	if (n++ < 2u)
+		gk_logf("GS put-draw-env packet=0x%lx xyoffset=(%lu,%lu) scissor=0x%llx",
+		        (unsigned long)packet, (unsigned long)((gs.xyoffset & 0xFFFF) >> 4),
+		        (unsigned long)(((gs.xyoffset >> 32) & 0xFFFF) >> 4), (unsigned long long)gs.scissor);
+	return 0;
+}
+
+uint32_t bridge_pc_texture_relocate(uint32_t dst, uint32_t src, uint32_t fmt)
+{
+	gs_texture_relocate(dst, src, fmt);
+	gk_logf("GS texture-relocate dst=0x%lx src=0x%lx fmt=0x%lx known=%d recs=%d",
+	        (unsigned long)dst, (unsigned long)src, (unsigned long)fmt, tex_rec_find(src) != NULL, tex_rec_n);
+	if (!tex_rec_find(src))
+	{
+		/* Build 83: if this still happens, say what the page notes held */
+		int shown = 0;
+		for (int i = 0; i < tex_rec_n && shown < 12; i++)
+			if (tex_recs[i].psm == 0x14 || tex_recs[i].psm == 0x13)
+			{
+				gk_logf("GS   rec[%d] dest=0x%x psm=0x%x %ux%u", i, tex_recs[i].dest, tex_recs[i].psm,
+				        tex_recs[i].w, tex_recs[i].h);
+				shown++;
+			}
+	}
+	return 0;
+}
+
+static uint32_t tex_upload_count;
+uint32_t bridge_pc_texture_upload_now(uint32_t page, uint32_t mode)
+{
+	uint32_t n = gs_texture_page_upload(gk_ee_base, GK_EE_SIZE, page, (int)mode);
+	if (tex_upload_count++ < 16u)
+		gk_logf("GS texture-page upload page=0x%lx mode=%ld bytes=%lu",
+		        (unsigned long)page, (long)(int32_t)mode, (unsigned long)n);
+	return 0;
+}
+#endif
