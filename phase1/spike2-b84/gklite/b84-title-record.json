@@ -1,0 +1,30 @@
+{
+ "files": [
+  {
+   "rel": "levels/demo/static-screen.gc",
+   "ok": 10,
+   "gap": 0,
+   "skip": {
+    "debris": 5
+   },
+   "gaps": [],
+   "defuns": [
+    "static-screen-init-by-other",
+    "static-screen-spawn"
+   ]
+  },
+  {
+   "rel": "levels/title/title-obs.gc",
+   "ok": 23,
+   "gap": 0,
+   "skip": {
+    "debris": 5
+   },
+   "gaps": [],
+   "defuns": [
+    "logo-slave-init-by-other",
+    "logo-init-by-other"
+   ]
+  }
+ ]
+}

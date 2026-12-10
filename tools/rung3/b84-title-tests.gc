@@ -1,0 +1,675 @@
+;; Build 84: title-path receipts + pad/memcard bridge probes.
+;; Harness-only helpers, appended to the gate corpus by hostgate.sh
+;; when the tree carries gensrc/.b84-title (device slice identical).
+
+(defun gk-b84-titlechk ()
+  "Print the TITLECHK receipt line: post-play game state, read the
+   game's own way. Called from C after (play ...) and at LIVE frame
+   300 (device) / after the dispatcher frames (gate)."
+  (let ((lev (level-get *level* 'title)))
+    (format 0 "TITLECHK dproc=~A target=~A mode=~A bootmsg=~A cont=~A"
+            *dproc*
+            *target*
+            *master-mode*
+            *kernel-boot-message*
+            (if (-> *game-info* current-continue) (-> *game-info* current-continue name) "none"))
+    (format 0 " lev0=~A disp=~A tstate=~A~%"
+            (level-status *level* 'title)
+            (if lev (-> lev display?) 'none)
+            (if (and *target* (-> *target* state)) (-> *target* state name) 'none)))
+  0)
+
+(defun gk-b84-at-title-wait ()
+  "1 when the target sits in target-title-wait (the visible title
+   screen state), else 0. The LIVE loop polls this at 1 Hz."
+  (if (and *target* (-> *target* state) (eq? (-> *target* state name) 'target-title-wait)) 1 0))
+
+(defun gk-b84-in-progress ()
+  "1 while the progress process (the title menu) is up, else 0."
+  (if *progress-process* 1 0))
+
+(defun gk-b84-lev0-loaded ()
+  "1 when the title level reached 'loaded or beyond via the game's
+   own load path (the R3 receipt), else 0."
+  (let ((s (level-status *level* 'title)))
+    (if (or (eq? s 'loaded) (eq? s 'alive) (eq? s 'active)) 1 0)))
+
+(defun gk-b84-pad-pressed ()
+  "1 if the pad bridge delivers START on pad 0 right now, else 0.
+   The gate sets the harness pad mask (C side) before calling.
+   Reads the hw-cpad button0 the bridge wrote, via cpad-get-data
+   directly: service-cpads (the frame updater) is a ladder gap
+   stub in this corpus, so the pressed-history path it maintains
+   cannot be the thing under test here."
+  (let ((pad (-> *cpad-list* cpads 0)))
+    (cpad-get-data pad)
+    (if (logtest? (-> pad button0) (pad-buttons start)) 1 0)))
+
+(defun gk-b84-mc-known ()
+  "mc-get-slot-info's known field, via the C bridge: must be 1 or
+   target-title suspends forever at its memcard gate."
+  (let ((info (new 'stack-no-clear 'mc-slot-info)))
+    (mc-get-slot-info 0 info)
+    (-> info known)))
+
+(defun gk-b84-fix-level-list ()
+  "Build 84 harness repair: the slice's static pair chain for
+   *level-load-list* does not survive statics_build (its head lands
+   on an unrelated string static, and lookup-level-info walks it
+   forever). Rebuild the list at runtime -- runtime pairs are the
+   proven bridge_new_pair kind -- in retail's final order (test-zone
+   first: retail's own (cons! *level-load-list* 'test-zone) prepends
+   it). The level-load-info values the list names are unaffected:
+   they are ordinary statics and read correctly."
+  (set! *level-load-list*
+        (list 'test-zone 'training 'village1 'beach 'jungle 'jungleb
+              'misty 'firecanyon 'village2 'sunken 'sunkenb 'swamp
+              'rolling 'ogre 'village3 'snow 'maincave 'darkcave
+              'robocave 'lavatube 'citadel 'finalboss 'intro 'demo
+              'title 'halfpipe 'default-level))
+  0)
+
+(defun gk-b84-fix-strings ()
+  "Build 84 harness repair: the ladder SKIPs top-level (new ...)
+   defines, so the string scratch globals the retail load path
+   formats the DGO name into were never allocated (cells are 0,
+   and dgo-load-begin shipped an empty name). Allocate them at
+   runtime with retail's own sizes. (new 'global 'string ...) is
+   the same form the skipped defines used."
+  (when (zero? (the-as int *temp-string*))
+    (set! *temp-string* (new 'global 'string 256 (the string #f))))
+  (when (zero? (the-as int *string-tmp-str*))
+    (set! *string-tmp-str* (new 'global 'string 128 (the string #f))))
+  (when (zero? (the-as int *file-temp-string*))
+    (set! *file-temp-string* (new 'global 'string 128 (the string #f))))
+  0)
+
+
+
+
+;; Build 84 (Attempt 2): scalar matrix-axis-sin-cos!.
+;; The retail definition is a VU-rlet function; its compiled form
+;; faults on this backend in isolation (gate probe: clean inputs,
+;; stack or global dst, zero or unit axis -- SIGSEGV inside the
+;; preamble's i128 ops, before any store). This replacement is the
+;; same math, verified lane-by-lane against the VU ops:
+;;   t = 1 - c; row0 = (t*x*x + c, t*x*y - s*z, t*x*z + s*y, 0)
+;;   row1 = (t*x*y + s*z, t*y*y + c, t*y*z - s*x, 0)
+;;   row2 = (t*x*z - s*y, t*y*z + s*x, t*z*z + c, 0)
+;;   row3 = (0, 0, 0, 1)
+;; and, exactly like retail, an all-zero axis yields the identity.
+(defun matrix-axis-sin-cos! ((dst matrix) (axis vector) (s float) (c float))
+  (cond
+    ((and (= (-> axis x) 0.0) (= (-> axis y) 0.0) (= (-> axis z) 0.0))
+     (matrix-identity! dst))
+    (else
+     (let ((x (-> axis x))
+           (y (-> axis y))
+           (z (-> axis z))
+           (t (- 1.0 c)))
+       (set! (-> dst vector 0 x) (+ (* t x x) c))
+       (set! (-> dst vector 0 y) (- (* t x y) (* s z)))
+       (set! (-> dst vector 0 z) (+ (* t x z) (* s y)))
+       (set! (-> dst vector 0 w) 0.0)
+       (set! (-> dst vector 1 x) (+ (* t x y) (* s z)))
+       (set! (-> dst vector 1 y) (+ (* t y y) c))
+       (set! (-> dst vector 1 z) (- (* t y z) (* s x)))
+       (set! (-> dst vector 1 w) 0.0)
+       (set! (-> dst vector 2 x) (- (* t x z) (* s y)))
+       (set! (-> dst vector 2 y) (+ (* t y z) (* s x)))
+       (set! (-> dst vector 2 z) (+ (* t z z) c))
+       (set! (-> dst vector 2 w) 0.0)
+       (set! (-> dst vector 3 x) 0.0)
+       (set! (-> dst vector 3 y) 0.0)
+       (set! (-> dst vector 3 z) 0.0)
+       (set! (-> dst vector 3 w) 1.0))))
+  dst)
+
+;; Build 84 (Attempt 2): run-function-in-process, retail body plus
+;; one harness repair. bridge_catch_new (the C catch-frame 'new)
+;; never receives this function's param-block: the 5th argument of
+;; a GOAL->C call does not survive this slice's ABI (it arrives as
+;; a stale spill of the caller's a0), so every process-spawn init
+;; with 3+ arguments ran its init with a garbage third argument
+;; (manipy-init read a bogus skeleton-group and faulted). The
+;; param array is therefore stashed in *gk-rfip-params* for the
+;; duration of the call, and the bridge reads it from there.
+(define *gk-rfip-params* (the-as object #f))
+
+;; Build 84 attempt 4: RFIP also stashes each argument in its own
+;; global. bridge_catch_new cannot recover element 0 of the param
+;; array from the array reference (the word at the reference is not
+;; element 0 in this harness's stack-array layout -- elements 1+
+;; read correctly, element 0 reads as the reference itself), so the
+;; bridge takes the six values from these globals while
+;; *gk-rfip-active* is set. RFIP receives its arguments correctly
+;; (gate receipts), and symbol values are read reliably C-side.
+(define *gk-rfip-a0* (the-as object #f))
+(define *gk-rfip-a1* (the-as object #f))
+(define *gk-rfip-a2* (the-as object #f))
+(define *gk-rfip-a3* (the-as object #f))
+(define *gk-rfip-a4* (the-as object #f))
+(define *gk-rfip-a5* (the-as object #f))
+(define *gk-rfip-active* 0)
+
+(defun run-function-in-process ((this process) (func function) a0 a1 a2 a3 a4 a5)
+  (rlet ((pp :reg r13 :type process))
+    (let ((param-array (new 'stack-no-clear 'array 'uint64 6)))
+      (set! (-> param-array 0) (the uint64 a0))
+      (set! (-> param-array 1) (the uint64 a1))
+      (set! (-> param-array 2) (the uint64 a2))
+      (set! (-> param-array 3) (the uint64 a3))
+      (set! (-> param-array 4) (the uint64 a4))
+      (set! (-> param-array 5) (the uint64 a5))
+      (let* ((old-pp pp)
+             (old-params *gk-rfip-params*)
+             (func-val (begin
+                         (set! pp this)
+                         (set! (-> pp status) 'initialize)
+                         (set! *gk-rfip-params* param-array)
+                         (set! *gk-rfip-a0* a0)
+                         (set! *gk-rfip-a1* a1)
+                         (set! *gk-rfip-a2* a2)
+                         (set! *gk-rfip-a3* a3)
+                         (set! *gk-rfip-a4* a4)
+                         (set! *gk-rfip-a5* a5)
+                         (set! *gk-rfip-active* 424242)
+                         (let ((v (the object (new 'stack 'catch-frame 'initialize func param-array))))
+                           (set! *gk-rfip-params* old-params)
+                           (set! *gk-rfip-active* 0)
+                           v))))
+        (case (-> pp status)
+          (('initialize)
+           (set! (-> pp status) 'initialize-dead)
+           (deactivate pp))
+          (('initialize-go)
+           (set! (-> pp status) 'waiting-to-run)
+           (when (eq? (-> pp pool type) dead-pool-heap)
+             (shrink-heap (the dead-pool-heap (-> pp pool)) pp)))
+          (else (format 0 "GOT UNKNOWN INIT: ~A~%" (-> pp status))))
+        (set! pp old-pp)
+        func-val))))
+
+;; Build 84 (Attempt 4): set-pending-file, retail body plus one
+;; harness repair. A handle is a uint64 (process pointer + pid), and
+;; in this slice's ABI the high word of a handle passed as a method
+;; argument does not survive the call: gate receipts show
+;; set-pending-file storing pid 0 for a live owner whose real pid is
+;; 7, so buffer update's handle->process owner check failed and it
+;; discarded every pending spool load before it could start (the
+;; title target then waited forever for "ndi-intro" to become
+;; 'active). The process half of the handle arrives intact, and the
+;; pid is by definition the pid of the process it points at, so
+;; restore it from there before storing -- the stored handle is then
+;; exactly the handle retail would have stored.
+(defmethod set-pending-file ((this external-art-buffer) (arg0 string) (arg1 int) (arg2 handle) (arg3 float))
+  (when (-> arg2 process)
+    (set! (-> arg2 pid) (-> arg2 process 0 pid)))
+  (set! (-> this pending-load-file) arg0)
+  (set! (-> this pending-load-file-part) arg1)
+  (set! (-> this pending-load-file-owner) arg2)
+  (set! (-> this pending-load-file-priority) arg3)
+  0)
+
+;; Build 84 (Attempt 5): external-art-buffer update, retail body
+;; (engine/load/loader.gc) with ONE harness repair. Retail hardcodes
+;; the spool heap base at #x84000 -- kernel memory the retail kernel
+;; does not need. In this harness that address is inside the statics
+;; image (GK_STATIC region #xc000-#x100000), so the first streamed
+;; chunk overwrote live statics and the process faulted in the same
+;; frame. The harness spool area is the top of the DGO level arena:
+;; #x3f60000 + index * SPOOL_HEAP_SIZE (two buffers end at #x3fdb800,
+;; below the scratchpad at #x3fe0000; the arena cursor grows from
+;; #x2d00000 and cannot reach it). Only the base constant differs.
+(defmethod update ((this external-art-buffer))
+  "Update this buffer."
+  (when (or (not (name= (-> this pending-load-file) (-> this load-file)))
+            (!= (-> this pending-load-file-part) (-> this load-file-part)))
+    ;; we're loading a different file, or a different part of a file
+    (unless (handle->process (-> this pending-load-file-owner))
+      ;; nobody owns the loading file so we can discard it
+      (set! (-> this pending-load-file) #f)
+      (set! (-> this pending-load-file-part) -1)
+      (set! (-> this pending-load-file-owner) (the-as handle #f))
+      (set! (-> this pending-load-file-priority) SPOOL_PRIORITY_LOWEST))
+    (when (= (-> this status) 'initialize)
+      ;; we need to initialize the heap
+      (let ((v1-11 (-> this heap)))
+        ;; Scary: this is a hard coded address that points to the kernel memory.
+        ;; it turns out the kernel doesn't need this. So we can use it!
+        (set! (-> v1-11 base) (the-as pointer (+ #x3f60000 (* SPOOL_HEAP_SIZE (-> this index)))))
+        (set! (-> v1-11 current) (-> v1-11 base))
+        (set! (-> v1-11 top-base) (&+ (-> v1-11 base) SPOOL_HEAP_SIZE))
+        (set! (-> v1-11 top) (-> v1-11 top-base)))
+      (set! (-> this status) 'inactive)
+      ;; heap is now allocated, but there is no data to use
+      )
+    (cond
+      ((-> this load-file)
+       ;; the buffer is working on a file
+       (if (= (-> this status) 'loading)
+         ;; something else is already loading, cancel that because we want something else
+         (str-load-cancel))
+       ;; now nothing is loaded!
+       (set! (-> this load-file) #f)
+       (set! (-> this load-file-part) -1)
+       (set! (-> this load-file-owner) (the-as handle #f))
+       (set! (-> this load-file-priority) SPOOL_PRIORITY_LOWEST)
+       ;; on the next time through, we will set the actual load file.
+       )
+      (else
+       ;; we have officially chosen to load this file
+       (set! (-> this load-file) (-> this pending-load-file))
+       (set! (-> this load-file-part) (-> this pending-load-file-part))
+       (set! (-> this load-file-owner) (-> this pending-load-file-owner))
+       (set! (-> this load-file-priority) (-> this pending-load-file-priority)))))
+  (label cfg-18)
+  (cond
+    ((-> this load-file)
+     ;; something is being worked on
+     (case (-> this status)
+       (('active 'reserved)
+        ;; file is loaded and usable (or reserved)
+        )
+       (('error)
+        ;; oops an error happened. make this buffer unusable now.
+        (set! (-> this status) 'inactive)
+        (set! (-> this load-file) #f)
+        (set! (-> this load-file-part) -1)
+        (set! (-> this load-file-owner) (the-as handle #f))
+        (set! (-> this load-file-priority) SPOOL_PRIORITY_LOWEST)
+        (set! (-> this pending-load-file) #f)
+        (set! (-> this pending-load-file-part) -1)
+        (set! (-> this pending-load-file-owner) (the-as handle #f))
+        (set! (-> this pending-load-file-priority) SPOOL_PRIORITY_LOWEST)
+        (set! (-> this art-group) #f))
+       (('inactive)
+        ;; no usable data here, fill the buffer
+        (kheap-reset (-> this heap))
+        (cond
+          ((string= (-> this load-file) "reserved") ;; we want to reserve this buffer for something (not loading an str file)
+           (cond
+             ((-> *art-control* reserve-buffer)
+              (format 0 "ERROR: trying double reserve ~A when ~A is reserved~%" this (-> *art-control* reserve-buffer)))
+             (else
+              (set! (-> this status) 'reserved)
+              (set! (-> *art-control* reserve-buffer) this) ;; this buffer is reserved
+              )))
+          ((and (!= (-> *level* loading-level) (-> *level* level-default)) (< (meters 20) (-> this load-file-priority)))
+           ;; unused cond
+           )
+          ((str-load (-> this load-file) (-> this load-file-part) (the pointer (align64 (-> this heap current))) #x3fc00) ;; try to start load
+           ;; load has started!!
+           (set! (-> this status) 'loading))))
+       (('loading)
+        ;; loading...
+        (case (str-load-status (&-> this len))
+          (('error)
+           ;; something went wrong. oh well.
+           (set! (-> this status) 'error))
+          (('busy)
+           ;; loading. we have nothing to do.
+           )
+          (else
+           ;; done!!
+           ;; not sure it is a good idea to assume that this is a success...
+           (set! (-> this buf) (the pointer (align64 (-> this heap current))))
+           (set! (-> this status) 'loaded)
+           (goto cfg-18) ;; go back and check status again!
+           )))
+       (('loaded)
+        ;; file is loaded. link it and see if we're good
+        (format 0 "A5DIAG loaded link-begin ~A part ~D len ~D~%" (-> this load-file) (-> this load-file-part) (-> this len))
+        (let ((a0-37 (-> this buf)))
+          (set! (-> this art-group)
+                (the-as art-group (link (the-as pointer a0-37) (-> this load-file data) (-> this len) (-> this heap) 0))))
+        (format 0 "A5DIAG linked ag=~A~%" (-> this art-group))
+        (let ((s4-0 (-> this art-group))
+              (s3-0 (-> this load-file)))
+          (cond
+            ((not s4-0)
+             (format 0 "ERROR: art-group ~A part ~D is not a valid file.~%" s3-0 (-> this load-file-part))
+             (set! (-> this status) 'error))
+            ((not (type-type? (-> s4-0 type) art-group))
+             (format 0 "ERROR: art-group ~A part ~D is not a art-group.~%" s3-0 (-> this load-file-part))
+             (set! (-> this status) 'error))
+            ((not (file-info-correct-version? (-> s4-0 info) (file-kind art-group) 0))
+             ;;(format 0 "ERROR: art-group ~A part ~D is the wrong version.~%" s3-0 (-> this load-file-part))
+             (set! (-> this status) 'error))
+            (else
+             (format 0 "A5DIAG login-begin ~A~%" s3-0)
+             (login s4-0)
+             (format 0 "A5DIAG login-done ~A~%" s3-0)
+             (set! (-> this status) 'locked) ;; make file ready to be used
+             ))))
+       (('locked)
+        ;; this buffer is locked and needs to be unlocked before it can be used.
+        ;; only one buffer can be active at a time. The other buffer is locked to prevent it from activating.
+        (when (and (not (-> this locked?)) (handle->process (-> this load-file-owner)))
+          ;; we want to be used, unlock this buffer and lock the other just in case.
+          (format 0 "A5DIAG link-file-begin ~A~%" (-> this load-file))
+          (link-file this (-> this art-group))
+          (format 0 "A5DIAG link-file-done ~A~%" (-> this load-file))
+          (set! (-> this other locked?) #t) ;; prevent it from becoming active
+          (set! (-> this status) 'active)
+          (goto cfg-18)))))
+    (else
+     ;; we want to get rid of the file!
+     (case (-> this status)
+       (('initialize)
+        ;; this was done earlier
+        )
+       (('reserved)
+        ;; this buffer is reserved
+        (cond
+          ((= (-> *art-control* reserve-buffer) this) ;; yep it's this one!
+           (set! (-> *art-control* reserve-buffer) #f)
+           (set! (-> this status) 'inactive))
+          (else (format 0 "ERROR: trying tro free ~A when ~A is reserved~%" this (-> *art-control* reserve-buffer)))))
+       (('active)
+        ;; buffer is in use. not anymore!
+        (unlink-file this (-> this art-group))
+        (let ((v1-70 (-> this heap))) (set! (-> v1-70 current) (-> v1-70 base)))
+        (set! (-> this art-group) #f)
+        (set! (-> this status) 'inactive)
+        ;; if the other is locked due to us, unlock it, then update it so it activates.
+        (when (-> this other locked?)
+          (unlock! (-> this other))
+          (update (-> this other))))
+       (else
+        ;; some other scenario, just get rid of the whole thing.
+        (let ((v1-79 (-> this heap))) (set! (-> v1-79 current) (-> v1-79 base)))
+        (set! (-> this art-group) #f)
+        (set! (-> this status) 'inactive)))))
+  0)
+
+;; A5DIAG TEMPORARY (strip after use): art-control update replica
+;; with phase prints, retail body otherwise.
+(defmethod update ((this external-art-control) (debug-print symbol))
+  "Update this external-art-control. This validates the spool buffers, sorts the spools and queues the highest priority one, and does some other things.
+   If debug-print, also prints some text to the display console"
+  ;; if somebody wants a reserve buffer, they will set this to 1.
+  (if (nonzero? (-> this reserve-buffer-count))
+    (spool-push this "reserved" 0 *dproc* (if (-> this reserve-buffer) -110.0 -0.5)))
+  ;; frame-lock will get set to #t if something is assigned to this buffer in this update.
+  (dotimes (v1-5 2)
+    (set! (-> this buffer v1-5 frame-lock) #f))
+  ;; buffers assigned from this call to update
+  (dotimes (v1-8 3)
+    (set! (-> this rec v1-8 buf2) #f))
+  ;; update existing buffers from their recs
+  (dotimes (s4-0 2)
+    (let ((s3-0 (-> this rec s4-0)))
+      (when (-> s3-0 name)
+        ;; iterate over the two buffers
+        (dotimes (s2-0 2)
+          (when (and (file-status (-> this buffer s2-0) (-> s3-0 name) (-> s3-0 parts)) ;; this buffer holds the file for the rec
+                     (not (-> this buffer s2-0 frame-lock))) ;; and nothing has frame-locked this buffer
+            ;; so we frame lock it to prevent it from being kicked out
+            (set! (-> this buffer s2-0 frame-lock) #t)
+            ;; remember what buffer
+            (set! (-> s3-0 index) (the-as int (-> this buffer s2-0)))
+            ;; update owner and priority.
+            (set! (-> this buffer s2-0 pending-load-file-owner) (-> s3-0 owner))
+            (set! (-> this buffer s2-0 load-file-owner) (-> s3-0 owner))
+            (set! (-> this buffer s2-0 pending-load-file-priority) (-> s3-0 priority))
+            (set! (-> this buffer s2-0 load-file-priority) (-> s3-0 priority))
+            (goto cfg-24)))))
+    (label cfg-24))
+  ;; preload recs
+  ;; iterate over recs
+  (dotimes (s4-1 2)
+    (let ((s3-1 (-> this rec s4-1)))
+      ;; rec wants to load something, but doesn't have a buffer already
+      (when (and (-> s3-1 name) (not (-> s3-1 buf2)))
+        ;; skip if we aren't preloading, or have a positive priority.
+        (if (and (not *preload-spool-anims*) (>= (-> s3-1 priority) 0.0))
+          ;; not in use, move on
+          (goto cfg-46))
+        ;; search for a buffer for preloading
+        (dotimes (s2-1 2)
+          ;; can't steal one that's already assigned
+          (when (not (-> this buffer s2-1 frame-lock))
+            ;; do the assignment!
+            (set! (-> this buffer s2-1 frame-lock) #t)
+            (set-pending-file (-> this buffer s2-1) (-> s3-1 name) (-> s3-1 parts) (-> s3-1 owner) (-> s3-1 priority))
+            (set! (-> s3-1 index) (the-as int (-> this buffer s2-1)))
+            (goto cfg-46)))))
+    (label cfg-46))
+  ;; this part is a bit confusing, but I think it basically kicks out the lowest priority thing.
+  (when (not (-> this reserve-buffer))
+    (let ((s4-2 (-> this rec 0 buf2))) ;; top priority buffer
+      (if (and s4-2
+               (-> s4-2 locked?)
+               (not (string= (-> s4-2 pending-load-file) "reserved"))
+               (not (string= (-> s4-2 other pending-load-file) "reserved")))
+        (set-pending-file (-> s4-2 other) (the-as string #f) -1 (the-as handle #f) SPOOL_PRIORITY_LOWEST))))
+  ;; update the buffers
+  (format 0 "A5DIAG ac-update buffers-begin~%")
+  (dotimes (s4-3 2)
+    (update (-> this buffer s4-3)))
+  (format 0 "A5DIAG ac-update buffers-done~%")
+  ;; sort spool anims.
+  (let ((s4-4 (the-as spool-anim #f)))
+    (countdown (s3-2 3)
+      (if (and (-> this rec s3-2 name) (not (name= (-> this rec s3-2 name) (-> this active-stream))))
+        (set! s4-4 (the-as spool-anim (-> this rec)))))
+    (if (and (-> this preload-stream name) (or (not s4-4) (< (-> this preload-stream priority) (-> s4-4 priority))))
+      (set! s4-4 (-> this preload-stream)))
+    (cond
+      (s4-4 (mem-copy! (&-> this last-preload-stream type) (&-> s4-4 type) 44) (str-play-queue (-> s4-4 name)))
+      (else (set! (-> this last-preload-stream name) #f) (set! (-> this last-preload-stream owner) (the-as handle #f)))))
+  (format 0 "A5DIAG ac-update tail-done~%")
+  (when (and debug-print *display-art-control*)
+    (dotimes (s5-1 3)
+      (format *stdcon*
+              "rec ~d ~S ~D ~f ~A~%"
+              s5-1
+              (-> this rec s5-1 name)
+              (-> this rec s5-1 parts)
+              (-> this rec s5-1 priority)
+              (handle->name (-> this rec s5-1 owner))))
+    (dotimes (s5-2 2)
+      (format *stdcon*
+              "buf ~d ~C ~S ~D ~A ~A~%"
+              s5-2
+              (if (-> this buffer s5-2 locked?) #\l #\\s)
+              (-> this buffer s5-2 pending-load-file)
+              (-> this buffer s5-2 pending-load-file-part)
+              (-> this buffer s5-2 status)
+              (handle->name (-> this buffer s5-2 pending-load-file-owner))))
+    (format *stdcon* " a: ~S~%" (-> this active-stream))
+    (format *stdcon* " p: ~S  ~A~%" (-> this preload-stream name) (handle->name (-> this preload-stream owner)))
+    (format *stdcon* " q: ~S  ~A~%" (-> this last-preload-stream name) (handle->name (-> this last-preload-stream owner))))
+  0)
+
+;; A5DIAG TEMPORARY (strip after use): login-begin replica, retail
+;; body (engine/level/level.gc) plus step prints.
+(defmethod login-begin ((this level))
+  (set! (-> *texture-pool* allocate-func) texture-page-default-allocate)
+  (cond
+    ((-> this bsp)
+     (format 0 "A5DIAG login-begin ~A bsp ok~%" (-> this name))
+     (set! (-> *level* log-in-level-bsp) (-> this bsp))
+     (login-level-textures *texture-pool* this (-> this bsp texture-page-count) (-> this bsp texture-ids))
+     (format 0 "A5DIAG login-begin textures done~%")
+     (let ((bsp (-> this bsp)))
+       (when (nonzero? (-> bsp adgifs))
+         (let ((adgifs (-> bsp adgifs))) (dotimes (i (-> adgifs length)) (adgif-shader-login-no-remap (-> adgifs data i))))))
+     (format 0 "A5DIAG login-begin adgifs done~%")
+     (set! (-> *login-state* state) -1)
+     (set! (-> *login-state* pos) (the-as uint 0))
+     (set! (-> *login-state* elts) (the-as uint 0))
+     (set! (-> this status) 'login))
+    (else
+     (level-status-set! this 'inactive)
+     (set! loading-level global)
+     (set! (-> *level* loading-level) (-> *level* level-default))))
+  this)
+
+;; A5DIAG TEMPORARY (strip after use): level-update-after-load
+;; replica, retail body plus tree-walk prints.
+(defun level-update-after-load ((loaded-level level) (level-login-state login-state))
+  "Run some small amount of logins.
+   This will time itself and stop after some time.
+   When it's done, it will set the status to loaded."
+  (local-vars (current-timer int) (v1-154 int) (initial-timer int) (sv-16 prototype-bucket-tie) (sv-32 int))
+  ;; there is some logic for not doing the whole login all at once...
+  ;; for now, we will somewhat ignore that.
+  (let ((level-drawable-trees (-> loaded-level bsp drawable-trees)))
+    ;;(.mfc0 initial-timer Count)
+    (label cfg-1)
+    ;;(.mfc0 current-timer Count)
+    ;; this would quit the login function after some amount of time elapsed.
+    #|
+    (let ((elapsed-timer (- current-timer initial-timer)))
+      (when (< #x186a0 elapsed-timer)
+        (set! loaded-level loaded-level)
+        (goto cfg-78)
+        )
+      )
+    |#
+    (let ((current-login-pos (the-as int (-> level-login-state pos))))
+      ;; Login state -1.
+      ;; in this state, we log in drawables/art-groups that are in referenced in the bsp directly
+      ;; the current-login-pos in the index of the drawable/art to login.
+      (when (= (-> level-login-state state) -1)
+        ;;(load-dbg "login state -1~%")
+        ;; login some drawables.
+        (when (< current-login-pos (-> level-drawable-trees length))
+          (let ((current-drawable (-> level-drawable-trees trees (the-as uint current-login-pos))))
+            (format 0 "A5DIAG ual tree ~D typeptr #x~X len ~D~%" current-login-pos (-> current-drawable type) (-> current-drawable length))
+            ;;(load-dbg "login draw: ~A~%" current-drawable)
+            (cond
+              ((= (-> current-drawable type) drawable-tree-tfrag)
+               ;; tfrag!
+               (dotimes (idx-in-drawable (-> current-drawable length))
+                 (cond
+                   ((= (-> current-drawable data idx-in-drawable type) drawable-inline-array-tfrag)
+                    ;; we got an array of drawables. instead of iterating/recursing, just add it to the back of the login list.
+                    ;;(load-dbg " tfrag array case~%")
+                    (set! (-> level-login-state elt (-> level-login-state elts)) (-> current-drawable data idx-in-drawable))
+                    (+! (-> level-login-state elts) 1))
+                   (else
+                    ;;(load-dbg " tfrag actual login case~%")
+                    (login (-> current-drawable data idx-in-drawable))))))
+              ((= (-> current-drawable type) drawable-tree-instance-tie)
+               ;; tie! add the tree to the list.
+               ;;(load-dbg " tie tree case~%")
+               (set! (-> level-login-state elt (-> level-login-state elts)) current-drawable)
+               (+! (-> level-login-state elts) 1))
+              (else
+               ;;(load-dbg " other actual login: ~A~%" (method-of-object current-drawable login))
+               (login current-drawable))))
+          (format 0 "A5DIAG ual tree ~D logged~%" current-login-pos)
+          (+! (-> level-login-state pos) 1)
+          (goto cfg-1))
+        ;; this makes the art groups go at the end.
+        (let ((v1-39 (- (the-as uint current-login-pos) (the-as uint (-> level-drawable-trees length)))))
+          (when (< (the-as int v1-39) (-> loaded-level art-group art-group-array length))
+            (let ((s2-2 (-> loaded-level art-group art-group-array v1-39))) (login s2-2) (if (needs-link? s2-2) (link-art! s2-2)))
+            (+! (-> level-login-state pos) 1)
+            (goto cfg-1)))
+        (format 0 "A5DIAG ual state-1 done elts ~D~%" (-> level-login-state elts))
+        ;; if we got here, we're done with state -1!
+        (set! (-> level-login-state pos) (the-as uint 0))
+        (set! (-> level-login-state state) 0)
+        (goto cfg-1))
+      ;; login state 0.
+      ;; we log in children of the drawables from state -1.
+      (when (< (-> level-login-state state) (the-as int (-> level-login-state elts)))
+        ;; (load-dbg " login state 0~%")
+        (let ((s1-1 (-> level-login-state elt (-> level-login-state state))))
+          (cond
+            ((= (-> s1-1 type) drawable-inline-array-tfrag)
+             ;; (load-dbg " login drawable-inline-array-tfrag: ~A~%" s1-1)
+             (cond
+               ((< current-login-pos (-> (the-as drawable-inline-array-tfrag s1-1) length))
+                (dotimes (s0-0 200)
+                  (when (< current-login-pos (-> (the-as drawable-inline-array-tfrag s1-1) length))
+                    ;; (load-dbg " login from drawable-inline-array-tfrag: ~A~%" (-> (the-as drawable-inline-array-tfrag s1-1) data (the-as uint current-login-pos)))
+                    (login (-> (the-as drawable-inline-array-tfrag s1-1) data (the-as uint current-login-pos)))
+                    (set! current-login-pos (the-as int (+ (the-as uint current-login-pos) 1)))))
+                (set! (-> level-login-state pos) (the-as uint current-login-pos)))
+               (else
+                (set! (-> level-login-state pos) (the-as uint 0))
+                (set! current-login-pos (+ (-> level-login-state state) 1))
+                (set! (-> level-login-state state) current-login-pos))))
+            ((= (-> s1-1 type) drawable-tree-instance-tie)
+             ;;(load-dbg " login drawable-tree-instance-tie: ~A~%" s1-1)
+             (let ((s1-2 (-> (the-as drawable-tree-instance-tie s1-1) prototypes prototype-array-tie)))
+               (when (< current-login-pos (-> s1-2 length))
+                 (dotimes (s0-1 10)
+                   (when (< current-login-pos (-> s1-2 length))
+                     (set! sv-16 (-> s1-2 array-data (the-as uint current-login-pos)))
+                     (set! sv-32 0)
+                     (#when PC_PORT
+                       ;; if a TIE uses environment mapping, disable the fade out so it always renderers with
+                       ;; the generic renderer. In the port, we just make envmapped things always envmap.
+                       (when (!= (-> sv-16 envmap-fade-far) 0.0)
+                         (*! (-> sv-16 envmap-fade-far) 10000.)))
+                     (while (< sv-32 4)
+                       (let ((a0-28 (-> sv-16 geometry sv-32)))
+                         ;;(load-dbg " login geom: ~A~%" a0-28)
+                         (if (nonzero? a0-28) (login a0-28)))
+                       (set! sv-32 (+ sv-32 1)))
+                     (set! current-login-pos (the-as int (+ (the-as uint current-login-pos) 1)))))
+                 (set! (-> level-login-state pos) (the-as uint current-login-pos)))
+               (when (= (the-as uint current-login-pos) (-> s1-2 length))
+                 (dotimes (s2-3 (-> s1-2 length))
+                   (let ((s0-2 (-> s1-2 array-data s2-3 envmap-shader)))
+                     (when (nonzero? s0-2)
+                       ;;(load-dbg " login adgif shader for envmap~%")
+                       (adgif-shader-login-no-remap s0-2)
+                       (set! (-> s0-2 tex1) (new 'static 'gs-tex1 :mmag #x1 :mmin #x1))
+                       (set! (-> s0-2 clamp) (new 'static 'gs-clamp :wms (gs-tex-wrap-mode clamp) :wmt (gs-tex-wrap-mode clamp)))
+                       (set! (-> s0-2 alpha) (new 'static 'gs-alpha :b #x2 :c #x1 :d #x1))
+                       (set! (-> s0-2 prims 1) (gs-reg64 tex0-1))
+                       (set! (-> s0-2 prims 3) (gs-reg64 tex1-1))
+                       (set! (-> s0-2 prims 5) (gs-reg64 miptbp1-1))
+                       (set! (-> s0-2 clamp-reg) (gs-reg64 clamp-1))
+                       (set! (-> s0-2 prims 9) (gs-reg64 alpha-1)))))
+                 (set! (-> level-login-state pos) (the-as uint 0))
+                 (+! (-> level-login-state state) 1))))))
+        (goto cfg-1))
+      (when (= (-> level-login-state state) (-> level-login-state elts))
+        (let ((v1-115 (-> loaded-level bsp)))
+          (cond
+            ((or (zero? (-> v1-115 actors)) (= (the-as uint current-login-pos) (-> v1-115 actors length)))
+             (set! (-> level-login-state pos) (the-as uint 0))
+             (+! (-> level-login-state state) 1))
+            (else
+             (let ((a0-36 (-> v1-115 actors data (the-as uint current-login-pos) actor)))
+               ;; (load-dbg "entity nav login: ~A~%" a0-36)
+               (entity-nav-login a0-36))
+             (+! (-> level-login-state pos) 1))))
+        (goto cfg-1))
+      (when (zero? (the-as uint current-login-pos))
+        (set! (-> level-login-state pos) (the-as uint 1))
+        (set! loaded-level loaded-level)
+        (goto cfg-78))))
+  ;; done!
+  (set! (-> loaded-level nickname) (-> loaded-level bsp nickname))
+  (if (nonzero? (-> loaded-level bsp nodes)) (set! *time-of-day-effects* #t) (set! *time-of-day-effects* #f))
+  (let ((f0-0 (-> loaded-level bsp unk-data-4))
+        (f1-0 (-> loaded-level bsp unk-data-5)))
+    (when (and (= f0-0 0.0) (= f1-0 0.0))
+      (set! f0-0 122880.0)
+      (set! f1-0 286720.0))
+    (set! (-> *subdivide-settings* close (-> loaded-level index)) f0-0)
+    (set! (-> *subdivide-settings* far (-> loaded-level index)) f1-0)
+    (set! (-> *subdivide-settings* close 3) f0-0)
+    (set! (-> *subdivide-settings* far 3) f1-0))
+  (load-dbg "init-vis~%")
+  (init-vis loaded-level)
+  (load-dbg "package load~%")
+  (load-required-packages loaded-level)
+  (set! (-> loaded-level status) 'loaded)
+  (set! loading-level global)
+  (set! (-> *level* loading-level) (-> *level* level-default))
+  (set! (-> *level* log-in-level-bsp) #f)
+  ; 0
+  ; (.mfc0 v1-154 Count)
+  ; (- v1-154 initial-timer)
+  (label cfg-78)
+  loaded-level)

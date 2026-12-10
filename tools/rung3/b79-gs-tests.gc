@@ -7,7 +7,7 @@
 ;; turns it into primitives for the 3DS GPU.
 (defun gk-b79-hud ()
   (with-dma-buffer-add-bucket ((buf (-> (current-frame) global-buf)) (bucket-id debug-no-zbuf))
-    (draw-string-xy "3DS PORT - BUILD 79" buf 32 24 (font-color yellow) (font-flags shadow kerning)))
+    (draw-string-xy "3DS PORT - BUILD 84" buf 32 24 (font-color yellow) (font-flags shadow kerning)))
   0)
 
 ;; After the user's GAME.CGO texture pages are linked and relocated (their
