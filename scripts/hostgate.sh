@@ -55,6 +55,7 @@ fi
 B78_GC=""; [ -f "$TREE/gensrc/.b78-dgo" ] && B78_GC="$ROOT/tools/rung3/b78-dgo-tests.gc"  # Build 78
 [ -f "$TREE/gensrc/.b79-gs" ] && B78_GC="$B78_GC $ROOT/tools/rung3/b79-gs-tests.gc"  # Build 79
 [ -f "$TREE/gensrc/.b81-symstr" ] && B78_GC="$B78_GC $ROOT/tools/rung3/b81-symstr-tests.gc"  # Build 81
+[ -f "$TREE/gensrc/.b83-stack" ] && B78_GC="$B78_GC $ROOT/tools/rung3/b83-stack-tests.gc"  # Build 83
 cat "$CORPUS" "$ROOT/tools/rung3/w64-tests.gc" "$ROOT/tools/rung3/a8-tests.gc" $B78_GC > "$OUT/regen/corpus-gate.gc"
 CORPUS="$OUT/regen/corpus-gate.gc"
 # Build 81: symbol->string reads sym + SYM_TO_STRING_OFFSET; gk-lite keeps the
