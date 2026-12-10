@@ -1,0 +1,20 @@
+;; ---- Build 83: (new 'stack ...) (tools/rung3/b83-stack-tests.gc) ----
+;; Appended to the gate corpus by scripts/hostgate.sh (trees with
+;; gensrc/.b83-stack). B82 on hardware ran ~80 s, then the game went grey:
+;; every frame the game's own code did (new 'stack 'font-context ...),
+;; (new 'stack 'sphere), (new 'stack 'view-frustum) ... and each one
+;; allocated on the global heap, never freed, until it reached the level
+;; arena. These run the same forms: a structure, a basic with a custom
+;; new method, and a stack array.
+(defun gk-b83-stack-new ((n int))
+  "Returns a checksum of values read back from stack objects."
+  (let ((sum 0))
+    (dotimes (i n)
+      (let ((sp (new 'stack 'sphere))
+            (fc (new 'stack 'font-context *font-default-matrix* 32 160 0.0 (font-color default) (font-flags shadow kerning))))
+        (set! (-> sp x) 1.0)
+        (set! (-> sp r) 2.0)
+        (+! sum (+ 1 (the int (+ (-> sp x) (-> sp r)))))
+        (+! sum (the int (-> fc origin x)))
+        (+! sum (if (= (-> fc type) font-context) 1000 0))))
+    sum))

@@ -114,6 +114,13 @@ if [ -f gensrc/.b84-title ]; then
   GATE_SD="${JAK_GATE_SD:-$HOME/workspace/jak-3ds-port/builds/b83-azahar-gate/user/sdmc/jak3ds}"
   mkdir -p jak3ds-gate
   cp "$GATE_SD/TIT.DGO" "$GATE_SD/ART.CGO" "$GATE_SD/COMMON.CGO" jak3ds-gate/
+  # Build 84 attempt 5: the title spool streams (load-str RPC) and
+  # the village1 vis the ndi/logo command lists request. Same SD
+  # source, gate-local only, like the DGO/CGO files above.
+  cp "$GATE_SD/VI1.DGO" jak3ds-gate/
+  for strf in NDINTRO.STR LOINTRO.STR LOI2.STR LOLOOP.STR; do
+    [ -f "$GATE_SD/$strf" ] && cp "$GATE_SD/$strf" jak3ds-gate/
+  done
 fi
 set +e
 timeout 300 "$TC/bin/qemu-arm-static-7.2" "$OUT/hostgate.elf" > "$OUT/hostgate.out" 2>&1
