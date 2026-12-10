@@ -55,7 +55,18 @@ fi
 B78_GC=""; [ -f "$TREE/gensrc/.b78-dgo" ] && B78_GC="$ROOT/tools/rung3/b78-dgo-tests.gc"  # Build 78
 [ -f "$TREE/gensrc/.b79-gs" ] && B78_GC="$B78_GC $ROOT/tools/rung3/b79-gs-tests.gc"  # Build 79
 [ -f "$TREE/gensrc/.b81-symstr" ] && B78_GC="$B78_GC $ROOT/tools/rung3/b81-symstr-tests.gc"  # Build 81
-cat "$CORPUS" "$ROOT/tools/rung3/w64-tests.gc" "$ROOT/tools/rung3/a8-tests.gc" $B78_GC > "$OUT/regen/corpus-gate.gc"
+[ -f "$TREE/gensrc/.b83-stack" ] && B78_GC="$B78_GC $ROOT/tools/rung3/b83-stack-tests.gc"  # Build 83
+# Build 84: layer the title level's own code (static-screen + title-obs,
+# from the jak-project checkout) on top of the ladder corpus, and append
+# the B84 receipt/probe helpers at the end of the gate corpus.
+B84_GC=""
+if [ -f "$TREE/gensrc/.b84-title" ]; then
+  CORPUS_TREE="$TREE" python3 "$ROOT/tools/rung3/mkb84_title.py" "$CORPUS" \
+      "$OUT/regen/b84-title-corpus.gc" "$TREE/gklite/b84-title-record.json"
+  B84_GC="$OUT/regen/b84-title-corpus.gc"
+  B78_GC="$B78_GC $ROOT/tools/rung3/b84-title-tests.gc"  # Build 84
+fi
+cat "$CORPUS" $B84_GC "$ROOT/tools/rung3/w64-tests.gc" "$ROOT/tools/rung3/a8-tests.gc" $B78_GC > "$OUT/regen/corpus-gate.gc"
 CORPUS="$OUT/regen/corpus-gate.gc"
 # Build 81: symbol->string reads sym + SYM_TO_STRING_OFFSET; gk-lite keeps the
 # name table at GK_SYMSTR_DELTA (OpenGOAL's 0x20000 is inside the statics here)
@@ -72,6 +83,13 @@ python3 "$ROOT/tools/opengoal/legalize_slice.py" "$OUT/regen/gkslice.s" "$OUT/re
 cp "$OUT/regen/gkslice.legal.s" "$TREE/source/gkslice.s"; # Build 61: static-string previews in the manifest comment can contain "*/"
 sed -i '/^ \*   image static/ s#\*/#*_/#g' "$OUT/regen/gkmanifest.h"
 cp "$OUT/regen/gkmanifest.h" "$TREE/source/gkmanifest.h"
+# Build 84 attempt 2: regenerate the level-info repair table from the
+# fresh manifest (continue-point statics grouped per level).
+if [ -f "$TREE/gensrc/.b84-title" ]; then
+  python3 "$ROOT/tools/rung3/mkb84_infofix.py" \
+      "$JAK_PROJECT/goal_src/jak1/engine/level/level-info.gc" \
+      "$TREE/source/gkmanifest.h" "$TREE/source/b84_infofix.h"
+fi
 # Drop device-build objects that bake GK_*_COUNT from gkmanifest.h so
 # the next scripts/build.sh cannot link a stale gklite.o (B59 failure).
 rm -f "$TREE/build/gklite.o" "$TREE/build/gkslice.o" "$TREE/build/gmath.o"
@@ -82,15 +100,26 @@ EXTRA_SRC=""
 [ -f source/gklite_dgo.c ] && EXTRA_SRC="$EXTRA_SRC source/gklite_dgo.c"
 [ -f source/gs_ps2.c ] && EXTRA_SRC="$EXTRA_SRC source/gs_ps2.c source/gs_raster.c"  # Build 79: GS model
 [ -f source/witness_jak.c ] && EXTRA_SRC="$EXTRA_SRC -DJAK_WITNESS=0 source/witness_jak.c"
-/usr/bin/arm-none-eabi-gcc -march=armv6k -mtune=mpcore -mfpu=vfpv2 -mfloat-abi=hard -specs=rdimon.specs -O1 -g \
+/usr/bin/arm-none-eabi-gcc -march=armv6k -mtune=mpcore -mfpu=vfpv2 -mfloat-abi=hard -specs=rdimon.specs -O1 -g -ffp-contract=off \
   -I source -o "$OUT/hostgate.elf" gensrc/hostgate.c source/gklite.c source/gmath.c source/gkslice.s \
   source/gk_asm.s source/gk_trampoline.s $EXTRA_SRC
 # Build 78: the synthetic DGO the gate links (written here, never tracked)
 [ -f gensrc/.b78-dgo ] && python3 "$ROOT/tools/rung3/mk_synth_dgo.py" "$OUT/B78SYNTH.DGO" >/dev/null && cp "$OUT/B78SYNTH.DGO" B78SYNTH.DGO
+[ -f gensrc/.b82-codelogin ] && python3 "$ROOT/tools/rung3/mk_synth_dgo.py" "$OUT/B82SYNTH.DGO" --b82 >/dev/null && cp "$OUT/B82SYNTH.DGO" B82SYNTH.DGO  # Build 82
+# Build 84: stage the game's own data files the title path loads
+# (the same TIT.DGO/ART.CGO Nate's SD carries; gate-local only, never
+# tracked -- removed again below). Source: the B83 Azahar gate's SD
+# image unless JAK_GATE_SD says otherwise.
+if [ -f gensrc/.b84-title ]; then
+  GATE_SD="${JAK_GATE_SD:-$HOME/workspace/jak-3ds-port/builds/b83-azahar-gate/user/sdmc/jak3ds}"
+  mkdir -p jak3ds-gate
+  cp "$GATE_SD/TIT.DGO" "$GATE_SD/ART.CGO" "$GATE_SD/COMMON.CGO" jak3ds-gate/
+fi
 set +e
-timeout 120 "$TC/bin/qemu-arm-static-7.2" "$OUT/hostgate.elf" > "$OUT/hostgate.out" 2>&1
+timeout 300 "$TC/bin/qemu-arm-static-7.2" "$OUT/hostgate.elf" > "$OUT/hostgate.out" 2>&1
 set -e
 grep -n "FAIL\|MISSING\|^GATE\|summary" "$OUT/hostgate.out" | grep -v "GK spawn FAIL: no free process slot" | cut -c1-200 || true
 echo "full output: $OUT/hostgate.out"
-rm -f B78SYNTH.DGO
+rm -f B78SYNTH.DGO B82SYNTH.DGO
+rm -rf jak3ds-gate  # Build 84: staged game data never stays in the tree
 tail -1 "$OUT/hostgate.out" | grep -q "verdict=ALL-PASS"
