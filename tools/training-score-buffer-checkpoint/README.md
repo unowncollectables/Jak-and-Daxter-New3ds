@@ -15,3 +15,9 @@ console release and contains no game data.
 Assemble the shim with GNU ARM tools and extract its `.text`, then run
 `python3 test_ring24.py /path/to/ring24.bin` with Unicorn installed.
 The local image maker requires the exact earlier score witness build.
+
+In the first matched quiet original-bank test, Azahar rendered 845
+original score blocks before one later underrun, versus 12 initial
+blocks for both prior variants. The score still stopped after that
+underrun, so the fix is incomplete. The new read-only diagnostic
+reports the latest native block indices before the original handler.
