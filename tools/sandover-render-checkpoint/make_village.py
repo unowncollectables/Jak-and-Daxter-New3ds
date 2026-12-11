@@ -4,7 +4,7 @@ from hashlib import sha256
 from struct import pack_into,unpack_from
 from sys import argv
 s,shim,out=map(Path,argv[1:4])
-frame,level=map(lambda v:int(v,16),argv[4:])
+frame,level,witness=map(lambda v:int(v,16),argv[4:])
 def sha(b): return sha256(b).digest()
 def get(b,p): return unpack_from('<I',b,p)[0]
 def put(b,p,v): pack_into('<I',b,p,v)
@@ -17,11 +17,12 @@ base=0x100000
 c=exe+512+get(src,exe+8)
 end=get(src,0x218)
 assert 0<len(b)<=0x3fe000-end and len(b)%4==0 and end%4==0
-assert frame==0 and 0<level<len(b) and level%4==0
-for site,entry in [(0x4b476c,frame),(0x4b28a4,level)]:
+assert frame==0 and 0<level<witness<len(b) and level%4==witness%4==0
+for site,entry,opcode in [(0x4b476c,frame,0xea000000),(0x4b28a4,level,0xea000000),(0x4fda44,witness,0xeb000000)]:
  d=base+end+entry-site-8
  assert d%4==0 and -(1<<25)<=d<(1<<25)
- put(src,c+site-base,0xea000000|((d//4)&0xffffff))
+ if site==0x4fda44: assert get(src,c+site-base)==0xe12fff3c # exact own adapter
+ put(src,c+site-base,opcode|((d//4)&0xffffff))
 assert not any(src[c+end:c+end+len(b)])
 src[c+end:c+end+len(b)]=b
 put(src,0x218,end+len(b))

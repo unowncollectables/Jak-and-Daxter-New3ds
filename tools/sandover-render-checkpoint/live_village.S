@@ -6,7 +6,7 @@
 .arm
 .section .text
 .set VIL_CONTEXT,0x93a400
-.set SAW_TRAINING,0x93a1b0
+.set LIVE_WARP_SEEN,0x93a1b0
 .global village_frame_gate
 village_frame_gate:
     /* The stock Training overlay condition can stay true briefly after
@@ -15,13 +15,10 @@ village_frame_gate:
     ldrne r4,=0x4b4788
     ldreq r4,=0x4b4770
     bl current_level
-    ldr r1,=0x65404
-    cmp r0,r1
-    beq remember_training
     ldr r1,=0x65e34
     cmp r0,r1
     bne renderer_skip
-    ldr r1,=SAW_TRAINING
+    ldr r1,=LIVE_WARP_SEEN
     ldr r1,[r1]
     cmp r1,#1
     bne renderer_skip
@@ -53,10 +50,6 @@ loaded:
     ldr ip,=0x4b26c0
     blx ip
     ldr pc,=0x4b4780
-remember_training:
-    ldr r2,=SAW_TRAINING
-    mov r3,#1
-    str r3,[r2]
 renderer_skip:
     ldr r1,=0x4b4770
     cmp r1,r4
@@ -97,6 +90,19 @@ village_level_gate:
     ldreq pc,=0x4b28e8
     cmp r1,#3
     ldr pc,=0x4b28a8
+/* This hook replaces our private Training portal shim's guarded BLX
+   of the original warp-out state event, preserving its stock arguments,
+   its address in ip, and the real original return location in lr.
+   A mere Training title/attract camera will never arm Village visuals. */
+.global village_warp_witness
+village_warp_witness:
+    push {r0,r1}
+    ldr r0,=LIVE_WARP_SEEN
+    mov r1,#1
+    str r1,[r0]
+    pop {r0,r1}
+    bx ip
+
 route_msg:
     .asciz "VI1 LIVE loaded original geometry for native post-Training view."
 .balign 4

@@ -3,8 +3,8 @@ from pathlib import Path
 from struct import pack
 from sys import argv
 from unicorn import Uc,UC_ARCH_ARM,UC_MODE_ARM,UC_HOOK_CODE
-from unicorn.arm_const import UC_ARM_REG_CPSR,UC_ARM_REG_SP,UC_ARM_REG_R0,UC_ARM_REG_R1,UC_ARM_REG_R6,UC_ARM_REG_R8
-image=Path(argv[1]).read_bytes(); inner=int(argv[2],16)
+from unicorn.arm_const import UC_ARM_REG_CPSR,UC_ARM_REG_SP,UC_ARM_REG_R0,UC_ARM_REG_R1,UC_ARM_REG_R6,UC_ARM_REG_R8,UC_ARM_REG_R12,UC_ARM_REG_LR
+image=Path(argv[1]).read_bytes(); inner=int(argv[2],16); mark=int(argv[3],16)
 P,EE,BASE,TRACK,CTX,S,ACT=0x4fe000,0x8000000,0x6cac44,0x93a1b0,0x93a400,0x710000,0x35000
 LOAD,DRAW,LOG=0x4c3bf4,0x4b26c0,0x48de18
 WHATS=(('title',0x65e34,0,False,True,[],0x4b4788),
@@ -43,10 +43,18 @@ for name,lv,prior,zero,has_asset,expect,end in WHATS:
         u.emu_start(P,end,count=140)
         assert u.reg_read(UC_ARM_REG_SP)==S+0x800
     assert state==expect,(name,state,expect)
-    assert int.from_bytes(u.mem_read(TRACK,4),'little')==(1 if name=='training' else prior)
+    assert int.from_bytes(u.mem_read(TRACK,4),'little')==prior
     for selected,dest in [(True,0x4b28e8),(False,0x4b28a8)]:
         u.reg_write(UC_ARM_REG_R8,CTX if selected else S)
         u.reg_write(UC_ARM_REG_R1,3)
         u.emu_start(P+inner,dest,count=10)
         assert u.reg_read(UC_ARM_REG_SP)==S+0x800
-print('PASS: native-level and prior-Training gate, one load, missing-bank fallback, no non-Village draw.')
+    u.reg_write(UC_ARM_REG_R0,0x35000)
+    u.reg_write(UC_ARM_REG_R1,1)
+    u.reg_write(UC_ARM_REG_LR,0x123456)
+    u.reg_write(UC_ARM_REG_R12,0x2bcd98)
+    u.emu_start(P+mark,0x2bcd98,count=10)
+    assert int.from_bytes(u.mem_read(TRACK,4),'little')==1
+    assert u.reg_read(UC_ARM_REG_R0)==0x35000 and u.reg_read(UC_ARM_REG_R1)==1
+    assert u.reg_read(UC_ARM_REG_LR)==0x123456 and u.reg_read(UC_ARM_REG_SP)==S+0x800
+print('PASS: native-level and real-warp witness, one load, missing-bank fallback, no non-Village draw.')

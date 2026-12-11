@@ -2,7 +2,7 @@
 
 This work-in-progress checkpoint opens original Sandover scenery in a
 separate rendering context only when the existing native player enters
-Village1 after Training. It uses the native gameplay camera path, not
+Village1 after the original Training portal event. It uses the native gameplay camera path, not
 the opening cutscene camera. Training assets and the game simulation
 stay separate. The graphics resource is separately staged from the
 owner's own game data and isn't distributed here.
@@ -13,7 +13,7 @@ existing gameplay renderer. A rendered Azahar gameplay frame isn't
 claimed yet; console installation is not supported by this experiment.
 
 Assemble with ARM GNU tools and extract the `.text` shim. Pass the
-hexadecimal offset of `village_level_gate` (from `arm-none-eabi-nm`)
+hexadecimal offsets of `village_level_gate` and `village_warp_witness` (from `arm-none-eabi-nm`)
 and that shim to `test_village.py`, using Python Unicorn. The private
 image maker verifies its exact local parent and takes both the
-`village_frame_gate` and `village_level_gate` offsets.
+`village_frame_gate`, `village_level_gate`, and `village_warp_witness` offsets.
