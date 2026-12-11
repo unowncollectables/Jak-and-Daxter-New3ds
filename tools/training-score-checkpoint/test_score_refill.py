@@ -10,14 +10,14 @@ args=P.parse_args()
 CALL,TICK,LOG,SCORE,STACK,EXIT,TAIL=0x4fdab8,0x46d654,0x48de18,0x6ca270,0x700000,0x700800,0x4942e0
 paths=[('score-0.bin',False,True),('score-1.bin',True,True),('score-no-diag.bin',True,False)]
 for name,enable,diagnostic in paths:
-  for frame in (0,1,255,256,257,0xffffff00):
+  for frame in (0,1,127,128,129,0xffffff00):
     u=Uc(UC_ARCH_ARM,UC_MODE_ARM)
     events=[]
     for page in (CALL&~4095,TICK&~4095,LOG&~4095,SCORE&~4095,TAIL&~4095,STACK):
       u.mem_map(page,4096)
     u.mem_write(CALL,(args.directory/name).read_bytes())
     u.mem_write(SCORE+76,pack('<I',103))
-    u.mem_write(SCORE+88,pack('<I',3))
+    u.mem_write(SCORE+80,pack('<I',3))
     u.reg_write(UC_ARM_REG_R6,frame)
     u.reg_write(UC_ARM_REG_SP,STACK+0x400)
     u.reg_write(UC_ARM_REG_LR,EXIT)
@@ -43,5 +43,5 @@ for name,enable,diagnostic in paths:
       u.mem_write(a,pack('<I',0xe12fff1e))
       u.hook_add(UC_HOOK_CODE,hook,begin=a,end=a)
     u.emu_start(CALL,EXIT,count=64)
-    assert events==(['tick'] if enable else [])+(['log'] if diagnostic and frame%256==0 else [])+['original'],(name,frame,events)
+    assert events==(['tick'] if enable else [])+(['log'] if diagnostic and frame%128==0 else [])+['original'],(name,frame,events)
 print('PASS: all 18 ARM cases preserve native arguments and original call; one optional refill; sparse QA only.')

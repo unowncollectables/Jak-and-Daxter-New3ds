@@ -22,11 +22,11 @@ score_after_dispatch:
 .if QA_WITNESS
     /* Dispatch counter lives in callee-saved r6 here. Sample sparsely;
        both compared images incur the same logging cost. */
-    tst r6,#255
+    tst r6,#127
     bne 1f
     ldr ip,=0x6ca270
     ldr r2,[ip,#76]
-    ldr r3,[ip,#88]
+    ldr r3,[ip,#80]
     mov r1,r6
     adr r0,qa_score_fmt
     ldr ip,=0x48de18
