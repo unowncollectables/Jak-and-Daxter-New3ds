@@ -1,0 +1,101 @@
+/* Exact preview experiment: select original Village geometry only for the
+   native player after Training. Use the existing gameplay camera renderer,
+   not cinematic camera tracks or a pasted screenshot. */
+.syntax unified
+.arch armv6k
+.arm
+.section .text
+.set VIL_CONTEXT,0x93a400
+.set SAW_TRAINING,0x93a1b0
+.global village_frame_gate
+village_frame_gate:
+    /* Original EQ path was Training; remember only a real Training level. */
+    beq stock_training
+    push {r0-r5,r12,lr}
+    bl current_level
+    ldr r1,=0x65e34
+    cmp r0,r1
+    bne renderer_skip
+    ldr r1,=SAW_TRAINING
+    ldr r1,[r1]
+    cmp r1,#1
+    bne renderer_skip
+    ldr r5,=VIL_CONTEXT
+    ldrb r2,[r5,#1729]
+    cmp r2,#0
+    bne loaded
+    mov r2,#1
+    strb r2,[r5,#1729]    /* no repeated file reads on absent asset */
+    strb r2,[r5,#460]     /* dedicated context: skip Training-only setup */
+    mov r0,r5
+    ldr r1,=0x597cb8     /* existing checked original Village scenery path */
+    ldr ip,=0x4c3bf4
+    blx ip
+    cmp r0,#0
+    beq renderer_skip
+    mov r2,#1
+    strb r2,[r5,#465]
+    adr r0,route_msg
+    ldr ip,=0x48de18
+    blx ip
+loaded:
+    ldr r2,[r5]
+    cmp r2,#0
+    beq renderer_skip
+    pop {r0-r5,r12,lr}
+    ldr r0,=VIL_CONTEXT
+    mov r1,r6
+    ldr ip,=0x4b26c0
+    blx ip
+    ldr pc,=0x4b4780
+renderer_skip:
+    pop {r0-r5,r12,lr}
+    ldr pc,=0x4b4788
+stock_training:
+    push {r0-r3,r12,lr}
+    bl current_level
+    ldr r1,=0x65404
+    cmp r0,r1
+    ldreq r2,=SAW_TRAINING
+    moveq r3,#1
+    streq r3,[r2]
+    pop {r0-r3,r12,lr}
+    ldr pc,=0x4b4770
+
+/* Return the actual GOAL target level; no writes to guest gameplay. */
+current_level:
+    ldr r1,=0x6cac44
+    ldr r1,[r1]
+    cmp r1,#0
+    beq bad
+    ldr r2,=0x2110
+    ldr r2,[r1,r2]
+    cmp r2,#0x1000
+    blo bad
+    ldr r3,=0x3fffe00
+    cmp r2,r3
+    bhi bad
+    tst r2,#3
+    bne bad
+    add r1,r1,r2
+    ldr r0,[r1,#472]
+    bx lr
+bad:
+    mov r0,#0
+    bx lr
+
+.global village_level_gate
+village_level_gate:
+    /* This alternative context is reachable only through village_frame_gate.
+       All existing simulation, stock Training, and cutscene paths stay intact. */
+    push {ip}
+    ldr ip,=VIL_CONTEXT
+    cmp r8,ip
+    pop {ip}
+    ldreq pc,=0x4b28e8
+    cmp r1,#3
+    ldr pc,=0x4b28a8
+route_msg:
+    .asciz "VI1 LIVE loaded original geometry for native post-Training view."
+.balign 4
+.ltorg
