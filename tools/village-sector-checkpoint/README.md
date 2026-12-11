@@ -1,0 +1,27 @@
+The original full Village backdrop can now be regenerated privately from six
+exact local original containers with the official OpenGOAL 0.3.6 Linux
+release, SHA-256 580005f837ecb151c26bb42af5281150721eae45e92206cbab5fb13dbd83e6e4.
+Use village-sector/stage_original_village.py with the exact original data ZIP
+and a new folder. Copy its generated open-goal-inputs.json into a private copy
+of the official tooling under decompiler/config/jak1/ntsc_v1. Use the extractor
+in folder and decompile mode (-f -d), point --proj-path at its private data
+folder, set inputs_file to that generated relative config, set levels_extract,
+rip_levels and optionally rip_collision true, and disable apply_patches,
+dump_objs, disassemble_code, disassemble_data, decompile_code, process_game_text,
+process_game_count, rip_streamed_audio, process_art_groups and
+process_part_group_table. This input set does not require a full disc image.
+The proved GLB is levels/village1/village1-background.glb. Do not redistribute
+it, FR3, OBJ, source game containers, or derived textures/geometry.
+
+The private first traversal sector uses original TFrag and static TIE only:
+pack_village_sector.py GLB OUT --x -161 -83 --z 153 232 --y 17 76 --roots
+tfrag-normal tfrag-dirt tie-0 tie-1 --texture-cap 128. check_sector.py
+independently verifies the exact preview loader limits. It accepts only RGBA8
+format 4, one bounded chunk, native Morton-tiled ABGR with original doubled
+PS2 alpha, and the original U/V texture clamp bits. The raw converter passes
+an asset-free fixture. Earlier different pixel format previews were rejected
+by the loader and are not candidates. The candidate uses 37,732 original
+triangles, 58 texture images and 91 draw groups; three color channels were
+verified against matching original art in the old preview. Native play and
+render for this wider sector are being verified separately, not inferred from
+the offline gate. Collision, NPCs and translucent effects are separate work.
