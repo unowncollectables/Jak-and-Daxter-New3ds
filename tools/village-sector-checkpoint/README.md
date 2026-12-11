@@ -33,3 +33,11 @@ a sixth near a stepped boundary is within 7 cm. The floor comparator is
 read-only, checks original collision OBJ triangles at recorded positions, and
 does not replace simulation collision. This verifies neither full Village
 traversal nor physical hardware.
+
+A subsequent ordinary Azahar run passed the original western doorway onto
+the outside balcony. Native ground agreed with the exported mesh at the
+doorway (<1 mm) and on the later deck sample (~3 cm). The top screen was
+entirely black farther along even with native movement and the bottom still
+active. The read-only top-screen sampler helps separate that camera/render
+problem from original collision and gameplay; outdoors does not yet mean
+full Village coverage or hardware qualification.
