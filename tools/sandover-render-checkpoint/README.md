@@ -19,3 +19,9 @@ hexadecimal offsets of `village_level_gate` and `village_warp_witness` (from `ar
 and that shim to `test_village.py`, using Python Unicorn. The private
 image maker verifies its exact local parent and takes both the
 `village_frame_gate`, `village_level_gate`, and `village_warp_witness` offsets.
+
+The next optional check is Daxter's original shoulder rendering in the
+Village. It reuses only the already-initialized original rig/bundle;
+the stock renderer still checks the actual live actor. The ROM-free ARM
+fixture passes when the resources are present and when unavailable.
+Native Daxter appearance in Sandover has not yet been verified.
