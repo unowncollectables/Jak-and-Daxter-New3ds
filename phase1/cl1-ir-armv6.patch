@@ -1,0 +1,176 @@
+--- a/goalc/compiler/IR_armv6.cpp
++++ b/goalc/compiler/IR_armv6.cpp
+@@ -684,6 +684,22 @@
+       break;
+     case IntegerMathKind::SHR_64:
+       if (m_shift_amount >= 32) {
++        if (gen->wide) {
++          // Compiler lane CL1 (AI-assisted): wide mode is on but this
++          // variable has no high-word shadow, so by the Build 65 taint
++          // discipline its high word is the type extension of its low
++          // word and a pair shift by >= 32 is decided by that high word
++          // alone (the `(/ x 4294967296)` idiom on an untainted x).
++          wide_load_hi(gen, "r12", m_dest->ireg().id, d);
++          if (m_shift_amount == 32) {
++            gen->ins(fmt::format("mov {}, r12", d));
++          } else if (m_shift_amount > 63) {
++            gen->ins(fmt::format("mov {}, #0", d));
++          } else {
++            gen->ins(fmt::format("lsr {}, r12, #{}", d, int(m_shift_amount) - 32));
++          }
++          break;
++        }
+         // Build 40 high-word rule: a 64-bit value whose low word is
+         // zero (x << 32+n) is held as its high word, so shl/sar/shr by
+         // 32+n become 32-bit shifts by n. Only allowed where the
+@@ -707,6 +723,14 @@
+       break;
+     case IntegerMathKind::SAR_64:
+       if (m_shift_amount >= 32) {
++        if (gen->wide) {
++          // Compiler lane CL1 (AI-assisted): as SHR_64 above, except an
++          // arithmetic pair shift by >= 32 of an extension-only value
++          // saturates to the high word itself (0 or -1).
++          wide_load_hi(gen, "r12", m_dest->ireg().id, d);
++          gen->ins(fmt::format("mov {}, r12", d));
++          break;
++        }
+         // Build 40 high-word rule: a 64-bit value whose low word is
+         // zero (x << 32+n) is held as its high word, so shl/sar/shr by
+         // 32+n become 32-bit shifts by n. Only allowed where the
+@@ -1515,8 +1539,134 @@
+       gen->ins("add sp, sp, #32");
+       return;
+     }
++    case Kind::POR:
++    case Kind::PXOR:
++    case Kind::PAND: {
++      // Compiler lane CL1 (AI-assisted): lane-wise bitwise ops on
++      // 32-bit lanes (the IR.cpp src2/src1 swap is symmetric here).
++      const char* op = m_kind == Kind::POR ? "orr" : m_kind == Kind::PXOR ? "eor" : "and";
++      gen->ins("push {r0}");
++      for (int i = 0; i < 4; i++) {
++        gen->ins(fmt::format("vmov r0, {}", SL(src1, i)));
++        gen->ins(fmt::format("vmov r12, {}", SL(src2, i)));
++        gen->ins(fmt::format("{} r0, r0, r12", op));
++        gen->ins(fmt::format("vmov {}, r0", SL(dst, i)));
++      }
++      gen->ins("pop {r0}");
++      return;
++    }
++    case Kind::PCGTW: {
++      // Compiler lane CL1 (AI-assisted): pcgtw: dst.lane =
++      // (src1.lane > src2.lane, signed) ? 0xffffffff : 0, 32-bit
++      // lanes. The x86 path (pcmpgtd) is NOT swapped for pcgt*.
++      gen->ins("push {r0, r1}");
++      for (int i = 0; i < 4; i++) {
++        gen->ins(fmt::format("vmov r0, {}", SL(src1, i)));
++        gen->ins(fmt::format("vmov r1, {}", SL(src2, i)));
++        gen->ins("cmp r0, r1");
++        gen->ins("mov r0, #0");
++        gen->ins("it gt");
++        gen->ins("mvngt r0, #0");
++        gen->ins(fmt::format("vmov {}, r0", SL(dst, i)));
++      }
++      gen->ins("pop {r0, r1}");
++      return;
++    }
++    case Kind::PCEQB:
++    case Kind::PCEQH:
++    case Kind::PCGTB:
++    case Kind::PCGTH:
++    case Kind::PADDB:
++    case Kind::PACKUSWB:
++    case Kind::PEXTLB:
++    case Kind::PEXTUB:
++    case Kind::PEXTLH:
++    case Kind::PEXTUH: {
++      // Compiler lane CL1 (AI-assisted): sub-word lane ops, scalarised
++      // through a stack image in the PEXTLW layout ([sp+0]=src2,
++      // [sp+16]=src1) with the result image at [sp+32].
++      gen->ins("push {r0, r1}");
++      gen->ins("sub sp, sp, #48");
++      gen->ins(fmt::format("vstmia sp, {{{}-{}}}", SL(src2, 0), SL(src2, 3)));
++      gen->ins("add r12, sp, #16");
++      gen->ins(fmt::format("vstmia r12, {{{}-{}}}", SL(src1, 0), SL(src1, 3)));
++      if (m_kind == Kind::PCEQB || m_kind == Kind::PCEQH || m_kind == Kind::PCGTB ||
++          m_kind == Kind::PCGTH) {
++        // per-lane compare: equal (pceq*, symmetric) or signed
++        // greater-than (pcgt*, src1 > src2, NOT swapped). Result lane
++        // is all-ones or zero.
++        bool byte = m_kind == Kind::PCEQB || m_kind == Kind::PCGTB;
++        bool gt = m_kind == Kind::PCGTB || m_kind == Kind::PCGTH;
++        int step = byte ? 1 : 2;
++        // both operands sign-extend for a pcgt* compare; plain loads
++        // suffice for pceq* (bit-pattern equality).
++        const char* ld = gt ? (byte ? "ldrsb" : "ldrsh") : (byte ? "ldrb" : "ldrh");
++        const char* st = byte ? "strb" : "strh";
++        for (int off = 0; off < 16; off += step) {
++          gen->ins(fmt::format("{} r0, [sp, #{}]", ld, 16 + off));
++          gen->ins(fmt::format("{} r1, [sp, #{}]", ld, off));
++          gen->ins("cmp r0, r1");
++          gen->ins("mov r0, #0");
++          gen->ins(gt ? "it gt" : "it eq");
++          gen->ins(gt ? "mvngt r0, #0" : "mvneq r0, #0");
++          gen->ins(fmt::format("{} r0, [sp, #{}]", st, 32 + off));
++        }
++      } else if (m_kind == Kind::PADDB) {
++        // per-byte wrapping add (x86 paddb)
++        for (int off = 0; off < 16; off++) {
++          gen->ins(fmt::format("ldrb r0, [sp, #{}]", 16 + off));
++          gen->ins(fmt::format("ldrb r1, [sp, #{}]", off));
++          gen->ins("add r0, r0, r1");
++          gen->ins(fmt::format("strb r0, [sp, #{}]", 32 + off));
++        }
++      } else if (m_kind == Kind::PACKUSWB) {
++        // pack 8 signed halfwords from src1 (low half) and 8 from
++        // src2 (high half), each saturated to an unsigned byte
++        // (x86 packuswb, NOT swapped).
++        for (int i = 0; i < 8; i++) {
++          for (int h = 0; h < 2; h++) {
++            int src_off = (h == 0 ? 16 : 0) + 2 * i;
++            gen->ins(fmt::format("ldrsh r0, [sp, #{}]", src_off));
++            gen->ins("cmp r0, #0");
++            gen->ins("it lt");
++            gen->ins("movlt r0, #0");
++            gen->ins("cmp r0, #255");
++            gen->ins("it gt");
++            gen->ins("movgt r0, #255");
++            gen->ins(fmt::format("strb r0, [sp, #{}]", 32 + h * 8 + i));
++          }
++        }
++      } else {
++        // pextl*/pextu*: interleave the low (L) or high (U) bytes or
++        // halfwords; even result elements come from src2, odd from
++        // src1, as in PEXTLW above.
++        bool byte = m_kind == Kind::PEXTLB || m_kind == Kind::PEXTUB;
++        int base = (m_kind == Kind::PEXTUB || m_kind == Kind::PEXTUH) ? 8 : 0;
++        if (byte) {
++          for (int i = 0; i < 8; i++) {
++            gen->ins(fmt::format("ldrb r0, [sp, #{}]", base + i));
++            gen->ins(fmt::format("strb r0, [sp, #{}]", 32 + 2 * i));
++            gen->ins(fmt::format("ldrb r0, [sp, #{}]", 16 + base + i));
++            gen->ins(fmt::format("strb r0, [sp, #{}]", 32 + 2 * i + 1));
++          }
++        } else {
++          for (int i = 0; i < 4; i++) {
++            gen->ins(fmt::format("ldrh r0, [sp, #{}]", base + 2 * i));
++            gen->ins(fmt::format("strh r0, [sp, #{}]", 32 + 4 * i));
++            gen->ins(fmt::format("ldrh r0, [sp, #{}]", 16 + base + 2 * i));
++            gen->ins(fmt::format("strh r0, [sp, #{}]", 32 + 4 * i + 2));
++          }
++        }
++      }
++      for (int i = 0; i < 4; i++) {
++        gen->ins(fmt::format("vldr {}, [sp, #{}]", SL(dst, i), 32 + 4 * i));
++      }
++      gen->ins("add sp, sp, #48");
++      gen->ins("pop {r0, r1}");
++      return;
++    }
+     default:
+-      throw_named("Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)");
++      throw_named("Int128Math3Asm kind (G1 + CL1: all 20 kinds implemented)");
+   }
+ }
+ 

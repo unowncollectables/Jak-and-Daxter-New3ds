@@ -1,0 +1,15 @@
+
+;; ---- Build 68: 8-argument call gate tests (tools/rung3/a8-tests.gc) ----
+;; Appended to the gate corpus by scripts/hostgate.sh. gk-a8-call makes
+;; two 8-arg calls with values live across them; B66/B67 goalc failed
+;; register allocation on it. hostgate.c checks the results against C.
+(defun gk-a8-callee ((a int) (b int) (c int) (d int) (e int) (f int) (g int) (h int))
+  (+ a (* 2 b) (* 3 c) (* 4 d) (* 5 e) (* 6 f) (* 7 g) (* 8 h)))
+
+(defun gk-a8-call ((p (pointer int32)) (x int))
+  (let ((u (+ x 100))
+        (v (* x 3)))
+    (set! (-> p 0) (gk-a8-callee x u v 4 5 6 7 8))
+    (set! (-> p 1) (gk-a8-callee 1 2 3 4 5 6 7 (+ u v)))
+    (set! (-> p 2) (gk-a8-callee v u x (-> p 0) (-> p 1) u v x))
+    (+ u v)))

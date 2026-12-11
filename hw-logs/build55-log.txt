@@ -1,0 +1,34 @@
+JakP0-Build 55 (real game boot; CIA elf fixed; heap pin + B36-matched libctru)
+HEAPGRANT remaining=184987648 heap=100663296 linear=84324352 (pinned to B36's split; libctru 2.7.0's unclamped auto split would have been heap=151433216 linear=33554432)
+selector levels found=4 (village1 village2 lavatube citadel )
+INITSTEP pre lfree=0
+INITSTEP gfx lfree=82711552
+INITSTEP c3d lfree=78517248
+INITSTEP scan lfree=78517248
+INITSTEP bootgfx lfree=78514176
+FB bottom=0x14119400
+AFFINITY declared mask=0x3 core2_access=1 (jak-178.rsf)
+AFFINITY granted res=0x00000000 mask=[3,0,0,0] ideal_res=0x00000000 ideal=0
+AFFINITY create core=1 res=0xe0a01839 REFUSED
+AFFINITY create core=2 res=0x00000000 GRANTED
+AFFINITY verdict loader_core=2 (loader gets a core of its own)
+LOGWRITER on core=2 ring=64 KiB -- flight log writes run here; the render thread never touches the SD card for logging
+BOOT begin (DiskBoot ladder: KERNEL -> GAME.CGO -> play -> title-start)
+BOOT probe KERNEL.CGO=MISSING name=- objs=0 bytes=0
+BOOT probe GAME.CGO=MISSING name=- objs=0 bytes=0
+BOOT probe TITLE.DGO=MISSING name=- objs=0 bytes=0
+BOOT stop: extract your Jak 1 ISO with OpenGOAL so GAME.CGO and KERNEL.CGO land on sdmc:/jak3ds/ (BYO-ISO; never commit them)
+BOOT next: port load_and_link_dgo_from_c + call play (title-start lives past that)
+BOOT verdict=NEED-ISO-EXTRACT
+BOOT begin (DiskBoot ladder: KERNEL -> GAME.CGO -> play -> title-start)
+BOOT probe KERNEL.CGO=MISSING name=- objs=0 bytes=0
+BOOT probe GAME.CGO=MISSING name=- objs=0 bytes=0
+BOOT probe TITLE.DGO=MISSING name=- objs=0 bytes=0
+BOOT stop: extract your Jak 1 ISO with OpenGOAL so GAME.CGO and KERNEL.CGO land on sdmc:/jak3ds/ (BYO-ISO; never commit them)
+BOOT next: port load_and_link_dgo_from_c + call play (title-start lives past that)
+BOOT verdict=NEED-ISO-EXTRACT
+LOGWRITER stop: dropped=0 bytes sync_timeouts=0
+TEARDOWN SKIPPED appExit (parked)
+TEARDOWN SKIPPED C3D_Fini (parked)
+TEARDOWN SKIPPED gfxExit (parked)
+EXIT clean

@@ -1,0 +1,456 @@
+{
+ "ok": 723,
+ "gap": 25,
+ "gaps": [
+  {
+   "file": "engine/ps2/vu1-macros",
+   "kind": "define",
+   "name": "*transform-regs*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/math/euler-h",
+   "kind": "define",
+   "name": "EulSafe",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/math/euler-h",
+   "kind": "define",
+   "name": "EulNext",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/geometry/geometry-h",
+   "kind": "defun-extern",
+   "name": "quaternion-from-two-vectors-max-angle!",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/geometry/geometry",
+   "kind": "defun",
+   "name": "closest-pt-in-triangle",
+   "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  },
+  {
+   "file": "engine/sound/gsound-h",
+   "kind": "defun-extern",
+   "name": "string->sound-name",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/sound/gsound-h",
+   "kind": "defun-extern",
+   "name": "sound-set-ear-trans",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/sound/gsound-h",
+   "kind": "defun-extern",
+   "name": "ear-trans",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/ps2/timer-h",
+   "kind": "#unless",
+   "name": "PC_PORT",
+   "err": "SKIP:cond-new"
+  },
+  {
+   "file": "engine/gfx/hw/video-h",
+   "kind": "define",
+   "name": "*video-parms*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/dma/dma",
+   "kind": "dma-initialize)",
+   "name": "",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/dma/dma-buffer",
+   "kind": "set!",
+   "name": "(->",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/dma/dma-buffer",
+   "kind": "defun",
+   "name": "dma-buffer-add-vu-function",
+   "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  },
+  {
+   "file": "engine/dma/dma-bucket",
+   "kind": "defun",
+   "name": "dma-buffer-add-buckets",
+   "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  },
+  {
+   "file": "engine/dma/dma-bucket",
+   "kind": "defun",
+   "name": "dma-buffer-patch-buckets",
+   "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x80000000ffffffff"
+  },
+  {
+   "file": "engine/dma/dma-disasm",
+   "kind": "declare-file",
+   "name": "(debug))",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/dma/dma-disasm",
+   "kind": "define",
+   "name": "*vif-disasm-table*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/dma/dma-disasm",
+   "kind": "defun",
+   "name": "disasm-dma-tag",
+   "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  },
+  {
+   "file": "engine/dma/dma-disasm",
+   "kind": "defun",
+   "name": "disasm-dma-list",
+   "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  },
+  {
+   "file": "engine/ps2/pad",
+   "kind": "#when",
+   "name": "PC_PORT",
+   "err": "The symbol *pc-settings* was looked up as a global variable, but it does not exist."
+  },
+  {
+   "file": "engine/ps2/pad",
+   "kind": "define",
+   "name": "*cpad-list*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/ps2/pad",
+   "kind": "define",
+   "name": "*cpad-history-list*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/ps2/pad",
+   "kind": "desfun",
+   "name": "generate-frame-checks",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/ps2/pad",
+   "kind": "defun",
+   "name": "service-cpads",
+   "err": "The symbol *cpad-history-list* was looked up as a global variable, but it does not exist."
+  },
+  {
+   "file": "engine/gfx/hw/gs",
+   "kind": "defmethod",
+   "name": "inspect ((this",
+   "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  },
+  {
+   "file": "engine/gfx/hw/gs",
+   "kind": "define",
+   "name": "*fog-color*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/gfx/hw/gs",
+   "kind": "define",
+   "name": "*default-regs-buffer*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/gfx/hw/gs",
+   "kind": "defun",
+   "name": "default-buffer-init",
+   "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x9000000000008001"
+  },
+  {
+   "file": "engine/gfx/hw/gs",
+   "kind": "default-buffer-init",
+   "name": "*default-regs-buffer*)",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/gfx/hw/gs",
+   "kind": "defun",
+   "name": "close-gif-packet",
+   "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x400000000000001"
+  },
+  {
+   "file": "engine/load/file-io",
+   "kind": "set!",
+   "name": "(->",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/load/file-io",
+   "kind": "define",
+   "name": "*file-temp-string*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/load/loader-h",
+   "kind": "defun-extern",
+   "name": "art-group-load-check",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/gfx/texture/texture-h",
+   "kind": "define",
+   "name": "*texture-relocate-later*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/gfx/texture/texture-h",
+   "kind": "set!",
+   "name": "(->",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/gfx/texture/texture-h",
+   "kind": "defun-extern",
+   "name": "texture-page-default-allocate",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/gfx/texture/texture-h",
+   "kind": "import",
+   "name": "\"goal_src/jak1/engine/data/tpages.gc\")",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/gfx/texture/texture-h",
+   "kind": "import",
+   "name": "\"goal_src/jak1/engine/data/textures.gc\")",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/level/level-h",
+   "kind": "defun-extern",
+   "name": "level-update-after-load",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/level/level-h",
+   "kind": "if",
+   "name": "(zero?",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/gfx/math-camera",
+   "kind": "define",
+   "name": "*math-camera-fog-correction*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/gfx/math-camera",
+   "kind": "defun",
+   "name": "update-math-camera",
+   "err": "The symbol ASPECT_4X3 was looked up as a global variable, but it does not exist."
+  },
+  {
+   "file": "engine/gfx/math-camera",
+   "kind": "define",
+   "name": "*math-camera*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/gfx/math-camera",
+   "kind": "defun",
+   "name": "init-for-transform",
+   "err": "The symbol *transform-regs* was looked up as a global variable, but it does not exist."
+  },
+  {
+   "file": "engine/gfx/font-h",
+   "kind": "define",
+   "name": "*font-default-matrix*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/gfx/font-h",
+   "kind": "define",
+   "name": "*font-work*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/gfx/font-h",
+   "kind": "defun",
+   "name": "font-set-tex0",
+   "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x2000000400000000"
+  },
+  {
+   "file": "engine/gfx/hw/display",
+   "kind": "defmethod",
+   "name": "set-time-ratios ((this",
+   "err": "The symbol *pc-settings* was looked up as a global variable, but it does not exist."
+  },
+  {
+   "file": "engine/gfx/hw/display",
+   "kind": "defun",
+   "name": "set-display-env",
+   "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  },
+  {
+   "file": "engine/gfx/hw/display",
+   "kind": "defun",
+   "name": "set-draw-env",
+   "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  },
+  {
+   "file": "engine/gfx/hw/display",
+   "kind": "defun",
+   "name": "set-draw-env-offset",
+   "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  },
+  {
+   "file": "engine/gfx/hw/display",
+   "kind": "defun",
+   "name": "set-display",
+   "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x1000000000008008"
+  },
+  {
+   "file": "engine/gfx/hw/display",
+   "kind": "define",
+   "name": "*font-context*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/gfx/hw/display",
+   "kind": "define",
+   "name": "*pause-context*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/gfx/hw/display",
+   "kind": "defmethod",
+   "name": "draw ((this",
+   "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x4400000000008000"
+  },
+  {
+   "file": "engine/gfx/hw/display",
+   "kind": "when",
+   "name": "(not",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/gfx/hw/display",
+   "kind": "defun",
+   "name": "draw-sprite2d-xy",
+   "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x4400000000008001"
+  },
+  {
+   "file": "engine/gfx/hw/display",
+   "kind": "defun",
+   "name": "draw-quad2d",
+   "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x9400000000008001"
+  },
+  {
+   "file": "engine/gfx/hw/display",
+   "kind": "if",
+   "name": "*debug-segment*",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/gfx/hw/display",
+   "kind": "defun",
+   "name": "set-display-gs-state",
+   "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x7000000000008001"
+  },
+  {
+   "file": "engine/gfx/hw/display",
+   "kind": "defun",
+   "name": "set-display-gs-state-offset",
+   "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x7000000000008001"
+  },
+  {
+   "file": "engine/gfx/hw/display",
+   "kind": "defun",
+   "name": "reset-display-gs-state",
+   "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  },
+  {
+   "file": "engine/gfx/hw/display",
+   "kind": "define",
+   "name": "*vu0-dma-list*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/gfx/hw/display",
+   "kind": "define",
+   "name": "*display*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/gfx/hw/display",
+   "kind": "allocate-dma-buffers",
+   "name": "*display*)",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/engine/connect",
+   "kind": "when",
+   "name": "*debug-segment*",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/game/main-h",
+   "kind": "define-perm",
+   "name": "*dproc*",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/game/main-h",
+   "kind": "define",
+   "name": "*frame-stats*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/game/main-h",
+   "kind": "defun-extern",
+   "name": "movie?",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/game/main-h",
+   "kind": "defun-extern",
+   "name": "set-blackout-frames",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/game/main-h",
+   "kind": "defun-extern",
+   "name": "on",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/game/main-h",
+   "kind": "defun-extern",
+   "name": "off",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/game/main-h",
+   "kind": "defun-extern",
+   "name": "menu-respond-to-pause",
+   "err": "SKIP:exec"
+  },
+  {
+   "file": "engine/game/game-info-h",
+   "kind": "define",
+   "name": "*GAME-bank*",
+   "err": "SKIP:new"
+  },
+  {
+   "file": "engine/game/game-info-h",
+   "kind": "when",
+   "name": "(or",
+   "err": "SKIP:exec"
+  }
+ ]
+}

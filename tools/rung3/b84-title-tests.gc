@@ -1,0 +1,725 @@
+;; Build 84: title-path receipts + pad/memcard bridge probes.
+;; Harness-only helpers, appended to the gate corpus by hostgate.sh
+;; when the tree carries gensrc/.b84-title (device slice identical).
+
+(defun gk-b84-titlechk ()
+  "Print the TITLECHK receipt line: post-play game state, read the
+   game's own way. Called from C after (play ...) and at LIVE frame
+   300 (device) / after the dispatcher frames (gate)."
+  (let ((lev (level-get *level* 'title)))
+    (format 0 "TITLECHK dproc=~A target=~A mode=~A bootmsg=~A cont=~A"
+            *dproc*
+            *target*
+            *master-mode*
+            *kernel-boot-message*
+            (if (-> *game-info* current-continue) (-> *game-info* current-continue name) "none"))
+    (format 0 " lev0=~A disp=~A tstate=~A~%"
+            (level-status *level* 'title)
+            (if lev (-> lev display?) 'none)
+            (if (and *target* (-> *target* state)) (-> *target* state name) 'none)))
+  0)
+
+(defun gk-b84-at-title-wait ()
+  "1 when the target sits in target-title-wait (the visible title
+   screen state), else 0. The LIVE loop polls this at 1 Hz."
+  (if (and *target* (-> *target* state) (eq? (-> *target* state name) 'target-title-wait)) 1 0))
+
+(defun gk-b84-in-progress ()
+  "1 while the progress process (the title menu) is up, else 0."
+  (if *progress-process* 1 0))
+
+(defun gk-b84-lev0-loaded ()
+  "1 when the title level reached 'loaded or beyond via the game's
+   own load path (the R3 receipt), else 0."
+  (let ((s (level-status *level* 'title)))
+    (if (or (eq? s 'loaded) (eq? s 'alive) (eq? s 'active)) 1 0)))
+
+(defun gk-b84-pad-pressed ()
+  "1 if the pad bridge delivers START on pad 0 right now, else 0.
+   The gate sets the harness pad mask (C side) before calling.
+   Reads the hw-cpad button0 the bridge wrote, via cpad-get-data
+   directly: service-cpads (the frame updater) is a ladder gap
+   stub in this corpus, so the pressed-history path it maintains
+   cannot be the thing under test here."
+  (let ((pad (-> *cpad-list* cpads 0)))
+    (cpad-get-data pad)
+    (if (logtest? (-> pad button0) (pad-buttons start)) 1 0)))
+
+(defun gk-b84-mc-known ()
+  "mc-get-slot-info's known field, via the C bridge: must be 1 or
+   target-title suspends forever at its memcard gate."
+  (let ((info (new 'stack-no-clear 'mc-slot-info)))
+    (mc-get-slot-info 0 info)
+    (-> info known)))
+
+(defun gk-b84-fix-level-list ()
+  "Build 84 harness repair: the slice's static pair chain for
+   *level-load-list* does not survive statics_build (its head lands
+   on an unrelated string static, and lookup-level-info walks it
+   forever). Rebuild the list at runtime -- runtime pairs are the
+   proven bridge_new_pair kind -- in retail's final order (test-zone
+   first: retail's own (cons! *level-load-list* 'test-zone) prepends
+   it). The level-load-info values the list names are unaffected:
+   they are ordinary statics and read correctly."
+  (set! *level-load-list*
+        (list 'test-zone 'training 'village1 'beach 'jungle 'jungleb
+              'misty 'firecanyon 'village2 'sunken 'sunkenb 'swamp
+              'rolling 'ogre 'village3 'snow 'maincave 'darkcave
+              'robocave 'lavatube 'citadel 'finalboss 'intro 'demo
+              'title 'halfpipe 'default-level))
+  0)
+
+(defun gk-b84-fix-strings ()
+  "Build 84 harness repair: the ladder SKIPs top-level (new ...)
+   defines, so the string scratch globals the retail load path
+   formats the DGO name into were never allocated (cells are 0,
+   and dgo-load-begin shipped an empty name). Allocate them at
+   runtime with retail's own sizes. (new 'global 'string ...) is
+   the same form the skipped defines used."
+  (when (zero? (the-as int *temp-string*))
+    (set! *temp-string* (new 'global 'string 256 (the string #f))))
+  (when (zero? (the-as int *string-tmp-str*))
+    (set! *string-tmp-str* (new 'global 'string 128 (the string #f))))
+  (when (zero? (the-as int *file-temp-string*))
+    (set! *file-temp-string* (new 'global 'string 128 (the string #f))))
+  0)
+
+
+
+
+;; Build 84 (Attempt 2): scalar matrix-axis-sin-cos!.
+;; The retail definition is a VU-rlet function; its compiled form
+;; faults on this backend in isolation (gate probe: clean inputs,
+;; stack or global dst, zero or unit axis -- SIGSEGV inside the
+;; preamble's i128 ops, before any store). This replacement is the
+;; same math, verified lane-by-lane against the VU ops:
+;;   t = 1 - c; row0 = (t*x*x + c, t*x*y - s*z, t*x*z + s*y, 0)
+;;   row1 = (t*x*y + s*z, t*y*y + c, t*y*z - s*x, 0)
+;;   row2 = (t*x*z - s*y, t*y*z + s*x, t*z*z + c, 0)
+;;   row3 = (0, 0, 0, 1)
+;; and, exactly like retail, an all-zero axis yields the identity.
+(defun matrix-axis-sin-cos! ((dst matrix) (axis vector) (s float) (c float))
+  (cond
+    ((and (= (-> axis x) 0.0) (= (-> axis y) 0.0) (= (-> axis z) 0.0))
+     (matrix-identity! dst))
+    (else
+     (let ((x (-> axis x))
+           (y (-> axis y))
+           (z (-> axis z))
+           (t (- 1.0 c)))
+       (set! (-> dst vector 0 x) (+ (* t x x) c))
+       (set! (-> dst vector 0 y) (- (* t x y) (* s z)))
+       (set! (-> dst vector 0 z) (+ (* t x z) (* s y)))
+       (set! (-> dst vector 0 w) 0.0)
+       (set! (-> dst vector 1 x) (+ (* t x y) (* s z)))
+       (set! (-> dst vector 1 y) (+ (* t y y) c))
+       (set! (-> dst vector 1 z) (- (* t y z) (* s x)))
+       (set! (-> dst vector 1 w) 0.0)
+       (set! (-> dst vector 2 x) (- (* t x z) (* s y)))
+       (set! (-> dst vector 2 y) (+ (* t y z) (* s x)))
+       (set! (-> dst vector 2 z) (+ (* t z z) c))
+       (set! (-> dst vector 2 w) 0.0)
+       (set! (-> dst vector 3 x) 0.0)
+       (set! (-> dst vector 3 y) 0.0)
+       (set! (-> dst vector 3 z) 0.0)
+       (set! (-> dst vector 3 w) 1.0))))
+  dst)
+
+;; Build 84 (Attempt 2): run-function-in-process, retail body plus
+;; one harness repair. bridge_catch_new (the C catch-frame 'new)
+;; never receives this function's param-block: the 5th argument of
+;; a GOAL->C call does not survive this slice's ABI (it arrives as
+;; a stale spill of the caller's a0), so every process-spawn init
+;; with 3+ arguments ran its init with a garbage third argument
+;; (manipy-init read a bogus skeleton-group and faulted). The
+;; param array is therefore stashed in *gk-rfip-params* for the
+;; duration of the call, and the bridge reads it from there.
+(define *gk-rfip-params* (the-as object #f))
+
+;; Build 84 attempt 4: RFIP also stashes each argument in its own
+;; global. bridge_catch_new cannot recover element 0 of the param
+;; array from the array reference (the word at the reference is not
+;; element 0 in this harness's stack-array layout -- elements 1+
+;; read correctly, element 0 reads as the reference itself), so the
+;; bridge takes the six values from these globals while
+;; *gk-rfip-active* is set. RFIP receives its arguments correctly
+;; (gate receipts), and symbol values are read reliably C-side.
+(define *gk-rfip-a0* (the-as object #f))
+(define *gk-rfip-a1* (the-as object #f))
+(define *gk-rfip-a2* (the-as object #f))
+(define *gk-rfip-a3* (the-as object #f))
+(define *gk-rfip-a4* (the-as object #f))
+(define *gk-rfip-a5* (the-as object #f))
+(define *gk-rfip-active* 0)
+
+(defun run-function-in-process ((this process) (func function) a0 a1 a2 a3 a4 a5)
+  (rlet ((pp :reg r13 :type process))
+    (let ((param-array (new 'stack-no-clear 'array 'uint64 6)))
+      (set! (-> param-array 0) (the uint64 a0))
+      (set! (-> param-array 1) (the uint64 a1))
+      (set! (-> param-array 2) (the uint64 a2))
+      (set! (-> param-array 3) (the uint64 a3))
+      (set! (-> param-array 4) (the uint64 a4))
+      (set! (-> param-array 5) (the uint64 a5))
+      (let* ((old-pp pp)
+             (old-params *gk-rfip-params*)
+             (func-val (begin
+                         (set! pp this)
+                         (set! (-> pp status) 'initialize)
+                         (set! *gk-rfip-params* param-array)
+                         (set! *gk-rfip-a0* a0)
+                         (set! *gk-rfip-a1* a1)
+                         (set! *gk-rfip-a2* a2)
+                         (set! *gk-rfip-a3* a3)
+                         (set! *gk-rfip-a4* a4)
+                         (set! *gk-rfip-a5* a5)
+                         (set! *gk-rfip-active* 424242)
+                         (let ((v (the object (new 'stack 'catch-frame 'initialize func param-array))))
+                           (set! *gk-rfip-params* old-params)
+                           (set! *gk-rfip-active* 0)
+                           v))))
+        (case (-> pp status)
+          (('initialize)
+           (set! (-> pp status) 'initialize-dead)
+           (deactivate pp))
+          (('initialize-go)
+           (set! (-> pp status) 'waiting-to-run)
+           (when (eq? (-> pp pool type) dead-pool-heap)
+             (shrink-heap (the dead-pool-heap (-> pp pool)) pp)))
+          (else (format 0 "GOT UNKNOWN INIT: ~A~%" (-> pp status))))
+        (set! pp old-pp)
+        func-val))))
+
+;; Build 84 (Attempt 4): set-pending-file, retail body plus one
+;; harness repair. A handle is a uint64 (process pointer + pid), and
+;; in this slice's ABI the high word of a handle passed as a method
+;; argument does not survive the call: gate receipts show
+;; set-pending-file storing pid 0 for a live owner whose real pid is
+;; 7, so buffer update's handle->process owner check failed and it
+;; discarded every pending spool load before it could start (the
+;; title target then waited forever for "ndi-intro" to become
+;; 'active). The process half of the handle arrives intact, and the
+;; pid is by definition the pid of the process it points at, so
+;; restore it from there before storing -- the stored handle is then
+;; exactly the handle retail would have stored.
+(defmethod set-pending-file ((this external-art-buffer) (arg0 string) (arg1 int) (arg2 handle) (arg3 float))
+  (when (-> arg2 process)
+    (set! (-> arg2 pid) (-> arg2 process 0 pid)))
+  (set! (-> this pending-load-file) arg0)
+  (set! (-> this pending-load-file-part) arg1)
+  (set! (-> this pending-load-file-owner) arg2)
+  (set! (-> this pending-load-file-priority) arg3)
+  0)
+
+;; Build 84 (Attempt 5): external-art-buffer update, retail body
+;; (engine/load/loader.gc) with ONE harness repair. Retail hardcodes
+;; the spool heap base at #x84000 -- kernel memory the retail kernel
+;; does not need. In this harness that address is inside the statics
+;; image (GK_STATIC region #xc000-#x100000), so the first streamed
+;; chunk overwrote live statics and the process faulted in the same
+;; frame. The harness spool area is the top of the DGO level arena:
+;; #x3f60000 + index * SPOOL_HEAP_SIZE (two buffers end at #x3fdb800,
+;; below the scratchpad at #x3fe0000; the arena cursor grows from
+;; #x2d00000 and cannot reach it). Only the base constant differs.
+(defmethod update ((this external-art-buffer))
+  "Update this buffer."
+  (when (or (not (name= (-> this pending-load-file) (-> this load-file)))
+            (!= (-> this pending-load-file-part) (-> this load-file-part)))
+    ;; we're loading a different file, or a different part of a file
+    (unless (handle->process (-> this pending-load-file-owner))
+      ;; nobody owns the loading file so we can discard it
+      (set! (-> this pending-load-file) #f)
+      (set! (-> this pending-load-file-part) -1)
+      (set! (-> this pending-load-file-owner) (the-as handle #f))
+      (set! (-> this pending-load-file-priority) SPOOL_PRIORITY_LOWEST))
+    (when (= (-> this status) 'initialize)
+      ;; we need to initialize the heap
+      (let ((v1-11 (-> this heap)))
+        ;; Scary: this is a hard coded address that points to the kernel memory.
+        ;; it turns out the kernel doesn't need this. So we can use it!
+        (set! (-> v1-11 base) (the-as pointer (+ #x3f60000 (* SPOOL_HEAP_SIZE (-> this index)))))
+        (set! (-> v1-11 current) (-> v1-11 base))
+        (set! (-> v1-11 top-base) (&+ (-> v1-11 base) SPOOL_HEAP_SIZE))
+        (set! (-> v1-11 top) (-> v1-11 top-base)))
+      (set! (-> this status) 'inactive)
+      ;; heap is now allocated, but there is no data to use
+      )
+    (cond
+      ((-> this load-file)
+       ;; the buffer is working on a file
+       (if (= (-> this status) 'loading)
+         ;; something else is already loading, cancel that because we want something else
+         (str-load-cancel))
+       ;; now nothing is loaded!
+       (set! (-> this load-file) #f)
+       (set! (-> this load-file-part) -1)
+       (set! (-> this load-file-owner) (the-as handle #f))
+       (set! (-> this load-file-priority) SPOOL_PRIORITY_LOWEST)
+       ;; on the next time through, we will set the actual load file.
+       )
+      (else
+       ;; we have officially chosen to load this file
+       (set! (-> this load-file) (-> this pending-load-file))
+       (set! (-> this load-file-part) (-> this pending-load-file-part))
+       (set! (-> this load-file-owner) (-> this pending-load-file-owner))
+       (set! (-> this load-file-priority) (-> this pending-load-file-priority)))))
+  (label cfg-18)
+  (cond
+    ((-> this load-file)
+     ;; something is being worked on
+     (case (-> this status)
+       (('active 'reserved)
+        ;; file is loaded and usable (or reserved)
+        )
+       (('error)
+        ;; oops an error happened. make this buffer unusable now.
+        (set! (-> this status) 'inactive)
+        (set! (-> this load-file) #f)
+        (set! (-> this load-file-part) -1)
+        (set! (-> this load-file-owner) (the-as handle #f))
+        (set! (-> this load-file-priority) SPOOL_PRIORITY_LOWEST)
+        (set! (-> this pending-load-file) #f)
+        (set! (-> this pending-load-file-part) -1)
+        (set! (-> this pending-load-file-owner) (the-as handle #f))
+        (set! (-> this pending-load-file-priority) SPOOL_PRIORITY_LOWEST)
+        (set! (-> this art-group) #f))
+       (('inactive)
+        ;; no usable data here, fill the buffer
+        (kheap-reset (-> this heap))
+        (cond
+          ((string= (-> this load-file) "reserved") ;; we want to reserve this buffer for something (not loading an str file)
+           (cond
+             ((-> *art-control* reserve-buffer)
+              (format 0 "ERROR: trying double reserve ~A when ~A is reserved~%" this (-> *art-control* reserve-buffer)))
+             (else
+              (set! (-> this status) 'reserved)
+              (set! (-> *art-control* reserve-buffer) this) ;; this buffer is reserved
+              )))
+          ((and (!= (-> *level* loading-level) (-> *level* level-default)) (< (meters 20) (-> this load-file-priority)))
+           ;; unused cond
+           )
+          ((str-load (-> this load-file) (-> this load-file-part) (the pointer (align64 (-> this heap current))) #x3fc00) ;; try to start load
+           ;; load has started!!
+           (set! (-> this status) 'loading))))
+       (('loading)
+        ;; loading...
+        (case (str-load-status (&-> this len))
+          (('error)
+           ;; something went wrong. oh well.
+           (set! (-> this status) 'error))
+          (('busy)
+           ;; loading. we have nothing to do.
+           )
+          (else
+           ;; done!!
+           ;; not sure it is a good idea to assume that this is a success...
+           (set! (-> this buf) (the pointer (align64 (-> this heap current))))
+           (set! (-> this status) 'loaded)
+           (goto cfg-18) ;; go back and check status again!
+           )))
+       (('loaded)
+        ;; file is loaded. link it and see if we're good
+        (let ((a0-37 (-> this buf)))
+          (set! (-> this art-group)
+                (the-as art-group (link (the-as pointer a0-37) (-> this load-file data) (-> this len) (-> this heap) 0))))
+        (let ((s4-0 (-> this art-group))
+              (s3-0 (-> this load-file)))
+          (cond
+            ((not s4-0)
+             (format 0 "ERROR: art-group ~A part ~D is not a valid file.~%" s3-0 (-> this load-file-part))
+             (set! (-> this status) 'error))
+            ((not (type-type? (-> s4-0 type) art-group))
+             (format 0 "ERROR: art-group ~A part ~D is not a art-group.~%" s3-0 (-> this load-file-part))
+             (set! (-> this status) 'error))
+            ((not (file-info-correct-version? (-> s4-0 info) (file-kind art-group) 0))
+             ;;(format 0 "ERROR: art-group ~A part ~D is the wrong version.~%" s3-0 (-> this load-file-part))
+             (set! (-> this status) 'error))
+            (else
+             (login s4-0)
+             (set! (-> this status) 'locked) ;; make file ready to be used
+             ))))
+       (('locked)
+        ;; this buffer is locked and needs to be unlocked before it can be used.
+        ;; only one buffer can be active at a time. The other buffer is locked to prevent it from activating.
+        (when (and (not (-> this locked?)) (handle->process (-> this load-file-owner)))
+          ;; we want to be used, unlock this buffer and lock the other just in case.
+          (link-file this (-> this art-group))
+          (set! (-> this other locked?) #t) ;; prevent it from becoming active
+          (set! (-> this status) 'active)
+          (goto cfg-18)))))
+    (else
+     ;; we want to get rid of the file!
+     (case (-> this status)
+       (('initialize)
+        ;; this was done earlier
+        )
+       (('reserved)
+        ;; this buffer is reserved
+        (cond
+          ((= (-> *art-control* reserve-buffer) this) ;; yep it's this one!
+           (set! (-> *art-control* reserve-buffer) #f)
+           (set! (-> this status) 'inactive))
+          (else (format 0 "ERROR: trying tro free ~A when ~A is reserved~%" this (-> *art-control* reserve-buffer)))))
+       (('active)
+        ;; buffer is in use. not anymore!
+        (unlink-file this (-> this art-group))
+        (let ((v1-70 (-> this heap))) (set! (-> v1-70 current) (-> v1-70 base)))
+        (set! (-> this art-group) #f)
+        (set! (-> this status) 'inactive)
+        ;; if the other is locked due to us, unlock it, then update it so it activates.
+        (when (-> this other locked?)
+          (unlock! (-> this other))
+          (update (-> this other))))
+       (else
+        ;; some other scenario, just get rid of the whole thing.
+        (let ((v1-79 (-> this heap))) (set! (-> v1-79 current) (-> v1-79 base)))
+        (set! (-> this art-group) #f)
+        (set! (-> this status) 'inactive)))))
+  0)
+;; Build 84 (Attempt 5): prototype-trans-shrubbery is a no-override
+;; subclass of prototype-shrubbery (shrubbery-h.gc) that no compiled
+;; GOAL form ever names, so the slice compiler never emits its type
+;; object. When VI1.DGO links, the linker interns it as a stub type
+;; with zeroed methods, and the first (login ...) dispatch on a
+;; trans-shrubbery prototype (village1's shrub tree, bucket 0 slot
+;; 2) calls through a zero method slot. Defining the inherited
+;; login here -- the parent method's body verbatim, which is what
+;; retail method inheritance resolves to -- makes goalc emit the
+;; real type with the method installed.
+(defmethod login ((obj prototype-trans-shrubbery))
+  (dotimes (s5-0 (-> obj length))
+    (login (-> obj data s5-0)))
+  obj)
+
+
+
+;; Build 84 (Attempt 7): harness-true symbol guard for the
+;; command-get-* family (engine/level/load-boundary.gc).
+;;
+;; REPRESENTATION FINDINGS (receipts in build84-worklog Attempt 7):
+;; - Retail: a symbol value is a basic pointer (low bits 100) into
+;;   the symbol table; a binteger is n*8 (low bits 000). rtype-of
+;;   (compiler-setup.gc) discriminates by (logand x 7): binteger?
+;;   is checked FIRST, then pair?, else the basic's type word.
+;; - gk-lite: a symbol value is its symbol-table CELL OFFSET,
+;;   GK_SYMTAB_OFF + (2 + idx) * 8, in [0x1000, 0xC000) -- always
+;;   0 mod 8, so every symbol tests as a binteger and command-get-*
+;;   divided it by 8 ('title 13088 -> 1636, 'village1 11672 ->
+;;   1459; Attempt 6 sampler receipts). A binteger is also n*8, so
+;;   the representations collide exactly for bintegers in
+;;   [512, 5418]; the spool command lists on the title path carry
+;;   only frame numbers <= 500, symbols, strings, #t/#f and bfloat
+;;   statics, so the range test below separates them in practice.
+;; - The retail start/end-of-symbol-table macros (gcommon.gc) are
+;;   NOT usable here: st (r14 -> ARM r11) holds the table BASE
+;;   (0x1000), so start = st-32768 underflows and end = st+32768 =
+;;   0x9000 cuts off the last 809 of 4903 symbols. valid?'s range
+;;   logic inherits that breakage and is not a correct
+;;   discriminator in this ABI.
+;; - The harness's existing correct discriminator is the C format
+;;   bridge (bridge_format_real, gklite.c): "Symbol cells are
+;;   8-aligned in [GK_SYMTAB_OFF, GK_STATIC_OFF)". This guard
+;;   mirrors it in GOAL, taking the base from the st register
+;;   itself (GK_SYMTAB_OFF) and the width from GK_STATIC_OFF -
+;;   GK_SYMTAB_OFF = #xb000. Dynamically interned symbols (Attempt
+;;   1 repair 5) live in the same region, so they classify too.
+;; - #f (0x1000) and #t (0x1008) are symbols in this range; retail
+;;   rtype-of also classifies them as symbol, so returning them
+;;   unchanged matches retail.
+(defun gk-b84-symbol-value? ((arg0 object))
+  (rlet ((st :reg r14 :reset-here #t :type uint))
+    (let ((v (the-as uint arg0))
+          (base (the uint st)))
+      (and (zero? (logand v 7)) (>= v base) (< v (+ base #xb000))))))
+
+;; command-get-param, retail body plus the symbol guard ahead of
+;; the binteger branch: a symbol param returns itself, exactly as
+;; retail's rtype-of (symbol) falls to the else branch.
+(defun command-get-param ((arg0 object) (arg1 object))
+  (cond
+    ((null? arg0) arg1)
+    ((gk-b84-symbol-value? arg0) arg0)
+    ((and (pair? arg0) (= (car arg0) 'seconds)) (the int (* 300.0 (command-get-float (car (cdr arg0)) 0.0))))
+    ((and (pair? arg0) (= (car arg0) 'meters)) (* 4096.0 (command-get-float (car (cdr arg0)) 0.0)))
+    ((and (pair? arg0) (= (car arg0) 'deg)) (* 182.04445 (command-get-float (car (cdr arg0)) 0.0)))
+    ((and (pair? arg0) (= (car arg0) 'static-vectorm))
+     (let ((s4-0 (the-as object (new 'static 'vector))))
+       (set-vector! (the-as vector s4-0)
+                    (* 4096.0 (command-get-float (car (cdr arg0)) 0.0))
+                    (* 4096.0 (command-get-float (car (cdr (cdr arg0))) 0.0))
+                    (* 4096.0 (command-get-float (car (cdr (cdr (cdr arg0)))) 0.0))
+                    1.0)
+       s4-0))
+    ((type-type? (rtype-of arg0) binteger) (/ (the-as int arg0) 8))
+    ((type-type? (rtype-of arg0) bfloat) (-> (the-as bfloat arg0) data))
+    (else arg0)))
+
+;; command-get-int / command-get-float / command-get-time: same
+;; class, same guard. Retail returns the default for a symbol
+;; (rtype-of = symbol matches neither binteger nor bfloat).
+(defun command-get-int ((arg0 object) (arg1 int))
+  (cond
+    ((null? arg0) (empty) arg1)
+    ((gk-b84-symbol-value? arg0) (empty) arg1)
+    ((type-type? (rtype-of arg0) binteger) (/ (the-as int arg0) 8))
+    ((type-type? (rtype-of arg0) bfloat) (the int (-> (the-as bfloat arg0) data)))
+    (else (empty) arg1)))
+
+(defun command-get-float ((arg0 object) (arg1 float))
+  (cond
+    ((null? arg0) (empty) arg1)
+    ((gk-b84-symbol-value? arg0) (empty) arg1)
+    ((type-type? (rtype-of arg0) binteger) (the float (/ (the-as int arg0) 8)))
+    ((type-type? (rtype-of arg0) bfloat) (-> (the-as bfloat arg0) data))
+    (else (empty) arg1)))
+
+(defun command-get-time ((arg0 object) (arg1 int))
+  (cond
+    ((null? arg0) (empty) arg1)
+    ((gk-b84-symbol-value? arg0) (empty) arg1)
+    ((and (pair? arg0) (= (car arg0) 'seconds)) (the int (* 300.0 (command-get-float (car (cdr arg0)) 0.0))))
+    ((type-type? (rtype-of arg0) binteger) (/ (the-as int arg0) 8))
+    ((type-type? (rtype-of arg0) bfloat) (the int (-> (the-as bfloat arg0) data)))
+    (else (empty) arg1)))
+
+;; Build 84 (Attempt 8): harness-true init-vis (level.gc).
+;;
+;; ROOT CONVICTION (a8run2/a8run3 probe receipts): village1's bsp
+;; vis-info 0 is a genuine level-vis-info basic at 0x28FA004 in
+;; the DGO arena (rtype-of = level-vis-info, type-type? passes),
+;; yet retail init-vis's (valid? s5-0 level-vis-info #f #f 0)
+;; returns #f, so init-vis never installs ANY level's self
+;; vis-info, update-vis! has nothing to work with, all-visible?
+;; stays 'loading forever, and the RAMDISK RPC is never even
+;; requested -- the Attempt-7 blocker was two steps downstream
+;; of this one. valid? itself is broken in this ABI at two
+;; depths (Attempt 7 geometry findings, a8run6 receipts):
+;; start-of-symbol-table underflows (st = table base 0x1000, so
+;; in-goal-mem is #f for every address), and gk-lite type
+;; objects are 0-mod-8 values in the type region, not retail +4
+;; basics, so valid?'s recursive type check can never pass
+;; either. A general valid? override was tried first (a8run9)
+;; and is DELIBERATELY not the shipped shape: with valid? fixed
+;; globally, unrelated login paths in the village1 load took
+;; their "valid" branches for the first time and the gate
+;; faulted inside the vi1.DGO load (signal 11, obj 2/55) --
+;; those callers' objects are not all retail-valid in this
+;; harness yet. The narrow fix below keeps valid? untouched
+;; everywhere else and repairs only init-vis's gate, with a
+;; local predicate that checks exactly what retail's valid?
+;; intended for this object: nonzero, basic-aligned, in GOAL
+;; memory range, and actually a level-vis-info by rtype-of.
+(defun gk-b84-vis-info-valid? ((obj level-vis-info))
+  (and (nonzero? (the-as int obj))
+       (= (logand (the-as int obj) 7) BASIC_OFFSET)
+       (>= (the-as uint obj) #x1000)
+       (< (the-as uint obj) #xc0000000)
+       (type-type? (rtype-of obj) level-vis-info)))
+
+;; init-vis, retail body verbatim except the two valid? calls
+;; replaced by gk-b84-vis-info-valid? above.
+(defmethod init-vis ((this level))
+  "Set up the vis info in a level from the vis info in the BSP."
+  (when (not (or (= (-> this status) 'inactive) (not (-> this bsp))))
+    ;; no vis loaded at first, mark as loading/invalid.
+    (set! (-> this all-visible?) 'loading)
+    ;; vis info 0 is always self.
+    (let ((s5-0 (-> this bsp vis-info 0)))
+      ;; check that our vis info is valid.
+      (cond
+        ((and s5-0 (nonzero? s5-0) (gk-b84-vis-info-valid? s5-0))
+         ;; add to the level
+         (set! (-> this vis-info 0) s5-0)
+         ;; don't have a string loaded yet
+         (set! (-> s5-0 current-vis-string) (the-as uint -1))
+         ;; link to bsp
+         (set! (-> s5-0 from-bsp) (-> this bsp))
+         ;; the current vis string (uncompressed). The level allocates/manages this.
+         (set! (-> s5-0 vis-bits) (-> this vis-bits))
+         ;; clear waiting-for-load, thirty-one
+         (set! (-> s5-0 flags) (logand (the-as uint #xffffffff3fffffff) (-> s5-0 flags)))
+         ;; set twenty-nine
+         (set! (-> s5-0 flags) (logior #x20000000 (-> s5-0 flags)))
+         (set! (-> s5-0 ramdisk) (the-as uint 0))
+         (set! (-> s5-0 string-block) (the-as uint #f))
+         ;; remember that we use the vis system. This will enable warnings in the kernel
+         ;; if we run out of actor memory. Without vis, I guess this happens a lot.
+         (set! *vis-boot* #t))
+        (else
+         ;; we don't have vis (but it's okay)
+         (set! (-> this vis-info 0) #f))))
+    ;; check for up to 6 neighbor level vis info.  The last one is always left as null.
+    (dotimes (s5-1 6)
+      (let* ((s3-0 (+ s5-1 1))
+             (s4-0 (-> this bsp vis-info s3-0)))
+        (cond
+          ((and s4-0 (nonzero? s4-0) (gk-b84-vis-info-valid? s4-0))
+           (set! (-> this vis-info s3-0) s4-0)
+           (set! (-> s4-0 current-vis-string) (the-as uint -1))
+           (set! (-> s4-0 from-bsp) #f)
+           (set! (-> s4-0 vis-bits) (-> this vis-bits))
+           ;; clear 29, 30, 31
+           (set! (-> s4-0 flags) (logand (the-as uint #xffffffff1fffffff) (-> s4-0 flags)))
+           (set! *vis-boot* #t))
+          (else (set! (-> this vis-info s3-0) #f))))))
+  0)
+
+;; Build 84 (Attempt 9): harness-true send-event-function
+;; (kernel/gstate.gc).
+;;
+;; ROOT CONVICTION (Attempt 8, a8run14/15/17/18): retail
+;; send-event-function gates delivery on (valid? proc process
+;; #f #f 0), and valid? can never return #t in this ABI (the
+;; symbol-table range macros underflow from the table base --
+;; st holds 0x1000, so start-of-symbol-table = st-32768 wraps --
+;; and gk-lite type objects are 0-mod-8 region values, not
+;; retail +4 basics, so valid?'s recursive type check fails
+;; too). EVERY send-event in the game has therefore been
+;; silently dropped in this harness; the title sequence is
+;; where a dropped event first blocks progress (the logo
+;; process's 'wait to its parent, the target). Attempt 8 built
+;; this same narrow override and delivery worked (the gate
+;; then faulted inside cam-string's enter -- Attempt 9's
+;; second conviction). A GENERAL valid? override stays
+;; rejected (Attempt 8 a8run9: segfault inside the vi1.DGO
+;; load -- unrelated callers took "valid" branches on objects
+;; not retail-valid here), so valid? itself is untouched and
+;; only this gate is repaired, with the same predicate class
+;; as gk-b84-vis-info-valid? above: nonzero, BASIC_OFFSET-
+;; aligned, in GOAL memory range, and actually a process by
+;; rtype-of. Retail's own remaining guards (pid nonzero,
+;; event-hook present) are kept verbatim, so dead/stale
+;; process refs still drop exactly as retail intends.
+(defun gk-b84-process-valid? ((obj object))
+  (and (nonzero? (the-as int obj))
+       (= (logand (the-as int obj) 7) BASIC_OFFSET)
+       (>= (the-as uint obj) #x1000)
+       (< (the-as uint obj) #xc0000000)
+       (type-type? (rtype-of obj) process)))
+
+;; send-event-function, retail body verbatim except the valid?
+;; call replaced by gk-b84-process-valid? above.
+(defun send-event-function ((proc process-tree) (msg event-message-block))
+  (with-pp
+    (when (and (gk-b84-process-valid? proc)
+               (nonzero? (-> (the process proc) pid))
+               (-> (the process proc) event-hook))
+      (let ((pp-backup pp))
+        (set! pp (the process proc))
+        (let ((result ((-> (the process proc) event-hook) (-> msg from) (-> msg num-params) (-> msg message) msg)))
+          (set! pp pp-backup)
+          result)))))
+
+;; Build 84 (Attempt 9): scalar replacement for fill-using-line-sphere
+;; (collide-cache.gc), the Attempt-2 matrix-axis-sin-cos! pattern.
+;;
+;; ROOT CONVICTION (a9run3-a9run9): cam-string's :enter calls
+;; fill-and-probe-using-line-sphere, whose fill half is a VU-rlet
+;; body; on this backend the body faults inside its VU preamble
+;; (entry proven, the preamble's phase boundary never reached;
+;; signal 11 in the retail body, signal 7 in a verbatim replica;
+;; zero-move and real-move alike -- the small-move branch delegates
+;; to fill-using-bounding-box, itself a VU-rlet body of the same
+;; family). This is the same convicted class as Attempt 2's
+;; matrix-axis-sin-cos!: VU-rlet bodies fault on the slice backend
+;; with clean inputs. The replacement below is the retail body's
+;; semantics transcribed lane-by-lane from the VU ops:
+;;  - branch: any |ftoi(move_i)| > #x1000 (w vs 0) takes the full
+;;    path; otherwise set-from-point-offset-pad! + the retail
+;;    fill-using-bounding-box delegation, exactly as retail.
+;;  - full path: obj box = [min(start,end)-rad, max(start,end)+rad]
+;;    (xyz only; w = min/max of the w components), box4w = ftoi of
+;;    it; *collide-work* box4w = [(-rad,-rad,-rad), (rad+len,rad,
+;;    rad)] in the swept frame (w words = ftoi(vf0.w) = 1; the VU
+;;    original leaves them as register residue and no consumer
+;;    reads them); inv-mat columns are the orthonormal basis
+;;    (dir, perp, perp x dir) with perp = (-dir.y, dir.x, 0)
+;;    normalized in xy, or (dir.z, 0, 0) when dir.x = 0 (retail's
+;;    un-normalized special case, kept), and row 3 =
+;;    (-basis . start, 1 - (sx+sy+sz)) -- the w term is retail's
+;;    own accumulation, kept verbatim.
+;;  - tail: the same three conditional fill-from calls, verbatim.
+;; NOTE: fill-using-bounding-box and probe-using-line-sphere are
+;; VU-rlet bodies of the same family and are NOT replaced here;
+;; if they fault next, they are the named next wall of this class.
+(defmethod fill-using-line-sphere ((obj collide-cache) (arg0 vector) (arg1 vector) (arg2 float) (arg3 collide-kind) (arg4 process-drawable) (arg5 pat-surface))
+  (set! (-> obj ignore-mask) arg5)
+  (cond
+    ((or (> (abs (the int (-> arg1 x))) #x1000)
+         (> (abs (the int (-> arg1 y))) #x1000)
+         (> (abs (the int (-> arg1 z))) #x1000)
+         (> (abs (the int (-> arg1 w))) 0))
+     (set! (-> obj num-tris) 0)
+     (set! (-> obj num-prims) 0)
+     (set! (-> obj collide-with) arg3)
+     (set! (-> obj proc) arg4)
+     (let* ((sx (-> arg0 x)) (sy (-> arg0 y)) (sz (-> arg0 z)) (sw (-> arg0 w))
+            (mx (-> arg1 x)) (my (-> arg1 y)) (mz (-> arg1 z)) (mw (-> arg1 w))
+            (ex (+ sx mx)) (ey (+ sy my)) (ez (+ sz mz)) (ew (+ sw mw))
+            (len (sqrtf (+ (* mx mx) (* my my) (* mz mz))))
+            (inv-len (/ 1.0 len))
+            (dx (* mx inv-len)) (dy (* my inv-len)) (dz (* mz inv-len))
+            (bminx (- (fmin sx ex) arg2)) (bminy (- (fmin sy ey) arg2)) (bminz (- (fmin sz ez) arg2)) (bminw (fmin sw ew))
+            (bmaxx (+ (fmax sx ex) arg2)) (bmaxy (+ (fmax sy ey) arg2)) (bmaxz (+ (fmax sz ez) arg2)) (bmaxw (fmax sw ew))
+            (px 0.0) (py 0.0) (pz 0.0))
+       (if (= dx 0.0)
+           (set! px dz)
+           (let ((s (/ 1.0 (sqrtf (+ (* dx dx) (* dy dy))))))
+             (set! px (* (- dy) s))
+             (set! py (* dx s))))
+       (let ((cx (- (* py dz) (* pz dy)))
+             (cy (- (* pz dx) (* px dz)))
+             (cz (- (* px dy) (* py dx)))
+             (work *collide-work*))
+         (set! (-> obj collide-box min x) bminx)
+         (set! (-> obj collide-box min y) bminy)
+         (set! (-> obj collide-box min z) bminz)
+         (set! (-> obj collide-box min w) bminw)
+         (set! (-> obj collide-box max x) bmaxx)
+         (set! (-> obj collide-box max y) bmaxy)
+         (set! (-> obj collide-box max z) bmaxz)
+         (set! (-> obj collide-box max w) bmaxw)
+         (set! (-> obj collide-box4w min x) (the int bminx))
+         (set! (-> obj collide-box4w min y) (the int bminy))
+         (set! (-> obj collide-box4w min z) (the int bminz))
+         (set! (-> obj collide-box4w min w) (the int bminw))
+         (set! (-> obj collide-box4w max x) (the int bmaxx))
+         (set! (-> obj collide-box4w max y) (the int bmaxy))
+         (set! (-> obj collide-box4w max z) (the int bmaxz))
+         (set! (-> obj collide-box4w max w) (the int bmaxw))
+         (set! (-> work collide-box4w min x) (the int (- arg2)))
+         (set! (-> work collide-box4w min y) (the int (- arg2)))
+         (set! (-> work collide-box4w min z) (the int (- arg2)))
+         (set! (-> work collide-box4w min w) 1)
+         (set! (-> work collide-box4w max x) (the int (+ arg2 len)))
+         (set! (-> work collide-box4w max y) (the int arg2))
+         (set! (-> work collide-box4w max z) (the int arg2))
+         (set! (-> work collide-box4w max w) 1)
+         (set! (-> work inv-mat vector 0 x) dx)
+         (set! (-> work inv-mat vector 0 y) px)
+         (set! (-> work inv-mat vector 0 z) cx)
+         (set! (-> work inv-mat vector 0 w) 1.0)
+         (set! (-> work inv-mat vector 1 x) dy)
+         (set! (-> work inv-mat vector 1 y) py)
+         (set! (-> work inv-mat vector 1 z) cy)
+         (set! (-> work inv-mat vector 1 w) 1.0)
+         (set! (-> work inv-mat vector 2 x) dz)
+         (set! (-> work inv-mat vector 2 y) pz)
+         (set! (-> work inv-mat vector 2 z) cz)
+         (set! (-> work inv-mat vector 2 w) 1.0)
+         (set! (-> work inv-mat vector 3 x) (- (+ (* dx sx) (* dy sy) (* dz sz))))
+         (set! (-> work inv-mat vector 3 y) (- (+ (* px sx) (* py sy) (* pz sz))))
+         (set! (-> work inv-mat vector 3 z) (- (+ (* cx sx) (* cy sy) (* cz sz))))
+         (set! (-> work inv-mat vector 3 w) (- 1.0 (+ sx (+ sy sz))))))
+     (if (logtest? arg3 (collide-kind background))
+       (fill-from-background obj
+                             (method-of-type bsp-header collide-ray)
+                             (the-as (function collide-cache object none) (method-of-type collide-cache collide-cache-method-27))))
+     (if (logtest? arg3 (collide-kind water)) (fill-from-water obj (-> arg4 water)))
+     (if (logtest? arg3 (collide-kind cak-1 cak-2 cak-3 target)) (fill-from-foreground-using-line-sphere obj)))
+    (else
+     (let ((s2-0 (new 'stack-no-clear 'bounding-box)))
+       (set-from-point-offset-pad! s2-0 (the-as vector3s arg0) (the-as vector3s arg1) arg2)
+       (fill-using-bounding-box obj s2-0 arg3 arg4 arg5))))
+  (none))
+

@@ -1,0 +1,7058 @@
+{
+ "stop": 262,
+ "objs": [
+  {
+   "i": 0,
+   "obj": "types-h",
+   "rel": "engine/util/types-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 1,
+   "obj": "vu1-macros",
+   "rel": "engine/ps2/vu1-macros",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 2,
+   "obj": "math",
+   "rel": "engine/math/math",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "dup": 29,
+    "exec": 2,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 3,
+   "obj": "vector-h",
+   "rel": "engine/math/vector-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "dup": 61,
+    "dup-method": 10,
+    "new": 7,
+    "exec": 5
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 4,
+   "obj": "gravity-h",
+   "rel": "engine/physics/gravity-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 5,
+   "obj": "bounding-box-h",
+   "rel": "engine/geometry/bounding-box-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 6,
+   "obj": "matrix-h",
+   "rel": "engine/math/matrix-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "dup": 5
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 7,
+   "obj": "quaternion-h",
+   "rel": "engine/math/quaternion-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "dup": 4,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 8,
+   "obj": "euler-h",
+   "rel": "engine/math/euler-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 9,
+   "obj": "transform-h",
+   "rel": "engine/math/transform-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 10,
+   "obj": "geometry-h",
+   "rel": "engine/geometry/geometry-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 11,
+   "obj": "trigonometry-h",
+   "rel": "engine/math/trigonometry-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 13
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 12,
+   "obj": "transformq-h",
+   "rel": "engine/math/transformq-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 13,
+   "obj": "bounding-box",
+   "rel": "engine/geometry/bounding-box",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 14,
+   "obj": "matrix",
+   "rel": "engine/math/matrix",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "dup-method": 3,
+    "dup": 41,
+    "new": 1,
+    "exec": 7
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 15,
+   "obj": "transform",
+   "rel": "engine/math/transform",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 16,
+   "obj": "quaternion",
+   "rel": "engine/math/quaternion",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "dup-method": 1,
+    "dup": 53
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 17,
+   "obj": "euler",
+   "rel": "engine/math/euler",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 18,
+   "obj": "geometry",
+   "rel": "engine/geometry/geometry",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 19,
+   "obj": "trigonometry",
+   "rel": "engine/math/trigonometry",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "dup": 49,
+    "exec": 3,
+    "new": 5
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 20,
+   "obj": "gsound-h",
+   "rel": "engine/sound/gsound-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 21,
+   "obj": "timer-h",
+   "rel": "engine/ps2/timer-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 22,
+   "obj": "timer",
+   "rel": "engine/ps2/timer",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 23,
+   "obj": "vif-h",
+   "rel": "engine/ps2/vif-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 24,
+   "obj": "dma-h",
+   "rel": "engine/dma/dma-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 25,
+   "obj": "video-h",
+   "rel": "engine/gfx/hw/video-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 26,
+   "obj": "vu1-user-h",
+   "rel": "engine/gfx/vu1-user-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 27,
+   "obj": "dma",
+   "rel": "engine/dma/dma",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 28,
+   "obj": "dma-buffer",
+   "rel": "engine/dma/dma-buffer",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 29,
+   "obj": "dma-bucket",
+   "rel": "engine/dma/dma-bucket",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 30,
+   "obj": "dma-disasm",
+   "rel": "engine/dma/dma-disasm",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 31,
+   "obj": "pc-cheats",
+   "rel": "pc/pc-cheats",
+   "ok": 3,
+   "gap": 0,
+   "skip": {
+    "debris": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 32,
+   "obj": "pckernel-h",
+   "rel": "pc/pckernel-h",
+   "ok": 48,
+   "gap": 1,
+   "skip": {
+    "debris": 2,
+    "exec": 5,
+    "new": 3
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "reset ((obj",
+     "err": "Unrecognized symbol get-pckernel-version as head of form."
+    }
+   ],
+   "defuns": [
+    "bcd->dec"
+   ]
+  },
+  {
+   "i": 33,
+   "obj": "pckernel-impl",
+   "rel": "pc/pckernel-impl",
+   "ok": 13,
+   "gap": 0,
+   "skip": {
+    "debris": 2,
+    "dup": 1,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "get-video-params"
+   ]
+  },
+  {
+   "i": 34,
+   "obj": "pc-debug-common",
+   "rel": "pc/debug/pc-debug-common",
+   "ok": 11,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 35,
+   "obj": "pc-debug-methods",
+   "rel": "pc/debug/pc-debug-methods",
+   "ok": 2,
+   "gap": 0,
+   "skip": {
+    "debris": 5,
+    "exec": 1,
+    "dup": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 36,
+   "obj": "pad",
+   "rel": "engine/ps2/pad",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 37,
+   "obj": "gs",
+   "rel": "engine/gfx/hw/gs",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 38,
+   "obj": "display-h",
+   "rel": "engine/gfx/hw/display-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 39,
+   "obj": "vector",
+   "rel": "engine/math/vector",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "dup": 68
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 40,
+   "obj": "file-io",
+   "rel": "engine/load/file-io",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 41,
+   "obj": "loader-h",
+   "rel": "engine/load/loader-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 42,
+   "obj": "texture-h",
+   "rel": "engine/gfx/texture/texture-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 43,
+   "obj": "level-h",
+   "rel": "engine/level/level-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 44,
+   "obj": "math-camera-h",
+   "rel": "engine/gfx/math-camera-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 45,
+   "obj": "math-camera",
+   "rel": "engine/gfx/math-camera",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 46,
+   "obj": "font-h",
+   "rel": "engine/gfx/font-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 47,
+   "obj": "decomp-h",
+   "rel": "engine/load/decomp-h",
+   "ok": 1,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 48,
+   "obj": "display",
+   "rel": "engine/gfx/hw/display",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 49,
+   "obj": "connect",
+   "rel": "engine/engine/connect",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 50,
+   "obj": "text-h",
+   "rel": "engine/ui/text-h",
+   "ok": 5,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 2,
+    "cond-new": 1,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "text-id->string"
+   ]
+  },
+  {
+   "i": 51,
+   "obj": "settings-h",
+   "rel": "engine/game/settings-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 52,
+   "obj": "knuth-rand",
+   "rel": "pc/util/knuth-rand",
+   "ok": 1,
+   "gap": 7,
+   "skip": {
+    "debris": 2,
+    "new": 1,
+    "exec": 1
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "scf-time-to-int64",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "knuth-rand-init",
+     "err": "The symbol *knuth-rand-state* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun",
+     "name": "knuth-rand-advance-seed",
+     "err": "The symbol *knuth-rand-state* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun",
+     "name": "knuth-rand-next",
+     "err": "Unrecognized symbol knuth-rand-advance-seed as head of form."
+    },
+    {
+     "kind": "defun",
+     "name": "knuth-rand-next-int",
+     "err": "Unrecognized symbol knuth-rand-advance-seed as head of form."
+    },
+    {
+     "kind": "defun",
+     "name": "knuth-rand-int-range",
+     "err": "No method or function named knuth-rand-next for type int"
+    },
+    {
+     "kind": "defun",
+     "name": "knuth-rand-next-float",
+     "err": "No method or function named knuth-rand-next for type int"
+    }
+   ],
+   "defuns": []
+  },
+  {
+   "i": 53,
+   "obj": "capture",
+   "rel": "engine/util/capture",
+   "ok": 1,
+   "gap": 2,
+   "skip": {
+    "debris": 4,
+    "exec": 1
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "gs-set-default-store-image",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x1000000000008005"
+    },
+    {
+     "kind": "defun",
+     "name": "store-image",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    }
+   ],
+   "defuns": []
+  },
+  {
+   "i": 54,
+   "obj": "memory-usage-h",
+   "rel": "engine/debug/memory-usage-h",
+   "ok": 5,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 2,
+    "new": 2
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 55,
+   "obj": "texture",
+   "rel": "engine/gfx/texture/texture",
+   "ok": 60,
+   "gap": 11,
+   "skip": {
+    "debris": 9,
+    "new": 11,
+    "exec": 4
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "dma-buffer-add-ref-texture",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x800000000000000"
+    },
+    {
+     "kind": "defmethod",
+     "name": "print ((this",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defun",
+     "name": "upload-vram-data",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x1000000000000004"
+    },
+    {
+     "kind": "defun",
+     "name": "upload-vram-pages-pris",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x1000000000008001"
+    },
+    {
+     "kind": "defmethod",
+     "name": "upload-now! ((this",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x1000000000008001"
+    },
+    {
+     "kind": "defmethod",
+     "name": "add-to-dma-buffer ((this",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x1000000000000004"
+    },
+    {
+     "kind": "defun",
+     "name": "texture-relocate",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x4000000000008001"
+    },
+    {
+     "kind": "defmethod",
+     "name": "setup-font-texture! ((this",
+     "err": "The symbol ascii.12lo-gamefontnew was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun",
+     "name": "adgif-shader<-texture!",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "adgif-shader-update!",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "adgif-shader<-texture-simple!",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0xffffffe7ffffffff"
+    }
+   ],
+   "defuns": [
+    "texture-bpp",
+    "texture-qwc",
+    "physical-address",
+    "gs-find-block",
+    "gs-page-width",
+    "gs-page-height",
+    "gs-block-width",
+    "gs-block-height",
+    "gs-largest-block",
+    "gs-blocks-used",
+    "texture-page-default-allocate",
+    "texture-page-common-allocate",
+    "texture-page-common-boot-allocate",
+    "upload-vram-pages",
+    "update-vram-pages",
+    "texture-page-near-allocate-0",
+    "texture-page-near-allocate-1",
+    "texture-page-level-allocate",
+    "texture-page-size-check",
+    "relocate-later",
+    "texture-page-login",
+    "lookup-texture-by-id",
+    "link-texture-by-id",
+    "adgif-shader-login",
+    "adgif-shader-login-no-remap",
+    "adgif-shader-login-fast",
+    "adgif-shader-login-no-remap-fast",
+    "texture-page-dir-inspect"
+   ]
+  },
+  {
+   "i": 56,
+   "obj": "main-h",
+   "rel": "engine/game/main-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 57,
+   "obj": "mspace-h",
+   "rel": "engine/anim/mspace-h",
+   "ok": 7,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 2
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 58,
+   "obj": "drawable-h",
+   "rel": "engine/draw/drawable-h",
+   "ok": 15,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 59,
+   "obj": "drawable-group-h",
+   "rel": "engine/draw/drawable-group-h",
+   "ok": 2,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 60,
+   "obj": "drawable-inline-array-h",
+   "rel": "engine/draw/drawable-inline-array-h",
+   "ok": 1,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 61,
+   "obj": "draw-node-h",
+   "rel": "engine/draw/draw-node-h",
+   "ok": 3,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 62,
+   "obj": "drawable-tree-h",
+   "rel": "engine/draw/drawable-tree-h",
+   "ok": 2,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 63,
+   "obj": "drawable-actor-h",
+   "rel": "engine/draw/drawable-actor-h",
+   "ok": 5,
+   "gap": 0,
+   "skip": {
+    "debris": 5
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 64,
+   "obj": "drawable-ambient-h",
+   "rel": "engine/draw/drawable-ambient-h",
+   "ok": 11,
+   "gap": 0,
+   "skip": {
+    "debris": 5
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 65,
+   "obj": "game-task-h",
+   "rel": "engine/game/task/game-task-h",
+   "ok": 1,
+   "gap": 0,
+   "skip": {
+    "debris": 2
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 66,
+   "obj": "hint-control-h",
+   "rel": "engine/game/task/hint-control-h",
+   "ok": 7,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 67,
+   "obj": "generic-h",
+   "rel": "engine/gfx/generic/generic-h",
+   "ok": 19,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 68,
+   "obj": "lights-h",
+   "rel": "engine/gfx/lights-h",
+   "ok": 10,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 69,
+   "obj": "ocean-h",
+   "rel": "engine/gfx/ocean/ocean-h",
+   "ok": 48,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 70,
+   "obj": "ocean-trans-tables",
+   "rel": "engine/gfx/ocean/ocean-trans-tables",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 19
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 71,
+   "obj": "ocean-tables",
+   "rel": "engine/gfx/ocean/ocean-tables",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 5,
+    "new": 19,
+    "exec": 18
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 72,
+   "obj": "ocean-frames",
+   "rel": "engine/gfx/ocean/ocean-frames",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 73,
+   "obj": "sky-h",
+   "rel": "engine/gfx/sky/sky-h",
+   "ok": 18,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 2,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 74,
+   "obj": "mood-h",
+   "rel": "engine/gfx/mood/mood-h",
+   "ok": 8,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 75,
+   "obj": "time-of-day-h",
+   "rel": "engine/gfx/mood/time-of-day-h",
+   "ok": 13,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 1,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 76,
+   "obj": "art-h",
+   "rel": "engine/data/art-h",
+   "ok": 35,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 4
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 77,
+   "obj": "generic-vu1-h",
+   "rel": "engine/gfx/generic/generic-vu1-h",
+   "ok": 3,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 78,
+   "obj": "merc-h",
+   "rel": "engine/gfx/merc/merc-h",
+   "ok": 25,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "merc-fragment-fp-data"
+   ]
+  },
+  {
+   "i": 79,
+   "obj": "generic-merc-h",
+   "rel": "engine/gfx/merc/generic-merc-h",
+   "ok": 9,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 80,
+   "obj": "generic-tie-h",
+   "rel": "engine/gfx/tie/generic-tie-h",
+   "ok": 16,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 81,
+   "obj": "generic-work-h",
+   "rel": "engine/gfx/generic/generic-work-h",
+   "ok": 8,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 82,
+   "obj": "shadow-cpu-h",
+   "rel": "engine/gfx/shadow/shadow-cpu-h",
+   "ok": 23,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "shadow-queue-append",
+    "shadow-queue-reset"
+   ]
+  },
+  {
+   "i": 83,
+   "obj": "shadow-vu1-h",
+   "rel": "engine/gfx/shadow/shadow-vu1-h",
+   "ok": 1,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 84,
+   "obj": "memcard-h",
+   "rel": "engine/ps2/memcard-h",
+   "ok": 5,
+   "gap": 0,
+   "skip": {
+    "debris": 4
+   },
+   "gaps": [],
+   "defuns": [
+    "mc-sync",
+    "show-mc-info"
+   ]
+  },
+  {
+   "i": 85,
+   "obj": "game-info-h",
+   "rel": "engine/game/game-info-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 86,
+   "obj": "wind-h",
+   "rel": "engine/gfx/background/wind-h",
+   "ok": 4,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "wind-get-hashed-index"
+   ]
+  },
+  {
+   "i": 87,
+   "obj": "prototype-h",
+   "rel": "engine/gfx/background/prototype-h",
+   "ok": 10,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 88,
+   "obj": "joint-h",
+   "rel": "engine/anim/joint-h",
+   "ok": 12,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 89,
+   "obj": "bones-h",
+   "rel": "engine/gfx/foreground/bones-h",
+   "ok": 13,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": [
+    "invalidate-cache-line"
+   ]
+  },
+  {
+   "i": 90,
+   "obj": "engines",
+   "rel": "engine/engine/engines",
+   "ok": 1,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "new": 3,
+    "exec": 2
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 91,
+   "obj": "res-h",
+   "rel": "engine/entity/res-h",
+   "ok": 4,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 92,
+   "obj": "res",
+   "rel": "engine/entity/res",
+   "ok": 17,
+   "gap": 14,
+   "skip": {
+    "debris": 5
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "print ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "length ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "get-tag-index-data ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "get-tag-data ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "inspect ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "lookup-tag-idx ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "make-property-data ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "get-property-struct ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "sort! ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "allocate-data-memory-for-tag! ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "add-data! ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "add-32bit-data! ((this",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x7fffffffffffffff"
+    },
+    {
+     "kind": "defmethod",
+     "name": "get-curve-data! ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "mem-usage ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": []
+  },
+  {
+   "i": 93,
+   "obj": "lights",
+   "rel": "engine/gfx/lights",
+   "ok": 4,
+   "gap": 0,
+   "skip": {
+    "debris": 6,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "light-slerp",
+    "light-group-slerp",
+    "light-group-process!",
+    "vu-lights-default!"
+   ]
+  },
+  {
+   "i": 94,
+   "obj": "dynamics-h",
+   "rel": "engine/physics/dynamics-h",
+   "ok": 3,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "time-to-apex",
+    "time-to-ground"
+   ]
+  },
+  {
+   "i": 95,
+   "obj": "surface-h",
+   "rel": "engine/collide/surface-h",
+   "ok": 12,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 25,
+    "exec": 15
+   },
+   "gaps": [],
+   "defuns": [
+    "calc-terminal-vel",
+    "calc-terminal2-vel",
+    "calc-terminal4-vel",
+    "surface-interp!",
+    "surface-mult!",
+    "surface-clamp-speed"
+   ]
+  },
+  {
+   "i": 96,
+   "obj": "pat-h",
+   "rel": "engine/collide/pat-h",
+   "ok": 8,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "pat-material->string",
+    "pat-mode->string",
+    "pat-event->string"
+   ]
+  },
+  {
+   "i": 97,
+   "obj": "fact-h",
+   "rel": "engine/game/fact-h",
+   "ok": 11,
+   "gap": 1,
+   "skip": {
+    "debris": 5,
+    "new": 1
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "new fact-info",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": [
+    "pickup-type->string"
+   ]
+  },
+  {
+   "i": 98,
+   "obj": "aligner-h",
+   "rel": "engine/anim/aligner-h",
+   "ok": 4,
+   "gap": 0,
+   "skip": {
+    "debris": 4
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 99,
+   "obj": "game-h",
+   "rel": "engine/game/game-h",
+   "ok": 17,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 100,
+   "obj": "generic-obs-h",
+   "rel": "engine/common-obs/generic-obs-h",
+   "ok": 26,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 101,
+   "obj": "pov-camera-h",
+   "rel": "engine/camera/pov-camera-h",
+   "ok": 4,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 102,
+   "obj": "sync-info-h",
+   "rel": "engine/util/sync-info-h",
+   "ok": 8,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 103,
+   "obj": "smush-control-h",
+   "rel": "engine/util/smush-control-h",
+   "ok": 7,
+   "gap": 0,
+   "skip": {
+    "debris": 4
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 104,
+   "obj": "trajectory-h",
+   "rel": "engine/physics/trajectory-h",
+   "ok": 1,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 105,
+   "obj": "debug-h",
+   "rel": "engine/debug/debug-h",
+   "ok": 7,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 106,
+   "obj": "joint-mod-h",
+   "rel": "engine/anim/joint-mod-h",
+   "ok": 36,
+   "gap": 1,
+   "skip": {
+    "debris": 11,
+    "new": 2
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "look-at-enemy! ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": [
+    "joint-mod-debug-draw",
+    "joint-mod-look-at-handler",
+    "joint-mod-world-look-at-handler",
+    "joint-mod-rotate-handler",
+    "joint-mod-joint-set-handler",
+    "joint-mod-joint-set*-handler",
+    "joint-mod-wheel-callback",
+    "joint-mod-set-local-callback",
+    "joint-mod-set-world-callback",
+    "joint-mod-blend-local-callback",
+    "joint-mod-spinner-callback"
+   ]
+  },
+  {
+   "i": 107,
+   "obj": "collide-func-h",
+   "rel": "engine/collide/collide-func-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 2
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 108,
+   "obj": "collide-mesh-h",
+   "rel": "engine/collide/collide-mesh-h",
+   "ok": 9,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 4
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 109,
+   "obj": "collide-shape-h",
+   "rel": "engine/collide/collide-shape-h",
+   "ok": 41,
+   "gap": 0,
+   "skip": {
+    "debris": 8,
+    "new": 6
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 110,
+   "obj": "collide-target-h",
+   "rel": "engine/collide/collide-target-h",
+   "ok": 3,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 111,
+   "obj": "collide-touch-h",
+   "rel": "engine/collide/collide-touch-h",
+   "ok": 11,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 2
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 112,
+   "obj": "collide-edge-grab-h",
+   "rel": "engine/collide/collide-edge-grab-h",
+   "ok": 9,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "new": 1,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 113,
+   "obj": "process-drawable-h",
+   "rel": "engine/common-obs/process-drawable-h",
+   "ok": 19,
+   "gap": 0,
+   "skip": {
+    "debris": 5
+   },
+   "gaps": [],
+   "defuns": [
+    "cspace-by-name-no-fail",
+    "cspace-index-by-name-no-fail",
+    "num-func-none",
+    "num-func-+!",
+    "num-func--!",
+    "num-func-loop!",
+    "num-func-seek!",
+    "num-func-blend-in!",
+    "num-func-chan",
+    "num-func-identity"
+   ]
+  },
+  {
+   "i": 114,
+   "obj": "effect-control-h",
+   "rel": "engine/game/effect-control-h",
+   "ok": 5,
+   "gap": 0,
+   "skip": {
+    "debris": 4
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 115,
+   "obj": "collide-frag-h",
+   "rel": "engine/collide/collide-frag-h",
+   "ok": 6,
+   "gap": 0,
+   "skip": {
+    "debris": 5
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 116,
+   "obj": "projectiles-h",
+   "rel": "engine/game/projectiles-h",
+   "ok": 5,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 117,
+   "obj": "target-h",
+   "rel": "engine/target/target-h",
+   "ok": 16,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 4
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 118,
+   "obj": "depth-cue-h",
+   "rel": "engine/gfx/depth-cue-h",
+   "ok": 2,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 119,
+   "obj": "stats-h",
+   "rel": "engine/debug/stats-h",
+   "ok": 8,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 2
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 120,
+   "obj": "bsp-h",
+   "rel": "engine/level/bsp-h",
+   "ok": 11,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 121,
+   "obj": "collide-cache-h",
+   "rel": "engine/collide/collide-cache-h",
+   "ok": 15,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 122,
+   "obj": "collide-h",
+   "rel": "engine/collide/collide-h",
+   "ok": 1,
+   "gap": 0,
+   "skip": {
+    "debris": 2
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 123,
+   "obj": "shrubbery-h",
+   "rel": "engine/gfx/shrub/shrubbery-h",
+   "ok": 18,
+   "gap": 0,
+   "skip": {
+    "debris": 6
+   },
+   "gaps": [],
+   "defuns": [
+    "shrubbery-login-post-texture"
+   ]
+  },
+  {
+   "i": 124,
+   "obj": "tie-h",
+   "rel": "engine/gfx/tie/tie-h",
+   "ok": 14,
+   "gap": 0,
+   "skip": {
+    "debris": 5
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 125,
+   "obj": "tfrag-h",
+   "rel": "engine/gfx/tfrag/tfrag-h",
+   "ok": 25,
+   "gap": 0,
+   "skip": {
+    "debris": 4
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 126,
+   "obj": "background-h",
+   "rel": "engine/gfx/background/background-h",
+   "ok": 2,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 127,
+   "obj": "subdivide-h",
+   "rel": "engine/gfx/background/subdivide-h",
+   "ok": 18,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "new": 2
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 128,
+   "obj": "entity-h",
+   "rel": "engine/entity/entity-h",
+   "ok": 21,
+   "gap": 0,
+   "skip": {
+    "debris": 5,
+    "exec": 7,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 129,
+   "obj": "sprite-h",
+   "rel": "engine/gfx/sprite/sprite-h",
+   "ok": 8,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 130,
+   "obj": "shadow-h",
+   "rel": "engine/gfx/shadow/shadow-h",
+   "ok": 5,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 2
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 131,
+   "obj": "eye-h",
+   "rel": "engine/gfx/foreground/eye-h",
+   "ok": 7,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 1,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 132,
+   "obj": "sparticle-launcher-h",
+   "rel": "engine/gfx/sprite/sparticle/sparticle-launcher-h",
+   "ok": 16,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 7
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 133,
+   "obj": "sparticle-h",
+   "rel": "engine/gfx/sprite/sparticle/sparticle-h",
+   "ok": 10,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 1,
+    "exec": 2,
+    "dup": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 134,
+   "obj": "actor-link-h",
+   "rel": "engine/entity/actor-link-h",
+   "ok": 24,
+   "gap": 2,
+   "skip": {
+    "debris": 6
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "entity-actor-lookup",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "entity-actor-count",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": [
+    "actor-link-subtask-complete-hook",
+    "actor-link-dead-hook",
+    "alt-actor-list-subtask-incomplete-count"
+   ]
+  },
+  {
+   "i": 135,
+   "obj": "camera-h",
+   "rel": "engine/camera/camera-h",
+   "ok": 31,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "dup": 1,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 136,
+   "obj": "cam-debug-h",
+   "rel": "engine/camera/cam-debug-h",
+   "ok": 50,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 2
+   },
+   "gaps": [],
+   "defuns": [
+    "float-save-redline",
+    "float-lookup-redline",
+    "float-save-blueline",
+    "float-lookup-blueline",
+    "float-save-greenline",
+    "float-lookup-greenline",
+    "float-save-yellowline",
+    "float-lookup-yellowline",
+    "float-save-timeplot",
+    "float-lookup-timeplot"
+   ]
+  },
+  {
+   "i": 137,
+   "obj": "cam-interface-h",
+   "rel": "engine/camera/cam-interface-h",
+   "ok": 7,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "exec": 4
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 138,
+   "obj": "cam-update-h",
+   "rel": "engine/camera/cam-update-h",
+   "ok": 5,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "exec": 6
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 139,
+   "obj": "assert-h",
+   "rel": "engine/debug/assert-h",
+   "ok": 3,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 140,
+   "obj": "hud-h",
+   "rel": "engine/ui/hud-h",
+   "ok": 25,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 141,
+   "obj": "progress-h",
+   "rel": "engine/ui/progress/progress-h",
+   "ok": 11,
+   "gap": 1,
+   "skip": {
+    "debris": 3,
+    "exec": 9
+   },
+   "gaps": [
+    {
+     "kind": "deftype",
+     "name": "game-option",
+     "err": "Type Error: Inconsistent type definition. Type game-option was originally"
+    }
+   ],
+   "defuns": []
+  },
+  {
+   "i": 142,
+   "obj": "rpc-h",
+   "rel": "engine/ps2/rpc-h",
+   "ok": 16,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 143,
+   "obj": "path-h",
+   "rel": "engine/geometry/path-h",
+   "ok": 7,
+   "gap": 1,
+   "skip": {
+    "debris": 5
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "new path-control",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": []
+  },
+  {
+   "i": 144,
+   "obj": "navigate-h",
+   "rel": "engine/nav/navigate-h",
+   "ok": 23,
+   "gap": 0,
+   "skip": {
+    "debris": 6
+   },
+   "gaps": [],
+   "defuns": [
+    "nav-mesh-connect",
+    "has-nav-mesh?"
+   ]
+  },
+  {
+   "i": 145,
+   "obj": "load-dgo",
+   "rel": "engine/load/load-dgo",
+   "ok": 23,
+   "gap": 0,
+   "skip": {
+    "debris": 7,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "str-load",
+    "str-load-status",
+    "str-load-cancel",
+    "str-play-async",
+    "str-play-stop",
+    "str-play-queue",
+    "str-ambient-play",
+    "str-ambient-stop",
+    "str-play-kick",
+    "dgo-load-begin",
+    "dgo-load-get-next",
+    "dgo-load-continue",
+    "dgo-load-cancel",
+    "find-temp-buffer",
+    "dgo-load-link",
+    "destroy-mem"
+   ]
+  },
+  {
+   "i": 146,
+   "obj": "ramdisk",
+   "rel": "engine/load/ramdisk",
+   "ok": 7,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "ramdisk-load",
+    "ramdisk-sync"
+   ]
+  },
+  {
+   "i": 147,
+   "obj": "gsound",
+   "rel": "engine/sound/gsound",
+   "ok": 60,
+   "gap": 1,
+   "skip": {
+    "debris": 10,
+    "new": 5,
+    "exec": 26,
+    "dup": 2
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "new ambient-sound",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": [
+    "sound-name=",
+    "str-is-playing?",
+    "current-str-id",
+    "current-str-pos",
+    "is-cd-in?",
+    "new-sound-id",
+    "check-irx-version",
+    "sound-bank-load",
+    "sound-bank-unload",
+    "sound-music-load",
+    "sound-music-unload",
+    "sound-reload-info",
+    "set-language",
+    "list-sounds",
+    "sound-command->string",
+    "sound-buffer-dump",
+    "sound-set-mirror-mode",
+    "swap-sound-buffers",
+    "get-sound-buffer-entry",
+    "free-last-sound-buffer-entry",
+    "sound-basic-cb",
+    "sound-trans-convert",
+    "sound-angle-convert",
+    "string->sound-name",
+    "sound-set-volume",
+    "sound-set-reverb",
+    "sound-set-ear-trans",
+    "sound-play-by-name",
+    "sound-play-by-spec",
+    "sound-pause",
+    "sound-stop",
+    "sound-continue",
+    "sound-group-pause",
+    "sound-group-stop",
+    "sound-group-continue",
+    "sound-set-falloff-curve",
+    "sound-set-sound-falloff",
+    "sound-set-flava",
+    "sound-set-fps",
+    "sound-volume-off",
+    "show-iop-info",
+    "show-iop-memory",
+    "ear-trans",
+    "make-sqrt-table",
+    "flava-lookup"
+   ]
+  },
+  {
+   "i": 148,
+   "obj": "transformq",
+   "rel": "engine/math/transformq",
+   "ok": 23,
+   "gap": 0,
+   "skip": {
+    "debris": 6
+   },
+   "gaps": [],
+   "defuns": [
+    "transformq-copy!",
+    "matrix<-transformq!",
+    "matrix<-no-trans-transformq!",
+    "matrix<-transformq+trans!",
+    "matrix<-transformq+world-trans!",
+    "matrix<-parented-transformq!"
+   ]
+  },
+  {
+   "i": 149,
+   "obj": "collide-func",
+   "rel": "engine/collide/collide-func",
+   "ok": 9,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "exec": 2
+   },
+   "gaps": [],
+   "defuns": [
+    "raw-ray-sphere-intersect",
+    "pc-port-raw-ray-sphere-implementation",
+    "ray-sphere-intersect",
+    "ray-circle-intersect",
+    "ray-cylinder-intersect",
+    "ray-plane-intersect",
+    "moving-sphere-sphere-intersect"
+   ]
+  },
+  {
+   "i": 150,
+   "obj": "joint",
+   "rel": "engine/anim/joint",
+   "ok": 85,
+   "gap": 3,
+   "skip": {
+    "debris": 9,
+    "new": 1,
+    "exec": 2
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "new-joint-decompressor",
+     "err": "The symbol *new-joint-decompressor-work* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defmethod",
+     "name": "debug-print-channels ((this",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defun",
+     "name": "create-interpolated-joint-animation-frame",
+     "err": "No method or function named new-joint-decompressor for type joint-anim-frame"
+    }
+   ],
+   "defuns": [
+    "add-scaled-matrix!",
+    "decomp-fixed",
+    "decomp-frame",
+    "joint-anim-login",
+    "joint-anim-inspect-elt",
+    "jacc-mem-usage",
+    "joint-control-channel-eval",
+    "joint-control-channel-eval!",
+    "joint-control-channel-group-eval!",
+    "joint-control-channel-group!",
+    "joint-control-copy!",
+    "joint-control-remap!",
+    "flatten-joint-control-to-spr",
+    "matrix-from-joint-anim-frame",
+    "matrix-from-control-channel!",
+    "matrix-from-control-pair!",
+    "matrix-from-control!",
+    "cspace<-cspace!",
+    "cspace<-rot-yxy!",
+    "cspace<-transform-yxy!",
+    "cspace<-transformq!",
+    "cspace<-transformq+trans!",
+    "cspace<-transformq+world-trans!",
+    "cspace-calc-total-matrix!",
+    "cspace<-matrix-no-push-joint!",
+    "cspace<-matrix-joint!",
+    "cspace<-parented-matrix-joint!",
+    "make-joint-jump-tables"
+   ]
+  },
+  {
+   "i": 151,
+   "obj": "cylinder",
+   "rel": "engine/geometry/cylinder",
+   "ok": 7,
+   "gap": 0,
+   "skip": {
+    "debris": 5
+   },
+   "gaps": [],
+   "defuns": [
+    "ray-arbitrary-circle-intersect"
+   ]
+  },
+  {
+   "i": 152,
+   "obj": "wind",
+   "rel": "engine/gfx/background/wind",
+   "ok": 1,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "update-wind"
+   ]
+  },
+  {
+   "i": 153,
+   "obj": "bsp",
+   "rel": "engine/level/bsp",
+   "ok": 12,
+   "gap": 4,
+   "skip": {
+    "debris": 7
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "draw ((this",
+     "err": "The symbol *transform-regs* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defmethod",
+     "name": "debug-draw ((this",
+     "err": "The symbol *transform-regs* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defmethod",
+     "name": "collect-stats ((this",
+     "err": "The symbol *transform-regs* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun",
+     "name": "print-cl-stat",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    }
+   ],
+   "defuns": [
+    "bsp-camera-asm",
+    "clear-cl-stat",
+    "print-collide-stats",
+    "level-remap-texture"
+   ]
+  },
+  {
+   "i": 154,
+   "obj": "subdivide",
+   "rel": "engine/gfx/background/subdivide",
+   "ok": 17,
+   "gap": 0,
+   "skip": {
+    "debris": 6,
+    "new": 7
+   },
+   "gaps": [],
+   "defuns": [
+    "clear-tr-stat",
+    "print-tr-stat",
+    "print-terrain-stats",
+    "update-subdivide-settings!",
+    "set-tfrag-dists!",
+    "perf-stat-bucket->string",
+    "start-perf-stat-collection",
+    "end-perf-stat-collection",
+    "print-perf-stats"
+   ]
+  },
+  {
+   "i": 155,
+   "obj": "sprite",
+   "rel": "engine/gfx/sprite/sprite",
+   "ok": 24,
+   "gap": 4,
+   "skip": {
+    "debris": 7,
+    "new": 6,
+    "exec": 2
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "sprite-setup-frame-data",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x5000000000000001"
+    },
+    {
+     "kind": "defun",
+     "name": "sprite-add-2d-chunk",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "sprite-add-3d-chunk",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "sprite-draw",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x2000000000008001"
+    }
+   ],
+   "defuns": [
+    "sprite-setup-header",
+    "clear-sprite-aux-list",
+    "add-to-sprite-aux-list",
+    "sprite-set-3d-quaternion!",
+    "sprite-get-3d-quaternion!",
+    "sprite-add-matrix-data",
+    "sprite-add-frame-data",
+    "sprite-add-2d-all",
+    "sprite-add-3d-all",
+    "sprite-add-shadow-chunk",
+    "sprite-add-shadow-all",
+    "sprite-allocate-user-hvdf",
+    "sprite-release-user-hvdf",
+    "sprite-get-user-hvdf"
+   ]
+  },
+  {
+   "i": 156,
+   "obj": "sprite-distort",
+   "rel": "engine/gfx/sprite/sprite-distort",
+   "ok": 2,
+   "gap": 2,
+   "skip": {
+    "debris": 4,
+    "new": 2,
+    "exec": 1
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "sprite-distorter-generate-tables",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0xf000400000008001"
+    },
+    {
+     "kind": "defun",
+     "name": "sprite-init-distorter",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x6000000000008001"
+    }
+   ],
+   "defuns": [
+    "sprite-draw-distorters"
+   ]
+  },
+  {
+   "i": 157,
+   "obj": "debug-sphere",
+   "rel": "engine/debug/debug-sphere",
+   "ok": 6,
+   "gap": 0,
+   "skip": {
+    "debris": 5,
+    "new": 1,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "make-debug-sphere-table",
+    "add-debug-sphere-from-table"
+   ]
+  },
+  {
+   "i": 158,
+   "obj": "debug",
+   "rel": "engine/debug/debug",
+   "ok": 32,
+   "gap": 6,
+   "skip": {
+    "debris": 10,
+    "exec": 2
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "transform-float-point",
+     "err": "The symbol *transform-regs* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun-debug",
+     "name": "add-debug-point",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x8000400000008001"
+    },
+    {
+     "kind": "defun-debug",
+     "name": "internal-draw-debug-line",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun-debug",
+     "name": "internal-draw-debug-text-3d",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defun-debug",
+     "name": "add-debug-flat-triangle",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x6000400000008001"
+    },
+    {
+     "kind": "defun-debug",
+     "name": "add-debug-line2d",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x4000400000008001"
+    }
+   ],
+   "defuns": [
+    "add-debug-outline-triangle",
+    "add-debug-triangle-normal",
+    "get-debug-line",
+    "get-debug-text-3d",
+    "debug-reset-buffers",
+    "debug-draw-buffers",
+    "add-debug-line",
+    "add-debug-box",
+    "add-debug-x",
+    "add-debug-text-3d",
+    "add-debug-sphere-with-transform",
+    "add-debug-sphere",
+    "add-debug-text-sphere",
+    "add-debug-spheres",
+    "add-debug-circle",
+    "add-debug-vector",
+    "add-debug-matrix",
+    "add-debug-rot-matrix",
+    "add-debug-yrot-vector",
+    "add-debug-arc",
+    "add-debug-curve",
+    "add-debug-curve2",
+    "add-debug-points",
+    "debug-percent-bar",
+    "debug-pad-display",
+    "add-debug-light",
+    "add-debug-lights",
+    "history-init",
+    "history-draw-and-update",
+    "dma-timeout-cam",
+    "display-file-info"
+   ]
+  },
+  {
+   "i": 159,
+   "obj": "merc-vu1",
+   "rel": "engine/gfx/merc/merc-vu1",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 160,
+   "obj": "merc-blend-shape",
+   "rel": "engine/gfx/merc/merc-blend-shape",
+   "ok": 10,
+   "gap": 1,
+   "skip": {
+    "debris": 7,
+    "new": 1,
+    "exec": 2
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "setup-blerc-chains",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": [
+    "blerc-stats-init",
+    "blerc-init",
+    "merc-blend-shape"
+   ]
+  },
+  {
+   "i": 161,
+   "obj": "merc",
+   "rel": "engine/gfx/merc/merc",
+   "ok": 11,
+   "gap": 4,
+   "skip": {
+    "debris": 6
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "login-adgifs ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "merc-vu1-add-vu-function",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "merc-vu1-initialize-chain",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x3000400000000000"
+    },
+    {
+     "kind": "defun",
+     "name": "merc-vu1-init-buffer",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x1000000000008001"
+    }
+   ],
+   "defuns": [
+    "merc-stats-display",
+    "merc-stats",
+    "merc-edge-stats",
+    "merc-vu1-init-buffers"
+   ]
+  },
+  {
+   "i": 162,
+   "obj": "ripple",
+   "rel": "engine/gfx/foreground/ripple",
+   "ok": 10,
+   "gap": 0,
+   "skip": {
+    "debris": 7,
+    "new": 1,
+    "exec": 4
+   },
+   "gaps": [],
+   "defuns": [
+    "ripple-make-request",
+    "ripple-update-waveform-offs",
+    "ripple-execute",
+    "ripple-add-debug-sphere",
+    "ripple-slow-add-sine-waves",
+    "ripple-find-height"
+   ]
+  },
+  {
+   "i": 163,
+   "obj": "bones",
+   "rel": "engine/gfx/foreground/bones",
+   "ok": 39,
+   "gap": 5,
+   "skip": {
+    "debris": 13,
+    "new": 6,
+    "exec": 4
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "draw-bones-shadow",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "draw-bones-generic-merc",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "draw-bones",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "draw-bones-hud",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "draw-bones-hud-merc",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": [
+    "bone-list-init",
+    "texscroll-make-request",
+    "texscroll-execute",
+    "bones-set-sqwc",
+    "bones-reset-sqwc",
+    "vu-lights<-light-group!",
+    "bones-init",
+    "draw-bones-mtx-calc",
+    "new-bones-mtx-calc-asm",
+    "bones-mtx-calc-execute",
+    "bones-wrapup",
+    "dump-qword",
+    "dump-mem",
+    "bones-debug",
+    "dump-bone-mem",
+    "pc-merc-blend-shape",
+    "draw-control-uses-water-bucket",
+    "pc-merc-draw-request"
+   ]
+  },
+  {
+   "i": 164,
+   "obj": "generic-vu0",
+   "rel": "engine/gfx/generic/generic-vu0",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 165,
+   "obj": "generic",
+   "rel": "engine/gfx/generic/generic",
+   "ok": 2,
+   "gap": 1,
+   "skip": {
+    "debris": 5,
+    "new": 1,
+    "exec": 9
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "generic-init-buffers",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x1010001c0"
+    }
+   ],
+   "defuns": [
+    "generic-dma-foreground-sink-init",
+    "generic-sink"
+   ]
+  },
+  {
+   "i": 166,
+   "obj": "generic-vu1",
+   "rel": "engine/gfx/generic/generic-vu1",
+   "ok": 1,
+   "gap": 2,
+   "skip": {
+    "debris": 7,
+    "new": 1
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "generic-setup-constants",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x1000000000000007"
+    },
+    {
+     "kind": "defun",
+     "name": "generic-init-buf",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x2000000000008001"
+    }
+   ],
+   "defuns": [
+    "generic-add-constants"
+   ]
+  },
+  {
+   "i": 167,
+   "obj": "generic-effect",
+   "rel": "engine/gfx/generic/generic-effect",
+   "ok": 8,
+   "gap": 0,
+   "skip": {
+    "debris": 7,
+    "new": 1,
+    "exec": 4
+   },
+   "gaps": [],
+   "defuns": [
+    "generic-work-init",
+    "upload-vu0-program",
+    "generic-upload-vu0",
+    "generic-initialize-without-sink",
+    "generic-initialize",
+    "generic-wrapup"
+   ]
+  },
+  {
+   "i": 168,
+   "obj": "generic-merc",
+   "rel": "engine/gfx/generic/generic-merc",
+   "ok": 3,
+   "gap": 0,
+   "skip": {
+    "debris": 5,
+    "new": 2,
+    "exec": 4
+   },
+   "gaps": [],
+   "defuns": [
+    "generic-merc-add-to-cue",
+    "generic-merc-execute-all"
+   ]
+  },
+  {
+   "i": 169,
+   "obj": "generic-tie",
+   "rel": "engine/gfx/generic/generic-tie",
+   "ok": 2,
+   "gap": 0,
+   "skip": {
+    "debris": 7,
+    "exec": 5
+   },
+   "gaps": [],
+   "defuns": [
+    "generic-tie-execute"
+   ]
+  },
+  {
+   "i": 170,
+   "obj": "shadow-cpu",
+   "rel": "engine/gfx/shadow/shadow-cpu",
+   "ok": 7,
+   "gap": 3,
+   "skip": {
+    "debris": 9,
+    "new": 2,
+    "exec": 2
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "shadow-dma-init",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "shadow-dma-end",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "collide-to-find-planes ((obj",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    }
+   ],
+   "defuns": [
+    "shadow-vu0-upload",
+    "shadow-execute-all"
+   ]
+  },
+  {
+   "i": 171,
+   "obj": "shadow-vu1",
+   "rel": "engine/gfx/shadow/shadow-vu1",
+   "ok": 4,
+   "gap": 1,
+   "skip": {
+    "debris": 3,
+    "new": 2
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "shadow-vu1-add-constants",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": [
+    "shadow-vu1-add-matrix",
+    "shadow-vu1-init-buffer"
+   ]
+  },
+  {
+   "i": 172,
+   "obj": "depth-cue",
+   "rel": "engine/gfx/depth-cue",
+   "ok": 1,
+   "gap": 4,
+   "skip": {
+    "debris": 4,
+    "new": 1
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "depth-cue-set-stencil",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x3000000000008001"
+    },
+    {
+     "kind": "defun",
+     "name": "depth-cue-draw-depth",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x4000000000008001"
+    },
+    {
+     "kind": "defun",
+     "name": "depth-cue-draw-front",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x5000000000008001"
+    },
+    {
+     "kind": "defun",
+     "name": "depth-cue",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x6000000000008001"
+    }
+   ],
+   "defuns": [
+    "depth-cue-calc-z"
+   ]
+  },
+  {
+   "i": 173,
+   "obj": "font",
+   "rel": "engine/gfx/font",
+   "ok": 10,
+   "gap": 3,
+   "skip": {
+    "debris": 4,
+    "new": 2
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "draw-string",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
+    },
+    {
+     "kind": "defun",
+     "name": "draw-string-xy",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defun",
+     "name": "draw-string-xy-scaled",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    }
+   ],
+   "defuns": [
+    "draw-string-adv",
+    "get-string-length"
+   ]
+  },
+  {
+   "i": 174,
+   "obj": "decomp",
+   "rel": "engine/load/decomp",
+   "ok": 3,
+   "gap": 1,
+   "skip": {
+    "debris": 6
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "update-vis! ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
+    }
+   ],
+   "defuns": [
+    "unpack-comp-rle",
+    "unpack-comp-huf"
+   ]
+  },
+  {
+   "i": 175,
+   "obj": "background",
+   "rel": "engine/gfx/background/background",
+   "ok": 4,
+   "gap": 2,
+   "skip": {
+    "debris": 11,
+    "new": 1
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "background-upload-vu0",
+     "err": "The symbol *transform-regs* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun",
+     "name": "finish-background",
+     "err": "The symbol *transform-regs* was looked up as a global variable, but it does not exist."
+    }
+   ],
+   "defuns": [
+    "init-background",
+    "upload-vis-bits",
+    "add-pc-port-background-data"
+   ]
+  },
+  {
+   "i": 176,
+   "obj": "draw-node",
+   "rel": "engine/draw/draw-node",
+   "ok": 12,
+   "gap": 0,
+   "skip": {
+    "debris": 4
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 177,
+   "obj": "shrubbery",
+   "rel": "engine/gfx/shrub/shrubbery",
+   "ok": 23,
+   "gap": 3,
+   "skip": {
+    "debris": 7,
+    "new": 1
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "shrub-init-view-data",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x4000000000000001"
+    },
+    {
+     "kind": "defun",
+     "name": "shrub-init-frame",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x1000000000008001"
+    },
+    {
+     "kind": "defun",
+     "name": "shrub-upload-model",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": [
+    "shrub-num-tris",
+    "shrub-make-perspective-matrix",
+    "shrub-upload-view-data",
+    "shrub-time",
+    "shrub-do-init-frame",
+    "draw-drawable-tree-instance-shrub"
+   ]
+  },
+  {
+   "i": 178,
+   "obj": "shrub-work",
+   "rel": "engine/gfx/shrub/shrub-work",
+   "ok": 0,
+   "gap": 1,
+   "skip": {
+    "debris": 6,
+    "new": 1,
+    "exec": 2
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "upload-generic-shrub",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": []
+  },
+  {
+   "i": 179,
+   "obj": "tfrag-near",
+   "rel": "engine/gfx/tfrag/tfrag-near",
+   "ok": 2,
+   "gap": 0,
+   "skip": {
+    "debris": 6,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "tfrag-details",
+    "clip-restore"
+   ]
+  },
+  {
+   "i": 180,
+   "obj": "tfrag",
+   "rel": "engine/gfx/tfrag/tfrag",
+   "ok": 16,
+   "gap": 3,
+   "skip": {
+    "debris": 6,
+    "new": 2,
+    "exec": 5
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "tfrag-data-setup",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "tfrag-init-buffer",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x1000000000008001"
+    },
+    {
+     "kind": "defun",
+     "name": "tfrag-near-init-buffer",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x1000000000008001"
+    }
+   ],
+   "defuns": [
+    "add-tfrag-mtx-0",
+    "add-tfrag-mtx-1",
+    "add-tfrag-data",
+    "add-pc-tfrag3-data",
+    "tfrag-print-stats",
+    "tfrag-end-buffer",
+    "tfrag-near-end-buffer"
+   ]
+  },
+  {
+   "i": 181,
+   "obj": "tfrag-methods",
+   "rel": "engine/gfx/tfrag/tfrag-methods",
+   "ok": 24,
+   "gap": 0,
+   "skip": {
+    "debris": 7
+   },
+   "gaps": [],
+   "defuns": [
+    "edge-debug-lines",
+    "draw-drawable-tree-tfrag",
+    "draw-drawable-tree-trans-tfrag",
+    "draw-drawable-tree-dirt-tfrag",
+    "draw-drawable-tree-ice-tfrag"
+   ]
+  },
+  {
+   "i": 182,
+   "obj": "tfrag-work",
+   "rel": "engine/gfx/tfrag/tfrag-work",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 6,
+    "new": 1,
+    "exec": 4
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 183,
+   "obj": "tie",
+   "rel": "engine/gfx/tie/tie",
+   "ok": 17,
+   "gap": 3,
+   "skip": {
+    "debris": 5,
+    "new": 1
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "tie-init-consts",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x1000000000000005"
+    },
+    {
+     "kind": "defun",
+     "name": "tie-init-engine",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x1000000000008001"
+    },
+    {
+     "kind": "defun",
+     "name": "tie-end-buffer",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x1000000000008001"
+    }
+   ],
+   "defuns": [
+    "tie-int-reg",
+    "tie-float-reg",
+    "tie-ints",
+    "tie-floats"
+   ]
+  },
+  {
+   "i": 184,
+   "obj": "tie-near",
+   "rel": "engine/gfx/tie/tie-near",
+   "ok": 4,
+   "gap": 1,
+   "skip": {
+    "debris": 6,
+    "new": 1
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "tie-near-init-consts",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x1000000000000005"
+    }
+   ],
+   "defuns": [
+    "tie-near-make-perspective-matrix",
+    "tie-near-int-reg",
+    "tie-near-float-reg"
+   ]
+  },
+  {
+   "i": 185,
+   "obj": "tie-work",
+   "rel": "engine/gfx/tie/tie-work",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 5,
+    "new": 2,
+    "exec": 6
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 186,
+   "obj": "tie-methods",
+   "rel": "engine/gfx/tie/tie-methods",
+   "ok": 16,
+   "gap": 2,
+   "skip": {
+    "debris": 13,
+    "exec": 2,
+    "new": 2,
+    "dup-method": 1
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "tie-init-buffers",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "draw-drawable-tree-instance-tie",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0xdeadbeefdeadbeef"
+    }
+   ],
+   "defuns": [
+    "pc-add-tie-envmap-info",
+    "tie-debug-between",
+    "tie-debug-one",
+    "walk-tie-generic-prototypes",
+    "add-pc-wind-data",
+    "tie-test-cam-restore"
+   ]
+  },
+  {
+   "i": 187,
+   "obj": "sync-info",
+   "rel": "engine/util/sync-info",
+   "ok": 30,
+   "gap": 2,
+   "skip": {
+    "debris": 5
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "load-params! ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "load-params! ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": []
+  },
+  {
+   "i": 188,
+   "obj": "trajectory",
+   "rel": "engine/physics/trajectory",
+   "ok": 7,
+   "gap": 0,
+   "skip": {
+    "debris": 5
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 189,
+   "obj": "sparticle-launcher",
+   "rel": "engine/gfx/sprite/sparticle/sparticle-launcher",
+   "ok": 38,
+   "gap": 1,
+   "skip": {
+    "debris": 8,
+    "new": 4,
+    "exec": 3
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "particle-setup-adgif",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0xffffffe7ffffffff"
+    }
+   ],
+   "defuns": [
+    "lookup-part-group-by-name",
+    "lookup-part-group-pointer-by-name",
+    "part-group-pointer?",
+    "unlink-part-group-by-heap",
+    "sp-init-fields!",
+    "sp-queue-launch",
+    "sp-adjust-launch",
+    "sp-euler-convert",
+    "sp-rotate-system",
+    "sp-launch-particles-death",
+    "sp-clear-queue",
+    "sp-relaunch-setup-fields",
+    "sp-relaunch-particle-2d",
+    "sp-relaunch-particle-3d",
+    "sparticle-track-root",
+    "sparticle-track-root-prim",
+    "birth-func-copy-rot-color",
+    "birth-func-copy2-rot-color",
+    "birth-func-copy-omega-to-z",
+    "birth-func-random-next-time"
+   ]
+  },
+  {
+   "i": 190,
+   "obj": "sparticle",
+   "rel": "engine/gfx/sprite/sparticle/sparticle",
+   "ok": 28,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "new": 2,
+    "exec": 3
+   },
+   "gaps": [],
+   "defuns": [
+    "sp-particle-copy!",
+    "sp-get-block-size",
+    "sp-get-approx-alloc-size",
+    "sp-free-particle",
+    "sp-get-particle",
+    "sp-kill-particle",
+    "sp-orbiter",
+    "sp-copy-to-spr",
+    "sp-copy-from-spr",
+    "sp-process-block",
+    "sp-process-particle-system",
+    "forall-particles-with-key-runner",
+    "forall-particles-with-key",
+    "sparticle-kill-it",
+    "sparticle-kill-it-level0",
+    "sparticle-kill-it-level1",
+    "sparticle-60-to-50",
+    "sparticle-50-to-60",
+    "kill-all-particles-with-key",
+    "forall-particles-runner",
+    "forall-particles",
+    "kill-all-particles-in-level",
+    "all-particles-50-to-60",
+    "all-particles-60-to-50",
+    "set-particle-frame-time",
+    "process-particles"
+   ]
+  },
+  {
+   "i": 191,
+   "obj": "entity-table",
+   "rel": "engine/entity/entity-table",
+   "ok": 1,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "entity-info-lookup"
+   ]
+  },
+  {
+   "i": 192,
+   "obj": "loader",
+   "rel": "engine/load/loader",
+   "ok": 27,
+   "gap": 5,
+   "skip": {
+    "debris": 9,
+    "exec": 2,
+    "dup": 2
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "update ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "update ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "try-preload-stream ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "spool-push ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "ja-play-spooled-anim",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": [
+    "drawable-load",
+    "art-load",
+    "art-group-load-check",
+    "ja-abort-spooled-anim"
+   ]
+  },
+  {
+   "i": 193,
+   "obj": "task-control-h",
+   "rel": "engine/game/task/task-control-h",
+   "ok": 13,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 2
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 194,
+   "obj": "speedruns-h",
+   "rel": "pc/features/speedruns-h",
+   "ok": 9,
+   "gap": 0,
+   "skip": {
+    "debris": 2
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 195,
+   "obj": "game-info",
+   "rel": "engine/game/game-info",
+   "ok": 23,
+   "gap": 4,
+   "skip": {
+    "debris": 13,
+    "new": 1,
+    "exec": 1
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "initialize! ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "adjust ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "pickup-collectable! ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun-debug",
+     "name": "trsq->continue-point",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    }
+   ],
+   "defuns": [
+    "game-task->string"
+   ]
+  },
+  {
+   "i": 196,
+   "obj": "game-save",
+   "rel": "engine/game/game-save",
+   "ok": 21,
+   "gap": 13,
+   "skip": {
+    "debris": 7,
+    "new": 1,
+    "exec": 1
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "debug-print ((this",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defpart",
+     "name": "2662",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "auto-save-init-by-other",
+     "err": "The symbol group-part-save-icon was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defstate",
+     "name": "get-heap",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "get-card",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "format-card",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "unformat-card",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "create-file",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "save",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "restore",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "error",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "done",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defun",
+     "name": "auto-save-check",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": [
+    "game-save-elt->string",
+    "progress-level-index->string",
+    "auto-save-post",
+    "auto-save-command"
+   ]
+  },
+  {
+   "i": 197,
+   "obj": "settings",
+   "rel": "engine/game/settings",
+   "ok": 6,
+   "gap": 1,
+   "skip": {
+    "debris": 4,
+    "exec": 1
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "update ((this",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x6e6f6d6d6f63"
+    }
+   ],
+   "defuns": []
+  },
+  {
+   "i": 198,
+   "obj": "pc-anim-util",
+   "rel": "pc/util/pc-anim-util",
+   "ok": 4,
+   "gap": 2,
+   "skip": {
+    "debris": 5,
+    "new": 3
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "target-joint-callback-pc",
+     "err": "The symbol *cheat-small-head-scale* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun",
+     "name": "process-drawable-joint-callback-pc",
+     "err": "The symbol *cheat-big-head-scale* was looked up as a global variable, but it does not exist."
+    }
+   ],
+   "defuns": [
+    "matrix-diagonal!",
+    "matrix*!-bone-callback",
+    "cspace-map-joints",
+    "scale-joints"
+   ]
+  },
+  {
+   "i": 199,
+   "obj": "autosplit-h",
+   "rel": "pc/features/autosplit-h",
+   "ok": 4,
+   "gap": 0,
+   "skip": {
+    "debris": 2
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 200,
+   "obj": "autosplit",
+   "rel": "pc/features/autosplit",
+   "ok": 2,
+   "gap": 1,
+   "skip": {
+    "debris": 3,
+    "new": 1,
+    "exec": 3
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "update-autosplit-info-jak1",
+     "err": "No method or function named level-task-data-index for type level-load-info"
+    }
+   ],
+   "defuns": [
+    "update-autosplit-jak1-new-game"
+   ]
+  },
+  {
+   "i": 201,
+   "obj": "speedruns",
+   "rel": "pc/features/speedruns",
+   "ok": 3,
+   "gap": 7,
+   "skip": {
+    "debris": 5,
+    "new": 6
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "is-speedrun-category?",
+     "err": "The symbol *speedrun-info* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun",
+     "name": "start-speedrun",
+     "err": "The symbol *speedrun-info* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun",
+     "name": "setup-speedrun-post-blackout",
+     "err": "The symbol *speedrun-info* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun",
+     "name": "hide-speedrun-display",
+     "err": "The symbol *speedrun-info* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun",
+     "name": "mark-speedrun-started",
+     "err": "The symbol *speedrun-info* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun",
+     "name": "speedrun-mode-update",
+     "err": "The symbol *speedrun-info* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun",
+     "name": "speedrun-draw-settings",
+     "err": "The symbol *speedrun-info* was looked up as a global variable, but it does not exist."
+    }
+   ],
+   "defuns": [
+    "enforce-speedrun-pc-settings",
+    "buzzer-task-collect-all",
+    "speedrun-start-full-game-run"
+   ]
+  },
+  {
+   "i": 202,
+   "obj": "pckernel-common",
+   "rel": "pc/pckernel-common",
+   "ok": 31,
+   "gap": 10,
+   "skip": {
+    "debris": 2,
+    "exec": 3
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "commit-to-file ((obj",
+     "err": "The symbol *pc-temp-string-1* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defmethod",
+     "name": "update-to-os ((obj",
+     "err": "The symbol *display-led-rgba* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun",
+     "name": "file-stream-seek-past-whitespace",
+     "err": "The symbol *pc-temp-string* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun",
+     "name": "file-stream-read-word",
+     "err": "The symbol *pc-temp-string* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun",
+     "name": "file-stream-read-int",
+     "err": "No method or function named file-stream-seek-past-whitespace for type file-stream"
+    },
+    {
+     "kind": "defun",
+     "name": "file-stream-read-float",
+     "err": "No method or function named file-stream-seek-past-whitespace for type file-stream"
+    },
+    {
+     "kind": "defun",
+     "name": "file-stream-read-symbol",
+     "err": "No method or function named file-stream-seek-past-whitespace for type file-stream"
+    },
+    {
+     "kind": "defmethod",
+     "name": "read-from-file ((obj",
+     "err": "No method or function named file-stream-seek-past-whitespace for type file-stream"
+    },
+    {
+     "kind": "defmethod",
+     "name": "handle-input-settings ((obj",
+     "err": "The symbol *pc-temp-string* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defmethod",
+     "name": "load-settings ((obj",
+     "err": "The symbol *pc-temp-string-1* was looked up as a global variable, but it does not exist."
+    }
+   ],
+   "defuns": [
+    "get-pckernel-version",
+    "real-movie?"
+   ]
+  },
+  {
+   "i": 203,
+   "obj": "pckernel",
+   "rel": "pc/pckernel",
+   "ok": 18,
+   "gap": 2,
+   "skip": {
+    "debris": 5,
+    "new": 2,
+    "exec": 1
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "update-cheats ((obj",
+     "err": "[GOOS] Evaluation error on pc-cheat-encode: symbol is not defined"
+    },
+    {
+     "kind": "defmethod",
+     "name": "handle-input-settings ((obj",
+     "err": "The symbol *pc-temp-string* was looked up as a global variable, but it does not exist."
+    }
+   ],
+   "defuns": [
+    "find-music-log",
+    "find-flava-log",
+    "print-music-log",
+    "unlock-music-log",
+    "draw-build-revision"
+   ]
+  },
+  {
+   "i": 204,
+   "obj": "mood-tables",
+   "rel": "engine/gfx/mood/mood-tables",
+   "ok": 9,
+   "gap": 0,
+   "skip": {
+    "debris": 8,
+    "new": 82,
+    "exec": 259
+   },
+   "gaps": [],
+   "defuns": [
+    "make-light-kit",
+    "make-village1-light-kit",
+    "make-misty-light-kit",
+    "make-village2-light-kit",
+    "make-rolling-light-kit",
+    "make-village3-light-kit",
+    "update-mood-shadow-direction",
+    "update-mood-erase-color",
+    "update-mood-erase-color2"
+   ]
+  },
+  {
+   "i": 205,
+   "obj": "mood",
+   "rel": "engine/gfx/mood/mood",
+   "ok": 56,
+   "gap": 11,
+   "skip": {
+    "debris": 6,
+    "new": 15,
+    "exec": 3
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "update-mood-itimes",
+     "err": "The symbol *mood-override-table* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun",
+     "name": "update-mood-lightning",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x7265646e756874"
+    },
+    {
+     "kind": "defun",
+     "name": "update-mood-misty",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defun",
+     "name": "update-mood-jungle",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defun",
+     "name": "update-mood-jungleb-blue",
+     "err": "37:624] [die] Assertion failed: 'false' \tMessage: SPILLING FAILED BECAUSE WE COULDN'T FIND A TEMP REGISTER! \tSource: /workspace/jak-3ds-port/tools/opengoal/jak-project/goalc/regalloc/Allocator.cpp:597 \tFunction: bool {anonymous}::try_spill_"
+    },
+    {
+     "kind": "defun",
+     "name": "update-mood-sunken",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defun",
+     "name": "update-mood-rolling",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defun",
+     "name": "update-mood-training",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defun",
+     "name": "update-mood-snow",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defun",
+     "name": "update-mood-lavatube",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defun",
+     "name": "update-mood-citadel",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    }
+   ],
+   "defuns": [
+    "clear-mood-times",
+    "update-light-kit",
+    "set-target-light-index",
+    "update-mood-prt-color",
+    "update-mood-palette",
+    "update-mood-sky-texture",
+    "update-mood-fog",
+    "update-mood-quick",
+    "update-mood-interp",
+    "update-mood-flames",
+    "update-mood-light",
+    "update-mood-lava",
+    "update-mood-caustics",
+    "update-mood-default",
+    "update-mood-village2",
+    "update-mood-swamp",
+    "update-mood-village1",
+    "update-mood-jungleb",
+    "update-mood-firecanyon",
+    "update-mood-maincave",
+    "update-mood-darkcave",
+    "update-mood-robocave",
+    "update-mood-village3",
+    "update-mood-ogre",
+    "update-mood-finalboss"
+   ]
+  },
+  {
+   "i": 206,
+   "obj": "weather-part",
+   "rel": "engine/gfx/mood/weather-part",
+   "ok": 10,
+   "gap": 29,
+   "skip": {
+    "debris": 6
+   },
+   "gaps": [
+    {
+     "kind": "defpart",
+     "name": "21",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "22",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "24",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "23",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "25",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "18",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "19",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "26",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "20",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "27",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "28",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "31",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "32",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "29",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "30",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "33",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "34",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "35",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "36",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "37",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "38",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "39",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "40",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "1950",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "1951",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "1952",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "1974",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "1975",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "1976",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    }
+   ],
+   "defuns": [
+    "update-snow",
+    "check-drop-level-rain",
+    "update-rain",
+    "cam-master-effect",
+    "sparticle-track-sun"
+   ]
+  },
+  {
+   "i": 207,
+   "obj": "time-of-day",
+   "rel": "engine/gfx/mood/time-of-day",
+   "ok": 10,
+   "gap": 2,
+   "skip": {
+    "debris": 4,
+    "exec": 3
+   },
+   "gaps": [
+    {
+     "kind": "defstate",
+     "name": "time-of-day-tick",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "init-time-of-day",
+     "err": "The symbol group-stars was looked up as a global variable, but it does not exist."
+    }
+   ],
+   "defuns": [
+    "time-of-day-update",
+    "start-time-of-day",
+    "time-of-day-setup",
+    "set-time-of-day",
+    "init-time-of-day-context",
+    "update-time-of-day"
+   ]
+  },
+  {
+   "i": 208,
+   "obj": "sky-utils",
+   "rel": "engine/gfx/sky/sky-utils",
+   "ok": 6,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": [
+    "sky-set-sun-radii",
+    "sky-set-sun-colors",
+    "sky-set-sun-colors-sun",
+    "sky-set-sun-colors-halo",
+    "sky-set-sun-colors-aurora",
+    "sky-set-orbit"
+   ]
+  },
+  {
+   "i": 209,
+   "obj": "sky",
+   "rel": "engine/gfx/sky/sky",
+   "ok": 4,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "new": 1,
+    "exec": 6
+   },
+   "gaps": [],
+   "defuns": [
+    "sky-make-sun-data",
+    "sky-make-moon-data",
+    "sky-make-light"
+   ]
+  },
+  {
+   "i": 210,
+   "obj": "sky-tng",
+   "rel": "engine/gfx/sky/sky-tng",
+   "ok": 5,
+   "gap": 5,
+   "skip": {
+    "debris": 7,
+    "new": 6,
+    "exec": 8
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "init-sky-tng-data",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x3000400000008001"
+    },
+    {
+     "kind": "defun",
+     "name": "render-sky-tng",
+     "err": "No method or function named set-sky-vf27 for type (pointer uint128)"
+    },
+    {
+     "kind": "defun",
+     "name": "copy-sky-texture",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x8000000068"
+    },
+    {
+     "kind": "defun",
+     "name": "copy-cloud-texture",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x8000000068"
+    },
+    {
+     "kind": "defun",
+     "name": "make-sky-textures",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x1000000000008001"
+    }
+   ],
+   "defuns": [
+    "update-sky-tng-data",
+    "close-sky-buffer",
+    "sky-tng-setup-cloud-layer",
+    "sky-tng-setup-clouds"
+   ]
+  },
+  {
+   "i": 211,
+   "obj": "load-boundary-h",
+   "rel": "engine/level/load-boundary-h",
+   "ok": 8,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "dup": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 212,
+   "obj": "load-boundary",
+   "rel": "engine/level/load-boundary",
+   "ok": 61,
+   "gap": 5,
+   "skip": {
+    "debris": 7,
+    "new": 3,
+    "exec": 5
+   },
+   "gaps": [
+    {
+     "kind": "defun-debug",
+     "name": "add-boundary-shader",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x5000000000000001"
+    },
+    {
+     "kind": "defun-debug",
+     "name": "draw-boundary-side",
+     "err": "No method or function named set-sky-vf27 for type (pointer uint128)"
+    },
+    {
+     "kind": "defun-debug",
+     "name": "draw-boundary-cap",
+     "err": "No method or function named set-sky-vf27 for type (pointer uint128)"
+    },
+    {
+     "kind": "defun-debug",
+     "name": "render-boundary",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x3000000000008001"
+    },
+    {
+     "kind": "defmethod",
+     "name": "execute-command ((this",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    }
+   ],
+   "defuns": [
+    "boundary-set-color",
+    "format-boundary-cmd",
+    "edit-load-boundaries",
+    "copy-load-command!",
+    "copy-load-boundary!",
+    "replace-load-boundary",
+    "lb-del",
+    "lb-add-vtx-before",
+    "lb-add-vtx-after",
+    "lb-del-vtx",
+    "save-boundary-cmd",
+    "load-boundary-from-template",
+    "---lb-save",
+    "lb-add",
+    "lb-add-plane",
+    "lb-add-load",
+    "lb-add-load-plane",
+    "lb-flip",
+    "lb-set-camera",
+    "lb-set-player",
+    "lb-copy",
+    "render-boundaries",
+    "find-bounding-circle",
+    "triangulate-boundary",
+    "try-corner",
+    "split-monotone-polygon",
+    "fix-boundary-normals",
+    "point-in-polygon",
+    "check-closed-boundary",
+    "check-open-boundary",
+    "command-get-int",
+    "command-get-float",
+    "command-get-time",
+    "command-get-param",
+    "command-get-quoted-param",
+    "load-state-want-levels",
+    "load-state-want-display-level",
+    "load-state-want-vis",
+    "load-state-want-force-vis",
+    "command-list-get-process",
+    "check-boundary"
+   ]
+  },
+  {
+   "i": 213,
+   "obj": "load-boundary-data",
+   "rel": "engine/level/load-boundary-data",
+   "ok": 1,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 214,
+   "obj": "level-info",
+   "rel": "engine/level/level-info",
+   "ok": 1,
+   "gap": 0,
+   "skip": {
+    "debris": 6,
+    "new": 27,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 215,
+   "obj": "level",
+   "rel": "engine/level/level",
+   "ok": 49,
+   "gap": 0,
+   "skip": {
+    "debris": 11,
+    "new": 1,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "lookup-level-info",
+    "remap-level-name",
+    "add-bsp-drawable",
+    "load-vis-info",
+    "level-update-after-load",
+    "bg",
+    "play",
+    "update-sound-banks",
+    "show-level"
+   ]
+  },
+  {
+   "i": 216,
+   "obj": "text",
+   "rel": "engine/ui/text",
+   "ok": 14,
+   "gap": 3,
+   "skip": {
+    "debris": 5,
+    "new": 2,
+    "exec": 1
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "lookup-text-impl!",
+     "err": "The symbol *fallback-text* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun",
+     "name": "load-level-text-files",
+     "err": "The symbol *fallback-text-heap* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defun",
+     "name": "print-game-text",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    }
+   ],
+   "defuns": [
+    "load-game-text-info",
+    "draw-debug-text-box",
+    "set-font-color-alpha",
+    "print-game-text-scaled",
+    "disable-level-text-file-loading",
+    "enable-level-text-file-loading"
+   ]
+  },
+  {
+   "i": 217,
+   "obj": "collide-probe",
+   "rel": "engine/collide/collide-probe",
+   "ok": 21,
+   "gap": 0,
+   "skip": {
+    "debris": 8,
+    "new": 1,
+    "exec": 2
+   },
+   "gaps": [],
+   "defuns": [
+    "creates-new-method?",
+    "overrides-parent-method?",
+    "describe-methods",
+    "indent-to",
+    "probe-traverse-inline-array-node",
+    "probe-traverse-collide-fragment",
+    "print-out",
+    "collide-probe-instance-tie-collide-frags",
+    "collide-probe-collide-fragment-tree-make-list",
+    "collide-probe-instance-tie-tree-make-list",
+    "collide-upload-vu0",
+    "collide-probe-make-list",
+    "distc",
+    "interpolate",
+    "misty-ambush-height",
+    "misty-ambush-height-probe",
+    "pke-collide-test"
+   ]
+  },
+  {
+   "i": 218,
+   "obj": "collide-frag",
+   "rel": "engine/collide/collide-frag",
+   "ok": 14,
+   "gap": 0,
+   "skip": {
+    "debris": 4
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 219,
+   "obj": "collide-mesh",
+   "rel": "engine/collide/collide-mesh",
+   "ok": 8,
+   "gap": 1,
+   "skip": {
+    "debris": 5,
+    "exec": 4
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "overlap-test ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
+    }
+   ],
+   "defuns": []
+  },
+  {
+   "i": 220,
+   "obj": "collide-touch",
+   "rel": "engine/collide/collide-touch",
+   "ok": 15,
+   "gap": 1,
+   "skip": {
+    "debris": 7
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "send-events-for-touching-shapes ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": []
+  },
+  {
+   "i": 221,
+   "obj": "collide-edge-grab",
+   "rel": "engine/collide/collide-edge-grab",
+   "ok": 8,
+   "gap": 4,
+   "skip": {
+    "debris": 9,
+    "exec": 6
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "check-grab-for-collisions ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "edge-grab-info-method-9 ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "should-add-to-list? ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "debug-draw ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": []
+  },
+  {
+   "i": 222,
+   "obj": "collide-shape",
+   "rel": "engine/collide/collide-shape",
+   "ok": 79,
+   "gap": 5,
+   "skip": {
+    "debris": 12,
+    "new": 3
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "integrate-for-enemy-with-move-to-ground! ((obj",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "build-bounding-box-for-shape ((obj",
+     "err": "The symbol *pc-bounding-box-work* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defmethod",
+     "name": "add-to-bounding-box ((obj",
+     "err": "The symbol *pc-bounding-box-work* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defmethod",
+     "name": "add-to-bounding-box ((obj",
+     "err": "The symbol *pc-bounding-box-work* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defmethod",
+     "name": "add-to-non-empty-bounding-box ((obj",
+     "err": "The symbol *pc-bounding-box-work* was looked up as a global variable, but it does not exist."
+    }
+   ],
+   "defuns": [
+    "find-ground-point",
+    "target-attack-up",
+    "default-collision-reaction",
+    "simple-collision-reaction",
+    "collide-shape-draw-debug-marks",
+    "debug-report-col-stats"
+   ]
+  },
+  {
+   "i": 223,
+   "obj": "collide-shape-rider",
+   "rel": "engine/collide/collide-shape-rider",
+   "ok": 7,
+   "gap": 2,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "detect-riders! ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "pull-riders! ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": []
+  },
+  {
+   "i": 224,
+   "obj": "collide",
+   "rel": "engine/collide/collide",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 225,
+   "obj": "collide-planes",
+   "rel": null,
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "no source in goal_src (skipped)"
+  },
+  {
+   "i": 226,
+   "obj": "merc-death",
+   "rel": "engine/gfx/merc/merc-death",
+   "ok": 3,
+   "gap": 3,
+   "skip": {
+    "debris": 3,
+    "new": 6
+   },
+   "gaps": [
+    {
+     "kind": "defpart",
+     "name": "41",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "42",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "43",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    }
+   ],
+   "defuns": [
+    "birth-func-death-sparks",
+    "merc-death-spawn"
+   ]
+  },
+  {
+   "i": 227,
+   "obj": "water-h",
+   "rel": "engine/common-obs/water-h",
+   "ok": 7,
+   "gap": 0,
+   "skip": {
+    "debris": 5
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 228,
+   "obj": "camera",
+   "rel": "engine/camera/camera",
+   "ok": 43,
+   "gap": 0,
+   "skip": {
+    "debris": 12,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "cam-slave-get-vector-with-offset",
+    "cam-slave-get-flags",
+    "cam-slave-get-float",
+    "cam-slave-get-fov",
+    "cam-slave-get-intro-step",
+    "cam-slave-get-interp-time",
+    "cam-slave-get-rot",
+    "cam-state-from-entity",
+    "parameter-ease-none",
+    "parameter-ease-clamp",
+    "parameter-ease-lerp-clamp",
+    "parameter-ease-sqrt-clamp",
+    "fourth-power",
+    "third-power",
+    "parameter-ease-sqr-clamp",
+    "parameter-ease-sin-clamp",
+    "cam-slave-init-vars",
+    "cam-slave-go",
+    "cam-slave-init",
+    "cam-standard-event-handler",
+    "cam-curve-pos",
+    "cam-curve-setup",
+    "cam-calc-follow!",
+    "mat-remove-z-rot",
+    "slave-matrix-blend-2",
+    "vector-into-frustum-nosmooth!",
+    "slave-set-rotation!",
+    "v-slrp2!",
+    "v-slrp3!"
+   ]
+  },
+  {
+   "i": 229,
+   "obj": "cam-interface",
+   "rel": "engine/camera/cam-interface",
+   "ok": 7,
+   "gap": 0,
+   "skip": {
+    "debris": 8,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "position-in-front-of-camera!",
+    "matrix-local->world",
+    "matrix-world->local",
+    "camera-pos",
+    "math-camera-pos",
+    "camera-angle",
+    "camera-teleport-to-entity"
+   ]
+  },
+  {
+   "i": 230,
+   "obj": "cam-master",
+   "rel": "engine/camera/cam-master",
+   "ok": 14,
+   "gap": 5,
+   "skip": {
+    "debris": 8,
+    "new": 1
+   },
+   "gaps": [
+    {
+     "kind": "defbehavior",
+     "name": "master-track-target",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defun",
+     "name": "in-cam-entity-volume?",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "master-switch-to-entity",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-master-active",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "list-keeper-active",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    }
+   ],
+   "defuns": [
+    "reset-follow",
+    "reset-target-tracking",
+    "reset-drawable-follow",
+    "reset-drawable-tracking",
+    "master-unset-region",
+    "master-base-region",
+    "setup-slave-for-hopefull",
+    "master-is-hopeful-better?",
+    "master-check-regions",
+    "list-keeper-init",
+    "cam-master-init"
+   ]
+  },
+  {
+   "i": 231,
+   "obj": "cam-states",
+   "rel": "engine/camera/cam-states",
+   "ok": 30,
+   "gap": 23,
+   "skip": {
+    "debris": 9,
+    "new": 5
+   },
+   "gaps": [
+    {
+     "kind": "defstate",
+     "name": "cam-fixed",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-fixed-read-entity",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-pov",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-pov180",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-pov-track",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-standoff",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-standoff-read-entity",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-eye",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-billy",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-spline",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-decel",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-endlessfall",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-circular",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-lookat",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defun",
+     "name": "cam-string-find-position-rel!",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defun",
+     "name": "dist-info-print",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "cam-string-find-hidden",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "cam-string-move",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-string",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "cam-stick-code",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-stick",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "cam-bike-code",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-bike",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    }
+   ],
+   "defuns": [
+    "cam-standoff-calc-trans",
+    "cam-circular-position-into-max-angle",
+    "cam-circular-position",
+    "cam-circular-code",
+    "cam-string-set-position-rel!",
+    "string-push-help",
+    "cam-draw-collide-cache",
+    "dist-info-init",
+    "dist-info-valid?",
+    "dist-info-append",
+    "los-cw-ccw",
+    "cam-los-spline-collide",
+    "cam-los-setup-lateral",
+    "cam-los-collide",
+    "cam-string-follow",
+    "cam-string-line-of-sight",
+    "cam-dist-analog-input",
+    "cam-string-joystick",
+    "cam-string-code",
+    "set-string-parms",
+    "cam-calc-bike-follow!"
+   ]
+  },
+  {
+   "i": 232,
+   "obj": "cam-states-dbg",
+   "rel": "engine/camera/cam-states-dbg",
+   "ok": 7,
+   "gap": 3,
+   "skip": {
+    "debris": 4,
+    "new": 4,
+    "exec": 3
+   },
+   "gaps": [
+    {
+     "kind": "defstate",
+     "name": "cam-point-watch",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-free-floating",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-orbit",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    }
+   ],
+   "defuns": [
+    "cam-free-floating-input",
+    "cam-free-floating-move"
+   ]
+  },
+  {
+   "i": 233,
+   "obj": "cam-combiner",
+   "rel": "engine/camera/cam-combiner",
+   "ok": 1,
+   "gap": 1,
+   "skip": {
+    "debris": 4
+   },
+   "gaps": [
+    {
+     "kind": "defstate",
+     "name": "cam-combiner-active",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    }
+   ],
+   "defuns": [
+    "cam-combiner-init"
+   ]
+  },
+  {
+   "i": 234,
+   "obj": "cam-update",
+   "rel": "engine/camera/cam-update",
+   "ok": 10,
+   "gap": 0,
+   "skip": {
+    "debris": 11,
+    "new": 2,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "plane-from-points",
+    "set-point",
+    "update-view-planes",
+    "update-visible",
+    "move-camera-from-pad",
+    "external-cam-reset!",
+    "update-camera"
+   ]
+  },
+  {
+   "i": 235,
+   "obj": "vol-h",
+   "rel": "engine/geometry/vol-h",
+   "ok": 3,
+   "gap": 1,
+   "skip": {
+    "debris": 8
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "new vol-control",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": []
+  },
+  {
+   "i": 236,
+   "obj": "cam-layout",
+   "rel": "engine/camera/cam-layout",
+   "ok": 82,
+   "gap": 6,
+   "skip": {
+    "debris": 5,
+    "exec": 2,
+    "new": 15
+   },
+   "gaps": [
+    {
+     "kind": "defbehavior",
+     "name": "cam-layout-entity-volume-info-create",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "clmf-pos-rot",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0xce6e6b2800000000"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "clmf-cam-flag-toggle",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "clmf-cam-float-adjust",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0xce6e6b2800000000"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "clmf-cam-string",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-layout-active",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    }
+   ],
+   "defuns": [
+    "cam-layout-print",
+    "cam-layout-intersect-dist",
+    "cam-layout-entity-volume-info",
+    "v-slrp!",
+    "interp-test",
+    "interp-test-deg",
+    "cam-layout-entity-info",
+    "clmf-button-test",
+    "clmf-bna",
+    "clmf-implement",
+    "clmf-input",
+    "clmf-next-volume",
+    "clmf-next-vol-dpad",
+    "clmf-to-edit-cam",
+    "clmf-next-entity",
+    "clmf-to-vol-attr",
+    "clmf-to-spline-attr",
+    "clmf-to-intro-attr",
+    "clmf-to-index-attr",
+    "clmf-to-focalpull-attr",
+    "clmf-to-edit",
+    "clmf-to-select",
+    "clmf-look-through",
+    "fov->maya",
+    "cam-layout-save-cam-rot",
+    "cam-layout-save-cam-trans",
+    "cam-layout-save-pivot",
+    "cam-layout-save-align",
+    "cam-layout-save-interesting",
+    "cam-layout-save-fov",
+    "cam-layout-save-focalpull",
+    "cam-layout-save-flags",
+    "cam-layout-save-focalpull-flags",
+    "cam-layout-save-campoints-flags",
+    "cam-layout-save-introsplinetime",
+    "cam-layout-save-introsplineexitval",
+    "cam-layout-save-interptime",
+    "cam-layout-save-splineoffset",
+    "cam-layout-save-spline-follow-dist-offset",
+    "cam-layout-save-campointsoffset",
+    "cam-layout-save-tiltAdjust",
+    "cam-layout-save-stringMinLength",
+    "cam-layout-save-stringMaxLength",
+    "cam-layout-save-stringMinHeight",
+    "cam-layout-save-stringMaxHeight",
+    "cam-layout-save-stringCliffHeight",
+    "cam-layout-save-maxAngle",
+    "clmf-save-single",
+    "clmf-save-one",
+    "clmf-save-all",
+    "clmf-cam-flag",
+    "clmf-cam-meters",
+    "clmf-cam-fov",
+    "clmf-cam-deg",
+    "clmf-cam-intro-time",
+    "clmf-cam-interp-time",
+    "clmf-cam-float",
+    "cam-layout-do-action",
+    "cam-layout-function-call",
+    "cam-layout-do-menu",
+    "cam-layout-init",
+    "cam-layout-stop",
+    "cam-layout-start",
+    "cam-layout-restart"
+   ]
+  },
+  {
+   "i": 237,
+   "obj": "cam-debug",
+   "rel": "engine/camera/cam-debug",
+   "ok": 42,
+   "gap": 3,
+   "skip": {
+    "debris": 9,
+    "exec": 9,
+    "new": 1,
+    "dup": 1
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "cam-line-dma",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x4000400000008001"
+    },
+    {
+     "kind": "defun",
+     "name": "cam-collision-record-draw",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defun",
+     "name": "camera-master-debug",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": [
+    "cam-slave-options->string",
+    "cam-index-options->string",
+    "slave-los-state->string",
+    "camera-line2d",
+    "camera-plot-float-func",
+    "camera-line-setup",
+    "camera-line-draw",
+    "camera-line",
+    "camera-line-rel",
+    "camera-line-rel-len",
+    "camera-sphere",
+    "camera-cross",
+    "camera-bounding-box-draw",
+    "cam-debug-reset-coll-tri",
+    "cam-debug-add-los-tri",
+    "cam-debug-add-coll-tri",
+    "cam-debug-draw-tris",
+    "camera-fov-draw",
+    "camera-fov-frame",
+    "debug-euler",
+    "bike-cam-limit",
+    "camera-slave-debug",
+    "master-draw-coordinates",
+    "cam-collision-record-save",
+    "cam-collision-record-step",
+    "debug-set-camera-pos-rot!"
+   ]
+  },
+  {
+   "i": 238,
+   "obj": "cam-start",
+   "rel": "engine/camera/cam-start",
+   "ok": 2,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "cam-stop",
+    "cam-start"
+   ]
+  },
+  {
+   "i": 239,
+   "obj": "process-drawable",
+   "rel": "engine/common-obs/process-drawable",
+   "ok": 46,
+   "gap": 6,
+   "skip": {
+    "debris": 9,
+    "cond-new": 1,
+    "exec": 1
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "setup-lods! ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "execute-math-engine",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "do-joint-math! ((obj",
+     "err": "The symbol *display-bones* was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defstate",
+     "name": "process-drawable-art-error",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "process-drawable-idle",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "ja-post",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": [
+    "cspace-by-name",
+    "cspace-index-by-name",
+    "vector<-cspace!",
+    "vector<-cspace+vector!",
+    "cspace-children",
+    "make-nodes-from-jg",
+    "fill-skeleton-cache",
+    "draw-joint-spheres",
+    "ja-done?",
+    "ja-min?",
+    "ja-max?",
+    "ja-num-frames",
+    "ja-frame-num",
+    "ja-aframe-num",
+    "ja-aframe",
+    "ja-speed",
+    "ja-step",
+    "ja-channel-set!",
+    "ja-channel-push!",
+    "joint-control-reset!",
+    "ja-group-size",
+    "ja-eval",
+    "ja-blend-eval",
+    "anim-loop",
+    "transform-post",
+    "rider-trans",
+    "rider-post",
+    "pusher-post",
+    "process-drawable-delay-player",
+    "process-drawable-fuel-cell-handler",
+    "process-drawable-birth-fuel-cell",
+    "process-drawable-valid?"
+   ]
+  },
+  {
+   "i": 240,
+   "obj": "hint-control",
+   "rel": "engine/game/task/hint-control",
+   "ok": 6,
+   "gap": 0,
+   "skip": {
+    "debris": 6,
+    "exec": 2
+   },
+   "gaps": [],
+   "defuns": [
+    "find-hint-control-index",
+    "start-hint-timer",
+    "increment-success-for-hint",
+    "can-hint-be-played?",
+    "reset-all-hint-controls",
+    "update-task-hints"
+   ]
+  },
+  {
+   "i": 241,
+   "obj": "ambient",
+   "rel": "engine/entity/ambient",
+   "ok": 28,
+   "gap": 13,
+   "skip": {
+    "debris": 6
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "level-hint-task-process",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "can-grab-display?",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "print-text ((this",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defstate",
+     "name": "level-hint-normal",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "level-hint-sidekick",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "level-hint-ambient-sound",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "level-hint-error",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "level-hint-exit",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defun",
+     "name": "ambient-type-sound",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "ambient-type-sound-loop",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "ambient-type-light",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "ambient-type-dark",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "ambient-type-weather-off",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": [
+    "level-hint-process-cmd",
+    "level-hint-surpress!",
+    "level-hint-displayed?",
+    "level-hint-spawn",
+    "ambient-hint-spawn",
+    "kill-current-level-hint",
+    "level-hint-init-by-other",
+    "ambient-hint-init-by-other",
+    "ambient-type-error",
+    "ambient-type-poi",
+    "ambient-type-hint",
+    "ambient-type-ocean-off",
+    "ambient-type-ocean-near-off",
+    "ambient-type-music"
+   ]
+  },
+  {
+   "i": 242,
+   "obj": "assert",
+   "rel": "engine/debug/assert",
+   "ok": 3,
+   "gap": 2,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "__assert-min-max-range-float",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defun",
+     "name": "__assert-min-max-range-int",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    }
+   ],
+   "defuns": [
+    "__assert",
+    "__assert-zero-lim-range-int"
+   ]
+  },
+  {
+   "i": 243,
+   "obj": "generic-obs",
+   "rel": "engine/common-obs/generic-obs",
+   "ok": 32,
+   "gap": 38,
+   "skip": {
+    "debris": 7,
+    "new": 2
+   },
+   "gaps": [
+    {
+     "kind": "defbehavior",
+     "name": "clone-anim-once",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "clone-anim",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defstate",
+     "name": "swingpole-stance",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "swingpole-active",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "die",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "manipy-idle",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "manipy-init",
+     "err": "The symbol process-drawable-joint-callback-pc was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defstate",
+     "name": "part-tracker-process",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "part-tracker-init",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "command-get-process",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "process-grab?",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "camera-look-at",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "camera-pov-from",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "camera-anim",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defmethod",
+     "name": "eval ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defstate",
+     "name": "camera-tracker-process",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "med-res-level-idle",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "part-spawner-active",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "45",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "50",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "46",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "47",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "48",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "49",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "51",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "52",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "53",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "54",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "55",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-launcher-shortfall",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-launcher-longfall",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "launcher-idle",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "launcher-active",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "launcher-deactivated",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defmethod",
+     "name": "init-from-entity! ((this",
+     "err": "The symbol group-beach-launcher was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defbehavior",
+     "name": "launcher-init-by-other",
+     "err": "The symbol group-beach-launcher was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defstate",
+     "name": "touch-tracker-idle",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2528",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    }
+   ],
+   "defuns": [
+    "part-tracker-notify",
+    "command-get-camera",
+    "command-get-trans",
+    "process-release?",
+    "camera-change-to",
+    "ja-anim-done?",
+    "camera-tracker-init",
+    "cam-launcher-joystick",
+    "cam-launcher-long-joystick",
+    "touch-tracker-init",
+    "process-drawable-random-point!",
+    "process-drawable-pair-random-point!",
+    "birth-func-set-quat",
+    "draw-eco-beam"
+   ]
+  },
+  {
+   "i": 244,
+   "obj": "target-util",
+   "rel": "engine/target/target-util",
+   "ok": 33,
+   "gap": 3,
+   "skip": {
+    "debris": 6,
+    "new": 2
+   },
+   "gaps": [
+    {
+     "kind": "defskelgroup",
+     "name": "*jchar-sg*",
+     "err": "[GOOS] Evaluation error on art-elt-index: symbol is not defined"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "fall-test",
+     "err": "The symbol eichar-attack-punch-ja was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defmethod",
+     "name": "combine! ((this",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": [
+    "target-start-attack",
+    "target-danger-set!",
+    "target-collide-set!",
+    "target-align-vel-z-adjust",
+    "average-turn-angle",
+    "can-play-stance-amibent?",
+    "can-jump?",
+    "move-legs?",
+    "target-height-above-ground",
+    "slide-down-test",
+    "smack-surface?",
+    "can-wheel?",
+    "can-duck?",
+    "can-exit-duck?",
+    "can-hands?",
+    "can-feet?",
+    "vector-local+!",
+    "move-forward",
+    "set-forward-vel",
+    "delete-back-vel",
+    "set-side-vel",
+    "target-timed-invulnerable",
+    "target-timed-invulnerable-off",
+    "ground-tween-initialize",
+    "ground-tween-update",
+    "target-pos",
+    "target-cam-pos",
+    "target-joint-pos",
+    "target-rot"
+   ]
+  },
+  {
+   "i": 245,
+   "obj": "target-part",
+   "rel": "engine/target/target-part",
+   "ok": 57,
+   "gap": 81,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [
+    {
+     "kind": "defpart",
+     "name": "56",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "58",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "57",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "59",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "60",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "62",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "61",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "63",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "64",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "65",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "67",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "66",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "68",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "69",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "72",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "71",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "73",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "74",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "75",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2371",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2372",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2370",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "76",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "77",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "78",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "79",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "80",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "81",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "82",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "83",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "85",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "86",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2373",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2374",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "87",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2376",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2375",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "84",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "90",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "91",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "89",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2377",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "92",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "93",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "88",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "94",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2378",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2379",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "95",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2253",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "96",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2250",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "97)",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "98)",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "99)",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "100",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "101",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2380",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2381",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "102",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "103",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "104",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2382",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2383",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "105",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "106",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2265",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2262",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "107",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2006",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2003",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2004",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2005",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2007",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2002",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2008",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "process-drawable-burn-effect",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x6e7275622d746567"
+    },
+    {
+     "kind": "defpart",
+     "name": "2391",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2474",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2475",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    },
+    {
+     "kind": "defpart",
+     "name": "2476",
+     "err": "[GOOS] Evaluation error on *last-field-id*: symbol is not defined"
+    }
+   ],
+   "defuns": [
+    "birth-func-copy-target-y-rot",
+    "birth-func-ground-orient",
+    "birth-func-target-orient",
+    "birth-func-vector-orient",
+    "part-tracker-track-target-joint"
+   ]
+  },
+  {
+   "i": 246,
+   "obj": "collide-reaction-target",
+   "rel": "engine/target/collide-reaction-target",
+   "ok": 3,
+   "gap": 1,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "target-collision-reaction",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": [
+    "collide-shape-moving-angle-set!",
+    "target-collision-low-coverage",
+    "target-collision-no-reaction"
+   ]
+  },
+  {
+   "i": 247,
+   "obj": "logic-target",
+   "rel": "engine/target/logic-target",
+   "ok": 35,
+   "gap": 4,
+   "skip": {
+    "debris": 9
+   },
+   "gaps": [
+    {
+     "kind": "defun-debug",
+     "name": "print-history",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defun-debug",
+     "name": "target-print-stats",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "target-compute-pole",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "init-target",
+     "err": "get_size_in_memory called on NullType"
+    }
+   ],
+   "defuns": [
+    "build-conversions",
+    "vector-turn-to",
+    "reverse-conversions",
+    "draw-history",
+    "read-pad",
+    "warp-vector-into-surface!",
+    "vector<-pad-in-surface!",
+    "local-pad-angle",
+    "turn-around?",
+    "target-move-dist",
+    "turn-to-vector",
+    "add-thrust",
+    "add-gravity",
+    "target-compute-slopes",
+    "do-rotations1",
+    "do-rotations2",
+    "level-setup",
+    "flag-setup",
+    "post-flag-setup",
+    "bend-gravity",
+    "target-compute-edge",
+    "target-compute-edge-rider",
+    "target-calc-camera-pos",
+    "joint-points",
+    "target-real-post",
+    "target-post",
+    "target-swim-post",
+    "target-no-stick-post",
+    "target-no-move-post",
+    "target-slide-down-post",
+    "target-no-ja-move-post",
+    "reset-target-state",
+    "stop",
+    "start"
+   ]
+  },
+  {
+   "i": 248,
+   "obj": "sidekick",
+   "rel": "engine/target/sidekick",
+   "ok": 4,
+   "gap": 2,
+   "skip": {
+    "debris": 4
+   },
+   "gaps": [
+    {
+     "kind": "defstate",
+     "name": "sidekick-clone",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defskelgroup",
+     "name": "*sidekick-sg*",
+     "err": "[GOOS] Evaluation error on art-elt-index: symbol is not defined"
+    }
+   ],
+   "defuns": [
+    "cspace<-cspace+quaternion!",
+    "init-sidekick",
+    "starts"
+   ]
+  },
+  {
+   "i": 249,
+   "obj": "voicebox",
+   "rel": "engine/common-obs/voicebox",
+   "ok": 4,
+   "gap": 7,
+   "skip": {
+    "debris": 5
+   },
+   "gaps": [
+    {
+     "kind": "defstate",
+     "name": "empty-state",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defskelgroup",
+     "name": "*voicebox-sg*",
+     "err": "[GOOS] Evaluation error on art-elt-index: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "enter",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "idle",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "exit",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "cam-voicebox",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defun",
+     "name": "voicebox-spawn",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": [
+    "voicebox-track",
+    "voicebox-init-by-other"
+   ]
+  },
+  {
+   "i": 250,
+   "obj": "target-handler",
+   "rel": "engine/target/target-handler",
+   "ok": 9,
+   "gap": 6,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [
+    {
+     "kind": "defbehavior",
+     "name": "target-generic-event-handler",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "target-shoved",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "target-attacked",
+     "err": "The symbol group-target-hit was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defbehavior",
+     "name": "target-send-attack",
+     "err": "The symbol group-spin-hit was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defbehavior",
+     "name": "target-standard-event-handler",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "target-bonk-event-handler",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x6e6f6c2d706d756a"
+    }
+   ],
+   "defuns": [
+    "get-intersect-point",
+    "target-apply-tongue",
+    "target-dangerous-event-handler",
+    "target-jump-event-handler",
+    "target-walk-event-handler",
+    "target-exit",
+    "target-state-hook-exit",
+    "target-effect-exit"
+   ]
+  },
+  {
+   "i": 251,
+   "obj": "target",
+   "rel": "engine/target/target",
+   "ok": 7,
+   "gap": 28,
+   "skip": {
+    "debris": 3,
+    "dup": 6
+   },
+   "gaps": [
+    {
+     "kind": "defbehavior",
+     "name": "target-falling-anim",
+     "err": "The symbol eichar-jump-loop-ja was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defbehavior",
+     "name": "target-falling-anim-trans",
+     "err": "The symbol eichar-jump-loop-ja was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defbehavior",
+     "name": "target-falling-trans",
+     "err": "[GOOS] Evaluation error on generate-frame-checks: symbol is not defined"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "target-hit-ground-anim",
+     "err": "The symbol eichar-flop-down-ja was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defstate",
+     "name": "target-startup",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-stance",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-walk",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-turn-around",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-slide-down",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-duck-stance",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-duck-walk",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-jump",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-jump-forward",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-double-jump",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-high-jump",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-duck-high-jump",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-duck-high-jump-jump",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-falling",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-hit-ground",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-attack",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-running-attack",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-attack-air",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-attack-uppercut",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-attack-uppercut-jump",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-flop",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-flop-hit-ground",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-wheel",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-wheel-flip",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    }
+   ],
+   "defuns": [
+    "init-var-jump",
+    "mod-var-jump"
+   ]
+  },
+  {
+   "i": 252,
+   "obj": "target2",
+   "rel": "engine/target/target2",
+   "ok": 7,
+   "gap": 38,
+   "skip": {
+    "debris": 5,
+    "new": 1
+   },
+   "gaps": [
+    {
+     "kind": "defstate",
+     "name": "target-load-wait",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-stance-ambient",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "first-person-hud-init-by-other",
+     "err": "The symbol group-part-first-person-hud-left was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defstate",
+     "name": "hud-waiting",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "hud-coming-in",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "hud-normal",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "hud-going-out",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defun",
+     "name": "part-first-person-hud-left-func",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "part-first-person-hud-right-func",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "part-first-person-hud-selector-func",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-stance-look-around",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-look-around",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-billy-game",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-grab",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-pole-cycle",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-pole-flip-up",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-pole-flip-up-jump",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-pole-flip-forward",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-pole-flip-forward-jump",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-edge-grab",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-edge-grab-jump",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-edge-grab-off",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-yellow-blast",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-yellow-jump-blast",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-eco-powerup",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-wade-stance",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-wade-walk",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-swim-stance",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-swim-walk",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-swim-down",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-swim-up",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-swim-jump-jump",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-swim-jump",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-hit-ground-hard",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-launch",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-periscope",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-play-anim",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-clone-anim",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    }
+   ],
+   "defuns": [
+    "target-swim-tilt"
+   ]
+  },
+  {
+   "i": 253,
+   "obj": "target-death",
+   "rel": "engine/target/target-death",
+   "ok": 7,
+   "gap": 7,
+   "skip": {
+    "debris": 6,
+    "new": 3,
+    "exec": 1
+   },
+   "gaps": [
+    {
+     "kind": "defskelgroup",
+     "name": "*deathcam-sg*",
+     "err": "[GOOS] Evaluation error on art-elt-index: symbol is not defined"
+    },
+    {
+     "kind": "defstate",
+     "name": "target-continue",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "target-hit-effect",
+     "err": "The symbol group-target-hit was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defbehavior",
+     "name": "target-hit-setup-anim",
+     "err": "The symbol eichar-hit-from-back-ja was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defstate",
+     "name": "target-hit",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "target-death-anim",
+     "err": "The symbol eichar-deatha-ja was looked up as a global variable, but it does not exist."
+    },
+    {
+     "kind": "defstate",
+     "name": "target-death",
+     "err": "[GOOS] Evaluation error on *defstate-type-stack*: symbol is not defined"
+    }
+   ],
+   "defuns": [
+    "next-level",
+    "velocity-set-to-target!",
+    "target-hit-push",
+    "target-hit-orient",
+    "target-hit-move",
+    "death-movie-remap"
+   ]
+  },
+  {
+   "i": 254,
+   "obj": "menu",
+   "rel": "engine/debug/menu",
+   "ok": 57,
+   "gap": 1,
+   "skip": {
+    "debris": 4,
+    "exec": 1
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "new debug-menu-context",
+     "err": "Error during codegen: vector::_M_range_check: __n (which is 0) >= this->size() (which is 0)"
+    }
+   ],
+   "defuns": [
+    "debug-menu-item-var-update-display-str",
+    "debug-menu-item-var-make-int",
+    "debug-menu-item-var-make-float",
+    "debug-menu-context-grab-joypad",
+    "debug-menu-context-release-joypad",
+    "debug-menu-item-get-max-width",
+    "debug-menu-context-default-selection",
+    "debug-menu-rebuild",
+    "debug-menu-context-set-root-menu",
+    "debug-menu-append-item",
+    "debug-menu-remove-all-items",
+    "debug-menu-func-decode",
+    "debug-menu-find-from-template",
+    "debug-menu-item-submenu-render",
+    "debug-menu-item-function-render",
+    "debug-menu-item-flag-render",
+    "debug-menu-item-var-render",
+    "debug-menu-item-render",
+    "debug-menu-render",
+    "debug-menu-context-render",
+    "debug-menu-context-select-next-or-prev-item",
+    "debug-menu-context-select-new-item",
+    "debug-menu-context-open-submenu",
+    "debug-menu-context-close-submenu",
+    "debug-menu-item-submenu-msg",
+    "debug-menu-item-function-msg",
+    "debug-menu-item-flag-msg",
+    "debug-menu-item-var-joypad-handler",
+    "debug-menu-item-var-msg",
+    "debug-menu-item-send-msg",
+    "debug-menu-context-send-msg",
+    "debug-menu-context-activate-selection",
+    "debug-menus-default-joypad-func",
+    "debug-menus-active",
+    "debug-menus-handler"
+   ]
+  },
+  {
+   "i": 255,
+   "obj": "drawable",
+   "rel": "engine/draw/drawable",
+   "ok": 39,
+   "gap": 9,
+   "skip": {
+    "debris": 10,
+    "exec": 8,
+    "new": 1,
+    "dup": 2
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "guard-band-cull",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
+    },
+    {
+     "kind": "defun",
+     "name": "sphere-in-view-frustum?",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
+    },
+    {
+     "kind": "defun",
+     "name": "line-in-view-frustum?",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
+    },
+    {
+     "kind": "defun",
+     "name": "dma-add-process-drawable",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "dma-add-process-drawable-hud-merc",
+     "err": "No method or function named draw-bones-hud-merc for type draw-control"
+    },
+    {
+     "kind": "defun",
+     "name": "real-main-draw-hook",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x3000000000008001"
+    },
+    {
+     "kind": "defun",
+     "name": "debug-init-buffer",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x2000000000008001"
+    },
+    {
+     "kind": "defun",
+     "name": "display-frame-start",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    },
+    {
+     "kind": "defun",
+     "name": "display-frame-finish",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+    }
+   ],
+   "defuns": [
+    "sphere-cull",
+    "vis-cull",
+    "error-sphere",
+    "find-instance-by-name",
+    "find-instance-by-index",
+    "prototype-bucket-type",
+    "prototype-bucket-recalc-fields",
+    "dma-add-process-drawable-hud",
+    "add-process-drawable",
+    "foreground-engine-execute",
+    "main-debug-hook",
+    "main-draw-hook",
+    "determine-pause-mode",
+    "display-sync",
+    "swap-display",
+    "marks-cam-restore",
+    "eddie-cam-restore",
+    "gregs-jungle-cam-restore",
+    "gregs-village1-cam-restore",
+    "gregs-texture-cam-restore",
+    "gregs-texture2-cam-restore",
+    "cave-cam-restore",
+    "paals-cam-restore"
+   ]
+  },
+  {
+   "i": 256,
+   "obj": "drawable-group",
+   "rel": "engine/draw/drawable-group",
+   "ok": 11,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 257,
+   "obj": "drawable-inline-array",
+   "rel": "engine/draw/drawable-inline-array",
+   "ok": 5,
+   "gap": 0,
+   "skip": {
+    "debris": 4
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 258,
+   "obj": "drawable-tree",
+   "rel": "engine/draw/drawable-tree",
+   "ok": 4,
+   "gap": 0,
+   "skip": {
+    "debris": 4
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 259,
+   "obj": "prototype",
+   "rel": "engine/gfx/background/prototype",
+   "ok": 6,
+   "gap": 0,
+   "skip": {
+    "debris": 4
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 260,
+   "obj": "main-collide",
+   "rel": "engine/collide/main-collide",
+   "ok": 0,
+   "gap": 3,
+   "skip": {
+    "debris": 7
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "drawable-sphere-box-intersect?",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
+    },
+    {
+     "kind": "defun",
+     "name": "instance-sphere-box-intersect?",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
+    },
+    {
+     "kind": "defun",
+     "name": "instance-tfragment-add-debug-sphere",
+     "err": "Error during codegen: do_codegen_armv6: unsupported IR: Int128Math3Asm kind (G1 implements PSUBW/PEXTLW/PEXTUW/PCPYLD/PCPYUD)"
+    }
+   ],
+   "defuns": []
+  },
+  {
+   "i": 261,
+   "obj": "video",
+   "rel": "engine/gfx/hw/video",
+   "ok": 4,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": [
+    "set-video-mode",
+    "get-video-mode",
+    "set-aspect-ratio",
+    "get-aspect-ratio"
+   ]
+  },
+  {
+   "i": 262,
+   "obj": "main",
+   "rel": "engine/game/main",
+   "ok": 16,
+   "gap": 2,
+   "skip": {
+    "debris": 10,
+    "new": 1
+   },
+   "gaps": [
+    {
+     "kind": "defun",
+     "name": "main-cheats",
+     "err": "Error during codegen: do_codegen_armv6: LoadConstant64 with a true 64-bit value on a 32-bit target: 0x6d2d7463656c6573"
+    },
+    {
+     "kind": "defbehavior",
+     "name": "display-loop",
+     "err": "The symbol *entity-debug-inspect* was looked up as a global variable, but it does not exist."
+    }
+   ],
+   "defuns": [
+    "set-letterbox-frames",
+    "letterbox",
+    "set-blackout-frames",
+    "blackout",
+    "paused?",
+    "movie?",
+    "set-master-mode",
+    "toggle-pause",
+    "on",
+    "off"
+   ]
+  }
+ ]
+}

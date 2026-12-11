@@ -1,0 +1,12 @@
+;; ---- Build 78: DGO data in the PS2 object layout (tools/rung3/b78-dgo-tests.gc) ----
+;; Appended to the gate corpus by scripts/hostgate.sh. The gate links a
+;; synthetic V4 DGO object (tools/rung3/mk_synth_dgo.py) whose bytes are
+;; laid out like the disc's level data: type word at data+0, object at
+;; data+4. These read it the way the game's compiled code reads level
+;; data, so they only pass if the ARM compiler and the linker agree with
+;; the PS2 layout.
+(defun gk-b78-dgo-type-ok ((obj basic))
+  (if (= (-> obj type) proper-pair) 1 0))
+
+(defun gk-b78-dgo-sum ((obj proper-pair))
+  (+ (-> obj first) (* 100 (-> obj second))))

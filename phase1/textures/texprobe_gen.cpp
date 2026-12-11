@@ -677,7 +677,7 @@ static_assert(sizeof(ProbeTexRecord) == 76, "J3DT record is 76 B");
 
 int main(int argc, char** argv) {
   if (argc < 4) {
-    fprintf(stderr, "usage: texprobe_gen <out.j3dt> <out-sheet.ppm> <out-map.txt>\n");
+    fprintf(stderr, "usage: texprobe_gen <out.j3dt> <out-sheet.ppm> <out-map.txt> [out-rgba8.j3dt]\n");
     return 2;
   }
   static const char* kNames[8] = {"red",   "green", "blue", "magenta",
@@ -767,6 +767,55 @@ int main(int argc, char** argv) {
   fprintf(pf, "P6\n%d %d\n255\n", sw, sh);
   fwrite(sheet.data(), 1, sheet.size(), pf);
   fclose(pf);
+
+  // Build 42 (class 42 A/B): the twin bundle — every panel as the
+  // HOST-DECODED image (decoded[], the software decode of the ETC1/
+  // ETC1A4 payload) uploaded as GPU_RGBA8. Drawing the ETC1 set and
+  // this set side by side splits PICA base-level ETC1 decode from
+  // TEV/combine with no framebuffer read: ETC1 garbles + RGBA8 clean
+  // = decode fault; both garble = TEV; both clean = sampler fine
+  // (the fault is then in the world path, not the sampler).
+  if (argc > 4) {
+    std::vector<Built> twin;
+    for (auto& b : built) {
+      Built r;
+      r.rec = b.rec;
+      // ETC1A4 panels decode with premultiplied-style alpha in
+      // decoded[]; keep the same has_alpha flag so the harness
+      // treats them identically.
+      r.rec.format = (uint32_t)FMT_RGBA8;
+      r.rec.data_bytes = (uint32_t)b.decoded.size(); // W*H*4
+      r.rec.name; // keep name, suffix changed below
+      std::string nm = b.rec.name;
+      auto pos = nm.rfind(':');
+      if (pos != std::string::npos) nm = nm.substr(0, pos + 1) + "rgba8";
+      memset(r.rec.name, 0, sizeof(r.rec.name));
+      snprintf(r.rec.name, sizeof(r.rec.name), "%s", nm.c_str());
+      r.payload = b.decoded;
+      r.decoded = b.decoded;
+      twin.push_back(std::move(r));
+    }
+    uint32_t off2 = 24 + (uint32_t)twin.size() * 76;
+    for (auto& b : twin) {
+      if (off2 & 7) { fprintf(stderr, "twin offset %u not 8-aligned\n", off2); return 1; }
+      b.rec.data_offset = off2;
+      off2 += b.rec.data_bytes;
+    }
+    FILE* f2 = fopen(argv[4], "wb");
+    if (!f2) { perror("fopen rgba8 j3dt"); return 1; }
+    ProbeBundleHeader hdr2;
+    memcpy(hdr2.magic, "J3DT", 4);
+    hdr2.version = 1;
+    hdr2.tex_count = (uint32_t)twin.size();
+    hdr2.index_tex_count = 0;
+    hdr2.total_bytes = off2;
+    hdr2.reserved = 0;
+    fwrite(&hdr2, sizeof(hdr2), 1, f2);
+    for (auto& b : twin) fwrite(&b.rec, sizeof(b.rec), 1, f2);
+    for (auto& b : twin) fwrite(b.payload.data(), 1, b.payload.size(), f2);
+    fclose(f2);
+    printf("probe-rgba8.j3dt: %zu textures, %u B total\n", twin.size(), off2);
+  }
 
   FILE* mf = fopen(argv[3], "w");
   if (!mf) { perror("fopen map"); return 1; }

@@ -1,0 +1,1265 @@
+JakP0-Build 50 (B45 menu + texture reflush; heap pin + B36-matched libctru)
+HEAPGRANT remaining=184991744 heap=100663296 linear=84328448 (pinned to B36's split; libctru 2.7.0's unclamped auto split would have been heap=151437312 linear=33554432)
+selector levels found=4 (village1 village2 lavatube citadel )
+INITSTEP pre lfree=0
+INITSTEP gfx lfree=82715648
+INITSTEP c3d lfree=78521344
+INITSTEP scan lfree=78521344
+INITSTEP bootgfx lfree=78518272
+FB bottom=0x14119400
+AFFINITY declared mask=0x3 core2_access=1 (jak-178.rsf)
+AFFINITY granted res=0x00000000 mask=[3,0,0,0] ideal_res=0x00000000 ideal=0
+AFFINITY create core=1 res=0xe0a01839 REFUSED
+AFFINITY create core=2 res=0x00000000 GRANTED
+AFFINITY verdict loader_core=2 (loader gets a core of its own)
+LOGWRITER on core=2 ring=64 KiB -- flight log writes run here; the render thread never touches the SD card for logging
+SELECT level=village1 geo=village1-full-shrub-geo0.bin
+LOADARM level=village1 vstream=1 lod=-1 texmip=-1 (config vstream=-1 lod=-1 texmip=-1)
+HEAP level=village1 lfree=78518272
+LOADPROGRESS Geometry 0/17
+LOADPROGRESS Geometry 1/17
+LOADPROGRESS Geometry 5/17
+LOADPROGRESS Geometry 6/17
+LOADPROGRESS Geometry 7/17
+LOADPROGRESS Geometry 8/17
+LOADPROGRESS Geometry 9/17
+LOADPROGRESS Geometry 10/17
+LOADPROGRESS Geometry 11/17
+LOADPROGRESS Geometry 12/17
+LOADPROGRESS Geometry 13/17
+LOADPROGRESS Geometry 14/17
+LOADPROGRESS Geometry 15/17
+LOADPROGRESS Geometry 16/17
+LOADPROGRESS Geometry 17/17
+LOD on level=village1 trees=8 entry_geo=[4 2 2] bands=55/130 hyst=12 spheres_total=11983
+VSINSTALL chunk=0 geo=0 bytes=2119280 ms=193.2
+VSINSTALL chunk=1 geo=0 bytes=686424 ms=67.9
+VSINSTALL chunk=2 geo=1 bytes=3568 ms=9.5
+VSINSTALL chunk=3 geo=2 bytes=108136 ms=18.5
+VSINSTALL chunk=4 geo=2 bytes=7544 ms=9.5
+VSINSTALL chunk=5 geo=0 bytes=1531928 ms=141.7
+VSINSTALL chunk=6 geo=0 bytes=2057264 ms=186.7
+VSINSTALL chunk=7 geo=0 bytes=1327128 ms=124.6
+VSINSTALL chunk=8 geo=0 bytes=2215392 ms=200.7
+VSINSTALL chunk=9 geo=0 bytes=2019688 ms=183.3
+VSINSTALL chunk=10 geo=0 bytes=1481392 ms=137.4
+VSINSTALL chunk=11 geo=0 bytes=1143172 ms=108.8
+VSINSTALL chunk=12 geo=1 bytes=1667988 ms=153.0
+VSINSTALL chunk=14 geo=0 bytes=2082584 ms=189.0
+VSINSTALL chunk=15 geo=0 bytes=1864490 ms=171.9
+VSINSTALL chunk=16 geo=0 bytes=1331824 ms=137.4
+VSTREAM level=village1 chunks=17 entry=16 entry_bytes=21647802 D_load=110 mode=walk lod=1
+VIS spheres=11983 segments=4227 (vstream: vruns build per install)
+STAGE Geometry done lfree=56873344 vfree=5523456
+FBCK Geometry sum=154080
+LOADPROGRESS Textures 0/1013
+TEXUP bundle=combined.j3dt i=0 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=512x256 mips=7 param=01002226 maxlvl=5 (vstream)
+TEXUP bundle=combined.j3dt i=1 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=128x32 mips=5 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=2 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=3 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x128 mips=6 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=4 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=256x128 mips=6 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=5 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=6 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x128 mips=6 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=7 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x128 mips=6 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=20 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=128x32 mips=5 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=21 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=22 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x256 mips=6 param=01002226 maxlvl=5 (vstream)
+TEXUP bundle=combined.j3dt i=25 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=26 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x128 mips=6 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=28 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=128x64 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=29 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=128x64 mips=5 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=31 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=64x128 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=35 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x128 mips=5 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=42 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=128x64 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=46 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=48 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=57 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=16x32 mips=3 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=60 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x16 mips=4 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=66 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x32 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=71 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=74 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=64x16 mips=4 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=75 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=79 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=128x32 mips=5 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=85 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=86 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=87 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=88 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x128 mips=6 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=89 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=32x64 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=90 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=91 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=92 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=128x64 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=93 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=94 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x128 mips=6 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=95 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=96 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=97 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x32 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=98 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=99 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=102 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=103 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=128x64 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=105 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=32x64 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=281 name=village1-vis-alpha declared=ETC1A4 passed=GPU_ETC1A4 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=296 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=298 name=common declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=299 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=300 name=common declared=RGB565 passed=GPU_RGB565 pad=8x8 mips=1 param=00002206 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=301 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=302 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=303 name=common declared=RGB565 passed=GPU_RGB565 pad=8x8 mips=1 param=00002206 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=304 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=305 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=306 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=307 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=308 name=common declared=ETC1 passed=GPU_ETC1 pad=8x16 mips=2 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=309 name=common declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=280 name=village1-vis-alpha declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=291 name=village1-vis-alpha declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=18 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=19 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=8 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=32x64 mips=4 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=9 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=10 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=11 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=12 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=13 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=128x128 mips=5 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=14 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=128x128 mips=5 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=15 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=128x128 mips=5 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=16 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=17 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=128x128 mips=5 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=23 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=24 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=293 name=environment-generic declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=106 name=village1-vis-shrub declared=RGBA5551 passed=GPU_RGBA5551 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=110 name=village1-vis-shrub declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=111 name=village1-vis-shrub declared=ETC1 passed=GPU_ETC1 pad=64x16 mips=4 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=112 name=village1-vis-shrub declared=ETC1A4 passed=GPU_ETC1A4 pad=64x128 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=113 name=village1-vis-shrub declared=ETC1A4 passed=GPU_ETC1A4 pad=64x128 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=129 name=village1-vis-shrub declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=107 name=village1-vis-shrub declared=ETC1A4 passed=GPU_ETC1A4 pad=32x64 mips=4 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=108 name=village1-vis-shrub declared=ETC1 passed=GPU_ETC1 pad=32x64 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=109 name=village1-vis-shrub declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=114 name=village1-vis-shrub declared=ETC1A4 passed=GPU_ETC1A4 pad=32x64 mips=4 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=118 name=village1-vis-shrub declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=120 name=village1-vis-shrub declared=ETC1A4 passed=GPU_ETC1A4 pad=32x64 mips=4 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=116 name=village1-vis-shrub declared=ETC1A4 passed=GPU_ETC1A4 pad=64x128 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=121 name=village1-vis-shrub declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=122 name=village1-vis-shrub declared=ETC1 passed=GPU_ETC1 pad=64x32 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=123 name=village1-vis-shrub declared=ETC1A4 passed=GPU_ETC1A4 pad=64x16 mips=4 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=124 name=village1-vis-shrub declared=ETC1A4 passed=GPU_ETC1A4 pad=32x64 mips=4 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=125 name=village1-vis-shrub declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=126 name=village1-vis-shrub declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=127 name=village1-vis-shrub declared=ETC1A4 passed=GPU_ETC1A4 pad=128x128 mips=5 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=128 name=village1-vis-shrub declared=ETC1A4 passed=GPU_ETC1A4 pad=128x128 mips=5 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=313 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=315 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x8 mips=3 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=316 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=317 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=318 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x16 mips=3 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=319 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=320 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=321 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=322 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x32 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=323 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=324 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=325 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=326 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x16 mips=4 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=314 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=16x8 mips=2 param=00002206 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=327 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=328 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=329 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=330 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=331 name=village1-vis-pris declared=RGBA8 passed=GPU_RGBA8 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=332 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=333 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=334 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=335 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x16 mips=3 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=336 name=effects declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=337 name=village1-vis-pris declared=RGBA8 passed=GPU_RGBA8 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=338 name=village1-vis-pris declared=RGBA8 passed=GPU_RGBA8 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=341 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=342 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=345 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=346 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=347 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x32 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=348 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=349 name=village1-vis-pris declared=RGB565 passed=GPU_RGB565 pad=8x8 mips=1 param=00002206 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=350 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=351 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=352 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=353 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=354 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=343 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x8 mips=2 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=344 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x8 mips=2 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=355 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=356 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x16 mips=3 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=357 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=358 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=361 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=363 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=364 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=365 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=366 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=367 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x32 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=368 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=369 name=village1-vis-pris declared=RGB565 passed=GPU_RGB565 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=370 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=371 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x32 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=372 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=373 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=374 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=375 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=376 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=359 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=360 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=362 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=16x8 mips=2 param=00002206 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=377 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=378 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=379 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=380 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=381 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x32 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=382 name=village1-vis-pris declared=RGB565 passed=GPU_RGB565 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=383 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=384 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=385 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=386 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=387 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=388 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=389 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=390 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=391 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x32 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=392 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=393 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=396 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=128x128 mips=5 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=397 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=398 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x64 mips=4 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=399 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=64x16 mips=4 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=400 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=128x32 mips=5 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=401 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=402 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x64 mips=4 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=403 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x32 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=404 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=405 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x8 mips=3 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=406 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=16x32 mips=3 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=407 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=408 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=128x64 mips=5 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=409 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=128x64 mips=5 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=410 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=411 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=128x64 mips=5 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=412 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=128x64 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=413 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=414 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=415 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=128x64 mips=5 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=416 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=128x64 mips=5 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=417 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=418 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=128x32 mips=5 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=419 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=16x32 mips=3 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=420 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=421 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x8 mips=3 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=422 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=64x16 mips=4 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=423 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=424 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x64 mips=4 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=425 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x64 mips=4 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=426 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=427 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=128x64 mips=5 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=428 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=429 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=430 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=431 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=432 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=64x128 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=433 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=128x64 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=434 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=435 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=256x128 mips=6 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=436 name=common declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=437 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=438 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=439 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=440 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=441 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=442 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=443 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=444 name=common declared=ETC1 passed=GPU_ETC1 pad=8x16 mips=2 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=445 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=446 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=447 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=448 name=common declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=449 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=450 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=451 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=452 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=453 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=454 name=common declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=455 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=456 name=common declared=ETC1 passed=GPU_ETC1 pad=8x16 mips=2 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=457 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=458 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=459 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=460 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=461 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=462 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=463 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=464 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=465 name=common declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=466 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=467 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=468 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=469 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=470 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=471 name=common declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=472 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=473 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=474 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=475 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=476 name=common declared=RGB565 passed=GPU_RGB565 pad=8x8 mips=1 param=00002206 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=477 name=common declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=478 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=479 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=480 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=481 name=common declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=482 name=common declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=483 name=common declared=ETC1 passed=GPU_ETC1 pad=8x16 mips=2 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=484 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=485 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=486 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=487 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=488 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=489 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=490 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=491 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=492 name=common declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=493 name=common declared=ETC1 passed=GPU_ETC1 pad=8x16 mips=2 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=494 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=495 name=common declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=496 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=497 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=498 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=499 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=500 name=common declared=ETC1 passed=GPU_ETC1 pad=8x16 mips=2 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=501 name=common declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=502 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=503 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=504 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=505 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=506 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=507 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=508 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=509 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=510 name=effects declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=515 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=516 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=517 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x64 mips=4 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=518 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=519 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=520 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=521 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=522 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=523 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=525 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x128 mips=6 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=526 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=32x64 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=527 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=128x32 mips=5 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=528 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=256x128 mips=6 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=529 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=32x8 mips=3 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=530 name=village1-vis-tfrag declared=RGB565 passed=GPU_RGB565 pad=8x8 mips=1 param=00002206 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=532 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x16 mips=3 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=533 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=128x128 mips=5 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=534 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=64x128 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=535 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=64x32 mips=4 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=536 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=128x32 mips=5 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=537 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=64x16 mips=4 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=538 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=539 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=540 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=16x32 mips=3 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=541 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=542 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=543 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=544 name=effects declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=545 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=546 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x32 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=547 name=village1-vis-pris declared=RGB565 passed=GPU_RGB565 pad=64x16 mips=4 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=549 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x32 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=550 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=551 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=552 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=8x64 mips=4 param=00002206 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=553 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x128 mips=6 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=554 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x32 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=555 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x128 mips=6 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=559 name=effects declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=560 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=561 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=564 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x32 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=565 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=566 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x32 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=567 name=village1-vis-pris declared=RGB565 passed=GPU_RGB565 pad=16x32 mips=3 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=568 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=569 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=570 name=village1-vis-pris declared=RGB565 passed=GPU_RGB565 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=571 name=village1-vis-pris declared=RGB565 passed=GPU_RGB565 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=572 name=village1-vis-pris declared=RGB565 passed=GPU_RGB565 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=573 name=village1-vis-pris declared=RGB565 passed=GPU_RGB565 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=574 name=village1-vis-pris declared=RGBA8 passed=GPU_RGBA8 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=575 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=576 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=577 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=578 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x32 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=579 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=580 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x32 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=581 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=562 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=563 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=16x8 mips=2 param=00002206 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=582 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=583 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=584 name=effects declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=585 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x16 mips=3 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=586 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=587 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x128 mips=6 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=588 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x128 mips=6 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=589 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=590 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=591 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=592 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=593 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x128 mips=6 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=594 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x128 mips=6 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=595 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=256x128 mips=6 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=596 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=597 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=598 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x128 mips=6 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=599 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x128 mips=6 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=600 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=256x128 mips=6 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=601 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=602 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x128 mips=5 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=603 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=604 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=605 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=606 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=64x32 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=607 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=608 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=609 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x16 mips=3 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=610 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=611 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=8x8 mips=1 param=00002206 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=612 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=613 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=614 name=effects declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=615 name=effects declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=617 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=128x128 mips=5 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=618 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=619 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=620 name=effects declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=625 name=village1-vis-water declared=ETC1A4 passed=GPU_ETC1A4 pad=128x128 mips=5 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=626 name=village1-vis-water declared=ETC1A4 passed=GPU_ETC1A4 pad=128x128 mips=5 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=627 name=village1-vis-water declared=ETC1A4 passed=GPU_ETC1A4 pad=128x128 mips=5 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=628 name=village1-vis-water declared=ETC1A4 passed=GPU_ETC1A4 pad=128x128 mips=5 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=629 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x128 mips=6 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=630 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=631 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=632 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=256x128 mips=6 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=633 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x128 mips=6 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=634 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=256x128 mips=6 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=635 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=636 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=637 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=256x128 mips=6 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=638 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=256x128 mips=6 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=639 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=640 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=64x128 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=641 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=64x16 mips=4 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=642 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=16x32 mips=3 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=643 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=644 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=16x32 mips=3 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=645 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=64x128 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=646 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=647 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=64x16 mips=4 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=650 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=651 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=652 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=653 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=654 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=655 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=656 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=657 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=658 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=659 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x16 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=660 name=village1-vis-pris declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=661 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=662 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=663 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=664 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=665 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=666 name=village1-vis-pris declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=877 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=878 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=882 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=128x64 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=883 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=128x64 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=884 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=128x64 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=887 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=888 name=common declared=RGB565 passed=GPU_RGB565 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=889 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=890 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=8x8 mips=1 param=00002206 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=893 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=894 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=911 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x128 mips=5 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=912 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=913 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=914 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x128 mips=5 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=915 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=916 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=917 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=64x32 mips=4 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=918 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x128 mips=5 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=919 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x128 mips=5 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=920 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=921 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=922 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=923 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=924 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=64x32 mips=4 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=925 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x16 mips=3 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=926 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x16 mips=3 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=927 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=928 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=929 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=930 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=931 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=932 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=933 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=934 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=935 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=936 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=937 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=938 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=939 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=940 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=941 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=942 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=943 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=944 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=945 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=946 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=947 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=948 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=949 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=950 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=951 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=952 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=953 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=954 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=955 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=956 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=957 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=958 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=959 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=960 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=961 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=962 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=963 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=964 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=64x128 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=965 name=common declared=ETC1 passed=GPU_ETC1 pad=64x128 mips=5 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=966 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=64x128 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=967 name=common declared=ETC1 passed=GPU_ETC1 pad=64x128 mips=5 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=968 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=64x128 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=969 name=common declared=ETC1 passed=GPU_ETC1 pad=64x128 mips=5 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=970 name=common declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=971 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=972 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=973 name=common declared=ETC1 passed=GPU_ETC1 pad=8x16 mips=2 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=974 name=common declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=975 name=common declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=976 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=977 name=common declared=ETC1 passed=GPU_ETC1 pad=16x16 mips=2 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=978 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=982 name=eichar declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=983 name=eichar declared=RGB565 passed=GPU_RGB565 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=985 name=eichar declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=986 name=eichar declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=987 name=eichar declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=988 name=eichar declared=ETC1 passed=GPU_ETC1 pad=8x32 mips=3 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=989 name=eichar declared=ETC1 passed=GPU_ETC1 pad=8x32 mips=3 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=984 name=effects declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=990 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=991 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=992 name=eichar declared=RGBA8 passed=GPU_RGBA8 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=993 name=eichar declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=994 name=eichar declared=ETC1A4 passed=GPU_ETC1A4 pad=128x64 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=998 name=sidekick-lod0 declared=ETC1A4 passed=GPU_ETC1A4 pad=64x32 mips=4 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=999 name=sidekick-lod0 declared=ETC1A4 passed=GPU_ETC1A4 pad=64x32 mips=4 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=1001 name=sidekick-lod0 declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=1005 name=eichar declared=RGB565 passed=GPU_RGB565 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=1006 name=sidekick-lod0 declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=1007 name=sidekick-lod0 declared=ETC1A4 passed=GPU_ETC1A4 pad=64x32 mips=4 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=1000 name=sidekick-lod0 declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=1002 name=sidekick-lod0 declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=1003 name=effects declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=1004 name=sidekick-lod0 declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=1008 name=sidekick-lod0 declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=1009 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=1010 name=common declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=1011 name=sidekick-lod0 declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=1012 name=effects declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+LOADPROGRESS Textures 537/1013
+VSTREAM TEX bundle=combined.j3dt count=1013 entry_ids=537 entry_bytes=2233824 referenced_bytes=2429120 cast_ids=440 filebuf=4325336
+STAGE Textures done lfree=54617216 vfree=5523456
+FBCK Textures sum=154080
+LOADPROGRESS Characters 0/13
+LOADPROGRESS Characters 1/13
+LOADPROGRESS Characters 2/13
+LOADPROGRESS Characters 3/13
+LOADPROGRESS Characters 4/13
+LOADPROGRESS Characters 5/13
+LOADPROGRESS Characters 6/13
+LOADPROGRESS Characters 7/13
+LOADPROGRESS Characters 8/13
+LOADPROGRESS Characters 9/13
+LOADPROGRESS Characters 10/13
+LOADPROGRESS Characters 11/13
+LOADPROGRESS Characters 12/13
+LOADPROGRESS Characters 13/13
+CAST loaded=13/13
+STAGE Characters done lfree=53405056 vfree=5523456
+FBCK Characters sum=154080
+LOADTIME level=village1 total_s=16.45 geo_s=6.68 tex_s=5.14 cast_s=4.63 mode=vstream lod=1
+TEXMIP arm=ship (level-0 clamp OFF)
+config mode=real data=village1-full-shrub-geo0.bin chunks=17 verts=650215 draws=265 tris=508695 repeat=1 bench_seconds=90 bundle_textures=1013 (real count loaded from combined.j3dt; 0 = bundle missing/failed, checker stand-in everywhere)
+build15 level cfg data=village1-full-shrub-geo0.bin texbundle=combined.j3dt chars=1 texcache=0 orbit centre=(0.0,0.0) r=0.0 ey=9.0 ly=3.0 period=75.0
+merc model=sage-lod0 verts=4156 tris=5163 draws=32 bones=75 pos=(-132.7,46.20,213.5) anim=sage-idle-ecorocks-breathe fps=3.75 loop=1.87s placement=ground fmtx=ident fold=invmain tour=A route 0-23s B fields 25-46s C explorer 48-61s D keira 63-76s E hut 78-90s
+merc model=eichar-lod0 verts=3328 tris=3593 draws=16 bones=84 pos=(-131.2,47.24,213.3) anim=eichar-stance-loop fps=7.41 loop=1.48s placement=ground fmtx=FULL fold=invmain tour=A route 0-23s B fields 25-46s C explorer 48-61s D keira 63-76s E hut 78-90s
+merc model=sidekick-lod0 verts=1311 tris=1296 draws=17 bones=50 pos=(-131.2,47.24,213.3) anim=sidekick-stance-loop fps=7.41 loop=1.48s placement=shoulder fmtx=ident fold=invmain tour=A route 0-23s B fields 25-46s C explorer 48-61s D keira 63-76s E hut 78-90s
+merc model=assistant-lod0 verts=3981 tris=5236 draws=23 bones=97 pos=(-139.1,34.17,206.1) anim=assistant-idle-leaning-right fps=7.50 loop=2.13s placement=ground fmtx=ident fold=OFF tour=A route 0-23s B fields 25-46s C explorer 48-61s D keira 63-76s E hut 78-90s
+merc model=explorer-lod0 verts=2458 tris=2990 draws=20 bones=59 pos=(-51.5,11.02,30.8) anim=explorer-idle fps=7.50 loop=2.27s placement=ground fmtx=ident fold=OFF tour=A route 0-23s B fields 25-46s C explorer 48-61s D keira 63-76s E hut 78-90s
+merc model=farmer-lod0 verts=3220 tris=3540 draws=21 bones=64 pos=(-4.2,2.68,-66.1) anim=farmer-sitting-cycle fps=2.46 loop=9.74s placement=ground fmtx=ident fold=invmain tour=A route 0-23s B fields 25-46s C explorer 48-61s D keira 63-76s E hut 78-90s
+merc model=yakow-lod0(8) verts=2325 tris=1808 draws=10 bones=34 pos=(-21.5,1.50,-47.5) anim=yakow-idle fps=15.00 loop=1.07s placement=ground fmtx=ident fold=OFF tour=A route 0-23s B fields 25-46s C explorer 48-61s D keira 63-76s E hut 78-90s
+merc model=yakow-lod0(9) verts=2325 tris=1808 draws=10 bones=34 pos=(25.4,1.85,-59.9) anim=yakow-idle fps=15.00 loop=1.07s placement=ground fmtx=ident fold=OFF tour=A route 0-23s B fields 25-46s C explorer 48-61s D keira 63-76s E hut 78-90s
+merc model=yakow-lod0(10) verts=2325 tris=1808 draws=10 bones=34 pos=(81.1,0.75,-68.5) anim=yakow-idle fps=15.00 loop=1.07s placement=ground fmtx=ident fold=OFF tour=A route 0-23s B fields 25-46s C explorer 48-61s D keira 63-76s E hut 78-90s
+merc model=yakow-lod0(11) verts=2325 tris=1808 draws=10 bones=34 pos=(74.8,1.78,-99.3) anim=yakow-idle fps=15.00 loop=1.07s placement=ground fmtx=ident fold=OFF tour=A route 0-23s B fields 25-46s C explorer 48-61s D keira 63-76s E hut 78-90s
+merc model=yakow-lod0(12) verts=2325 tris=1808 draws=10 bones=34 pos=(38.2,0.69,-119.0) anim=yakow-idle fps=15.00 loop=1.07s placement=ground fmtx=ident fold=OFF tour=A route 0-23s B fields 25-46s C explorer 48-61s D keira 63-76s E hut 78-90s
+merc model=sharkey-lod0 verts=1354 tris=1854 draws=11 bones=14 pos=(-221.2,0.00,58.5) anim=sharkey-idle fps=15.00 loop=2.07s placement=ground fmtx=ident fold=invmain tour=A route 0-23s B fields 25-46s C explorer 48-61s D keira 63-76s E hut 78-90s
+merc model=evilplant-lod0 verts=221 tris=168 draws=5 bones=16 pos=(-137.8,47.03,215.3) anim=evilplant-idle fps=15.00 loop=1.13s placement=ground fmtx=ident fold=invmain tour=A route 0-23s B fields 25-46s C explorer 48-61s D keira 63-76s E hut 78-90s
+WALK BANK run clip=eichar-run frames=16 fps=15.00
+WALK BANK walk clip=eichar-walk frames=16 fps=15.00
+WALK BANK air clip=eichar-jump-loop frames=8 fps=15.00
+WALK CSTICK irrstInit=0x00000000 live=1 n3ds=1
+WALK ENTER level=village1 spawn=(0.0,1.85,-30.0) grid_tris=458775 grid_refs=3715989 grid_cells=2026x1344 banks stance=11 walk=16 run=16 air=8 frames
+TEXUP bundle=combined.j3dt i=27 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=30 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=32x64 mips=4 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=32 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x128 mips=5 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=33 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=64x64 mips=4 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=34 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x16 mips=4 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=36 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=128x16 mips=5 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=37 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x8 mips=4 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=38 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=128x16 mips=5 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=39 name=village1-vis-tfrag declared=RGB565 passed=GPU_RGB565 pad=128x128 mips=5 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=41 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=32x64 mips=4 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=43 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=16x64 mips=4 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=44 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=32x32 mips=3 param=01002226 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=45 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=128x64 mips=5 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=47 name=village1-vis-tfrag declared=RGBA5551 passed=GPU_RGBA5551 pad=128x64 mips=5 param=01002206 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=49 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=16x32 mips=3 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=50 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=8x32 mips=3 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=58 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=16x32 mips=3 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=59 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=8x16 mips=2 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=61 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=16x16 mips=2 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=62 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=32x8 mips=3 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=63 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=64 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x64 mips=4 param=01002226 maxlvl=3 (vstream)
+TEXUP bundle=combined.j3dt i=65 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=67 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=128x128 mips=5 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=68 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=16x64 mips=4 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=51 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=64x16 mips=4 param=01002206 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=76 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=77 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=64x16 mips=4 param=01002226 maxlvl=1 (vstream)
+TEXUP bundle=combined.j3dt i=104 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=32x32 mips=3 param=01002206 maxlvl=2 (vstream)
+STAT mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=30 FPS=33.9 AVG=29.47 MAX=30.30 total_frames=30 total_AVG=29.47 total_MAX=30.30 cull=on vis=1 drawn_tris_avg=170373 drawn_draws_avg=492.0 cmdbuf_hw=27122 cmdbuf_run=27122 cmdbuf_seg=27122 cmdbuf_splits=0 cmdbuf_cap=1048576
+STAT COALESCE vruns_in=51120 submissions=12540 merge=4.08
+STAT VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=566/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=137568 texmiss_draws=51 texmiss_frames=1 texmip=1
+STAT LOD trees=8 geo=[4 2 2] swaps=0
+STAT merc=sage-lod0 phase=A skin_avg=1.030 skin_max=1.167 skin_total_avg=1.030 skin_total_max=1.167 skin_frames=30 anim=sage-idle-ecorocks-breathe anim_avg=0.226 anim_max=0.237 anim_total_avg=0.226
+STAT merc=sage-lod0 sub_tq=0.058 sub_walk=0.168 sub_fold=0.061 sub_bucket=0.615 sub_flush=0.109 evals=30 skins=30 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=eichar-lod0 phase=A skin_avg=0.888 skin_max=0.924 skin_total_avg=0.888 skin_total_max=0.924 skin_frames=30 anim=eichar-stance-loop anim_avg=0.250 anim_max=0.254 anim_total_avg=0.250
+STAT merc=eichar-lod0 sub_tq=0.063 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.469 sub_flush=0.083 evals=30 skins=30 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=sidekick-lod0 phase=A skin_avg=0.478 skin_max=0.501 skin_total_avg=0.478 skin_total_max=0.501 skin_frames=30 anim=sidekick-stance-loop anim_avg=0.144 anim_max=0.148 anim_total_avg=0.144
+STAT merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.219 sub_flush=0.058 evals=30 skins=30 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=assistant-lod0 phase=A skin_avg=0.620 skin_max=1.308 skin_total_avg=0.620 skin_total_max=1.308 skin_frames=30 anim=assistant-idle-leaning-right anim_avg=0.283 anim_max=0.285 anim_total_avg=0.283
+STAT merc=assistant-lod0 sub_tq=0.073 sub_walk=0.210 sub_fold=0.077 sub_bucket=0.771 sub_flush=0.087 evals=15 skins=15 skip_pose=0 skip_rate=15 rate_div=2 b1_unit=1
+STAT merc=explorer-lod0 phase=A skin_avg=0.394 skin_max=0.756 skin_total_avg=0.394 skin_total_max=0.756 skin_frames=30 anim=explorer-idle anim_avg=0.171 anim_max=0.172 anim_total_avg=0.171
+STAT merc=explorer-lod0 sub_tq=0.043 sub_walk=0.127 sub_fold=0.045 sub_bucket=0.429 sub_flush=0.076 evals=16 skins=16 skip_pose=0 skip_rate=14 rate_div=2 b1_unit=1
+STAT merc=farmer-lod0 phase=A skin_avg=0.374 skin_max=0.871 skin_total_avg=0.374 skin_total_max=0.871 skin_frames=30 anim=farmer-sitting-cycle anim_avg=0.176 anim_max=0.226 anim_total_avg=0.176
+STAT merc=farmer-lod0 sub_tq=0.048 sub_walk=0.128 sub_fold=0.049 sub_bucket=0.423 sub_flush=0.083 evals=15 skins=15 skip_pose=0 skip_rate=15 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(8) phase=A skin_avg=0.403 skin_max=0.940 skin_total_avg=0.403 skin_total_max=0.940 skin_frames=30 anim=yakow-idle anim_avg=0.098 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(8) sub_tq=0.025 sub_walk=0.072 sub_fold=0.027 sub_bucket=0.532 sub_flush=0.087 evals=16 skins=16 skip_pose=0 skip_rate=14 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(9) phase=A skin_avg=0.371 skin_max=0.768 skin_total_avg=0.371 skin_total_max=0.768 skin_frames=30 anim=yakow-idle anim_avg=0.098 anim_max=0.100 anim_total_avg=0.098
+STAT merc=yakow-lod0(9) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.532 sub_flush=0.073 evals=15 skins=15 skip_pose=0 skip_rate=15 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(10) phase=A skin_avg=0.395 skin_max=0.761 skin_total_avg=0.395 skin_total_max=0.761 skin_frames=30 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.097
+STAT merc=yakow-lod0(10) sub_tq=0.025 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.532 sub_flush=0.072 evals=16 skins=16 skip_pose=0 skip_rate=14 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(11) phase=A skin_avg=0.369 skin_max=0.756 skin_total_avg=0.369 skin_total_max=0.756 skin_frames=30 anim=yakow-idle anim_avg=0.097 anim_max=0.108 anim_total_avg=0.097
+STAT merc=yakow-lod0(11) sub_tq=0.025 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.530 sub_flush=0.073 evals=15 skins=15 skip_pose=0 skip_rate=15 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(12) phase=A skin_avg=0.395 skin_max=0.755 skin_total_avg=0.395 skin_total_max=0.755 skin_frames=30 anim=yakow-idle anim_avg=0.097 anim_max=0.099 anim_total_avg=0.097
+STAT merc=yakow-lod0(12) sub_tq=0.025 sub_walk=0.071 sub_fold=0.026 sub_bucket=0.532 sub_flush=0.075 evals=16 skins=16 skip_pose=0 skip_rate=14 rate_div=2 b1_unit=1
+STAT merc=sharkey-lod0 phase=A skin_avg=0.158 skin_max=0.332 skin_total_avg=0.158 skin_total_max=0.332 skin_frames=30 anim=sharkey-idle anim_avg=0.037 anim_max=0.038 anim_total_avg=0.037
+STAT merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.027 sub_fold=0.011 sub_bucket=0.204 sub_flush=0.058 evals=15 skins=15 skip_pose=0 skip_rate=15 rate_div=2 b1_unit=1
+STAT merc=evilplant-lod0 phase=A skin_avg=0.072 skin_max=0.147 skin_total_avg=0.072 skin_total_max=0.147 skin_frames=30 anim=evilplant-idle anim_avg=0.042 anim_max=0.043 anim_total_avg=0.042
+STAT merc=evilplant-lod0 sub_tq=0.011 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.033 sub_flush=0.040 evals=16 skins=16 skip_pose=0 skip_rate=14 rate_div=2 b1_unit=1
+WALK pos=(0.0,1.85,-30.0) yaw=0.00 camyaw=0.00 pitch=0.30 g=1 bank=stance sup=1.85 resp=0 blk=0 dist=0.0
+STAT mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=30 FPS=33.7 AVG=29.64 MAX=30.25 total_frames=60 total_AVG=29.56 total_MAX=30.30 cull=on vis=1 drawn_tris_avg=170373 drawn_draws_avg=492.0 cmdbuf_hw=26808 cmdbuf_run=27122 cmdbuf_seg=27122 cmdbuf_splits=0 cmdbuf_cap=1048576
+STAT COALESCE vruns_in=102240 submissions=25080 merge=4.08
+STAT VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=566/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=137568 texmiss_draws=51 texmiss_frames=1 texmip=1
+STAT LOD trees=8 geo=[4 2 2] swaps=0
+STAT merc=sage-lod0 phase=A skin_avg=1.025 skin_max=1.055 skin_total_avg=1.027 skin_total_max=1.167 skin_frames=60 anim=sage-idle-ecorocks-breathe anim_avg=0.226 anim_max=0.239 anim_total_avg=0.226
+STAT merc=sage-lod0 sub_tq=0.058 sub_walk=0.169 sub_fold=0.061 sub_bucket=0.612 sub_flush=0.109 evals=60 skins=60 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=eichar-lod0 phase=A skin_avg=0.902 skin_max=1.075 skin_total_avg=0.895 skin_total_max=1.075 skin_frames=60 anim=eichar-stance-loop anim_avg=0.249 anim_max=0.252 anim_total_avg=0.249
+STAT merc=eichar-lod0 sub_tq=0.063 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.468 sub_flush=0.090 evals=60 skins=60 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=sidekick-lod0 phase=A skin_avg=0.439 skin_max=0.554 skin_total_avg=0.458 skin_total_max=0.554 skin_frames=60 anim=sidekick-stance-loop anim_avg=0.146 anim_max=0.169 anim_total_avg=0.145
+STAT merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.220 sub_flush=0.057 evals=60 skins=56 skip_pose=4 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=assistant-lod0 phase=A skin_avg=0.618 skin_max=1.277 skin_total_avg=0.619 skin_total_max=1.308 skin_frames=60 anim=assistant-idle-leaning-right anim_avg=0.283 anim_max=0.287 anim_total_avg=0.283
+STAT merc=assistant-lod0 sub_tq=0.073 sub_walk=0.210 sub_fold=0.077 sub_bucket=0.769 sub_flush=0.087 evals=30 skins=30 skip_pose=0 skip_rate=30 rate_div=2 b1_unit=1
+STAT merc=explorer-lod0 phase=A skin_avg=0.371 skin_max=0.775 skin_total_avg=0.382 skin_total_max=0.775 skin_frames=60 anim=explorer-idle anim_avg=0.171 anim_max=0.174 anim_total_avg=0.171
+STAT merc=explorer-lod0 sub_tq=0.043 sub_walk=0.128 sub_fold=0.045 sub_bucket=0.429 sub_flush=0.078 evals=31 skins=31 skip_pose=0 skip_rate=29 rate_div=2 b1_unit=1
+STAT merc=farmer-lod0 phase=A skin_avg=0.367 skin_max=0.768 skin_total_avg=0.371 skin_total_max=0.871 skin_frames=60 anim=farmer-sitting-cycle anim_avg=0.172 anim_max=0.174 anim_total_avg=0.174
+STAT merc=farmer-lod0 sub_tq=0.048 sub_walk=0.126 sub_fold=0.050 sub_bucket=0.420 sub_flush=0.080 evals=30 skins=30 skip_pose=0 skip_rate=30 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(8) phase=A skin_avg=0.373 skin_max=0.766 skin_total_avg=0.388 skin_total_max=0.940 skin_frames=60 anim=yakow-idle anim_avg=0.098 anim_max=0.100 anim_total_avg=0.098
+STAT merc=yakow-lod0(8) sub_tq=0.025 sub_walk=0.072 sub_fold=0.027 sub_bucket=0.532 sub_flush=0.082 evals=31 skins=31 skip_pose=0 skip_rate=29 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(9) phase=A skin_avg=0.371 skin_max=0.775 skin_total_avg=0.371 skin_total_max=0.775 skin_frames=60 anim=yakow-idle anim_avg=0.099 anim_max=0.100 anim_total_avg=0.098
+STAT merc=yakow-lod0(9) sub_tq=0.026 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.531 sub_flush=0.074 evals=30 skins=30 skip_pose=0 skip_rate=30 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(10) phase=A skin_avg=0.372 skin_max=0.768 skin_total_avg=0.383 skin_total_max=0.768 skin_frames=60 anim=yakow-idle anim_avg=0.098 anim_max=0.102 anim_total_avg=0.097
+STAT merc=yakow-lod0(10) sub_tq=0.025 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.531 sub_flush=0.074 evals=31 skins=31 skip_pose=0 skip_rate=29 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(11) phase=A skin_avg=0.373 skin_max=0.819 skin_total_avg=0.371 skin_total_max=0.819 skin_frames=60 anim=yakow-idle anim_avg=0.100 anim_max=0.152 anim_total_avg=0.099
+STAT merc=yakow-lod0(11) sub_tq=0.025 sub_walk=0.073 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.072 evals=30 skins=30 skip_pose=0 skip_rate=30 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(12) phase=A skin_avg=0.375 skin_max=0.794 skin_total_avg=0.385 skin_total_max=0.794 skin_frames=60 anim=yakow-idle anim_avg=0.099 anim_max=0.137 anim_total_avg=0.098
+STAT merc=yakow-lod0(12) sub_tq=0.026 sub_walk=0.071 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.076 evals=31 skins=31 skip_pose=0 skip_rate=29 rate_div=2 b1_unit=1
+STAT merc=sharkey-lod0 phase=A skin_avg=0.160 skin_max=0.345 skin_total_avg=0.159 skin_total_max=0.345 skin_frames=60 anim=sharkey-idle anim_avg=0.037 anim_max=0.038 anim_total_avg=0.037
+STAT merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.027 sub_fold=0.011 sub_bucket=0.205 sub_flush=0.058 evals=30 skins=30 skip_pose=0 skip_rate=30 rate_div=2 b1_unit=1
+STAT merc=evilplant-lod0 phase=A skin_avg=0.068 skin_max=0.140 skin_total_avg=0.070 skin_total_max=0.147 skin_frames=60 anim=evilplant-idle anim_avg=0.043 anim_max=0.043 anim_total_avg=0.042
+STAT merc=evilplant-lod0 sub_tq=0.012 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.033 sub_flush=0.040 evals=31 skins=31 skip_pose=0 skip_rate=29 rate_div=2 b1_unit=1
+WALK pos=(0.0,1.85,-30.0) yaw=0.00 camyaw=0.00 pitch=0.30 g=1 bank=stance sup=1.85 resp=0 blk=0 dist=0.0
+WALK CSTICK first=(22,-70)
+STAT mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=30 FPS=33.6 AVG=29.77 MAX=30.37 total_frames=90 total_AVG=29.63 total_MAX=30.37 cull=on vis=1 drawn_tris_avg=170905 drawn_draws_avg=492.1 cmdbuf_hw=28136 cmdbuf_run=28136 cmdbuf_seg=28136 cmdbuf_splits=0 cmdbuf_cap=1048576
+STAT COALESCE vruns_in=153795 submissions=37612 merge=4.09
+STAT VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=566/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=137568 texmiss_draws=53 texmiss_frames=1 texmip=1
+STAT LOD trees=8 geo=[4 2 2] swaps=0
+STAT merc=sage-lod0 phase=A skin_avg=1.028 skin_max=1.173 skin_total_avg=1.028 skin_total_max=1.173 skin_frames=90 anim=sage-idle-ecorocks-breathe anim_avg=0.226 anim_max=0.252 anim_total_avg=0.226
+STAT merc=sage-lod0 sub_tq=0.058 sub_walk=0.169 sub_fold=0.061 sub_bucket=0.610 sub_flush=0.111 evals=90 skins=90 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=eichar-lod0 phase=A skin_avg=0.890 skin_max=0.996 skin_total_avg=0.893 skin_total_max=1.075 skin_frames=90 anim=eichar-stance-loop anim_avg=0.250 anim_max=0.274 anim_total_avg=0.250
+STAT merc=eichar-lod0 sub_tq=0.064 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.469 sub_flush=0.088 evals=90 skins=90 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=sidekick-lod0 phase=A skin_avg=0.477 skin_max=0.497 skin_total_avg=0.465 skin_total_max=0.554 skin_frames=90 anim=sidekick-stance-loop anim_avg=0.144 anim_max=0.147 anim_total_avg=0.145
+STAT merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.220 sub_flush=0.057 evals=90 skins=86 skip_pose=4 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=assistant-lod0 phase=A skin_avg=0.619 skin_max=1.265 skin_total_avg=0.619 skin_total_max=1.308 skin_frames=90 anim=assistant-idle-leaning-right anim_avg=0.285 anim_max=0.305 anim_total_avg=0.284
+STAT merc=assistant-lod0 sub_tq=0.073 sub_walk=0.210 sub_fold=0.077 sub_bucket=0.768 sub_flush=0.087 evals=45 skins=45 skip_pose=0 skip_rate=45 rate_div=2 b1_unit=1
+STAT merc=explorer-lod0 phase=A skin_avg=0.356 skin_max=0.823 skin_total_avg=0.374 skin_total_max=0.823 skin_frames=90 anim=explorer-idle anim_avg=0.171 anim_max=0.174 anim_total_avg=0.171
+STAT merc=explorer-lod0 sub_tq=0.043 sub_walk=0.128 sub_fold=0.045 sub_bucket=0.430 sub_flush=0.078 evals=46 skins=45 skip_pose=1 skip_rate=44 rate_div=2 b1_unit=1
+STAT merc=farmer-lod0 phase=A skin_avg=0.372 skin_max=0.838 skin_total_avg=0.371 skin_total_max=0.871 skin_frames=90 anim=farmer-sitting-cycle anim_avg=0.172 anim_max=0.175 anim_total_avg=0.174
+STAT merc=farmer-lod0 sub_tq=0.048 sub_walk=0.126 sub_fold=0.049 sub_bucket=0.420 sub_flush=0.082 evals=45 skins=45 skip_pose=0 skip_rate=45 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(8) phase=A skin_avg=0.372 skin_max=0.773 skin_total_avg=0.383 skin_total_max=0.940 skin_frames=90 anim=yakow-idle anim_avg=0.098 anim_max=0.100 anim_total_avg=0.098
+STAT merc=yakow-lod0(8) sub_tq=0.025 sub_walk=0.072 sub_fold=0.027 sub_bucket=0.533 sub_flush=0.079 evals=46 skins=46 skip_pose=0 skip_rate=44 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(9) phase=A skin_avg=0.370 skin_max=0.779 skin_total_avg=0.371 skin_total_max=0.779 skin_frames=90 anim=yakow-idle anim_avg=0.098 anim_max=0.100 anim_total_avg=0.098
+STAT merc=yakow-lod0(9) sub_tq=0.026 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.531 sub_flush=0.073 evals=45 skins=45 skip_pose=0 skip_rate=45 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(10) phase=A skin_avg=0.374 skin_max=0.822 skin_total_avg=0.380 skin_total_max=0.822 skin_frames=90 anim=yakow-idle anim_avg=0.097 anim_max=0.099 anim_total_avg=0.097
+STAT merc=yakow-lod0(10) sub_tq=0.025 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.532 sub_flush=0.075 evals=46 skins=46 skip_pose=0 skip_rate=44 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(11) phase=A skin_avg=0.370 skin_max=0.757 skin_total_avg=0.371 skin_total_max=0.819 skin_frames=90 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.098
+STAT merc=yakow-lod0(11) sub_tq=0.025 sub_walk=0.073 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.072 evals=45 skins=45 skip_pose=0 skip_rate=45 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(12) phase=A skin_avg=0.372 skin_max=0.783 skin_total_avg=0.381 skin_total_max=0.794 skin_frames=90 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.098
+STAT merc=yakow-lod0(12) sub_tq=0.026 sub_walk=0.071 sub_fold=0.026 sub_bucket=0.532 sub_flush=0.078 evals=46 skins=46 skip_pose=0 skip_rate=44 rate_div=2 b1_unit=1
+STAT merc=sharkey-lod0 phase=A skin_avg=0.161 skin_max=0.361 skin_total_avg=0.160 skin_total_max=0.361 skin_frames=90 anim=sharkey-idle anim_avg=0.040 anim_max=0.078 anim_total_avg=0.038
+STAT merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.028 sub_fold=0.011 sub_bucket=0.205 sub_flush=0.059 evals=45 skins=45 skip_pose=0 skip_rate=45 rate_div=2 b1_unit=1
+STAT merc=evilplant-lod0 phase=A skin_avg=0.068 skin_max=0.146 skin_total_avg=0.070 skin_total_max=0.147 skin_frames=90 anim=evilplant-idle anim_avg=0.043 anim_max=0.045 anim_total_avg=0.043
+STAT merc=evilplant-lod0 sub_tq=0.012 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.033 sub_flush=0.040 evals=46 skins=46 skip_pose=0 skip_rate=44 rate_div=2 b1_unit=1
+TEXUP bundle=combined.j3dt i=40 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=128x128 mips=5 param=01002226 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=72 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=8x32 mips=3 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=73 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=16x8 mips=2 param=00002226 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=52 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=128x128 mips=5 param=01002206 maxlvl=4 (vstream)
+TEXUP bundle=combined.j3dt i=53 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=128x128 mips=5 param=01002206 maxlvl=4 (vstream)
+WALK pos=(0.0,1.85,-30.0) yaw=0.00 camyaw=-0.84 pitch=0.38 g=1 bank=stance sup=1.85 resp=0 blk=0 dist=0.0
+STAT mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=30 FPS=34.2 AVG=29.25 MAX=34.41 total_frames=120 total_AVG=29.53 total_MAX=34.41 cull=on vis=1 drawn_tris_avg=166247 drawn_draws_avg=476.6 cmdbuf_hw=30562 cmdbuf_run=30562 cmdbuf_seg=30562 cmdbuf_splits=0 cmdbuf_cap=1048576
+STAT COALESCE vruns_in=196498 submissions=48562 merge=4.05
+STAT VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=571/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=192448 texmiss_draws=58 texmiss_frames=4 texmip=1
+STAT LOD trees=8 geo=[4 2 2] swaps=0
+STAT merc=sage-lod0 phase=A skin_avg=1.027 skin_max=1.127 skin_total_avg=1.028 skin_total_max=1.173 skin_frames=120 anim=sage-idle-ecorocks-breathe anim_avg=0.225 anim_max=0.230 anim_total_avg=0.226
+STAT merc=sage-lod0 sub_tq=0.058 sub_walk=0.168 sub_fold=0.061 sub_bucket=0.611 sub_flush=0.111 evals=120 skins=120 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=eichar-lod0 phase=A skin_avg=0.885 skin_max=0.918 skin_total_avg=0.891 skin_total_max=1.075 skin_frames=120 anim=eichar-stance-loop anim_avg=0.249 anim_max=0.250 anim_total_avg=0.250
+STAT merc=eichar-lod0 sub_tq=0.064 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.469 sub_flush=0.086 evals=120 skins=120 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=sidekick-lod0 phase=A skin_avg=0.461 skin_max=0.745 skin_total_avg=0.464 skin_total_max=0.745 skin_frames=120 anim=sidekick-stance-loop anim_avg=0.145 anim_max=0.168 anim_total_avg=0.145
+STAT merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.220 sub_flush=0.061 evals=120 skins=113 skip_pose=7 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=assistant-lod0 phase=A skin_avg=0.617 skin_max=1.258 skin_total_avg=0.618 skin_total_max=1.308 skin_frames=120 anim=assistant-idle-leaning-right anim_avg=0.284 anim_max=0.288 anim_total_avg=0.284
+STAT merc=assistant-lod0 sub_tq=0.073 sub_walk=0.210 sub_fold=0.077 sub_bucket=0.767 sub_flush=0.087 evals=60 skins=60 skip_pose=0 skip_rate=60 rate_div=2 b1_unit=1
+STAT merc=explorer-lod0 phase=A skin_avg=0.372 skin_max=0.782 skin_total_avg=0.373 skin_total_max=0.823 skin_frames=120 anim=explorer-idle anim_avg=0.172 anim_max=0.174 anim_total_avg=0.171
+STAT merc=explorer-lod0 sub_tq=0.043 sub_walk=0.128 sub_fold=0.045 sub_bucket=0.430 sub_flush=0.079 evals=61 skins=60 skip_pose=1 skip_rate=59 rate_div=2 b1_unit=1
+STAT merc=farmer-lod0 phase=A skin_avg=0.371 skin_max=0.875 skin_total_avg=0.371 skin_total_max=0.875 skin_frames=120 anim=farmer-sitting-cycle anim_avg=0.173 anim_max=0.183 anim_total_avg=0.173
+STAT merc=farmer-lod0 sub_tq=0.048 sub_walk=0.125 sub_fold=0.050 sub_bucket=0.420 sub_flush=0.082 evals=60 skins=60 skip_pose=0 skip_rate=60 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(8) phase=A skin_avg=0.375 skin_max=0.834 skin_total_avg=0.381 skin_total_max=0.940 skin_frames=120 anim=yakow-idle anim_avg=0.098 anim_max=0.103 anim_total_avg=0.098
+STAT merc=yakow-lod0(8) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.534 sub_flush=0.078 evals=61 skins=61 skip_pose=0 skip_rate=59 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(9) phase=A skin_avg=0.374 skin_max=0.834 skin_total_avg=0.372 skin_total_max=0.834 skin_frames=120 anim=yakow-idle anim_avg=0.098 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(9) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.532 sub_flush=0.074 evals=60 skins=60 skip_pose=0 skip_rate=60 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(10) phase=A skin_avg=0.378 skin_max=0.842 skin_total_avg=0.380 skin_total_max=0.842 skin_frames=120 anim=yakow-idle anim_avg=0.098 anim_max=0.110 anim_total_avg=0.098
+STAT merc=yakow-lod0(10) sub_tq=0.025 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.534 sub_flush=0.076 evals=61 skins=61 skip_pose=0 skip_rate=59 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(11) phase=A skin_avg=0.374 skin_max=0.776 skin_total_avg=0.372 skin_total_max=0.819 skin_frames=120 anim=yakow-idle anim_avg=0.097 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(11) sub_tq=0.025 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.074 evals=60 skins=60 skip_pose=0 skip_rate=60 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(12) phase=A skin_avg=0.377 skin_max=0.911 skin_total_avg=0.380 skin_total_max=0.911 skin_frames=120 anim=yakow-idle anim_avg=0.100 anim_max=0.145 anim_total_avg=0.098
+STAT merc=yakow-lod0(12) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.532 sub_flush=0.079 evals=61 skins=61 skip_pose=0 skip_rate=59 rate_div=2 b1_unit=1
+STAT merc=sharkey-lod0 phase=A skin_avg=0.158 skin_max=0.331 skin_total_avg=0.159 skin_total_max=0.361 skin_frames=120 anim=sharkey-idle anim_avg=0.037 anim_max=0.040 anim_total_avg=0.038
+STAT merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.028 sub_fold=0.011 sub_bucket=0.204 sub_flush=0.058 evals=60 skins=60 skip_pose=0 skip_rate=60 rate_div=2 b1_unit=1
+STAT merc=evilplant-lod0 phase=A skin_avg=0.076 skin_max=0.298 skin_total_avg=0.071 skin_total_max=0.298 skin_frames=120 anim=evilplant-idle anim_avg=0.044 anim_max=0.056 anim_total_avg=0.043
+STAT merc=evilplant-lod0 sub_tq=0.012 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.033 sub_flush=0.043 evals=61 skins=61 skip_pose=0 skip_rate=59 rate_div=2 b1_unit=1
+WALK pos=(0.0,1.85,-30.0) yaw=0.00 camyaw=-1.70 pitch=0.63 g=1 bank=stance sup=1.85 resp=0 blk=0 dist=0.0
+STAT mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=30 FPS=44.5 AVG=22.46 MAX=27.89 total_frames=150 total_AVG=28.12 total_MAX=34.41 cull=on vis=1 drawn_tris_avg=146622 drawn_draws_avg=418.2 cmdbuf_hw=26966 cmdbuf_run=30562 cmdbuf_seg=30562 cmdbuf_splits=0 cmdbuf_cap=1048576
+STAT COALESCE vruns_in=205059 submissions=53093 merge=3.86
+STAT VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=571/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=192448 texmiss_draws=58 texmiss_frames=4 texmip=1
+STAT LOD trees=8 geo=[4 2 2] swaps=0
+STAT merc=sage-lod0 phase=A skin_avg=1.025 skin_max=1.059 skin_total_avg=1.027 skin_total_max=1.173 skin_frames=150 anim=sage-idle-ecorocks-breathe anim_avg=0.225 anim_max=0.229 anim_total_avg=0.226
+STAT merc=sage-lod0 sub_tq=0.058 sub_walk=0.168 sub_fold=0.061 sub_bucket=0.610 sub_flush=0.111 evals=150 skins=150 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=eichar-lod0 phase=A skin_avg=0.891 skin_max=0.953 skin_total_avg=0.891 skin_total_max=1.075 skin_frames=150 anim=eichar-stance-loop anim_avg=0.250 anim_max=0.252 anim_total_avg=0.250
+STAT merc=eichar-lod0 sub_tq=0.064 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.469 sub_flush=0.086 evals=150 skins=150 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=sidekick-lod0 phase=A skin_avg=0.476 skin_max=0.491 skin_total_avg=0.466 skin_total_max=0.745 skin_frames=150 anim=sidekick-stance-loop anim_avg=0.144 anim_max=0.155 anim_total_avg=0.145
+STAT merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.220 sub_flush=0.060 evals=150 skins=143 skip_pose=7 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=assistant-lod0 phase=A skin_avg=0.618 skin_max=1.316 skin_total_avg=0.618 skin_total_max=1.316 skin_frames=150 anim=assistant-idle-leaning-right anim_avg=0.283 anim_max=0.284 anim_total_avg=0.283
+STAT merc=assistant-lod0 sub_tq=0.073 sub_walk=0.210 sub_fold=0.077 sub_bucket=0.767 sub_flush=0.087 evals=75 skins=75 skip_pose=0 skip_rate=75 rate_div=2 b1_unit=1
+STAT merc=explorer-lod0 phase=A skin_avg=0.369 skin_max=0.761 skin_total_avg=0.372 skin_total_max=0.823 skin_frames=150 anim=explorer-idle anim_avg=0.171 anim_max=0.173 anim_total_avg=0.171
+STAT merc=explorer-lod0 sub_tq=0.043 sub_walk=0.128 sub_fold=0.045 sub_bucket=0.430 sub_flush=0.078 evals=76 skins=75 skip_pose=1 skip_rate=74 rate_div=2 b1_unit=1
+STAT merc=farmer-lod0 phase=A skin_avg=0.369 skin_max=0.760 skin_total_avg=0.370 skin_total_max=0.875 skin_frames=150 anim=farmer-sitting-cycle anim_avg=0.174 anim_max=0.197 anim_total_avg=0.174
+STAT merc=farmer-lod0 sub_tq=0.048 sub_walk=0.125 sub_fold=0.050 sub_bucket=0.419 sub_flush=0.082 evals=75 skins=75 skip_pose=0 skip_rate=75 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(8) phase=A skin_avg=0.373 skin_max=0.769 skin_total_avg=0.379 skin_total_max=0.940 skin_frames=150 anim=yakow-idle anim_avg=0.098 anim_max=0.100 anim_total_avg=0.098
+STAT merc=yakow-lod0(8) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.534 sub_flush=0.078 evals=76 skins=76 skip_pose=0 skip_rate=74 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(9) phase=A skin_avg=0.372 skin_max=0.777 skin_total_avg=0.372 skin_total_max=0.834 skin_frames=150 anim=yakow-idle anim_avg=0.098 anim_max=0.100 anim_total_avg=0.098
+STAT merc=yakow-lod0(9) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.533 sub_flush=0.074 evals=75 skins=75 skip_pose=0 skip_rate=75 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(10) phase=A skin_avg=0.377 skin_max=0.904 skin_total_avg=0.379 skin_total_max=0.904 skin_frames=150 anim=yakow-idle anim_avg=0.100 anim_max=0.138 anim_total_avg=0.098
+STAT merc=yakow-lod0(10) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.078 evals=76 skins=76 skip_pose=0 skip_rate=74 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(11) phase=A skin_avg=0.372 skin_max=0.818 skin_total_avg=0.372 skin_total_max=0.819 skin_frames=150 anim=yakow-idle anim_avg=0.097 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(11) sub_tq=0.025 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.534 sub_flush=0.074 evals=75 skins=75 skip_pose=0 skip_rate=75 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(12) phase=A skin_avg=0.377 skin_max=0.847 skin_total_avg=0.379 skin_total_max=0.911 skin_frames=150 anim=yakow-idle anim_avg=0.098 anim_max=0.103 anim_total_avg=0.098
+STAT merc=yakow-lod0(12) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.535 sub_flush=0.078 evals=76 skins=76 skip_pose=0 skip_rate=74 rate_div=2 b1_unit=1
+STAT merc=sharkey-lod0 phase=A skin_avg=0.158 skin_max=0.342 skin_total_avg=0.159 skin_total_max=0.361 skin_frames=150 anim=sharkey-idle anim_avg=0.037 anim_max=0.038 anim_total_avg=0.038
+STAT merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.028 sub_fold=0.011 sub_bucket=0.204 sub_flush=0.058 evals=75 skins=75 skip_pose=0 skip_rate=75 rate_div=2 b1_unit=1
+STAT merc=evilplant-lod0 phase=A skin_avg=0.073 skin_max=0.226 skin_total_avg=0.072 skin_total_max=0.298 skin_frames=150 anim=evilplant-idle anim_avg=0.044 anim_max=0.054 anim_total_avg=0.043
+STAT merc=evilplant-lod0 sub_tq=0.012 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.034 sub_flush=0.043 evals=76 skins=76 skip_pose=0 skip_rate=74 rate_div=2 b1_unit=1
+STAT mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=30 FPS=38.9 AVG=25.72 MAX=30.77 total_frames=180 total_AVG=27.72 total_MAX=34.41 cull=on vis=1 drawn_tris_avg=140181 drawn_draws_avg=413.1 cmdbuf_hw=27434 cmdbuf_run=30562 cmdbuf_seg=30562 cmdbuf_splits=0 cmdbuf_cap=1048576
+STAT COALESCE vruns_in=228189 submissions=63385 merge=3.60
+STAT VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=571/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=192448 texmiss_draws=58 texmiss_frames=4 texmip=1
+STAT LOD trees=8 geo=[4 2 2] swaps=0
+STAT merc=sage-lod0 phase=A skin_avg=1.033 skin_max=1.131 skin_total_avg=1.028 skin_total_max=1.173 skin_frames=180 anim=sage-idle-ecorocks-breathe anim_avg=0.233 anim_max=0.299 anim_total_avg=0.227
+STAT merc=sage-lod0 sub_tq=0.058 sub_walk=0.169 sub_fold=0.061 sub_bucket=0.610 sub_flush=0.111 evals=180 skins=180 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=eichar-lod0 phase=A skin_avg=0.886 skin_max=0.913 skin_total_avg=0.890 skin_total_max=1.075 skin_frames=180 anim=eichar-run anim_avg=0.249 anim_max=0.254 anim_total_avg=0.250
+STAT merc=eichar-lod0 sub_tq=0.063 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.469 sub_flush=0.085 evals=180 skins=180 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=sidekick-lod0 phase=A skin_avg=0.446 skin_max=0.499 skin_total_avg=0.463 skin_total_max=0.745 skin_frames=180 anim=sidekick-stance-loop anim_avg=0.145 anim_max=0.147 anim_total_avg=0.145
+STAT merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.220 sub_flush=0.060 evals=180 skins=170 skip_pose=10 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=assistant-lod0 phase=A skin_avg=0.622 skin_max=1.266 skin_total_avg=0.619 skin_total_max=1.316 skin_frames=180 anim=assistant-idle-leaning-right anim_avg=0.284 anim_max=0.291 anim_total_avg=0.284
+STAT merc=assistant-lod0 sub_tq=0.073 sub_walk=0.210 sub_fold=0.077 sub_bucket=0.767 sub_flush=0.088 evals=90 skins=90 skip_pose=0 skip_rate=90 rate_div=2 b1_unit=1
+STAT merc=explorer-lod0 phase=A skin_avg=0.330 skin_max=0.739 skin_total_avg=0.365 skin_total_max=0.823 skin_frames=180 anim=explorer-idle anim_avg=0.172 anim_max=0.182 anim_total_avg=0.171
+STAT merc=explorer-lod0 sub_tq=0.043 sub_walk=0.128 sub_fold=0.045 sub_bucket=0.429 sub_flush=0.077 evals=91 skins=88 skip_pose=3 skip_rate=89 rate_div=2 b1_unit=1
+STAT merc=farmer-lod0 phase=A skin_avg=0.365 skin_max=0.746 skin_total_avg=0.370 skin_total_max=0.875 skin_frames=180 anim=farmer-sitting-cycle anim_avg=0.173 anim_max=0.175 anim_total_avg=0.173
+STAT merc=farmer-lod0 sub_tq=0.048 sub_walk=0.125 sub_fold=0.050 sub_bucket=0.419 sub_flush=0.081 evals=90 skins=90 skip_pose=0 skip_rate=90 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(8) phase=A skin_avg=0.382 skin_max=0.911 skin_total_avg=0.380 skin_total_max=0.940 skin_frames=180 anim=yakow-idle anim_avg=0.098 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(8) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.534 sub_flush=0.080 evals=91 skins=91 skip_pose=0 skip_rate=89 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(9) phase=A skin_avg=0.369 skin_max=0.757 skin_total_avg=0.371 skin_total_max=0.834 skin_frames=180 anim=yakow-idle anim_avg=0.099 anim_max=0.100 anim_total_avg=0.098
+STAT merc=yakow-lod0(9) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.532 sub_flush=0.073 evals=90 skins=90 skip_pose=0 skip_rate=90 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(10) phase=A skin_avg=0.373 skin_max=0.777 skin_total_avg=0.378 skin_total_max=0.904 skin_frames=180 anim=yakow-idle anim_avg=0.100 anim_max=0.112 anim_total_avg=0.098
+STAT merc=yakow-lod0(10) sub_tq=0.026 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.533 sub_flush=0.077 evals=91 skins=91 skip_pose=0 skip_rate=89 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(11) phase=A skin_avg=0.368 skin_max=0.745 skin_total_avg=0.371 skin_total_max=0.819 skin_frames=180 anim=yakow-idle anim_avg=0.097 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(11) sub_tq=0.025 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.073 evals=90 skins=90 skip_pose=0 skip_rate=90 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(12) phase=A skin_avg=0.368 skin_max=0.756 skin_total_avg=0.378 skin_total_max=0.911 skin_frames=180 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.098
+STAT merc=yakow-lod0(12) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.534 sub_flush=0.077 evals=91 skins=91 skip_pose=0 skip_rate=89 rate_div=2 b1_unit=1
+STAT merc=sharkey-lod0 phase=A skin_avg=0.164 skin_max=0.451 skin_total_avg=0.160 skin_total_max=0.451 skin_frames=180 anim=sharkey-idle anim_avg=0.037 anim_max=0.038 anim_total_avg=0.038
+STAT merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.028 sub_fold=0.011 sub_bucket=0.206 sub_flush=0.058 evals=90 skins=90 skip_pose=0 skip_rate=90 rate_div=2 b1_unit=1
+STAT merc=evilplant-lod0 phase=A skin_avg=0.068 skin_max=0.142 skin_total_avg=0.071 skin_total_max=0.298 skin_frames=180 anim=evilplant-idle anim_avg=0.042 anim_max=0.043 anim_total_avg=0.043
+STAT merc=evilplant-lod0 sub_tq=0.012 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.034 sub_flush=0.043 evals=91 skins=91 skip_pose=0 skip_rate=89 rate_div=2 b1_unit=1
+WALK pos=(-1.1,2.09,-31.4) yaw=-2.51 camyaw=-2.45 pitch=0.44 g=1 bank=run sup=2.09 resp=0 blk=0 dist=1.9
+STAT mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=30 FPS=39.9 AVG=25.07 MAX=27.15 total_frames=210 total_AVG=27.34 total_MAX=34.41 cull=on vis=1 drawn_tris_avg=134152 drawn_draws_avg=401.9 cmdbuf_hw=21302 cmdbuf_run=30562 cmdbuf_seg=30562 cmdbuf_splits=0 cmdbuf_cap=1048576
+STAT COALESCE vruns_in=246988 submissions=72239 merge=3.42
+STAT VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=571/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=192448 texmiss_draws=58 texmiss_frames=4 texmip=1
+STAT LOD trees=8 geo=[4 2 2] swaps=0
+STAT merc=sage-lod0 phase=A skin_avg=1.026 skin_max=1.140 skin_total_avg=1.028 skin_total_max=1.173 skin_frames=210 anim=sage-idle-ecorocks-breathe anim_avg=0.226 anim_max=0.229 anim_total_avg=0.227
+STAT merc=sage-lod0 sub_tq=0.058 sub_walk=0.169 sub_fold=0.060 sub_bucket=0.610 sub_flush=0.111 evals=210 skins=210 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=eichar-lod0 phase=A skin_avg=0.888 skin_max=0.934 skin_total_avg=0.890 skin_total_max=1.075 skin_frames=210 anim=eichar-run anim_avg=0.250 anim_max=0.254 anim_total_avg=0.250
+STAT merc=eichar-lod0 sub_tq=0.063 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.469 sub_flush=0.085 evals=210 skins=210 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=sidekick-lod0 phase=A skin_avg=0.476 skin_max=0.490 skin_total_avg=0.465 skin_total_max=0.745 skin_frames=210 anim=sidekick-stance-loop anim_avg=0.144 anim_max=0.146 anim_total_avg=0.145
+STAT merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.219 sub_flush=0.059 evals=210 skins=200 skip_pose=10 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=assistant-lod0 phase=A skin_avg=0.618 skin_max=1.247 skin_total_avg=0.619 skin_total_max=1.316 skin_frames=210 anim=assistant-idle-leaning-right anim_avg=0.284 anim_max=0.285 anim_total_avg=0.284
+STAT merc=assistant-lod0 sub_tq=0.073 sub_walk=0.210 sub_fold=0.077 sub_bucket=0.767 sub_flush=0.088 evals=105 skins=105 skip_pose=0 skip_rate=105 rate_div=2 b1_unit=1
+STAT merc=explorer-lod0 phase=A skin_avg=0.370 skin_max=0.761 skin_total_avg=0.366 skin_total_max=0.823 skin_frames=210 anim=explorer-idle anim_avg=0.171 anim_max=0.172 anim_total_avg=0.171
+STAT merc=explorer-lod0 sub_tq=0.043 sub_walk=0.128 sub_fold=0.045 sub_bucket=0.429 sub_flush=0.076 evals=106 skins=103 skip_pose=3 skip_rate=104 rate_div=2 b1_unit=1
+STAT merc=farmer-lod0 phase=A skin_avg=0.379 skin_max=0.907 skin_total_avg=0.371 skin_total_max=0.907 skin_frames=210 anim=farmer-sitting-cycle anim_avg=0.173 anim_max=0.183 anim_total_avg=0.173
+STAT merc=farmer-lod0 sub_tq=0.048 sub_walk=0.125 sub_fold=0.050 sub_bucket=0.419 sub_flush=0.082 evals=105 skins=105 skip_pose=0 skip_rate=105 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(8) phase=A skin_avg=0.371 skin_max=0.751 skin_total_avg=0.378 skin_total_max=0.940 skin_frames=210 anim=yakow-idle anim_avg=0.098 anim_max=0.101 anim_total_avg=0.098
+STAT merc=yakow-lod0(8) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.534 sub_flush=0.079 evals=106 skins=106 skip_pose=0 skip_rate=104 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(9) phase=A skin_avg=0.380 skin_max=0.863 skin_total_avg=0.372 skin_total_max=0.863 skin_frames=210 anim=yakow-idle anim_avg=0.099 anim_max=0.101 anim_total_avg=0.098
+STAT merc=yakow-lod0(9) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.534 sub_flush=0.074 evals=105 skins=105 skip_pose=0 skip_rate=105 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(10) phase=A skin_avg=0.380 skin_max=0.786 skin_total_avg=0.378 skin_total_max=0.904 skin_frames=210 anim=yakow-idle anim_avg=0.101 anim_max=0.124 anim_total_avg=0.099
+STAT merc=yakow-lod0(10) sub_tq=0.026 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.535 sub_flush=0.076 evals=106 skins=106 skip_pose=0 skip_rate=104 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(11) phase=A skin_avg=0.387 skin_max=0.911 skin_total_avg=0.373 skin_total_max=0.911 skin_frames=210 anim=yakow-idle anim_avg=0.101 anim_max=0.152 anim_total_avg=0.098
+STAT merc=yakow-lod0(11) sub_tq=0.025 sub_walk=0.073 sub_fold=0.026 sub_bucket=0.534 sub_flush=0.076 evals=105 skins=105 skip_pose=0 skip_rate=105 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(12) phase=A skin_avg=0.369 skin_max=0.750 skin_total_avg=0.376 skin_total_max=0.911 skin_frames=210 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.098
+STAT merc=yakow-lod0(12) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.077 evals=106 skins=106 skip_pose=0 skip_rate=104 rate_div=2 b1_unit=1
+STAT merc=sharkey-lod0 phase=A skin_avg=0.160 skin_max=0.340 skin_total_avg=0.160 skin_total_max=0.451 skin_frames=210 anim=sharkey-idle anim_avg=0.037 anim_max=0.039 anim_total_avg=0.038
+STAT merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.028 sub_fold=0.011 sub_bucket=0.206 sub_flush=0.059 evals=105 skins=105 skip_pose=0 skip_rate=105 rate_div=2 b1_unit=1
+STAT merc=evilplant-lod0 phase=A skin_avg=0.068 skin_max=0.149 skin_total_avg=0.071 skin_total_max=0.298 skin_frames=210 anim=evilplant-idle anim_avg=0.042 anim_max=0.043 anim_total_avg=0.043
+STAT merc=evilplant-lod0 sub_tq=0.012 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.034 sub_flush=0.042 evals=106 skins=106 skip_pose=0 skip_rate=104 rate_div=2 b1_unit=1
+TEXUP bundle=combined.j3dt i=54 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=32x64 mips=4 param=01002206 maxlvl=2 (vstream)
+TEXUP bundle=combined.j3dt i=55 name=village1-vis-tfrag declared=ETC1A4 passed=GPU_ETC1A4 pad=8x8 mips=1 param=00002206 maxlvl=0 (vstream)
+TEXUP bundle=combined.j3dt i=56 name=village1-vis-tfrag declared=ETC1 passed=GPU_ETC1 pad=8x8 mips=1 param=00002226 maxlvl=0 (vstream)
+WALK pos=(-4.7,2.60,-35.4) yaw=-1.95 camyaw=-1.88 pitch=0.17 g=1 bank=run sup=2.60 resp=0 blk=0 dist=7.4
+STAT mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=30 FPS=33.8 AVG=29.59 MAX=36.34 total_frames=240 total_AVG=27.62 total_MAX=36.34 cull=on vis=1 drawn_tris_avg=138796 drawn_draws_avg=407.8 cmdbuf_hw=29704 cmdbuf_run=30562 cmdbuf_seg=30562 cmdbuf_splits=0 cmdbuf_cap=1048576
+STAT COALESCE vruns_in=297346 submissions=83935 merge=3.54
+STAT VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=574/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=195296 texmiss_draws=61 texmiss_frames=5 texmip=1
+STAT LOD trees=8 geo=[4 2 2] swaps=0
+STAT merc=sage-lod0 phase=A skin_avg=1.029 skin_max=1.206 skin_total_avg=1.028 skin_total_max=1.206 skin_frames=240 anim=sage-idle-ecorocks-breathe anim_avg=0.226 anim_max=0.230 anim_total_avg=0.227
+STAT merc=sage-lod0 sub_tq=0.058 sub_walk=0.169 sub_fold=0.060 sub_bucket=0.611 sub_flush=0.111 evals=240 skins=240 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=eichar-lod0 phase=A skin_avg=0.892 skin_max=1.035 skin_total_avg=0.890 skin_total_max=1.075 skin_frames=240 anim=eichar-run anim_avg=0.250 anim_max=0.253 anim_total_avg=0.250
+STAT merc=eichar-lod0 sub_tq=0.063 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.469 sub_flush=0.085 evals=240 skins=240 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=sidekick-lod0 phase=A skin_avg=0.483 skin_max=0.545 skin_total_avg=0.467 skin_total_max=0.745 skin_frames=240 anim=sidekick-stance-loop anim_avg=0.146 anim_max=0.199 anim_total_avg=0.145
+STAT merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.219 sub_flush=0.059 evals=240 skins=230 skip_pose=10 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=assistant-lod0 phase=A skin_avg=0.625 skin_max=1.345 skin_total_avg=0.620 skin_total_max=1.345 skin_frames=240 anim=assistant-idle-leaning-right anim_avg=0.287 anim_max=0.337 anim_total_avg=0.284
+STAT merc=assistant-lod0 sub_tq=0.073 sub_walk=0.211 sub_fold=0.077 sub_bucket=0.767 sub_flush=0.089 evals=120 skins=120 skip_pose=0 skip_rate=120 rate_div=2 b1_unit=1
+STAT merc=explorer-lod0 phase=A skin_avg=0.374 skin_max=0.767 skin_total_avg=0.367 skin_total_max=0.823 skin_frames=240 anim=explorer-idle anim_avg=0.174 anim_max=0.196 anim_total_avg=0.171
+STAT merc=explorer-lod0 sub_tq=0.043 sub_walk=0.128 sub_fold=0.045 sub_bucket=0.429 sub_flush=0.077 evals=121 skins=118 skip_pose=3 skip_rate=119 rate_div=2 b1_unit=1
+STAT merc=farmer-lod0 phase=A skin_avg=0.372 skin_max=0.821 skin_total_avg=0.371 skin_total_max=0.907 skin_frames=240 anim=farmer-sitting-cycle anim_avg=0.178 anim_max=0.237 anim_total_avg=0.174
+STAT merc=farmer-lod0 sub_tq=0.048 sub_walk=0.126 sub_fold=0.050 sub_bucket=0.419 sub_flush=0.082 evals=120 skins=120 skip_pose=0 skip_rate=120 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(8) phase=A skin_avg=0.373 skin_max=0.770 skin_total_avg=0.378 skin_total_max=0.940 skin_frames=240 anim=yakow-idle anim_avg=0.098 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(8) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.534 sub_flush=0.079 evals=121 skins=121 skip_pose=0 skip_rate=119 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(9) phase=A skin_avg=0.373 skin_max=0.775 skin_total_avg=0.373 skin_total_max=0.863 skin_frames=240 anim=yakow-idle anim_avg=0.099 anim_max=0.101 anim_total_avg=0.099
+STAT merc=yakow-lod0(9) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.534 sub_flush=0.074 evals=120 skins=120 skip_pose=0 skip_rate=120 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(10) phase=A skin_avg=0.371 skin_max=0.771 skin_total_avg=0.377 skin_total_max=0.904 skin_frames=240 anim=yakow-idle anim_avg=0.097 anim_max=0.099 anim_total_avg=0.099
+STAT merc=yakow-lod0(10) sub_tq=0.026 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.534 sub_flush=0.076 evals=121 skins=121 skip_pose=0 skip_rate=119 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(11) phase=A skin_avg=0.369 skin_max=0.752 skin_total_avg=0.373 skin_total_max=0.911 skin_frames=240 anim=yakow-idle anim_avg=0.097 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(11) sub_tq=0.025 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.076 evals=120 skins=120 skip_pose=0 skip_rate=120 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(12) phase=A skin_avg=0.369 skin_max=0.771 skin_total_avg=0.375 skin_total_max=0.911 skin_frames=240 anim=yakow-idle anim_avg=0.097 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(12) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.076 evals=121 skins=121 skip_pose=0 skip_rate=119 rate_div=2 b1_unit=1
+STAT merc=sharkey-lod0 phase=A skin_avg=0.159 skin_max=0.346 skin_total_avg=0.160 skin_total_max=0.451 skin_frames=240 anim=sharkey-idle anim_avg=0.038 anim_max=0.053 anim_total_avg=0.038
+STAT merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.028 sub_fold=0.011 sub_bucket=0.205 sub_flush=0.058 evals=120 skins=120 skip_pose=0 skip_rate=120 rate_div=2 b1_unit=1
+STAT merc=evilplant-lod0 phase=A skin_avg=0.068 skin_max=0.144 skin_total_avg=0.070 skin_total_max=0.298 skin_frames=240 anim=evilplant-idle anim_avg=0.043 anim_max=0.043 anim_total_avg=0.043
+STAT merc=evilplant-lod0 sub_tq=0.012 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.034 sub_flush=0.042 evals=121 skins=121 skip_pose=0 skip_rate=119 rate_div=2 b1_unit=1
+WALK pos=(-7.7,2.71,-38.9) yaw=2.79 camyaw=-0.81 pitch=-0.17 g=1 bank=run sup=2.71 resp=0 blk=0 dist=13.1
+STAT mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=30 FPS=28.9 AVG=34.63 MAX=36.31 total_frames=270 total_AVG=28.40 total_MAX=36.34 cull=on vis=1 drawn_tris_avg=150040 drawn_draws_avg=416.2 cmdbuf_hw=29672 cmdbuf_run=30562 cmdbuf_seg=30562 cmdbuf_splits=0 cmdbuf_cap=1048576
+STAT COALESCE vruns_in=381374 submissions=95887 merge=3.98
+STAT VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=574/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=195296 texmiss_draws=61 texmiss_frames=5 texmip=1
+STAT LOD trees=8 geo=[4 2 2] swaps=0
+STAT merc=sage-lod0 phase=A skin_avg=1.024 skin_max=1.056 skin_total_avg=1.027 skin_total_max=1.206 skin_frames=270 anim=sage-idle-ecorocks-breathe anim_avg=0.225 anim_max=0.230 anim_total_avg=0.227
+STAT merc=sage-lod0 sub_tq=0.058 sub_walk=0.169 sub_fold=0.060 sub_bucket=0.610 sub_flush=0.110 evals=270 skins=270 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=eichar-lod0 phase=A skin_avg=0.887 skin_max=0.944 skin_total_avg=0.890 skin_total_max=1.075 skin_frames=270 anim=eichar-run anim_avg=0.251 anim_max=0.299 anim_total_avg=0.250
+STAT merc=eichar-lod0 sub_tq=0.063 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.469 sub_flush=0.085 evals=270 skins=270 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=sidekick-lod0 phase=A skin_avg=0.480 skin_max=0.501 skin_total_avg=0.469 skin_total_max=0.745 skin_frames=270 anim=sidekick-stance-loop anim_avg=0.145 anim_max=0.168 anim_total_avg=0.145
+STAT merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.220 sub_flush=0.059 evals=270 skins=260 skip_pose=10 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=assistant-lod0 phase=A skin_avg=0.616 skin_max=1.268 skin_total_avg=0.619 skin_total_max=1.345 skin_frames=270 anim=assistant-idle-leaning-right anim_avg=0.284 anim_max=0.287 anim_total_avg=0.284
+STAT merc=assistant-lod0 sub_tq=0.073 sub_walk=0.211 sub_fold=0.077 sub_bucket=0.767 sub_flush=0.089 evals=135 skins=135 skip_pose=0 skip_rate=135 rate_div=2 b1_unit=1
+STAT merc=explorer-lod0 phase=A skin_avg=0.375 skin_max=0.852 skin_total_avg=0.368 skin_total_max=0.852 skin_frames=270 anim=explorer-idle anim_avg=0.171 anim_max=0.182 anim_total_avg=0.171
+STAT merc=explorer-lod0 sub_tq=0.043 sub_walk=0.128 sub_fold=0.045 sub_bucket=0.430 sub_flush=0.077 evals=136 skins=133 skip_pose=3 skip_rate=134 rate_div=2 b1_unit=1
+STAT merc=farmer-lod0 phase=A skin_avg=0.366 skin_max=0.790 skin_total_avg=0.370 skin_total_max=0.907 skin_frames=270 anim=farmer-sitting-cycle anim_avg=0.172 anim_max=0.177 anim_total_avg=0.174
+STAT merc=farmer-lod0 sub_tq=0.048 sub_walk=0.126 sub_fold=0.050 sub_bucket=0.419 sub_flush=0.082 evals=135 skins=135 skip_pose=0 skip_rate=135 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(8) phase=A skin_avg=0.370 skin_max=0.755 skin_total_avg=0.377 skin_total_max=0.940 skin_frames=270 anim=yakow-idle anim_avg=0.098 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(8) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.533 sub_flush=0.078 evals=136 skins=136 skip_pose=0 skip_rate=134 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(9) phase=A skin_avg=0.376 skin_max=0.824 skin_total_avg=0.373 skin_total_max=0.863 skin_frames=270 anim=yakow-idle anim_avg=0.098 anim_max=0.100 anim_total_avg=0.098
+STAT merc=yakow-lod0(9) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.534 sub_flush=0.075 evals=135 skins=135 skip_pose=0 skip_rate=135 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(10) phase=A skin_avg=0.369 skin_max=0.749 skin_total_avg=0.376 skin_total_max=0.904 skin_frames=270 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.098
+STAT merc=yakow-lod0(10) sub_tq=0.026 sub_walk=0.073 sub_fold=0.026 sub_bucket=0.534 sub_flush=0.076 evals=136 skins=136 skip_pose=0 skip_rate=134 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(11) phase=A skin_avg=0.370 skin_max=0.760 skin_total_avg=0.372 skin_total_max=0.911 skin_frames=270 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.098
+STAT merc=yakow-lod0(11) sub_tq=0.025 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.076 evals=135 skins=135 skip_pose=0 skip_rate=135 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(12) phase=A skin_avg=0.369 skin_max=0.772 skin_total_avg=0.375 skin_total_max=0.911 skin_frames=270 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.098
+STAT merc=yakow-lod0(12) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.076 evals=136 skins=136 skip_pose=0 skip_rate=134 rate_div=2 b1_unit=1
+STAT merc=sharkey-lod0 phase=A skin_avg=0.159 skin_max=0.329 skin_total_avg=0.160 skin_total_max=0.451 skin_frames=270 anim=sharkey-idle anim_avg=0.037 anim_max=0.038 anim_total_avg=0.038
+STAT merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.027 sub_fold=0.011 sub_bucket=0.205 sub_flush=0.058 evals=135 skins=135 skip_pose=0 skip_rate=135 rate_div=2 b1_unit=1
+STAT merc=evilplant-lod0 phase=A skin_avg=0.069 skin_max=0.147 skin_total_avg=0.070 skin_total_max=0.298 skin_frames=270 anim=evilplant-idle anim_avg=0.043 anim_max=0.053 anim_total_avg=0.043
+STAT merc=evilplant-lod0 sub_tq=0.012 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.033 sub_flush=0.042 evals=136 skins=136 skip_pose=0 skip_rate=134 rate_div=2 b1_unit=1
+WALK pos=(-4.2,2.63,-41.6) yaw=0.87 camyaw=-0.25 pitch=0.01 g=1 bank=run sup=2.63 resp=0 blk=0 dist=18.3
+STAT mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=30 FPS=32.2 AVG=31.03 MAX=35.29 total_frames=300 total_AVG=28.66 total_MAX=36.34 cull=on vis=1 drawn_tris_avg=153809 drawn_draws_avg=422.7 cmdbuf_hw=28864 cmdbuf_run=30562 cmdbuf_seg=30562 cmdbuf_splits=0 cmdbuf_cap=1048576
+STAT COALESCE vruns_in=441748 submissions=108013 merge=4.09
+STAT VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=574/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=195296 texmiss_draws=61 texmiss_frames=5 texmip=1
+STAT LOD trees=8 geo=[4 2 2] swaps=0
+STAT merc=sage-lod0 phase=A skin_avg=1.021 skin_max=1.098 skin_total_avg=1.027 skin_total_max=1.206 skin_frames=300 anim=sage-idle-ecorocks-breathe anim_avg=0.226 anim_max=0.231 anim_total_avg=0.226
+STAT merc=sage-lod0 sub_tq=0.058 sub_walk=0.168 sub_fold=0.060 sub_bucket=0.610 sub_flush=0.110 evals=300 skins=300 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=eichar-lod0 phase=A skin_avg=0.890 skin_max=0.983 skin_total_avg=0.890 skin_total_max=1.075 skin_frames=300 anim=eichar-run anim_avg=0.249 anim_max=0.251 anim_total_avg=0.250
+STAT merc=eichar-lod0 sub_tq=0.063 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.469 sub_flush=0.084 evals=300 skins=300 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=sidekick-lod0 phase=A skin_avg=0.477 skin_max=0.504 skin_total_avg=0.469 skin_total_max=0.745 skin_frames=300 anim=sidekick-stance-loop anim_avg=0.144 anim_max=0.145 anim_total_avg=0.145
+STAT merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.219 sub_flush=0.059 evals=300 skins=290 skip_pose=10 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=assistant-lod0 phase=A skin_avg=0.620 skin_max=1.331 skin_total_avg=0.619 skin_total_max=1.345 skin_frames=300 anim=assistant-idle-leaning-right anim_avg=0.285 anim_max=0.310 anim_total_avg=0.284
+STAT merc=assistant-lod0 sub_tq=0.073 sub_walk=0.211 sub_fold=0.077 sub_bucket=0.767 sub_flush=0.088 evals=150 skins=150 skip_pose=0 skip_rate=150 rate_div=2 b1_unit=1
+STAT merc=explorer-lod0 phase=A skin_avg=0.369 skin_max=0.764 skin_total_avg=0.368 skin_total_max=0.852 skin_frames=300 anim=explorer-idle anim_avg=0.171 anim_max=0.173 anim_total_avg=0.171
+STAT merc=explorer-lod0 sub_tq=0.043 sub_walk=0.128 sub_fold=0.045 sub_bucket=0.430 sub_flush=0.077 evals=151 skins=148 skip_pose=3 skip_rate=149 rate_div=2 b1_unit=1
+STAT merc=farmer-lod0 phase=A skin_avg=0.371 skin_max=0.897 skin_total_avg=0.370 skin_total_max=0.907 skin_frames=300 anim=farmer-sitting-cycle anim_avg=0.172 anim_max=0.176 anim_total_avg=0.174
+STAT merc=farmer-lod0 sub_tq=0.048 sub_walk=0.126 sub_fold=0.050 sub_bucket=0.419 sub_flush=0.082 evals=150 skins=150 skip_pose=0 skip_rate=150 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(8) phase=A skin_avg=0.374 skin_max=0.845 skin_total_avg=0.377 skin_total_max=0.940 skin_frames=300 anim=yakow-idle anim_avg=0.098 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(8) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.534 sub_flush=0.078 evals=151 skins=151 skip_pose=0 skip_rate=149 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(9) phase=A skin_avg=0.373 skin_max=0.778 skin_total_avg=0.373 skin_total_max=0.863 skin_frames=300 anim=yakow-idle anim_avg=0.098 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(9) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.534 sub_flush=0.075 evals=150 skins=150 skip_pose=0 skip_rate=150 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(10) phase=A skin_avg=0.371 skin_max=0.789 skin_total_avg=0.376 skin_total_max=0.904 skin_frames=300 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.098
+STAT merc=yakow-lod0(10) sub_tq=0.026 sub_walk=0.073 sub_fold=0.026 sub_bucket=0.534 sub_flush=0.076 evals=151 skins=151 skip_pose=0 skip_rate=149 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(11) phase=A skin_avg=0.373 skin_max=0.835 skin_total_avg=0.372 skin_total_max=0.911 skin_frames=300 anim=yakow-idle anim_avg=0.098 anim_max=0.110 anim_total_avg=0.098
+STAT merc=yakow-lod0(11) sub_tq=0.025 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.076 evals=150 skins=150 skip_pose=0 skip_rate=150 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(12) phase=A skin_avg=0.372 skin_max=0.783 skin_total_avg=0.374 skin_total_max=0.911 skin_frames=300 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.097
+STAT merc=yakow-lod0(12) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.076 evals=151 skins=151 skip_pose=0 skip_rate=149 rate_div=2 b1_unit=1
+STAT merc=sharkey-lod0 phase=A skin_avg=0.161 skin_max=0.338 skin_total_avg=0.160 skin_total_max=0.451 skin_frames=300 anim=sharkey-idle anim_avg=0.037 anim_max=0.038 anim_total_avg=0.038
+STAT merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.027 sub_fold=0.011 sub_bucket=0.205 sub_flush=0.059 evals=150 skins=150 skip_pose=0 skip_rate=150 rate_div=2 b1_unit=1
+STAT merc=evilplant-lod0 phase=A skin_avg=0.069 skin_max=0.148 skin_total_avg=0.070 skin_total_max=0.298 skin_frames=300 anim=evilplant-idle anim_avg=0.043 anim_max=0.044 anim_total_avg=0.043
+STAT merc=evilplant-lod0 sub_tq=0.012 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.033 sub_flush=0.042 evals=151 skins=151 skip_pose=0 skip_rate=149 rate_div=2 b1_unit=1
+WALK pos=(-0.9,2.35,-37.3) yaw=0.61 camyaw=0.05 pitch=0.11 g=1 bank=run sup=2.35 resp=0 blk=0 dist=23.7
+STAT mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=30 FPS=35.2 AVG=28.39 MAX=31.78 total_frames=330 total_AVG=28.64 total_MAX=36.34 cull=on vis=1 drawn_tris_avg=153380 drawn_draws_avg=423.4 cmdbuf_hw=28520 cmdbuf_run=30562 cmdbuf_seg=30562 cmdbuf_splits=0 cmdbuf_cap=1048576
+STAT COALESCE vruns_in=480675 submissions=118919 merge=4.04
+STAT VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=574/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=195296 texmiss_draws=61 texmiss_frames=5 texmip=1
+STAT LOD trees=8 geo=[4 2 2] swaps=0
+STAT merc=sage-lod0 phase=A skin_avg=1.024 skin_max=1.088 skin_total_avg=1.027 skin_total_max=1.206 skin_frames=330 anim=sage-idle-ecorocks-breathe anim_avg=0.228 anim_max=0.304 anim_total_avg=0.227
+STAT merc=sage-lod0 sub_tq=0.058 sub_walk=0.169 sub_fold=0.060 sub_bucket=0.610 sub_flush=0.110 evals=330 skins=330 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=eichar-lod0 phase=A skin_avg=0.892 skin_max=0.924 skin_total_avg=0.890 skin_total_max=1.075 skin_frames=330 anim=eichar-run anim_avg=0.249 anim_max=0.255 anim_total_avg=0.250
+STAT merc=eichar-lod0 sub_tq=0.063 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.469 sub_flush=0.085 evals=330 skins=330 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=sidekick-lod0 phase=A skin_avg=0.486 skin_max=0.622 skin_total_avg=0.471 skin_total_max=0.745 skin_frames=330 anim=sidekick-stance-loop anim_avg=0.144 anim_max=0.146 anim_total_avg=0.145
+STAT merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.220 sub_flush=0.059 evals=330 skins=320 skip_pose=10 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=assistant-lod0 phase=A skin_avg=0.617 skin_max=1.267 skin_total_avg=0.619 skin_total_max=1.345 skin_frames=330 anim=assistant-idle-leaning-right anim_avg=0.283 anim_max=0.286 anim_total_avg=0.284
+STAT merc=assistant-lod0 sub_tq=0.073 sub_walk=0.211 sub_fold=0.077 sub_bucket=0.767 sub_flush=0.088 evals=165 skins=165 skip_pose=0 skip_rate=165 rate_div=2 b1_unit=1
+STAT merc=explorer-lod0 phase=A skin_avg=0.358 skin_max=0.887 skin_total_avg=0.367 skin_total_max=0.887 skin_frames=330 anim=explorer-idle anim_avg=0.171 anim_max=0.174 anim_total_avg=0.171
+STAT merc=explorer-lod0 sub_tq=0.043 sub_walk=0.128 sub_fold=0.045 sub_bucket=0.430 sub_flush=0.078 evals=166 skins=162 skip_pose=4 skip_rate=164 rate_div=2 b1_unit=1
+STAT merc=farmer-lod0 phase=A skin_avg=0.365 skin_max=0.750 skin_total_avg=0.370 skin_total_max=0.907 skin_frames=330 anim=farmer-sitting-cycle anim_avg=0.173 anim_max=0.175 anim_total_avg=0.174
+STAT merc=farmer-lod0 sub_tq=0.048 sub_walk=0.125 sub_fold=0.050 sub_bucket=0.418 sub_flush=0.082 evals=165 skins=165 skip_pose=0 skip_rate=165 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(8) phase=A skin_avg=0.376 skin_max=0.791 skin_total_avg=0.377 skin_total_max=0.940 skin_frames=330 anim=yakow-idle anim_avg=0.098 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(8) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.534 sub_flush=0.078 evals=166 skins=166 skip_pose=0 skip_rate=164 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(9) phase=A skin_avg=0.375 skin_max=0.802 skin_total_avg=0.373 skin_total_max=0.863 skin_frames=330 anim=yakow-idle anim_avg=0.101 anim_max=0.139 anim_total_avg=0.099
+STAT merc=yakow-lod0(9) sub_tq=0.026 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.534 sub_flush=0.075 evals=165 skins=165 skip_pose=0 skip_rate=165 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(10) phase=A skin_avg=0.371 skin_max=0.763 skin_total_avg=0.376 skin_total_max=0.904 skin_frames=330 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.098
+STAT merc=yakow-lod0(10) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.076 evals=166 skins=166 skip_pose=0 skip_rate=164 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(11) phase=A skin_avg=0.374 skin_max=0.802 skin_total_avg=0.373 skin_total_max=0.911 skin_frames=330 anim=yakow-idle anim_avg=0.101 anim_max=0.138 anim_total_avg=0.098
+STAT merc=yakow-lod0(11) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.076 evals=165 skins=165 skip_pose=0 skip_rate=165 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(12) phase=A skin_avg=0.373 skin_max=0.777 skin_total_avg=0.374 skin_total_max=0.911 skin_frames=330 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.097
+STAT merc=yakow-lod0(12) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.076 evals=166 skins=166 skip_pose=0 skip_rate=164 rate_div=2 b1_unit=1
+STAT merc=sharkey-lod0 phase=A skin_avg=0.160 skin_max=0.332 skin_total_avg=0.160 skin_total_max=0.451 skin_frames=330 anim=sharkey-idle anim_avg=0.037 anim_max=0.038 anim_total_avg=0.038
+STAT merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.027 sub_fold=0.011 sub_bucket=0.205 sub_flush=0.059 evals=165 skins=165 skip_pose=0 skip_rate=165 rate_div=2 b1_unit=1
+STAT merc=evilplant-lod0 phase=A skin_avg=0.068 skin_max=0.142 skin_total_avg=0.070 skin_total_max=0.298 skin_frames=330 anim=evilplant-idle anim_avg=0.043 anim_max=0.043 anim_total_avg=0.043
+STAT merc=evilplant-lod0 sub_tq=0.012 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.033 sub_flush=0.042 evals=166 skins=166 skip_pose=0 skip_rate=164 rate_div=2 b1_unit=1
+STAT mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=30 FPS=46.3 AVG=21.59 MAX=27.99 total_frames=360 total_AVG=28.05 total_MAX=36.34 cull=on vis=1 drawn_tris_avg=145903 drawn_draws_avg=400.4 cmdbuf_hw=16664 cmdbuf_run=30562 cmdbuf_seg=30562 cmdbuf_splits=0 cmdbuf_cap=1048576
+STAT COALESCE vruns_in=486526 submissions=122389 merge=3.98
+STAT VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=574/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=195296 texmiss_draws=61 texmiss_frames=5 texmip=1
+STAT LOD trees=8 geo=[4 2 2] swaps=0
+STAT merc=sage-lod0 phase=A skin_avg=1.029 skin_max=1.173 skin_total_avg=1.027 skin_total_max=1.206 skin_frames=360 anim=sage-idle-ecorocks-breathe anim_avg=0.225 anim_max=0.231 anim_total_avg=0.226
+STAT merc=sage-lod0 sub_tq=0.058 sub_walk=0.168 sub_fold=0.060 sub_bucket=0.610 sub_flush=0.110 evals=360 skins=360 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=eichar-lod0 phase=A skin_avg=0.890 skin_max=0.998 skin_total_avg=0.890 skin_total_max=1.075 skin_frames=360 anim=eichar-run anim_avg=0.251 anim_max=0.308 anim_total_avg=0.250
+STAT merc=eichar-lod0 sub_tq=0.063 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.469 sub_flush=0.084 evals=360 skins=360 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=sidekick-lod0 phase=A skin_avg=0.485 skin_max=0.577 skin_total_avg=0.472 skin_total_max=0.745 skin_frames=360 anim=sidekick-stance-loop anim_avg=0.148 anim_max=0.194 anim_total_avg=0.145
+STAT merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.220 sub_flush=0.060 evals=360 skins=350 skip_pose=10 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=assistant-lod0 phase=A skin_avg=0.620 skin_max=1.286 skin_total_avg=0.619 skin_total_max=1.345 skin_frames=360 anim=assistant-idle-leaning-right anim_avg=0.283 anim_max=0.288 anim_total_avg=0.284
+STAT merc=assistant-lod0 sub_tq=0.073 sub_walk=0.211 sub_fold=0.077 sub_bucket=0.766 sub_flush=0.089 evals=180 skins=180 skip_pose=0 skip_rate=180 rate_div=2 b1_unit=1
+STAT merc=explorer-lod0 phase=A skin_avg=0.372 skin_max=0.818 skin_total_avg=0.367 skin_total_max=0.887 skin_frames=360 anim=explorer-idle anim_avg=0.174 anim_max=0.221 anim_total_avg=0.172
+STAT merc=explorer-lod0 sub_tq=0.043 sub_walk=0.128 sub_fold=0.045 sub_bucket=0.430 sub_flush=0.078 evals=181 skins=177 skip_pose=4 skip_rate=179 rate_div=2 b1_unit=1
+STAT merc=farmer-lod0 phase=A skin_avg=0.370 skin_max=0.760 skin_total_avg=0.370 skin_total_max=0.907 skin_frames=360 anim=farmer-sitting-cycle anim_avg=0.173 anim_max=0.186 anim_total_avg=0.173
+STAT merc=farmer-lod0 sub_tq=0.048 sub_walk=0.125 sub_fold=0.050 sub_bucket=0.418 sub_flush=0.082 evals=180 skins=180 skip_pose=0 skip_rate=180 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(8) phase=A skin_avg=0.376 skin_max=0.773 skin_total_avg=0.377 skin_total_max=0.940 skin_frames=360 anim=yakow-idle anim_avg=0.098 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(8) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.533 sub_flush=0.079 evals=181 skins=181 skip_pose=0 skip_rate=179 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(9) phase=A skin_avg=0.372 skin_max=0.772 skin_total_avg=0.373 skin_total_max=0.863 skin_frames=360 anim=yakow-idle anim_avg=0.099 anim_max=0.100 anim_total_avg=0.099
+STAT merc=yakow-lod0(9) sub_tq=0.026 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.533 sub_flush=0.075 evals=180 skins=180 skip_pose=0 skip_rate=180 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(10) phase=A skin_avg=0.373 skin_max=0.838 skin_total_avg=0.375 skin_total_max=0.904 skin_frames=360 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.098
+STAT merc=yakow-lod0(10) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.534 sub_flush=0.076 evals=181 skins=181 skip_pose=0 skip_rate=179 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(11) phase=A skin_avg=0.378 skin_max=0.877 skin_total_avg=0.373 skin_total_max=0.911 skin_frames=360 anim=yakow-idle anim_avg=0.097 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(11) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.534 sub_flush=0.076 evals=180 skins=180 skip_pose=0 skip_rate=180 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(12) phase=A skin_avg=0.369 skin_max=0.748 skin_total_avg=0.374 skin_total_max=0.911 skin_frames=360 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.097
+STAT merc=yakow-lod0(12) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.532 sub_flush=0.076 evals=181 skins=181 skip_pose=0 skip_rate=179 rate_div=2 b1_unit=1
+STAT merc=sharkey-lod0 phase=A skin_avg=0.159 skin_max=0.352 skin_total_avg=0.160 skin_total_max=0.451 skin_frames=360 anim=sharkey-idle anim_avg=0.037 anim_max=0.038 anim_total_avg=0.038
+STAT merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.027 sub_fold=0.011 sub_bucket=0.205 sub_flush=0.059 evals=180 skins=180 skip_pose=0 skip_rate=180 rate_div=2 b1_unit=1
+STAT merc=evilplant-lod0 phase=A skin_avg=0.070 skin_max=0.168 skin_total_avg=0.070 skin_total_max=0.298 skin_frames=360 anim=evilplant-idle anim_avg=0.042 anim_max=0.044 anim_total_avg=0.043
+STAT merc=evilplant-lod0 sub_tq=0.012 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.033 sub_flush=0.042 evals=181 skins=181 skip_pose=0 skip_rate=179 rate_div=2 b1_unit=1
+WALK pos=(3.7,1.64,-34.2) yaw=0.93 camyaw=0.37 pitch=0.78 g=1 bank=run sup=1.64 resp=0 blk=0 dist=29.3
+STAT mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=30 FPS=43.9 AVG=22.76 MAX=27.56 total_frames=390 total_AVG=27.64 total_MAX=36.34 cull=on vis=1 drawn_tris_avg=140940 drawn_draws_avg=383.9 cmdbuf_hw=18182 cmdbuf_run=30562 cmdbuf_seg=30562 cmdbuf_splits=0 cmdbuf_cap=1048576
+STAT COALESCE vruns_in=495776 submissions=126770 merge=3.91
+STAT VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=574/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=195296 texmiss_draws=61 texmiss_frames=5 texmip=1
+STAT LOD trees=8 geo=[4 2 2] swaps=0
+STAT merc=sage-lod0 phase=A skin_avg=1.027 skin_max=1.161 skin_total_avg=1.027 skin_total_max=1.206 skin_frames=390 anim=sage-idle-ecorocks-breathe anim_avg=0.228 anim_max=0.294 anim_total_avg=0.227
+STAT merc=sage-lod0 sub_tq=0.058 sub_walk=0.169 sub_fold=0.060 sub_bucket=0.610 sub_flush=0.110 evals=390 skins=390 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=eichar-lod0 phase=A skin_avg=0.892 skin_max=0.934 skin_total_avg=0.890 skin_total_max=1.075 skin_frames=390 anim=eichar-run anim_avg=0.249 anim_max=0.253 anim_total_avg=0.250
+STAT merc=eichar-lod0 sub_tq=0.063 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.469 sub_flush=0.085 evals=390 skins=390 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=sidekick-lod0 phase=A skin_avg=0.487 skin_max=0.657 skin_total_avg=0.473 skin_total_max=0.745 skin_frames=390 anim=sidekick-stance-loop anim_avg=0.144 anim_max=0.147 anim_total_avg=0.145
+STAT merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.220 sub_flush=0.060 evals=390 skins=380 skip_pose=10 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=assistant-lod0 phase=A skin_avg=0.619 skin_max=1.268 skin_total_avg=0.619 skin_total_max=1.345 skin_frames=390 anim=assistant-idle-leaning-right anim_avg=0.283 anim_max=0.285 anim_total_avg=0.284
+STAT merc=assistant-lod0 sub_tq=0.073 sub_walk=0.211 sub_fold=0.077 sub_bucket=0.766 sub_flush=0.089 evals=195 skins=195 skip_pose=0 skip_rate=195 rate_div=2 b1_unit=1
+STAT merc=explorer-lod0 phase=A skin_avg=0.370 skin_max=0.765 skin_total_avg=0.368 skin_total_max=0.887 skin_frames=390 anim=explorer-idle anim_avg=0.172 anim_max=0.194 anim_total_avg=0.172
+STAT merc=explorer-lod0 sub_tq=0.043 sub_walk=0.128 sub_fold=0.045 sub_bucket=0.430 sub_flush=0.078 evals=196 skins=192 skip_pose=4 skip_rate=194 rate_div=2 b1_unit=1
+STAT merc=farmer-lod0 phase=A skin_avg=0.368 skin_max=0.760 skin_total_avg=0.370 skin_total_max=0.907 skin_frames=390 anim=farmer-sitting-cycle anim_avg=0.175 anim_max=0.198 anim_total_avg=0.174
+STAT merc=farmer-lod0 sub_tq=0.048 sub_walk=0.125 sub_fold=0.050 sub_bucket=0.418 sub_flush=0.082 evals=195 skins=195 skip_pose=0 skip_rate=195 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(8) phase=A skin_avg=0.373 skin_max=0.767 skin_total_avg=0.376 skin_total_max=0.940 skin_frames=390 anim=yakow-idle anim_avg=0.098 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(8) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.533 sub_flush=0.079 evals=196 skins=196 skip_pose=0 skip_rate=194 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(9) phase=A skin_avg=0.377 skin_max=0.986 skin_total_avg=0.373 skin_total_max=0.986 skin_frames=390 anim=yakow-idle anim_avg=0.099 anim_max=0.101 anim_total_avg=0.099
+STAT merc=yakow-lod0(9) sub_tq=0.026 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.533 sub_flush=0.076 evals=195 skins=195 skip_pose=0 skip_rate=195 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(10) phase=A skin_avg=0.386 skin_max=0.863 skin_total_avg=0.376 skin_total_max=0.904 skin_frames=390 anim=yakow-idle anim_avg=0.100 anim_max=0.142 anim_total_avg=0.098
+STAT merc=yakow-lod0(10) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.535 sub_flush=0.076 evals=196 skins=196 skip_pose=0 skip_rate=194 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(11) phase=A skin_avg=0.375 skin_max=0.835 skin_total_avg=0.373 skin_total_max=0.911 skin_frames=390 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.098
+STAT merc=yakow-lod0(11) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.534 sub_flush=0.076 evals=195 skins=195 skip_pose=0 skip_rate=195 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(12) phase=A skin_avg=0.373 skin_max=0.820 skin_total_avg=0.374 skin_total_max=0.911 skin_frames=390 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.097
+STAT merc=yakow-lod0(12) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.076 evals=196 skins=196 skip_pose=0 skip_rate=194 rate_div=2 b1_unit=1
+STAT merc=sharkey-lod0 phase=A skin_avg=0.164 skin_max=0.445 skin_total_avg=0.160 skin_total_max=0.451 skin_frames=390 anim=sharkey-idle anim_avg=0.038 anim_max=0.039 anim_total_avg=0.038
+STAT merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.027 sub_fold=0.011 sub_bucket=0.206 sub_flush=0.059 evals=195 skins=195 skip_pose=0 skip_rate=195 rate_div=2 b1_unit=1
+STAT merc=evilplant-lod0 phase=A skin_avg=0.074 skin_max=0.317 skin_total_avg=0.070 skin_total_max=0.317 skin_frames=390 anim=evilplant-idle anim_avg=0.043 anim_max=0.043 anim_total_avg=0.043
+STAT merc=evilplant-lod0 sub_tq=0.012 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.033 sub_flush=0.043 evals=196 skins=196 skip_pose=0 skip_rate=194 rate_div=2 b1_unit=1
+WALK pos=(8.1,1.14,-31.1) yaw=1.02 camyaw=0.07 pitch=0.19 g=1 bank=run sup=1.14 resp=0 blk=0 dist=34.7
+STAT mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=30 FPS=35.3 AVG=28.31 MAX=33.94 total_frames=420 total_AVG=27.69 total_MAX=36.34 cull=on vis=1 drawn_tris_avg=142096 drawn_draws_avg=385.4 cmdbuf_hw=28932 cmdbuf_run=30562 cmdbuf_seg=30562 cmdbuf_splits=0 cmdbuf_cap=1048576
+STAT COALESCE vruns_in=537984 submissions=136837 merge=3.93
+STAT VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=574/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=195296 texmiss_draws=61 texmiss_frames=5 texmip=1
+STAT LOD trees=8 geo=[4 2 2] swaps=0
+STAT merc=sage-lod0 phase=A skin_avg=1.028 skin_max=1.176 skin_total_avg=1.027 skin_total_max=1.206 skin_frames=420 anim=sage-idle-ecorocks-breathe anim_avg=0.226 anim_max=0.249 anim_total_avg=0.227
+STAT merc=sage-lod0 sub_tq=0.058 sub_walk=0.169 sub_fold=0.060 sub_bucket=0.610 sub_flush=0.111 evals=420 skins=420 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=eichar-lod0 phase=A skin_avg=0.885 skin_max=0.915 skin_total_avg=0.890 skin_total_max=1.075 skin_frames=420 anim=eichar-stance-loop anim_avg=0.249 anim_max=0.252 anim_total_avg=0.250
+STAT merc=eichar-lod0 sub_tq=0.063 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.469 sub_flush=0.084 evals=420 skins=420 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=sidekick-lod0 phase=A skin_avg=0.478 skin_max=0.494 skin_total_avg=0.474 skin_total_max=0.745 skin_frames=420 anim=sidekick-stance-loop anim_avg=0.144 anim_max=0.147 anim_total_avg=0.145
+STAT merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.220 sub_flush=0.060 evals=420 skins=410 skip_pose=10 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=assistant-lod0 phase=A skin_avg=0.616 skin_max=1.247 skin_total_avg=0.619 skin_total_max=1.345 skin_frames=420 anim=assistant-idle-leaning-right anim_avg=0.285 anim_max=0.308 anim_total_avg=0.284
+STAT merc=assistant-lod0 sub_tq=0.073 sub_walk=0.211 sub_fold=0.077 sub_bucket=0.766 sub_flush=0.089 evals=210 skins=210 skip_pose=0 skip_rate=210 rate_div=2 b1_unit=1
+STAT merc=explorer-lod0 phase=A skin_avg=0.351 skin_max=0.768 skin_total_avg=0.366 skin_total_max=0.887 skin_frames=420 anim=explorer-idle anim_avg=0.170 anim_max=0.173 anim_total_avg=0.171
+STAT merc=explorer-lod0 sub_tq=0.043 sub_walk=0.128 sub_fold=0.045 sub_bucket=0.429 sub_flush=0.078 evals=211 skins=206 skip_pose=5 skip_rate=209 rate_div=2 b1_unit=1
+STAT merc=farmer-lod0 phase=A skin_avg=0.373 skin_max=0.900 skin_total_avg=0.370 skin_total_max=0.907 skin_frames=420 anim=farmer-sitting-cycle anim_avg=0.173 anim_max=0.177 anim_total_avg=0.174
+STAT merc=farmer-lod0 sub_tq=0.048 sub_walk=0.125 sub_fold=0.050 sub_bucket=0.418 sub_flush=0.082 evals=210 skins=210 skip_pose=0 skip_rate=210 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(8) phase=A skin_avg=0.381 skin_max=0.865 skin_total_avg=0.377 skin_total_max=0.940 skin_frames=420 anim=yakow-idle anim_avg=0.099 anim_max=0.100 anim_total_avg=0.098
+STAT merc=yakow-lod0(8) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.534 sub_flush=0.079 evals=211 skins=211 skip_pose=0 skip_rate=209 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(9) phase=A skin_avg=0.372 skin_max=0.794 skin_total_avg=0.373 skin_total_max=0.986 skin_frames=420 anim=yakow-idle anim_avg=0.099 anim_max=0.103 anim_total_avg=0.099
+STAT merc=yakow-lod0(9) sub_tq=0.026 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.533 sub_flush=0.076 evals=210 skins=210 skip_pose=0 skip_rate=210 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(10) phase=A skin_avg=0.373 skin_max=0.788 skin_total_avg=0.376 skin_total_max=0.904 skin_frames=420 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.098
+STAT merc=yakow-lod0(10) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.535 sub_flush=0.076 evals=211 skins=211 skip_pose=0 skip_rate=209 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(11) phase=A skin_avg=0.378 skin_max=0.815 skin_total_avg=0.373 skin_total_max=0.911 skin_frames=420 anim=yakow-idle anim_avg=0.098 anim_max=0.108 anim_total_avg=0.098
+STAT merc=yakow-lod0(11) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.534 sub_flush=0.077 evals=210 skins=210 skip_pose=0 skip_rate=210 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(12) phase=A skin_avg=0.371 skin_max=0.768 skin_total_avg=0.374 skin_total_max=0.911 skin_frames=420 anim=yakow-idle anim_avg=0.097 anim_max=0.099 anim_total_avg=0.097
+STAT merc=yakow-lod0(12) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.076 evals=211 skins=211 skip_pose=0 skip_rate=209 rate_div=2 b1_unit=1
+STAT merc=sharkey-lod0 phase=A skin_avg=0.160 skin_max=0.338 skin_total_avg=0.160 skin_total_max=0.451 skin_frames=420 anim=sharkey-idle anim_avg=0.038 anim_max=0.050 anim_total_avg=0.038
+STAT merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.027 sub_fold=0.011 sub_bucket=0.205 sub_flush=0.059 evals=210 skins=210 skip_pose=0 skip_rate=210 rate_div=2 b1_unit=1
+STAT merc=evilplant-lod0 phase=A skin_avg=0.068 skin_max=0.143 skin_total_avg=0.070 skin_total_max=0.317 skin_frames=420 anim=evilplant-idle anim_avg=0.043 anim_max=0.044 anim_total_avg=0.043
+STAT merc=evilplant-lod0 sub_tq=0.012 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.033 sub_flush=0.042 evals=211 skins=211 skip_pose=0 skip_rate=209 rate_div=2 b1_unit=1
+WALK pos=(8.9,1.05,-30.2) yaw=0.45 camyaw=-1.67 pitch=-0.04 g=1 bank=stance sup=1.05 resp=0 blk=0 dist=35.9
+STAT mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=30 FPS=30.6 AVG=32.65 MAX=36.48 total_frames=450 total_AVG=28.02 total_MAX=36.48 cull=on vis=1 drawn_tris_avg=146594 drawn_draws_avg=390.2 cmdbuf_hw=29308 cmdbuf_run=30562 cmdbuf_seg=30562 cmdbuf_splits=0 cmdbuf_cap=1048576
+STAT COALESCE vruns_in=605365 submissions=148463 merge=4.08
+STAT VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=574/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=195296 texmiss_draws=61 texmiss_frames=5 texmip=1
+STAT LOD trees=8 geo=[4 2 2] swaps=0
+STAT merc=sage-lod0 phase=A skin_avg=1.022 skin_max=1.078 skin_total_avg=1.027 skin_total_max=1.206 skin_frames=450 anim=sage-idle-ecorocks-breathe anim_avg=0.228 anim_max=0.283 anim_total_avg=0.227
+STAT merc=sage-lod0 sub_tq=0.058 sub_walk=0.169 sub_fold=0.060 sub_bucket=0.609 sub_flush=0.110 evals=450 skins=450 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=eichar-lod0 phase=A skin_avg=0.888 skin_max=0.904 skin_total_avg=0.890 skin_total_max=1.075 skin_frames=450 anim=eichar-stance-loop anim_avg=0.249 anim_max=0.254 anim_total_avg=0.250
+STAT merc=eichar-lod0 sub_tq=0.063 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.469 sub_flush=0.084 evals=450 skins=450 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=sidekick-lod0 phase=A skin_avg=0.451 skin_max=0.608 skin_total_avg=0.472 skin_total_max=0.745 skin_frames=450 anim=sidekick-stance-loop anim_avg=0.144 anim_max=0.146 anim_total_avg=0.145
+STAT merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.220 sub_flush=0.060 evals=450 skins=437 skip_pose=13 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=assistant-lod0 phase=A skin_avg=0.624 skin_max=1.321 skin_total_avg=0.619 skin_total_max=1.345 skin_frames=450 anim=assistant-idle-leaning-right anim_avg=0.292 anim_max=0.352 anim_total_avg=0.284
+STAT merc=assistant-lod0 sub_tq=0.073 sub_walk=0.211 sub_fold=0.077 sub_bucket=0.766 sub_flush=0.089 evals=225 skins=225 skip_pose=0 skip_rate=225 rate_div=2 b1_unit=1
+STAT merc=explorer-lod0 phase=A skin_avg=0.369 skin_max=0.759 skin_total_avg=0.367 skin_total_max=0.887 skin_frames=450 anim=explorer-idle anim_avg=0.171 anim_max=0.174 anim_total_avg=0.171
+STAT merc=explorer-lod0 sub_tq=0.043 sub_walk=0.128 sub_fold=0.045 sub_bucket=0.429 sub_flush=0.078 evals=226 skins=221 skip_pose=5 skip_rate=224 rate_div=2 b1_unit=1
+STAT merc=farmer-lod0 phase=A skin_avg=0.368 skin_max=0.761 skin_total_avg=0.370 skin_total_max=0.907 skin_frames=450 anim=farmer-sitting-cycle anim_avg=0.173 anim_max=0.177 anim_total_avg=0.174
+STAT merc=farmer-lod0 sub_tq=0.048 sub_walk=0.125 sub_fold=0.050 sub_bucket=0.418 sub_flush=0.082 evals=225 skins=225 skip_pose=0 skip_rate=225 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(8) phase=A skin_avg=0.373 skin_max=0.789 skin_total_avg=0.376 skin_total_max=0.940 skin_frames=450 anim=yakow-idle anim_avg=0.098 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(8) sub_tq=0.025 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.534 sub_flush=0.079 evals=226 skins=226 skip_pose=0 skip_rate=224 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(9) phase=A skin_avg=0.370 skin_max=0.758 skin_total_avg=0.373 skin_total_max=0.986 skin_frames=450 anim=yakow-idle anim_avg=0.099 anim_max=0.100 anim_total_avg=0.099
+STAT merc=yakow-lod0(9) sub_tq=0.026 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.533 sub_flush=0.075 evals=225 skins=225 skip_pose=0 skip_rate=225 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(10) phase=A skin_avg=0.374 skin_max=0.882 skin_total_avg=0.376 skin_total_max=0.904 skin_frames=450 anim=yakow-idle anim_avg=0.097 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(10) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.535 sub_flush=0.077 evals=226 skins=226 skip_pose=0 skip_rate=224 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(11) phase=A skin_avg=0.368 skin_max=0.767 skin_total_avg=0.373 skin_total_max=0.911 skin_frames=450 anim=yakow-idle anim_avg=0.097 anim_max=0.097 anim_total_avg=0.098
+STAT merc=yakow-lod0(11) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.534 sub_flush=0.076 evals=225 skins=225 skip_pose=0 skip_rate=225 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(12) phase=A skin_avg=0.377 skin_max=0.842 skin_total_avg=0.374 skin_total_max=0.911 skin_frames=450 anim=yakow-idle anim_avg=0.099 anim_max=0.109 anim_total_avg=0.097
+STAT merc=yakow-lod0(12) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.076 evals=226 skins=226 skip_pose=0 skip_rate=224 rate_div=2 b1_unit=1
+STAT merc=sharkey-lod0 phase=A skin_avg=0.161 skin_max=0.344 skin_total_avg=0.160 skin_total_max=0.451 skin_frames=450 anim=sharkey-idle anim_avg=0.037 anim_max=0.038 anim_total_avg=0.038
+STAT merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.027 sub_fold=0.011 sub_bucket=0.205 sub_flush=0.059 evals=225 skins=225 skip_pose=0 skip_rate=225 rate_div=2 b1_unit=1
+STAT merc=evilplant-lod0 phase=A skin_avg=0.069 skin_max=0.148 skin_total_avg=0.070 skin_total_max=0.317 skin_frames=450 anim=evilplant-idle anim_avg=0.042 anim_max=0.043 anim_total_avg=0.043
+STAT merc=evilplant-lod0 sub_tq=0.012 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.033 sub_flush=0.042 evals=226 skins=226 skip_pose=0 skip_rate=224 rate_div=2 b1_unit=1
+WALK pos=(8.9,1.05,-30.2) yaw=0.45 camyaw=-2.94 pitch=-0.06 g=1 bank=stance sup=1.05 resp=0 blk=0 dist=35.9
+STAT mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=30 FPS=38.9 AVG=25.68 MAX=27.77 total_frames=480 total_AVG=27.88 total_MAX=36.48 cull=on vis=1 drawn_tris_avg=145303 drawn_draws_avg=386.1 cmdbuf_hw=22070 cmdbuf_run=30562 cmdbuf_seg=30562 cmdbuf_splits=0 cmdbuf_cap=1048576
+STAT COALESCE vruns_in=633434 submissions=156910 merge=4.04
+STAT VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=574/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=195296 texmiss_draws=61 texmiss_frames=5 texmip=1
+STAT LOD trees=8 geo=[4 2 2] swaps=0
+STAT merc=sage-lod0 phase=A skin_avg=1.025 skin_max=1.104 skin_total_avg=1.026 skin_total_max=1.206 skin_frames=480 anim=sage-idle-ecorocks-breathe anim_avg=0.226 anim_max=0.228 anim_total_avg=0.227
+STAT merc=sage-lod0 sub_tq=0.058 sub_walk=0.168 sub_fold=0.060 sub_bucket=0.609 sub_flush=0.110 evals=480 skins=480 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=eichar-lod0 phase=A skin_avg=0.891 skin_max=1.010 skin_total_avg=0.890 skin_total_max=1.075 skin_frames=480 anim=eichar-stance-loop anim_avg=0.249 anim_max=0.252 anim_total_avg=0.250
+STAT merc=eichar-lod0 sub_tq=0.063 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.469 sub_flush=0.084 evals=480 skins=480 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=sidekick-lod0 phase=A skin_avg=0.435 skin_max=0.494 skin_total_avg=0.470 skin_total_max=0.745 skin_frames=480 anim=sidekick-stance-loop anim_avg=0.144 anim_max=0.146 anim_total_avg=0.145
+STAT merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.220 sub_flush=0.060 evals=480 skins=463 skip_pose=17 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=assistant-lod0 phase=A skin_avg=0.620 skin_max=1.323 skin_total_avg=0.619 skin_total_max=1.345 skin_frames=480 anim=assistant-idle-leaning-right anim_avg=0.284 anim_max=0.287 anim_total_avg=0.284
+STAT merc=assistant-lod0 sub_tq=0.073 sub_walk=0.211 sub_fold=0.077 sub_bucket=0.766 sub_flush=0.089 evals=240 skins=240 skip_pose=0 skip_rate=240 rate_div=2 b1_unit=1
+STAT merc=explorer-lod0 phase=A skin_avg=0.373 skin_max=0.773 skin_total_avg=0.367 skin_total_max=0.887 skin_frames=480 anim=explorer-idle anim_avg=0.171 anim_max=0.172 anim_total_avg=0.171
+STAT merc=explorer-lod0 sub_tq=0.043 sub_walk=0.128 sub_fold=0.045 sub_bucket=0.430 sub_flush=0.078 evals=241 skins=236 skip_pose=5 skip_rate=239 rate_div=2 b1_unit=1
+STAT merc=farmer-lod0 phase=A skin_avg=0.368 skin_max=0.756 skin_total_avg=0.370 skin_total_max=0.907 skin_frames=480 anim=farmer-sitting-cycle anim_avg=0.172 anim_max=0.175 anim_total_avg=0.174
+STAT merc=farmer-lod0 sub_tq=0.048 sub_walk=0.125 sub_fold=0.050 sub_bucket=0.418 sub_flush=0.082 evals=240 skins=240 skip_pose=0 skip_rate=240 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(8) phase=A skin_avg=0.384 skin_max=0.836 skin_total_avg=0.377 skin_total_max=0.940 skin_frames=480 anim=yakow-idle anim_avg=0.103 anim_max=0.176 anim_total_avg=0.098
+STAT merc=yakow-lod0(8) sub_tq=0.026 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.534 sub_flush=0.079 evals=241 skins=241 skip_pose=0 skip_rate=239 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(9) phase=A skin_avg=0.373 skin_max=0.791 skin_total_avg=0.373 skin_total_max=0.986 skin_frames=480 anim=yakow-idle anim_avg=0.099 anim_max=0.101 anim_total_avg=0.099
+STAT merc=yakow-lod0(9) sub_tq=0.026 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.533 sub_flush=0.075 evals=240 skins=240 skip_pose=0 skip_rate=240 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(10) phase=A skin_avg=0.374 skin_max=0.844 skin_total_avg=0.376 skin_total_max=0.904 skin_frames=480 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.098
+STAT merc=yakow-lod0(10) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.535 sub_flush=0.076 evals=241 skins=241 skip_pose=0 skip_rate=239 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(11) phase=A skin_avg=0.369 skin_max=0.751 skin_total_avg=0.373 skin_total_max=0.911 skin_frames=480 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.098
+STAT merc=yakow-lod0(11) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.534 sub_flush=0.076 evals=240 skins=240 skip_pose=0 skip_rate=240 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(12) phase=A skin_avg=0.370 skin_max=0.766 skin_total_avg=0.374 skin_total_max=0.911 skin_frames=480 anim=yakow-idle anim_avg=0.098 anim_max=0.109 anim_total_avg=0.097
+STAT merc=yakow-lod0(12) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.076 evals=241 skins=241 skip_pose=0 skip_rate=239 rate_div=2 b1_unit=1
+STAT merc=sharkey-lod0 phase=A skin_avg=0.160 skin_max=0.357 skin_total_avg=0.160 skin_total_max=0.451 skin_frames=480 anim=sharkey-idle anim_avg=0.037 anim_max=0.038 anim_total_avg=0.038
+STAT merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.027 sub_fold=0.011 sub_bucket=0.205 sub_flush=0.059 evals=240 skins=240 skip_pose=0 skip_rate=240 rate_div=2 b1_unit=1
+STAT merc=evilplant-lod0 phase=A skin_avg=0.068 skin_max=0.144 skin_total_avg=0.070 skin_total_max=0.317 skin_frames=480 anim=evilplant-idle anim_avg=0.043 anim_max=0.044 anim_total_avg=0.043
+STAT merc=evilplant-lod0 sub_tq=0.012 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.033 sub_flush=0.042 evals=241 skins=241 skip_pose=0 skip_rate=239 rate_div=2 b1_unit=1
+STAT mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=30 FPS=37.0 AVG=27.00 MAX=27.65 total_frames=510 total_AVG=27.82 total_MAX=36.48 cull=on vis=1 drawn_tris_avg=145849 drawn_draws_avg=381.5 cmdbuf_hw=21888 cmdbuf_run=30562 cmdbuf_seg=30562 cmdbuf_splits=0 cmdbuf_cap=1048576
+STAT COALESCE vruns_in=667185 submissions=164310 merge=4.06
+STAT VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=574/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=195296 texmiss_draws=61 texmiss_frames=5 texmip=1
+STAT LOD trees=8 geo=[4 2 2] swaps=0
+STAT merc=sage-lod0 phase=A skin_avg=1.022 skin_max=1.049 skin_total_avg=1.026 skin_total_max=1.206 skin_frames=510 anim=sage-idle-ecorocks-breathe anim_avg=0.226 anim_max=0.230 anim_total_avg=0.227
+STAT merc=sage-lod0 sub_tq=0.058 sub_walk=0.168 sub_fold=0.060 sub_bucket=0.609 sub_flush=0.110 evals=510 skins=510 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=eichar-lod0 phase=A skin_avg=0.897 skin_max=1.045 skin_total_avg=0.890 skin_total_max=1.075 skin_frames=510 anim=eichar-stance-loop anim_avg=0.250 anim_max=0.272 anim_total_avg=0.250
+STAT merc=eichar-lod0 sub_tq=0.063 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.469 sub_flush=0.084 evals=510 skins=510 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=sidekick-lod0 phase=A skin_avg=0.478 skin_max=0.501 skin_total_avg=0.470 skin_total_max=0.745 skin_frames=510 anim=sidekick-stance-loop anim_avg=0.144 anim_max=0.149 anim_total_avg=0.145
+STAT merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.220 sub_flush=0.060 evals=510 skins=493 skip_pose=17 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=assistant-lod0 phase=A skin_avg=0.621 skin_max=1.330 skin_total_avg=0.619 skin_total_max=1.345 skin_frames=510 anim=assistant-idle-leaning-right anim_avg=0.285 anim_max=0.294 anim_total_avg=0.284
+STAT merc=assistant-lod0 sub_tq=0.073 sub_walk=0.211 sub_fold=0.077 sub_bucket=0.766 sub_flush=0.089 evals=255 skins=255 skip_pose=0 skip_rate=255 rate_div=2 b1_unit=1
+STAT merc=explorer-lod0 phase=A skin_avg=0.353 skin_max=0.768 skin_total_avg=0.366 skin_total_max=0.887 skin_frames=510 anim=explorer-idle anim_avg=0.170 anim_max=0.172 anim_total_avg=0.171
+STAT merc=explorer-lod0 sub_tq=0.043 sub_walk=0.128 sub_fold=0.045 sub_bucket=0.430 sub_flush=0.078 evals=256 skins=250 skip_pose=6 skip_rate=254 rate_div=2 b1_unit=1
+STAT merc=farmer-lod0 phase=A skin_avg=0.366 skin_max=0.758 skin_total_avg=0.370 skin_total_max=0.907 skin_frames=510 anim=farmer-sitting-cycle anim_avg=0.172 anim_max=0.174 anim_total_avg=0.173
+STAT merc=farmer-lod0 sub_tq=0.048 sub_walk=0.125 sub_fold=0.050 sub_bucket=0.418 sub_flush=0.082 evals=255 skins=255 skip_pose=0 skip_rate=255 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(8) phase=A skin_avg=0.379 skin_max=0.863 skin_total_avg=0.377 skin_total_max=0.940 skin_frames=510 anim=yakow-idle anim_avg=0.101 anim_max=0.138 anim_total_avg=0.098
+STAT merc=yakow-lod0(8) sub_tq=0.026 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.535 sub_flush=0.079 evals=256 skins=256 skip_pose=0 skip_rate=254 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(9) phase=A skin_avg=0.371 skin_max=0.765 skin_total_avg=0.373 skin_total_max=0.986 skin_frames=510 anim=yakow-idle anim_avg=0.098 anim_max=0.099 anim_total_avg=0.099
+STAT merc=yakow-lod0(9) sub_tq=0.026 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.533 sub_flush=0.075 evals=255 skins=255 skip_pose=0 skip_rate=255 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(10) phase=A skin_avg=0.372 skin_max=0.775 skin_total_avg=0.375 skin_total_max=0.904 skin_frames=510 anim=yakow-idle anim_avg=0.097 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(10) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.535 sub_flush=0.076 evals=256 skins=256 skip_pose=0 skip_rate=254 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(11) phase=A skin_avg=0.373 skin_max=0.840 skin_total_avg=0.373 skin_total_max=0.911 skin_frames=510 anim=yakow-idle anim_avg=0.097 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(11) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.534 sub_flush=0.076 evals=255 skins=255 skip_pose=0 skip_rate=255 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(12) phase=A skin_avg=0.371 skin_max=0.772 skin_total_avg=0.373 skin_total_max=0.911 skin_frames=510 anim=yakow-idle anim_avg=0.097 anim_max=0.101 anim_total_avg=0.097
+STAT merc=yakow-lod0(12) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.076 evals=256 skins=256 skip_pose=0 skip_rate=254 rate_div=2 b1_unit=1
+STAT merc=sharkey-lod0 phase=A skin_avg=0.159 skin_max=0.334 skin_total_avg=0.160 skin_total_max=0.451 skin_frames=510 anim=sharkey-idle anim_avg=0.037 anim_max=0.038 anim_total_avg=0.038
+STAT merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.027 sub_fold=0.011 sub_bucket=0.205 sub_flush=0.059 evals=255 skins=255 skip_pose=0 skip_rate=255 rate_div=2 b1_unit=1
+STAT merc=evilplant-lod0 phase=A skin_avg=0.068 skin_max=0.150 skin_total_avg=0.070 skin_total_max=0.317 skin_frames=510 anim=evilplant-idle anim_avg=0.043 anim_max=0.044 anim_total_avg=0.043
+STAT merc=evilplant-lod0 sub_tq=0.012 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.033 sub_flush=0.042 evals=256 skins=256 skip_pose=0 skip_rate=254 rate_div=2 b1_unit=1
+WALK pos=(8.9,1.05,-30.2) yaw=0.45 camyaw=2.70 pitch=-0.03 g=1 bank=stance sup=1.05 resp=0 blk=0 dist=35.9
+STAT mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=30 FPS=37.2 AVG=26.91 MAX=27.46 total_frames=540 total_AVG=27.77 total_MAX=36.48 cull=on vis=1 drawn_tris_avg=146354 drawn_draws_avg=376.9 cmdbuf_hw=19938 cmdbuf_run=30562 cmdbuf_seg=30562 cmdbuf_splits=0 cmdbuf_cap=1048576
+STAT COALESCE vruns_in=700755 submissions=171420 merge=4.09
+STAT VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=574/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=195296 texmiss_draws=61 texmiss_frames=5 texmip=1
+STAT LOD trees=8 geo=[4 2 2] swaps=0
+STAT merc=sage-lod0 phase=A skin_avg=1.026 skin_max=1.147 skin_total_avg=1.026 skin_total_max=1.206 skin_frames=540 anim=sage-idle-ecorocks-breathe anim_avg=0.228 anim_max=0.302 anim_total_avg=0.227
+STAT merc=sage-lod0 sub_tq=0.058 sub_walk=0.168 sub_fold=0.060 sub_bucket=0.609 sub_flush=0.110 evals=540 skins=540 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=eichar-lod0 phase=A skin_avg=0.900 skin_max=1.021 skin_total_avg=0.891 skin_total_max=1.075 skin_frames=540 anim=eichar-stance-loop anim_avg=0.251 anim_max=0.273 anim_total_avg=0.250
+STAT merc=eichar-lod0 sub_tq=0.063 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.469 sub_flush=0.085 evals=540 skins=540 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=sidekick-lod0 phase=A skin_avg=0.437 skin_max=0.508 skin_total_avg=0.468 skin_total_max=0.745 skin_frames=540 anim=sidekick-stance-loop anim_avg=0.144 anim_max=0.149 anim_total_avg=0.145
+STAT merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.220 sub_flush=0.060 evals=540 skins=519 skip_pose=21 skip_rate=0 rate_div=1 b1_unit=1
+STAT merc=assistant-lod0 phase=A skin_avg=0.614 skin_max=1.248 skin_total_avg=0.619 skin_total_max=1.345 skin_frames=540 anim=assistant-idle-leaning-right anim_avg=0.284 anim_max=0.290 anim_total_avg=0.284
+STAT merc=assistant-lod0 sub_tq=0.073 sub_walk=0.211 sub_fold=0.077 sub_bucket=0.766 sub_flush=0.088 evals=270 skins=270 skip_pose=0 skip_rate=270 rate_div=2 b1_unit=1
+STAT merc=explorer-lod0 phase=A skin_avg=0.373 skin_max=0.861 skin_total_avg=0.367 skin_total_max=0.887 skin_frames=540 anim=explorer-idle anim_avg=0.170 anim_max=0.172 anim_total_avg=0.171
+STAT merc=explorer-lod0 sub_tq=0.043 sub_walk=0.128 sub_fold=0.045 sub_bucket=0.430 sub_flush=0.078 evals=271 skins=265 skip_pose=6 skip_rate=269 rate_div=2 b1_unit=1
+STAT merc=farmer-lod0 phase=A skin_avg=0.373 skin_max=0.889 skin_total_avg=0.370 skin_total_max=0.907 skin_frames=540 anim=farmer-sitting-cycle anim_avg=0.173 anim_max=0.182 anim_total_avg=0.173
+STAT merc=farmer-lod0 sub_tq=0.048 sub_walk=0.125 sub_fold=0.050 sub_bucket=0.418 sub_flush=0.082 evals=270 skins=270 skip_pose=0 skip_rate=270 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(8) phase=A skin_avg=0.373 skin_max=0.775 skin_total_avg=0.377 skin_total_max=0.940 skin_frames=540 anim=yakow-idle anim_avg=0.098 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(8) sub_tq=0.026 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.535 sub_flush=0.079 evals=271 skins=271 skip_pose=0 skip_rate=269 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(9) phase=A skin_avg=0.370 skin_max=0.779 skin_total_avg=0.373 skin_total_max=0.986 skin_frames=540 anim=yakow-idle anim_avg=0.099 anim_max=0.101 anim_total_avg=0.099
+STAT merc=yakow-lod0(9) sub_tq=0.026 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.533 sub_flush=0.075 evals=270 skins=270 skip_pose=0 skip_rate=270 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(10) phase=A skin_avg=0.371 skin_max=0.769 skin_total_avg=0.375 skin_total_max=0.904 skin_frames=540 anim=yakow-idle anim_avg=0.097 anim_max=0.099 anim_total_avg=0.098
+STAT merc=yakow-lod0(10) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.535 sub_flush=0.076 evals=271 skins=271 skip_pose=0 skip_rate=269 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(11) phase=A skin_avg=0.374 skin_max=0.778 skin_total_avg=0.373 skin_total_max=0.911 skin_frames=540 anim=yakow-idle anim_avg=0.098 anim_max=0.111 anim_total_avg=0.098
+STAT merc=yakow-lod0(11) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.534 sub_flush=0.076 evals=270 skins=270 skip_pose=0 skip_rate=270 rate_div=2 b1_unit=1
+STAT merc=yakow-lod0(12) phase=A skin_avg=0.375 skin_max=0.833 skin_total_avg=0.373 skin_total_max=0.911 skin_frames=540 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.097
+STAT merc=yakow-lod0(12) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.076 evals=271 skins=271 skip_pose=0 skip_rate=269 rate_div=2 b1_unit=1
+STAT merc=sharkey-lod0 phase=A skin_avg=0.159 skin_max=0.340 skin_total_avg=0.160 skin_total_max=0.451 skin_frames=540 anim=sharkey-idle anim_avg=0.037 anim_max=0.039 anim_total_avg=0.038
+STAT merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.027 sub_fold=0.011 sub_bucket=0.205 sub_flush=0.059 evals=270 skins=270 skip_pose=0 skip_rate=270 rate_div=2 b1_unit=1
+STAT merc=evilplant-lod0 phase=A skin_avg=0.069 skin_max=0.148 skin_total_avg=0.070 skin_total_max=0.317 skin_frames=540 anim=evilplant-idle anim_avg=0.043 anim_max=0.044 anim_total_avg=0.043
+STAT merc=evilplant-lod0 sub_tq=0.012 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.033 sub_flush=0.042 evals=271 skins=271 skip_pose=0 skip_rate=269 rate_div=2 b1_unit=1
+WALK pos=(8.9,1.05,-30.2) yaw=0.45 camyaw=2.70 pitch=-0.03 g=1 bank=stance sup=1.05 resp=0 blk=0 dist=35.9
+FINAL mode=village1-full-shrub-geo0.bin runmode=walk draws=265 repeat=1 tris=508695 win_frames=29 FPS=37.0 AVG=27.01 MAX=28.90 total_frames=569 total_AVG=27.73 total_MAX=36.48 cull=on vis=1 drawn_tris_avg=146792 drawn_draws_avg=372.9 cmdbuf_hw=19938 cmdbuf_run=30562 cmdbuf_seg=30562 cmdbuf_splits=0 cmdbuf_cap=1048576
+FINAL COALESCE vruns_in=733206 submissions=178293 merge=4.11
+FINAL VSTREAM chunks=16/17 installs=16 install_bytes=21647802 install_avg_ms=127.07 install_max_ms=200.70 geomiss_tiles=0 geomiss_frames=0 tex_resident=574/1013 tex_entry_bytes=2233824 tex_referenced_bytes=2429120 tex_served=195296 texmiss_draws=61 texmiss_frames=5 texmip=1
+FINAL LOD trees=8 geo=[4 2 2] swaps=0
+FINAL merc=sage-lod0 phase=A skin_avg=1.027 skin_max=1.191 skin_total_avg=1.026 skin_total_max=1.206 skin_frames=569 anim=sage-idle-ecorocks-breathe anim_avg=0.226 anim_max=0.234 anim_total_avg=0.227
+FINAL merc=sage-lod0 sub_tq=0.058 sub_walk=0.168 sub_fold=0.060 sub_bucket=0.609 sub_flush=0.110 evals=569 skins=569 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+FINAL merc=eichar-lod0 phase=A skin_avg=0.893 skin_max=1.045 skin_total_avg=0.891 skin_total_max=1.075 skin_frames=569 anim=eichar-stance-loop anim_avg=0.251 anim_max=0.274 anim_total_avg=0.250
+FINAL merc=eichar-lod0 sub_tq=0.063 sub_walk=0.186 sub_fold=0.067 sub_bucket=0.469 sub_flush=0.085 evals=569 skins=569 skip_pose=0 skip_rate=0 rate_div=1 b1_unit=1
+FINAL merc=sidekick-lod0 phase=A skin_avg=0.482 skin_max=0.555 skin_total_avg=0.469 skin_total_max=0.745 skin_frames=569 anim=sidekick-stance-loop anim_avg=0.146 anim_max=0.203 anim_total_avg=0.145
+FINAL merc=sidekick-lod0 sub_tq=0.038 sub_walk=0.107 sub_fold=0.038 sub_bucket=0.220 sub_flush=0.060 evals=569 skins=548 skip_pose=21 skip_rate=0 rate_div=1 b1_unit=1
+FINAL merc=assistant-lod0 phase=A skin_avg=0.639 skin_max=1.362 skin_total_avg=0.620 skin_total_max=1.362 skin_frames=569 anim=assistant-idle-leaning-right anim_avg=0.283 anim_max=0.286 anim_total_avg=0.284
+FINAL merc=assistant-lod0 sub_tq=0.073 sub_walk=0.211 sub_fold=0.077 sub_bucket=0.766 sub_flush=0.088 evals=285 skins=285 skip_pose=0 skip_rate=284 rate_div=2 b1_unit=1
+FINAL merc=explorer-lod0 phase=A skin_avg=0.363 skin_max=0.897 skin_total_avg=0.366 skin_total_max=0.897 skin_frames=569 anim=explorer-idle anim_avg=0.171 anim_max=0.172 anim_total_avg=0.171
+FINAL merc=explorer-lod0 sub_tq=0.043 sub_walk=0.128 sub_fold=0.045 sub_bucket=0.430 sub_flush=0.078 evals=285 skins=279 skip_pose=6 skip_rate=284 rate_div=2 b1_unit=1
+FINAL merc=farmer-lod0 phase=A skin_avg=0.385 skin_max=0.835 skin_total_avg=0.371 skin_total_max=0.907 skin_frames=569 anim=farmer-sitting-cycle anim_avg=0.172 anim_max=0.176 anim_total_avg=0.173
+FINAL merc=farmer-lod0 sub_tq=0.048 sub_walk=0.125 sub_fold=0.050 sub_bucket=0.418 sub_flush=0.082 evals=285 skins=285 skip_pose=0 skip_rate=284 rate_div=2 b1_unit=1
+FINAL merc=yakow-lod0(8) phase=A skin_avg=0.358 skin_max=0.764 skin_total_avg=0.376 skin_total_max=0.940 skin_frames=569 anim=yakow-idle anim_avg=0.100 anim_max=0.122 anim_total_avg=0.099
+FINAL merc=yakow-lod0(8) sub_tq=0.026 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.534 sub_flush=0.079 evals=285 skins=285 skip_pose=0 skip_rate=284 rate_div=2 b1_unit=1
+FINAL merc=yakow-lod0(9) phase=A skin_avg=0.384 skin_max=0.760 skin_total_avg=0.373 skin_total_max=0.986 skin_frames=569 anim=yakow-idle anim_avg=0.099 anim_max=0.111 anim_total_avg=0.099
+FINAL merc=yakow-lod0(9) sub_tq=0.026 sub_walk=0.073 sub_fold=0.027 sub_bucket=0.533 sub_flush=0.075 evals=285 skins=285 skip_pose=0 skip_rate=284 rate_div=2 b1_unit=1
+FINAL merc=yakow-lod0(10) phase=A skin_avg=0.358 skin_max=0.765 skin_total_avg=0.374 skin_total_max=0.904 skin_frames=569 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.098
+FINAL merc=yakow-lod0(10) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.534 sub_flush=0.076 evals=285 skins=285 skip_pose=0 skip_rate=284 rate_div=2 b1_unit=1
+FINAL merc=yakow-lod0(11) phase=A skin_avg=0.381 skin_max=0.749 skin_total_avg=0.373 skin_total_max=0.911 skin_frames=569 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.098
+FINAL merc=yakow-lod0(11) sub_tq=0.026 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.534 sub_flush=0.076 evals=285 skins=285 skip_pose=0 skip_rate=284 rate_div=2 b1_unit=1
+FINAL merc=yakow-lod0(12) phase=A skin_avg=0.362 skin_max=0.851 skin_total_avg=0.373 skin_total_max=0.911 skin_frames=569 anim=yakow-idle anim_avg=0.097 anim_max=0.098 anim_total_avg=0.097
+FINAL merc=yakow-lod0(12) sub_tq=0.025 sub_walk=0.072 sub_fold=0.026 sub_bucket=0.533 sub_flush=0.076 evals=285 skins=285 skip_pose=0 skip_rate=284 rate_div=2 b1_unit=1
+FINAL merc=sharkey-lod0 phase=A skin_avg=0.164 skin_max=0.323 skin_total_avg=0.160 skin_total_max=0.451 skin_frames=569 anim=sharkey-idle anim_avg=0.038 anim_max=0.049 anim_total_avg=0.038
+FINAL merc=sharkey-lod0 sub_tq=0.010 sub_walk=0.027 sub_fold=0.011 sub_bucket=0.205 sub_flush=0.059 evals=285 skins=285 skip_pose=0 skip_rate=284 rate_div=2 b1_unit=1
+FINAL merc=evilplant-lod0 phase=A skin_avg=0.067 skin_max=0.160 skin_total_avg=0.070 skin_total_max=0.317 skin_frames=569 anim=evilplant-idle anim_avg=0.043 anim_max=0.043 anim_total_avg=0.043
+FINAL merc=evilplant-lod0 sub_tq=0.012 sub_walk=0.031 sub_fold=0.013 sub_bucket=0.033 sub_flush=0.042 evals=285 skins=285 skip_pose=0 skip_rate=284 rate_div=2 b1_unit=1
+WALK FINAL dist=35.9 respawns=0 (water=0 fall=0) blocked=0 jumps=0 air=0.0s frames=569 grid_adds=16 grid_removes=0 grid_ms_sum=1044.4 grid_ms_max=281.10 grid_refs=3715989
+LOGWRITER stop: dropped=0 bytes sync_timeouts=0
+TEARDOWN begin
+TEARDOWN appExit done
+TEARDOWN C3D_Fini done
+TEARDOWN gfxExit done
+EXIT clean

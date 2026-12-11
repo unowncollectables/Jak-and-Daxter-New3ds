@@ -1,0 +1,2674 @@
+/* gklite.c -- PROPER-0 (Build 33) + PROPER-1 (Build 35): gk-lite,
+ * a minimal GOAL kernel alive inside the harness process (PROPER
+ * rungs 1-2, priced by phase1/proper-programme-scope.md).
+ *
+ * What is here:
+ *  - the 32 MiB EE block the generated code addresses by offset
+ *    (r10 = its host base, installed by the call trampolines and
+ *    the process contexts);
+ *  - the symbol table: value cells in the EE block at
+ *    GK_SYMTAB_OFF (r11). Slots 0/1 are reserved so jak1's fixed
+ *    symbols keep their upstream pointers (#f = table+0,
+ *    #t = table+8, matching FIX_SYM_FALSE/FIX_SYM_TRUE with the
+ *    target's 8-byte slots); user symbols follow in the manifest's
+ *    first-use order. Function symbols are bound from the
+ *    generated func tables; the kernel primitives are bound to
+ *    the bridges below.
+ *  - kmalloc heaps (Build 35): one common heap + one pool per
+ *    process, all free-list allocators over EE regions (address-
+ *    ordered, coalescing, first-fit -- deterministic offsets).
+ *    PROPER-0's bump allocators are gone; block headers cost 8 B
+ *    per allocation, which the PROPER-1 checks price explicitly.
+ *    Build 73: object allocations through the `new` bridges cost
+ *    4 B more (the type tag lives below the returned pointer;
+ *    see bridge_new).
+ *  - types (Build 35): type objects built at init from the
+ *    manifest's type table into the GK_TYPE region; a type's
+ *    name symbol (when it has one) holds the type object in its
+ *    value cell, as in GOAL. gk-new constructs: allocate the
+ *    type's size from the chosen heap, zero it, write the type
+ *    object into the header word.
+ *  - statics (Build 35): the statics image (gkslice1.s .data) is
+ *    copied into the GK_STATIC region at init and its record
+ *    words are fixed up from the manifest's fixup table --
+ *    symbol / function / type records resolved to EE offsets.
+ *    This is the runtime half of the record-fixing pass; the
+ *    compiler half (goalc emitting record-carrying statics) is
+ *    gated on the goalc clone, which did not survive (see
+ *    build35-worklog).
+ *  - the process model, synthetic scale: cooperative processes
+ *    on fabricated contexts (gk_asm.s), spawn / suspend / resume
+ *    / pool-alloc / exit, scheduled by gk_run_all.
+ *  - catch frames (Build 35): per-process stacks of catch-frame
+ *    GOAL objects in the GK_CATCH region. gk-catch-begin
+ *    captures the continuation (gk_catch_capture, setjmp-style);
+ *    gk-throw2 walks the current process' frames for its tag
+ *    and, on a match, unwinds IN-PROCESS to that frame -- the
+ *    throw never reaches the scheduler. No match keeps the
+ *    PROPER-0 semantics: the process dies THREW and the
+ *    scheduler records the code.
+ *  - format (Build 35): gk-format is the GOAL-visible format
+ *    service (gk_logf stays the kernel's C-side sink): a
+ *    bounded formatter over EE-resident strings, output through
+ *    the log sink.
+ *
+ * Bridges are plain C: the generated code's environment
+ * registers (r9 process, r10 EE base, r11 symbol table) are all
+ * AAPCS callee-saved, so a C callee preserves them by
+ * construction -- the same property the Build 7 trampolines
+ * rely on.
+ */
+
+#include <stdio.h>
+#include <string.h>
+#include <malloc.h>
+#include <stdarg.h>
+#include <stddef.h>
+
+#include "gklite.h"
+#include "gs_ps2.h" /* Build 79 */
+#include "gkmanifest.h"
+#include "gklite_dgo.h" // Build 69: DGO load+link bridge registration
+#include "witness_jak.h" // Build 69: THE WITNESS client (kernel stamps K2/K3)
+
+/* defined with the format bridges below; the PROPER-1 format
+ * bridge (earlier in the file) uses it too */
+static const char* gk_str_data(uint32_t off, uint32_t* len_out);
+
+extern const uint32_t gk_func_table[];  /* in gkslice.s */
+extern const uint32_t gk_func_table1[]; /* in gkslice1.s */
+extern const unsigned char gk_static_image[];    /* in gkslice1.s */
+extern const unsigned char gk_static_image_end[];
+
+/* Build 40: the EE block comes from the application heap at the
+ * first gk_init, not from .bss. As a 32 MiB .bss array it was part
+ * of the program image, which the kernel commits before
+ * __system_allocateHeaps runs -- so it came straight out of the
+ * linear heap's share (B39 HEAPGRANT: remaining 151.5 MB, linear
+ * 48.5 MiB vs the harness' 80.5 MiB). From the 96 MiB app heap it
+ * costs the linear heap nothing. */
+unsigned char* gk_ee_base;
+
+void (*gk_log_sink)(const char* line) = NULL;
+
+extern int gk_quiet;
+extern uint32_t gk_quiet_count;
+void gk_logf(const char* fmt, ...)
+{
+	char buf[256];
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(buf, sizeof(buf), fmt, ap);
+	va_end(ap);
+	size_t n = strlen(buf);
+	if (n == 0 || buf[n - 1] != '\n')
+	{
+		if (n + 1 < sizeof(buf))
+		{
+			buf[n] = '\n';
+			buf[n + 1] = 0;
+		}
+	}
+	/* Build 40: quiet mode (the soak) drops the per-operation GK
+	 * lines -- B39's soak pushed ~240 KB of them through the 64 KiB
+	 * log ring and the evidence lines were lost with them. Failure
+	 * lines always print; the suppressed count is reported. */
+	if (gk_quiet && strncmp(buf, "GK ", 3) == 0 &&
+	    !strstr(buf, "FAIL") && !strstr(buf, "BAD"))
+	{
+		gk_quiet_count++;
+		return;
+	}
+	if (gk_log_sink)
+		gk_log_sink(buf);
+}
+
+int gk_quiet = 0;
+uint32_t gk_quiet_count = 0;
+
+/* ---------------- symbol table ---------------- */
+
+static uint32_t* sym_cell(int idx)
+{
+	return (uint32_t*)(gk_ee_base + GK_SYMTAB_OFF +
+	                   (GK_SYM_RESERVED + (uint32_t)idx) * GK_SYM_SLOT);
+}
+
+static uint32_t sym_cell_off(int idx)
+{
+	return GK_SYMTAB_OFF + (GK_SYM_RESERVED + (uint32_t)idx) * GK_SYM_SLOT;
+}
+
+int gk_sym_index(const char* name)
+{
+	for (int i = 0; i < GK_SYM_COUNT; i++)
+		if (strcmp(gk_sym_names[i], name) == 0)
+			return i;
+	return -1;
+}
+
+/* Build 81: a GOAL string per symbol at cell + GK_SYMSTR_DELTA */
+static uint32_t symstr_cur, symstr_overflow;
+void gk_symstr_set(uint32_t cell_off, const char* name)
+{
+	if (cell_off < GK_SYMTAB_OFF || cell_off >= GK_SYMTAB_END || !name)
+		return;
+	uint32_t len = (uint32_t)strlen(name);
+	uint32_t hdr = (symstr_cur + 15u) & ~15u;            /* type word, 16-aligned */
+	uint32_t need = 4u + GK_STR_CHARS + len + 1u;
+	if (hdr + need > GK_SYMSTR_STR_END) { symstr_overflow++; return; }
+	static uint32_t strt;
+	if (!strt) strt = gk_type_offset("string");
+	uint32_t obj = hdr + 4u;
+	*(uint32_t*)(gk_ee_base + hdr) = strt;
+	*(uint32_t*)(gk_ee_base + obj + GK_STR_LEN) = len;
+	memcpy(gk_ee_base + obj + GK_STR_CHARS, name, len + 1u);
+	symstr_cur = hdr + need;
+	*(uint32_t*)(gk_ee_base + cell_off + GK_SYMSTR_DELTA) = obj;
+}
+
+uint32_t gk_sym_value(const char* name)
+{
+	int i = gk_sym_index(name);
+	return i < 0 ? 0 : *sym_cell(i);
+}
+
+void gk_set_sym_value(const char* name, uint32_t v)
+{
+	int i = gk_sym_index(name);
+	if (i >= 0)
+		*sym_cell(i) = v;
+}
+
+uint32_t gk_func_value(const char* name)
+{
+	/* the tables hold host addresses; a function VALUE is the
+	 * EE offset (host - EE base) */
+	for (int i = 0; i < GK_FUNC_COUNT; i++)
+		if (strcmp(gk_func_names[i], name) == 0)
+			return gk_func_table[i] - (uint32_t)(uintptr_t)gk_ee_base;
+	for (int i = 0; i < GK_FUNC1_COUNT; i++)
+		if (strcmp(gk_func1_names[i], name) == 0)
+			return gk_func_table1[i] - (uint32_t)(uintptr_t)gk_ee_base;
+	return 0;
+}
+
+/* ---------------- free-list heaps (Build 35) ---------------- */
+
+/* block header in EE memory: word0 = payload size | (1 = used),
+ * word1 = next free block's header offset (free blocks only) */
+#define GK_BLK_USED 1u
+#define GK_BLK_PAYLOAD(w) ((w) & ~7u)
+
+static uint32_t* blk_word(uint32_t hdr_off, int w)
+{
+	return (uint32_t*)(gk_ee_base + hdr_off + (uint32_t)w * 4u);
+}
+
+void gk_heap_init(gk_heap* h, uint32_t base, uint32_t size)
+{
+	h->base = base;
+	h->size = size;
+	h->used_span = 0;
+	if (h->align16)
+	{
+		/* Build 79: GOAL's kernel puts every basic's type word on a
+		 * 16-byte boundary, so (-> dma-buffer data-buffer) and other
+		 * quadword fields land aligned for DMA. Blocks start at 8 mod
+		 * 16 (payload at 0 mod 16) and span multiples of 16. */
+		uint32_t b = (base & 15u) <= 8u ? (base & ~15u) + 8u : (base & ~15u) + 24u;
+		size -= b - base;
+		size &= ~15u;
+		base = b;
+		h->base = base;
+		h->size = size;
+	}
+	h->free_head = base;
+	*blk_word(base, 0) = (size - 8u) & ~GK_BLK_USED; /* payload, free */
+	*blk_word(base, 1) = 0;
+}
+
+uint32_t gk_heap_alloc(gk_heap* h, uint32_t bytes)
+{
+	uint32_t need = (bytes + 7u) & ~7u;
+	if (need < 8u)
+		need = 8u;
+	if (h->align16)
+		need = ((need + 8u + 15u) & ~15u) - 8u; /* span 8 + need is a multiple of 16 */
+	uint32_t prev = 0, cur = h->free_head;
+	while (cur)
+	{
+		uint32_t payload = GK_BLK_PAYLOAD(*blk_word(cur, 0));
+		if (payload >= need)
+		{
+			uint32_t next = *blk_word(cur, 1);
+			if (payload >= need + 16u)
+			{
+				/* split: used block of `need`, free remainder */
+				uint32_t rem = cur + 8u + need;
+				*blk_word(rem, 0) = (payload - need - 8u) & ~GK_BLK_USED;
+				*blk_word(rem, 1) = next;
+				next = rem;
+				*blk_word(cur, 0) = need | GK_BLK_USED;
+				h->used_span += 8u + need;
+			}
+			else
+			{
+				/* consume whole: payload may exceed need */
+				*blk_word(cur, 0) = payload | GK_BLK_USED;
+				h->used_span += 8u + payload;
+			}
+			if (prev)
+				*blk_word(prev, 1) = next;
+			else
+				h->free_head = next;
+			return cur + 8u;
+		}
+		prev = cur;
+		cur = *blk_word(cur, 1);
+	}
+	return 0;
+}
+
+void gk_heap_free(gk_heap* h, uint32_t payload_off)
+{
+	if (!payload_off)
+		return;
+	uint32_t cur = payload_off - 8u;
+	uint32_t payload = GK_BLK_PAYLOAD(*blk_word(cur, 0));
+	if (!(*blk_word(cur, 0) & GK_BLK_USED))
+	{
+		/* Build 73: the caller may hold a basic OBJECT pointer
+		 * (bridge allocation base + 4; see bridge_new) rather
+		 * than the heap payload the allocator returned. If the
+		 * word at payload_off - 4 is a live type tag and the
+		 * block whose payload is payload_off - 4 is used, this
+		 * is an object free: translate and proceed. Raw frees
+		 * of live blocks take the path above bit-exactly; a
+		 * genuine double free still lands in the log below --
+		 * its -4 word is a free-list link, and heap links stay
+		 * inside their own heap region, which never overlaps
+		 * the type region, so it can never pose as a tag. */
+		uint32_t op = payload_off - 4u;
+		if (payload_off >= 4u && op >= h->base + 8u &&
+		    (*blk_word(op - 8u, 0) & GK_BLK_USED))
+		{
+			uint32_t stamp = *(uint32_t*)(gk_ee_base + op);
+			if (stamp >= GK_TYPE_OFF &&
+			    stamp < GK_TYPE_OFF + GK_TYPE_REGION &&
+			    (stamp - GK_TYPE_OFF) % GK_TYPE_OBJSZ == 0 &&
+			    *gk_type_tag(stamp) ==
+			        gk_type_offset("type"))
+			{
+				payload_off = op;
+				cur = op - 8u;
+				payload = GK_BLK_PAYLOAD(*blk_word(cur, 0));
+			}
+		}
+	}
+	if (!(*blk_word(cur, 0) & GK_BLK_USED))
+	{
+		gk_logf("GK heap DOUBLE-FREE heap=0x%lx off=0x%lx",
+		        (unsigned long)h->base, (unsigned long)payload_off);
+		return;
+	}
+	*blk_word(cur, 0) = payload & ~GK_BLK_USED;
+	h->used_span -= 8u + payload;
+	/* insert address-ordered, then coalesce with the physical
+	 * neighbours (the list is complete, so list neighbours are
+	 * the physical ones) */
+	uint32_t prev = 0, next = h->free_head;
+	while (next && next < cur)
+	{
+		prev = next;
+		next = *blk_word(next, 1);
+	}
+	*blk_word(cur, 1) = next;
+	if (prev)
+		*blk_word(prev, 1) = cur;
+	else
+		h->free_head = cur;
+	if (next && cur + 8u + payload == next)
+	{
+		payload += 8u + GK_BLK_PAYLOAD(*blk_word(next, 0));
+		*blk_word(cur, 0) = payload & ~GK_BLK_USED;
+		*blk_word(cur, 1) = *blk_word(next, 1);
+	}
+	if (prev && prev + 8u + GK_BLK_PAYLOAD(*blk_word(prev, 0)) == cur)
+	{
+		uint32_t pp = GK_BLK_PAYLOAD(*blk_word(prev, 0)) + 8u + payload;
+		*blk_word(prev, 0) = pp & ~GK_BLK_USED;
+		*blk_word(prev, 1) = *blk_word(cur, 1);
+	}
+}
+
+void gk_heap_stats(const gk_heap* h, uint32_t* free_blocks,
+                   uint32_t* largest_free, uint32_t* free_span)
+{
+	uint32_t nb = 0, lg = 0, sp = 0;
+	for (uint32_t cur = h->free_head; cur; cur = *blk_word(cur, 1))
+	{
+		uint32_t p = GK_BLK_PAYLOAD(*blk_word(cur, 0));
+		nb++;
+		sp += 8u + p;
+		if (p > lg)
+			lg = p;
+	}
+	if (free_blocks) *free_blocks = nb;
+	if (largest_free) *largest_free = lg;
+	if (free_span) *free_span = sp;
+}
+
+/* ---------------- heaps: common + pools ---------------- */
+
+static gk_heap common_heap;
+static gk_heap global_heap;  /* Build 41 G5: (new 'global X) target */
+#ifdef GK_HEAP_CHECK
+/* Build 76 debug: the global heap is never freed, so its free list is
+ * one node with next 0. A longer list means a GOAL write ran past an
+ * object into the next block header. Log the first time it happens,
+ * naming the previous allocation (the likely overrunner). */
+static uint32_t hc_prev_off, hc_prev_size, hc_prev_type, hc_done;
+static void heap_check(const char* site, uint32_t off, uint32_t size, uint32_t type_off)
+{
+	if (!hc_done && global_heap.free_head &&
+	    *(uint32_t*)(gk_ee_base + global_heap.free_head + 4u) != 0u)
+	{
+		hc_done = 1;
+		gk_logf("GK HEAPCHECK corrupt before %s: head=0x%lx next=0x%lx; prev alloc off=0x%lx size=%lu type=0x%lx",
+		        site, (unsigned long)global_heap.free_head,
+		        (unsigned long)*(uint32_t*)(gk_ee_base + global_heap.free_head + 4u),
+		        (unsigned long)hc_prev_off, (unsigned long)hc_prev_size,
+		        (unsigned long)hc_prev_type);
+	}
+	if (size) { hc_prev_off = off; hc_prev_size = size; hc_prev_type = type_off; }
+}
+#define HEAP_CHECK(site, off, size, t) heap_check(site, off, size, t)
+#else
+#define HEAP_CHECK(site, off, size, t) ((void)0)
+#endif
+
+uint32_t gk_kmalloc_common(uint32_t bytes)
+{
+	return gk_heap_alloc(&common_heap, bytes);
+}
+
+void gk_kfree_common(uint32_t payload_off)
+{
+	gk_heap_free(&common_heap, payload_off);
+}
+
+void gk_common_stats(uint32_t* used, uint32_t* free_blocks,
+                     uint32_t* largest_free)
+{
+	uint32_t fs;
+	gk_heap_stats(&common_heap, free_blocks, largest_free, &fs);
+	if (used) *used = common_heap.used_span;
+}
+
+uint32_t gk_pool_alloc(gk_proc* p, uint32_t bytes)
+{
+	if (!p)
+		return 0;
+	uint32_t off = gk_heap_alloc(&p->heap, bytes);
+	p->pool_used = p->heap.used_span;
+	return off;
+}
+
+void gk_pool_free(gk_proc* p, uint32_t payload_off)
+{
+	if (!p)
+		return;
+	gk_heap_free(&p->heap, payload_off);
+	p->pool_used = p->heap.used_span;
+}
+
+/* ---------------- types (Build 35) ---------------- */
+
+static gk_type_obj* type_obj(uint32_t off)
+{
+	return (gk_type_obj*)(gk_ee_base + off);
+}
+
+uint32_t gk_type_offset(const char* name)
+{
+	for (int i = 0; i < GK_TYPE_COUNT; i++)
+		if (strcmp(gk_type_names[i], name) == 0)
+			return GK_TYPE_OFF + (uint32_t)i * GK_TYPE_OBJSZ;
+	return 0;
+}
+
+/* Build 41 (G5): (new 'global X) dispatches through X's type object
+ * 'new' method (method id 0, get_offset_of_method(0) = +16). Types
+ * without a defmethod 'new' use the kernel default: allocate from the
+ * chosen heap (arg 0 = allocation symbol cell offset, arg 1 = the type
+ * object offset), zero, stamp the header. Same semantics as bridge_new
+ * but in method form (the 'global allocation = the common heap).
+ *
+ * Build 73: the GOAL basic-pointer convention (see bridge_new): the
+ * allocation is size + 4, the type tag is stamped at the allocation
+ * base, and the returned object pointer is base + 4, so generated
+ * code's virtual dispatch ([ptr, #-4] -> type -> method table) reads
+ * the real tag. Field accesses are pointer-relative throughout the
+ * generated corpus and the kernel's own object readers, so the +4
+ * shift is self-consistent; the allocation grows by the same 4 so
+ * the last field stays in bounds. */
+static uint32_t new_object_sized(uint32_t type_off, uint32_t req);
+static uint32_t bridge_new_method(uint32_t allocation, uint32_t type_off)
+{
+	(void)allocation;
+	return new_object_sized(type_off, 0u);
+}
+
+/* Build 76: `object`'s new method is the GOAL kernel's alloc_heap_object
+ * (heap type SIZE): (object-new alloc type size) -- dead-pool-heap,
+ * process, and every other dynamic-size new -- passes the real size.
+ * B75 sized everything from the type, so *nk-dead-pool*'s record
+ * array ran past its block and cut the global free list into a cycle
+ * (play then hung in gk_heap_alloc). basic/structure keep the 2-arg
+ * bridge (new_basic ignores its size arg, as in the GOAL kernel). */
+static uint32_t bridge_object_new(uint32_t allocation, uint32_t type_off, uint32_t size)
+{
+	(void)allocation;
+	return new_object_sized(type_off, size);
+}
+
+static int type_is_a(uint32_t child_off, uint32_t parent_off);
+static uint32_t new_object_sized(uint32_t type_off, uint32_t req)
+{
+	if (type_off < GK_TYPE_OFF ||
+	    type_off >= GK_TYPE_OFF + GK_TYPE_REGION ||
+	    (type_off - GK_TYPE_OFF) % GK_TYPE_OBJSZ != 0)
+	{
+		gk_logf("GK new-method BADTYPE off=0x%lx", (unsigned long)type_off);
+		return 0;
+	}
+	gk_type_obj* t = type_obj(type_off);
+	uint32_t size = (req > t->size) ? req : t->size;
+	/* Build 75: texture-pool's initialize! clears ids[0..159] of a
+	 * 126-entry array -- 136 B past the object (a game bug; harmless on
+	 * the PS2 bump kheap). Here it overwrote the next free block's
+	 * in-band header and every later 'global allocation OOM'd with
+	 * ~6.5 MB free (gate: OOM size=52 right after size=688). Pad that
+	 * one type's allocation so the overrun lands in its own block. */
+	static uint32_t texpool_type;
+	if (!texpool_type)
+		texpool_type = gk_type_offset("texture-pool");
+	uint32_t pad = (type_off == texpool_type) ? 144u : 0u;
+	HEAP_CHECK("new", 0, 0, 0);
+	uint32_t obj = gk_heap_alloc(&global_heap, size + 4u + pad);
+	HEAP_CHECK("new-post", obj, size + 4u + pad, type_off);
+	if (!obj)
+	{
+		gk_logf("GK new-method OOM size=%lu",
+		        (unsigned long)size);
+		return 0;
+	}
+	memset(gk_ee_base + obj, 0, size + 4u + pad);
+	*(uint32_t*)(gk_ee_base + obj) = type_off;
+	/* Build 75: also fill the object's own `type` field (ptr+0). Under
+	 * header addressing goalc reads (-> x type) / rtype-of / type? at
+	 * ptr+0, while dispatch reads the tag at ptr-4; until B74 that word
+	 * was left 0, so every type test on a bridge-allocated basic said
+	 * "not a <type>". */
+	/* Build 77: only for basics. A structure ('global texscroll-globals,
+	 * blerc-globals...) has data at +0: the type there became its first
+	 * field (texscroll requests = 0x13d7d0 -> display-loop crash). */
+	static uint32_t basic_type;
+	if (!basic_type)
+		basic_type = gk_type_offset("basic");
+	if (!GK_STD_LAYOUT && basic_type && type_is_a(type_off, basic_type))
+		*(uint32_t*)(gk_ee_base + obj + 4u) = type_off;
+	gk_logf("GK new-method size=%lu -> off=0x%lx",
+	        (unsigned long)size, (unsigned long)obj + 4u);
+	return obj + 4u;
+}
+
+/* Build 76: an unset method slot. B75 left slots 0, so a call to any
+ * method no type in the chain defined jumped to EE+0 (play's
+ * (level-status-set! #f 'active) when no level loaded). Log the
+ * caller and return #f instead of crashing. Rate-limited. */
+static uint32_t gk_unset_method_hits;
+static uint32_t bridge_unset_method(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+{
+	(void)a1; (void)a2; (void)a3;
+	if (gk_unset_method_hits++ < 64u)
+		gk_logf("GK UNSET-METHOD obj=0x%lx caller=%p",
+		        (unsigned long)a0, __builtin_return_address(0));
+	return GK_SYMTAB_OFF; /* #f */
+}
+
+static int type_is_a(uint32_t child_off, uint32_t parent_off)
+{
+	for (int depth = 0; depth < 64 && child_off; depth++)
+	{
+		if (child_off == parent_off)
+			return 1;
+		uint32_t up = type_obj(child_off)->parent;
+		if (up == child_off)
+			break;
+		child_off = up;
+	}
+	return 0;
+}
+
+static void types_build(void)
+{
+	uint32_t type_of_type = gk_type_offset("type");
+	for (int i = 0; i < GK_TYPE_COUNT; i++)
+	{
+		uint32_t off = GK_TYPE_OFF + (uint32_t)i * GK_TYPE_OBJSZ;
+		gk_type_obj* t = type_obj(off);
+		memset(t, 0, sizeof(*t));
+		/* Build 74: object is its own parent, as in the GOAL
+		 * kernel, so a parent walk that reaches the root stays
+		 * on a type object instead of stepping to EE+0. (From
+		 * Claude's PR #2 (fix d3), adopted with the manifest
+		 * parent re-derivation in the B74 reconciliation.) */
+		t->parent = gk_type_parents[i] >= 0
+			? GK_TYPE_OFF + (uint32_t)gk_type_parents[i] * GK_TYPE_OBJSZ
+			: (strcmp(gk_type_names[i], "object") == 0 ? off : 0);
+		t->size = gk_type_sizes[i];
+		int si = gk_sym_index(gk_type_names[i]);
+		t->name_cell = si >= 0 ? sym_cell_off(si) : 0;
+		/* name lives in the manifest; the object has no name field */
+		/* a type's name symbol holds the type object, as in GOAL */
+		if (si >= 0)
+			*sym_cell(si) = off;
+		/* Build 41 (G5): default 'new' (method id 0) = the kernel's
+		 * allocator; defmethods registered later overwrite it. */
+		t->methods[0] = (uint32_t)(uintptr_t)bridge_new_method - (uint32_t)(uintptr_t)gk_ee_base;
+		if (strcmp(gk_type_names[i], "object") == 0)
+			t->methods[0] = (uint32_t)(uintptr_t)bridge_object_new - (uint32_t)(uintptr_t)gk_ee_base;
+		t->heap_alloc = (uint32_t)GK_TYPE_NMETHODS << 16;
+#ifdef GK_HAVE_TYPE_HEAP_BASES
+		t->heap_alloc |= gk_type_heap_bases[i]; /* Build 77 */
+#endif
+		for (uint32_t m = 1; m < GK_TYPE_NMETHODS - 1u; m++)
+			t->methods[m] = (uint32_t)(uintptr_t)bridge_unset_method - (uint32_t)(uintptr_t)gk_ee_base;
+	}
+	/* Build 75: type tags at ptr-4 (second pass: the memset above
+	 * clears the previous slot's last word). */
+	for (int i = 0; i < GK_TYPE_COUNT; i++)
+		*gk_type_tag(GK_TYPE_OFF + (uint32_t)i * GK_TYPE_OBJSZ) = type_of_type;
+}
+
+/* ---------------- statics (Build 35) ---------------- */
+
+static uint32_t statics_bytes;
+
+/* Build 62: layout guards -- fail the build, not the device. */
+_Static_assert(GK_TYPE_COUNT * GK_TYPE_OBJSZ <= GK_TYPE_REGION, "type region overflow");
+_Static_assert(GK_SYMTAB_OFF + (GK_SYM_RESERVED + GK_SYM_COUNT) * GK_SYM_SLOT <= GK_SYMTAB_END, "symtab overflow");
+_Static_assert(GK_STATIC_OFF + GK_STATIC_REGION <= GK_TYPE_OFF, "statics overlap types");
+_Static_assert(GK_TYPE_OFF + GK_TYPE_REGION <= GK_COMMON_OFF, "types overlap common heap");
+_Static_assert(GK_COMMON_OFF + GK_COMMON_SIZE <= GK_POOL_OFF, "common overlaps pools");
+_Static_assert(GK_COMMON_OFF + GK_COMMON_SIZE <= GK_SYMSTR_STR_OFF, "common overlaps symbol names");
+_Static_assert(GK_SYMTAB_END + GK_SYMSTR_DELTA <= GK_POOL_OFF, "symbol-name table overlaps pools");
+/* Build 74: catch stacks sit between the process stacks and the
+ * global heap, inside neither (PR #2 fix f, adopted). */
+_Static_assert(GK_STACK_OFF + GK_MAX_PROCS * GK_STACK_SIZE <= GK_CATCH_OFF, "stacks overlap catch frames");
+_Static_assert(GK_CATCH_OFF + GK_MAX_PROCS * GK_CATCH_PER_PROC <= GK_GLOBAL_OFF, "catch frames overlap global heap");
+/* Build 66: fixup word index is u32 (manifest), no 256 KiB cap */
+
+/* Build 77: #f and #t live at fixed symbol-table slots (st, st+8) and are
+ * not in the manifest's name list: their lookups returned 0. Static
+ * #f fields (*hud-parts-pc* battle-enemy) read as 0, which GOAL treats
+ * as true -- deactivate on (ppointer->process 0). */
+static int gk_special_symoff(const char* n, uint32_t* out)
+{
+	if (strcmp(n, "#f") == 0) { *out = GK_SYMTAB_OFF; return 1; }
+	if (strcmp(n, "#t") == 0) { *out = GK_SYMTAB_OFF + 8u; return 1; }
+	return 0;
+}
+
+static void statics_build(void)
+{
+	uint32_t n = (uint32_t)(gk_static_image_end - gk_static_image);
+	if (n > GK_STATIC_REGION) {
+		gk_logf("GK BAD statics image %lu > region %lu — refusing truncate",
+		        (unsigned long)n, (unsigned long)GK_STATIC_REGION);
+		JakWitnessStaticsVerdict(0, 0); // Build 69 (Witness K3)
+		statics_bytes = 0;
+		return;
+	}
+	memcpy(gk_ee_base + GK_STATIC_OFF, gk_static_image, n);
+	statics_bytes = n;
+	JakWitnessStaticsVerdict(1, n); // Build 69 (Witness K3)
+	for (int i = 0; i < GK_FIXUP_COUNT; i++)
+	{
+		uint32_t* word = (uint32_t*)(gk_ee_base + GK_STATIC_OFF +
+		                              (uint32_t)gk_fixups[i].word * 4u);
+		switch (gk_fixups[i].kind)
+		{
+		case GK_FIXUP_SYM: {
+			int si = gk_sym_index(gk_fixups[i].target);
+			*word = si >= 0 ? sym_cell_off(si) : 0;
+			if (si < 0)
+				gk_special_symoff(gk_fixups[i].target, word);
+			break;
+		}
+		case GK_FIXUP_FN:
+			*word = gk_func_value(gk_fixups[i].target);
+			break;
+		case GK_FIXUP_TYPE:
+			*word = gk_type_offset(gk_fixups[i].target);
+			break;
+		default:
+			*word = 0;
+			break;
+		}
+	}
+	/* data globals: the symbols' cells hold the objects' offsets.
+	 * With a goalc-regenerated slice (PROPER-2 / Build 39) the
+	 * generated top-level function stores every define'd static's
+	 * address into its symbol (gk_run_top_level), as GOAL's own
+	 * loader does; the PROPER-1 hand slice needed the kernel to do it. */
+#ifndef GK_TOPLEVEL_SETS_STATICS
+	gk_set_sym_value("*proper-rec*", GK_STATIC_OFF + GK_STATIC_REC_OFF);
+	gk_set_sym_value("*proper-fmt*", GK_STATIC_OFF + GK_STATIC_FMT_OFF);
+	gk_set_sym_value("*proper-str*", GK_STATIC_OFF + GK_STATIC_STR_OFF);
+#endif
+}
+
+/* ---------------- processes ---------------- */
+
+static gk_proc procs[GK_MAX_PROCS];
+static gk_ctx sched_ctx;
+static gk_proc* cur_proc;
+static uint32_t stat_suspends, stat_throws, stat_exits, stat_catch_hits;
+static uint32_t stat_switches, stat_recycles;
+
+void gk_stats(uint32_t* suspends, uint32_t* throws_, uint32_t* exits)
+{
+	if (suspends) *suspends = stat_suspends;
+	if (throws_) *throws_ = stat_throws;
+	if (exits) *exits = stat_exits;
+}
+
+uint32_t gk_catch_hits(void)
+{
+	return stat_catch_hits;
+}
+
+uint32_t gk_switches(void)
+{
+	return stat_switches;
+}
+
+uint32_t gk_recycles(void)
+{
+	return stat_recycles;
+}
+
+extern void gk_proc_finish(uint32_t retval); /* below */
+
+/* Bridges: the GOAL-visible kernel primitives. AAPCS callee-saved
+ * discipline preserves r9/r10/r11 + d8-d15 across every call. */
+
+static uint32_t bridge_pool_alloc(uint32_t bytes)
+{
+	uint32_t off = gk_pool_alloc(cur_proc, bytes);
+	gk_logf("GK pool-alloc proc=%s bytes=%lu -> off=0x%lx",
+	        cur_proc ? cur_proc->name : "?", (unsigned long)bytes,
+	        (unsigned long)off);
+	return off;
+}
+
+static uint32_t bridge_pool_free(uint32_t payload_off)
+{
+	gk_pool_free(cur_proc, payload_off);
+	gk_logf("GK pool-free proc=%s off=0x%lx -> used=%lu",
+	        cur_proc ? cur_proc->name : "?", (unsigned long)payload_off,
+	        cur_proc ? (unsigned long)cur_proc->pool_used : 0ul);
+	return payload_off;
+}
+
+static uint32_t bridge_kmalloc(uint32_t bytes)
+{
+	uint32_t off = gk_kmalloc_common(bytes);
+	gk_logf("GK kmalloc bytes=%lu -> off=0x%lx",
+	        (unsigned long)bytes, (unsigned long)off);
+	return off;
+}
+
+/* Build 62: the C-kernel `kmalloc` (heap size flags name) that GAME
+ * top-level forms call, e.g. generic-h's *gsf-buffer* (9216, align-64).
+ * B61's ladder segfaulted at gd 67 calling the null define-extern.
+ * Served from the GOAL global heap; align-64 honoured by over-allocating;
+ * memory is always cleared (covers kmalloc-flags memclear). */
+static uint32_t bridge_kmalloc4(uint32_t heap, uint32_t bytes, uint32_t flags, uint32_t name)
+{
+	(void)heap; (void)name;
+	HEAP_CHECK("kmalloc", 0, 0, 0);
+	uint32_t raw = gk_heap_alloc(&global_heap, bytes + 64u);
+	HEAP_CHECK("kmalloc-post", raw, bytes + 64u, 0);
+	if (!raw)
+	{
+		gk_logf("GK kmalloc4 OOM bytes=%lu", (unsigned long)bytes);
+		return 0;
+	}
+	uint32_t off = (raw + 63u) & ~63u;
+	memset(gk_ee_base + raw, 0, bytes + 64u);
+	gk_logf("GK kmalloc4 bytes=%lu flags=0x%lx -> off=0x%lx",
+	        (unsigned long)bytes, (unsigned long)flags, (unsigned long)off);
+	return off;
+}
+
+/* Build 62: C-kernel `malloc` (heap-symbol size) -- res.gc's
+ * *res-static-buf* (malloc 'global 128) at gd 92. 16-byte aligned. */
+static uint32_t bridge_malloc2(uint32_t heap, uint32_t bytes)
+{
+	return bridge_kmalloc4(heap, bytes, 0u, 0u);
+}
+
+/* Build 62: PC-port `__pc-get-mips2c` (name) -> function. OpenGOAL's
+ * PC build replaces VU/asm-heavy functions with mips2c C++; we have
+ * none on ARM. Hand back a stub that returns 0 so top-level binding
+ * succeeds (font.gc at gd 173); calling one is logged, never silent. */
+static uint32_t mips2c_stub_calls;
+static uint32_t bridge_mips2c_stub(void)
+{
+	mips2c_stub_calls++;
+	gk_logf("GK mips2c-stub call n=%lu (no ARM implementation)", (unsigned long)mips2c_stub_calls);
+	return 0;
+}
+static uint32_t bridge_pc_get_mips2c(uint32_t name_off)
+{
+	uint32_t sl = 0;
+	const char* nm = (name_off >= GK_STATIC_OFF && name_off < GK_EE_SIZE) ? gk_str_data(name_off, &sl) : "?";
+	gk_logf("GK mips2c-lookup %.*s -> stub", (int)(sl ? sl : 1), nm);
+	return (uint32_t)(uintptr_t)bridge_mips2c_stub - (uint32_t)(uintptr_t)gk_ee_base;
+}
+
+static uint32_t bridge_kfree(uint32_t payload_off)
+{
+	gk_kfree_common(payload_off);
+	gk_logf("GK kfree off=0x%lx", (unsigned long)payload_off);
+	return payload_off;
+}
+
+static void bridge_suspend(void)
+{
+	stat_suspends++;
+	gk_logf("GK suspend proc=%s", cur_proc ? cur_proc->name : "?");
+	cur_proc->state = GK_PROC_SUSPENDED;
+	gk_switch(&cur_proc->ctx, &sched_ctx);
+	/* resumed here when the scheduler picks the process again */
+}
+
+/* catch frames: layout mirrors gk_catch_hdr + ctx at +16 */
+typedef struct {
+	uint32_t type_of;
+	uint32_t tag;
+	uint32_t code;
+	uint32_t prev;
+	gk_ctx ctx;
+} gk_catch_frame;
+
+static uint32_t catch_region_base(const gk_proc* p)
+{
+	return GK_CATCH_OFF + (uint32_t)p->slot * GK_CATCH_PER_PROC;
+}
+
+/* Frame allocation half of gk-catch-begin; the continuation
+ * capture itself lives in gk_catch_begin_wrap (gk_asm.s),
+ * which calls this and then stores the CALLER's context into
+ * the frame. Returns the frame's EE offset, 0 on failure. */
+uint32_t bridge_catch_alloc(uint32_t tag)
+{
+	if (!cur_proc)
+	{
+		gk_logf("GK catch-begin with no live process");
+		return 0;
+	}
+	uint32_t off = cur_proc->catch_next;
+	if (off + GK_CATCH_FRAME_SIZE >
+	    catch_region_base(cur_proc) + GK_CATCH_PER_PROC)
+	{
+		gk_logf("GK catch-begin OVERFLOW proc=%s tag=%lu",
+		        cur_proc->name, (unsigned long)tag);
+		return 0;
+	}
+	gk_catch_frame* fr = (gk_catch_frame*)(gk_ee_base + off);
+	memset(fr, 0, sizeof(*fr));
+	fr->type_of = gk_type_offset("catch-frame");
+	fr->tag = tag;
+	fr->prev = cur_proc->catch_top;
+	cur_proc->catch_top = off;
+	cur_proc->catch_next = off + GK_CATCH_FRAME_SIZE;
+	gk_logf("GK catch-begin proc=%s tag=%lu frame=0x%lx",
+	        cur_proc->name, (unsigned long)tag, (unsigned long)off);
+	return off;
+}
+
+static uint32_t bridge_catch_end(uint32_t tag)
+{
+	if (!cur_proc)
+		return 0;
+	uint32_t off = cur_proc->catch_top;
+	while (off)
+	{
+		gk_catch_frame* fr = (gk_catch_frame*)(gk_ee_base + off);
+		if (fr->tag == tag)
+		{
+			cur_proc->catch_top = fr->prev;
+			cur_proc->catch_next = off; /* stack discipline */
+			gk_logf("GK catch-end proc=%s tag=%lu frame=0x%lx",
+			        cur_proc->name, (unsigned long)tag,
+			        (unsigned long)off);
+			break;
+		}
+		off = fr->prev;
+	}
+	if (!off)
+		gk_logf("GK catch-end MISS proc=%s tag=%lu",
+		        cur_proc->name, (unsigned long)tag);
+	uint32_t depth = 0;
+	for (uint32_t o = cur_proc->catch_top; o;
+	     o = ((gk_catch_frame*)(gk_ee_base + o))->prev)
+		depth++;
+	return depth;
+}
+
+/* PROPER-2: GOAL-allocated catch frames. The corpus allocates
+ * the frame object itself (gk-new from its own pool, type
+ * gk-catch-frame, layout identical to gk_catch_frame: type,
+ * tag, code, prev, ctx at +16) and hands its EE offset here.
+ * bridge_catch_arm_pre links it into the current process'
+ * catch list; the continuation capture lives in
+ * gk_catch_arm_wrap (gk_asm.s), exactly as gk-catch-begin's
+ * capture lives in its wrap. bridge_throw2 walks the same
+ * list, so a GOAL-armed frame catches identically.
+ * Build 73: the handed offset is a basic pointer (base + 4);
+ * the type tag is validated at offset - 4 (see below). */
+uint32_t bridge_catch_arm_pre(uint32_t frame_off)
+{
+	if (!cur_proc)
+	{
+		gk_logf("GK catch-arm with no live process");
+		return 0;
+	}
+	if (frame_off < GK_POOL_OFF ||
+	    frame_off + GK_CATCH_FRAME_SIZE > GK_STACK_OFF ||
+	    (frame_off & 3u))
+	{
+		gk_logf("GK catch-arm BADFRAME proc=%s frame=0x%lx",
+		        cur_proc->name, (unsigned long)frame_off);
+		return 0;
+	}
+	gk_catch_frame* fr = (gk_catch_frame*)(gk_ee_base + frame_off);
+	/* Build 73: the corpus allocated this frame through gk-new, so
+	 * frame_off is a basic pointer (base + 4) and the type tag the
+	 * bridge stamped sits at frame_off - 4, not at frame_off + 0.
+	 * The remaining fields (tag/code/prev/ctx at +4/+8/+12/+16)
+	 * are read through frame_off in the pointer's own frame,
+	 * exactly where the corpus's field accesses put them. */
+	uint32_t stamp = *(uint32_t*)(gk_ee_base + frame_off - 4u);
+	if (stamp != gk_type_offset("gk-catch-frame"))
+	{
+		gk_logf("GK catch-arm BADTYPE proc=%s frame=0x%lx hdr=0x%lx",
+		        cur_proc->name, (unsigned long)frame_off,
+		        (unsigned long)stamp);
+		return 0;
+	}
+	/* Build 78: GOAL layout -- the C struct (type, tag, code, prev,
+	 * ctx) starts at the type word, frame_off - 4. */
+	if (GK_STD_LAYOUT)
+	{
+		frame_off -= 4u;
+		fr = (gk_catch_frame*)(gk_ee_base + frame_off);
+	}
+	fr->code = 0;
+	fr->prev = cur_proc->catch_top;
+	cur_proc->catch_top = frame_off;
+	gk_logf("GK catch-arm proc=%s tag=%lu frame=0x%lx",
+	        cur_proc->name, (unsigned long)fr->tag,
+	        (unsigned long)frame_off);
+	return frame_off;
+}
+
+static uint32_t bridge_catch_disarm(uint32_t frame_off)
+{
+	if (!cur_proc)
+		return 0;
+	if (GK_STD_LAYOUT && frame_off >= 4u)
+		frame_off -= 4u; /* Build 78: GOAL pointer -> type word */
+	if (cur_proc->catch_top == frame_off)
+	{
+		gk_catch_frame* fr = (gk_catch_frame*)(gk_ee_base + frame_off);
+		cur_proc->catch_top = fr->prev;
+		gk_logf("GK catch-disarm proc=%s frame=0x%lx",
+		        cur_proc->name, (unsigned long)frame_off);
+		return 1;
+	}
+	gk_logf("GK catch-disarm MISS proc=%s frame=0x%lx top=0x%lx",
+	        cur_proc->name, (unsigned long)frame_off,
+	        (unsigned long)cur_proc->catch_top);
+	return 0;
+}
+
+static uint32_t bridge_catch_depth(void)
+{
+	if (!cur_proc)
+		return 0;
+	uint32_t depth = 0;
+	for (uint32_t o = cur_proc->catch_top; o;
+	     o = ((gk_catch_frame*)(gk_ee_base + o))->prev)
+		depth++;
+	return depth;
+}
+
+static uint32_t bridge_throw2(uint32_t tag, uint32_t code)
+{
+	stat_throws++;
+	if (cur_proc)
+	{
+		uint32_t off = cur_proc->catch_top;
+		while (off)
+		{
+			gk_catch_frame* fr = (gk_catch_frame*)(gk_ee_base + off);
+			if (fr->tag == tag)
+			{
+				/* unwind in-process: pop through this frame,
+				 * deliver the code through the captured ctx's
+				 * r0 (gk_catch_capture "returns" it), and
+				 * resume the frame's continuation. The
+				 * scheduler never sees this throw. */
+				cur_proc->catch_top = fr->prev;
+				cur_proc->catch_next = off;
+				fr->code = code;
+				fr->ctx.r0 = code;
+				stat_catch_hits++;
+				gk_logf("GK throw-caught proc=%s tag=%lu code=%lu frame=0x%lx",
+				        cur_proc->name, (unsigned long)tag,
+				        (unsigned long)code, (unsigned long)off);
+				gk_switch(NULL, &fr->ctx);
+				__builtin_unreachable();
+			}
+			off = fr->prev;
+		}
+	}
+	/* uncaught: PROPER-0 semantics -- the process dies THREW */
+	gk_logf("GK throw proc=%s code=%lu",
+	        cur_proc ? cur_proc->name : "?", (unsigned long)code);
+	if (cur_proc)
+	{
+		cur_proc->state = GK_PROC_THREW;
+		cur_proc->throw_code = code;
+		gk_switch(&cur_proc->ctx, &sched_ctx);
+	}
+	__builtin_unreachable();
+}
+
+static uint32_t bridge_throw(uint32_t code)
+{
+	/* the PROPER-0 form: untagged, so no frame can match */
+	return bridge_throw2(0xFFFFFFFFu, code);
+}
+
+static void bridge_exit(void)
+{
+	stat_exits++;
+	gk_logf("GK exit-process proc=%s", cur_proc ? cur_proc->name : "?");
+	cur_proc->state = GK_PROC_EXITED;
+	gk_switch(&cur_proc->ctx, &sched_ctx);
+	__builtin_unreachable();
+}
+
+/* gk-format: the GOAL-visible format service. fmt_off is the EE
+ * offset of a NUL-terminated format string; %d/%x consume int
+ * args, %s consumes the EE offset of a NUL-terminated string.
+ * Output goes through the kernel log sink. Returns the number
+ * of characters emitted. Bounded on every read. */
+static uint32_t bridge_format(uint32_t fmt_off, uint32_t a0,
+                              uint32_t a1, uint32_t a2)
+{
+	if (fmt_off >= GK_EE_SIZE)
+	{
+		gk_logf("GK format BADARG fmt=0x%lx", (unsigned long)fmt_off);
+		return 0;
+	}
+	/* PROPER-2: the format string arrives as a real string
+	 * object under regeneration (chars at +8); gk_str_data
+	 * also accepts PROPER-1's raw char-array form. */
+	uint32_t fmt_len = 0;
+	const char* fmt = gk_str_data(fmt_off, &fmt_len);
+	uint32_t args[3] = { a0, a1, a2 };
+	int ai = 0;
+	char out[256];
+	size_t o = 0;
+	for (size_t i = 0; i < fmt_len && fmt[i] && i < 200 && o < 240; i++)
+	{
+		if (fmt[i] != '%')
+		{
+			out[o++] = fmt[i];
+			continue;
+		}
+		char spec = fmt[++i];
+		if (spec == '%')
+		{
+			out[o++] = '%';
+			continue;
+		}
+		if (ai >= 3)
+		{
+			out[o++] = '?';
+			continue;
+		}
+		uint32_t v = args[ai++];
+		if (spec == 'd')
+			o += (size_t)snprintf(out + o, sizeof(out) - o, "%ld",
+			                      (long)(int32_t)v);
+		else if (spec == 'x')
+			o += (size_t)snprintf(out + o, sizeof(out) - o, "%lx",
+			                      (unsigned long)v);
+		else if (spec == 's')
+		{
+			if (v < GK_EE_SIZE)
+			{
+				uint32_t sl = 0;
+				const char* s = gk_str_data(v, &sl);
+				if (sl > 64)
+					sl = 64;
+				for (uint32_t k = 0; k < sl && s[k] && o < 248; k++)
+					out[o++] = s[k];
+			}
+		}
+		else
+			out[o++] = '?';
+	}
+	out[o] = 0;
+	gk_logf("%s", out);
+	return (uint32_t)o;
+}
+
+/* PROPER-2: the real GOAL `format` (all-types: (function
+ * _varargs_ object)). Varargs arrive in r0..r7 positionally:
+ * r0 = destination, r1 = the format string object, r2..r7 =
+ * up to six arguments, consumed as the ~ directives demand.
+ * The format string is a GOAL string object (header word,
+ * length word, chars at +8) -- the same layout as the statics
+ * strings. Destinations: #t (the symbol-table base + 8, the
+ * value of the #t literal) writes through the log sink; a
+ * string object receives the text (its length word is set to
+ * the character count) -- the string destination form real
+ * game code uses with make-string buffers. Directives: ~D
+ * signed decimal, ~X hex, ~S/~A string object contents (an
+ * int argument prints as decimal), ~C character from code,
+ * ~% newline, ~~ a literal tilde. Returns the character
+ * count. Bounded on every read and write. */
+/* A GOAL string object: header word, length word, chars at
+ * +8. The discriminator is the length word -- a raw char
+ * array (PROPER-1's hand statics form) has text bytes where
+ * the length would be, never a plausible small length with
+ * NUL-terminated text behind it. Returns the char pointer
+ * and length for either form: object (chars at +8) when the
+ * length word is sane, raw (chars at +0) otherwise. */
+static const char* gk_str_data(uint32_t off, uint32_t* len_out)
+{
+	if (off + GK_STR_CHARS <= GK_EE_SIZE)
+	{
+		uint32_t len = *(uint32_t*)(gk_ee_base + off + GK_STR_LEN);
+		if (len <= 4096u && off + GK_STR_CHARS + len <= GK_EE_SIZE &&
+		    (len == 0 || gk_ee_base[off + GK_STR_CHARS + len] == 0 ||
+		     memchr(gk_ee_base + off + GK_STR_CHARS, 0, len) != NULL))
+		{
+			if (len_out) *len_out = len;
+			return (const char*)(gk_ee_base + off + GK_STR_CHARS);
+		}
+	}
+	if (len_out)
+	{
+		uint32_t n = 0;
+		while (off + n < GK_EE_SIZE && n < 8192u && gk_ee_base[off + n])
+			n++;
+		*len_out = n;
+	}
+	return (const char*)(gk_ee_base + off);
+}
+
+static int fmt_is_string_obj(uint32_t off)
+{
+	if (off < GK_STATIC_OFF || off + 12u > GK_EE_SIZE)
+		return 0;
+	uint32_t len = *(uint32_t*)(gk_ee_base + off + GK_STR_LEN);
+	return len <= 4096u && off + GK_STR_CHARS + len <= GK_EE_SIZE &&
+	       (len == 0 || gk_ee_base[off + GK_STR_CHARS + len] == 0 ||
+	        memchr(gk_ee_base + off + GK_STR_CHARS, 0, len) != NULL);
+}
+
+uint32_t bridge_format_real(uint32_t dest, uint32_t fmt_off,
+                                   uint32_t a0, uint32_t a1, uint32_t a2,
+                                   uint32_t a3, uint32_t a4, uint32_t a5)
+{
+	uint32_t fmt_len = 0;
+	const char* fmt = gk_str_data(fmt_off, &fmt_len);
+	if (fmt_len == 0)
+	{
+		gk_logf("GK format-real BADFMT off=0x%lx", (unsigned long)fmt_off);
+		return 0;
+	}
+	uint32_t args[6] = { a0, a1, a2, a3, a4, a5 };
+	int ai = 0;
+	char out[256];
+	size_t o = 0;
+	for (uint32_t i = 0; i < fmt_len && fmt[i] && o < 240; i++)
+	{
+		if (fmt[i] != '~')
+		{
+			out[o++] = fmt[i];
+			continue;
+		}
+		char spec = fmt[++i];
+		if (spec == '~')
+		{
+			out[o++] = '~';
+			continue;
+		}
+		if (spec == '%')
+		{
+			out[o++] = '\n';
+			continue;
+		}
+		if (ai >= 6)
+		{
+			out[o++] = '?';
+			continue;
+		}
+		uint32_t v = args[ai++];
+		if (spec == 'D' || spec == 'd')
+			o += (size_t)snprintf(out + o, sizeof(out) - o, "%ld",
+			                      (long)(int32_t)v);
+		else if (spec == 'X' || spec == 'x')
+			o += (size_t)snprintf(out + o, sizeof(out) - o, "%lx",
+			                      (unsigned long)v);
+		else if (spec == 'C' || spec == 'c')
+		{
+			if (v >= 32u && v < 127u)
+				out[o++] = (char)v;
+		}
+		else if (spec == 'S' || spec == 's' || spec == 'A' || spec == 'a')
+		{
+			if (v >= GK_STATIC_OFF && v < GK_EE_SIZE)
+			{
+				uint32_t sl = 0;
+				const char* s = gk_str_data(v, &sl);
+				for (uint32_t k = 0; k < sl && s[k] && o < 248; k++)
+					out[o++] = s[k];
+			}
+			else
+				o += (size_t)snprintf(out + o, sizeof(out) - o, "%ld",
+				                      (long)(int32_t)v);
+		}
+		else
+			out[o++] = '?';
+	}
+	out[o] = 0;
+	if (dest == GK_SYMTAB_OFF + GK_SYM_SLOT || dest == 0)
+	{
+		/* #t: through the log sink, minus a trailing newline
+		 * (gk_logf adds its own) */
+		size_t n = strlen(out);
+		if (n && out[n - 1] == '\n')
+			out[n - 1] = 0;
+		gk_logf("%s", out);
+	}
+	else if (fmt_is_string_obj(dest))
+	{
+		uint32_t cap = *(uint32_t*)(gk_ee_base + dest + GK_STR_LEN);
+		char* d = (char*)(gk_ee_base + dest + GK_STR_CHARS);
+		size_t n = o < cap ? o : cap;
+		memcpy(d, out, n);
+		d[n] = 0;
+		*(uint32_t*)(gk_ee_base + dest + GK_STR_LEN) = (uint32_t)n;
+		o = n;
+	}
+	else
+	{
+		gk_logf("GK format-real BADDEST off=0x%lx", (unsigned long)dest);
+		return 0;
+	}
+	return (uint32_t)o;
+}
+
+/* gk-new: type construction. arg0 is the EE offset of the type
+ * symbol's value cell (the GOAL form of naming a type); the
+ * cell holds the type object. heap_sel 0 = common (global),
+ * 1 = the current process' pool. The object is zeroed and its
+ * header word is the type object -- the allocation half of
+ * GOAL's `new`; field initialisation is the caller's (the
+ * type's new method, in the game's terms).
+ *
+ * Build 73: the basic-pointer convention. GOAL object pointers
+ * are base + 4 with the type tag at ptr - 4; the generated
+ * dispatch sequence (ldr type, [obj, #-4]; ldr fn, [type,
+ * #16 + 4*id]; blx) is the one consumer that reads the tag at
+ * that absolute offset. Through B72 the bridges stamped the
+ * tag at the allocation base and returned the base, so a
+ * dispatch on a freshly bridge-allocated basic read the heap
+ * block header's second word instead (0 for texture-pool ->
+ * method call to EE+0; the B67/B71/B72 un-deny crash). The
+ * bridges now allocate size + 4, stamp the tag at the base,
+ * and return base + 4. Every other consumer (generated field
+ * accesses, the kernel's string/format readers) works in
+ * pointer-relative offsets, so the uniform +4 shift leaves
+ * them self-consistent, and the +4 allocation keeps the last
+ * field in bounds. Raw-memory bridges (gk-kmalloc, kmalloc,
+ * gk-pool-alloc) do NOT construct basics and are unchanged. */
+static uint32_t bridge_new(uint32_t type_cell_off, uint32_t heap_sel)
+{
+	if (type_cell_off + 4u > GK_EE_SIZE)
+	{
+		gk_logf("GK new BADCELL off=0x%lx", (unsigned long)type_cell_off);
+		return 0;
+	}
+	uint32_t type_off = *(uint32_t*)(gk_ee_base + type_cell_off);
+	if (type_off < GK_TYPE_OFF ||
+	    type_off >= GK_TYPE_OFF + GK_TYPE_REGION ||
+	    (type_off - GK_TYPE_OFF) % GK_TYPE_OBJSZ != 0)
+	{
+		gk_logf("GK new BADTYPE cell=0x%lx val=0x%lx",
+		        (unsigned long)type_cell_off, (unsigned long)type_off);
+		return 0;
+	}
+	gk_type_obj* t = type_obj(type_off);
+	if (*gk_type_tag(type_off) != gk_type_offset("type"))
+	{
+		gk_logf("GK new BADTYPE cell=0x%lx val=0x%lx (not a type)",
+		        (unsigned long)type_cell_off, (unsigned long)type_off);
+		return 0;
+	}
+	uint32_t obj = heap_sel == 1 && cur_proc
+		? gk_pool_alloc(cur_proc, t->size + 4u)
+		: gk_kmalloc_common(t->size + 4u);
+	if (!obj)
+	{
+		gk_logf("GK new OOM size=%lu",
+		        (unsigned long)t->size);
+		return 0;
+	}
+	memset(gk_ee_base + obj, 0, t->size + 4u);
+	*(uint32_t*)(gk_ee_base + obj) = type_off;
+	/* Build 75: also fill the object's own `type` field (ptr+0). Under
+	 * header addressing goalc reads (-> x type) / rtype-of / type? at
+	 * ptr+0, while dispatch reads the tag at ptr-4; until B74 that word
+	 * was left 0, so every type test on a bridge-allocated basic said
+	 * "not a <type>". Build 78: GOAL layout, +0 is the first field. */
+	if (!GK_STD_LAYOUT)
+		*(uint32_t*)(gk_ee_base + obj + 4u) = type_off;
+	gk_logf("GK new size=%lu heap=%lu -> off=0x%lx",
+	        (unsigned long)t->size, (unsigned long)heap_sel,
+	        (unsigned long)obj + 4u);
+	return obj + 4u;
+}
+
+/* Build 41 (G4): the engine's method-set! primitive: write the method
+ * into the type object at get_offset_of_method(id) = 16 + 4*id. */
+static uint32_t bridge_method_set(uint32_t type_obj_off, uint32_t id, uint32_t method_val)
+{
+	if (type_obj_off < GK_TYPE_OFF ||
+	    type_obj_off >= GK_TYPE_OFF + GK_TYPE_REGION ||
+	    (type_obj_off - GK_TYPE_OFF) % GK_TYPE_OBJSZ != 0)
+	{
+		gk_logf("GK method-set BADTYPE off=0x%lx id=%lu",
+		        (unsigned long)type_obj_off, (unsigned long)id);
+		return 0;
+	}
+	if (id >= GK_TYPE_NMETHODS - 1u) /* Build 75: 127 holds the next type's tag */
+	{
+		gk_logf("GK method-set BADID id=%lu (table holds %u)",
+		        (unsigned long)id, (unsigned)GK_TYPE_NMETHODS);
+		return 0;
+	}
+	gk_type_obj* t = type_obj(type_obj_off);
+	/* Build 76: GOAL's method_set propagates a new method to every
+	 * child type still holding the parent's old one (inheritance).
+	 * B75 set only the named type, so e.g. a child without its own
+	 * print/relocate/level method jumped to EE+0. */
+	uint32_t old = t->methods[id];
+	if (old != method_val)
+	{
+		for (int i = 0; i < GK_TYPE_COUNT; i++)
+		{
+			uint32_t coff = GK_TYPE_OFF + (uint32_t)i * GK_TYPE_OBJSZ;
+			if (coff == type_obj_off)
+				continue;
+			gk_type_obj* c = type_obj(coff);
+			if (c->methods[id] == old && type_is_a(coff, type_obj_off))
+				c->methods[id] = method_val;
+		}
+	}
+	t->methods[id] = method_val;
+	return method_val;
+}
+
+/* Entered (via the fabricated context's lr) when a spawned
+ * process' function returns normally, with the value in r0. */
+void gk_proc_finish(uint32_t retval)
+{
+	if (cur_proc)
+	{
+		cur_proc->state = GK_PROC_RETURNED;
+		cur_proc->retval = retval;
+		gk_switch(&cur_proc->ctx, &sched_ctx);
+	}
+	__builtin_unreachable();
+}
+
+gk_proc* gk_spawn(const char* name, const char* func_name, uint32_t arg0)
+{
+	/* PROPER-2: slot search runs twice -- first for an EMPTY
+	 * slot (PROPER-0/1 behaviour), then for a DEAD slot
+	 * (RETURNED / EXITED / THREW) to recycle. A live slot
+	 * (READY / SUSPENDED) is never recycled: a spawn while
+	 * all 8 slots are live still fails. Recycling re-runs
+	 * the full fabrication below (fresh pool heap, fresh
+	 * catch region), so the recycled process is
+	 * indistinguishable from a first-use one. */
+	for (int pass = 0; pass < 2; pass++)
+	{
+	for (int i = 0; i < GK_MAX_PROCS; i++)
+	{
+		gk_proc* p = &procs[i];
+		if (pass == 0 && p->state != GK_PROC_EMPTY)
+			continue;
+		if (pass == 1 && p->state != GK_PROC_RETURNED &&
+		    p->state != GK_PROC_EXITED && p->state != GK_PROC_THREW)
+			continue;
+		if (pass == 1)
+		{
+			stat_recycles++;
+			gk_logf("GK spawn RECYCLE slot=%d prev=%s prev_name=%s",
+			        i, gk_state_name(p->state), p->name);
+		}
+		uint32_t fv = gk_func_value(func_name);
+		if (!fv)
+		{
+			gk_logf("GK spawn FAIL: no function %s", func_name);
+			return NULL;
+		}
+		memset(p, 0, sizeof(*p));
+		strncpy(p->name, name ? name : "?", sizeof(p->name) - 1);
+		p->name[sizeof(p->name) - 1] = 0;
+		p->func = fv;
+		p->slot = i;
+		p->pool_base = GK_POOL_OFF + (uint32_t)i * GK_POOL_SIZE;
+		gk_heap_init(&p->heap, p->pool_base, GK_POOL_SIZE);
+		p->pool_used = 0;
+		p->catch_top = 0;
+		p->catch_next = catch_region_base(p);
+		p->ctx.r0 = arg0;
+		p->ctx.r9 = p->pool_base; /* process stand-in: its pool base */
+		p->ctx.r10 = (uint32_t)(uintptr_t)gk_ee_base;
+		p->ctx.r11 = GK_SYMTAB_OFF;
+		p->ctx.sp = (uint32_t)(uintptr_t)(gk_ee_base + GK_STACK_OFF +
+		                                  (uint32_t)(i + 1) * GK_STACK_SIZE) & ~7u;
+		p->ctx.lr = (uint32_t)(uintptr_t)gk_proc_finish;
+		p->ctx.pc = (uint32_t)(uintptr_t)(gk_ee_base + fv);
+		p->state = GK_PROC_READY;
+		gk_logf("GK spawn proc=%s func=%s arg0=0x%lx sp=0x%lx pool=0x%lx",
+		        name, func_name, (unsigned long)arg0,
+		        (unsigned long)p->ctx.sp, (unsigned long)p->pool_base);
+		return p;
+	}
+	}
+	gk_logf("GK spawn FAIL: no free process slot");
+	return NULL;
+}
+
+void gk_run_all(void)
+{
+	int switches = 0;
+	for (;;)
+	{
+		int live = 0;
+		for (int i = 0; i < GK_MAX_PROCS; i++)
+		{
+			gk_proc* p = &procs[i];
+			if (p->state != GK_PROC_READY && p->state != GK_PROC_SUSPENDED)
+				continue;
+			live = 1;
+			cur_proc = p;
+			gk_switch(&sched_ctx, &p->ctx);
+			cur_proc = NULL;
+			switches++;
+			stat_switches++;
+			gk_logf("GK sched proc=%s -> %s", p->name, gk_state_name(p->state));
+			if (switches > 1000)
+			{
+				gk_logf("GK sched BAIL: switch budget exhausted");
+				return;
+			}
+		}
+		if (!live)
+			return;
+	}
+}
+
+const char* gk_state_name(gk_proc_state s)
+{
+	switch (s)
+	{
+	case GK_PROC_EMPTY: return "EMPTY";
+	case GK_PROC_READY: return "READY";
+	case GK_PROC_SUSPENDED: return "SUSPENDED";
+	case GK_PROC_RETURNED: return "RETURNED";
+	case GK_PROC_EXITED: return "EXITED";
+	case GK_PROC_THREW: return "THREW";
+	}
+	return "?";
+}
+
+/* ---------------- init + census ---------------- */
+
+
+/* ================================================================
+ * Build 77: GOAL threads on ARM.
+ *
+ * The GOAL kernel switches between the kernel and process threads
+ * with eight x86/arm64 asm functions that the ARMv6 slice cannot
+ * compile (boot gaps). Here each GOAL cpu-thread gets its own host
+ * stack and a gk_ctx; gk_switch moves between them. The GOAL-side
+ * contract is kept: thread-resume runs the thread until it suspends,
+ * returns, or deactivates; thread-suspend saves the thread and
+ * returns to whoever resumed it; set-to-run's (pc = bootstrap,
+ * rreg 0..6 = func + args) starts a thread fresh; reset-and-call runs
+ * a function on a temporary thread and returns its value; catch
+ * frames are setjmp points that throw-dispatch longjmps to.
+ * ================================================================ */
+#include <setjmp.h>
+
+#define GT_MAX        64
+#define GT_STACK      (64u * 1024u)
+#define TH_PROCESS    GKF(8u)   /* thread fields (type-relative, Build 78: GKF) */
+#define TH_PC         GKF(24u)
+#define TH_SP         GKF(28u)
+#define TH_STACK_TOP  GKF(32u)
+#define TH_RREG       GKF(40u)  /* cpu-thread rreg[7], uint64 */
+#define PR_STATUS     GKF(36u)  /* process fields */
+#define PR_MAIN       GKF(44u)
+#define PR_TOP        GKF(48u)
+#define PR_SFT        GKF(92u)  /* stack-frame-top */
+#define SF_NEXT       GKF(8u)  /* stack-frame next */
+
+typedef struct {
+	uint32_t thread;      /* EE offset of the cpu-thread; 0 = free */
+	gk_ctx ctx;           /* suspended thread state */
+	gk_ctx caller;        /* resumer, returned to on suspend/exit */
+	uint8_t* stack;
+	int live;             /* ctx holds a suspended thread */
+	int running;
+	uint32_t retval;
+	uint32_t fn, pp, dead_on_return;
+	uint32_t args[8];
+} gt_rec;
+
+static gt_rec gt_recs[GT_MAX];
+static gt_rec* gt_stack[32];
+static int gt_depth;
+uint32_t gk_thread_starts, gk_thread_suspends, gk_thread_resumes;
+static uint32_t gt_bootstrap_val, gt_deactivate_id = 10u;
+
+static uint32_t ee32(uint32_t off) { return *(uint32_t*)(gk_ee_base + off); }
+static void ee32w(uint32_t off, uint32_t v) { *(uint32_t*)(gk_ee_base + off) = v; }
+static uint32_t gk_symval(const char* n)
+{
+	int i = gk_sym_index(n);
+	return i >= 0 ? *sym_cell(i) : 0u;
+}
+static uint32_t gk_symoff(const char* n)
+{
+	uint32_t sp;
+	if (gk_special_symoff(n, &sp))
+		return sp;
+	int i = gk_sym_index(n);
+	return i >= 0 ? sym_cell_off(i) : 0u;
+}
+
+static gt_rec* gt_find(uint32_t thread)
+{
+	gt_rec* free_r = NULL;
+	for (int i = 0; i < GT_MAX; i++)
+	{
+		if (gt_recs[i].thread == thread)
+			return &gt_recs[i];
+		if (!free_r && !gt_recs[i].running &&
+		    (gt_recs[i].thread == 0u || !gt_recs[i].live))
+			free_r = &gt_recs[i];
+	}
+	if (!free_r)
+	{
+		gk_logf("GK thread TABLE-FULL thread=0x%lx", (unsigned long)thread);
+		return NULL;
+	}
+	if (!free_r->stack)
+	{
+		free_r->stack = (uint8_t*)memalign(16, GT_STACK);
+		if (!free_r->stack)
+		{
+			gk_logf("GK thread STACK-OOM");
+			return NULL;
+		}
+	}
+	free_r->thread = thread;
+	free_r->live = 0;
+	return free_r;
+}
+
+static void gt_entry(gt_rec* r);
+
+/* arrange r->ctx to start gt_entry(r) on r's own stack */
+static void gt_prepare(gt_rec* r)
+{
+	memset(&r->ctx, 0, sizeof(r->ctx));
+	r->ctx.r0 = (uint32_t)(uintptr_t)r;
+	r->ctx.r9 = r->pp;
+	r->ctx.r10 = (uint32_t)(uintptr_t)gk_ee_base;
+	r->ctx.r11 = GK_SYMTAB_OFF;
+	r->ctx.sp = (uint32_t)(uintptr_t)(r->stack + GT_STACK - 16u);
+	r->ctx.pc = (uint32_t)(uintptr_t)gt_entry;
+	r->ctx.lr = 0;
+	r->live = 1;
+	gk_thread_starts++;
+}
+
+/* run r until it suspends or finishes; returns its value */
+static uint32_t gt_run(gt_rec* r)
+{
+	if (gt_depth >= (int)(sizeof(gt_stack) / sizeof(gt_stack[0])))
+	{
+		gk_logf("GK thread NEST-OVERFLOW");
+		return GK_SYMTAB_OFF;
+	}
+	uint32_t proc = ee32(r->thread + TH_PROCESS);
+	if (proc)
+	{
+		ee32w(proc + PR_TOP, r->thread);
+		ee32w(proc + PR_STATUS, gk_symoff("running"));
+	}
+	gt_stack[gt_depth++] = r;
+	r->running = 1;
+	gk_switch(&r->caller, &r->ctx);
+	/* back here when the thread suspends, returns or dies */
+	r->running = 0;
+	gt_depth--;
+	return r->retval;
+}
+
+/* leave the current thread; keep its state when suspending */
+static void gt_leave(gt_rec* r, uint32_t value, int suspend)
+{
+	r->retval = value;
+	if (suspend)
+	{
+		gk_switch(&r->ctx, &r->caller);
+		return; /* resumed */
+	}
+	r->live = 0;
+	gk_switch(NULL, &r->caller);
+	__builtin_unreachable();
+}
+
+static gt_rec* gt_top(void)
+{
+	return gt_depth > 0 ? gt_stack[gt_depth - 1] : NULL;
+}
+
+static uint32_t gt_call_method(uint32_t obj, uint32_t id, uint32_t pp)
+{
+	uint32_t type_off = *(uint32_t*)(gk_ee_base + obj - 4u);
+	if (type_off < GK_TYPE_OFF || type_off >= GK_TYPE_OFF + GK_TYPE_REGION)
+		return GK_SYMTAB_OFF;
+	uint32_t fn = type_obj(type_off)->methods[id];
+	uint32_t a[8] = { obj, 0, 0, 0, 0, 0, 0, 0 };
+	return gk_callv((const void*)(gk_ee_base + fn), gk_ee_base, pp, GK_SYMTAB_OFF, a);
+}
+
+static void gt_entry(gt_rec* r)
+{
+	uint32_t v = gk_callv((const void*)(gk_ee_base + r->fn), gk_ee_base,
+	                      r->pp, GK_SYMTAB_OFF, r->args);
+	if (r->dead_on_return && r->pp)
+		gt_call_method(r->pp, gt_deactivate_id, r->pp); /* may not return */
+	gt_leave(r, v, 0);
+}
+
+/* (return-from-thread): leave the current thread for good */
+static uint32_t bridge_return_from_thread(uint32_t v)
+{
+	gt_rec* r = gt_top();
+	if (!r)
+	{
+		gk_logf("GK return-from-thread with no thread");
+		return v;
+	}
+	gt_leave(r, v, 0);
+	return v;
+}
+
+/* (return-from-thread-dead): deactivate pp, then leave */
+static uint32_t bridge_return_from_thread_dead(uint32_t v)
+{
+	uint32_t pp = gk_read_pp();
+	gt_rec* r = gt_top();
+	if (pp)
+		gt_call_method(pp, gt_deactivate_id, pp);
+	if (r)
+		gt_leave(r, v, 0);
+	return v;
+}
+
+/* (reset-and-call thread func): run func fresh on thread; return its value */
+static uint32_t bridge_reset_and_call(uint32_t thread, uint32_t func)
+{
+	gt_rec* r = gt_find(thread);
+	if (!r)
+		return GK_SYMTAB_OFF;
+	r->fn = func;
+	r->pp = ee32(thread + TH_PROCESS);
+	r->dead_on_return = 0;
+	memset(r->args, 0, sizeof(r->args));
+	gt_prepare(r);
+	return gt_run(r);
+}
+
+/* (thread-resume thread): start (set-to-run) or continue a main thread */
+static uint32_t bridge_thread_resume(uint32_t thread)
+{
+	gt_rec* r = gt_find(thread);
+	if (!r)
+		return GK_SYMTAB_OFF;
+	uint32_t pc = ee32(thread + TH_PC);
+	if (pc == gt_bootstrap_val && pc != 0u)
+	{
+		/* set-to-run: rreg0 = func, rreg1..6 = args */
+		r->fn = ee32(thread + TH_RREG);
+		for (int i = 0; i < 6; i++)
+			r->args[i] = ee32(thread + TH_RREG + 8u * (uint32_t)(i + 1));
+		r->args[6] = r->args[7] = 0;
+		r->pp = ee32(thread + TH_PROCESS);
+		r->dead_on_return = 1;
+		ee32w(thread + TH_PC, 0u); /* consumed */
+		gt_prepare(r);
+	}
+	else if (!r->live)
+	{
+		gk_logf("GK thread-resume NOTHING-TO-RUN thread=0x%lx", (unsigned long)thread);
+		return GK_SYMTAB_OFF;
+	}
+	gk_thread_resumes++;
+	{
+		static uint32_t resume_logs;
+		if (resume_logs++ < 24u)
+			gk_logf("GK thread-resume thread=0x%lx proc=0x%lx fn=0x%lx",
+			        (unsigned long)thread, (unsigned long)r->pp, (unsigned long)r->fn);
+	}
+	return gt_run(r);
+}
+
+/* (thread-suspend): pp holds the thread (see the suspend macro) */
+static uint32_t bridge_thread_suspend(uint32_t unused)
+{
+	(void)unused;
+	gt_rec* r = gt_top();
+	if (!r)
+	{
+		gk_logf("GK thread-suspend outside a thread");
+		return GK_SYMTAB_OFF;
+	}
+	uint32_t proc = ee32(r->thread + TH_PROCESS);
+	if (proc)
+		ee32w(proc + PR_STATUS, gk_symoff("suspended"));
+	gk_thread_suspends++;
+	gt_leave(r, GK_SYMTAB_OFF, 1);
+	/* resumed: the kernel convention is pp = the thread's process */
+	return GK_SYMTAB_OFF;
+}
+
+/* Build 77: called by gk_thread_suspend_hook (gk_trampoline.s), which
+ * loads the returned process into pp (r9) for the resumed GOAL code. */
+uint32_t gk_thread_suspend_c(void);
+uint32_t gk_thread_suspend_c(void)
+{
+	gt_rec* r = gt_top();
+	uint32_t thread = r ? r->thread : 0u;
+	bridge_thread_suspend(0);
+	return thread ? ee32(thread + TH_PROCESS) : 0u;
+}
+void gk_thread_suspend_hook(void);
+
+/* ---- catch frames ---- */
+#define GC_MAX 64
+typedef struct {
+	uint32_t frame;
+	uint32_t pp;
+	int depth;
+	jmp_buf jb;
+	uint32_t value;
+} gc_rec;
+static gc_rec gc_recs[GC_MAX];
+static int gc_n;
+
+/* (new 'stack 'catch-frame name func param-block) */
+static uint32_t bridge_catch_new(uint32_t alloc, uint32_t type_off, uint32_t name,
+                                 uint32_t func, uint32_t params)
+{
+	uint32_t pp = gk_read_pp();
+	if (gc_n >= GC_MAX)
+	{
+		gk_logf("GK catch-frame OVERFLOW");
+		return GK_SYMTAB_OFF;
+	}
+	/* 'stack allocation: the frame lives at alloc (a basic: tag at -4) */
+	/* Build 78: GOAL layout, (&+ allocation *gtype-basic-offset*) */
+	uint32_t frame = alloc + 4u;
+	ee32w(frame - 4u, type_off);
+	ee32w(frame + GKF(4u), name);
+	uint32_t prev = pp ? ee32(pp + PR_SFT) : 0u;
+	ee32w(frame + SF_NEXT, prev);
+	if (pp)
+		ee32w(pp + PR_SFT, frame);
+	gc_rec* c = &gc_recs[gc_n++];
+	c->frame = frame;
+	c->pp = pp;
+	c->depth = gt_depth;
+	uint32_t v;
+	if (setjmp(c->jb) == 0)
+	{
+		uint32_t a[8];
+		for (int i = 0; i < 8; i++)
+			a[i] = params ? ee32(params + 8u * (uint32_t)i) : 0u;
+		v = gk_callv((const void*)(gk_ee_base + func), gk_ee_base, pp, GK_SYMTAB_OFF, a);
+	}
+	else
+	{
+		c = &gc_recs[gc_n - 1]; /* throw-dispatch popped down to us */
+		v = c->value;
+		gt_depth = c->depth;
+	}
+	gc_n--;
+	if (pp)
+		ee32w(pp + PR_SFT, prev);
+	return v;
+}
+
+/* (throw-dispatch frame value) */
+static uint32_t bridge_throw_dispatch(uint32_t frame, uint32_t value)
+{
+	for (int i = gc_n - 1; i >= 0; i--)
+	{
+		if (gc_recs[i].frame == frame)
+		{
+			gc_n = i + 1;
+			gc_recs[i].value = value;
+			longjmp(gc_recs[i].jb, 1);
+		}
+	}
+	gk_logf("GK throw-dispatch NO-FRAME frame=0x%lx", (unsigned long)frame);
+	return GK_SYMTAB_OFF;
+}
+
+/* (gk-state-jump func a0 a1 a2 a3 a4 a5): enter-state's tail -- restart
+ * the current main thread at the new state's code; on return the
+ * process deactivates. */
+static uint32_t bridge_state_jump(uint32_t func, uint32_t a0, uint32_t a1, uint32_t a2,
+                                  uint32_t a3, uint32_t a4, uint32_t a5)
+{
+	uint32_t pp = gk_read_pp();
+	gt_rec* r = gt_top();
+	if (!r)
+	{
+		gk_logf("GK state-jump outside a thread");
+		return GK_SYMTAB_OFF;
+	}
+	r->fn = func;
+	r->args[0] = a0; r->args[1] = a1; r->args[2] = a2;
+	r->args[3] = a3; r->args[4] = a4; r->args[5] = a5;
+	r->args[6] = r->args[7] = 0;
+	/* Build 77: the thread's own process. r9 read from C is not reliable
+	 * (GCC may hold a callee-saved value in r9 before gk_read_pp runs),
+	 * and a main-thread state jump always runs in that process. */
+	{
+		uint32_t tp = ee32(r->thread + TH_PROCESS);
+		r->pp = tp ? tp : pp;
+	}
+	r->dead_on_return = 1;
+	gt_prepare(r);
+	gk_thread_starts--; /* a restart, not a new thread */
+	gk_switch(NULL, &r->ctx);
+	__builtin_unreachable();
+}
+
+static void gt_set_method(const char* type, uint32_t id, void* fn)
+{
+	uint32_t t = gk_type_offset(type);
+	if (!t)
+		return;
+	bridge_method_set(t, id, (uint32_t)(uintptr_t)fn - (uint32_t)(uintptr_t)gk_ee_base);
+}
+
+/* Build 77: pair's new method is the C kernel's new_pair (heap type car
+ * cdr): an 8-byte cell, car at +0, cdr at +4, pointer = cell + 2
+ * (PAIR_OFFSET). gk-lite gave pair the basic allocator, so every
+ * (cons a b) built a zeroed basic: *kernel-packages* walked into
+ * garbage inside alloc-levels!. */
+static uint32_t bridge_new_pair(uint32_t heap, uint32_t type_off, uint32_t car, uint32_t cdr)
+{
+	(void)heap; (void)type_off;
+	static uint32_t npairs;
+	if (++npairs == 100000u)
+		gk_logf("GK new-pair 100000 cells (caller=%p car=0x%lx cdr=0x%lx)", __builtin_return_address(0), (unsigned long)car, (unsigned long)cdr);
+	uint32_t cell = gk_heap_alloc(&global_heap, 8u);
+	if (!cell)
+	{
+		gk_logf("GK new-pair OOM");
+		return 0;
+	}
+	ee32w(cell, car);
+	ee32w(cell + 4u, cdr);
+	return cell + 2u;
+}
+
+/* Build 78: basic's copy (method 6), as the GOAL kernel's copy-basic:
+ * a new object of the same type on the global heap, fields copied.
+ * B77 left it unset, so (copy *walk-mods* 'global) got #f back and the
+ * following field stores landed in the symbol table (harmless under
+ * header addressing, but in the PS2 layout they zeroed gk-catch-begin). */
+static uint32_t bridge_basic_copy(uint32_t obj, uint32_t heap)
+{
+	(void)heap;
+	if (obj < 8u || obj >= GK_EE_SIZE)
+		return GK_SYMTAB_OFF;
+	uint32_t type_off = ee32(obj - 4u);
+	uint32_t n = new_object_sized(type_off, 0u);
+	if (!n)
+		return GK_SYMTAB_OFF;
+	uint32_t size = type_obj(type_off)->size;
+	if (size > 4u)
+		memcpy(gk_ee_base + n, gk_ee_base + obj, size - 4u);
+	return n;
+}
+
+void gk_threads_register(void)
+{
+	gt_set_method("basic", 6u, (void*)bridge_basic_copy);
+	/* the empty list '() is the pair at st - 10: car and cdr are itself */
+	ee32w(GK_SYMTAB_OFF - 12u, GK_SYMTAB_OFF - 10u);
+	ee32w(GK_SYMTAB_OFF - 8u, GK_SYMTAB_OFF - 10u);
+	gt_set_method("pair", 0u, (void*)bridge_new_pair);
+	uint32_t base = (uint32_t)(uintptr_t)gk_ee_base;
+	gk_set_sym_value("return-from-thread", (uint32_t)(uintptr_t)bridge_return_from_thread - base);
+	gk_set_sym_value("return-from-thread-dead", (uint32_t)(uintptr_t)bridge_return_from_thread_dead - base);
+	gk_set_sym_value("reset-and-call", (uint32_t)(uintptr_t)bridge_reset_and_call - base);
+	gk_set_sym_value("throw-dispatch", (uint32_t)(uintptr_t)bridge_throw_dispatch - base);
+	gk_set_sym_value("gk-state-jump", (uint32_t)(uintptr_t)bridge_state_jump - base);
+	/* set-to-run stores this value in the thread's pc; resume detects it */
+	gt_bootstrap_val = (uint32_t)(uintptr_t)bridge_return_from_thread_dead - base + 1u;
+	gk_set_sym_value("set-to-run-bootstrap", gt_bootstrap_val);
+	gt_set_method("thread", 10u, (void*)gk_thread_suspend_hook);
+	gt_set_method("thread", 11u, (void*)bridge_thread_resume);
+	gt_set_method("catch-frame", 0u, (void*)bridge_catch_new);
+	gk_logf("GK threads registered bootstrap=0x%lx", (unsigned long)gt_bootstrap_val);
+}
+
+/* Build 77: C-kernel functions (OpenGOAL kernel-defs.gc externs) that
+ * gk-lite does not implement yet. Any still unbound after top-level gets
+ * a logging stub so the engine runs on instead of calling EE+0. A name
+ * ending in ? returns #f; the rest return 0. */
+static const char* const gk_cstub_names[] = {
+	"nothing",
+	"delete-basic",
+	"zero-func",
+	"string->symbol",
+	"print",
+	"inspect",
+	"load",
+	"loado",
+	"unload",
+	"_format",
+	"malloc",
+	"kmalloc",
+	"new-dynamic-structure",
+	"method-set!",
+	"link",
+	"dgo-load",
+	"link-begin",
+	"link-resume",
+	"mc-run",
+	"mc-format",
+	"mc-unformat",
+	"mc-create-file",
+	"mc-save",
+	"mc-load",
+	"mc-sync",
+	"mc-get-slot-info",
+	"mc-check-result",
+	"kset-language",
+	"put-display-env",
+	"syncv",
+	"sync-path",
+	"reset-path",
+	"reset-graph",
+	"dma-sync",
+	"gs-store-image",
+	"flush-cache",
+	"cpad-open",
+	"cpad-get-data",
+	"install-handler",
+	"file-stream-open",
+	"file-stream-close",
+	"file-stream-length",
+	"file-stream-seek",
+	"file-stream-read",
+	"file-stream-write",
+	"scf-get-language",
+	"scf-get-time",
+	"scf-get-aspect",
+	"scf-get-volume",
+	"scf-get-territory",
+	"scf-get-timeout",
+	"scf-get-inactive-timeout",
+	"kernel-shutdown",
+	"aybabtu",
+	"rpc-call",
+	"rpc-busy?",
+	"__read-ee-timer",
+	"__mem-move",
+	"__send-gfx-dma-chain",
+	"__pc-texture-upload-now",
+	"__pc-texture-relocate",
+	"__pc-get-mips2c",
+	"__pc-set-levels",
+	"__pc-force-reload-all-levels",
+	"__pc-force-reload-level",
+	"__pc-force-reload-common-level",
+	"pc-get-controller-count",
+	"pc-get-controller-name",
+	"pc-get-current-bind",
+	"pc-waiting-for-bind?",
+	"pc-set-waiting-for-bind!",
+	"pc-stop-waiting-for-bind!",
+	"pc-set-controller!",
+	"pc-get-keyboard-enabled?",
+	"pc-set-keyboard-enabled!",
+	"pc-set-mouse-options!",
+	"pc-set-mouse-camera-sens!",
+	"pc-current-controller-has-led?",
+	"pc-current-controller-has-rumble?",
+	"pc-set-controller-led!",
+	"pc-ignore-background-controller-events!",
+	"pc-reset-bindings-to-defaults!",
+	"pc-set-auto-hide-cursor!",
+	"pc-get-pressure-sensitivity-enabled?",
+	"pc-set-pressure-sensitivity-enabled!",
+	"pc-get-axis-scale",
+	"pc-set-axis-scale!",
+	"pc-current-controller-has-pressure-sensitivity?",
+	"pc-current-controller-has-trigger-effect-support?",
+	"pc-get-trigger-effects-enabled?",
+	"pc-set-trigger-effects-enabled!",
+	"pc-clear-trigger-effect!",
+	"pc-send-trigger-effect-feedback!",
+	"pc-send-trigger-effect-vibrate!",
+	"pc-send-trigger-effect-weapon!",
+	"pc-send-trigger-rumble!",
+	"pc-get-display-mode",
+	"pc-get-active-display-size",
+	"pc-get-active-display-refresh-rate",
+	"pc-get-display-count",
+	"pc-get-display-name",
+	"pc-get-os",
+	"pc-get-window-size",
+	"pc-get-window-scale",
+	"pc-set-window-size!",
+	"pc-get-display-id",
+	"pc-set-display-id!",
+	"pc-set-display-mode!",
+	"pc-get-num-resolutions",
+	"pc-get-resolution",
+	"pc-is-supported-resolution?",
+	"pc-set-frame-rate",
+	"pc-set-vsync",
+	"pc-renderer-tree-set-lod",
+	"pc-set-letterbox",
+	"pc-set-collision",
+	"pc-set-collision-wireframe",
+	"pc-get-collision-mask",
+	"pc-set-collision-mask",
+	"pc-set-collision-mode",
+	"pc-discord-rpc-update",
+	"pc-discord-rpc-set",
+	"pc-filepath-exists?",
+	"pc-mkdir-file-path",
+	"pc-sound-set-flava-hack",
+	"pc-sound-set-fade-hack",
+	"pc-set-window-lock",
+	"pc-set-game-resolution",
+	"pc-set-brightness-contrast",
+	"pc-set-msaa",
+	"pc-set-gfx-hack",
+	"pc-get-unix-timestamp",
+	"pc-filter-debug-string?",
+	"pc-screen-shot",
+	"pc-register-screen-shot-settings",
+	"pc-prof",
+	"pc-rand",
+	"pc-encode-utf8-string",
+	"vm-ptr",
+};
+#define GK_CSTUB_N ((int)(sizeof(gk_cstub_names) / sizeof(gk_cstub_names[0])))
+static uint32_t gk_cstub_hits[GK_CSTUB_N];
+static uint32_t gk_cstub_hit(int i)
+{
+	if (gk_cstub_hits[i]++ < 3u)
+		gk_logf("GK C-STUB %s (call %lu)", gk_cstub_names[i], (unsigned long)gk_cstub_hits[i]);
+	size_t n = strlen(gk_cstub_names[i]);
+	/* rpc-busy? answers an int (0 = idle), callers test (nonzero? ...):
+	 * #f there spun the sound-loader wait forever at load */
+	if (strcmp(gk_cstub_names[i], "rpc-busy?") == 0)
+		return 0u;
+	return (n && gk_cstub_names[i][n - 1] == '?') ? GK_SYMTAB_OFF : 0u;
+}
+static uint32_t gk_cstub_0(void) { return gk_cstub_hit(0); }
+static uint32_t gk_cstub_1(void) { return gk_cstub_hit(1); }
+static uint32_t gk_cstub_2(void) { return gk_cstub_hit(2); }
+static uint32_t gk_cstub_3(void) { return gk_cstub_hit(3); }
+static uint32_t gk_cstub_4(void) { return gk_cstub_hit(4); }
+static uint32_t gk_cstub_5(void) { return gk_cstub_hit(5); }
+static uint32_t gk_cstub_6(void) { return gk_cstub_hit(6); }
+static uint32_t gk_cstub_7(void) { return gk_cstub_hit(7); }
+static uint32_t gk_cstub_8(void) { return gk_cstub_hit(8); }
+static uint32_t gk_cstub_9(void) { return gk_cstub_hit(9); }
+static uint32_t gk_cstub_10(void) { return gk_cstub_hit(10); }
+static uint32_t gk_cstub_11(void) { return gk_cstub_hit(11); }
+static uint32_t gk_cstub_12(void) { return gk_cstub_hit(12); }
+static uint32_t gk_cstub_13(void) { return gk_cstub_hit(13); }
+static uint32_t gk_cstub_14(void) { return gk_cstub_hit(14); }
+static uint32_t gk_cstub_15(void) { return gk_cstub_hit(15); }
+static uint32_t gk_cstub_16(void) { return gk_cstub_hit(16); }
+static uint32_t gk_cstub_17(void) { return gk_cstub_hit(17); }
+static uint32_t gk_cstub_18(void) { return gk_cstub_hit(18); }
+static uint32_t gk_cstub_19(void) { return gk_cstub_hit(19); }
+static uint32_t gk_cstub_20(void) { return gk_cstub_hit(20); }
+static uint32_t gk_cstub_21(void) { return gk_cstub_hit(21); }
+static uint32_t gk_cstub_22(void) { return gk_cstub_hit(22); }
+static uint32_t gk_cstub_23(void) { return gk_cstub_hit(23); }
+static uint32_t gk_cstub_24(void) { return gk_cstub_hit(24); }
+static uint32_t gk_cstub_25(void) { return gk_cstub_hit(25); }
+static uint32_t gk_cstub_26(void) { return gk_cstub_hit(26); }
+static uint32_t gk_cstub_27(void) { return gk_cstub_hit(27); }
+static uint32_t gk_cstub_28(void) { return gk_cstub_hit(28); }
+static uint32_t gk_cstub_29(void) { return gk_cstub_hit(29); }
+static uint32_t gk_cstub_30(void) { return gk_cstub_hit(30); }
+static uint32_t gk_cstub_31(void) { return gk_cstub_hit(31); }
+static uint32_t gk_cstub_32(void) { return gk_cstub_hit(32); }
+static uint32_t gk_cstub_33(void) { return gk_cstub_hit(33); }
+static uint32_t gk_cstub_34(void) { return gk_cstub_hit(34); }
+static uint32_t gk_cstub_35(void) { return gk_cstub_hit(35); }
+static uint32_t gk_cstub_36(void) { return gk_cstub_hit(36); }
+static uint32_t gk_cstub_37(void) { return gk_cstub_hit(37); }
+static uint32_t gk_cstub_38(void) { return gk_cstub_hit(38); }
+static uint32_t gk_cstub_39(void) { return gk_cstub_hit(39); }
+static uint32_t gk_cstub_40(void) { return gk_cstub_hit(40); }
+static uint32_t gk_cstub_41(void) { return gk_cstub_hit(41); }
+static uint32_t gk_cstub_42(void) { return gk_cstub_hit(42); }
+static uint32_t gk_cstub_43(void) { return gk_cstub_hit(43); }
+static uint32_t gk_cstub_44(void) { return gk_cstub_hit(44); }
+static uint32_t gk_cstub_45(void) { return gk_cstub_hit(45); }
+static uint32_t gk_cstub_46(void) { return gk_cstub_hit(46); }
+static uint32_t gk_cstub_47(void) { return gk_cstub_hit(47); }
+static uint32_t gk_cstub_48(void) { return gk_cstub_hit(48); }
+static uint32_t gk_cstub_49(void) { return gk_cstub_hit(49); }
+static uint32_t gk_cstub_50(void) { return gk_cstub_hit(50); }
+static uint32_t gk_cstub_51(void) { return gk_cstub_hit(51); }
+static uint32_t gk_cstub_52(void) { return gk_cstub_hit(52); }
+static uint32_t gk_cstub_53(void) { return gk_cstub_hit(53); }
+static uint32_t gk_cstub_54(void) { return gk_cstub_hit(54); }
+static uint32_t gk_cstub_55(void) { return gk_cstub_hit(55); }
+static uint32_t gk_cstub_56(void) { return gk_cstub_hit(56); }
+static uint32_t gk_cstub_57(void) { return gk_cstub_hit(57); }
+static uint32_t gk_cstub_58(void) { return gk_cstub_hit(58); }
+static uint32_t gk_cstub_59(void) { return gk_cstub_hit(59); }
+static uint32_t gk_cstub_60(void) { return gk_cstub_hit(60); }
+static uint32_t gk_cstub_61(void) { return gk_cstub_hit(61); }
+static uint32_t gk_cstub_62(void) { return gk_cstub_hit(62); }
+static uint32_t gk_cstub_63(void) { return gk_cstub_hit(63); }
+static uint32_t gk_cstub_64(void) { return gk_cstub_hit(64); }
+static uint32_t gk_cstub_65(void) { return gk_cstub_hit(65); }
+static uint32_t gk_cstub_66(void) { return gk_cstub_hit(66); }
+static uint32_t gk_cstub_67(void) { return gk_cstub_hit(67); }
+static uint32_t gk_cstub_68(void) { return gk_cstub_hit(68); }
+static uint32_t gk_cstub_69(void) { return gk_cstub_hit(69); }
+static uint32_t gk_cstub_70(void) { return gk_cstub_hit(70); }
+static uint32_t gk_cstub_71(void) { return gk_cstub_hit(71); }
+static uint32_t gk_cstub_72(void) { return gk_cstub_hit(72); }
+static uint32_t gk_cstub_73(void) { return gk_cstub_hit(73); }
+static uint32_t gk_cstub_74(void) { return gk_cstub_hit(74); }
+static uint32_t gk_cstub_75(void) { return gk_cstub_hit(75); }
+static uint32_t gk_cstub_76(void) { return gk_cstub_hit(76); }
+static uint32_t gk_cstub_77(void) { return gk_cstub_hit(77); }
+static uint32_t gk_cstub_78(void) { return gk_cstub_hit(78); }
+static uint32_t gk_cstub_79(void) { return gk_cstub_hit(79); }
+static uint32_t gk_cstub_80(void) { return gk_cstub_hit(80); }
+static uint32_t gk_cstub_81(void) { return gk_cstub_hit(81); }
+static uint32_t gk_cstub_82(void) { return gk_cstub_hit(82); }
+static uint32_t gk_cstub_83(void) { return gk_cstub_hit(83); }
+static uint32_t gk_cstub_84(void) { return gk_cstub_hit(84); }
+static uint32_t gk_cstub_85(void) { return gk_cstub_hit(85); }
+static uint32_t gk_cstub_86(void) { return gk_cstub_hit(86); }
+static uint32_t gk_cstub_87(void) { return gk_cstub_hit(87); }
+static uint32_t gk_cstub_88(void) { return gk_cstub_hit(88); }
+static uint32_t gk_cstub_89(void) { return gk_cstub_hit(89); }
+static uint32_t gk_cstub_90(void) { return gk_cstub_hit(90); }
+static uint32_t gk_cstub_91(void) { return gk_cstub_hit(91); }
+static uint32_t gk_cstub_92(void) { return gk_cstub_hit(92); }
+static uint32_t gk_cstub_93(void) { return gk_cstub_hit(93); }
+static uint32_t gk_cstub_94(void) { return gk_cstub_hit(94); }
+static uint32_t gk_cstub_95(void) { return gk_cstub_hit(95); }
+static uint32_t gk_cstub_96(void) { return gk_cstub_hit(96); }
+static uint32_t gk_cstub_97(void) { return gk_cstub_hit(97); }
+static uint32_t gk_cstub_98(void) { return gk_cstub_hit(98); }
+static uint32_t gk_cstub_99(void) { return gk_cstub_hit(99); }
+static uint32_t gk_cstub_100(void) { return gk_cstub_hit(100); }
+static uint32_t gk_cstub_101(void) { return gk_cstub_hit(101); }
+static uint32_t gk_cstub_102(void) { return gk_cstub_hit(102); }
+static uint32_t gk_cstub_103(void) { return gk_cstub_hit(103); }
+static uint32_t gk_cstub_104(void) { return gk_cstub_hit(104); }
+static uint32_t gk_cstub_105(void) { return gk_cstub_hit(105); }
+static uint32_t gk_cstub_106(void) { return gk_cstub_hit(106); }
+static uint32_t gk_cstub_107(void) { return gk_cstub_hit(107); }
+static uint32_t gk_cstub_108(void) { return gk_cstub_hit(108); }
+static uint32_t gk_cstub_109(void) { return gk_cstub_hit(109); }
+static uint32_t gk_cstub_110(void) { return gk_cstub_hit(110); }
+static uint32_t gk_cstub_111(void) { return gk_cstub_hit(111); }
+static uint32_t gk_cstub_112(void) { return gk_cstub_hit(112); }
+static uint32_t gk_cstub_113(void) { return gk_cstub_hit(113); }
+static uint32_t gk_cstub_114(void) { return gk_cstub_hit(114); }
+static uint32_t gk_cstub_115(void) { return gk_cstub_hit(115); }
+static uint32_t gk_cstub_116(void) { return gk_cstub_hit(116); }
+static uint32_t gk_cstub_117(void) { return gk_cstub_hit(117); }
+static uint32_t gk_cstub_118(void) { return gk_cstub_hit(118); }
+static uint32_t gk_cstub_119(void) { return gk_cstub_hit(119); }
+static uint32_t gk_cstub_120(void) { return gk_cstub_hit(120); }
+static uint32_t gk_cstub_121(void) { return gk_cstub_hit(121); }
+static uint32_t gk_cstub_122(void) { return gk_cstub_hit(122); }
+static uint32_t gk_cstub_123(void) { return gk_cstub_hit(123); }
+static uint32_t gk_cstub_124(void) { return gk_cstub_hit(124); }
+static uint32_t gk_cstub_125(void) { return gk_cstub_hit(125); }
+static uint32_t gk_cstub_126(void) { return gk_cstub_hit(126); }
+static uint32_t gk_cstub_127(void) { return gk_cstub_hit(127); }
+static uint32_t gk_cstub_128(void) { return gk_cstub_hit(128); }
+static uint32_t gk_cstub_129(void) { return gk_cstub_hit(129); }
+static uint32_t gk_cstub_130(void) { return gk_cstub_hit(130); }
+static uint32_t gk_cstub_131(void) { return gk_cstub_hit(131); }
+static uint32_t gk_cstub_132(void) { return gk_cstub_hit(132); }
+static uint32_t gk_cstub_133(void) { return gk_cstub_hit(133); }
+static uint32_t gk_cstub_134(void) { return gk_cstub_hit(134); }
+static uint32_t gk_cstub_135(void) { return gk_cstub_hit(135); }
+static uint32_t gk_cstub_136(void) { return gk_cstub_hit(136); }
+static uint32_t gk_cstub_137(void) { return gk_cstub_hit(137); }
+static uint32_t gk_cstub_138(void) { return gk_cstub_hit(138); }
+static uint32_t (*const gk_cstub_fns[])(void) = {
+	gk_cstub_0,
+	gk_cstub_1,
+	gk_cstub_2,
+	gk_cstub_3,
+	gk_cstub_4,
+	gk_cstub_5,
+	gk_cstub_6,
+	gk_cstub_7,
+	gk_cstub_8,
+	gk_cstub_9,
+	gk_cstub_10,
+	gk_cstub_11,
+	gk_cstub_12,
+	gk_cstub_13,
+	gk_cstub_14,
+	gk_cstub_15,
+	gk_cstub_16,
+	gk_cstub_17,
+	gk_cstub_18,
+	gk_cstub_19,
+	gk_cstub_20,
+	gk_cstub_21,
+	gk_cstub_22,
+	gk_cstub_23,
+	gk_cstub_24,
+	gk_cstub_25,
+	gk_cstub_26,
+	gk_cstub_27,
+	gk_cstub_28,
+	gk_cstub_29,
+	gk_cstub_30,
+	gk_cstub_31,
+	gk_cstub_32,
+	gk_cstub_33,
+	gk_cstub_34,
+	gk_cstub_35,
+	gk_cstub_36,
+	gk_cstub_37,
+	gk_cstub_38,
+	gk_cstub_39,
+	gk_cstub_40,
+	gk_cstub_41,
+	gk_cstub_42,
+	gk_cstub_43,
+	gk_cstub_44,
+	gk_cstub_45,
+	gk_cstub_46,
+	gk_cstub_47,
+	gk_cstub_48,
+	gk_cstub_49,
+	gk_cstub_50,
+	gk_cstub_51,
+	gk_cstub_52,
+	gk_cstub_53,
+	gk_cstub_54,
+	gk_cstub_55,
+	gk_cstub_56,
+	gk_cstub_57,
+	gk_cstub_58,
+	gk_cstub_59,
+	gk_cstub_60,
+	gk_cstub_61,
+	gk_cstub_62,
+	gk_cstub_63,
+	gk_cstub_64,
+	gk_cstub_65,
+	gk_cstub_66,
+	gk_cstub_67,
+	gk_cstub_68,
+	gk_cstub_69,
+	gk_cstub_70,
+	gk_cstub_71,
+	gk_cstub_72,
+	gk_cstub_73,
+	gk_cstub_74,
+	gk_cstub_75,
+	gk_cstub_76,
+	gk_cstub_77,
+	gk_cstub_78,
+	gk_cstub_79,
+	gk_cstub_80,
+	gk_cstub_81,
+	gk_cstub_82,
+	gk_cstub_83,
+	gk_cstub_84,
+	gk_cstub_85,
+	gk_cstub_86,
+	gk_cstub_87,
+	gk_cstub_88,
+	gk_cstub_89,
+	gk_cstub_90,
+	gk_cstub_91,
+	gk_cstub_92,
+	gk_cstub_93,
+	gk_cstub_94,
+	gk_cstub_95,
+	gk_cstub_96,
+	gk_cstub_97,
+	gk_cstub_98,
+	gk_cstub_99,
+	gk_cstub_100,
+	gk_cstub_101,
+	gk_cstub_102,
+	gk_cstub_103,
+	gk_cstub_104,
+	gk_cstub_105,
+	gk_cstub_106,
+	gk_cstub_107,
+	gk_cstub_108,
+	gk_cstub_109,
+	gk_cstub_110,
+	gk_cstub_111,
+	gk_cstub_112,
+	gk_cstub_113,
+	gk_cstub_114,
+	gk_cstub_115,
+	gk_cstub_116,
+	gk_cstub_117,
+	gk_cstub_118,
+	gk_cstub_119,
+	gk_cstub_120,
+	gk_cstub_121,
+	gk_cstub_122,
+	gk_cstub_123,
+	gk_cstub_124,
+	gk_cstub_125,
+	gk_cstub_126,
+	gk_cstub_127,
+	gk_cstub_128,
+	gk_cstub_129,
+	gk_cstub_130,
+	gk_cstub_131,
+	gk_cstub_132,
+	gk_cstub_133,
+	gk_cstub_134,
+	gk_cstub_135,
+	gk_cstub_136,
+	gk_cstub_137,
+	gk_cstub_138
+};
+/* Build 77: start the display process the way `on` does
+ * (process-spawn-function process display-loop :name 'display
+ *  :from *4k-dead-pool* :to *display-pool*). `on` kills it again while
+ * no level is loaded, so the boot path spawns it directly until the
+ * level loader is wired. Returns the process (EE offset) or 0. */
+uint32_t gk_spawn_display(void)
+{
+	uint32_t a[8] = { 0 };
+	uint32_t fn_str = gk_func_value("set-to-run");
+	uint32_t fn_dl = gk_func_value("display-loop");
+	uint32_t ptype = gk_type_offset("process");
+	uint32_t pool = gk_symval("*4k-dead-pool*");
+	if (!fn_str || !fn_dl || !ptype || !pool || pool == GK_SYMTAB_OFF)
+	{
+		gk_logf("GK spawn-display MISSING set-to-run=%lx display-loop=%lx pool=%lx",
+		        (unsigned long)fn_str, (unsigned long)fn_dl, (unsigned long)pool);
+		return 0;
+	}
+	uint32_t dproc = gk_symval("*dproc*");
+	if (dproc != GK_SYMTAB_OFF && dproc != 0u)
+		return dproc;
+	/* (get-process pool process #x4000): the pool's own method */
+	uint32_t pt = ee32(pool - 4u);
+	uint32_t g1 = gk_func_value("(method get-process dead-pool)");
+	uint32_t g2 = gk_func_value("(method get-process dead-pool-heap)");
+	uint32_t gid = 0;
+	for (uint32_t id = 9; id < GK_TYPE_NMETHODS - 1u && !gid; id++)
+	{
+		uint32_t m = type_obj(pt)->methods[id];
+		if (m && (m == g1 || m == g2))
+			gid = id;
+	}
+	if (!gid)
+	{
+		gk_logf("GK spawn-display no get-process on pool type 0x%lx", (unsigned long)pt);
+		return 0;
+	}
+	a[0] = pool;
+	a[1] = ptype;
+	a[2] = 0x4000u;
+	uint32_t proc = gk_callv((const void*)(gk_ee_base + type_obj(pt)->methods[gid]),
+	                         gk_ee_base, 0, GK_SYMTAB_OFF, a);
+	if (!proc || proc == GK_SYMTAB_OFF)
+	{
+		gk_logf("GK spawn-display get-process FAILED");
+		return 0;
+	}
+	/* ((method-of-type process activate) proc *display-pool* 'display stack) */
+	uint32_t act = type_obj(ptype)->methods[9];
+	memset(a, 0, sizeof(a));
+	a[0] = proc;
+	a[1] = gk_symval("*display-pool*");
+	a[2] = gk_symoff("display");
+	a[3] = gk_symval("*scratch-memory-top*");
+	gk_callv((const void*)(gk_ee_base + act), gk_ee_base, 0, GK_SYMTAB_OFF, a);
+	/* run-next-time-in-process = (set-to-run (-> proc main-thread) func) */
+	memset(a, 0, sizeof(a));
+	a[0] = ee32(proc + PR_MAIN);
+	a[1] = fn_dl;
+	gk_callv((const void*)(gk_ee_base + fn_str), gk_ee_base, 0, GK_SYMTAB_OFF, a);
+	int di = gk_sym_index("*dproc*");
+	if (di >= 0)
+		*sym_cell(di) = proc;
+	/* (on) sets *run* #t before it spawns; display-loop is (while *run* ...) */
+	int ri = gk_sym_index("*run*");
+	if (ri >= 0)
+		*sym_cell(ri) = gk_symoff("#t");
+	gk_logf("GK spawn-display proc=0x%lx get-process-id=%lu main-thread=0x%lx",
+	        (unsigned long)proc, (unsigned long)gid, (unsigned long)ee32(proc + PR_MAIN));
+	return proc;
+}
+
+/* Build 77: functions the corpus lost to compile gaps (gk_gapfns.h is
+ * written by the ladder). Any still unbound at boot gets a stub that
+ * names itself and returns #f, instead of a call to EE+0. */
+#include "gk_gapfns.h"
+static uint32_t gk_gapfn_hits[GK_GAPFN_COUNT + 1];
+static uint32_t gk_gapfn_hit(int i, uint32_t a0)
+{
+	if (gk_gapfn_hits[i]++ < 3u)
+		gk_logf("GK GAP-FN %s (call %lu)", gk_gapfn_names[i], (unsigned long)gk_gapfn_hits[i]);
+	/* Build 77: hand back the first argument (predicates: #f). Many GOAL
+	 * functions return the object they fill in, and callers keep it:
+	 * math-camera's new method returned update-math-camera's value, and
+	 * #f there made *math-camera* the #f symbol. */
+	size_t n = strlen(gk_gapfn_names[i]);
+	if ((n && gk_gapfn_names[i][n - 1] == '?') || a0 == 0u)
+		return GK_SYMTAB_OFF;
+	return a0;
+}
+#define GK_GAPFN_DEF(k) static uint32_t gk_gapfn_##k(uint32_t a0) { return gk_gapfn_hit(k, a0); }
+GK_GAPFN_STUBS(GK_GAPFN_DEF)
+#define GK_GAPFN_REF(k) gk_gapfn_##k,
+static uint32_t (*const gk_gapfn_fns[GK_GAPFN_COUNT + 1])(uint32_t) = { GK_GAPFN_STUBS(GK_GAPFN_REF) 0 };
+
+static void gk_bind_cstubs(void)
+{
+	/* Build 77: retail mode. *debug-segment* #f: no 2 x 16 MiB debug DMA
+	 * buffers (they are 'debug-heap allocations on a PS2 dev kit) */
+	{
+		int ds = gk_sym_index("*debug-segment*");
+		if (ds >= 0)
+			*sym_cell(ds) = GK_SYMTAB_OFF;
+	}
+	int gbound = 0;
+	for (int i = 0; i < GK_GAPFN_COUNT; i++)
+	{
+		int si = gk_sym_index(gk_gapfn_names[i]);
+		if (si >= 0 && *sym_cell(si) == 0u)
+		{
+			*sym_cell(si) = (uint32_t)(uintptr_t)gk_gapfn_fns[i] - (uint32_t)(uintptr_t)gk_ee_base;
+			gbound++;
+		}
+	}
+	gk_logf("GK GAP-FN stubs bound=%d of %d", gbound, GK_GAPFN_COUNT);
+	int bound = 0;
+	for (int i = 0; i < GK_CSTUB_N; i++)
+	{
+		int si = gk_sym_index(gk_cstub_names[i]);
+		if (si >= 0 && *sym_cell(si) == 0u)
+		{
+			*sym_cell(si) = (uint32_t)(uintptr_t)gk_cstub_fns[i] - (uint32_t)(uintptr_t)gk_ee_base;
+			bound++;
+		}
+	}
+	gk_logf("GK C-STUBS bound=%d of %d", bound, GK_CSTUB_N);
+}
+
+/* deactivate's method id: find it from the compiled process method */
+void gk_threads_late(void)
+{
+
+	/* the C kernel (klisten.cpp) starts *listener-function* as #f; 0 is
+	 * true in GOAL, so kernel-dispatcher ran (reset-and-call ... 0). */
+	{
+		int li = gk_sym_index("*listener-function*");
+		if (li >= 0 && *sym_cell(li) == 0u)
+			*sym_cell(li) = GK_SYMTAB_OFF;
+	}
+	uint32_t fv = gk_func_value("(method deactivate process)");
+	uint32_t t = gk_type_offset("process");
+	if (fv && t)
+		for (uint32_t id = 1; id < GK_TYPE_NMETHODS - 1u; id++)
+			if (type_obj(t)->methods[id] == fv)
+			{
+				gt_deactivate_id = id;
+				break;
+			}
+	gk_logf("GK threads deactivate-id=%lu", (unsigned long)gt_deactivate_id);
+}
+
+void gk_init(void)
+{
+	if (!gk_ee_base)
+	{
+		gk_ee_base = (unsigned char*)memalign(4096, GK_EE_SIZE);
+		if (!gk_ee_base)
+		{
+			gk_logf("GK init FAIL: EE block alloc (%lu bytes) from the app heap",
+			        (unsigned long)GK_EE_SIZE);
+			return;
+		}
+		gk_logf("GK init EE block %lu bytes at %p (app heap)",
+		        (unsigned long)GK_EE_SIZE, (void*)gk_ee_base);
+	}
+	memset(gk_ee_base, 0, GK_EE_SIZE);
+	memset(procs, 0, sizeof(procs));
+	cur_proc = NULL;
+	stat_suspends = stat_throws = stat_exits = stat_catch_hits = 0;
+	stat_switches = stat_recycles = 0;
+	gk_heap_init(&common_heap, GK_COMMON_OFF, GK_COMMON_SIZE);
+	global_heap.align16 = 1; /* Build 79 */
+	gk_heap_init(&global_heap, GK_GLOBAL_OFF, GK_GLOBAL_SIZE);
+
+	/* fixed symbols: #f's value cell is slot 0, #t's is slot 1;
+	 * each holds its own pointer, as in GOAL. */
+	*(uint32_t*)(gk_ee_base + GK_SYMTAB_OFF) = GK_SYMTAB_OFF;
+	*(uint32_t*)(gk_ee_base + GK_SYMTAB_OFF + GK_SYM_SLOT) = GK_SYMTAB_OFF + GK_SYM_SLOT;
+
+	/* function symbols from the generated tables */
+	for (int i = 0; i < GK_FUNC_COUNT; i++)
+		gk_set_sym_value(gk_func_names[i], gk_func_value(gk_func_names[i]));
+	for (int i = 0; i < GK_FUNC1_COUNT; i++)
+		gk_set_sym_value(gk_func1_names[i], gk_func_value(gk_func1_names[i]));
+
+	/* types, then statics (fixups resolve against both) */
+	types_build();
+	/* Build 75: every symbol's type tag lives in its slot's second word
+	 * (+4); goalc reads (-> sym type) there (a symbol's +0 word is its
+	 * value). gkernel's process new method tests
+	 * (eq? (-> allocation type) symbol) on every process allocation. */
+	{
+		uint32_t symt = gk_type_offset("symbol");
+		for (uint32_t i = 0; i < GK_SYM_RESERVED + GK_SYM_COUNT; i++)
+			*(uint32_t*)(gk_ee_base + GK_SYMTAB_OFF + i * GK_SYM_SLOT + 4u) = symt;
+		/* Build 76: dispatch on #f reads the word before slot 0 */
+		*(uint32_t*)(gk_ee_base + GK_SYMTAB_OFF - 4u) = symt;
+		gk_logf("GK symtype stamped=%lu type=0x%lx",
+		        (unsigned long)(GK_SYM_RESERVED + GK_SYM_COUNT), (unsigned long)symt);
+	}
+	statics_build();
+	/* Build 81: symbol names (symbol->string), and the type stamp for the
+	 * symtab tail that DGO loads intern into (name= reads sym-4). */
+	{
+		uint32_t symt = gk_type_offset("symbol");
+		for (uint32_t c = GK_SYMTAB_OFF; c + GK_SYM_SLOT <= GK_SYMTAB_END; c += GK_SYM_SLOT)
+			*(uint32_t*)(gk_ee_base + c + 4u) = symt;
+		symstr_cur = GK_SYMSTR_STR_OFF;
+		gk_symstr_set(GK_SYMTAB_OFF, "#f");
+		gk_symstr_set(GK_SYMTAB_OFF + GK_SYM_SLOT, "#t");
+		for (int i = 0; i < GK_SYM_COUNT; i++)
+			gk_symstr_set(sym_cell_off(i), gk_sym_names[i]);
+		gk_logf("GK symstr names=%lu bytes=%lu delta=0x%lx overflow=%lu",
+		        (unsigned long)(GK_SYM_COUNT + 2), (unsigned long)(symstr_cur - GK_SYMSTR_STR_OFF),
+		        (unsigned long)GK_SYMSTR_DELTA, (unsigned long)symstr_overflow);
+	}
+
+	/* kernel primitives */
+	uint32_t base = (uint32_t)(uintptr_t)gk_ee_base;
+	gk_set_sym_value("gk-suspend", (uint32_t)(uintptr_t)bridge_suspend - base);
+	gk_set_sym_value("gk-throw", (uint32_t)(uintptr_t)bridge_throw - base);
+	gk_set_sym_value("gk-pool-alloc", (uint32_t)(uintptr_t)bridge_pool_alloc - base);
+	gk_set_sym_value("gk-exit-process", (uint32_t)(uintptr_t)bridge_exit - base);
+	gk_set_sym_value("gk-catch-begin", (uint32_t)(uintptr_t)gk_catch_begin_wrap - base);
+	gk_set_sym_value("gk-catch-end", (uint32_t)(uintptr_t)bridge_catch_end - base);
+	gk_set_sym_value("gk-catch-depth", (uint32_t)(uintptr_t)bridge_catch_depth - base);
+	gk_set_sym_value("gk-throw2", (uint32_t)(uintptr_t)bridge_throw2 - base);
+	gk_set_sym_value("gk-format", (uint32_t)(uintptr_t)bridge_format - base);
+	gk_set_sym_value("gk-kmalloc", (uint32_t)(uintptr_t)bridge_kmalloc - base);
+	gk_set_sym_value("kmalloc", (uint32_t)(uintptr_t)bridge_kmalloc4 - base); /* Build 62 */
+	gk_set_sym_value("malloc", (uint32_t)(uintptr_t)bridge_malloc2 - base);   /* Build 62 */
+	gk_set_sym_value("__pc-get-mips2c", (uint32_t)(uintptr_t)bridge_pc_get_mips2c - base); /* Build 62 */
+	gk_set_sym_value("gk-kfree", (uint32_t)(uintptr_t)bridge_kfree - base);
+	gk_set_sym_value("gk-pool-free", (uint32_t)(uintptr_t)bridge_pool_free - base);
+	gk_set_sym_value("gk-new", (uint32_t)(uintptr_t)bridge_new - base);
+	gk_set_sym_value("method-set!", (uint32_t)(uintptr_t)bridge_method_set - base);
+	/* PROPER-2 primitives */
+	gk_set_sym_value("gk-catch-arm", (uint32_t)(uintptr_t)gk_catch_arm_wrap - base);
+	gk_set_sym_value("gk-catch-disarm", (uint32_t)(uintptr_t)bridge_catch_disarm - base);
+	gk_set_sym_value("format", (uint32_t)(uintptr_t)gk_format_real_wrap - base);
+
+	/* Build 69: the DGO load extern (kernel-defs.gc) */
+	gk_dgo_register();
+	/* Build 77: GOAL thread primitives, then stubs for unbound C-kernel
+	 * functions (top-level init forms call scf-get-volume and friends) */
+	gk_threads_register();
+	/* Build 79: the game's draw commands and texture uploads go to the
+	 * GS model (gs_ps2.c) instead of C stubs */
+	gk_set_sym_value("__send-gfx-dma-chain", (uint32_t)(uintptr_t)bridge_send_gfx_dma_chain - base);
+	gk_set_sym_value("__pc-texture-relocate", (uint32_t)(uintptr_t)bridge_pc_texture_relocate - base);
+	gk_set_sym_value("put-draw-env", (uint32_t)(uintptr_t)bridge_put_draw_env - base);
+	gk_set_sym_value("__pc-texture-upload-now", (uint32_t)(uintptr_t)bridge_pc_texture_upload_now - base);
+	gk_bind_cstubs();
+
+	gk_logf("GK init ee=0x%lx size=%lu symtab_off=0x%lx syms=%d funcs=%d types=%d statics=%lu fixups=%d",
+	        (unsigned long)(uintptr_t)gk_ee_base, (unsigned long)GK_EE_SIZE,
+	        (unsigned long)GK_SYMTAB_OFF, GK_SYM_COUNT,
+	        GK_FUNC_COUNT + GK_FUNC1_COUNT, GK_TYPE_COUNT,
+	        (unsigned long)statics_bytes, GK_FIXUP_COUNT);
+	JakWitnessGKInit(GK_SYM_COUNT, GK_FUNC_COUNT + GK_FUNC1_COUNT,
+	                 GK_TYPE_COUNT, statics_bytes, GK_FIXUP_COUNT); // Build 69 (Witness K2)
+}
+
+/* PROPER-2: run the compiler-emitted top-level function once.
+ * This is how GOAL itself works: a file's top-level forms
+ * (defines with computed values, set! forms on statics) are
+ * code, executed at load. PROPER-1's hand-emitted slice baked
+ * the *proper-rec* record words into the statics image and
+ * resolved them with the fixup table instead; with the corpus
+ * regenerated by goalc, the set! forms are real generated code
+ * and running top-level performs the construction -- the
+ * symbol / function / type records land in the statics object
+ * with exactly the values the fixup pass used to write
+ * (symbol value-cell offset, function value, type object
+ * offset), because the generated loads produce those values. */
+void gk_run_top_level(void)
+{
+	uint32_t fv = gk_func_value("top-level");
+	if (!fv)
+	{
+		gk_logf("GK top-level MISSING");
+		return;
+	}
+	gk_call1((const void*)(gk_ee_base + fv), gk_ee_base, 0,
+	         GK_SYMTAB_OFF, 0);
+	gk_logf("GK top-level ran fv=0x%lx", (unsigned long)fv);
+}
+
+void gk_census(const char* tag)
+{
+	uint32_t fb, lg, fs;
+	gk_logf("GK CENSUS %s ee_size=%lu symtab_slots=%d symtab_bytes=%lu",
+	        tag, (unsigned long)GK_EE_SIZE, GK_SYM_COUNT + GK_SYM_RESERVED,
+	        (unsigned long)((GK_SYM_COUNT + GK_SYM_RESERVED) * GK_SYM_SLOT));
+	gk_logf("GK CENSUS %s types count=%d region=0x%lx bytes=%lu statics off=0x%lx bytes=%lu fixups=%d",
+	        tag, GK_TYPE_COUNT, (unsigned long)GK_TYPE_OFF,
+	        (unsigned long)(GK_TYPE_COUNT * GK_TYPE_OBJSZ),
+	        (unsigned long)GK_STATIC_OFF, (unsigned long)statics_bytes,
+	        GK_FIXUP_COUNT);
+	gk_heap_stats(&common_heap, &fb, &lg, &fs);
+	gk_logf("GK CENSUS %s common_heap off=0x%lx size=%lu used=%lu free=%lu free_blocks=%lu largest_free=%lu",
+	        tag, (unsigned long)GK_COMMON_OFF, (unsigned long)GK_COMMON_SIZE,
+	        (unsigned long)common_heap.used_span,
+	        (unsigned long)(GK_COMMON_SIZE - common_heap.used_span),
+	        (unsigned long)fb, (unsigned long)lg);
+	for (int i = 0; i < GK_MAX_PROCS; i++)
+	{
+		if (procs[i].state == GK_PROC_EMPTY)
+			continue;
+		gk_heap_stats(&procs[i].heap, &fb, &lg, &fs);
+		gk_logf("GK CENSUS %s pool proc=%s base=0x%lx size=%lu used=%lu free=%lu free_blocks=%lu largest_free=%lu",
+		        tag, procs[i].name, (unsigned long)procs[i].pool_base,
+		        (unsigned long)GK_POOL_SIZE,
+		        (unsigned long)procs[i].heap.used_span,
+		        (unsigned long)(GK_POOL_SIZE - procs[i].heap.used_span),
+		        (unsigned long)fb, (unsigned long)lg);
+	}
+	gk_logf("GK CENSUS %s stacks region=0x%lx bytes=%lu ee_headroom=%lu",
+	        tag, (unsigned long)GK_STACK_OFF,
+	        (unsigned long)(GK_MAX_PROCS * GK_STACK_SIZE),
+	        (unsigned long)(GK_EE_SIZE - (GK_STACK_OFF + GK_MAX_PROCS * GK_STACK_SIZE)));
+}

@@ -1,0 +1,608 @@
+{
+ "stop": 49,
+ "objs": [
+  {
+   "i": 0,
+   "obj": "types-h",
+   "rel": "engine/util/types-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 1,
+   "obj": "vu1-macros",
+   "rel": "engine/ps2/vu1-macros",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 2,
+   "obj": "math",
+   "rel": "engine/math/math",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "dup": 29,
+    "exec": 2,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 3,
+   "obj": "vector-h",
+   "rel": "engine/math/vector-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "dup": 61,
+    "dup-method": 10,
+    "new": 7,
+    "exec": 5
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 4,
+   "obj": "gravity-h",
+   "rel": "engine/physics/gravity-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 5,
+   "obj": "bounding-box-h",
+   "rel": "engine/geometry/bounding-box-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 6,
+   "obj": "matrix-h",
+   "rel": "engine/math/matrix-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "dup": 5
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 7,
+   "obj": "quaternion-h",
+   "rel": "engine/math/quaternion-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "dup": 4,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 8,
+   "obj": "euler-h",
+   "rel": "engine/math/euler-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 9,
+   "obj": "transform-h",
+   "rel": "engine/math/transform-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 10,
+   "obj": "geometry-h",
+   "rel": "engine/geometry/geometry-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 11,
+   "obj": "trigonometry-h",
+   "rel": "engine/math/trigonometry-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 13
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 12,
+   "obj": "transformq-h",
+   "rel": "engine/math/transformq-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 13,
+   "obj": "bounding-box",
+   "rel": "engine/geometry/bounding-box",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 14,
+   "obj": "matrix",
+   "rel": "engine/math/matrix",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "dup-method": 3,
+    "dup": 41,
+    "new": 1,
+    "exec": 7
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 15,
+   "obj": "transform",
+   "rel": "engine/math/transform",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 16,
+   "obj": "quaternion",
+   "rel": "engine/math/quaternion",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "dup-method": 1,
+    "dup": 53
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 17,
+   "obj": "euler",
+   "rel": "engine/math/euler",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 18,
+   "obj": "geometry",
+   "rel": "engine/geometry/geometry",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 19,
+   "obj": "trigonometry",
+   "rel": "engine/math/trigonometry",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "dup": 49,
+    "exec": 3,
+    "new": 5
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 20,
+   "obj": "gsound-h",
+   "rel": "engine/sound/gsound-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 21,
+   "obj": "timer-h",
+   "rel": "engine/ps2/timer-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 22,
+   "obj": "timer",
+   "rel": "engine/ps2/timer",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 23,
+   "obj": "vif-h",
+   "rel": "engine/ps2/vif-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 24,
+   "obj": "dma-h",
+   "rel": "engine/dma/dma-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 25,
+   "obj": "video-h",
+   "rel": "engine/gfx/hw/video-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 26,
+   "obj": "vu1-user-h",
+   "rel": "engine/gfx/vu1-user-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 27,
+   "obj": "dma",
+   "rel": "engine/dma/dma",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 28,
+   "obj": "dma-buffer",
+   "rel": "engine/dma/dma-buffer",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 29,
+   "obj": "dma-bucket",
+   "rel": "engine/dma/dma-bucket",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 30,
+   "obj": "dma-disasm",
+   "rel": "engine/dma/dma-disasm",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 31,
+   "obj": "pc-cheats",
+   "rel": "pc/pc-cheats",
+   "ok": 3,
+   "gap": 0,
+   "skip": {
+    "debris": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 32,
+   "obj": "pckernel-h",
+   "rel": "pc/pckernel-h",
+   "ok": 48,
+   "gap": 1,
+   "skip": {
+    "debris": 2,
+    "exec": 5,
+    "new": 3
+   },
+   "gaps": [
+    {
+     "kind": "defmethod",
+     "name": "reset ((obj",
+     "err": "Unrecognized symbol get-pckernel-version as head of form."
+    }
+   ],
+   "defuns": [
+    "bcd->dec"
+   ]
+  },
+  {
+   "i": 33,
+   "obj": "pckernel-impl",
+   "rel": "pc/pckernel-impl",
+   "ok": 13,
+   "gap": 0,
+   "skip": {
+    "debris": 2,
+    "dup": 1,
+    "new": 1
+   },
+   "gaps": [],
+   "defuns": [
+    "get-video-params"
+   ]
+  },
+  {
+   "i": 34,
+   "obj": "pc-debug-common",
+   "rel": "pc/debug/pc-debug-common",
+   "ok": 11,
+   "gap": 0,
+   "skip": {
+    "debris": 3,
+    "exec": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 35,
+   "obj": "pc-debug-methods",
+   "rel": "pc/debug/pc-debug-methods",
+   "ok": 2,
+   "gap": 0,
+   "skip": {
+    "debris": 5,
+    "exec": 1,
+    "dup": 1
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 36,
+   "obj": "pad",
+   "rel": "engine/ps2/pad",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 37,
+   "obj": "gs",
+   "rel": "engine/gfx/hw/gs",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 38,
+   "obj": "display-h",
+   "rel": "engine/gfx/hw/display-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 39,
+   "obj": "vector",
+   "rel": "engine/math/vector",
+   "ok": 0,
+   "gap": 0,
+   "skip": {
+    "debris": 4,
+    "dup": 68
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 40,
+   "obj": "file-io",
+   "rel": "engine/load/file-io",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 41,
+   "obj": "loader-h",
+   "rel": "engine/load/loader-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 42,
+   "obj": "texture-h",
+   "rel": "engine/gfx/texture/texture-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 43,
+   "obj": "level-h",
+   "rel": "engine/level/level-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 44,
+   "obj": "math-camera-h",
+   "rel": "engine/gfx/math-camera-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 45,
+   "obj": "math-camera",
+   "rel": "engine/gfx/math-camera",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 46,
+   "obj": "font-h",
+   "rel": "engine/gfx/font-h",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 47,
+   "obj": "decomp-h",
+   "rel": "engine/load/decomp-h",
+   "ok": 1,
+   "gap": 0,
+   "skip": {
+    "debris": 3
+   },
+   "gaps": [],
+   "defuns": []
+  },
+  {
+   "i": 48,
+   "obj": "display",
+   "rel": "engine/gfx/hw/display",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  },
+  {
+   "i": 49,
+   "obj": "connect",
+   "rel": "engine/engine/connect",
+   "ok": 0,
+   "gap": 0,
+   "skip": {},
+   "gaps": [],
+   "defuns": [],
+   "note": "already in corpus-b59 (B58/B59)"
+  }
+ ]
+}

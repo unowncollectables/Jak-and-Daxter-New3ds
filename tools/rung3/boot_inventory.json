@@ -1,0 +1,84 @@
+{
+ "ok": 415,
+ "gap": 13,
+ "gaps": [
+  {
+   "file": "kernel/gcommon",
+   "kind": "defmethod",
+   "name": "inspect ((this",
+   "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  },
+  {
+   "file": "kernel/gcommon",
+   "kind": "defmethod",
+   "name": "print ((this",
+   "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  },
+  {
+   "file": "kernel/gkernel-h",
+   "kind": "defmethod",
+   "name": "inspect ((this",
+   "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  },
+  {
+   "file": "kernel/gkernel-h",
+   "kind": "defmethod",
+   "name": "print ((this",
+   "err": "Error during codegen: do_codegen_armv6: unsupported IR: IntegerMath shift >= 32 (64-bit int)"
+  },
+  {
+   "file": "kernel/gkernel",
+   "kind": "defun",
+   "name": "return-from-thread",
+   "err": "rbx is not a register name for the x86 backend"
+  },
+  {
+   "file": "kernel/gkernel",
+   "kind": "defun",
+   "name": "return-from-thread-dead",
+   "err": "rbx is not a register name for the x86 backend"
+  },
+  {
+   "file": "kernel/gkernel",
+   "kind": "defun",
+   "name": "reset-and-call",
+   "err": "rbx is not a register name for the x86 backend"
+  },
+  {
+   "file": "kernel/gkernel",
+   "kind": "defmethod",
+   "name": "thread-suspend ((unused",
+   "err": "rax is not a register name for the x86 backend"
+  },
+  {
+   "file": "kernel/gkernel",
+   "kind": "defmethod",
+   "name": "thread-resume ((thread-to-resume",
+   "err": "rax is not a register name for the x86 backend"
+  },
+  {
+   "file": "kernel/gkernel",
+   "kind": "defmethod",
+   "name": "new catch-frame",
+   "err": "rax is not a register name for the x86 backend"
+  },
+  {
+   "file": "kernel/gkernel",
+   "kind": "defun",
+   "name": "throw-dispatch",
+   "err": "rax is not a register name for the x86 backend"
+  },
+  {
+   "file": "kernel/gkernel",
+   "kind": "defun",
+   "name": "set-to-run-bootstrap",
+   "err": "rbx is not a register name for the x86 backend"
+  },
+  {
+   "file": "kernel/gstate",
+   "kind": "defun",
+   "name": "enter-state",
+   "err": "rdi is not a register name for the x86 backend"
+  }
+ ]
+}

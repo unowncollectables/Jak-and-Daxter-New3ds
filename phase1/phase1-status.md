@@ -1,5 +1,48 @@
 # Jak 1 New 3DS — Phase 1 status at a glance
 
+**Build 71 shipped Dec 8, 2026 — BOTH GATES PASS**
+(`phase1/build71-worklog.md`). The retried ladder is the
+GAME image now: record **5,814 forms / 1,654 defuns /
+87 gaps** (the sweep's 204 closures + the cpad fix's 20 —
+target 11/11, target2 9/10, the survivor a shift-IR gap).
+GK init **syms=4722 funcs=4289 types=518 statics=585008
+fixups=12193**, qemu hostgate ALL-PASS, Azahar visual gate
+PASS with the TIT verdict reproducing B70 exactly.
+**Un-deny retest: 0 of 5 admitted** — the boot convicted
+*texture-pool*, the sparticle pair, and the
+*matrix-engine*/*backup-load-state* pair one gate run at a
+time (gdb-traced: load-time constructors dispatching
+through zero function slots); B67's denial stands, and
+*cpad-history-list* — never a deny member — executes
+clean. **Null-parent wart: still 8**, unchanged by the
+cpad closures; suspect pool narrows to the 26 remaining
+defstate gaps. **Stretch landed**: VI1.DGO (a real level)
+links at boot through the proven path — 43 linked /
+12 code / 0 partial / 0 miss, census-exact counts. CIA
+63.8.0 in `builds/`, card issued. Next lanes: the IR
+compiler family (39 root forms), the unfilled-slot
+mechanism behind the un-deny crashes, the remaining
+defstates.
+
+**Build 69 assembled Dec 7–8, 2026 — HELD FROM DELIVERY**
+(`phase1/build69-worklog.md`). B69 carries the DGO linker
+(TITLE.DGO load+link at gameBoot) and the Witness client,
+landed per their integration docs in a fresh `spike2-b69`
+tree. The toolchain was rebuilt locally after Grok's never
+arrived and proven faithful: the B68 baseline gate regenerated
+B68's manifest byte-identically and ran ALL-PASS, and **B69's
+own qemu hostgate is ALL-PASS**; the CIA parse-back shows
+title `0004000004A4D000`, version **63.6.0**; drift vs B68
+shows the two new modules only — no library drift. **But the
+Azahar visual gate FAILED**: the boot dies before the DGO
+attempt on a `svcBreak` from the Witness sampler thread (raw
+`svcCreateThread` + first `snprintf`/`fopen` → no per-thread
+reent → `__syscall_getreent` breaks; it would do the same on
+hardware). The CIA sits in `builds/` flagged HELD, the test
+card is written in the worklog but **not issued**. Next: the
+sampler-thread fix (smallest: libctru `threadCreate` on the
+probed core) as a B70 cycle with both gates re-run.
+
 Updated Dec 4, 2026 (night shift 1). Both Phase 0 spikes are
 **closed with hardware verdicts**, and the formal Phase 0 exit
 report is written: `phase1/phase0-exit-report.md` — Spike 1 PASS,
@@ -7,6 +50,32 @@ Spike 2 STOP-AND-DECIDE on Nate's 60 fps gate, decision asked:
 go / redefine / park. This page is the programme state in one
 read; the evidence lives in the verdict files and work logs it
 points at.
+
+**Build 68 hardware verdict landed Dec 7, 2026**
+(`phase1/hardware-verdict-build68.md`) — the Grok
+proper line's first hardware receipt since B58,
+and a clean **PASS** against the handover's own
+lines: `BOOT verdict=DISPLAY-LOOP-LINKED` printed
+on both runs in the session (auto-launch, then
+menu-start-game), `dropped=0`, full teardown,
+`EXIT clean`. The GK init line reproduces the
+handover's claim **to the digit** on real
+hardware (syms=4570 funcs=3999 types=509
+statics=563004 fixups=11496). The memory risk
+qemu could not model did not bite: the ~45%
+bigger full-GAME image fits the pinned
+heap/linear split with 28,835,840 B of EE
+headroom at the boot census. play + display-loop
+are linked, **not called** — no visible output
+yet, `title-start` still the one BOOTARM miss,
+and the 311 gaps untouched by this run. Eight
+benign `[STATE ERROR]` null-parent lines during
+top-level execution are named in the verdict as
+the first place to look when play is called.
+Road order stands: gaps → level loading →
+calling play/display-loop. The Witness fold-in
+for Jak is queued per Nate's Dec 7 instruction
+(third in the rollout order; kit exists).
 
 **Build 32 shipped Dec 5, 2026** — the B31
 verdict's fix build (`phase1/build32-worklog.md`;
@@ -1483,3 +1552,49 @@ Gate-vs-hardware divergence: none. Next: rung
 2's process-mix soak + the goalc regeneration
 debt (clone was in /tmp; rebuild in workspace).
 Full section in hardware-verdict-build5.md.
+
+## Build 36 hardware verdict — filed Dec 5, 2026
+
+Log jakp0-s2-log-cbd8aecf.txt, all three legs,
+EXIT clean, sync_timeouts=0. **Terrain: the
+swap-window hole is CLOSED for resident slots**
+— the walk's one swap (tree5→geo0) drew stale
+for 17 frames and committed atomically,
+GEOMISS attributable to it = 0 (B34's
+signature was 716 tiles / 195 frames around
+resident-tree swaps). The residual 30 tiles /
+30 frames is pinned by the STAT series to a
+non-resident slot's first-install window
+inside the same swap step — the coverage
+family, not the swap mechanism; chunks end
+17/17 void=0. Citadel: swaps=19,
+stale_commits=39, stale_frames=441, void
+settles firing as designed. Grid amortised
+0.270 ms/frame (B34 1.73; budget ≤0.5). Walk
+total_AVG 42.21 ms at drawn 167,776 — full
+residency costs frame time; no regression
+claimed either direction. **FBSIG: NO store
+contains the presented frame** — gfx-left/
+right 1/6 centres, 0/60 grid; rt-color best
+4/60; the FB leg RETIRED itself with the
+named alternative (GPU-side copy of the
+presented frame into a CPU-readable buffer).
+Mip-vs-base-level STILL OPEN, now with no
+instrument until that copy is built. SELF
+16/16, fifth build. **Lavatube horizon floor
+6 s: no improvement** (geomiss 356/335 vs
+B34's 322/303 on a same-length flight; the
+adaptation sat at 8 s anyway) — arrival rate,
+not the floor, is the binding constraint.
+Loads all inside budget (16.37 / 11.80 /
+34.77 s). Walk integrity cleanest yet: 17
+landings = 17 jumps, respawns=0. **Eyes (3
+videos): the dark shards are NOT the terrain
+item** — the log excludes both B36 mechanisms
+(17 local stale frames; stale geo is textured
+previous-detail, not black shards); the
+shards are the resident dark-triangle
+population from B31/B34, unchanged, class 42.
+The ice-blue cast is unchanged under the ship
+arm. Full section in
+hardware-verdict-build5.md.
