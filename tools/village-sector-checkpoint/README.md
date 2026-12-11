@@ -54,3 +54,9 @@ black-screen segment, and retained original visible geometry while stopped
 and while returning. Both original characters and native Village score
 recovery were present. This does not mean the original sky, other Village
 areas, continuous music, or physical hardware have been qualified.
+
+The original fixed dawn roof rendered behind the wider balcony and did not
+change the stock crossing or camera fix. Its texture is an exact RGB match to
+the original Village snapshot zero. This is only the original dawn backdrop
+in a small test region, not the dynamic sky, cloud layers, or the ocean lower
+horizon. The recipe expects locally supplied data and ships none.
