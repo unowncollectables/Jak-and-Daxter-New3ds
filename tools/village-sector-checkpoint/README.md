@@ -25,3 +25,11 @@ triangles, 58 texture images and 91 draw groups; three color channels were
 verified against matching original art in the old preview. Native play and
 render for this wider sector are being verified separately, not inferred from
 the offline gate. Collision, NPCs and translucent effects are separate work.
+
+The native preview now passes original portal entry and draws the fuller hut
+with native Jak and Daxter in Azahar. Five normal-input interior endpoints
+agree with the original exported collision floor to within a millimeter, and
+a sixth near a stepped boundary is within 7 cm. The floor comparator is
+read-only, checks original collision OBJ triangles at recorded positions, and
+does not replace simulation collision. This verifies neither full Village
+traversal nor physical hardware.
