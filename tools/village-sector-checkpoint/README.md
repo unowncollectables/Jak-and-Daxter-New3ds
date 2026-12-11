@@ -41,3 +41,16 @@ entirely black farther along even with native movement and the bottom still
 active. The read-only top-screen sampler helps separate that camera/render
 problem from original collision and gameplay; outdoors does not yet mean
 full Village coverage or hardware qualification.
+
+The coherent v3 camera candidate corrects the over-100-m camera guard when a
+valid native Sandover view reaches it: keep the original view direction, but
+place the actual eye 18 m from Jak's real target. Training and broken vectors
+retain the old rejection. Preserve the underlying gameplay state. The exact
+registered VFP case, compact original actor selector and original decoder
+handling have independent offline fixtures and fit together in one image.
+
+An ordinary Azahar run crossed the same balcony, moved past the prior
+black-screen segment, and retained original visible geometry while stopped
+and while returning. Both original characters and native Village score
+recovery were present. This does not mean the original sky, other Village
+areas, continuous music, or physical hardware have been qualified.
