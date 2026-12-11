@@ -9,8 +9,10 @@ owner's own game data and isn't distributed here.
 
 The ROM-free ARM check covers exact level gating, untouched title and
 Training flow, one-time loaded or missing scenery, and use of the
-existing gameplay renderer. A rendered Azahar gameplay frame isn't
-claimed yet; console installation is not supported by this experiment.
+existing gameplay renderer. Azahar displayed original Sandover scenery
+after the portal using a prefilled disposable test bank, and ordinary
+controller movement changed the view. This is only the arrival area; it
+does not verify the full village, player model there, or console hardware.
 
 Assemble with ARM GNU tools and extract the `.text` shim. Pass the
 hexadecimal offsets of `village_level_gate` and `village_warp_witness` (from `arm-none-eabi-nm`)
