@@ -319,11 +319,9 @@
            )))
        (('loaded)
         ;; file is loaded. link it and see if we're good
-        (format 0 "A5DIAG loaded link-begin ~A part ~D len ~D~%" (-> this load-file) (-> this load-file-part) (-> this len))
         (let ((a0-37 (-> this buf)))
           (set! (-> this art-group)
                 (the-as art-group (link (the-as pointer a0-37) (-> this load-file data) (-> this len) (-> this heap) 0))))
-        (format 0 "A5DIAG linked ag=~A~%" (-> this art-group))
         (let ((s4-0 (-> this art-group))
               (s3-0 (-> this load-file)))
           (cond
@@ -337,9 +335,7 @@
              ;;(format 0 "ERROR: art-group ~A part ~D is the wrong version.~%" s3-0 (-> this load-file-part))
              (set! (-> this status) 'error))
             (else
-             (format 0 "A5DIAG login-begin ~A~%" s3-0)
              (login s4-0)
-             (format 0 "A5DIAG login-done ~A~%" s3-0)
              (set! (-> this status) 'locked) ;; make file ready to be used
              ))))
        (('locked)
@@ -347,9 +343,7 @@
         ;; only one buffer can be active at a time. The other buffer is locked to prevent it from activating.
         (when (and (not (-> this locked?)) (handle->process (-> this load-file-owner)))
           ;; we want to be used, unlock this buffer and lock the other just in case.
-          (format 0 "A5DIAG link-file-begin ~A~%" (-> this load-file))
           (link-file this (-> this art-group))
-          (format 0 "A5DIAG link-file-done ~A~%" (-> this load-file))
           (set! (-> this other locked?) #t) ;; prevent it from becoming active
           (set! (-> this status) 'active)
           (goto cfg-18)))))
@@ -382,294 +376,350 @@
         (set! (-> this art-group) #f)
         (set! (-> this status) 'inactive)))))
   0)
+;; Build 84 (Attempt 5): prototype-trans-shrubbery is a no-override
+;; subclass of prototype-shrubbery (shrubbery-h.gc) that no compiled
+;; GOAL form ever names, so the slice compiler never emits its type
+;; object. When VI1.DGO links, the linker interns it as a stub type
+;; with zeroed methods, and the first (login ...) dispatch on a
+;; trans-shrubbery prototype (village1's shrub tree, bucket 0 slot
+;; 2) calls through a zero method slot. Defining the inherited
+;; login here -- the parent method's body verbatim, which is what
+;; retail method inheritance resolves to -- makes goalc emit the
+;; real type with the method installed.
+(defmethod login ((obj prototype-trans-shrubbery))
+  (dotimes (s5-0 (-> obj length))
+    (login (-> obj data s5-0)))
+  obj)
 
-;; A5DIAG TEMPORARY (strip after use): art-control update replica
-;; with phase prints, retail body otherwise.
-(defmethod update ((this external-art-control) (debug-print symbol))
-  "Update this external-art-control. This validates the spool buffers, sorts the spools and queues the highest priority one, and does some other things.
-   If debug-print, also prints some text to the display console"
-  ;; if somebody wants a reserve buffer, they will set this to 1.
-  (if (nonzero? (-> this reserve-buffer-count))
-    (spool-push this "reserved" 0 *dproc* (if (-> this reserve-buffer) -110.0 -0.5)))
-  ;; frame-lock will get set to #t if something is assigned to this buffer in this update.
-  (dotimes (v1-5 2)
-    (set! (-> this buffer v1-5 frame-lock) #f))
-  ;; buffers assigned from this call to update
-  (dotimes (v1-8 3)
-    (set! (-> this rec v1-8 buf2) #f))
-  ;; update existing buffers from their recs
-  (dotimes (s4-0 2)
-    (let ((s3-0 (-> this rec s4-0)))
-      (when (-> s3-0 name)
-        ;; iterate over the two buffers
-        (dotimes (s2-0 2)
-          (when (and (file-status (-> this buffer s2-0) (-> s3-0 name) (-> s3-0 parts)) ;; this buffer holds the file for the rec
-                     (not (-> this buffer s2-0 frame-lock))) ;; and nothing has frame-locked this buffer
-            ;; so we frame lock it to prevent it from being kicked out
-            (set! (-> this buffer s2-0 frame-lock) #t)
-            ;; remember what buffer
-            (set! (-> s3-0 index) (the-as int (-> this buffer s2-0)))
-            ;; update owner and priority.
-            (set! (-> this buffer s2-0 pending-load-file-owner) (-> s3-0 owner))
-            (set! (-> this buffer s2-0 load-file-owner) (-> s3-0 owner))
-            (set! (-> this buffer s2-0 pending-load-file-priority) (-> s3-0 priority))
-            (set! (-> this buffer s2-0 load-file-priority) (-> s3-0 priority))
-            (goto cfg-24)))))
-    (label cfg-24))
-  ;; preload recs
-  ;; iterate over recs
-  (dotimes (s4-1 2)
-    (let ((s3-1 (-> this rec s4-1)))
-      ;; rec wants to load something, but doesn't have a buffer already
-      (when (and (-> s3-1 name) (not (-> s3-1 buf2)))
-        ;; skip if we aren't preloading, or have a positive priority.
-        (if (and (not *preload-spool-anims*) (>= (-> s3-1 priority) 0.0))
-          ;; not in use, move on
-          (goto cfg-46))
-        ;; search for a buffer for preloading
-        (dotimes (s2-1 2)
-          ;; can't steal one that's already assigned
-          (when (not (-> this buffer s2-1 frame-lock))
-            ;; do the assignment!
-            (set! (-> this buffer s2-1 frame-lock) #t)
-            (set-pending-file (-> this buffer s2-1) (-> s3-1 name) (-> s3-1 parts) (-> s3-1 owner) (-> s3-1 priority))
-            (set! (-> s3-1 index) (the-as int (-> this buffer s2-1)))
-            (goto cfg-46)))))
-    (label cfg-46))
-  ;; this part is a bit confusing, but I think it basically kicks out the lowest priority thing.
-  (when (not (-> this reserve-buffer))
-    (let ((s4-2 (-> this rec 0 buf2))) ;; top priority buffer
-      (if (and s4-2
-               (-> s4-2 locked?)
-               (not (string= (-> s4-2 pending-load-file) "reserved"))
-               (not (string= (-> s4-2 other pending-load-file) "reserved")))
-        (set-pending-file (-> s4-2 other) (the-as string #f) -1 (the-as handle #f) SPOOL_PRIORITY_LOWEST))))
-  ;; update the buffers
-  (format 0 "A5DIAG ac-update buffers-begin~%")
-  (dotimes (s4-3 2)
-    (update (-> this buffer s4-3)))
-  (format 0 "A5DIAG ac-update buffers-done~%")
-  ;; sort spool anims.
-  (let ((s4-4 (the-as spool-anim #f)))
-    (countdown (s3-2 3)
-      (if (and (-> this rec s3-2 name) (not (name= (-> this rec s3-2 name) (-> this active-stream))))
-        (set! s4-4 (the-as spool-anim (-> this rec)))))
-    (if (and (-> this preload-stream name) (or (not s4-4) (< (-> this preload-stream priority) (-> s4-4 priority))))
-      (set! s4-4 (-> this preload-stream)))
-    (cond
-      (s4-4 (mem-copy! (&-> this last-preload-stream type) (&-> s4-4 type) 44) (str-play-queue (-> s4-4 name)))
-      (else (set! (-> this last-preload-stream name) #f) (set! (-> this last-preload-stream owner) (the-as handle #f)))))
-  (format 0 "A5DIAG ac-update tail-done~%")
-  (when (and debug-print *display-art-control*)
-    (dotimes (s5-1 3)
-      (format *stdcon*
-              "rec ~d ~S ~D ~f ~A~%"
-              s5-1
-              (-> this rec s5-1 name)
-              (-> this rec s5-1 parts)
-              (-> this rec s5-1 priority)
-              (handle->name (-> this rec s5-1 owner))))
-    (dotimes (s5-2 2)
-      (format *stdcon*
-              "buf ~d ~C ~S ~D ~A ~A~%"
-              s5-2
-              (if (-> this buffer s5-2 locked?) #\l #\\s)
-              (-> this buffer s5-2 pending-load-file)
-              (-> this buffer s5-2 pending-load-file-part)
-              (-> this buffer s5-2 status)
-              (handle->name (-> this buffer s5-2 pending-load-file-owner))))
-    (format *stdcon* " a: ~S~%" (-> this active-stream))
-    (format *stdcon* " p: ~S  ~A~%" (-> this preload-stream name) (handle->name (-> this preload-stream owner)))
-    (format *stdcon* " q: ~S  ~A~%" (-> this last-preload-stream name) (handle->name (-> this last-preload-stream owner))))
+
+
+;; Build 84 (Attempt 7): harness-true symbol guard for the
+;; command-get-* family (engine/level/load-boundary.gc).
+;;
+;; REPRESENTATION FINDINGS (receipts in build84-worklog Attempt 7):
+;; - Retail: a symbol value is a basic pointer (low bits 100) into
+;;   the symbol table; a binteger is n*8 (low bits 000). rtype-of
+;;   (compiler-setup.gc) discriminates by (logand x 7): binteger?
+;;   is checked FIRST, then pair?, else the basic's type word.
+;; - gk-lite: a symbol value is its symbol-table CELL OFFSET,
+;;   GK_SYMTAB_OFF + (2 + idx) * 8, in [0x1000, 0xC000) -- always
+;;   0 mod 8, so every symbol tests as a binteger and command-get-*
+;;   divided it by 8 ('title 13088 -> 1636, 'village1 11672 ->
+;;   1459; Attempt 6 sampler receipts). A binteger is also n*8, so
+;;   the representations collide exactly for bintegers in
+;;   [512, 5418]; the spool command lists on the title path carry
+;;   only frame numbers <= 500, symbols, strings, #t/#f and bfloat
+;;   statics, so the range test below separates them in practice.
+;; - The retail start/end-of-symbol-table macros (gcommon.gc) are
+;;   NOT usable here: st (r14 -> ARM r11) holds the table BASE
+;;   (0x1000), so start = st-32768 underflows and end = st+32768 =
+;;   0x9000 cuts off the last 809 of 4903 symbols. valid?'s range
+;;   logic inherits that breakage and is not a correct
+;;   discriminator in this ABI.
+;; - The harness's existing correct discriminator is the C format
+;;   bridge (bridge_format_real, gklite.c): "Symbol cells are
+;;   8-aligned in [GK_SYMTAB_OFF, GK_STATIC_OFF)". This guard
+;;   mirrors it in GOAL, taking the base from the st register
+;;   itself (GK_SYMTAB_OFF) and the width from GK_STATIC_OFF -
+;;   GK_SYMTAB_OFF = #xb000. Dynamically interned symbols (Attempt
+;;   1 repair 5) live in the same region, so they classify too.
+;; - #f (0x1000) and #t (0x1008) are symbols in this range; retail
+;;   rtype-of also classifies them as symbol, so returning them
+;;   unchanged matches retail.
+(defun gk-b84-symbol-value? ((arg0 object))
+  (rlet ((st :reg r14 :reset-here #t :type uint))
+    (let ((v (the-as uint arg0))
+          (base (the uint st)))
+      (and (zero? (logand v 7)) (>= v base) (< v (+ base #xb000))))))
+
+;; command-get-param, retail body plus the symbol guard ahead of
+;; the binteger branch: a symbol param returns itself, exactly as
+;; retail's rtype-of (symbol) falls to the else branch.
+(defun command-get-param ((arg0 object) (arg1 object))
+  (cond
+    ((null? arg0) arg1)
+    ((gk-b84-symbol-value? arg0) arg0)
+    ((and (pair? arg0) (= (car arg0) 'seconds)) (the int (* 300.0 (command-get-float (car (cdr arg0)) 0.0))))
+    ((and (pair? arg0) (= (car arg0) 'meters)) (* 4096.0 (command-get-float (car (cdr arg0)) 0.0)))
+    ((and (pair? arg0) (= (car arg0) 'deg)) (* 182.04445 (command-get-float (car (cdr arg0)) 0.0)))
+    ((and (pair? arg0) (= (car arg0) 'static-vectorm))
+     (let ((s4-0 (the-as object (new 'static 'vector))))
+       (set-vector! (the-as vector s4-0)
+                    (* 4096.0 (command-get-float (car (cdr arg0)) 0.0))
+                    (* 4096.0 (command-get-float (car (cdr (cdr arg0))) 0.0))
+                    (* 4096.0 (command-get-float (car (cdr (cdr (cdr arg0)))) 0.0))
+                    1.0)
+       s4-0))
+    ((type-type? (rtype-of arg0) binteger) (/ (the-as int arg0) 8))
+    ((type-type? (rtype-of arg0) bfloat) (-> (the-as bfloat arg0) data))
+    (else arg0)))
+
+;; command-get-int / command-get-float / command-get-time: same
+;; class, same guard. Retail returns the default for a symbol
+;; (rtype-of = symbol matches neither binteger nor bfloat).
+(defun command-get-int ((arg0 object) (arg1 int))
+  (cond
+    ((null? arg0) (empty) arg1)
+    ((gk-b84-symbol-value? arg0) (empty) arg1)
+    ((type-type? (rtype-of arg0) binteger) (/ (the-as int arg0) 8))
+    ((type-type? (rtype-of arg0) bfloat) (the int (-> (the-as bfloat arg0) data)))
+    (else (empty) arg1)))
+
+(defun command-get-float ((arg0 object) (arg1 float))
+  (cond
+    ((null? arg0) (empty) arg1)
+    ((gk-b84-symbol-value? arg0) (empty) arg1)
+    ((type-type? (rtype-of arg0) binteger) (the float (/ (the-as int arg0) 8)))
+    ((type-type? (rtype-of arg0) bfloat) (-> (the-as bfloat arg0) data))
+    (else (empty) arg1)))
+
+(defun command-get-time ((arg0 object) (arg1 int))
+  (cond
+    ((null? arg0) (empty) arg1)
+    ((gk-b84-symbol-value? arg0) (empty) arg1)
+    ((and (pair? arg0) (= (car arg0) 'seconds)) (the int (* 300.0 (command-get-float (car (cdr arg0)) 0.0))))
+    ((type-type? (rtype-of arg0) binteger) (/ (the-as int arg0) 8))
+    ((type-type? (rtype-of arg0) bfloat) (the int (-> (the-as bfloat arg0) data)))
+    (else (empty) arg1)))
+
+;; Build 84 (Attempt 8): harness-true init-vis (level.gc).
+;;
+;; ROOT CONVICTION (a8run2/a8run3 probe receipts): village1's bsp
+;; vis-info 0 is a genuine level-vis-info basic at 0x28FA004 in
+;; the DGO arena (rtype-of = level-vis-info, type-type? passes),
+;; yet retail init-vis's (valid? s5-0 level-vis-info #f #f 0)
+;; returns #f, so init-vis never installs ANY level's self
+;; vis-info, update-vis! has nothing to work with, all-visible?
+;; stays 'loading forever, and the RAMDISK RPC is never even
+;; requested -- the Attempt-7 blocker was two steps downstream
+;; of this one. valid? itself is broken in this ABI at two
+;; depths (Attempt 7 geometry findings, a8run6 receipts):
+;; start-of-symbol-table underflows (st = table base 0x1000, so
+;; in-goal-mem is #f for every address), and gk-lite type
+;; objects are 0-mod-8 values in the type region, not retail +4
+;; basics, so valid?'s recursive type check can never pass
+;; either. A general valid? override was tried first (a8run9)
+;; and is DELIBERATELY not the shipped shape: with valid? fixed
+;; globally, unrelated login paths in the village1 load took
+;; their "valid" branches for the first time and the gate
+;; faulted inside the vi1.DGO load (signal 11, obj 2/55) --
+;; those callers' objects are not all retail-valid in this
+;; harness yet. The narrow fix below keeps valid? untouched
+;; everywhere else and repairs only init-vis's gate, with a
+;; local predicate that checks exactly what retail's valid?
+;; intended for this object: nonzero, basic-aligned, in GOAL
+;; memory range, and actually a level-vis-info by rtype-of.
+(defun gk-b84-vis-info-valid? ((obj level-vis-info))
+  (and (nonzero? (the-as int obj))
+       (= (logand (the-as int obj) 7) BASIC_OFFSET)
+       (>= (the-as uint obj) #x1000)
+       (< (the-as uint obj) #xc0000000)
+       (type-type? (rtype-of obj) level-vis-info)))
+
+;; init-vis, retail body verbatim except the two valid? calls
+;; replaced by gk-b84-vis-info-valid? above.
+(defmethod init-vis ((this level))
+  "Set up the vis info in a level from the vis info in the BSP."
+  (when (not (or (= (-> this status) 'inactive) (not (-> this bsp))))
+    ;; no vis loaded at first, mark as loading/invalid.
+    (set! (-> this all-visible?) 'loading)
+    ;; vis info 0 is always self.
+    (let ((s5-0 (-> this bsp vis-info 0)))
+      ;; check that our vis info is valid.
+      (cond
+        ((and s5-0 (nonzero? s5-0) (gk-b84-vis-info-valid? s5-0))
+         ;; add to the level
+         (set! (-> this vis-info 0) s5-0)
+         ;; don't have a string loaded yet
+         (set! (-> s5-0 current-vis-string) (the-as uint -1))
+         ;; link to bsp
+         (set! (-> s5-0 from-bsp) (-> this bsp))
+         ;; the current vis string (uncompressed). The level allocates/manages this.
+         (set! (-> s5-0 vis-bits) (-> this vis-bits))
+         ;; clear waiting-for-load, thirty-one
+         (set! (-> s5-0 flags) (logand (the-as uint #xffffffff3fffffff) (-> s5-0 flags)))
+         ;; set twenty-nine
+         (set! (-> s5-0 flags) (logior #x20000000 (-> s5-0 flags)))
+         (set! (-> s5-0 ramdisk) (the-as uint 0))
+         (set! (-> s5-0 string-block) (the-as uint #f))
+         ;; remember that we use the vis system. This will enable warnings in the kernel
+         ;; if we run out of actor memory. Without vis, I guess this happens a lot.
+         (set! *vis-boot* #t))
+        (else
+         ;; we don't have vis (but it's okay)
+         (set! (-> this vis-info 0) #f))))
+    ;; check for up to 6 neighbor level vis info.  The last one is always left as null.
+    (dotimes (s5-1 6)
+      (let* ((s3-0 (+ s5-1 1))
+             (s4-0 (-> this bsp vis-info s3-0)))
+        (cond
+          ((and s4-0 (nonzero? s4-0) (gk-b84-vis-info-valid? s4-0))
+           (set! (-> this vis-info s3-0) s4-0)
+           (set! (-> s4-0 current-vis-string) (the-as uint -1))
+           (set! (-> s4-0 from-bsp) #f)
+           (set! (-> s4-0 vis-bits) (-> this vis-bits))
+           ;; clear 29, 30, 31
+           (set! (-> s4-0 flags) (logand (the-as uint #xffffffff1fffffff) (-> s4-0 flags)))
+           (set! *vis-boot* #t))
+          (else (set! (-> this vis-info s3-0) #f))))))
   0)
 
-;; A5DIAG TEMPORARY (strip after use): login-begin replica, retail
-;; body (engine/level/level.gc) plus step prints.
-(defmethod login-begin ((this level))
-  (set! (-> *texture-pool* allocate-func) texture-page-default-allocate)
-  (cond
-    ((-> this bsp)
-     (format 0 "A5DIAG login-begin ~A bsp ok~%" (-> this name))
-     (set! (-> *level* log-in-level-bsp) (-> this bsp))
-     (login-level-textures *texture-pool* this (-> this bsp texture-page-count) (-> this bsp texture-ids))
-     (format 0 "A5DIAG login-begin textures done~%")
-     (let ((bsp (-> this bsp)))
-       (when (nonzero? (-> bsp adgifs))
-         (let ((adgifs (-> bsp adgifs))) (dotimes (i (-> adgifs length)) (adgif-shader-login-no-remap (-> adgifs data i))))))
-     (format 0 "A5DIAG login-begin adgifs done~%")
-     (set! (-> *login-state* state) -1)
-     (set! (-> *login-state* pos) (the-as uint 0))
-     (set! (-> *login-state* elts) (the-as uint 0))
-     (set! (-> this status) 'login))
-    (else
-     (level-status-set! this 'inactive)
-     (set! loading-level global)
-     (set! (-> *level* loading-level) (-> *level* level-default))))
-  this)
+;; Build 84 (Attempt 9): harness-true send-event-function
+;; (kernel/gstate.gc).
+;;
+;; ROOT CONVICTION (Attempt 8, a8run14/15/17/18): retail
+;; send-event-function gates delivery on (valid? proc process
+;; #f #f 0), and valid? can never return #t in this ABI (the
+;; symbol-table range macros underflow from the table base --
+;; st holds 0x1000, so start-of-symbol-table = st-32768 wraps --
+;; and gk-lite type objects are 0-mod-8 region values, not
+;; retail +4 basics, so valid?'s recursive type check fails
+;; too). EVERY send-event in the game has therefore been
+;; silently dropped in this harness; the title sequence is
+;; where a dropped event first blocks progress (the logo
+;; process's 'wait to its parent, the target). Attempt 8 built
+;; this same narrow override and delivery worked (the gate
+;; then faulted inside cam-string's enter -- Attempt 9's
+;; second conviction). A GENERAL valid? override stays
+;; rejected (Attempt 8 a8run9: segfault inside the vi1.DGO
+;; load -- unrelated callers took "valid" branches on objects
+;; not retail-valid here), so valid? itself is untouched and
+;; only this gate is repaired, with the same predicate class
+;; as gk-b84-vis-info-valid? above: nonzero, BASIC_OFFSET-
+;; aligned, in GOAL memory range, and actually a process by
+;; rtype-of. Retail's own remaining guards (pid nonzero,
+;; event-hook present) are kept verbatim, so dead/stale
+;; process refs still drop exactly as retail intends.
+(defun gk-b84-process-valid? ((obj object))
+  (and (nonzero? (the-as int obj))
+       (= (logand (the-as int obj) 7) BASIC_OFFSET)
+       (>= (the-as uint obj) #x1000)
+       (< (the-as uint obj) #xc0000000)
+       (type-type? (rtype-of obj) process)))
 
-;; A5DIAG TEMPORARY (strip after use): level-update-after-load
-;; replica, retail body plus tree-walk prints.
-(defun level-update-after-load ((loaded-level level) (level-login-state login-state))
-  "Run some small amount of logins.
-   This will time itself and stop after some time.
-   When it's done, it will set the status to loaded."
-  (local-vars (current-timer int) (v1-154 int) (initial-timer int) (sv-16 prototype-bucket-tie) (sv-32 int))
-  ;; there is some logic for not doing the whole login all at once...
-  ;; for now, we will somewhat ignore that.
-  (let ((level-drawable-trees (-> loaded-level bsp drawable-trees)))
-    ;;(.mfc0 initial-timer Count)
-    (label cfg-1)
-    ;;(.mfc0 current-timer Count)
-    ;; this would quit the login function after some amount of time elapsed.
-    #|
-    (let ((elapsed-timer (- current-timer initial-timer)))
-      (when (< #x186a0 elapsed-timer)
-        (set! loaded-level loaded-level)
-        (goto cfg-78)
-        )
-      )
-    |#
-    (let ((current-login-pos (the-as int (-> level-login-state pos))))
-      ;; Login state -1.
-      ;; in this state, we log in drawables/art-groups that are in referenced in the bsp directly
-      ;; the current-login-pos in the index of the drawable/art to login.
-      (when (= (-> level-login-state state) -1)
-        ;;(load-dbg "login state -1~%")
-        ;; login some drawables.
-        (when (< current-login-pos (-> level-drawable-trees length))
-          (let ((current-drawable (-> level-drawable-trees trees (the-as uint current-login-pos))))
-            (format 0 "A5DIAG ual tree ~D typeptr #x~X len ~D~%" current-login-pos (-> current-drawable type) (-> current-drawable length))
-            ;;(load-dbg "login draw: ~A~%" current-drawable)
-            (cond
-              ((= (-> current-drawable type) drawable-tree-tfrag)
-               ;; tfrag!
-               (dotimes (idx-in-drawable (-> current-drawable length))
-                 (cond
-                   ((= (-> current-drawable data idx-in-drawable type) drawable-inline-array-tfrag)
-                    ;; we got an array of drawables. instead of iterating/recursing, just add it to the back of the login list.
-                    ;;(load-dbg " tfrag array case~%")
-                    (set! (-> level-login-state elt (-> level-login-state elts)) (-> current-drawable data idx-in-drawable))
-                    (+! (-> level-login-state elts) 1))
-                   (else
-                    ;;(load-dbg " tfrag actual login case~%")
-                    (login (-> current-drawable data idx-in-drawable))))))
-              ((= (-> current-drawable type) drawable-tree-instance-tie)
-               ;; tie! add the tree to the list.
-               ;;(load-dbg " tie tree case~%")
-               (set! (-> level-login-state elt (-> level-login-state elts)) current-drawable)
-               (+! (-> level-login-state elts) 1))
-              (else
-               ;;(load-dbg " other actual login: ~A~%" (method-of-object current-drawable login))
-               (login current-drawable))))
-          (format 0 "A5DIAG ual tree ~D logged~%" current-login-pos)
-          (+! (-> level-login-state pos) 1)
-          (goto cfg-1))
-        ;; this makes the art groups go at the end.
-        (let ((v1-39 (- (the-as uint current-login-pos) (the-as uint (-> level-drawable-trees length)))))
-          (when (< (the-as int v1-39) (-> loaded-level art-group art-group-array length))
-            (let ((s2-2 (-> loaded-level art-group art-group-array v1-39))) (login s2-2) (if (needs-link? s2-2) (link-art! s2-2)))
-            (+! (-> level-login-state pos) 1)
-            (goto cfg-1)))
-        (format 0 "A5DIAG ual state-1 done elts ~D~%" (-> level-login-state elts))
-        ;; if we got here, we're done with state -1!
-        (set! (-> level-login-state pos) (the-as uint 0))
-        (set! (-> level-login-state state) 0)
-        (goto cfg-1))
-      ;; login state 0.
-      ;; we log in children of the drawables from state -1.
-      (when (< (-> level-login-state state) (the-as int (-> level-login-state elts)))
-        ;; (load-dbg " login state 0~%")
-        (let ((s1-1 (-> level-login-state elt (-> level-login-state state))))
-          (cond
-            ((= (-> s1-1 type) drawable-inline-array-tfrag)
-             ;; (load-dbg " login drawable-inline-array-tfrag: ~A~%" s1-1)
-             (cond
-               ((< current-login-pos (-> (the-as drawable-inline-array-tfrag s1-1) length))
-                (dotimes (s0-0 200)
-                  (when (< current-login-pos (-> (the-as drawable-inline-array-tfrag s1-1) length))
-                    ;; (load-dbg " login from drawable-inline-array-tfrag: ~A~%" (-> (the-as drawable-inline-array-tfrag s1-1) data (the-as uint current-login-pos)))
-                    (login (-> (the-as drawable-inline-array-tfrag s1-1) data (the-as uint current-login-pos)))
-                    (set! current-login-pos (the-as int (+ (the-as uint current-login-pos) 1)))))
-                (set! (-> level-login-state pos) (the-as uint current-login-pos)))
-               (else
-                (set! (-> level-login-state pos) (the-as uint 0))
-                (set! current-login-pos (+ (-> level-login-state state) 1))
-                (set! (-> level-login-state state) current-login-pos))))
-            ((= (-> s1-1 type) drawable-tree-instance-tie)
-             ;;(load-dbg " login drawable-tree-instance-tie: ~A~%" s1-1)
-             (let ((s1-2 (-> (the-as drawable-tree-instance-tie s1-1) prototypes prototype-array-tie)))
-               (when (< current-login-pos (-> s1-2 length))
-                 (dotimes (s0-1 10)
-                   (when (< current-login-pos (-> s1-2 length))
-                     (set! sv-16 (-> s1-2 array-data (the-as uint current-login-pos)))
-                     (set! sv-32 0)
-                     (#when PC_PORT
-                       ;; if a TIE uses environment mapping, disable the fade out so it always renderers with
-                       ;; the generic renderer. In the port, we just make envmapped things always envmap.
-                       (when (!= (-> sv-16 envmap-fade-far) 0.0)
-                         (*! (-> sv-16 envmap-fade-far) 10000.)))
-                     (while (< sv-32 4)
-                       (let ((a0-28 (-> sv-16 geometry sv-32)))
-                         ;;(load-dbg " login geom: ~A~%" a0-28)
-                         (if (nonzero? a0-28) (login a0-28)))
-                       (set! sv-32 (+ sv-32 1)))
-                     (set! current-login-pos (the-as int (+ (the-as uint current-login-pos) 1)))))
-                 (set! (-> level-login-state pos) (the-as uint current-login-pos)))
-               (when (= (the-as uint current-login-pos) (-> s1-2 length))
-                 (dotimes (s2-3 (-> s1-2 length))
-                   (let ((s0-2 (-> s1-2 array-data s2-3 envmap-shader)))
-                     (when (nonzero? s0-2)
-                       ;;(load-dbg " login adgif shader for envmap~%")
-                       (adgif-shader-login-no-remap s0-2)
-                       (set! (-> s0-2 tex1) (new 'static 'gs-tex1 :mmag #x1 :mmin #x1))
-                       (set! (-> s0-2 clamp) (new 'static 'gs-clamp :wms (gs-tex-wrap-mode clamp) :wmt (gs-tex-wrap-mode clamp)))
-                       (set! (-> s0-2 alpha) (new 'static 'gs-alpha :b #x2 :c #x1 :d #x1))
-                       (set! (-> s0-2 prims 1) (gs-reg64 tex0-1))
-                       (set! (-> s0-2 prims 3) (gs-reg64 tex1-1))
-                       (set! (-> s0-2 prims 5) (gs-reg64 miptbp1-1))
-                       (set! (-> s0-2 clamp-reg) (gs-reg64 clamp-1))
-                       (set! (-> s0-2 prims 9) (gs-reg64 alpha-1)))))
-                 (set! (-> level-login-state pos) (the-as uint 0))
-                 (+! (-> level-login-state state) 1))))))
-        (goto cfg-1))
-      (when (= (-> level-login-state state) (-> level-login-state elts))
-        (let ((v1-115 (-> loaded-level bsp)))
-          (cond
-            ((or (zero? (-> v1-115 actors)) (= (the-as uint current-login-pos) (-> v1-115 actors length)))
-             (set! (-> level-login-state pos) (the-as uint 0))
-             (+! (-> level-login-state state) 1))
-            (else
-             (let ((a0-36 (-> v1-115 actors data (the-as uint current-login-pos) actor)))
-               ;; (load-dbg "entity nav login: ~A~%" a0-36)
-               (entity-nav-login a0-36))
-             (+! (-> level-login-state pos) 1))))
-        (goto cfg-1))
-      (when (zero? (the-as uint current-login-pos))
-        (set! (-> level-login-state pos) (the-as uint 1))
-        (set! loaded-level loaded-level)
-        (goto cfg-78))))
-  ;; done!
-  (set! (-> loaded-level nickname) (-> loaded-level bsp nickname))
-  (if (nonzero? (-> loaded-level bsp nodes)) (set! *time-of-day-effects* #t) (set! *time-of-day-effects* #f))
-  (let ((f0-0 (-> loaded-level bsp unk-data-4))
-        (f1-0 (-> loaded-level bsp unk-data-5)))
-    (when (and (= f0-0 0.0) (= f1-0 0.0))
-      (set! f0-0 122880.0)
-      (set! f1-0 286720.0))
-    (set! (-> *subdivide-settings* close (-> loaded-level index)) f0-0)
-    (set! (-> *subdivide-settings* far (-> loaded-level index)) f1-0)
-    (set! (-> *subdivide-settings* close 3) f0-0)
-    (set! (-> *subdivide-settings* far 3) f1-0))
-  (load-dbg "init-vis~%")
-  (init-vis loaded-level)
-  (load-dbg "package load~%")
-  (load-required-packages loaded-level)
-  (set! (-> loaded-level status) 'loaded)
-  (set! loading-level global)
-  (set! (-> *level* loading-level) (-> *level* level-default))
-  (set! (-> *level* log-in-level-bsp) #f)
-  ; 0
-  ; (.mfc0 v1-154 Count)
-  ; (- v1-154 initial-timer)
-  (label cfg-78)
-  loaded-level)
+;; send-event-function, retail body verbatim except the valid?
+;; call replaced by gk-b84-process-valid? above.
+(defun send-event-function ((proc process-tree) (msg event-message-block))
+  (with-pp
+    (when (and (gk-b84-process-valid? proc)
+               (nonzero? (-> (the process proc) pid))
+               (-> (the process proc) event-hook))
+      (let ((pp-backup pp))
+        (set! pp (the process proc))
+        (let ((result ((-> (the process proc) event-hook) (-> msg from) (-> msg num-params) (-> msg message) msg)))
+          (set! pp pp-backup)
+          result)))))
+
+;; Build 84 (Attempt 9): scalar replacement for fill-using-line-sphere
+;; (collide-cache.gc), the Attempt-2 matrix-axis-sin-cos! pattern.
+;;
+;; ROOT CONVICTION (a9run3-a9run9): cam-string's :enter calls
+;; fill-and-probe-using-line-sphere, whose fill half is a VU-rlet
+;; body; on this backend the body faults inside its VU preamble
+;; (entry proven, the preamble's phase boundary never reached;
+;; signal 11 in the retail body, signal 7 in a verbatim replica;
+;; zero-move and real-move alike -- the small-move branch delegates
+;; to fill-using-bounding-box, itself a VU-rlet body of the same
+;; family). This is the same convicted class as Attempt 2's
+;; matrix-axis-sin-cos!: VU-rlet bodies fault on the slice backend
+;; with clean inputs. The replacement below is the retail body's
+;; semantics transcribed lane-by-lane from the VU ops:
+;;  - branch: any |ftoi(move_i)| > #x1000 (w vs 0) takes the full
+;;    path; otherwise set-from-point-offset-pad! + the retail
+;;    fill-using-bounding-box delegation, exactly as retail.
+;;  - full path: obj box = [min(start,end)-rad, max(start,end)+rad]
+;;    (xyz only; w = min/max of the w components), box4w = ftoi of
+;;    it; *collide-work* box4w = [(-rad,-rad,-rad), (rad+len,rad,
+;;    rad)] in the swept frame (w words = ftoi(vf0.w) = 1; the VU
+;;    original leaves them as register residue and no consumer
+;;    reads them); inv-mat columns are the orthonormal basis
+;;    (dir, perp, perp x dir) with perp = (-dir.y, dir.x, 0)
+;;    normalized in xy, or (dir.z, 0, 0) when dir.x = 0 (retail's
+;;    un-normalized special case, kept), and row 3 =
+;;    (-basis . start, 1 - (sx+sy+sz)) -- the w term is retail's
+;;    own accumulation, kept verbatim.
+;;  - tail: the same three conditional fill-from calls, verbatim.
+;; NOTE: fill-using-bounding-box and probe-using-line-sphere are
+;; VU-rlet bodies of the same family and are NOT replaced here;
+;; if they fault next, they are the named next wall of this class.
+(defmethod fill-using-line-sphere ((obj collide-cache) (arg0 vector) (arg1 vector) (arg2 float) (arg3 collide-kind) (arg4 process-drawable) (arg5 pat-surface))
+  (set! (-> obj ignore-mask) arg5)
+  (cond
+    ((or (> (abs (the int (-> arg1 x))) #x1000)
+         (> (abs (the int (-> arg1 y))) #x1000)
+         (> (abs (the int (-> arg1 z))) #x1000)
+         (> (abs (the int (-> arg1 w))) 0))
+     (set! (-> obj num-tris) 0)
+     (set! (-> obj num-prims) 0)
+     (set! (-> obj collide-with) arg3)
+     (set! (-> obj proc) arg4)
+     (let* ((sx (-> arg0 x)) (sy (-> arg0 y)) (sz (-> arg0 z)) (sw (-> arg0 w))
+            (mx (-> arg1 x)) (my (-> arg1 y)) (mz (-> arg1 z)) (mw (-> arg1 w))
+            (ex (+ sx mx)) (ey (+ sy my)) (ez (+ sz mz)) (ew (+ sw mw))
+            (len (sqrtf (+ (* mx mx) (* my my) (* mz mz))))
+            (inv-len (/ 1.0 len))
+            (dx (* mx inv-len)) (dy (* my inv-len)) (dz (* mz inv-len))
+            (bminx (- (fmin sx ex) arg2)) (bminy (- (fmin sy ey) arg2)) (bminz (- (fmin sz ez) arg2)) (bminw (fmin sw ew))
+            (bmaxx (+ (fmax sx ex) arg2)) (bmaxy (+ (fmax sy ey) arg2)) (bmaxz (+ (fmax sz ez) arg2)) (bmaxw (fmax sw ew))
+            (px 0.0) (py 0.0) (pz 0.0))
+       (if (= dx 0.0)
+           (set! px dz)
+           (let ((s (/ 1.0 (sqrtf (+ (* dx dx) (* dy dy))))))
+             (set! px (* (- dy) s))
+             (set! py (* dx s))))
+       (let ((cx (- (* py dz) (* pz dy)))
+             (cy (- (* pz dx) (* px dz)))
+             (cz (- (* px dy) (* py dx)))
+             (work *collide-work*))
+         (set! (-> obj collide-box min x) bminx)
+         (set! (-> obj collide-box min y) bminy)
+         (set! (-> obj collide-box min z) bminz)
+         (set! (-> obj collide-box min w) bminw)
+         (set! (-> obj collide-box max x) bmaxx)
+         (set! (-> obj collide-box max y) bmaxy)
+         (set! (-> obj collide-box max z) bmaxz)
+         (set! (-> obj collide-box max w) bmaxw)
+         (set! (-> obj collide-box4w min x) (the int bminx))
+         (set! (-> obj collide-box4w min y) (the int bminy))
+         (set! (-> obj collide-box4w min z) (the int bminz))
+         (set! (-> obj collide-box4w min w) (the int bminw))
+         (set! (-> obj collide-box4w max x) (the int bmaxx))
+         (set! (-> obj collide-box4w max y) (the int bmaxy))
+         (set! (-> obj collide-box4w max z) (the int bmaxz))
+         (set! (-> obj collide-box4w max w) (the int bmaxw))
+         (set! (-> work collide-box4w min x) (the int (- arg2)))
+         (set! (-> work collide-box4w min y) (the int (- arg2)))
+         (set! (-> work collide-box4w min z) (the int (- arg2)))
+         (set! (-> work collide-box4w min w) 1)
+         (set! (-> work collide-box4w max x) (the int (+ arg2 len)))
+         (set! (-> work collide-box4w max y) (the int arg2))
+         (set! (-> work collide-box4w max z) (the int arg2))
+         (set! (-> work collide-box4w max w) 1)
+         (set! (-> work inv-mat vector 0 x) dx)
+         (set! (-> work inv-mat vector 0 y) px)
+         (set! (-> work inv-mat vector 0 z) cx)
+         (set! (-> work inv-mat vector 0 w) 1.0)
+         (set! (-> work inv-mat vector 1 x) dy)
+         (set! (-> work inv-mat vector 1 y) py)
+         (set! (-> work inv-mat vector 1 z) cy)
+         (set! (-> work inv-mat vector 1 w) 1.0)
+         (set! (-> work inv-mat vector 2 x) dz)
+         (set! (-> work inv-mat vector 2 y) pz)
+         (set! (-> work inv-mat vector 2 z) cz)
+         (set! (-> work inv-mat vector 2 w) 1.0)
+         (set! (-> work inv-mat vector 3 x) (- (+ (* dx sx) (* dy sy) (* dz sz))))
+         (set! (-> work inv-mat vector 3 y) (- (+ (* px sx) (* py sy) (* pz sz))))
+         (set! (-> work inv-mat vector 3 z) (- (+ (* cx sx) (* cy sy) (* cz sz))))
+         (set! (-> work inv-mat vector 3 w) (- 1.0 (+ sx (+ sy sz))))))
+     (if (logtest? arg3 (collide-kind background))
+       (fill-from-background obj
+                             (method-of-type bsp-header collide-ray)
+                             (the-as (function collide-cache object none) (method-of-type collide-cache collide-cache-method-27))))
+     (if (logtest? arg3 (collide-kind water)) (fill-from-water obj (-> arg4 water)))
+     (if (logtest? arg3 (collide-kind cak-1 cak-2 cak-3 target)) (fill-from-foreground-using-line-sphere obj)))
+    (else
+     (let ((s2-0 (new 'stack-no-clear 'bounding-box)))
+       (set-from-point-offset-pad! s2-0 (the-as vector3s arg0) (the-as vector3s arg1) arg2)
+       (fill-using-bounding-box obj s2-0 arg3 arg4 arg5))))
+  (none))
+

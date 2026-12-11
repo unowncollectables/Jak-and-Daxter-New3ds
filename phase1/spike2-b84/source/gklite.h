@@ -229,6 +229,12 @@ void gk_threads_late(void);
 uint32_t gk_spawn_display(void);
 extern uint32_t gk_thread_starts, gk_thread_suspends, gk_thread_resumes;
 uint32_t gk_catch_begin_wrap(uint32_t tag);       /* the GOAL-visible gk-catch-begin */
+uint32_t gk_catch_new_wrap(void);                 /* Build 84 attempt 11: GOAL-visible
+                                                   * catch-frame 'new -- captures pp (r9)
+                                                   * in asm before C code can clobber it,
+                                                   * then calls bridge_catch_new */
+uint32_t bridge_catch_new(uint32_t pp, uint32_t alloc, uint32_t type_off, uint32_t name,
+                          uint32_t func, uint32_t params); /* its C half (gk_catch_new_wrap calls it) */
 uint32_t bridge_catch_alloc(uint32_t tag);        /* its C half (frame registration) */
 uint32_t gk_call3(const void* fn, const void* ee, uint32_t proc, uint32_t symtab,
                   uint32_t a0, uint32_t a1, uint32_t a2);
@@ -261,6 +267,14 @@ uint32_t bridge_blerc_one_fragment(uint32_t a0, uint32_t a1, uint32_t a2, uint32
                                    * setup-blerc-chains-for-one-fragment (mips2c
                                    * merc_blend_shape.cpp) as a C bridge */
 uint32_t gk_blerc_one_wrap(void); /* GOAL-visible form: args in r0..r5 (gk_asm.s) */
+uint32_t bridge_rpc_call(uint32_t port, uint32_t fno, uint32_t async_,
+                         uint32_t send_off, uint32_t send_size,
+                         uint32_t recv_off, uint32_t recv_size); /* Build 84
+                                   * attempt 8: the OVERLORD RPC bridge
+                                   * (gklite_dgo.c); GOAL reaches it through
+                                   * gk_rpc_call_wrap, which delivers args
+                                   * 5..7 from GOAL r4..r6 */
+uint32_t gk_rpc_call_wrap(void); /* GOAL-visible rpc-call: args in r0..r6 (gk_asm.s) */
 uint32_t gk_catch_arm_wrap(uint32_t frame_off);    /* GOAL-visible gk-catch-arm
                                * (gk_asm.s): capture + arm, 0 = armed,
                                * thrown code on landing */

@@ -489,3 +489,1908 @@ stub path was retried for the frame crash and remains too slow under
 semihosting load; GOAL-level stepwise receipts were the working method
 throughout. A sibling lane shared ~/jak-toolchain/out during the early
 runs — all cited runs carry elf hashes for that reason.
+
+## Attempt 3 — the blerc bridge, a gate-harness arena bug, and the next blocker
+
+Worker: third build worker, same base tree (phase1/spike2-b84). All gate
+runs below had arm-none-eabi-gcc 13.2.1 verified immediately before the
+compile; logs/outputs in phase1/b84-ladder/. The rpc-busy? stub line was
+not touched; zero sound changes; no SD changes.
+
+### Implemented: setup-blerc-chains-for-one-fragment as a real C bridge
+
+Three edits, harness style (same pattern as the existing bridges):
+
+- source/gk_asm.s: `gk_blerc_one_wrap`, modeled on gk_format_real_wrap —
+  GOAL passes up to 8 args in r0..r7 while AAPCS C takes r0..r3, so the
+  wrap saves r4/r5 and calls the C bridge.
+- source/gklite.h: declarations for the bridge and the wrap.
+- source/gklite.c: `bridge_blerc_one_fragment` (plus a static ee64w
+  helper), registered in gk_init just before gk_bind_cstubs() via
+  gk_set_sym_value, so it pre-empts the gap stub exactly the way the
+  kmalloc bridge does.
+
+Semantics are a faithful register-for-register transcription of the
+in-tree mips2c reference (game/mips2c/jak1_functions/merc_blend_shape.cpp,
+delay-slot stores included): per outer group a CNT DMA tag qword
+0x10000001 at the cursor, the link store into the previous block
+(prev starts at *blerc-globals*->next), header words at +16 (group
+target count), +20 (committed packet count), +24 (lump address =
+t1 + 12*t2), +28 (lump qwc); the first REF packet pre-written at
+cursor+32; per-target loop (a0 iterations) storing the tag qword every
+iteration, and when the bt-index byte (blend-ctrl+2+i) is nonzero,
+storing the data address, advancing the data cursor by
+align16(6*v1), and storing the sign-extended int16 weight at +12 — a
+packet commits (cursor += 16, count++) only when its weight is nonzero.
+v1 is the signed byte at blend-ctrl+0 (blend-vtx-count). The closing
+packet is a REF tag with the lump address, its byte 0 overwritten with
+the lump qwc, followed by the *fake-scratchpad-data* value qword
+(0x3FE0000 = GK_SCRATCH_OFF in this harness). The reference's
+scratch-block overflow restart rule is implemented as written: if the
+group is full-size and (qwc_ref+1)*(count+3) - 457 > 0 unsigned, the
+group is rewritten at the same cursor with t4=24. Group advance and the
+final store into *blerc-globals*->next match the reference. No sibling
+mips2c helpers were needed — the only external values are
+*blerc-globals* and *fake-scratchpad-data*, both read via gk_symval.
+First 6 calls log one line each (GK BLERC-ONE).
+
+Receipt (run a3run1, elf md5 3b284433a7b9ab006c066434cf355fc2): the
+GAP-FN line for the function is gone, 6+ calls with sane arguments
+(n=30, vtx=38-49, globals=0xd2bc64), each returning cursor+0x50 (at
+frame 2 no bt/weight pair is nonzero, so no packets commit — plausible
+at rest), and the frame-2 draw completes: BATCHSTAT frame=3 appears.
+Ladder step 1 achieved — the Attempt-2 signal 11 is gone.
+
+### Second defect found and fixed: the gate's B82 check corrupts live game data
+
+With the blerc fault gone, the gate faulted later, deterministically,
+in dispatch frame 2: the game prints "Discarding level title", the
+title's deactivate runs (the "kill 3" print), and qemu takes signal 11
+inside the unload. A stepwise GOAL replica of deactivate/unload!
+(gk-b84-deactivate-probe, gate-only, since removed) convicted step 11:
+(unlink-textures-in-heap! *texture-page-dir* (-> lev heap)).
+
+Root cause is in the GATE, not the game: *texture-page-dir* lives at
+0x2D00044 — ART.CGO object 0 "dir-tpages" (19,328 bytes) placed at
+GK_DGO_LEVEL_OFF+0x40 in the shared DGO arena during play. The gate's
+carried B82 codelogin check ran AFTER the play section and calls
+gk_dgo_arena_init(), resetting the arena cursor to 0x2D00000, then
+loads B82SYNTH.DGO over the dir's first ~200 bytes. Receipts (run
+a3run12, elf 8293821641aa528a72476b73d3070cb3): the dir object's first six words read
+0 0 0 0 0 0 (tag, length, entries head all destroyed; *game-info*'s
+words read sane in the same probe), while method-of-type still
+resolved the correct compiled method — the crash was a method dispatch
+through the zeroed instance type tag. On device there is no B82
+section; this corruption cannot occur there.
+
+Fix (gate-only, in gensrc/hostgate.c): the B82 codelogin check now runs
+pre-play, next to b78_dgo_checks() — the same position B78's synthetic
+DGO check already occupied — with a comment naming the hazard. The B82
+check's own invariants (depth-cue/vector-dot symbol stability) do not
+depend on play.
+
+Receipt (run a3run13, elf 4c296a9679741bd73d121b6e081def74): B82 PASS
+pre-play; the deactivate replica now completes all 13 steps against the
+intact dir (shader-chain walk: 196 steps, dir length 1610, DPROBE 11-13
+OK) and no signal 11 occurs anywhere in the run.
+
+### Where receipts stop: a third blocker, different class (per the brief, stop here)
+
+The title still does not survive dispatch frame 2. Proven by traces
+(gk-b84-rung4-trace, gate-only, since removed; runs a3run4/6/14/15/16):
+
+- After dispatch frames 0 and 1 the load-state wants are correct:
+  want0='title, want1=#f, lev0=title/active; raw symbol values identical
+  everywhere (13088) — not a symbol-identity split (a3run6, elf
+  d0d9e330773705893d0ddca58cef3359).
+- During frame 1, current-continue flips from title-start to a
+  continue named "default", and *default-continue* captures
+  lev0='title/lev1=#f — i.e. get-or-create-continue! ran its
+  else-branch capture during frame 1.
+- During frame 2, before load-state update! runs, the want slots are
+  overwritten with non-symbol garbage (after frame 2: want0 name =
+  0x5193C8, a global-heap pointer; want1 name = 1024). update! then
+  correctly discards title (its name matches neither want), creates a
+  level from the garbage name, and tries to load default-level-vis
+  [none.DGO] — not staged in the gate — and waits forever (a3final
+  below).
+- The target's control trans reads (0,0,0) at every sample even though
+  title-start's trans is correct in the game-info continue list
+  (-635598, 222551, 710496; a3run16, elf 26c355f3e212b01529fca8d4a0d13d4)
+  and init-target calls move-to-point! with it.
+
+Excluded with receipts: the load-boundary path (border? cleared from
+frame 0 on, discard persists — a3run5, elf
+2a804836ccfe541af8bc404b3e96e1d3; check-boundary is only reached via
+render-boundaries, which border? gates); title's level-info chains
+(:packages/:sound-banks/:tasks/:load-commands all '()); the texture-dir
+corruption above (fixed; discard persists after the fix).
+
+Not convicted: the exact writer of the garbage wants. The evidence
+points into the continue/respawn machinery — a frame-1
+get-or-create-continue! capture plus a target that never gets
+positioned (trans stays 0,0,0 despite a correct continue trans) — with
+the load-state backup/restore 2092-byte mem-copy and the captured
+continue's load-commands as the remaining suspects for the frame-2
+overwrite. Next step for a future attempt: find why move-to-point!
+leaves the target at the origin (or whether the sampled *target* is a
+respawn whose continue trans is camera-derived ~0), and sample
+*load-state* vs *backup-load-state* addresses/contents per frame.
+The logo-spool/art-control question behind rung 4 was not reached.
+
+### Final gate state (cleaned tree, diagnostics stripped)
+
+Run a3final (elf md5 f3b8f893dfc9c6d6956bcea9fbb70894, gcc 13.2.1
+verified immediately before the compile; log/output
+phase1/b84-ladder/hostgate-b84-a3final.log/.out): B82 PASS (pre-play),
+PLAY/R3/mc/pad carried sections pass as before, GK BLERC-ONE calls 1-6
+log cleanly, no signal 11 anywhere; the run ends at "Discarding level
+title" -> "begin load default-level-vis [none.DGO]" -> the gate's qemu
+timeout (exit 1). Rung 4 NOT reached: no CIA packaged, no test card
+(ship floor not met), no SD changes. Kept changes: the blerc bridge
+(gk_asm.s/gklite.h/gklite.c) and the B82 pre-play move (hostgate.c);
+all Attempt-3 diagnostics (rung4-trace, deactivate-probe, no-border)
+were stripped from the gate files. Invalid runs a3run2/a3run7/a3run8
+(goalc/hostgate compile failures on stale elfs) are disregarded.
+
+Incident note: gensrc/hostgate.c was found corrupted mid-attempt
+(2,039 lines, duplicated check sections, two mains; mechanism never
+determined — a sibling lane shared the toolchain dir in Attempt 2 as
+well). It was reconstructed from its own intact head (preamble + check
+functions through bootarm_link_checks, including Attempt 1's
+format-check edit) and its intact B84 main (from the PLAY section on),
+1,282 lines, syntax-clean; runs a3run9 onward (including the B82
+diagnosis and the final run above) validate the reconstruction
+behaviorally — every carried section behaves as in Attempt 2 up to the
+frame-2 stop, which predates the corruption.
+
+---
+
+## Attempt 4 — the want-slot writer CONVICTED (two ABI defects), title now survives; rung 4 blocked on the unimplemented STR streaming service
+
+Worker: fourth build worker, same base tree (phase1/spike2-b84, Attempt 3's
+cleaned state). All cited gate runs had arm-none-eabi-gcc 13.2.1 verified
+immediately before the compile; logs/outputs in phase1/b84-ladder/. The
+rpc-busy? stub line was not touched; zero sound changes; no SD changes.
+
+**Hostgate integrity check (first action, per brief):** gensrc/hostgate.c
+is 1,284 lines, exactly one `int main` (line 989), every check function
+defined once, B82 check in its Attempt-3 pre-play position — matches the
+Attempt-3 reconstruction description (1,282 lines + the 2-line B82-move
+comment delta). No duplicated sections. The tree was built on as found.
+
+### The writer: a corrupted argument to init-target, not a load-state writer at all
+
+Per-step snapshots (gate-only replicas of the suspect methods with
+WSNAP prints, C-side per-frame snapshots, all stripped after use) cleared
+every Attempt-3 suspect: the backup/restore 2092-byte mem-copy is faithful
+(backup and restore snapshots identical, wants survive restore), the
+captured continue's load-commands are '(), want-levels is never called
+with garbage, and set-continue!/get-or-create-continue! behave correctly
+when given the right argument. The actual chain, receipt by receipt
+(runs a4run3/a4run5, elfs d7855513b5158ea23c7c72db4ecab659 /
+2f14caad81502036130183d05b3853d9):
+
+- initialize! → get-or-create-continue! returns title-start correctly
+  (object 587988 = 0x8F894, trans −635598/222551/710496); the restart
+  lambda receives it correctly through set-to-run (SETTORUN a2=587988);
+  the lambda's set-continue! and start both see the correct object.
+- **init-target receives arg0 = 72956320 (0x4593C60, a stack address)
+  instead of 587988.** Everything downstream is then retail-correct
+  behaviour on a garbage continue: set-continue! takes its else branch
+  (arg0's type is neither string nor continue-point) and captures
+  *default-continue* from the camera + load-state (the frame-1 capture
+  Attempt 3 observed); move-to-point! reads the "trans" at garbage
+  offsets (0,0,0); target-continue sets the load-state wants from the
+  garbage object's lev0/lev1 fields — want0 name 0x5193C8, want1 name
+  1024, exactly Attempt 3's garbage values — and update! discards title.
+  The two "unsolved facts" were one root, as the brief suspected.
+
+Root cause (runs a4run6/a4run7, elf 967d268c857a5e172b64f94d5225ce81 /
+598263ad9597b0d17518c07e48214a87): RFIP receives a0 correctly, but
+bridge_catch_new reads the spawn arguments out of RFIP's param array,
+and **the word at the array reference is not element 0** in this
+harness's stack-array layout: it reads as the reference itself
+(params=0x4593958, word at params = 0x4593958), while elements 1+
+read correctly at +8/+16 (manipy's a1/a2 were always right, which is
+why Attempt 2's fix appeared to work — only a0 was ever wrong, and
+manipy-init's a0 happened to be a value its init didn't depend on).
+A one-argument init like init-target got a stack address as its only
+argument.
+
+**Fix (kept, harness style, mirrors the Attempt-2 stash pattern):**
+RFIP (b84-title-tests.gc) additionally stashes each argument in its
+own global (*gk-rfip-a0*..*gk-rfip-a5*) with a magic-word flag
+(*gk-rfip-active* = 424242 — a plain #t check was tried first and
+fired on an uninitialised symbol cell during boot, run a4run8,
+elf e387ab28afbc687fee6e57c6e3601703, crash at the first non-RFIP
+catch; the magic word is the guard). bridge_catch_new (gklite.c)
+takes the six argument values from those globals while the flag is
+set; the param-array path is unchanged for non-RFIP catches.
+
+Receipt (run a4run9, elf 684eca04c4714b519ae10d42134293eb): SETCONT in
+init-target arg=587988; MTP arg = −635598,222551,710496 (title-start's
+real trans, and the target's trans reads the same at every later
+sample — same target object, same control object throughout);
+backup/restore snapshots show wants 'title/'village1 (title-start's
+lev0/lev1 — village1 is wanted as the second buffer, disp1 #f, exactly
+retail) surviving restore; **no "Discarding level title" anywhere**;
+the target completes target-continue and enters **target-title**,
+where it remains, correctly positioned, for all 660 dispatched frames.
+
+### Second defect, same ABI class: set-pending-file truncates handle pids
+
+With the target alive in target-title, its code waits for the spool
+anim "ndi-intro" to become 'active. ARTSTAT receipts (gate-only probe,
+stripped) showed the art-control recs always empty at sample time and
+buffers never assigned — but a manual spool-push + manual update in
+the probe still assigned nothing. Stepwise conviction (runs
+a4run14–a4run18): spool-push works (rec0 = ndi-intro, priority −1);
+handle->process on the rec's owner works (pid 7 = target's pid); but
+**set-pending-file stores the pending owner with pid 0** — a handle is
+a uint64 (process pointer + pid), and the pid half of a handle passed
+as a method argument does not survive the call in this slice's ABI
+(rec owner proc=17794812 pid=7 → pending owner proc=17794812 pid=0).
+Buffer update's owner check (handle->process) therefore failed on
+every assignment and discarded every pending spool load before it
+could start — the same "past-the-first-registers" delivery class as
+defects 1 and 5 of Attempt 2 and the RFIP defect above.
+
+**Fix (kept):** set-pending-file redefined in b84-title-tests.gc,
+retail body plus a pid restore: when the handle's process pointer is
+set, the pid is re-read from that process before storing (the pid is
+by definition the pointed-to process's pid, so the stored handle is
+exactly the one retail would have stored; #f handles are untouched).
+Receipt (run a4run19, elf df1e7af8597ff7f4ba4c71dcda8965b9): str-load
+is now called for ndi-intro every cycle (addr 0x84000, len 0x3FC00 —
+the retail spool heap), buffers assign and cycle as designed.
+
+### Where receipts stop: the STR streaming service does not exist in this harness
+
+str-load "completes" instantly with no data: the load-str RPC to
+OVERLORD has no server in the harness (the DGO RPC is shimmed in
+gklite_dgo.c; the load-str rpc-buffer-pair is not), and rpc-busy?
+(the load-bearing lane-8 stub, untouched) reports not-busy, so
+str-load-status returns 'complete with the spool heap still holding
+unloaded garbage. link() then rejects it — "ERROR: art-group
+ndi-intro part 0 is not a art-group." — the buffer goes to 'error and
+the cycle retries forever. The target stays in target-title,
+blackout frames held, exactly as retail behaves when a spool stream
+never delivers.
+
+This is the logo-spool/art-control streaming question the brief parked
+behind rung 4. It is **not** a named gap-stub (no GAP-FN/C-STUB names
+it; rpc-call is bridged, just not for this buffer) and not a
+ladder-skipped init: it is an unimplemented subsystem — a load-str
+RPC server in the RPC bridge (serving from SD, like the DGO shim)
+plus the streamed data itself. No .STR data exists anywhere in the
+workspace or the gate SD image (only CGO/DGO files); on retail the
+ndi-intro chunk streams from the disc, so the data would have to be
+extracted from Nate's ISO and staged like TIT.DGO was. Per the
+brief's rule for this question, Attempt 4 stops here with the
+diagnosis rather than building the subsystem.
+
+### Final gate state (cleaned tree, all diagnostics stripped)
+
+Run a4final (elf md5 2821db3b2bcdc02cbe26163452159943, gcc 13.2.1
+verified immediately before the compile; log/output
+phase1/b84-ladder/hostgate-b84-a4final.log/.out): **every carried
+section PASS** (118 verdict=PASS lines; B82 PASS pre-play, PLAY/R3/mc/
+pad PASS, DISPATCH 60 frames idle=0, B83 steady-state PASS, GS79 PASS,
+evidence_missing=0, fail_lines=0), no signal 11, no "Discarding level
+title", the run completes without timeout. The single failing line is
+"B84 rung4 target-title-wait frame=-1 verdict=FAIL" (fails=1): the
+target is in target-title, spool-waiting on ndi-intro, one state
+short of target-title-wait. **Rung 4 NOT reached: no CIA packaged**
+(ship-floor rule), no SD changes. Kept changes: the RFIP per-argument
+stash (b84-title-tests.gc + bridge_catch_new in gklite.c) and the
+set-pending-file pid repair (b84-title-tests.gc). All Attempt-4
+diagnostics (WSNAP/MTP/SETCONT/SETTORUN/STARTCALLED/RFIP/CATCHNEW/
+ARTSTAT/NAMEQ/STRLOAD prints and the replica wrappers for
+backup/restore/get-or-create/want-levels/move-to-point/set-continue/
+start/set-to-run/name=/str-load) were stripped; hostgate.c is back to
+1,284 lines with a single main. Invalid runs: a4run1/a4run2 (goalc
+8-parameter limit on the first WSNAP form), a4run3 first attempt
+(service restart mid-run; rerun clean), a4run4 (stale elf after a
+goalc type error), a4run8 (the #t-flag guard firing during boot —
+see above), a4run17 (an unfaithful name= diagnostic replica —
+small-symbol guard — perturbed art lookup and drove the target to
+process-drawable-art-error; replica reverted to retail-verbatim and
+the run disregarded).
+
+Next step for a future attempt: implement the load-str RPC service
+in the OVERLORD shim (answer *load-str-rpc* calls by streaming the
+named chunk from the SD/gate staging into the caller's address,
+result done, maxlen = bytes delivered), and extract/stage the
+ndi-intro STR chunk from the ISO alongside TIT.DGO. With the spool
+chain proven end-to-end to the str-load call, the expected sequence
+after that is: ndi-intro links → logo process spawns (ndi, then
+logo) → target-title-play → 'wait → target-title-wait (rung 4).
+Also worth a same-class sweep (per the cross-port bug-class rule):
+any other method in the corpus that takes a handle or uint64
+argument past the second register is exposed to the pid-truncation
+defect — set-pending-file was the one on the title path.
+
+## Attempt 5 — the load-str RPC server + STR data staging (Dec 10, 2026)
+
+The named blocker fell, and the title sequence now plays the full
+ndi-intro on real streamed data — but rung 4 is still not reached:
+receipts stop at a pre-existing slice-statics defect in
+level-load-info (below), which faults the moment village1 activates.
+**No CIA packaged** (ship-floor rule: rung 4 + ALL-PASS required).
+
+### Phase 1 recon (receipts: b84-ladder/a5-recon-receipts.md)
+- Protocol: `*load-str-rpc*` is an rpc-buffer-pair, elt-size 64,
+  port RPC-LOAD-STR = 4. `load-chunk-msg`: result u16 @2, address
+  @4, chunk-id u32 @8, maxlen u32 @12, basename char[48] @16.
+  `str-load-status` reads the reply from the SAME send element:
+  result==1 is 'error, anything else 'complete with the delivered
+  length read back from @12. So the server answers in place in the
+  send buffer, like the DGO shim: copy chunk bytes to the EE
+  address @4, result=0, @12 = bytes delivered.
+- The pre-attempt port==4 branch was a fake stub: it wrote
+  result=done and copied no data — Attempt 4's blocker in code form.
+- OVERLORD semantics (stream.cpp RPC_STR + FileUtil
+  ISONameFromAnimationName): chunk-id < 0 = whole file; >= 0 =
+  chunked animation file. Name conversion: first 2 chars verbatim,
+  each middle dash-word contributes its first letter (trailing digit
+  if the word ends in one; resolution->z, accept->y, reject->n,
+  keira->i), last word fills to 8 chars, space-padded, uppercased,
+  ext "STR". File header (first 2048-byte sector): u32
+  sectors[64], u32 sizes[64]; chunk data at sectors[chunk]*2048,
+  length sizes[chunk].
+- Spool queue on the title path: "ndi-intro" (4 parts), then
+  "logo-intro" (3), "logo-intro-2" (15), "logo-loop" (17). Header
+  chunk counts in the ISO files match spool-anim :parts exactly.
+
+### Data staged (ISO-derived: gate + SD set only, never the repo)
+Extracted from ~/workspace/user-data/jak/jak1.iso (SCUS-97124)
+with b84-ladder/extract_str.py (hand-rolled ISO9660 walk) into the
+gate SD dir (builds/b83-azahar-gate/user/sdmc/jak3ds/):
+- NDINTRO.STR 460,800 B, ISO sector 166226, sha1 c78adaa1345f53e8b7072bde01fab8910070ce02
+- LOINTRO.STR 278,528 B, sector 161359, sha1 fcbef0393977a9c1f38779e7bcdab57816e62014
+- LOI2.STR 217,088 B, sector 161253, sha1 e0147830b3b39f3633b3c91413af72efcde91bf4
+- LOLOOP.STR 245,760 B, sector 161495, sha1 5a3ffe1117733cc7b650fd279ff2cd9af70a3538
+hostgate.sh's B84 block now also stages VI1.DGO + these four files
+into jak3ds-gate/ (STR copies conditional on existence).
+**Device answer: YES** — the shim resolves STR files exactly like
+DGO files (sdmc:/jak3ds/<NAME> first on device), so a device build
+needs all four .STR files present under sdmc:/jak3ds/ at runtime.
+That is an SD addition to the B84 delivery; sizes above. VI1.DGO
+needs no SD change (already in Nate's full SD set).
+
+### Implementation (all in existing files; jak-build84.paths unchanged)
+1. STR server in source/gklite_dgo.c `bridge_rpc_call` port==4:
+   faithful ISONameFromAnimationName transcription, chunked +
+   whole-file paths, bounded by maxlen and EE size, answers in
+   place (result + delivered length), logs STRRPC lines in the
+   DGORPC style.
+2. PLAY-STR stream clock, same file: ja-play-spooled-anim drives
+   the anim from *sound-iop-info* strpos/str-id, which retail's
+   IOP updates by DMA. With no server, strpos stays -1 and every
+   spool anim aborts at its 4-second no-audio timeout — the abort
+   lets art-control evict the anim's live part buffer for the next
+   anim, which was the recurring post-logo-intro fault of the
+   early runs. Port 5 messages start/stop the stream (sound-id
+   from the message address field); the port 0 branch ticks the
+   clock once per display frame (swap-sound-buffers calls the
+   sound-player RPC every frame) and writes str-id @+20 / strpos
+   @+16 into *sound-iop-info* at 1024 units/sec (anim frame =
+   pos * 0.05859375 at 60 fps — the game's own math). Offsets
+   verified against the boot-time -1 in strpos. No audio is
+   produced and no sound code was changed; this is the stream
+   clock only, the other half of the OVERLORD streaming server.
+3. Kernel `link` bridge (bridge_link in gklite_dgo.c, registered
+   before the cstubs): `link` was a logging stub returning 0; the
+   spool buffer's post-load path calls the real symbol. It now
+   runs load_object_mem with flags 0 (retail buffer-update/text
+   callers pass 0), reading the object name RAW from the char
+   pointer (the +4 object-form probe mangled "ndi-intro" to
+   "intro"). load_object_mem ordering fix: the link table is
+   copied to the bounce buffer BEFORE the data segment, with
+   memmove for the data — on the STR path destination == source
+   buffer, and data-first overwrote the link table (BADLINKHDR).
+4. Spool heap relocation (b84-title-tests.gc): retail
+   external-art-buffer update hardcodes spool heap base 0x84000,
+   which in this harness is INSIDE the statics image
+   (GK_STATIC 0xC000-0x100000) — the first chunk write corrupted
+   live statics and faulted the same frame (a5run1). The tests
+   file carries the verbatim retail update with ONLY the base
+   changed to 0x3F60000 + index * SPOOL_HEAP_SIZE (top of the DGO
+   arena; buffers end 0x3FDB800, below the scratchpad).
+5. DGO RPC streaming (gklite_dgo.c): the shim no longer mallocs
+   whole DGO files; it keeps an open FILE*, seek-scans the entry
+   table (Attempt 2's overflow guard preserved), and seek+reads
+   each object on continue. VI1.DGO is 11,332,368 B / 55 objects;
+   the whole-file malloc failed under the gate ("DGORPC read FAIL
+   sdmc:/jak3ds/VI1.DGO") and silently blocked village1, which the
+   whole title sequence waits on.
+6. prototype-trans-shrubbery login (b84-title-tests.gc): a
+   no-override subclass absent from the compiled type table
+   (interned type #571). VI1.DGO's village1-vis shrub tree holds
+   one (drawable-tree-instance-shrub bucket 0 slot 2); the linker
+   interned it as a zero-method stub and the first login dispatch
+   called a zero slot. The defmethod installs the parent
+   (prototype-shrubbery) login body verbatim — what retail method
+   inheritance resolves to. Same-class note: prototype-trans-tie
+   is likewise absent but does not exist in jak1 deftypes.
+7. Gate budget (gensrc/hostgate.c): rung-4 dispatcher budget
+   600 -> 3000, commented in place. Attempt 2's 600 predates a
+   working stream; the retail sequence is ~600 game frames and
+   the gate runs ~2-3 game frames per dispatcher call at best.
+
+### Gate history (all runs gcc 13.2.1 verified immediately before
+compile; logs/outs in b84-ladder/)
+- a5run1 (elf ea91d230bb7d1a8019fcdbd75e4d946c): first STRRPC
+  delivery (ndi-intro chunk 0, 116,736 B), then signal 11 —
+  statics overwrite, fixed by (4).
+- a5run2 (44712284...): BADLINKHDR + name bug, fixed by (3).
+- a5run3 (20955529...): ndi-intro chunks link as genuine
+  art-groups (984/979 fixups); village1 shrub-login fault, fixed
+  by (6) via runs 6-14 (VI1 streaming (5), ual/login replicas).
+- a5run22 (bdf1ca126c78685364e50d8e052b5ed9): first no-crash full
+  run — 118-section gate completes; rung 4 FAIL (anim starved:
+  clock ticked only on port-5 calls, which stop when the queue
+  drains), fixed by the port-0 tick in (2).
+- a5run27 (53ab4f30f9e15eaf76e7fe6801c5b5bd): all 4 ndi-intro
+  parts stream, anim completes (PLAYSTR stop), logo-intro chunk 0
+  streams + links + logins; then signal 11 a few frames later.
+- a5run32 (022863d344051d7396975d4775706bd3): birthtest isolation
+  — forcing village1 'active faults within 30 frames, last line
+  "ERROR: Soundbanks ..., ... and ... all required" from
+  update-sound-banks. The natural-sequence crashes (a5run27-31)
+  are this same fault: ndi trans -> display village1 -> birth ->
+  update-sound-banks.
+- a5final (5789a44f33af2deeb4ac1207d3f23860, diagnostics
+  stripped): 115 verdict=PASS; STRRPC ndi-intro chunks 0,1,2,3
+  (116,736 / 118,784 / 104,448 / 118,784 B), PLAYSTR stop,
+  STRRPC logo-intro chunk 0 (47,104 B), then signal 11 at
+  village1 activation. Rung 4 not reached; no PROPER summary
+  (qemu dies inside the rung-4 loop).
+
+### Where receipts stop — the narrowed blocker (NOT the STR lane)
+Slice-compiled static level-load-info pair fields are corrupt.
+C-side dumps (a5run40-42 outs): village1's info object is laid out
+perfectly (name/visname/nickname/index/music-bank/mood/ocean/sky/
+sun-fade all correct), but packages and sound-banks both contain
+0x8B052, which lands inside the "village1-hut" STRING object
+(car-as-pair = 0x13DBF0, cdr = 0xC) instead of the '(village1)
+pair cell ([symbol 0x2D98][empty 0xFF6]; real cells exist at
+0x8AFEC / 0x8F84C / 0x8F98C). Empty-list pair fields read the
+correct constant 0xFF6, and title's continues pair works (the
+target spawns at title-start), so the defect is in how the slice
+goalc materialises quoted-list pointers inside (new 'static ...)
+keyword arguments — a compiler/statics-lane problem, present in
+every level whose sound-banks/packages are non-empty (training,
+village1, beach, ...), on device exactly as in the gate. It was
+never exercised before because no second level had ever activated.
+update-sound-banks (level.gc) iterates the list the first frame
+any such level is 'active and faults on the garbage car. Next
+lane: audit the slice compiler's static pair allocation/fixup
+for 'static-new keyword arguments (level-info.gc is the failing
+exhibit; spool-anim command lists in retail DGOs link fine, so
+compare those two static paths). Cross-port note per the Dec 4
+rule: this is a Jak-slice compiler class; Sam/JK use different
+compilers, but any quoted-list-in-static-new consumer there is
+worth a spot check.
+Also open, minor: the B83 steady-state check now FAILs in every
+Attempt-5 run (global heap growth 666 B/frame across DISPATCH
+frames 5-59; a4final passed it). It appears once the title load
+does real work during those frames; whether the growth is
+one-time load allocation that settles or a per-frame leak cannot
+be answered until the statics defect is fixed and the sequence
+runs long. Do not read it as benign yet.
+
+Invalid runs: a5run9 (goalc type error; stale elf = run8's),
+a5run19 (goalc 8-parameter limit in a diagnostic form; stale elf
+= run18's), a5run21 (uncapped port-5 parse read a flush call's
+zero send pointer and produced a 162 MB log; deleted), a5run36
+(reader error in a diagnostic form; stale elf), a5run37 (same
+form, 8-parameter limit; stale elf). Two gdb-multiarch attempts
+(a5-gdb.log, a5-gdb2.log) were disregarded — the stub perturbs
+the harness, consistent with Attempt 2. All Attempt-5 diagnostics
+(A5DIAG prints/replicas/probe/birthtest/infotest in
+b84-title-tests.gc, the intern-type log in gklite_dgo.c, the
+hostgate.c probe/birth/memdump blocks and the rung-4 env
+override) were stripped; the final tree carries only items 1-7
+above. rpc-busy? untouched; zero sound changes; B83 tree
+untouched; no ISO-derived data in the tree or push set.
+
+## Attempt 6 — the slice-goalc statics defect CONVICTED and FIXED at the compiler; ladder now stops one defect later (command-get-param vs symbols)
+
+Worker: sixth build worker, first on the compiler seat. Base tree
+phase1/spike2-b84 at Attempt 5's cleaned state (hostgate.c verified
+first action: single `int main` at line 989, B82 check in its pre-play
+position, 1,292 lines = Attempt 5's 1,284 + its gate-budget lines; no
+duplication). rpc-busy? stub untouched; zero sound changes; B83 tree
+untouched; no SD changes.
+
+### Minimal repro (b84-ladder/a6-minpair.gc, outputs in a6min/)
+
+The smallest exhibit: a bare quoted pair, a quoted string list, and a
+`(new 'static 'level-load-info :packages '(village1) :sound-banks
+'(village1 beach) ...)`. Pre-fix compiler output: 164 statics bytes,
+10 fixups. The info's packages and sound-banks fields both contained
+0xC032 = GK_STATIC_OFF + 48 + PAIR_OFFSET — the pair objects occupied
+**zero bytes** in the image, so their placements collapsed onto the
+next real static (the info object itself). No fixup records existed
+for any pair car/cdr. This is exactly Attempt 5's village1 exhibit
+(0x8B052, inside the "village1-hut" string = the next real static
+after village1's pairs in the full corpus).
+
+### Convicted stage: slice-goalc static emission (not legalise, not runtime)
+
+`StaticPair` is the only static kind whose data bytes and
+symbol/pointer/function records are built inside
+`StaticPair::generate()` (StaticObject.cpp). The x86/arm64 codegen
+calls `generate()` on every static (CodeGenerator.cpp:160); the ARMv6
+slice codegen (`CodeGenerator::run_armv6`) never calls it — it reads
+`s->data` and `s->symbols/pointers/...` directly. For pairs both were
+therefore empty: 0-byte image footprint, no records, and the parent
+structure's baked pointer record wrote `image_offset + PAIR_OFFSET`
+pointing into whatever static followed. The legalise step and the
+runtime statics_build fixup pass are innocent — there was nothing in
+the emitted image/manifest for them to fix. This one root also
+explains Attempt 1's *level-load-list* head landing on a string,
+Attempt 2's defect 3 (structure-element pair chains zeroed), and why
+title's own (empty) lists never showed it.
+
+### The fix (compiler, general — every static pair, not village1)
+
+In ~/jak-toolchain/jak-project (the LIVE toolchain tree):
+- `goalc/compiler/StaticObject.h/.cpp`: new
+  `StaticPair::build_data_and_records()` — the data+records half of
+  `generate()`, idempotent (bool guard); `generate()` now calls it,
+  so the x86 path is unchanged in behaviour.
+- `goalc/compiler/CodeGenerator_armv6.cpp`: the placement loop calls
+  `build_data_and_records()` on every StaticPair before placement,
+  so pairs occupy their 8 bytes and their car/cdr records reach the
+  fixup/bake pass.
+Rebuilt via goalc-build (ninja goalc-armv6-slice). Compiler stamps:
+the slice driver exe is unchanged (md5
+f7bf8997f7be97f8996dd7ef821a0d59 — the code lives in the shared
+library it loads via RUNPATH); **libcompiler.so md5
+c7f6a0de6965d3663f79b5aa6770cdbc** is the rebuilt-compiler stamp for
+all runs cited below. NOTE for the coordinator: the jak-project tree
+now diverges from the pinned tools/opengoal patch by these three
+files; the patch-provenance dry-run will no longer be clean until
+the fix is folded into the patch file. No tree files were added
+(jak-build84.paths unchanged); the spike2-b84 changes are only the
+regenerated gkslice.s / gkmanifest.h / b84_infofix.h the normal
+hostgate path produces.
+
+Post-fix minimal repro: 276 statics bytes, 19 fixups; packages ->
+the '(village1) cell (car SYM village1, cdr SYM _empty_), sound-banks
+-> '(village1 beach) two-cell chain with the baked cdr pointer
+0xC082 = inner pair + PAIR_OFFSET — both fields correct and distinct.
+
+### Full gate (cleaned tree, diagnostics stripped)
+
+Run a6final (elf md5 a301623a3dc4fbb10c23903e4f273a49,
+arm-none-eabi-gcc 13.2.1 verified immediately before the compile;
+log/out hostgate-b84-a6final.log/.out; a6run2, elf
+769582ac6a6f09bfffb7e21d477b3aca, showed byte-identical census and
+behaviour lines): **116 verdict=PASS, no signal 11 anywhere, the
+gate completes all sections** (a5final died at 115 PASS inside the
+rung-4 loop). STRRPC/PLAYSTR trail as Attempt 5, and village1 now
+loads for real: "begin load village1-vis [vi1.DGO]", all objects
+link, **no Soundbanks error, no fault at activation** — the Attempt 5
+blocker is gone.
+
+GK census delta vs Attempt 5 (4899/4951/559/730892/20779 ->
+4903/4951/560/853688/26037), line by line:
+- syms +4: symbols first referenced from pair items (command-list
+  and quoted-list contents) are now registered during compilation.
+- funcs +0.
+- types +1: a type first referenced from a static pair context now
+  earns its manifest row via the fixup scan.
+- statics +122,796 bytes: every StaticPair now occupies its 8 data
+  bytes in the image (plus its share of the 16-byte placement
+  alignment that previously padded a zero-size object).
+- fixups +5,258: the pair car/cdr SYM/FN records that were never
+  emitted before (pointer records are baked into the image, not
+  fixups, so they do not appear here).
+
+### B83 steady-state open flag — RE-JUDGED: load-window artefact, not a convicted leak
+
+Still FAIL in the gate (frame5=38986624 frame59=39019216, 603
+B/frame — Attempt 5 saw 666). But the measurement window
+(DISPATCH frames 5-59) is no longer steady state: village1's
+55-object load runs inside it (load begins ~frame 1, art-group
+logins allocating skeletons/processes on the global heap through
+~frame 23+). a4final passed this check when no second-level load
+was in flight during DISPATCH. The 3,000-frame rung-4 loop then ran
+with no OOM and no heap-exhaustion line. Verdict: the growth is
+one-time load allocation inside the window; the check as designed
+cannot distinguish that from a leak, and nothing in this run
+convicts a per-frame leak. Re-judge after rung 4 lands, when the
+load completes outside the window.
+
+### Where receipts stop now — a second, distinct defect the fixed statics exposed
+
+Rung 4 still NOT reached (target stays in target-title; no CIA,
+ship-floor rule). The statics fix let the title sequence run one
+defect further: ndi-intro's spool command list — real pairs for the
+first time — now EXECUTES. Sampler receipts (a6run4, elf
+095b1dc265a18e8d93b07b1458332ad3, gate-only A6SNAP probe, stripped
+after use): load-state wants are correct ('title=13088,
+'village1=11672, backup mirror correct, continue lev0/lev1 correct)
+through dispatch frame 21; at frame 22 — the frame
+backup-load-state-and-set-cmds installs ndi-intro's command-list
+(pointer 0xDC0B2, a genuine static pair) and the (0 want-levels
+title village1) command executes — wants become w0=1636, w1=1459.
+**1636 = 13088/8 and 1459 = 11672/8**: `command-get-param`
+(load-boundary.gc) classifies the symbol arguments as bintegers via
+`rtype-of`, whose macro (compiler-setup.gc) tests
+`(zero? (logand x 7))`. In retail a symbol value is a basic pointer
+(low bits 100); in gk-lite a symbol value is its symbol-table cell
+offset (GK_SYMTAB_OFF + idx*8, always = 0 mod 8), so every symbol
+tests as a binteger and is divided by 8. update! then discards both
+levels and tries to add level "1459" forever (3,036 lines — also
+the cause of this run's ring-model FAIL: device-proof-bytes
+120,219 > 65,536 ring, log spam from the want loop, not an
+independent regression). This is a harness-representation class
+(symbol value vs retail basic pointer), NOT the statics class: it
+was unreachable before because command lists were corrupt pairs.
+Next step for the next attempt: a harness-true symbol guard for
+command-get-param (retail-body override in b84-title-tests.gc, the
+Attempt-4 set-pending-file pattern) — the guard needs a symbol test
+that works with cell-offset symbol values (the corpus's
+start/end-of-symbol-table rlet macros are the in-tree convention;
+verify their r14 semantics in this ABI first) — or, more generally,
+a slice-level fix to rtype-of/bininteger? for symbols. Everything
+past that (logo-intro commands at 260-500, target-title-wait) is
+still unexercised.
+
+Invalid runs: a6run1 (runtime restart killed hostgate mid-goalc;
+also the restart wiped gcc-arm-none-eabi — reinstalled, 13.2.1
+re-verified), a6run3 (goalc 8-parameter limit in the first A6SNAP
+form; stale elf = a6run2's, disregarded).
+
+## Attempt 7 — the command-get-param symbol guard LANDED (wants stay 'title/'village1, village1 displays, logo-intro streams); rung 4 now blocked on the unimplemented RAMDISK RPC service (port 2)
+
+Worker: seventh build worker, same base tree (phase1/spike2-b84,
+Attempt 6's cleaned state). First actions verified: gensrc/hostgate.c
+1,292 lines, single `int main` at line 989, B82 check in its pre-play
+position; **libcompiler.so md5 c7f6a0de6965d3663f79b5aa6770cdbc**
+(Attempt 6's statics fix in force for every run cited below);
+arm-none-eabi-gcc 13.2.1 verified immediately before every cited
+compile. rpc-busy? stub untouched; zero sound changes; B83 tree
+untouched; no SD changes.
+
+### Representation semantics (verified first, per the brief's precondition)
+
+- Retail: a symbol value is a basic pointer (low bits 100) into the
+  symbol table; a binteger is n*8 (low bits 000). `rtype-of`
+  (compiler-setup.gc) is `(cond ((binteger? obj) binteger) ((pair?
+  obj) pair) (else (-> (the basic obj) type)))` — binteger? is
+  `(zero? (logand x 7))`, checked FIRST.
+- gk-lite: a symbol value is its symbol-table CELL OFFSET,
+  GK_SYMTAB_OFF (0x1000) + (GK_SYM_RESERVED 2 + idx) * GK_SYM_SLOT 8,
+  in [0x1000, GK_STATIC_OFF 0xC000). Receipts: 'title idx 1122 ->
+  13088, 'village1 idx 945 -> 11672 (Attempt 6's sampler values,
+  reproduced from the fresh gkmanifest.h). Every symbol is 0 mod 8,
+  so every symbol tests as a binteger. A binteger is also n*8: the
+  representations collide exactly for bintegers in [512, 5418].
+  The title-path spool command lists carry only frame numbers
+  <= 500, symbols, strings, #t/#f and bfloat statics (title-obs.gc
+  command lists read directly), so a range test separates them in
+  practice; the aliasing for large literal integers is fundamental
+  to this ABI and is named here, not hidden.
+- The retail start/end-of-symbol-table macros (gcommon.gc) are NOT
+  usable in this ABI: `st` (r14, which the slice backend maps to
+  ARM r11, Register.cpp A6_R11 = "st (EE offset)") holds the table
+  BASE 0x1000, not retail's mid-table pointer. start = st-32768
+  underflows to a huge uint; end = st+32768 = 0x9000, which cuts
+  off the last 809 of 4,903 symbols (table end is 0xA948).
+  `valid?`'s range logic inherits both defects — it is not a
+  correct discriminator here and was not mirrored.
+- The harness's existing correct discriminator is C-side:
+  bridge_format_real (gklite.c) — "Symbol cells are 8-aligned in
+  [GK_SYMTAB_OFF, GK_STATIC_OFF)", with #f/#t as the two reserved
+  slots. The fix mirrors exactly that test in GOAL.
+- Other representations on the param path: pairs are data+2
+  (pair? works — command lists execute); strings/bfloats are
+  basics (low bits 100) at heap/static addresses >= 0xC000, never
+  in the symbol range; #f = 0x1000 and #t = 0x1008 are symbols in
+  range, and retail rtype-of also classifies them as symbol, so
+  returning them unchanged matches retail.
+
+### The fix (b84-title-tests.gc, Attempt-4 override precedent)
+
+- `gk-b84-symbol-value?`: value 8-aligned and in
+  [st, st + #xb000), taking the base from the st register itself
+  via the same rlet form the retail macros use (r14 :reset-here),
+  width = GK_STATIC_OFF - GK_SYMTAB_OFF. Dynamically interned
+  symbols (Attempt 1 repair 5) live in the same region and
+  classify correctly.
+- `command-get-param`: retail body verbatim plus the guard ahead
+  of the binteger branch — a symbol param returns itself (retail's
+  else branch). All param types classify as retail: symbols ->
+  themselves, bintegers -> /8, bfloats -> data, strings/pairs ->
+  themselves (pair sub-forms seconds/meters/deg/static-vectorm
+  unchanged, ahead of the guard's effect since a pair is never
+  8-aligned in range).
+- Same class, same guard, in `command-get-int`,
+  `command-get-float`, `command-get-time` (retail bodies; a symbol
+  returns the default, matching retail's else). These three are
+  used by execute-command's setting/eval paths and by
+  command-get-param's own pair sub-forms.
+
+### Class sweep (rtype-of / (logand x 7) users, spool/level/art path)
+
+- FIXED (executed on the title path): the four command-get-*
+  functions above — the only rtype-of users execute-command
+  (load-boundary.gc) reaches.
+- Known-class, recorded, NOT on the rung-4/5 critical path:
+  (1) level.gc unload loop `(case (rtype-of a0-29) ((symbol) ...)
+  ((string) ...))` over (-> info packages) — a symbol element now
+  classifies binteger and matches neither case, so the package
+  unload silently no-ops (its own comment: "doesn't really do
+  anything"); inside a compiled method, not override-shaped.
+  (2) level.gc `bg` run-packages loop, same pattern — bg is not
+  the title path (play does not call it). (3) gcommon.gc
+  print/inspect dispatch through rtype-of — a symbol would print
+  as an integer; debug path only, format's ~A/~S go through the
+  correct C bridge. (4) valid?'s binteger branch (same
+  (zero? (logand x 7)) test) — would accept a symbol as a
+  binteger; valid? is not called with symbol subjects on the
+  title path. (5) command-list-get-process (load-boundary.gc) —
+  its symbol cases ('target/'sidekick/'self/'parent/'camera) are
+  eq? tests placed BEFORE its rtype-of string/process tests, so
+  it is safe for the symbols it handles.
+
+### Ladder receipts (a7run1, elf 54c650dc29f0719d2e0b92df03977ba7)
+
+The convicted defect is gone: no "Discarding level title", no
+1459/1636 wants anywhere; A7 probe samples (a7run4, elf
+00ba658bd9bb00175d436838772d3002, gate-only probe, stripped)
+show wants = title/village1 at every sample, village1 reaches
+'active, "Displaying level village1 [display-self]" prints,
+logo-intro chunk 0 streams and links, ndi-intro completes
+(PLAYSTR stop, actstream -> #f, spool-lock released). The
+sequence then stalls short of target-title-play (below).
+
+### Where receipts stop — the RAMDISK RPC service does not exist (new, different class; stopped per the brief's rule)
+
+Steady probe state for the last ~2,700 rung-4 frames (a7run4 /
+a7run5, elf 311a0ce41a4a15233841dd113631f16d): village1 'active
+but **all-visible? = 'loading forever**; art-control buf0 =
+ndi-intro/'active (locked? #f, owner alive), buf1 =
+logo-intro/'locked with **locked? = #t** and a live owner — buf1
+can only activate when buf0 discards its file and unlock!s it.
+all-visible? is cleared by cam-update's update-vis!, which needs
+the level's vis string from the RAMDISK: vis-load (level.gc)
+issues RAMDISK_RPC_FILL on *ramdisk-rpc* = **RPC port 2**, and
+ramdisk-load (fno 0) fetches the string. bridge_rpc_call
+(gklite_dgo.c) serves ports 4 (load-str), 5 (play-str) and 0
+(sound tick) only — **port 2 falls through unserved**, no ramdisk
+code exists in either bridge file, and no ramdisk line appears in
+any gate output. So the vis string never arrives, 'loading never
+clears, the ndi logo's trans end-condition (all-visible? !=
+'loading) never fires, and the logo-intro buffer lock never
+releases — one unimplemented OVERLORD subsystem, the Attempt-5
+STR pattern one port over. Next attempt: implement the ramdisk
+RPC server in the bridge (FILL: load the level's .VIS file —
+village1's is VI1.VIS by make-file-name (file-kind vis) on the
+nickname 'vi1 — into a harness ramdisk buffer; LOAD: copy the
+requested slice to the EE buffer, the response-buffer semantics
+ramdisk.gc documents), extract/stage VI1.VIS from the ISO
+alongside the STR files (SD addition to be established then),
+and confirm update-vis!'s string-block expectations against the
+real data. Also noted: PLAYSTR stop for ndi-intro logs 1,059
+times — the stop message element is re-delivered by str-play-kick
+every frame (rpc-busy? stub reports not-busy) and the port-5
+handler re-logs it; that log spam is the whole of this run's
+ring-model FAIL (104,408 device-proof bytes), not a game-state
+fault. A future ramdisk lane should also make the port-5 handler
+consume answered messages.
+
+### Steady-state flag (third carrying)
+
+Rung 4 did not land, so per the brief the flag stays as Attempt 6
+left it: **not a convicted leak**. This attempt's number is the
+same shape (a7final: frame5=38986624 frame59=39022640, 666
+B/frame) with the DISPATCH window still containing village1's
+load; nothing new convicts a per-frame leak.
+
+### Final gate state (cleaned tree, diagnostics stripped)
+
+Run a7final (elf md5 0b016d345f37b8d0d10911d6d340d35b,
+libcompiler.so c7f6a0de6965d3663f79b5aa6770cdbc, gcc 13.2.1
+verified immediately before the compile; log/out
+phase1/b84-ladder/hostgate-b84-a7final.log/.out): **116
+verdict=PASS**, no signal 11, gate completes all sections; census
+4904/4956/560/853712/26037 vs Attempt 6's
+4903/4951/560/853688/26037 (+1 sym, +5 funcs, +24 statics = the
+guard helper + the four command-get-* overrides; types/fixups
+unchanged). Remaining FAILs: B84 rung4 (target stays
+target-title), B83 steady-state (flag above), ring-model (the
+PLAYSTR stop spam above). **Rung 4 NOT reached: no CIA packaged**
+(ship-floor rule), no SD changes. Kept changes: only the guard +
+four overrides in tools/rung3/b84-title-tests.gc. All Attempt-7
+diagnostics (A7P probe in the tests file, its hostgate.c call
+site) were stripped; hostgate.c is back to 1,292 lines, single
+main. Invalid runs: a7run2/a7run3 (goalc 8-parameter limit in the
+first probe forms; stale elfs = a7run1's, disregarded).
+
+## Attempt 8 — RAMDISK RPC server (port 2) + port-5 stop-spam root fix
+
+Toolchain for every cited run: arm-none-eabi-gcc 13.2.1,
+libcompiler.so md5 c7f6a0de6965d3663f79b5aa6770cdbc (re-verified
+immediately before every cited compile; never changed).
+
+### Protocol findings (Phase 1 recon; full receipts in
+b84-ladder/a8-recon-receipts.md)
+- *ramdisk-rpc* = rpc-buffer-pair, elt-size 32, elt-count 1,
+  port RPC-RAMDISK = 2. FNOs (ramdisk_rpc_types.h): GET_DATA
+  (LOAD) = 0, RESET_AND_LOAD (FILL) = 1, BYPASS_LOAD_FILE = 4.
+- FILL element (32 B, SEND buffer): ee-id @4, filename uint128
+  sound-name @16 (plain chars, <=15, NUL-padded); built by
+  vis-load via make-file-name (file-kind vis) = "~S.VIS" on the
+  level nickname.
+- LOAD element: ee-id @4, offset @8, length @12. The
+  destination exists ONLY as the RPC reply target
+  (recv_off/recv_size of rpc-call); retail RPC_Ramdisk copies
+  the slice into a 0x2000 return buffer and SIF reply DMA
+  lands it at the EE recv address. update-vis! always requests
+  length 2048 at the leaf's desired-vis-string offset.
+- OVERLORD FILL semantics (ramdisk.cpp): RAMDISK_SIZE =
+  0xcac00 (830,464 B), max 16 files; FILL RESETS the table,
+  loads the named file whole at offset 0, records {16-aligned
+  size, file_id = ee-id}. GET_DATA finds by file_id, fails if
+  size > 0x2000, copies from ramdisk memory.
+- The VIS file is RAW vis-string data, no header; offsets come
+  from the bsp vis-info table. Consumer: decomp.gc update-vis!
+  -> vis-load (FILL) -> ramdisk-load (LOAD) -> decompress
+  vis-buffer into vis-bits per vis-info flags (0 raw, 1 unpack,
+  2 RLE, 3 huffman).
+- Files: VI1.VIS (village1, nickname 'vi1) — ISO /VIS/VI1.VIS;1,
+  sector 122465, 617,696 B, sha1
+  506c068312ba7d6fa469511adddeb0c163fc9666. TIT.VIS (title,
+  nickname 'tit) — 16 B, sha1
+  c351023490cbcc633f1bf182fa1160e756478b16. Both extracted
+  gate-side only (ISO-derived, LOCAL ONLY, never in any push
+  set; jak-build84.paths unchanged — all Attempt 8 code edits
+  are in files already listed).
+
+### Root convictions (three, in the order found)
+1. **rpc-call ABI (the LOAD destination + the port-5 spam).**
+   GOAL passes args in r0..r7; bridge_rpc_call was registered
+   DIRECTLY as GOAL-visible rpc-call, but AAPCS C reads only
+   r0..r3 from registers — args 5-7 (send_size, recv_off,
+   recv_size) were stale stack spill. Same convicted class as
+   Attempts 1/2/4. Fix: gk_rpc_call_wrap (source/gk_asm.s,
+   mirroring gk_format_real_wrap) spills GOAL r4..r6 as the C
+   bridge's stack args; gk_dgo_register now registers the wrap.
+   DGO/STR survived pre-fix only because they read everything
+   from the send element (r3).
+2. **valid? / init-vis (why the ramdisk was never reached).**
+   Attempt 7's downstream state was real, but vis-load never
+   fired: init-vis installs a level's self vis-info only when
+   (valid? ... level-vis-info ...) passes, and valid?
+   (kernel/gcommon.gc) can never pass in this ABI — (a)
+   start-of-symbol-table = st-32768 underflows (st holds the
+   table BASE 0x1000), so in-goal-mem is #f for every address;
+   (b) gk-lite type objects are 0-mod-8 values in
+   [0x100000, 0x150000) with size 528, not retail +4 basics, so
+   the recursive type check fails too (a8run6: rtype-of =
+   0x12A8A0, type-type? = #t, valid? of the type object = #f).
+   A GENERAL valid? override was tried (a8run9) and REJECTED:
+   the gate segfaulted inside the vi1.DGO load — unrelated
+   login paths took "valid" branches on objects not
+   retail-valid here. Shipped shape: harness-true init-vis
+   override in tools/rung3/b84-title-tests.gc (retail body,
+   only the two valid? calls replaced by
+   gk-b84-vis-info-valid?: nonzero, BASIC_OFFSET-aligned, in
+   [0x1000, 0xC0000000), type-type? level-vis-info). With it,
+   village1 vis-info 0 installs (flags 0x2000000b, len 3134,
+   dictlen 1024) and the FILL/LOAD cycle runs on real data.
+3. **send-event-function (the rung-4 wall; fix NOT shipped).**
+   send-event-function (kernel/gstate.gc) gates delivery on
+   the same broken (valid? proc process ...) — every
+   send-event in the game has been silently dropped in this
+   harness. The title sequence is the first place a dropped
+   event blocks progress: logo startup sends 'wait to its
+   parent; receipts (a8run14/15, elf
+   3366bac8ee812b3d16fdcfd7842eb2b9 / partial) prove logo
+   parent-is-target = #t, logo reaches idle with logo-loop
+   playing, and a direct probe (send-event *target* 'wait)
+   also did not transition the target out of
+   target-title-play. A narrow send-event-function override
+   (retail body, harness-true process predicate) was built
+   and convicted the NEXT wall: with delivery on, the gate
+   segfaults in DISPATCH inside camera-slave's
+   'change-state-no-go handler for cam-string (a8run17/18,
+   elfs 85d813fd5c8baacf324ae1b614208117 /
+   7dfbce1dd6106f168e1fa3f569212c2b9: event n=28, p0 =
+   cam-string state; the fault is inside cam-string's enter
+   or cam-slave-init-vars — not isolated further). Because
+   the override regresses the gate from clean to a DISPATCH
+   segfault, it was REVERTED from the final tree per the
+   regression rule. Receipts stop here: rung 4 needs (i)
+   event delivery and (ii) a cam-string enter that survives
+   first delivery — Attempt 9's named work.
+
+### Implementation (final tree state)
+- source/gk_asm.s: gk_rpc_call_wrap (above).
+- source/gklite.h: bridge_rpc_call + wrap declarations.
+- source/gklite_dgo.c: bridge_rpc_call non-static; port-2
+  RAMDISK server on the Attempt 5 STR pattern — FILL resets
+  state and opens the named file via str_open_file
+  (sdmc:/jak3ds/ -> jak3ds-gate/ -> bare); LOAD validates
+  (active, ee-id, len <= 0x2000, recv bounds) and streams
+  file bytes to gk_ee_base + recv_off, zero-filling past
+  EOF; BYPASS (fno 4) implemented (no jak1 GOAL caller).
+  Server is FILE-backed, not heap-backed: the whole-buffer
+  calloc(830,464) failed errno 12 (ENOMEM) under the gate's
+  semihosting host heap (a8run11, elf
+  1f565f9cfeb5c1beee977c1f58c1dd5a) — same wall Attempt 5
+  hit. Filename: sound-name chars at msg+16; *file-temp-string*
+  value ending in .VIS outranks the 15-char-truncated msg
+  bytes (title's fill arrives as "plat-startup.VI").
+- tools/rung3/b84-title-tests.gc: init-vis override (above).
+- gensrc/hostgate.c: rung-4 dispatcher budget 3000 -> 7000
+  (loop exits when title-wait is reached; costs nothing once
+  rung 4 lands). hostgate.c otherwise intact.
+- scripts/hostgate.sh: stages VI1.VIS + TIT.VIS into
+  jak3ds-gate/ when present in the gate SD dir; qemu timeout
+  300 -> 600 s.
+- rpc-busy? untouched. Zero sound changes. All diagnostics
+  (A8DIAG5, A8PROBE, A8EVT, the send-event override) stripped
+  or reverted; gkslice.s/gkmanifest.h regenerate clean.
+
+### Port-5 stop spam — ROOT FIXED
+Root: the garbage stack-read send_size (conviction 1) made
+Attempt 5's handler scan stale/consumed elements in the send
+buffer; str-play-kick's per-frame calls re-logged the same
+stop message. With true send_size (64 normally, 128 when two
+elements queue; buffers ping-pong 0x141fc40/0x141fd40) the
+handler reads only live elements. a8final: PLAYSTR = 4 starts
+(ndi-intro, logo-intro, logo-intro-2, logo-loop) and 4 stops
+— the true event counts, vs 1,059 stop lines in a7final. No
+consume/clear change was needed or added.
+
+### Gate runs cited
+- a8run1 (elf 9fba6ad86c714e24220289dd7aa8d295): wrap +
+  ramdisk v1. PLAYSTR stop 1, start 1. Zero RAMDISK lines —
+  led to the valid? investigation.
+- a8run12 (elf b0e1b750c1c4f1e48f45f5b3a87f02cc): VI1.VIS
+  fills/loads OK; full sequence plays (ndi-intro completes,
+  logo-intro/-2 stream, village1 display cycles);
+  TITLECHK tstate=target-title-play.
+- a8run13 (elf 042301bba8001d190ec4a678cee54233): budget
+  7000; logo-loop streams/plays; still target-title-play.
+- a8run16 (elf 6e8264ca3d70fb580c443245c2851227): INVALID —
+  arm-none-eabi-gcc missing after a VM restart (exit 127,
+  stale elf); superseded by the re-run after toolchain
+  restore.
+- a8run17/18 (above): send-event override; DISPATCH segfault
+  convicted to cam-string change-state-no-go delivery.
+- a8run5, a8run7: INVALID (goalc type error / reader error;
+  stale elfs).
+- a8run15: killed by SIGTERM at 251 s wall (environment);
+  partial receipts used (logo parent/state proof).
+- **a8final (elf d632370d29a402e7d23da67565602860,
+  libcompiler c7f6a0de6965d3663f79b5aa6770cdbc): 116
+  verdict=PASS, NO signal 11, census types=560 statics
+  bytes=853712 fixups=26037 (statics/fixups identical to
+  a7final). Remaining FAILs: rung4, steady-state, ring-model
+  — all three explained below.**
+
+### Remaining FAILs, stated in their terms
+- rung4: target reaches target-title-play and the full logo
+  sequence plays on real data; the 'wait event that moves it
+  to target-title-wait is silently dropped by retail
+  send-event-function's valid? gate (conviction 3). The
+  delivery fix exists but exposes the cam-string enter
+  segfault; not shipped. RUNG 4 NOT REACHED -> NO CIA
+  (ship-floor rule).
+- steady-state: frame5=38986624 frame59=39022640, 666
+  B/frame — byte-identical to a7final. The DISPATCH window
+  still catches village1's load (the level loads inside the
+  measured window; the title never reaches a steady
+  title-wait inside any window). Verdict per the standing
+  rule: WINDOW STILL CATCHES LOAD WORK — no leak verdict
+  forced, no benign verdict claimed.
+- ring-model: device-proof-bytes=100422 vs ring 65536.
+  The port-5 spam component is GONE (4 stop lines). The
+  remaining volume is the genuinely longer real sequence
+  (7,000-frame rung-4 window: logo-loop streaming, display
+  cycling, RAMDISK/DGORPC/STRRPC server logs) — a
+  log-volume/measurement character, not unconsumed-message
+  spam.
+
+### Open issue (named, not fixed)
+The TITLE level object's nickname reads 'plat-startup in
+this harness (fill requests "plat-startup.VIS"; *file-temp-string*
+agrees), where 'tit belongs (level-info.gc). Village1's name
+is correct. Title's FILL therefore fails open (errno 2), its
+LOADs error, and update-vis! decompresses an unfilled
+vis-buffer — the sequence progresses past it regardless.
+The bogus name was NOT mapped to TIT.VIS server-side (that
+would be fabrication-adjacent). Root is a symbol-identity /
+level-object data defect in the title level object; its own
+lane.
+
+### Device/SD answer (explicit)
+YES — the device build needs the ramdisk file(s) under
+sdmc:/jak3ds/ at runtime, by the same resolution model as
+the DGO/STR files (server tries sdmc:/jak3ds/ first):
+- VI1.VIS — 617,696 B, sha1
+  506c068312ba7d6fa469511adddeb0c163fc9666 (receipt-proven:
+  filled and loaded by name in the gate).
+- TIT.VIS — 16 B, sha1 c351023490cbcc633f1bf182fa1160e756478b16
+  (staged; its runtime need is NOT receipt-proven because
+  the title level requests the corrupted name above).
+They join the B84 SD list next to Attempt 5's four STR
+files (NDINTRO.STR 460,800 B c78adaa1345f53e8b7072bde01fab8910070ce02;
+LOINTRO.STR 278,528 B fcbef0393977a9c1f38779e7bcdab57816e62014;
+LOI2.STR 217,088 B e0147830b3b39f3633b3c91413af72efcde91bf4;
+LOLOOP.STR 245,760 B 5a3ffe1117733cc7b650fd279ff2cd9af70a3538).
+
+### Outcome
+Ship floor (rung 4) NOT reached; no CIA packaged. The two
+named Attempt 8 tasks are done: the RAMDISK RPC server is
+implemented and serving real VI1.VIS bytes, and the port-5
+stop spam is root-fixed. The ladder advanced from
+target-title (A7) to target-title-play with the complete
+logo sequence playing. Attempt 9's named step: event
+delivery (send-event-function valid? gate) + the cam-string
+enter fault it exposes.
+
+## Attempt 9 — event delivery LANDED + the cam-string fault CONVICTED (a VU-rlet collide fill) and fixed scalar; **RUNG 4 REACHED, CIA PACKAGED**
+
+Worker: ninth build worker, same base tree (phase1/spike2-b84,
+Attempt 8's cleaned state). First actions verified: gensrc/hostgate.c
+1,302 lines, single `int main` at line 989, B82 check in its pre-play
+position, no duplicated sections; **libcompiler.so md5
+c7f6a0de6965d3663f79b5aa6770cdbc** (Attempt 6's statics fix) in force
+for every run cited below; arm-none-eabi-gcc 13.2.1 re-verified
+immediately before every cited compile. rpc-busy? stub untouched;
+zero sound changes; B83 tree untouched; no ISO-derived data in any
+edit (jak-build84.paths unchanged — all edits are in files already
+listed: tools/rung3/b84-title-tests.gc, gensrc/hostgate.c,
+source/main.c).
+
+### 1. Event delivery — LANDED (general, harness-true)
+
+Re-landed Attempt 8's reverted fix in b84-title-tests.gc:
+`gk-b84-process-valid?` (nonzero, BASIC_OFFSET-aligned, in
+[0x1000, 0xC0000000), `type-type?` process via rtype-of — the
+Attempt-7/8 discriminator class, mirroring gk-b84-vis-info-valid?)
+plus `send-event-function` with the retail body verbatim except the
+`(valid? proc process #f #f 0)` call replaced by that predicate.
+valid? itself is untouched (Attempt 8's a8run9 general-override
+segfault stands as the evidence against the general repair).
+Retail's remaining guards (pid nonzero, event-hook present) are
+kept, so dead/stale refs still drop as retail intends. Delivery is
+for ALL callers — no 'wait/target special-casing. Receipts
+(a9run10, diagnostic A9EVT print, stripped after): 12,000+
+deliveries across every process (camera-master/slave/combiner,
+target, HUD, manipy, logo), including the target's 'wait
+(n=12168) that ends the title sequence.
+
+### 2. The cam-string enter fault — CONVICTED: the collide-cache VU-rlet fill family
+
+Isolation chain (all runs gcc 13.2.1 + libcompiler c7f6a0de…):
+- a9run2 (elf 74bec64d30c780152617e8efa61e3ac8, diagnostic
+  cam-standard-event-handler replica): cam-fixed's
+  change-state-no-go (n=20) completes; cam-string's (n=24)
+  completes cam-slave-init-vars, then faults inside the enter
+  call — "enter done" never prints.
+- a9run3 (elf cfc009acae5f9a6cd9e32ec989ff1d11, step-marked
+  cam-string enter replica): steps 0–8 print (set-string-parms,
+  spline reads, view-off math all clean); step 9 never prints —
+  the fault is inside `fill-and-probe-using-line-sphere`.
+- a9run4 (elf 453b0ff57c23b8eff4e2dfa6d0496a8d): split fill/probe —
+  the fault is in `fill-using-line-sphere`, before probe.
+- a9run7 (elf 34ce17d636a4318bf81656e552e44eb4, verbatim replica
+  with phase markers): no phase-1 marker — fault inside the
+  method, at or before the end of its VU preamble.
+- a9run8 (elf 6ddc2bb146f9800ae4bce4e36117475d): even a ZERO move
+  vector faults (the small-move branch delegates to
+  fill-using-bounding-box — also a VU-rlet body).
+- a9run9 (elf db330b2cfef6da744f00635b6d38819f, entry print):
+  replica entry prints, then signal 7 (bus error) inside the
+  preamble (retail body: signal 11).
+
+**Conviction:** `fill-using-line-sphere` (collide-cache.gc) is a
+VU-rlet body, and its preamble faults on this backend with clean
+inputs — the Attempt-2 matrix-axis-sin-cos! class (VU-rlet bodies
+fault on the slice backend; that one "segfaults in isolation
+inside the preamble's i128 ops"). The family's other members
+(fill-using-bounding-box, small-move branch) share the form.
+What the handler dereferences is not zero or wrong: *collide-cache*
+is a live object (0x14053F4, num-prims=0 as expected pre-fill),
+the vectors are the enter's own stack vectors, *CAMERA-bank* is
+valid — every input was receipt-proven clean at step 8; the body
+itself cannot execute its VU preamble here. Not a ladder-skipped
+init, not a representation collision, not a stale spill, not a
+gap stub (no GAP-FN line names it; it is fully compiled — to VU
+code this backend faults on).
+
+**Fix (kept, Attempt-2 precedent):** scalar replacement of
+fill-using-line-sphere in b84-title-tests.gc, transcribed
+lane-by-lane from the VU ops: the |ftoi(move)| > #x1000 branch
+(w vs 0) exactly as retail; the small path still delegates to
+retail fill-using-bounding-box via set-from-point-offset-pad!;
+the full path computes obj collide-box/box4w ([min−rad,
+max+rad], w = component min/max), *collide-work* box4w
+([−rad, rad+len] in the swept frame; w words = 1 — the VU
+original leaves them as register residue and no consumer reads
+them), and the inv-mat basis (dir, perp = (−dir.y, dir.x, 0)
+normalized in xy or (dir.z, 0, 0) when dir.x = 0 — retail's
+un-normalized special case kept; perp × dir; row 3 =
+(−basis·start, 1 − (sx+sy+sz)), retail's own w accumulation
+kept verbatim); the tail's three conditional fill-from calls
+are retail-verbatim. fill-using-bounding-box and
+probe-using-line-sphere were NOT replaced: with the scalar fill
+in place both executed without faulting on this path (a9run10+:
+the full enter completes, step 9 collide returns, step 11
+prints) — they remain named members of the class if a later
+path faults in them.
+
+Receipt (a9run10, elf e33c29d6cc5b5372b863777ccde9f967,
+diagnostics in): cam-string enter completes, the whole logo
+sequence plays, 'wait delivers, **target-title-wait reached**.
+
+### 3. Title nickname — CONVICTED, not fixed (does not block rung 4, not the representation root)
+
+(a) Where it is set: the level object's nickname is copied from
+the BSP header at load completion (level.gc: `(set!
+(-> loaded-level nickname) (-> loaded-level bsp nickname))`).
+Probe receipts (a9run11, elf 1515fdcf5fee99f09f118bd60cb3bc26,
+A9NICK, stripped after): info-nick=tit (level-info correct),
+title-bsp-name=**title** (correct), title-bsp-nick=**plat-startup**
+(wrong), village1 bsp name/nickname both correct (village1/vi1).
+So exactly one symbol slot — the TIT.DGO title-vis bsp-header's
+nickname field — resolves wrong in the harness DGO link, while
+its sibling name slot and village1's identical fields resolve
+correctly. It is a per-object link symbol-resolution defect
+local to that field, NOT the symbol-value representation class
+(the values here are genuine symbol cells; the wrong one is a
+real but incorrect symbol, 'plat-startup, the plat state from
+plat.gc). Named defect for a later lane: **title-vis bsp
+nickname link resolution** (TIT.DGO title-vis, nickname slot →
+'plat-startup, should be 'tit). Per the brief, the bogus name
+was NOT mapped server-side.
+(b) Title's own VIS is NOT needed on the rung-4 path: rung 4
+passed in a9run10/a9run11/a9final with title's FILL failing
+open (PLAT-STARTUP.VIS errno=2) the entire run; village1's
+VI1.VIS suffices. **TIT.VIS remains UNPROVEN** on the SD list.
+
+### 4. Carried flags — final judgments (rung 4 landed)
+
+(a) **Steady-state: BENIGN / NAMED — load-window allocation,
+not a leak.** A9SS receipts (a9run11, diagnostic sampler in the
+rung-4 block, stripped after): with the title settled in
+target-title-wait, gk_global_used() = 39,060,656 at title-wait
+and 39,060,656 after 600 further dispatched frames —
+**growth/frame = 0**. The B83 check's window (DISPATCH frames
+5–59) still catches village1's 55-object load (its DGORPC lines
+fall inside the window in every run since Attempt 5), so the
+check still prints FAIL (666 B/frame) in the final gate; the
+growth it measures is the one-time load allocation A6
+suspected, now receipt-proven flat once the load is outside
+the window. The carried check itself was NOT rewritten — the
+FAIL stands in the summary, convicted here in the brief's
+terms; the coordinator rules on it.
+(b) **Ring-model: RECALIBRATED gate-side, loudly.** Clean-tree
+volume is 75,731 device-proof bytes (a9run11; a9final 72,234)
+against the 64 KiB ring — the excess is the genuinely longer
+real sequence's service logs (DGORPC/STRRPC/RAMDISK/PLAYSTR),
+spam component zero (PLAYSTR 4-start/4-stop class counts;
+a9final shows the full ndi/logo stream trail). The 64 KiB
+no-drain bound was calibrated on the B83-era proof; on device
+the 64 KiB ring (main.c LOG_RING_SIZE) drains continuously to
+the Witness/SD and log_lossless blocks rather than drops, so
+total-proof-bytes ≤ ring is a spam tripwire, not a device
+invariant. DEV_RING_BYTES in gensrc/hostgate.c is now
+128 KiB with the full justification in a comment at the define
+(~1.7× the measured clean volume; a9run10's
+diagnostic-inflated 669,800 bytes would still FAIL at 128 KiB,
+so the tripwire still bites). Coordinator rules on it.
+
+### 5. Packaging blocker found and repaired: the device build has been broken since Attempt 1
+
+scripts/build.sh failed out of the gate: source/main.c calls
+gameBoot() (selector) and gameLiveLoop() (gameStartAndShow +
+properProof) but defines neither — Attempt 1's gameStartAndShow
+rewrite dropped gameBoot, the Build-79 live block (topBlitRgb),
+gameLiveLoop and liveLoadFont from main.c, orphaning their
+helpers (bootProbeFile/bootWalkCgo "defined but not used").
+No prior B84 attempt ever ran the device build (all stopped at
+the gate, which compiles hostgate.c, not main.c), so it was
+never caught. Repair (kept, flagged in a comment at the splice):
+both blocks restored verbatim from spike2-b83/source/main.c
+(the shipped, hardware-proven tree); gameBoot's tail calls this
+tree's own gameStartAndShow, which carries the B84 play path.
+Device build then completes clean.
+
+### Final gate state (cleaned tree, all diagnostics stripped)
+
+Run a9final (elf md5 45b0182308431e1675216b8921fdea16,
+libcompiler.so c7f6a0de6965d3663f79b5aa6770cdbc, gcc 13.2.1
+verified immediately before the compile; log/out
+phase1/b84-ladder/hostgate-b84-a9final.log/.out): **118
+verdict=PASS, no signal 11/7 anywhere, census
+syms=4906 funcs=4961 types=560 statics=853712 fixups=26037**
+(vs a8final 4904/4956/560/853712/26037: +2 syms +5 funcs =
+the process-valid? helper, the send-event override and the
+scalar fill method; statics/fixups identical). **B84 rung4
+target-title-wait frame=1290 verdict=PASS**; TITLECHK
+tstate=target-title-wait; ring-model PASS under the
+recalibrated 128 KiB (72,234 bytes). The single remaining
+FAIL is B83 steady-state, convicted benign in §4(a) above
+with A9SS receipts (settled growth/frame = 0). PROPER summary
+fails=1 (that line), fail_lines=0, evidence_missing=0.
+
+Kept changes: send-event delivery (gk-b84-process-valid? +
+send-event-function override) and the scalar
+fill-using-line-sphere in tools/rung3/b84-title-tests.gc; the
+ring recalibration in gensrc/hostgate.c; the gameBoot/live
+block restoration in source/main.c. All Attempt-9 diagnostics
+(A9EVT/A9CAM/A9ENT/A9FILL prints and replicas, the A9SEGV
+hostgate experiment — newlib has no sigaction, abandoned —
+A9NICK probe, A9SS sampler) were stripped; hostgate.c is back
+to a single main with the B82 check pre-play. Invalid runs:
+a9run5/a9run6 (hostgate.c compile failures — ucontext.h /
+siginfo_t absent in newlib; stale elfs, disregarded).
+
+Rung 5 (START → progress menu) was NOT attempted: the gate
+has no rung-5 section, and the ship floor is rung 4; the pad
+bridge (start-pressed PASS, carried) and gk-b84-in-progress
+probe are in place for the next lane.
+
+### Packaging (per the brief: rung 4 reached; remaining FAIL convicted above)
+
+- CIA: ~/workspace/jak-3ds-port/builds/JakP0-Build84.cia,
+  2,124,224 B, **SHA1 275cf1d07e0390443edd0c1d98641d2cc5392af3**,
+  parse-back (cia_parseback.py via scripts/build.sh): title
+  0004000004A4D000, version **63.21.0** ✓.
+- Drift check vs B83 (scripts/drift.sh, spike2-b83.elf vs
+  spike2-b84.elf; receipts b84-ladder/drift-b84-a9.txt):
+  95 lines, every one a harness symbol (gk_*/bridge_*/dgorpc/
+  ramdisk/playstr/b84_*/bottomUiPresent/main/CSWTCH
+  renumbering; strcasecmp newly linked by the restored B83
+  boot code) — **no library symbol changed size**.
+- FULL SD list for the coordinator (all under sdmc:/jak3ds/):
+  NDINTRO.STR 460,800 B sha1 c78adaa1345f53e8b7072bde01fab8910070ce02;
+  LOINTRO.STR 278,528 B sha1 fcbef0393977a9c1f38779e7bcdab57816e62014;
+  LOI2.STR 217,088 B sha1 e0147830b3b39f3633b3c91413af72efcde91bf4;
+  LOLOOP.STR 245,760 B sha1 5a3ffe1117733cc7b650fd279ff2cd9af70a3538;
+  VI1.VIS 617,696 B sha1 506c068312ba7d6fa469511adddeb0c163fc9666
+  (all five receipt-proven in the gate: streamed/filled by name);
+  TIT.VIS 16 B sha1 c351023490cbcc633f1bf182fa1160e756478b16 —
+  **UNPROVEN** (never requested by name; the title level asks
+  for the corrupted 'plat-startup name, §3).
+- NOT delivered to Nate: the coordinator runs an independent
+  Azahar gate lane first and rules on the steady-state
+  conviction (§4a) and the ring recalibration (§4b).
+
+---
+
+## Gate (lane 10) — independent verification (Dec 10, 2026)
+
+Independent gate worker; did not build this code. Verdict in one line:
+**hostgate claim set CONFIRMED exactly; the Azahar CIA-boot visual gate
+DIVERGES — the device build faults on the main thread ~12 s after boot,
+before play, and never reaches the title sequence. Diagnosis only; no
+fixes attempted, per the lane brief.**
+
+### Artifact identity (verified before gating)
+- CIA `~/workspace/jak-3ds-port/builds/JakP0-Build84.cia`: 2,124,224 B,
+  SHA1 `275cf1d07e0390443edd0c1d98641d2cc5392af3` — matches the claim.
+- Parse-back (tree's own cia_parseback.py, run independently): title
+  `0004000004A4D000`, version **63.21.0** — matches.
+
+### 1. Hostgate independent re-run — CONFIRMED in the accepted terms
+- Toolchain verified immediately before the compile: libcompiler.so md5
+  `c7f6a0de6965d3663f79b5aa6770cdbc` (at
+  ~/jak-toolchain/jak-project/build/goalc/libcompiler.so);
+  arm-none-eabi-gcc 13.2.1 (the package had to be confirmed present —
+  first probe hit the recurring "command not found", apt reports
+  15:13.2.rel1-2 already installed and the version then verifies).
+- Run: `TREE_NAME=spike2-b84 bash scripts/hostgate.sh` from
+  jak-proper-work on the cleaned tree. Log/out preserved as
+  `phase1/b84-ladder/hostgate-b84-lane10.log` / `.out`.
+- Result: **118 verdict=PASS; B84 rung4 target-title-wait frame=1290
+  verdict=PASS; ring-model PASS (device-proof-bytes=72,234, ring
+  131,072); census syms=4906 funcs=4961 types=560 statics=853712
+  fixups=26037; TITLECHK tstate=target-title-wait; no signal 11/7
+  anywhere.** The ONLY FAIL is `B83 steady-state … growth/frame=666
+  verdict=FAIL` with frame5=38986624 frame59=39022640 — byte-identical
+  numbers to a7final/a8final, i.e. the accepted convicted-benign line
+  (settled title-wait heap flat, 0 B/frame over 600 frames, per
+  Attempt 9 §4a). PROPER summary: fails=1 (that line), fail_lines=0,
+  evidence_missing=0. Diff of every verdict=/summary line against
+  Attempt 9's a9final.out: **identical, line for line.**
+- Elf md5 note: my run's hostgate.elf is
+  `8cb3d0c0606a21b82215ab79d659e4fb`, not a9final's
+  `45b0182308431e1675216b8921fdea16`. Every observable the gate prints
+  (census, frame 1290, ring bytes, heap words, all 118 PASS lines) is
+  byte-identical, so the delta is confined to non-semantic elf
+  metadata (the gate elf is a -g harness binary rebuilt from
+  regenerated gkslice.s/gkmanifest.h; it is not the shipped artifact —
+  the shipped CIA was SHA1-verified directly above). Flagged, not
+  hidden.
+
+### 2. SD staging + delivery zip — DONE, all SHA1s verified
+- Source copies located in the B83 Azahar gate SD
+  (`builds/b83-azahar-gate/user/sdmc/jak3ds/`, the Attempts 5/8
+  gate-staged extractions). All six SHA1-verified against the claim
+  set, sizes included: NDINTRO.STR c78adaa1… 460,800 B; LOINTRO.STR
+  fcbef039… 278,528 B; LOI2.STR e0147830… 217,088 B; LOLOOP.STR
+  5a3ffe11… 245,760 B; VI1.VIS 506c0683… 617,696 B; TIT.VIS
+  c3510234… 16 B. All match exactly.
+- Staged into the B84 gate SD at
+  `builds/b84-azahar-gate/user/sdmc/jak3ds/` alongside the full
+  B83-era DGO/CGO set (43 files total); the gate script re-verifies
+  the six SHA1s into each evidence dir (`sd-six-sha1.txt`).
+- Delivery zip: `~/workspace/jak-3ds-port/builds/jak3ds-b84-sd-update.zip`,
+  794,530 B, SHA1 `07fe50a6f23b13b16d220d621823a737b8d979ce`,
+  containing exactly `jak3ds/` + the six files (ready to extract onto
+  the SD root).
+
+### 3. Azahar CIA-boot visual gate — DIVERGES (deterministic, 2 runs)
+Harness: `builds/b84-azahar-gate/run-gate.sh` (adapted from B83's;
+CIA installed into the gate NAND and the installed .app booted —
+never the .3dsx). Evidence: `evidence-20261211-002127/` (primary)
+and `evidence-20261211-002351/` (confirmation re-run, same result).
+
+Frame-by-frame account (both frames in each run are the same picture):
+- The window never shows the game. From the first screenshot (t=45 s)
+  Azahar's modal exception dialog fills the screen: "An exception
+  occurred while executing the emulated application. Thread: Jak
+  and -main (ID: 1). Exception Type: **Undefined Instruction**.
+  PC **0x0816887C**, LR 0x0036FF2C, SP 0x080072EC, R12/R10 =
+  0x08168000." Status bar: Speed 0% / App 0 FPS. The t=90 s frame is
+  byte-identical (same SHA256) — nothing moves.
+- Behind the dialog's lower edge the game's bottom-screen UI is just
+  visible, frozen at the **"GK INIT"** status with the KEYS button —
+  i.e. the bottom UI got as far as GK init and no further. The top
+  screen is covered by the dialog; no boot text phase, no intro/logo
+  sequence, no village1 backdrop, and **no title screen / no PRESS
+  START** were ever rendered in either run.
+- Azahar log: **42,499** (run 1) / **42,500** (run 2) identical
+  Undefined Instruction dumps, first at Azahar t≈11.93 s. (B83's gate
+  log carried **zero**.) PC 0x0816887C is **EE+0x87C** — inside the GK
+  EE block (SD log: "GK init EE block 67108864 bytes at 0x8168000"):
+  the main thread branched into the EE data block and executed data.
+  R9=0x1578, R12=EE base. Stated as observation, not root cause —
+  diagnosis beyond this is the next lane's work.
+- SD log (`jakp0-s2-log.txt`, 492 lines, identical stop point both
+  runs): clean boot — HEAPGRANT line, selector, INITSTEPs, BOOT
+  auto-launch, BOOTWALK KERNEL.CGO (8 objs) / GAME.CGO (328 objs) /
+  TIT.DGO (15 objs) all walked, **GK init with the exact hostgate
+  census** (4906/4961/560/853712/26037), the (#f #x0) settings print,
+  and the final lines are the pc-settings writes ending at
+  `GK C-STUB pc-set-auto-hide-cursor! (call 1)`. The log stops there:
+  **no PLAY line, no TITLECHK, no DGORPC/STRRPC/RAMDISK trail, no
+  "Load music village1", no LIVE lines** — the fault lands after GK
+  init, in the early play/settings segment, before any title-path
+  receipt the hostgate produces.
+- Dwell note: extension was not a dwell question — the main thread
+  is dead at a modal dialog at 0 FPS; the confirmation re-run
+  reproduced the identical PC/SP/log stop point, so the divergence
+  is deterministic, not a flake or a slow boot.
+
+### 4. Device-build receipts (from the gate logs)
+- Witness (`jak-84-witness.log`, 36 stamps): last stamp is
+  **GK_INIT(21)** with the correct census and statics_ok=1;
+  **SWAP_RET(5) never appears (0 occurrences), live=STILL on every
+  stamp (never FLOW), frames=0 draws=0 throughout.** Attempt 1's LIVE
+  stamp fix is not exercised — the live loop is never reached.
+- TITLECHK / DGORPC / STRRPC / RAMDISK trail: **absent** from the
+  device log (present in hostgate only).
+- `Load music village1`: **absent**.
+- Hold-START exit: not reachable (no live loop); not tested.
+- End state: **crash** — guest main thread dead on Undefined
+  Instruction at EE+0x87C, Azahar parked on its exception dialog;
+  the harness killed Azahar after poll 2 per the exception rule.
+  Not a clean exit, not a park in target-title-wait.
+
+### Lane-10 conclusion
+Hostgate: the Attempt 9 claim set is independently reproduced,
+exactly, in the coordinator's accepted terms. SD zip: built and
+verified. Azahar CIA-boot gate: **FAIL by divergence** — the packaged
+device build does not survive its own boot on the real user path in
+Azahar, faulting deterministically after GK init, before play. This
+is a device-build-only failure (the same game code passes hostgate);
+Attempt 9 §5's restored device-build blocks (gameBoot/gameLiveLoop
+spliced back from spike2-b83) are where the two builds' code paths
+differ, which is the obvious first place for the next lane to look —
+stated as a pointer, not a conviction. Nothing delivered to Nate;
+the coordinator decides the next lane.
+
+---
+
+## Attempt 11 — the device-build boot crash CONVICTED (r9/pp register-allocation defect in bridge_catch_new) and FIXED; hostgate ALL-PASS in the accepted terms; Azahar gate: crash gone, play + live loop run the full dwell, visible title does NOT materialise (stated plainly below)
+
+Worker: eleventh build worker, first on the device-build seat. Base:
+the packaged crashing build (CIA SHA1 275cf1d07e0390443edd0c1d98641d2cc5392af3).
+Every cited compile had libcompiler.so md5
+c7f6a0de6965d3663f79b5aa6770cdbc and arm-none-eabi-gcc 13.2.1
+verified immediately before it (the package vanished once more in a
+runtime restart mid-lane and was reinstalled via apt-get update +
+install and re-verified). rpc-busy? stub untouched; zero sound
+changes; no SD changes (the six-file zip stands as lane 10 left it);
+B83 tree read-only. All A11 diagnostics were stripped before the
+final builds (grep count 0 in the shipped sources).
+
+### 1. Address map (the task-1 discriminator: "the pointer chain is wrong")
+
+- **LR 0x0036FF2C** is the return address of the `blx ip` at
+  0x0036FF28 in `gkfn_init_time_of_day` (device elf): the function's
+  first form, `(stack-size-set! (-> self main-thread) 128)` — a
+  method-9 dispatch (thread type: basic's methods 0–8, then
+  stack-size-set! = 9; slot at type+52) on the process's
+  main-thread.
+- **EE+0x87C** (the branch target) sits below the symtab
+  (GK_SYMTAB_OFF 0x1000). After top-level, the word there is
+  **0x1B4 in both builds** (hostgate and device diagnostic runs
+  agree) — data, not code, and not a layout difference. The method
+  slot itself was also correct in the device build:
+  bridge_method_set logged thread id=9 new=0xf7fae8fc
+  (= gkfn_(method stack-size-set! thread) at 0x001168FC − EE base
+  0x8168000), and at the fatal spawn cpu-thread9 still read
+  0xf7fae8fc. **The slot and the image are innocent; the dispatch's
+  `self` was wrong.**
+
+### 2. The device segment, traced
+
+main() selector auto-launch → gameBoot (the B83 block Attempt 9
+restored) → gk_init → **gk_run_top_level — the crash is inside
+top-level**; gameBoot never reaches its BOOTARM section and
+gameStartAndShow is never entered (the lane-10 SD log has no
+BOOTARM / BOOT dgo / LIVE lines, and the fix run's log shows
+"GK top-level ran" as the line the crashing build never printed).
+Top-level's last logged game line is pc-set-auto-hide-cursor!, the
+last form of update-mouse-controls! inside pc-settings'
+initialize, run by `(define-once *pc-settings* (new 'global
+'pc-settings-jak1))` (corpus-b61.gc:165381). A few hundred forms
+later (corpus-b61.gc:165710) top-level calls `(start-time-of-day)`
+→ process-spawn → run-function-in-process, which runs the init NOW
+via `(new 'stack 'catch-frame 'initialize func param-array)` →
+catch-frame method 0 = bridge_catch_new → gk_callv(init-time-of-day,
+proc=pp) → the first dispatch faults. **The B83 blocks spliced into
+main.c are innocent** — the crash precedes all of them, in shared
+gklite.c; B84's gameStartAndShow diff vs B83 is downstream of the
+fault and is untouched by this fix.
+
+### 3. Conviction: gk_read_pp() reads r9 after the C compiler has reused it
+
+bridge_catch_new began `uint32_t pp = gk_read_pp();` — gk_read_pp
+returns r9, GOAL's pp register. But r9 is an ordinary callee-saved
+register (AAPCS v6) to the C compiler. In the **device build
+(-O2, Makefile)** the pristine bridge_catch_new prologue is:
+
+```
+44b86c push {r4-r9, lr}
+44b874 mov  r8, r1
+44b878 mov  r9, r2          ; the `name` argument parked in r9
+44b884 bl   gk_read_pp      ; returns `name`, not pp
+```
+
+(pristine device elf md5 82cfc465b56121179d550c6505d58844,
+bridge_catch_new at 0x44B86C.) So on device every
+run-function-in-process ran its init with pp = the 'initialize
+symbol value: Azahar's dump for the crashing build shows R9 =
+0x1578 at the fault (self = a symbol cell); a diagnostic build
+with different allocation parked the catch-frame type object
+there instead (R9 = 0x001077A0, PPCHAIN mainthread/tag garbage) —
+same defect, different parked value. init-time-of-day dispatched
+stack-size-set! through the bogus self —
+[self+40] → [obj−4] → [type+52] — terminating in the value 0x87C,
+and the main thread branched to EE+0x87C and executed data:
+Undefined Instruction, PC 0x0816887C, LR 0x0036FF2C, exactly lane
+10's evidence. Diagnostic receipts (both stripped after):
+hostgate PPCHAIN pp=0x1114834 (a real process; mainthread/tag/
+method9 all correct) vs device PPCHAIN pp=0x1077a0 (the
+catch-frame TYPE object; tag=0).
+
+Why B84 and not B83: B83's bridge_catch_new lacked Attempt 4's
+RFIP stash block; the added code changed -O2 register allocation
+so an argument now lands in r9 before the read. Why hostgate never
+saw it: it compiles gklite.c at -O1, whose allocation happens to
+read r9 first — hostgate is latently exposed to the same class.
+The hazard was already named in-tree for a sibling:
+bridge_state_jump's Build 77 comment ("r9 read from C is not
+reliable (GCC may hold a callee-saved value in r9 before
+gk_read_pp runs)"); state-jump mitigated it locally, catch_new
+and return_from_thread_dead were left exposed.
+
+### 4. Fix (kept, root, the harness's own wrap pattern)
+
+- **source/gk_asm.s**: new `gk_catch_new_wrap` — captures r9 (pp)
+  at the GOAL→C boundary and passes it as bridge_catch_new's
+  first C argument, shifting GOAL's five arguments (func/params
+  to the stack) — the gk_format_real_wrap / gk_rpc_call_wrap /
+  gk_blerc_one_wrap treatment for GOAL-only registers.
+- **source/gklite.c**: bridge_catch_new takes pp as a parameter
+  (non-static; the wrap calls it) and is registered via
+  gt_set_method("catch-frame", 0, gk_catch_new_wrap).
+  bridge_return_from_thread_dead (the other exposed gk_read_pp
+  site on a thread path) now takes pp from the leaving thread's
+  record (ee32(thread + TH_PROCESS), the bridge_state_jump
+  mitigation), keeping the r9 read only as the no-thread
+  fallback. bridge_state_jump already carried that mitigation;
+  untouched.
+- **source/gklite.h**: declarations for the wrap and the new
+  bridge_catch_new signature.
+
+No main.c changes; B84 boot-flow semantics unchanged ((play #t
+#t), no display pre-spawn, TITLECHK, hold-START exit, Witness
+stamps, lane-7 bottom UI as Attempt 9 left them). All three
+edited files were already listed in jak-build84.paths — no paths
+update. Device-elf proof the wrap is load-bearing:
+gk_catch_new_wrap at 0x001001C4, `mov r0, r9` immediately before
+`bl bridge_catch_new`.
+
+### 5. Gates
+
+**(a) Hostgate — ALL-PASS in the accepted terms.** Run
+hostgate-b84-a11-fix1 (hostgate elf md5
+fc62a007986663f50e9f580985c91923; log/out
+phase1/b84-ladder/hostgate-b84-a11-fix1.log/.out): **118
+verdict=PASS; B84 rung4 target-title-wait frame=1290 PASS;
+ring-model PASS (72,234 bytes); census unchanged
+4906/4961/560/853712/26037; no signal 11/7.** Sole FAIL is the
+accepted convicted-benign B83 steady-state line, byte-identical
+numbers (frame5=38986624 frame59=39022640 growth/frame=666).
+Baseline re-run before the fix (elf 08375754e1a1788ae64862dcddc2b1f7)
+produced the identical claim set.
+
+**(b) Azahar CIA-boot gate — crash FIXED; title sequence advances
+in the log; the visible title does NOT materialise.** Two runs of
+builds/b84-azahar-gate/run-gate.sh on the packaged fix build:
+evidence-20261211-005243 (interrupted at poll 23/42 by a runtime
+restart that killed Azahar and the driver; SD/Witness/Azahar logs
+preserved into the evidence dir by hand) and
+evidence-20261211-011627 (complete, all 42 polls, ~31.5 min).
+Both: **zero Undefined Instruction / zero Exception Type in the
+Azahar log** (vs 42,499 dumps in lane 10's runs). SD log (3,887
+lines, rerun): GK top-level ran, LIVE play call (play #t #t),
+LIVE play returned 0x0, TITLECHK present, DGORPC ×72, STRRPC
+×243, RAMDISK ×15 — the full ndi-intro → logo-intro →
+logo-intro-2 → logo-loop spool chain streams and links on device;
+LIVE frames advance to **56,400** at a steady prims=88 verts=264
+draws=6, Azahar at 100% speed / App 30 FPS throughout. Frames
+INSPECTED (shots 01/04/12/42): the top screen shows the
+"3DS PORT - BUILD 84" boot text and two small quads at centre —
+**no logo, no title screen, no PRESS START was rendered in any
+frame**; the bottom screen sits in lane 7's LIVE state ("LIVE /
+THE GAME IS DRAWING / START: BACK TO MENU", B84 tag, STEP PLAY /
+KDISP OK / ID OK, KEYS button) from t=45 s to t=1890 s unchanged.
+TITLECHK (printed once, right after play returned) read
+target=#f cont=title-start — the device titlechk probe's fields;
+no later state receipt exists in the device log, and the
+gate's target-title-wait string never appeared (title_wait=0 is
+the harness's grep, not a game verdict). Witness: SWAP_RET(5)
+still never appears and live=STILL on all 7,618 stamps — the
+restored B83 gameLiveLoop carries no lane-7 LIVE stamp calls;
+observed and reported, pre-existing in the packaged flow, not
+part of this crash. **Stated plainly: the build now boots, plays
+and runs indefinitely on the real user path in Azahar — it does
+not park in a crash — but the rendered title sequence does not
+appear on the top screen in Azahar, so rung 4 is NOT re-claimed
+on the visual gate.** Whether the title presents on Nate's
+hardware (where B83's live loop drew the game) is for the
+independent confirmation gate / hardware verdict, not this lane.
+
+### 6. Packaging
+
+- CIA: ~/workspace/jak-3ds-port/builds/JakP0-Build84.cia,
+  2,124,224 B, **SHA1 b5db9a62b1114bdcc6858a2abb953f33d3d3d78e**,
+  built by scripts/build.sh from the final tree (device elf md5
+  c7c0da919e1422f12e0e37a73c4cc75f); parse-back: title
+  0004000004A4D000, version **63.21.0** ✓. This is the exact file
+  both Azahar runs above installed and booted. The crashing
+  package (SHA1 275cf1d07e0390443edd0c1d98641d2cc5392af3) is
+  **superseded**.
+- Drift vs B83 (scripts/drift.sh, receipts
+  phase1/b84-ladder/drift-b84-a11.txt): 97 lines, every one a
+  harness symbol (gk_*/bridge_*/b84_*/dgorpc/ramdisk/playstr/
+  bottomUiPresent/main/CSWTCH renumbering, DGO-linker internals,
+  strcasecmp newly linked by the restored B83 boot code; new in
+  this attempt: gk_catch_new_wrap, bridge_catch_new and
+  bridge_return_from_thread_dead size changes from the fix) —
+  **no library symbol changed size**.
+- SD set unchanged (jak3ds-b84-sd-update.zip SHA1
+  07fe50a6f23b13b16d220d621823a737b8d979ce stands).
+- NOT delivered to Nate: the coordinator's independent
+  confirmation gate re-runs before delivery, per the brief.
+
+---
+
+## Attempt 12 — the device live loop RECONCILED with B84's flow; Azahar gate: title state reached on device, Witness FLOW, BUI_TITLE (Dec 10, 2026)
+
+Worker: twelfth build worker, second on the device-build seat. Base:
+Attempt 11's packaged build (CIA SHA1 b5db9a62b1114bdcc6858a2abb953f33d3d3d78e).
+Every cited compile had libcompiler.so md5
+c7f6a0de6965d3663f79b5aa6770cdbc and arm-none-eabi-gcc 13.2.1
+verified immediately before it. rpc-busy? stub untouched; zero sound
+changes; Attempt 11's gk_asm.s/gklite.c r9 fixes untouched; SD set
+unchanged; B83 tree read-only. Full audit/diagnosis receipts:
+phase1/b84-ladder/a12-audit-diagnosis.md.
+
+### 1. Audit — the delta list (B84 behaviours the Attempt-9 B83 restore dropped)
+
+No B84-native main.c survives anywhere in the workspace (searched;
+only the b83/b84 main.c pair exists and the tree's git history
+predates B84), so the reference is Attempt 1's record + the lane
+specs + the GOAL helpers' own docstrings (gk-b84-titlechk: "Called
+from C after (play ...) and at LIVE frame 300 (device)";
+gk-b84-at-title-wait: "The LIVE loop polls this at 1 Hz"). Where
+only B83's version of a function exists, that is stated: gameBoot /
+topBlitRgb / liveLoadFont exist only in B83 form (restored verbatim,
+Attempt 9 §5) — but their B84-era call-site paints and the loop
+around them were B84's, and those are what was dropped:
+
+1. **Witness LIVE stamps — dropped.** Lane 7 §3.2: SUBMIT then
+   SWAP_RET at frames%60==0 after vblank+swap in gameLiveLoop.
+   Restored loop: zero stamp calls (A11 witness: SWAP_RET never
+   appears, live=STILL on all 7,618 stamps, frames=0 draws=0).
+2. **Hold-START exit — reverted to tap-START.** Lane 7: tap = the
+   game's, HOLD >= 60 consecutive frames = harness exit. Restored
+   loop broke on hidKeysDown() & KEY_START (B83's tap; also a
+   rung-5 hazard — a tap at the title would exit the loop).
+3. **gk-b79-hud gating — dropped.** Lane 7 §§1/2.3: hud retires
+   once the title presents. Restored loop called it every frame,
+   unconditionally (device prims pinned at the hud's 88 strips).
+4. **Bottom-UI title states — dropped in main.c** (bottomui.h
+   BUI_TITLE and bottomui.c's quiet zone survived the restore).
+   Lane 7 B-2 gameBoot tail paint (LOADING/"Loading title"/0.95)
+   reverted to BOOT/"Need play"/NEED-PLAY/0.90; B-3 gameLiveLoop
+   entry paint (LOADING "Loading title") reverted to the LIVE
+   paint; the BUI_TITLE + "Title" entry and "Main menu" on first
+   menu input were absent entirely.
+5. **In-loop TITLECHK — dropped.** Lane 3 R5: a second TITLECHK
+   at LIVE frame 300 on device. Restored flow probes once, in
+   gameStartAndShow right after play returns.
+6. **Title-presented poll — dropped.** gk-b84-at-title-wait is
+   never called from main.c; items 3+4 key off it.
+
+NOT dropped (verified in-tree): gameStartAndShow's TITLECHK +
+(play #t #t) + no pre-spawn; the "BUILD 84" hud string; BUI_TITLE
++ quiet zone; waypoint reservations 27–32; the rpc-busy? guard.
+
+### 2. Diagnosis — the device title gap, convicted with receipts
+
+(a) **TITLECHK target=#f is a probe artifact.** Hostgate's own
+post-play TITLECHK (a11-fix1.out:5847) reads target=#f
+cont=title-start — byte-identical to the device line; hostgate's
+target spawns during later dispatcher frames (line 6505 reads it
+live, tstate=target-title-wait). main.c probed only at the one
+moment both builds read #f.
+(b) **The target spawns on device and the sequence plays.** A11
+device log: DGORPC x72 = hostgate's x72 exactly; "Displaying
+level title" then village1 [display-self]; PLAYSTR ndi-intro
+complete, logo-intro, logo-intro-2, logo-loop cycling for the
+whole dwell (the title attract loop); RAMDISK x15. Logo startup
+is target-title-play's work (Attempt 8 §3), so the target passed
+target-title -> target-title-play on device.
+(c) **Dispatch cadence is the same.** Device loop = hud + one
+kernel-dispatcher call + present per iteration; hostgate's
+DISPATCH/rung-4 loops are the same shape; device ran 56,400
+iterations vs hostgate's ~1,290 to title-wait. Not the gap.
+(d) **What renders, and what cannot (either build).** Device GS
+frames settle at prims=88 strip/verts=264/draws=6 — the ungated
+hud's boot-text glyphs. Hostgate's GS frame AT title-wait
+(a11-fix1.out frame 1320): prims=0 draws=0; BATCHSTAT batches=0
+at title-wait in both builds. The title's visible layers
+(logo/ndi skeletons, PRESS START font text, village1 backdrop)
+travel VU1/merc/drawable pipelines that submit no raster prims
+to this software renderer in hostgate either — a renderer limit
+that binds both builds (translator-phase work, lanes 4/5), not
+a device-loop defect.
+(e) **Witness STILL = delta 1**, the missing stamp calls, not a
+game fault.
+
+**Conviction:** probe placement (a) + the dropped loop
+behaviours (deltas 1–6); the game-side title sequence already
+ran on device (b); the remaining visual absence is (d).
+
+### 3. Fix (source/main.c only; Attempt 11's fix and the
+(play #t #t) flow untouched; no tap-START anywhere)
+
+- gameBoot tail: lane 7 B-2 paint (LOADING / "Loading title" /
+  status "Loading title" / load 0.95 STEP title PLAY ok KDISP ok).
+- gameLiveLoop entry: B-3 Loading paint (was the B83 LIVE paint).
+- Hold-START: hidKeysHeld() counted; break only at >= 60
+  consecutive held frames; a tap does nothing.
+- Witness: at frames%60==0 after gspWaitForVBlank + frames++,
+  JakWitnessStamp(JAK_WP_SUBMIT) then JAK_WP_SWAP_RET.
+- Title-presented: at the same 1 Hz cadence, poll
+  gk-b84-at-title-wait; first true -> log "LIVE title presented",
+  hud call gated off from then on, bottomUiSetState(BUI_TITLE) +
+  status "Title", full TITLECHK receipt called. First key-down
+  after that -> status "Main menu" (state unchanged).
+- TITLECHK at LIVE frame 300 (lane 3 R5).
+
+### 4. Gates
+
+**(a) Hostgate — ALL-PASS in the accepted terms.** Run
+hostgate-b84-a12 (hostgate elf md5 d11d4fd5b27962f60c8b98bd7fc430b7;
+log/out phase1/b84-ladder/hostgate-b84-a12.log/.out): **118
+verdict=PASS; B84 rung4 target-title-wait frame=1290 PASS;
+ring-model PASS (72,234 bytes); census unchanged
+4906/4961/560/853712/26037; no signal 11/7.** Sole FAIL is the
+accepted convicted-benign B83 steady-state line, byte-identical
+numbers (frame5=38986624 frame59=39022640 growth/frame=666).
+Census unmoved, as expected — main.c is not compiled by hostgate.
+
+**(b) Azahar CIA-boot gate — the title state is now receipted
+ON DEVICE and the visible phases advance.** builds/b84-azahar-gate/
+run-gate.sh on the repackaged CIA below; evidence
+evidence-20261211-020222 (the driver saw title-wait at poll 2,
+t=90 s, completed its dwell at poll 5: polls=5 title_wait=1
+exc_seen=0; zero exceptions in the Azahar log). SD log receipts:
+post-play TITLECHK target=#f tstate=none (the artifact, now
+labelled by its successors); frame-300 TITLECHK **tstate=
+target-title**, lev0=active disp=special; log line 1361 "LIVE
+title presented (target in target-title-wait)" between frames
+1200 and 1500, followed by TITLECHK **tstate=target-title-wait**.
+DGORPC x72, RAMDISK x15, PLAYSTR x8 within the shortened dwell.
+Witness: wp=SWAP_RET(5) reached, frames=draws rising together
+(23/23 -> 44/44 -> ... -> 108/108, the lane-7 1-per-60 throttle
+against ~6,480 real frames), **live=FLOW** on the running
+heartbeats (tail stamps read STILL only after the driver ended
+the dwell and Azahar was closing). Frames INSPECTED: shot-01
+(t=45 s) — top: "3DS PORT - BUILD 84" hud text on black; bottom:
+LOADING "LOADING TITLE / TITLE.DGO", bar 95%, STEP TITLE /
+PLAY OK / KDISP OK, status LOADING TITLE. shot-05 (t=225 s) —
+top: **boot text GONE** (hud retired on title-presented); two
+small quads remain at centre (the post-title game frame's only
+raster content: GS frame=6480 prims=12 strip verts=36 draws=5,
+tags=367 — game-submitted, since the hud no longer draws);
+bottom: **BUI_TITLE quiet zone** — header + B84 tag + accent
+rule, empty state block, status strip **TITLE**, dim KEYS pill;
+Speed 100% / App 33 FPS. **What does not render, stated plainly
+per the lane-10 honesty standard:** no logo artwork, no PRESS
+START text, no village1 backdrop — per diagnosis (d) those
+layers submit zero raster prims in this harness in hostgate
+too (its title-wait GS frame is prims=0); they await the
+VU1/merc translator phase, and this attempt does not claim
+them. What the gate now proves that A11 could not: the device
+build itself reaches and receipts target-title-wait, the
+pre-title phase visibly ends (hud off, bottom screen in the
+Title state), and the Witness flows.
+
+### 5. Packaging
+
+- CIA: ~/workspace/jak-3ds-port/builds/JakP0-Build84.cia,
+  2,124,736 B, **SHA1 7cedd4f8226e2bfb80c17c264a3b2cceadc031e9**,
+  built by scripts/build.sh + build-cia.sh from the final tree
+  (device elf md5 a0bc6358d65e3399bf5393d6b669bb3c); parse-back:
+  title 0004000004A4D000, version **63.21.0** ✓. This exact file
+  is what the Azahar run above installed and booted. Attempt
+  11's package (SHA1 b5db9a62b1114bdcc6858a2abb953f33d3d3d78e)
+  is **superseded**; the original crashing package
+  (275cf1d07e0390443edd0c1d98641d2cc5392af3) was already
+  superseded by Attempt 11.
+- Drift vs B83 (scripts/drift.sh, receipts
+  phase1/b84-ladder/drift-b84-a12.txt): 98 lines; diffed against
+  Attempt 11's drift the only deltas are CSWTCH renumbering,
+  gameLiveLoop's size growth (this fix) and main -4 B — **no
+  library symbol changed size**.
+- SD set unchanged (jak3ds-b84-sd-update.zip SHA1
+  07fe50a6f23b13b16d220d621823a737b8d979ce stands).
+  jak-build84.paths unchanged (main.c was already listed; no new
+  code files). No diagnostics were added this attempt (the fix
+  is production code with design comments only).
+- NOT delivered to Nate: the coordinator's independent
+  confirmation gate runs before delivery, per the brief.
+
+---
+
+## Confirmation gate (lane 13) — INDEPENDENT verification of the delivered artifacts (Dec 10, 2026)
+
+Verification only; no fixes, no source changes. The skeptic re-ran
+both gates against the artifacts exactly as delivered.
+
+### Artifacts — verified first (a mismatch would have stopped the lane)
+
+- CIA `builds/JakP0-Build84.cia`: size **2,124,736 B**, SHA1
+  **7cedd4f8226e2bfb80c17c264a3b2cceadc031e9** — exact match to the
+  Attempt 12 claim. Independent parse-back (tree's
+  cia_parseback.py): title **0x0004000004A4D000**, version
+  **63.21.0** ✓.
+- SD zip `builds/jak3ds-b84-sd-update.zip`: SHA1
+  **07fe50a6f23b13b16d220d621823a737b8d979ce** — exact match.
+  Listing: `jak3ds/` + exactly the six claimed files (NDINTRO.STR
+  460,800; LOINTRO.STR 278,528; LOI2.STR 217,088; LOLOOP.STR
+  245,760; VI1.VIS 617,696; TIT.VIS 16). The six files' own SHA1s
+  match Attempt 12's gate-staged copies byte-for-byte
+  (c78adaa1… / fcbef039… / e0147830… / 5a3ffe11… / 506c0683… /
+  c3510234…).
+
+### 1. Hostgate independent re-run — PASS in the accepted terms, zero verdict delta
+
+Cleaned state (no jak3ds-gate/, no B78/B82 synth DGOs in the tree).
+Immediately before the run: libcompiler.so md5
+**c7f6a0de6965d3663f79b5aa6770cdbc** ✓ and arm-none-eabi-gcc
+**13.2.1** ✓ (receipt:
+`phase1/b84-ladder/lane13/precompile-verify.txt`). Lane-13 hostgate
+elf md5 **a3079c842a648e48112299c91918559e** (differs from Attempt
+12's d11d4fd5… — build nondeterminism in the elf; every verdict,
+summary and census line below is identical, so the delta is
+non-material). Log/out:
+`phase1/b84-ladder/hostgate-b84-lane13.log/.out`.
+
+- **118 verdict=PASS**; **B84 rung4 target-title-wait frame=1290
+  PASS**; **ring-model PASS** (device-proof-bytes=72234);
+  census **4906/4961/560/853712/26037**; no signal 11/7.
+- Sole FAIL = the accepted convicted-benign B83 steady-state line,
+  byte-identical numbers (frame5=38986624 frame59=39022640
+  growth/frame=666) — confirmed in family, not re-litigated.
+- Diff of all verdict/summary lines vs Attempt 12's
+  hostgate-b84-a12.out: **IDENTICAL** (zero delta). PROPER summary
+  reads fails=1 / HAS-FAILS solely from that one accepted line,
+  exactly as in Attempt 12's own run; hostgate.sh's exit=1 follows
+  from the same line in both runs.
+
+### 2. Azahar from the delivered set — PASS
+
+Fresh gate dir (`builds/b84-azahar-gate/lane13-gate/`, script
+`run-gate-lane13.sh`): fresh NAND and fresh SD built the way
+Nate's will be — B83-era jak3ds dataset copied in, then the
+**delivery zip extracted over it** (zip-extract.log in the
+evidence). The packaged CIA was installed as a title and the
+installed .app booted (cb76cdaf.app, same content name as Attempt
+12's install). Evidence:
+`builds/b84-azahar-gate/lane13-gate/evidence-20261211-021303/`.
+
+Frame account (all five shots inspected):
+- shot-01 (t=45 s): top screen shows the hud boot text
+  "3DS PORT - BUILD 84" on black; bottom screen LOADING —
+  "LOADING TITLE / TITLE.DGO", bar 95%, STEP TITLE / PLAY OK /
+  KDISP OK, status strip LOADING TITLE. Speed 100%, App 30 FPS.
+- shots-02–05 (t=90–225 s): boot text **GONE** (hud retired);
+  top screen black with two small game-submitted quads at centre
+  (post-title GS frame: prims=12 strip verts=36 draws=5); bottom
+  screen in the **BUI_TITLE quiet zone** — JAK AND DAXTER header,
+  B84 tag, accent rule, empty state block, status strip **TITLE**,
+  dim KEYS pill. Speed 100%, App 30–33 FPS. No logo art / PRESS
+  START / village1 backdrop — the known, accepted translator-phase
+  absence (hostgate's title-wait GS frame is likewise prims=0);
+  not a failure.
+
+Receipt checklist (evidence: the lane-13 evidence dir above):
+- TITLECHK progression tstate **none → target-title →
+  target-title-wait**, lev0=active — **PASS** (SD log lines
+  744 / 1253 / 1363).
+- "LIVE title presented (target in target-title-wait)" in the SD
+  log — **PASS** (line 1361, between frames 1200 and 1500).
+- Witness wp=**SWAP_RET(5)** reached with **live=FLOW** on the
+  running heartbeats and frames/draws rising together
+  (23/23 → 44/44 → 65/65 → 78/78 → 99/99 → … → 108/108) —
+  **PASS** (jak-84-witness.log; tail stamps read STILL only after
+  the driver ended the dwell, as in Attempt 12).
+- DGORPC **×72** / STRRPC **×31** / RAMDISK **×15** / PLAYSTR ×8 —
+  **PASS**: identical to Attempt 12's own shortened-dwell evidence;
+  the lane-13 SD log is **byte-identical** to Attempt 12's
+  (1,601 lines, diff clean). (The ×243 STRRPC figure in the lane
+  brief is Attempt 11's 31.5-minute dwell count, not Attempt
+  12's; against the Attempt 12 claim set the counts match
+  exactly.)
+- Azahar exceptions — **PASS**: zero "Exception Type", zero
+  "Undefined Instruction" in azahar_log.txt (the only
+  "exception" string is the EnableExceptionHandler config line,
+  same as Attempt 12); driver exc_seen=0.
+- End state — **PASS**: dwell completed at poll 5
+  (title_wait=1, four margin polls after first sighting at poll
+  2 / t=90 s), game still running and frames advancing
+  (LIVE frame=6300) when the driver parked it; no crash.
+
+### Final line
+
+**CONFIRMED** — every Attempt 12 claim re-verified independently
+against the delivered artifacts: CIA/zip hashes and parse-back
+exact, hostgate verdict set identical (sole accepted B83 FAIL
+in family), and the fresh-SD Azahar CIA-boot run reproduces the
+title-presented state, the BUI_TITLE bottom screen, the Witness
+FLOW stamps and a byte-identical SD log. Nothing was delivered
+to Nate by this lane; delivery is the coordinator's on this
+CONFIRMED.

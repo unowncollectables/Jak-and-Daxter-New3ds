@@ -20,6 +20,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <errno.h>
 
 /* ---------------------------------------------------------------- */
 /* EE accessors (all addressing is EE offsets, as everywhere here)  */
@@ -1155,11 +1157,255 @@ static void str_iso_name_from_anim(char* dst, const char* src)
 	dst[8] = 0;
 }
 
-static uint32_t bridge_rpc_call(uint32_t port, uint32_t fno, uint32_t async_,
-                                uint32_t send_off, uint32_t send_size,
-                                uint32_t recv_off, uint32_t recv_size)
+/* Build 84 attempt 8: the RAMDISK server state. Retail OVERLORD
+ * (game/overlord/jak1/ramdisk.cpp) keeps up to 16 files in a
+ * 0xcac00-byte IOP buffer; every FILL resets the table, and in
+ * practice one file is ever live. The harness mirrors that with
+ * a single open file whose real bytes LOADs stream from. */
+#define RAMDISK_CAP 0xcac00u /* retail RAMDISK_SIZE */
+#define RAMDISK_RETURN_MAX 0x2000u /* retail return buffer size */
+static struct {
+	FILE* file;      /* the loaded file, kept open: LOADs are
+	                  * served by seek+read (the dgorpc streaming
+	                  * pattern), because the gate's semihosting
+	                  * host heap cannot hold a second large
+	                  * allocation -- an 830 KB calloc for the
+	                  * ramdisk buffer failed with ENOMEM in
+	                  * a8run11, the same wall Attempt 5 hit with
+	                  * the whole-file DGO malloc. Reads past the
+	                  * file's end are served as zeros, which is
+	                  * what retail's zero-initialised ramdisk
+	                  * memory holds there (TIT.VIS is 16 bytes;
+	                  * its vis strings read past EOF). */
+	uint32_t size;   /* file size in bytes */
+	uint32_t id;     /* the ee-id the game assigned at FILL */
+	int active;
+} ramdisk;
+
+/* Read a filename for a ramdisk command: the sound-name chars at
+ * msg+16, or -- when the uint128 string->sound-name return did
+ * not survive this slice's ABI and the field arrives empty (the
+ * Attempt-1 DGO class) -- recovered from the string global the
+ * game built the name in immediately before the call. Returns
+ * the recovered-from name of the global used, or NULL when the
+ * msg carried the name itself. */
+static const char* ramdisk_cmd_name(uint32_t msg, char* name, size_t cap)
 {
-	(void)async_; (void)send_size; (void)recv_size;
+	memset(name, 0, cap);
+	const char* raw = (const char*)(gk_ee_base + msg + 16);
+	size_t k = 0;
+	while (k + 1 < cap && k < 16 && raw[k] >= 32 && raw[k] <= 126)
+	{
+		name[k] = raw[k];
+		k++;
+	}
+	name[k] = 0;
+	if (k)
+		return NULL;
+	const char* globals[2] = { "*file-temp-string*", "*temp-string*" };
+	for (int g = 0; g < 2; g++)
+	{
+		uint32_t ts = gk_sym_value(globals[g]);
+		if (ts && ts + 8u <= GK_EE_SIZE)
+		{
+			const char* chars = (const char*)(gk_ee_base + ts + 4);
+			k = 0;
+			while (k + 1 < cap && chars[k])
+			{
+				name[k] = chars[k];
+				k++;
+			}
+			name[k] = 0;
+			if (k)
+				return globals[g];
+		}
+	}
+	return NULL;
+}
+
+uint32_t bridge_rpc_call(uint32_t port, uint32_t fno, uint32_t async_,
+                         uint32_t send_off, uint32_t send_size,
+                         uint32_t recv_off, uint32_t recv_size)
+{
+	(void)async_;
+	if (port == 2)
+	{
+		/* Build 84 attempt 8: RPC-RAMDISK server ("Server" in
+		 * IOP code), mirroring retail OVERLORD's RPC_Ramdisk
+		 * (game/overlord/jak1/ramdisk.cpp). The pair's element
+		 * is 32 bytes in the SEND buffer, answered in place
+		 * like the DGO shim; the LOAD reply is the exception
+		 * that proves the ramdisk.gc comment ("ramdisk
+		 * actually uses the response buffer of the RPC"):
+		 * GET_DATA's bytes land at the call's recv address,
+		 * exactly where retail's SIF reply DMA puts them.
+		 *   FILL (fno 1, ramdisk-rpc-fill): rsvd @0, ee-id @4,
+		 *     rsvd @8/+12, filename sound-name @16. Resets the
+		 *     ramdisk and loads the named file whole.
+		 *   LOAD (fno 0, ramdisk-rpc-load): rsvd @0, ee-id @4,
+		 *     offset @8, length @12. Copies that slice of the
+		 *     loaded file to the recv buffer (recv_size bytes
+		 *     were promised; a request over retail's 0x2000
+		 *     return buffer fails, as retail's does).
+		 *   BYPASS (fno 4, ramdisk-rpc-load-to-ee): addr @4,
+		 *     offset @8, length @12, filename @16. Loads the
+		 *     named file slice directly to the EE address.
+		 * Synchronous: rpc-busy? reports not-busy, so the
+		 * game's waiting-for-iop-to-ee path in update-vis!
+		 * completes on its next frame, as designed. */
+		uint32_t msg = send_off ? send_off : recv_off;
+		if (!msg || msg + 32 > GK_EE_SIZE)
+			return 0;
+		if (fno == 1)
+		{
+			uint32_t ee_id = ee_rd32(msg + 4);
+			char name[24];
+			const char* recovered = ramdisk_cmd_name(msg, name, sizeof(name));
+			if (recovered)
+				gk_logf("RAMDISK name recovered from %s: %s", recovered, name);
+			/* The uint128 sound-name value can also arrive as
+			 * unrelated stale bytes (a8run9: title's fill carried
+			 * "plat-startup.VI", a process-state name, where
+			 * "tit.VIS" belonged). vis-load built the real name
+			 * with make-file-name into *file-temp-string*
+			 * immediately before the call and nothing rewrites
+			 * that buffer in between, so a *file-temp-string*
+			 * holding a .VIS name outranks the msg bytes. */
+			{
+				uint32_t fts_off = gk_sym_value("*file-temp-string*");
+				if (fts_off && fts_off + 8u <= GK_EE_SIZE)
+				{
+					const char* chars = (const char*)(gk_ee_base + fts_off + 4);
+					size_t fl = strlen(chars);
+					if (fl >= 4 && fl < sizeof(name) &&
+					    strcasecmp(chars + fl - 4, ".VIS") == 0 &&
+					    strcmp(chars, name) != 0)
+					{
+						gk_logf("RAMDISK name from *file-temp-string*: %s (msg had: %s)",
+						        chars, name);
+						snprintf(name, sizeof(name), "%s", chars);
+					}
+				}
+			}
+			/* staged files carry the uppercase ISO name
+			 * (vi1.VIS -> VI1.VIS), as dgo_make_path does */
+			char file_name[64];
+			size_t n = strlen(name);
+			if (n >= sizeof(file_name))
+				n = sizeof(file_name) - 1;
+			for (size_t i = 0; i <= n; i++)
+			{
+				char ch = name[i];
+				if (ch >= 'a' && ch <= 'z')
+					ch = (char)(ch - 'a' + 'A');
+				file_name[i] = ch;
+			}
+			/* FILL resets the ramdisk, success or failure */
+			if (ramdisk.file) { fclose(ramdisk.file); ramdisk.file = NULL; }
+			ramdisk.size = 0;
+			ramdisk.id = 0;
+			ramdisk.active = 0;
+			FILE* f = file_name[0] ? str_open_file(file_name) : NULL;
+			int ok = 0;
+			long fsz_log = -1;
+			if (!f)
+				gk_logf("RAMDISK open FAIL %s errno=%d", file_name, errno);
+			if (f)
+			{
+				fseek(f, 0, SEEK_END);
+				long fsz = ftell(f);
+				fseek(f, 0, SEEK_SET);
+				fsz_log = fsz;
+				if (fsz > 0 && (uint32_t)fsz <= RAMDISK_CAP)
+				{
+					ramdisk.file = f;
+					ramdisk.size = (uint32_t)fsz;
+					ramdisk.id = ee_id;
+					ramdisk.active = 1;
+					ok = 1;
+					f = NULL; /* owned by the ramdisk now */
+				}
+				if (f)
+					fclose(f);
+			}
+			gk_logf("RAMDISK fill name=%s file=%s id=%lu -> %s size=%lu fsz=%ld errno=%d",
+			        name, file_name, (unsigned long)ee_id,
+			        ok ? "ok" : "ERROR", (unsigned long)ramdisk.size,
+			        fsz_log, errno);
+			return 0;
+		}
+		if (fno == 0)
+		{
+			uint32_t ee_id = ee_rd32(msg + 4);
+			uint32_t off = ee_rd32(msg + 8);
+			uint32_t len = ee_rd32(msg + 12);
+			int ok = 0;
+			if (ramdisk.active && ramdisk.file && ee_id == ramdisk.id &&
+			    len && len <= RAMDISK_RETURN_MAX &&
+			    off + len <= RAMDISK_CAP &&
+			    recv_off && recv_off + len <= GK_EE_SIZE &&
+			    (!recv_size || len <= recv_size))
+			{
+				uint32_t from_file = 0;
+				if (off < ramdisk.size)
+				{
+					from_file = ramdisk.size - off;
+					if (from_file > len)
+						from_file = len;
+				}
+				ok = 1;
+				if (from_file &&
+				    (fseek(ramdisk.file, (long)off, SEEK_SET) != 0 ||
+				     read_to_ee(ramdisk.file, recv_off, from_file) != 0))
+					ok = 0;
+				if (ok && from_file < len)
+					memset(gk_ee_base + recv_off + from_file, 0,
+					       len - from_file);
+			}
+			gk_logf("RAMDISK load id=%lu off=%lu len=%lu dest=0x%lx -> %s",
+			        (unsigned long)ee_id, (unsigned long)off,
+			        (unsigned long)len, (unsigned long)recv_off,
+			        ok ? "ok" : "ERROR");
+			return 0;
+		}
+		if (fno == 4)
+		{
+			uint32_t addr = ee_rd32(msg + 4);
+			uint32_t off = ee_rd32(msg + 8);
+			uint32_t len = ee_rd32(msg + 12);
+			char name[24];
+			const char* recovered = ramdisk_cmd_name(msg, name, sizeof(name));
+			if (recovered)
+				gk_logf("RAMDISK name recovered from %s: %s", recovered, name);
+			char file_name[64];
+			size_t n = strlen(name);
+			if (n >= sizeof(file_name))
+				n = sizeof(file_name) - 1;
+			for (size_t i = 0; i <= n; i++)
+			{
+				char ch = name[i];
+				if (ch >= 'a' && ch <= 'z')
+					ch = (char)(ch - 'a' + 'A');
+				file_name[i] = ch;
+			}
+			FILE* f = file_name[0] ? str_open_file(file_name) : NULL;
+			int ok = 0;
+			if (f && addr && addr + len <= GK_EE_SIZE &&
+			    fseek(f, (long)off, SEEK_SET) == 0)
+			{
+				ok = (read_to_ee(f, addr, len) == 0);
+			}
+			if (f)
+				fclose(f);
+			gk_logf("RAMDISK bypass name=%s file=%s off=%lu len=%lu addr=0x%lx -> %s",
+			        name, file_name, (unsigned long)off,
+			        (unsigned long)len, (unsigned long)addr,
+			        ok ? "ok" : "ERROR");
+			return 0;
+		}
+		gk_logf("RAMDISK unsupported fno=%lu", (unsigned long)fno);
+		return 0;
+	}
 	if (port == 4)
 	{
 		/* Build 84 attempt 5: RPC-LOAD-STR server, mirroring retail
@@ -1249,6 +1495,65 @@ static uint32_t bridge_rpc_call(uint32_t port, uint32_t fno, uint32_t async_,
 		        (unsigned long)maxlen, ok ? "done" : "ERROR",
 		        (unsigned long)delivered);
 		return 0;
+	}
+	/* Build 84 attempt 5: RPC-PLAY-STR server (the other half of
+	 * OVERLORD streaming). ja-play-spooled-anim drives the
+	 * animation from the streamed SOUND position: it reads
+	 * *sound-iop-info* strpos/str-id, which retail's IOP updates
+	 * by DMA every frame. With no server, strpos stays -1 and
+	 * ja-play-spooled-anim aborts every spool anim 4 seconds in
+	 * (its no-audio timeout) -- the ndi-intro abort then lets
+	 * art-control evict the anim's live part buffer for
+	 * logo-intro, and the title sequence faults. This server
+	 * keeps a simulated stream clock: port 5 messages start a
+	 * stream (result = done, name not '$'-prefixed; the
+	 * message's address field is the sound-id) or end it
+	 * (result = error), and the port 0 branch below ticks the
+	 * clock once per display frame (swap-sound-buffers calls
+	 * the sound-player RPC every frame), writing str-id and
+	 * strpos (1024 units/sec, the rate the game's own anim math
+	 * expects: anim frame = pos * 0.05859375 at 60 fps) into
+	 * *sound-iop-info*, exactly where retail's DMA puts them.
+	 * No audio is produced; this is the stream clock only. */
+	static struct { int active; uint32_t id; uint32_t frames; } playstr;
+	if (port == 5)
+	{
+		uint32_t msg = send_off;
+		uint32_t nmsg = send_size / 64u;
+		if (nmsg > 2)
+			nmsg = 2; /* the play-str pair holds at most 2 elements */
+		for (uint32_t i = 0; i < nmsg && msg && msg + 64 <= GK_EE_SIZE; i++, msg += 64)
+		{
+			uint16_t result = *(const uint16_t*)(gk_ee_base + msg + 2);
+			const char* nm = (const char*)(gk_ee_base + msg + 16);
+			if (result == 0 && nm[0] && nm[0] != '$')
+			{
+				playstr.active = 1;
+				playstr.id = ee_rd32(msg + 4);
+				playstr.frames = 0;
+				gk_logf("PLAYSTR start id=0x%lx name=%s",
+				        (unsigned long)playstr.id, nm);
+			}
+			else if (result == 1 && nm[0] && nm[0] != '$')
+			{
+				playstr.active = 0;
+				gk_logf("PLAYSTR stop name=%s", nm);
+			}
+		}
+		return 0;
+	}
+	if (port == 0 && playstr.active)
+	{
+		playstr.frames++;
+		uint32_t info = gk_sym_value("*sound-iop-info*");
+		if (info && info + 32 <= GK_EE_SIZE)
+		{
+			/* sound-iop-info: strpos @+16, str-id @+20 (offsets
+			 * from the basic's value, verified against the
+			 * boot-time -1 sitting in strpos). */
+			ee_wr32(info + 20, playstr.id);
+			ee_wr32(info + 16, (playstr.frames * 1024u) / 60u);
+		}
 	}
 	if (port != 3)
 		return 0; /* every other port: discard, as the stub did */
@@ -1468,8 +1773,12 @@ void gk_dgo_register(void)
 	 * streamed objects (STR spool chunks), pre-empting the stub. */
 	gk_set_sym_value("link",
 	                 (uint32_t)(uintptr_t)bridge_link - base);
+	/* Build 84 attempt 8: GOAL reaches rpc-call through the
+	 * gk_asm.s wrap, which delivers arguments 5..7 (send-size,
+	 * recv, recv-size) from GOAL's r4..r6 -- registered
+	 * directly, the C bridge read those from the stack. */
 	gk_set_sym_value("rpc-call",
-	                 (uint32_t)(uintptr_t)bridge_rpc_call - base);
+	                 (uint32_t)(uintptr_t)gk_rpc_call_wrap - base);
 	gk_set_sym_value("cpad-open",
 	                 (uint32_t)(uintptr_t)bridge_cpad_open - base);
 	gk_set_sym_value("cpad-get-data",

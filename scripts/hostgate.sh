@@ -121,9 +121,14 @@ if [ -f gensrc/.b84-title ]; then
   for strf in NDINTRO.STR LOINTRO.STR LOI2.STR LOLOOP.STR; do
     [ -f "$GATE_SD/$strf" ] && cp "$GATE_SD/$strf" jak3ds-gate/
   done
+  # Build 84 attempt 8: the RAMDISK server's vis file (village1's
+  # self vis, requested by vis-load as "vi1.VIS"). Same SD source,
+  # gate-local only, like the STR files above.
+  [ -f "$GATE_SD/VI1.VIS" ] && cp "$GATE_SD/VI1.VIS" jak3ds-gate/
+  [ -f "$GATE_SD/TIT.VIS" ] && cp "$GATE_SD/TIT.VIS" jak3ds-gate/
 fi
 set +e
-timeout 300 "$TC/bin/qemu-arm-static-7.2" "$OUT/hostgate.elf" > "$OUT/hostgate.out" 2>&1
+timeout 600 "$TC/bin/qemu-arm-static-7.2" "$OUT/hostgate.elf" > "$OUT/hostgate.out" 2>&1
 set -e
 grep -n "FAIL\|MISSING\|^GATE\|summary" "$OUT/hostgate.out" | grep -v "GK spawn FAIL: no free process slot" | cut -c1-200 || true
 echo "full output: $OUT/hostgate.out"

@@ -72,7 +72,25 @@ static expect_t expect[] = {
 static int fail_lines, name_checked, name_bad;
 static unsigned long dev_bytes, quiet_bytes;
 static int in_soak; /* device runs the soak with gk_quiet=1 */
-#define DEV_RING_BYTES (64u * 1024u)
+/* Build 84 attempt 9 RECALIBRATION (flagged loudly, per the
+ * no-silent-carried-check-changes rule; the coordinator rules on
+ * it): DEV_RING_BYTES was 64 KiB, calibrated on the B83-era proof
+ * whose window contained no streamed title sequence. The B84
+ * proof runs a ~1,350-frame streamed sequence (STRRAMDISK/DGO
+ * service logs are real device log lines) and the clean-tree
+ * measured volume is 75,731 device-proof bytes (a9run11) -- over
+ * the 64 KiB no-drain bound with zero spam component (the port-5
+ * spam root was fixed in attempt 8; PLAYSTR is 4 starts/4 stops).
+ * On device the 64 KiB ring (main.c LOG_RING_SIZE) drains
+ * continuously to the Witness/SD and log_lossless blocks rather
+ * than drops, so total-proof-bytes <= ring was never a device
+ * invariant; the model's real function is a log-spam tripwire.
+ * Recalibrated to 128 KiB as the proof-window spam budget:
+ * ~1.7x the measured clean volume, still far below the spam
+ * signatures this check has caught (a7final: 104 KB of pure
+ * re-delivered stop messages in a shorter window; a9run10's
+ * diagnostic-inflated 669,800 would still FAIL at 128 KiB). */
+#define DEV_RING_BYTES (128u * 1024u)
 static char pool_owner[GK_MAX_PROCS][32];
 
 static void note_owner(gk_proc* p, const char* nm)
@@ -1242,10 +1260,28 @@ int main(void)
 			int tw_frame = -1;
 			if (gk_func_value("gk-b84-at-title-wait"))
 			{
-				for (int frame = 0; frame < 600; frame++)
+				/* Build 84 attempt 5: budget raised 600 -> 3000.
+				 * Attempt 2's 600 predates a working stream: the
+				 * retail title sequence is ~600 game frames (ndi
+				 * intro ~460 + logo-intro ~130 + transitions) and
+				 * the gate's dispatcher runs ~2-3 game frames per
+				 * call at best, so 600 calls could never contain
+				 * it once the spool actually plays.
+				 * Build 84 attempt 8: raised 3000 -> 7000. With
+				 * the RAMDISK vis live (attempt 8), run a8run12
+				 * played the whole sequence for real -- ndi-intro
+				 * complete, logo-intro complete, logo-intro-2
+				 * streaming, target in target-title-play -- and
+				 * the budget expired mid logo-intro-2 (15 parts
+				 * still to play before the logo process sends
+				 * 'wait). The loop breaks the frame the target
+				 * reaches title-wait, so the larger budget costs
+				 * nothing once rung 4 lands. */
+				int rung4_limit = 7000;
+				for (int frame = 0; frame < rung4_limit; frame++)
 				{
 					gk_call1((const void*)(gk_ee_base + gk_sym_value("kernel-dispatcher")), gk_ee_base, 0, GK_SYMTAB_OFF, 0);
-					if ((frame % 30) == 29 || frame == 599)
+					if ((frame % 30) == 29 || frame == rung4_limit - 1)
 					{
 						uint32_t tw = gk_call1(FN("gk-b84-at-title-wait"), gk_ee_base, 0, GK_SYMTAB_OFF, 0);
 						if (tw) { tw_frame = frame + 1; break; }

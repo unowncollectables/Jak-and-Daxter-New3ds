@@ -1876,8 +1876,18 @@ static uint32_t bridge_return_from_thread(uint32_t v)
 /* (return-from-thread-dead): deactivate pp, then leave */
 static uint32_t bridge_return_from_thread_dead(uint32_t v)
 {
-	uint32_t pp = gk_read_pp();
 	gt_rec* r = gt_top();
+	/* Build 84 attempt 11: same r9 hazard as bridge_state_jump's
+	 * Build 77 note -- a C-side gk_read_pp() is only as good as the
+	 * compiler's register allocation that day. A dead return always
+	 * runs in the leaving thread's own process, so take pp from the
+	 * thread record, exactly as bridge_state_jump does; the r9 read
+	 * is only the no-thread fallback. */
+	uint32_t pp = 0;
+	if (r && r->thread)
+		pp = ee32(r->thread + TH_PROCESS);
+	if (!pp)
+		pp = gk_read_pp();
 	if (pp)
 		gt_call_method(pp, gt_deactivate_id, pp);
 	if (r)
@@ -1977,10 +1987,18 @@ static gc_rec gc_recs[GC_MAX];
 static int gc_n;
 
 /* (new 'stack 'catch-frame name func param-block) */
-static uint32_t bridge_catch_new(uint32_t alloc, uint32_t type_off, uint32_t name,
-                                 uint32_t func, uint32_t params)
+/* Build 84 attempt 11: pp arrives as the first argument, captured
+ * from r9 by gk_catch_new_wrap (gk_asm.s) at the GOAL->C boundary.
+ * This bridge used to call gk_read_pp() here, but r9 is a plain
+ * callee-saved register to the C compiler: the device build (-O2)
+ * parked the incoming `name` argument in r9 before that call, so
+ * pp read as a symbol value and run-function-in-process ran every
+ * init in a bogus process (the B84 device-build boot crash at
+ * EE+0x87C in init-time-of-day; hostgate's -O1 allocation read r9
+ * first and never saw it). Non-static: the wrap calls it. */
+uint32_t bridge_catch_new(uint32_t pp, uint32_t alloc, uint32_t type_off, uint32_t name,
+                          uint32_t func, uint32_t params)
 {
-	uint32_t pp = gk_read_pp();
 	/* Build 84 Attempt 2: the 5th argument (param-block) does not
 	 * survive the GOAL->C boundary in this slice's ABI -- the slot
 	 * arrives holding a stale spill (the caller's a0 in every
@@ -2173,7 +2191,7 @@ void gk_threads_register(void)
 	gk_set_sym_value("set-to-run-bootstrap", gt_bootstrap_val);
 	gt_set_method("thread", 10u, (void*)gk_thread_suspend_hook);
 	gt_set_method("thread", 11u, (void*)bridge_thread_resume);
-	gt_set_method("catch-frame", 0u, (void*)bridge_catch_new);
+	gt_set_method("catch-frame", 0u, (void*)gk_catch_new_wrap); /* Build 84 attempt 11: asm wrap captures pp (r9) before C code runs */
 	gk_logf("GK threads registered bootstrap=0x%lx", (unsigned long)gt_bootstrap_val);
 }
 

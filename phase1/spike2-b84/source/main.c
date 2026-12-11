@@ -11026,6 +11026,500 @@ static int bootWalkCgo(const char* path, const char* tag, int log_limit)
 	return (int)nobj;
 }
 
+/* Build 84 attempt 9 REPAIR (pre-existing tree defect, not a gate
+ * find): this tree's main.c lost its gameBoot + the Build 79 live
+ * block (topBlitRgb/gameLiveLoop/liveLoadFont) in attempt 1's
+ * gameStartAndShow rewrite -- the helpers (bootProbeFile/
+ * bootWalkCgo) sat orphaned and the selector's gameBoot() call
+ * dangled, so the device build has not compiled all through
+ * B84 (no prior attempt ran it; the gate uses hostgate.c, not
+ * main.c). Restored verbatim from spike2-b83/source/main.c
+ * (the shipped, hardware-proven tree); gameBoot's tail calls
+ * this tree's own gameStartAndShow, which carries the B84
+ * (play #t #t) path. */
+static void gameStartAndShow(void);
+static void gameBoot(void)
+{
+	char buf[320];
+	char gname[64], kname[64], tname[64];
+	u32 g_objs = 0, k_objs = 0, t_objs = 0;
+	u32 g_sz = 0, k_sz = 0, t_sz = 0;
+	const char* game_path = "sdmc:/jak3ds/GAME.CGO";
+	const char* kern_path = "sdmc:/jak3ds/KERNEL.CGO";
+	const char* title_path = "sdmc:/jak3ds/TITLE.DGO";
+
+	bottomUiSetHeadline("BOOT", "Starting game", "OpenGOAL DiskBoot");
+	bottomUiSetLoad(0.05f, "STEP", "probe", "", "", "", "");
+	bottomUiSetStatus("Looking for GAME.CGO");
+	bottomUiPresent();
+	uiPresent(0.05f, 0.0f);
+
+	/* Build 61: the B60 log showed the ladder twice in one launch. The
+	 * first run is automatic at launch; any later run is the menu's
+	 * "Start game" (A on the first entry). Say which, so a log reader
+	 * can tell an intended re-run from a loop. */
+	static int boot_runs = 0;
+	boot_runs++;
+	snprintf(buf, sizeof(buf), "BOOT run=%d trigger=%s\n", boot_runs,
+		boot_runs == 1 ? "auto-launch" : "menu-start-game");
+	logLine(buf);
+	logLine("BOOT begin (DiskBoot ladder: KERNEL -> GAME.CGO -> play -> title-start)\n");
+	logFlush();
+
+	int have_k = bootProbeFile(kern_path, kname, sizeof(kname), &k_objs, &k_sz);
+	int have_g = bootProbeFile(game_path, gname, sizeof(gname), &g_objs, &g_sz);
+	int have_t = bootProbeFile(title_path, tname, sizeof(tname), &t_objs, &t_sz);
+
+	snprintf(buf, sizeof(buf),
+		"BOOT probe KERNEL.CGO=%s name=%s objs=%lu bytes=%lu\n",
+		have_k ? "YES" : "MISSING", have_k ? kname : "-",
+		(unsigned long)k_objs, (unsigned long)k_sz);
+	logLine(buf);
+	snprintf(buf, sizeof(buf),
+		"BOOT probe GAME.CGO=%s name=%s objs=%lu bytes=%lu\n",
+		have_g ? "YES" : "MISSING", have_g ? gname : "-",
+		(unsigned long)g_objs, (unsigned long)g_sz);
+	logLine(buf);
+	snprintf(buf, sizeof(buf),
+		"BOOT probe TITLE.DGO=%s name=%s objs=%lu bytes=%lu\n",
+		have_t ? "YES" : "MISSING", have_t ? tname : "-",
+		(unsigned long)t_objs, (unsigned long)t_sz);
+	logLine(buf);
+	logFlush();
+
+	bottomUiSetLoad(0.25f, "KERNEL", have_k ? "ok" : "missing",
+		"GAME", have_g ? "ok" : "missing",
+		"TITLE", have_t ? "ok" : "missing");
+	bottomUiPresent();
+	uiPresent(0.25f, 0.0f);
+
+	if (!have_k || !have_g)
+	{
+		logLine("BOOT stop: GAME.CGO/KERNEL.CGO missing on sdmc:/jak3ds/ (builder / iso_data staging)\n");
+		logLine("BOOT verdict=NEED-ISO-EXTRACT\n");
+		JakWitnessBootVerdict(JAK_VERDICT_NEED_ISO); // Build 69 (Witness K6)
+		logFlush();
+		bottomUiSetHeadline("BOOT", "Need game data", "Put GAME.CGO on the SD");
+		bottomUiSetStatus("NEED-ISO-EXTRACT");
+		bottomUiSetLoad(-1.0f, "", "", "", "", "", "");
+		bottomUiPresent();
+		uiPresent(-1.0f, 0.0f);
+		return;
+	}
+
+	bottomUiSetHeadline("BOOT", "Walking CGO", "Object inventory");
+	bottomUiSetLoad(0.40f, "STEP", "walk", "", "", "", "");
+	bottomUiSetStatus("BOOTWALK");
+	bottomUiPresent();
+	uiPresent(0.40f, 0.0f);
+
+	JakWitnessLoadBegin(JAK_LOAD_KERNEL_CGO); // Build 69 (Witness): CGO brackets
+	JakWitnessLoadStage(JAK_LOAD_KERNEL_CGO, "walk");
+	int wk = bootWalkCgo(kern_path, "KERNEL", 8);
+	JakWitnessLoadEnd(JAK_LOAD_KERNEL_CGO);
+	JakWitnessLoadBegin(JAK_LOAD_GAME_CGO);
+	JakWitnessLoadStage(JAK_LOAD_GAME_CGO, "walk");
+	int wg = bootWalkCgo(game_path, "GAME", 24);
+	JakWitnessLoadEnd(JAK_LOAD_GAME_CGO);
+	JakWitnessLoadBegin(JAK_LOAD_TITLE_DGO);
+	JakWitnessLoadStage(JAK_LOAD_TITLE_DGO, "walk");
+	int wt = have_t ? bootWalkCgo(title_path, "TITLE", 15) : 0;
+	JakWitnessLoadEnd(JAK_LOAD_TITLE_DGO);
+	(void)wt;
+
+	bottomUiSetHeadline("BOOT", "Kernel online", "gk_init");
+	bottomUiSetLoad(0.60f, "STEP", "gk_init", "", "", "", "");
+	bottomUiSetStatus("gk_init");
+	bottomUiPresent();
+	uiPresent(0.60f, 0.0f);
+
+	gk_log_sink = logLine;
+	gk_init();
+	if (!gk_ee_base)
+	{
+		logLine("BOOT stop: gk_init could not allocate the 64 MiB EE block\n");
+		logLine("BOOT verdict=NO-EE\n");
+		JakWitnessBootVerdict(JAK_VERDICT_NO_EE); // Build 69 (Witness K6)
+		logFlush();
+		bottomUiSetHeadline("BOOT", "No EE memory", "gk_init failed");
+		bottomUiSetStatus("NO-EE");
+		bottomUiPresent();
+		return;
+	}
+	gk_run_top_level();
+	gk_census("boot");
+
+	/* Build 57: KERNEL.CGO sources are now ARMv6 GOAL objects in the
+	 * slice (not the retail MIPS CGO). Prove the landmarks link, run a
+	 * simple kernel defun, and report what is still missing for play. */
+	bottomUiSetHeadline("BOOT", "ARM KERNEL", "goalc objects linked");
+	bottomUiSetLoad(0.75f, "STEP", "arm-syms", "", "", "", "");
+	bottomUiSetStatus("ARM-KERNEL");
+	bottomUiPresent();
+	uiPresent(0.75f, 0.0f);
+
+	static const char* boot_syms[] = {
+		"identity", "true-func", "false-func",
+		"kernel-dispatcher", "execute-process-tree",
+		"string=", "clear", "print",
+		/* Build 58/59: GAME landmarks toward play */
+		"transform-matrix-calc!", "trs-matrix-calc!",
+		"timer-count", "vector-flatten!", "eul->matrix",
+		"dma-sync-fast", "dma-initialize", "dma-buffer-length",
+		/* Build 61: GAME.CGO ladder landmarks in load order. "main" is
+		 * an object (main.gc), not a function: its entry points are
+		 * display-loop (defbehavior) and on. title-start lives in
+		 * TITLE.DGO (title-obs), outside GAME -- an expected miss. */
+		"lookup-level-info", "level-update-after-load",
+		"play", "display-loop", "on", "title-start",
+		NULL
+	};
+	int have_n = 0, miss_n = 0;
+	int have_kdisp = 0, have_play = 0;
+	for (int i = 0; boot_syms[i]; i++)
+	{
+		uint32_t fv = gk_func_value(boot_syms[i]);
+		int si = gk_sym_index(boot_syms[i]);
+		/* Build 61: a symbol slot with a null function value is a
+		 * declaration (define-extern), not a link -- B60 reported
+		 * execute-process-tree func=0 as "have". Count it as a miss. */
+		if (fv)
+		{
+			have_n++;
+			if (strcmp(boot_syms[i], "kernel-dispatcher") == 0) have_kdisp = 1;
+			if (strcmp(boot_syms[i], "play") == 0) have_play = 1;
+			snprintf(buf, sizeof(buf),
+				"BOOTARM have %s func=%lu sym=%d\n",
+				boot_syms[i], (unsigned long)fv, si);
+		}
+		else if (si >= 0)
+		{
+			miss_n++;
+			snprintf(buf, sizeof(buf), "BOOTARM miss %s (declared only, func=0 sym=%d)\n",
+				boot_syms[i], si);
+		}
+		else
+		{
+			miss_n++;
+			snprintf(buf, sizeof(buf), "BOOTARM miss %s\n", boot_syms[i]);
+		}
+		logLine(buf);
+	}
+
+	/* Call identity to prove KERNEL ARM code runs on device. */
+	uint32_t id_fv = gk_func_value("identity");
+	uint32_t id_r = 0;
+	if (id_fv && gk_ee_base)
+	{
+		uint32_t ee = (uint32_t)(uintptr_t)gk_ee_base;
+		uint32_t symtab = ee + GK_SYMTAB_OFF;
+		id_r = gk_call1((const void*)(gk_ee_base + id_fv), gk_ee_base, 0, symtab, 42);
+		snprintf(buf, sizeof(buf),
+			"BOOTARM call identity(42)=%lu expect=42 %s\n",
+			(unsigned long)id_r, id_r == 42 ? "OK" : "FAIL");
+		logLine(buf);
+	}
+	else
+		logLine("BOOTARM call identity SKIP (not linked)\n");
+
+	snprintf(buf, sizeof(buf),
+		"BOOT walk KERNEL=%d GAME=%d; ARM kernel objs linked have=%d miss=%d kdisp=%d play=%d\n",
+		wk, wg, have_n, miss_n, have_kdisp, have_play);
+	logLine(buf);
+
+	if (!have_kdisp || id_r != 42)
+	{
+		logLine("BOOT verdict=NEED-ARM-OBJECTS\n");
+		JakWitnessBootVerdict(JAK_VERDICT_NEED_ARM_OBJECTS); // Build 69 (Witness K6)
+		logFlush();
+		bottomUiSetHeadline("BOOT", "Need ARM objects", "kernel slice incomplete");
+		bottomUiSetStatus("NEED-ARM-OBJECTS");
+		bottomUiSetLoad(0.85f, "STEP", "goalc", "", "", "", "");
+		bottomUiPresent();
+		uiPresent(0.85f, 0.0f);
+		return;
+	}
+
+	/* Build 62: the GAME ladder reaches main.o; play (level.gc) links.
+	 * It is NOT called yet -- display-loop and the level/DGO loader are
+	 * still missing, so calling play would jump into null functions. */
+	/* Build 64: the unwrapped debug-segment block must have built
+	 * *entity-debug-inspect* from the global heap at top level. */
+	{
+		uint32_t edi = gk_sym_value("*entity-debug-inspect*");
+		snprintf(buf, sizeof(buf), "BOOTARM sym *entity-debug-inspect* val=0x%lx %s\n",
+			(unsigned long)edi, (edi >= GK_GLOBAL_OFF && edi < GK_GLOBAL_OFF + GK_GLOBAL_SIZE) ? "OK (global heap)" : "UNSET");
+		logLine(buf);
+	}
+	/* Build 69: first real DGO load. TITLE.DGO is the boot path's
+ * own file (title-obs / title-start live there). The load runs
+ * from C into the level arena; the GOAL bridge (dgo-load) is
+ * registered for the day play calls it. No top-level of any
+ * loaded object is executed: title-obs is MIPS. */
+	bottomUiSetHeadline("BOOT", "Loading TITLE.DGO", "dgo-load + link");
+	bottomUiSetLoad(0.95f, "STEP", "dgo", "", "", "", "");
+	bottomUiSetStatus("DGO-LOAD");
+	bottomUiPresent();
+	uiPresent(0.95f, 0.0f);
+	gk_dgo_arena_init();
+	gk_dgo_result dgo_res;
+	int dgo_rc = gk_dgo_load_c("TITLE.DGO",
+		GK_DGO_FLAG_OUTPUT_LOAD | GK_DGO_FLAG_OUTPUT_LOAD_TRUE, &dgo_res);
+	snprintf(buf, sizeof(buf),
+		"BOOT dgo TITLE rc=%d linked=%lu partial=%lu code=%lu heap_cur=0x%lx\n",
+		dgo_rc, (unsigned long)dgo_res.linked, (unsigned long)dgo_res.partial,
+		(unsigned long)dgo_res.code_objs,
+		(unsigned long)gk_dgo_arena_heap()->current);
+	logLine(buf);
+	logFlush();
+	int have_dloop = gk_func_value("display-loop") != 0;
+	if (dgo_rc == 0 && dgo_res.linked == 13 && dgo_res.partial == 0)
+	{
+		logLine("BOOT verdict=DGO-LINKED (TITLE.DGO loaded+linked; play + display-loop linked; neither called)\n");
+		JakWitnessBootVerdict(JAK_VERDICT_DISPLAY_LINKED); // Build 69 (Witness K6): the frozen verdict enum has no DGO id; this line asserts the same linked-not-called facts
+	}
+	else
+	{
+		if (have_play && have_dloop)
+		{
+			logLine("BOOT verdict=DISPLAY-LOOP-LINKED (play + display-loop linked; neither called)\n");
+			JakWitnessBootVerdict(JAK_VERDICT_DISPLAY_LINKED); // Build 69 (Witness K6)
+		}
+		else if (have_play)
+		{
+			logLine("BOOT verdict=PLAY-LINKED (not called; display-loop pending)\n");
+			JakWitnessBootVerdict(JAK_VERDICT_PLAY_LINKED); // Build 69 (Witness K6)
+		}
+		else
+		{
+			logLine("BOOT verdict=NEED-PLAY\n");
+			JakWitnessBootVerdict(JAK_VERDICT_NEED_PLAY); // Build 69 (Witness K6)
+		}
+		logLine("BOOT dgo-verdict=FAIL (see DGO lines above)\n");
+	}
+	logFlush();
+	{ /* Build 71 stretch probe: link one real level DGO (VI1.DGO, the
+	     linker's worst measured file) through the proven path and report
+	     its verdict line (printed by gk_dgo_load_c itself). Runs after
+	     the BOOT verdict is flushed; can only add log lines. */
+		gk_dgo_result vi1_res;
+		char vbuf[256];
+		int vi1_rc = gk_dgo_load_c("VI1.DGO",
+			GK_DGO_FLAG_OUTPUT_LOAD | GK_DGO_FLAG_OUTPUT_LOAD_TRUE, &vi1_res);
+		snprintf(vbuf, sizeof(vbuf),
+			"BOOT dgo VI1 layout=GOAL rc=%d objs=%lu typed=%lu linked=%lu partial=%lu code=%lu heap_cur=0x%lx\n",
+			vi1_rc, (unsigned long)vi1_res.objs, (unsigned long)vi1_res.typed_tops, (unsigned long)vi1_res.linked, (unsigned long)vi1_res.partial,
+			(unsigned long)vi1_res.code_objs,
+			(unsigned long)gk_dgo_arena_heap()->current);
+		logLine(vbuf);
+		/* Build 78: the data objects now sit in the PS2 layout the game's
+		 * compiled code reads (object = type word + 4); say it on screen. */
+		{
+			char hl[64];
+			snprintf(hl, sizeof(hl), "VI1 %lu/%lu data linked", (unsigned long)vi1_res.linked,
+				(unsigned long)(vi1_res.objs - vi1_res.code_objs));
+			bottomUiSetHeadline("BOOT", vi1_rc == 0 ? hl : "VI1.DGO not found", "your disc files");
+		}
+		logFlush();
+	}
+	{ /* Build 72 stretch probe: one notch deeper on the game's own
+	     load path -- after VI1 links, link a second level DGO (INT.DGO,
+	     the intro level the game loads first on a new game) into the
+	     same arena through the same proven path, and report its
+	     verdict line. Runs after the VI1 verdict is flushed; can only
+	     add log lines. */
+		gk_dgo_result int_res;
+		char ibuf[256];
+		int int_rc = gk_dgo_load_c("INT.DGO",
+			GK_DGO_FLAG_OUTPUT_LOAD | GK_DGO_FLAG_OUTPUT_LOAD_TRUE, &int_res);
+		snprintf(ibuf, sizeof(ibuf),
+			"BOOT dgo INT layout=GOAL rc=%d objs=%lu typed=%lu linked=%lu partial=%lu code=%lu heap_cur=0x%lx\n",
+			int_rc, (unsigned long)int_res.objs, (unsigned long)int_res.typed_tops, (unsigned long)int_res.linked, (unsigned long)int_res.partial,
+			(unsigned long)int_res.code_objs,
+			(unsigned long)gk_dgo_arena_heap()->current);
+		logLine(ibuf);
+		logFlush();
+	}
+	/* Build 84 lane 7 B-2 (restored in attempt 12; the attempt-9
+	 * B83 splice had reverted this paint): the boot ladder's tail
+	 * is the title load, not the stale "Need play" stage. */
+	bottomUiSetHeadline("LOADING", "Loading title", "TITLE.DGO");
+	bottomUiSetStatus("Loading title");
+	bottomUiSetLoad(0.95f, "STEP", "title", "PLAY", "ok", "KDISP", "ok");
+	bottomUiPresent();
+	uiPresent(0.95f, 0.0f);
+	/* Build 80: the boot path now starts the game and shows it. B79's
+	 * live loop sat in the PROPER entry only, which the boot never
+	 * reaches, so the hardware run drew nothing. */
+	gameStartAndShow();
+}
+
+// ---------------------------------------------------------------------------
+// Build 79: the game's own frames on the top screen.
+#include "gs_ps2.h"
+#include "gs_raster.h"
+static void topBlitRgb(const uint8_t* rgb)
+{
+	u16 w = 0, h = 0;
+	u8* fb = gfxGetFramebuffer(GFX_TOP, GFX_LEFT, &w, &h);
+	if (!fb)
+		return;
+	/* top framebuffer: BGR8, rotated; screen (sx, sy) at (sx*240 + 239-sy)*3 */
+	for (int sx = 0; sx < GS_RASTER_W; sx++)
+	{
+		u8* col = fb + (size_t)sx * 240u * 3u;
+		for (int sy = 0; sy < GS_RASTER_H; sy++)
+		{
+			const uint8_t* p = &rgb[((size_t)sy * GS_RASTER_W + (size_t)sx) * 3u];
+			u8* o = col + (size_t)(239 - sy) * 3u;
+			o[0] = p[2]; o[1] = p[1]; o[2] = p[0];
+		}
+	}
+}
+
+static void liveLoadFont(const void* ee, uint32_t symtab);
+static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
+{
+	static uint8_t img[GS_RASTER_W * GS_RASTER_H * 3];
+	char buf[256];
+	uint32_t hud = gk_func_value("gk-b79-hud");
+	uint32_t titlechk = gk_func_value("gk-b84-titlechk");
+	uint32_t atwait = gk_func_value("gk-b84-at-title-wait");
+	/* Build 84 attempt 12: B84's device-loop semantics, restored on
+	 * top of the attempt-9 B83 splice (which had reverted them to
+	 * B83's): lane 7's LIVE Witness stamps + hold-START exit +
+	 * BUI_TITLE states + gk-b79-hud gating on title-presented, and
+	 * lane 3's R5 in-loop TITLECHK receipts (frame 300 + the
+	 * title-presented sample). Sources: b84-lanes/lane7-ux-bottom.md
+	 * sections 3.2/4 and the gk-b84-titlechk / gk-b84-at-title-wait
+	 * docstrings in tools/rung3/b84-title-tests.gc ("The LIVE loop
+	 * polls this at 1 Hz"). Attempt 11's r9 fix and the (play #t #t)
+	 * flow are untouched. */
+	logLine("LIVE begin (top screen shows the game's frames; HOLD START ~1s exits)\n");
+	bottomUiSetHeadline("LOADING", "Loading title", "TITLE.DGO");
+	bottomUiSetStatus("Loading title");
+	bottomUiPresent();
+	if (logFile)
+		fflush(logFile);
+	uint32_t frames = 0;
+	int font_done = 0;
+	int title_presented = 0;
+	int menu_input = 0;
+	int start_held = 0;
+	while (aptMainLoop())
+	{
+		hidScanInput();
+		/* Lane 7: a START tap belongs to the game (the title's own
+		 * input); HOLD START >= 60 consecutive held frames is the
+		 * harness exit. */
+		if (hidKeysHeld() & KEY_START)
+		{
+			if (++start_held >= 60)
+				break;
+		}
+		else
+			start_held = 0;
+		if (title_presented && !menu_input && hidKeysDown())
+		{
+			menu_input = 1;
+			bottomUiSetStatus("Main menu");
+			bottomUiPresent();
+		}
+		if (hud && !title_presented)
+			gk_call1((const void*)(gk_ee_base + hud), ee, 0, symtab, 0);
+		gk_call1(kdisp, ee, 0, symtab, 0);
+		gs_frame* f = gs_last_frame();
+		gs_raster_frame(f, img, 0x000000);
+		topBlitRgb(img);
+		gfxFlushBuffers();
+		gfxScreenSwapBuffers(GFX_TOP, false);
+		gspWaitForVBlank();
+		frames++;
+		if ((frames % 60) == 0)
+		{
+			/* Lane 7 section 3.2: LIVE Witness heartbeat, after the
+			 * frame is genuinely presented (vblank + swap return). */
+			JakWitnessStamp(JAK_WP_SUBMIT);
+			JakWitnessStamp(JAK_WP_SWAP_RET);
+			/* Lane 7 B-3 + lane 3: poll the title-presented signal
+			 * at 1 Hz; the frame it first reads true, the hud
+			 * overlay retires, the bottom screen enters BUI_TITLE,
+			 * and a full TITLECHK receipt lands in the log. */
+			if (!title_presented && atwait &&
+			    gk_call1((const void*)(gk_ee_base + atwait), ee, 0, symtab, 0))
+			{
+				title_presented = 1;
+				logLine("LIVE title presented (target in target-title-wait)\n");
+				bottomUiSetState(BUI_TITLE);
+				bottomUiSetStatus("Title");
+				bottomUiPresent();
+				if (titlechk)
+					gk_call1((const void*)(gk_ee_base + titlechk), ee, 0, symtab, 0);
+				if (logFile)
+					fflush(logFile);
+			}
+		}
+		if (frames == 300 && titlechk)
+		{
+			/* Lane 3 R5: TITLECHK at LIVE frame 300 (device). */
+			gk_call1((const void*)(gk_ee_base + titlechk), ee, 0, symtab, 0);
+			if (logFile)
+				fflush(logFile);
+		}
+		if (frames <= 3 || frames % 300 == 0)
+		{
+			snprintf(buf, sizeof(buf), "LIVE frame=%lu gs-frames=%lu prims=%lu verts=%lu draws=%lu\n",
+			         (unsigned long)frames, (unsigned long)gs_frames_submitted(),
+			         f ? (unsigned long)f->prims : 0ul, f ? (unsigned long)f->verts : 0ul,
+			         f ? (unsigned long)f->draws : 0ul);
+			logLine(buf);
+			if (logFile)
+				fflush(logFile);
+		}
+		if (frames == 120 && !font_done)
+		{
+			font_done = 1;
+			liveLoadFont(ee, symtab); /* Build 82: font only, no GAME.CGO reload */
+		}
+	}
+	snprintf(buf, sizeof(buf), "LIVE end frames=%lu\n", (unsigned long)frames);
+	logLine(buf);
+	if (logFile)
+		fflush(logFile);
+}
+
+/* Your GAME.CGO: its texture pages (the font among them) link in the PS2
+ * layout and run their own relocate method, which registers and uploads
+ * them; then the game's font setup finds its font. Runs after the first
+ * 120 live frames (logged and flushed first), so a crash here still
+ * leaves the text visible as a bar for two seconds. The level arena is
+ * reset first: VI1/INT were placed there only as the B78 link proof. */
+static void liveLoadFont(const void* ee, uint32_t symtab)
+{
+	/* Build 82: the font page (tpage 1278, setup-font-texture!'s page
+	 * #x4fe) comes in with ART.CGO, which the game's own play now loads
+	 * and relocates. B81 reset the level arena and re-read all of
+	 * GAME.CGO over it here: that overwrote every page and art group
+	 * the game had just registered (and its code objects replaced ARM
+	 * functions -> crash). Now: no reload, only the game's font setup. */
+	char buf[256];
+	uint32_t ft = gk_sym_value("*font-texture*");
+	int have = ft != 0 && ft != GK_SYMTAB_OFF;
+	uint32_t fr = have ? 1u : 0u;
+	if (!have)
+	{
+		uint32_t fs = gk_func_value("gk-b79-font-setup");
+		fr = fs ? gk_call1((const void*)(gk_ee_base + fs), ee, 0, symtab, 0) : 0;
+	}
+	snprintf(buf, sizeof(buf), "LIVE font %s (from ART.CGO, %s)\n",
+	         fr == 1 ? "found (text uses your font)" : "missing (text draws as bars)",
+	         have ? "game set it up" : "set up here");
+	logLine(buf);
+	if (logFile)
+		fflush(logFile);
+}
+
+
 static void gameStartAndShow(void)
 {
 	char buf[160];
