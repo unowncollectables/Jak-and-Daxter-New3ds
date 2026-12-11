@@ -60,3 +60,17 @@ change the stock crossing or camera fix. Its texture is an exact RGB match to
 the original Village snapshot zero. This is only the original dawn backdrop
 in a small test region, not the dynamic sky, cloud layers, or the ocean lower
 horizon. The recipe expects locally supplied data and ships none.
+
+The fixed-dawn sector can also draw the shared original Village1/Beach sea
+mesh at its authored sea level. Merge locally with
+`merge_village_original_ocean.py SECTOR ORIGINAL_OCEAN OUTPUT --neutral-material`
+and check the output with `check_sector.py`. The validated version appends
+one unit-white material and uses the original ocean's vertex colors. A plain
+untextured first pass made other materials go flat in Azahar; keep it only
+as a comparison, not the default visual candidate.
+
+The exact static-ocean candidate retained the original textured hut,
+balcony, and fixed dawn sky through doorway crossing, five forward probes,
+idle and return. The world and gameplay were not repositioned. This is
+emulator-only; the added mesh does not implement waves, reflections, water
+simulation or swimming. No ocean assets are included in this checkpoint.
