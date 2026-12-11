@@ -24,4 +24,4 @@ The next optional check is Daxter's original shoulder rendering in the
 Village. It reuses only the already-initialized original rig/bundle;
 the stock renderer still checks the actual live actor. The ROM-free ARM
 fixture passes when the resources are present and when unavailable.
-Native Daxter appearance in Sandover has not yet been verified.
+Native Daxter appearance in the Sandover arrival area passed in Azahar.
