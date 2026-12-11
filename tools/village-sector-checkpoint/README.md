@@ -74,3 +74,13 @@ balcony, and fixed dawn sky through doorway crossing, five forward probes,
 idle and return. The world and gameplay were not repositioned. This is
 emulator-only; the added mesh does not implement waves, reflections, water
 simulation or swimming. No ocean assets are included in this checkpoint.
+
+The optional `run_sandover_sage_probe.py LANE` works against the private
+emulator FIFO after a cold load of a disposable native bank with the four
+Training rewards and all seven Scout Flies. It sends normal controls to
+reach the stock gate, then reports the native approach distance and samples
+the talk point before and after the original interact button. A normal
+Azahar run reached the correct hut floor within 1.76 m of Sage's original
+position. No Sage model, talk prompt, or cinematic request was verified
+there. A clean runner exit means the probe finished, not that the NPC works.
+This checkpoint does not contain a save, retail files, or rendered frames.
