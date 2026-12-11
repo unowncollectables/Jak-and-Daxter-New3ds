@@ -21,3 +21,10 @@ original score blocks before one later underrun, versus 12 initial
 blocks for both prior variants. The score still stopped after that
 underrun, so the fix is incomplete. The new read-only diagnostic
 reports the latest native block indices before the original handler.
+
+A measured startup jump was 130 expected blocks with none written.
+The optional re-prime candidate stops the native PCM channel, reuses the
+same live decoder and the native prefill, and records the real underrun.
+It permits at most two recoveries for the same Training context and
+does not retry missing music. Eight ARM fixture cases pass. This is
+still a local test against the exact wider ring build, not a release.
