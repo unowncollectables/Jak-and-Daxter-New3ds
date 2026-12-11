@@ -21,6 +21,9 @@ for name,lv,prior,zero,has_asset,expect,end in WHATS:
     u.mem_write(P,image)
     w(BASE,EE);w(EE+0x2110,ACT);w(EE+ACT+472,lv);w(TRACK,prior)
     state=[]
+    native_jak=bytes(range(1,41))
+    u.mem_write(S+0xe24,native_jak)
+    borrowed=native_jak[:32]+b'\x00'+native_jak[33:]
     def hook(u,a,size,extra):
         assert u.reg_read(UC_ARM_REG_SP)%8==0
         if a==LOAD:
@@ -31,6 +34,8 @@ for name,lv,prior,zero,has_asset,expect,end in WHATS:
         elif a==DRAW:
             state.append('draw')
             assert u.reg_read(UC_ARM_REG_R0)==CTX and u.reg_read(UC_ARM_REG_R1)==3072
+            assert u.mem_read(CTX+476,40)==borrowed
+            assert u.mem_read(S+0xe24,40)==native_jak
             u.reg_write(UC_ARM_REG_R0,1)
         elif a==LOG:state.append('log')
     for a in (LOAD,DRAW,LOG):
@@ -42,6 +47,7 @@ for name,lv,prior,zero,has_asset,expect,end in WHATS:
         u.reg_write(UC_ARM_REG_CPSR,0x40000013 if zero else 0x13)
         u.emu_start(P,end,count=140)
         assert u.reg_read(UC_ARM_REG_SP)==S+0x800
+    assert u.mem_read(CTX+476,40)==(borrowed if 'draw' in expect else bytes(40))
     assert state==expect,(name,state,expect)
     assert int.from_bytes(u.mem_read(TRACK,4),'little')==prior
     for selected,dest in [(True,0x4b28e8),(False,0x4b28a8)]:

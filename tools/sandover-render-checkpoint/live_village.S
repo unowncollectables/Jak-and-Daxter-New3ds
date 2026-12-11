@@ -44,6 +44,38 @@ loaded:
     ldr r2,[r5]
     cmp r2,#0
     beq renderer_skip
+    /* Borrow the already initialized original Jak geometry and animation
+       resources from the Training renderer. Do not reload or free it here.
+       The two gameplay views are mutually exclusive. No Training terrain,
+       props, or simulation data go into the Village context. */
+    add r0,r5,#476
+    ldr r2,[r0]
+    cmp r2,#0
+    bne ready_draw
+    add r1,sp,#0x640
+    add r1,r1,#4       /* caller sp + 0x448 (Training context) + 476 */
+    ldr r2,[r1]
+    cmp r2,#0
+    beq ready_draw
+    ldrb r2,[r1,#33]   /* the existing animated-mesh path requires its rig */
+    cmp r2,#0
+    ldrne r3,[r1,#36]
+    cmpne r3,#0
+    beq check_static
+    b borrow
+check_static:
+    cmp r2,#0
+    bne ready_draw
+borrow:
+    mov r2,#10
+copy_jak_resource:
+    ldr r3,[r1],#4
+    str r3,[r0],#4
+    subs r2,r2,#1
+    bne copy_jak_resource
+    mov r2,#0
+    strb r2,[r5,#508]  /* native visible-player witness may fire in Village */
+ready_draw:
     pop {r0-r5,r12,lr}
     ldr r0,=VIL_CONTEXT
     mov r1,r6
