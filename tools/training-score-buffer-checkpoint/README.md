@@ -28,3 +28,10 @@ same live decoder and the native prefill, and records the real underrun.
 It permits at most two recoveries for the same Training context and
 does not retry missing music. Eight ARM fixture cases pass. This is
 still a local test against the exact wider ring build, not a release.
+
+The native bounded re-prime kept the score running through two genuine
+dropouts, producing 2,196 original blocks, before the third dropout.
+The follow-up keeps a two-consecutive-failure limit and resets the
+allowance only after at least 64 ordinary rendered blocks beyond
+prefill. That threshold is not satisfied by re-prime alone. Ten ARM
+fixture cases pass; a sustained native result remains pending.
