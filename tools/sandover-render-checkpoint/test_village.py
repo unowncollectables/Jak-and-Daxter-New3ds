@@ -10,6 +10,7 @@ LOAD,DRAW,LOG=0x4c3bf4,0x4b26c0,0x48de18
 WHATS=(('title',0x65e34,0,False,True,[],0x4b4788),
        ('training',0x65404,0,True,True,[],0x4b4770),
        ('village',0x65e34,1,False,True,['load','log','draw','draw'],0x4b4780),
+       ('village-stock-condition',0x65e34,1,True,True,['load','log','draw','draw'],0x4b4780),
        ('absent',0x65e34,1,False,False,['load'],0x4b4788),
        ('irrelevant-level',0x65abc,1,False,True,[],0x4b4788))
 for name,lv,prior,zero,has_asset,expect,end in WHATS:

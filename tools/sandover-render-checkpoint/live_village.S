@@ -9,10 +9,15 @@
 .set SAW_TRAINING,0x93a1b0
 .global village_frame_gate
 village_frame_gate:
-    /* Original EQ path was Training; remember only a real Training level. */
-    beq stock_training
+    /* The stock Training overlay condition can stay true briefly after
+       the warp. Test the actual native level first on either branch. */
     push {r0-r5,r12,lr}
+    ldrne r4,=0x4b4788
+    ldreq r4,=0x4b4770
     bl current_level
+    ldr r1,=0x65404
+    cmp r0,r1
+    beq remember_training
     ldr r1,=0x65e34
     cmp r0,r1
     bne renderer_skip
@@ -48,19 +53,16 @@ loaded:
     ldr ip,=0x4b26c0
     blx ip
     ldr pc,=0x4b4780
+remember_training:
+    ldr r2,=SAW_TRAINING
+    mov r3,#1
+    str r3,[r2]
 renderer_skip:
+    ldr r1,=0x4b4770
+    cmp r1,r4
     pop {r0-r5,r12,lr}
+    ldreq pc,=0x4b4770
     ldr pc,=0x4b4788
-stock_training:
-    push {r0-r3,r12,lr}
-    bl current_level
-    ldr r1,=0x65404
-    cmp r0,r1
-    ldreq r2,=SAW_TRAINING
-    moveq r3,#1
-    streq r3,[r2]
-    pop {r0-r3,r12,lr}
-    ldr pc,=0x4b4770
 
 /* Return the actual GOAL target level; no writes to guest gameplay. */
 current_level:
