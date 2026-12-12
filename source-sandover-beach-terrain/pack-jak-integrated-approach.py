@@ -15,9 +15,9 @@ from pack_village_sector import Background, meshes
 
 SCOPES = (
     (('tfrag-normal', 'tfrag-dirt'),
-     ((-184,-15,-45),(-72,80,180))),
+     ((-222,-20,-52),(112,112,245))),
     (('tie-0', 'tie-1', 'tie-2'),
-     ((-149,-8,76),(-78,57,176))),
+     ((-174,-12,55),(-63,92,231))),
 )
 MAX_VERTICES = 50000
 MAX_INDICES = 180000

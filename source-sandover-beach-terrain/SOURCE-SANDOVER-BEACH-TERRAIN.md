@@ -34,3 +34,20 @@ within 0.2 m at all 23 approach locations, compared with 7 with the
 previous pack. Native Beach ownership still does not switch on that
 tested route. Some background gaps, original sky, other directions
 through the scene, and physical New 3DS remain unverified.
+
+## Wider Village view
+
+Extend the bounded original TFrag envelope and include original TIE
+scenery around the bridges. The narrow connector is unchanged in
+intent. The verification tool confirmed the pristine first chunk;
+there are two supplemental chunks, with 82,292 vertices, 68,972
+triangles, 125 draw ranges and 39 additional texture slots.
+The private pack is 7,359,608 bytes, SHA-256
+`595a604ab66195484ddf311691ae87edcf30a7db9042bb65a73beee73d88bcb0`.
+
+The exact expanded pack loaded and rendered in Azahar. Both original
+bridges still supported Jak using the stock controls, and he walked
+past the approaches, through the coastal descent, and down the path.
+The second bridge view adds original walls, roofs and props, but the
+far scenery and sky are not a final visual match. This does not
+establish a handheld performance result or a native level handoff.
