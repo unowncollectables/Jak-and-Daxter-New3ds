@@ -1,0 +1,109 @@
+.syntax unified
+.arch armv6k
+.fpu vfp
+.arm
+.global beach_native_contact_dispatch
+.section .text
+/* Isolated Beach preview. Dispatch one genuine, live target-to-Blue-Eco
+   touching-list pair through the native drain. No manufactured contact. */
+beach_native_contact_dispatch:
+    push {r0-r7,ip,lr}
+    ldr ip,=0x93a400
+    cmp r0,ip
+    bne done
+    ldr r4,=0x6cac44
+    ldr r4,[r4]
+    ldr ip,=0x0816c000
+    cmp r4,ip
+    bne done
+    ldr ip,=0xae2eb4
+    ldr r0,[ip]
+    cmp r0,#1
+    bne done
+    ldr r0,=0x2a56130
+    add r0,r4,r0
+    ldr r5,[r0,#12]
+    cmp r5,#0x10000
+    blo done
+    cmp r5,#0x3f00000
+    bhs done
+    add r5,r4,r5
+    ldr r0,[r5,#-4]
+    ldr ip,=0x11dc70
+    cmp r0,ip
+    bne done
+    ldr r0,[r5,#48]
+    ldr ip,=0x1dee434
+    cmp r0,ip
+    bne done
+    ldr r5,[r5,#108]
+    add r0,r4,#0x2100
+    ldr r6,[r0,#16]
+    ldr ip,=0x10f86e4
+    cmp r6,ip
+    bne done
+    add r6,r4,r6
+    ldr r0,[r6,#472]
+    ldr ip,=0x65404
+    cmp r0,ip
+    ldreq r0,[r4,r0]
+    ldreq ip,=0x2dc0
+    cmpeq r0,ip
+    bne done
+    ldr r6,[r6,#108]
+    ldr r7,=0x1405004
+    add r7,r4,r7
+    ldr r0,[r7]
+    cmp r0,#1
+    bne done
+    ldr r0,[r7,#8]
+    ldr r1,[r7,#12]
+    cmp r0,r6
+    cmpeq r1,r5
+    bne done
+    ldr r0,[r7,#20]
+    cmp r0,#0x10000
+    blo done
+    cmp r0,#0x3f00000
+    bhs done
+    add r0,r4,r0
+    ldr r1,[r0,#16]
+    ldr r2,[r0,#128]
+    ldr r3,[r4,r1]
+    cmp r3,r6
+    bne done
+    add r5,r4,r5
+    ldr r3,[r5,#156]
+    cmp r2,r3
+    bne done
+    b dispatch
+done:
+    pop {r0-r7,ip,lr}
+    b previous_birth_probe
+.ltorg
+.section .dispatch,"ax"
+dispatch:
+    ldr r0,=0x6ca5d0
+    ldr r0,[r0,#596]
+    cmp r0,#0
+    beq done
+    add r0,r0,r4
+    ldr ip,=0x480c30
+    cmp r0,ip
+    bne done
+    ldr ip,=0xae2ec8
+    ldr r1,[ip]
+    add r1,r1,#1
+    str r1,[ip]
+    mov r1,r4
+    mov r2,#0
+    mov r3,#0x1000
+    vpush {d0-d7}
+    sub sp,sp,#8
+    sub r7,r7,r4
+    str r7,[sp]
+    bl call_goal1
+    add sp,sp,#8
+    vpop {d0-d7}
+    b done
+.ltorg
