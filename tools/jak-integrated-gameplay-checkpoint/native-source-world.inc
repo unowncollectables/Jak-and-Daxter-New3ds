@@ -256,6 +256,7 @@ static bool source_render_world(float t)
     int loaded_chars=num_chars;
     num_chars=(int)show;
     source_white_draw=true;
+    C3D_CullFace(GPU_CULL_NONE); /* authored J3DL mixes winding across draw groups */
     sceneRender(cfg_draws,t);
     source_white_draw=false;
     num_chars=loaded_chars;
