@@ -65,3 +65,15 @@ Actual v124 fresh-title Azahar playback showed original B characters,
 sets, authored cameras and stock dialogue. Scene framing, effects and
 the next scene transition are not complete; C's final original scene
 has not been qualified, and the full first area is not a release.
+
+## Native B reaches its original ending
+
+`enable-original-cinematic-player-post.py` adds the original
+no-move cinematic post path for the native player process during
+the original opening stream, and leaves the actual level commands
+to the original movie. It neither moves the player nor starts a
+movie. The exact v126 Azahar fresh-title test rendered all eleven
+original B parts and ended B's original voice stream without
+restarting A. C was not yet playable: the original C entity still
+pointed to a dead released process after the native B exit. Normal
+first-area completion and handheld validation remain open.
