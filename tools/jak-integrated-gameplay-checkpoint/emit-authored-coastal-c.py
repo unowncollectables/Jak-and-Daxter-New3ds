@@ -23,7 +23,10 @@ def command(x):
 def emit(records):
     selected=[]
     for r in records:
-        if any(a.get("symbol")=="beach" for k in ("forward","backward") for a in ((r.get(k) or {}).get("args") or ())):
+        commands=[r[k] for k in ("forward","backward") if r.get(k)]
+        if any(any(a.get("symbol")=="beach" for a in cmd["args"]) or
+               (cmd["cmd"]==4 and cmd["args"][0].get("symbol") in ("bea","vi1"))
+               for cmd in commands):
             selected.append(r)
     if not selected: raise ValueError("no authored beach boundaries")
     if len(selected)>64: raise ValueError("unexpected coast boundary count")
