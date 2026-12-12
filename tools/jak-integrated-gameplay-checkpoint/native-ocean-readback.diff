@@ -1,0 +1,11 @@
+--- cold_front_corridor.c
++++ cold_front_live_ocean.c
+@@ -142,0 +143,8 @@
++   if(ee==0x0816c000){
++    uint32_t display=rd(m,ee+0x11b8),index=rd(m,0x93a40c),dr=rd(m,0x93a41c);
++    if(display>0x10000&&display<0x3fff000&&index==0x42000&&dr>=0x100000&&dr<0x30000000){
++      fprintf(stderr,"QA LIVE OCEAN frame=%u actual=%u real=%u native=%u drawcount=%u offset=%u nearcount=%u\n",step,
++          rd(m,ee+display+0x32c),rd(m,ee+display+0x304),rd(m,ee+display+0x31c),
++          rd(m,0x93a414),rd(m,dr+32),rd(m,dr+36));
++    }
++   }
