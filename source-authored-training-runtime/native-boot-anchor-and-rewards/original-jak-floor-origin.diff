@@ -1,0 +1,13 @@
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -141,6 +141,10 @@
+         mIdent(ch->attach_off);
+     }
+     jak->name="eichar-lod0";jak->apply_mtx=true;
++    /* The native target root is already at the floor anchor. The full
++       original stance matrices put Jak's soles there. The cinema's inverse
++       pelvis transform removes ~1.03 m of authored height a second time. */
++    jak->fold_invmain=false;
+     dax->name="sidekick-lod0";
+     dax->attach=0;dax->attach_bone=14;
+     mTrans(dax->attach_off,-0.108f,0.003f,0.026f);
