@@ -30,7 +30,7 @@ def state(page,option=None):
         rows=re.findall(r'^PROGRESS frame=(\d+) p=([0-9a-f]+) pos=(\d+) disp=(-?\d+)/(-?\d+) option=(-?\d+)$',read(game),re.M)
         if rows and int(rows[-1][3])==page and int(rows[-1][4])==page and (option is None or int(rows[-1][5])==option):
             print('Progress native',rows[-1],flush=True)
-            return
+            return int(rows[-1][5])
         if attempt<2:cmd('0 450 0')
     raise AssertionError((page,option,rows[-8:]))
 try:
@@ -56,8 +56,11 @@ try:
     cmd('1 12 140'); state(3,0)
     for _ in range(3):cmd('20 12 48')
     state(3,3)
-    cmd('100 14 265');state(16,0)
-    cmd('20 14 95','native-load-slot2');state(16,1)
+    cmd('100 14 265')
+    n=state(16)
+    assert n in (0,1), n
+    cmd('20 14 95' if n==0 else '0 30 0','native-load-slot2')
+    state(16,1)
     assert sha256(bank.read_bytes()).hexdigest()==saved
     print('Exact newly written bank loaded and remained unchanged:',saved,flush=True)
 finally:

@@ -42,3 +42,8 @@ It preserved both Slot 1 banks when selecting the original No response for
 an overwrite. The separate post-save resume check found the same existing
 black top screen and native invalid progress state as the unchanged
 baseline. A verified save is not a claim that resuming immediately works.
+
+A fresh Azahar process cold-loaded the exact Slot 2 bank, returned to the
+world, moved Jak using ordinary controls, and showed the real saved status
+and remembered selection in the in-game Load menu. It did not modify the
+bytes of the loaded bank. This is not a physical console result.
