@@ -117,3 +117,23 @@ with original dialogue, actors, geometry, and camera alignment through
 the recorded sample window. The final shore camera and the later Sage
 scenes still require separate validation within the same boot. This is
 not a physical 3DS proof or a test package.
+
+### Closing shoreline camera and Sage update
+
+The original C camera at artist frame 2536 is on the Village coast and looks
+across the shared ocean at Misty. The private asset recipe
+pack-original-c-closing-map.py selects exact original triangles from both
+levels and the existing original ocean model, preserving each selected
+vertex, UV, index order, and material. The closing shot rendered from the
+original cue in Azahar. The ocean is still static and the original
+cutscene effect layers are not complete.
+
+The original Village intro reset directly requests Sage. Reinstating its
+stock admission reaches Sage's normal idle update, which exposed an ARM
+translation error in the shared random number function. The generated
+multiply saved two registers without restoring them and lost the original
+seed pointer. repair-original-rand-uint31-arm.py is narrowly guarded to
+replace that generated routine. Its fixture checks the assembled
+instructions, the original arithmetic for 100,006 seeds, and 65,536
+consecutive authored draws. The whole-boot run of this repair is not yet
+qualified; the checkpoint supplies no media, binaries, or test package.
