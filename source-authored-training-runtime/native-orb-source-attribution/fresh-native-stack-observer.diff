@@ -1,0 +1,31 @@
+--- a/qa-native-source-v161-vis-handoff.c
++++ b/qa-native-source-v162-stack-handoff.c
+@@ -497,6 +497,28 @@
+        j,vi,from,leaf,rd(m,ee+vi+12),length,rd(m,ee+vi+24),rd(m,ee+vi+36),rd(m,ee+vi+44),which,rd(m,ee+vi+40));
+     }
+    }
++   const uint32_t tt=rd(m,ee+target+44);
++   for(unsigned i=0;i<192;++i) {
++    uint32_t at=0x6f3f88u+i*316u;
++    if(rd(m,at)!=tt||rd(m,at+272)!=target||!rd(m,at+256))continue;
++    const uint32_t sp=rd(m,at+52), base=rd(m,at+252);
++    const uint32_t nextfn=rd(m,at+268),arg=rd(m,at+284);
++    fprintf(stderr,"QA NATIVE TARGET ARM CONTINUATION row=%u live=%u running=%u entry=%x cp=%x sp=%x base=%x\n",
++       i,rd(m,at+256),rd(m,at+260),nextfn,arg,sp,base);
++    if(arg>=0x10000u&&arg<0x3ffff00u){
++     fprintf(stderr,"QA NATIVE TARGET CONTINUE ARG addr=%x",arg);
++     for(unsigned j=0;j<20;++j)fprintf(stderr," %08x",rd(m,ee+arg+4*j));
++     fputc('\n',stderr);
++    }
++    if(base>=0x08000000u&&base<0x10000000u&&sp>=base&&sp<base+65536u&&!(sp&3u)){
++     for(uint32_t pos=sp;pos+4<=base+65536u&&pos<sp+1024u;pos+=4u){
++      const uint32_t word=rd(m,pos);
++      if(word>=0x31b1ecu&&word<0x31db44u)
++       fprintf(stderr,"QA NATIVE TARGET SUSPENDED RETURN offset=%u pc=%x\n",pos-sp,word);
++     }
++    }
++    break;
++   }
+    fprintf(stderr,"QA NATIVE VIS HANDOFF DONE frame %u\n",step);
+    continue;
+   }

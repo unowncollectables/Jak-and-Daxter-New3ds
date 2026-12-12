@@ -1,0 +1,30 @@
+--- a/qa-native-source-v162-visibility.c
++++ b/qa-native-source-v163-orb-ledger.c
+@@ -333,7 +333,26 @@
+    uint32_t v=rd(m,ee+info+20);memcpy(&orbs,&v,4);
+    v=rd(m,ee+info+88);memcpy(&flies,&v,4);
+    v=rd(m,ee+info+92);memcpy(&cells,&v,4);
+-   fprintf(stderr,"QA ORIGINAL TRAINING LEDGER frame=%u cells=%.0f orbs=%.0f flies=%.0f\n",step,cells,orbs,flies);
++   float wallet; v=rd(m,ee+info+16); memcpy(&wallet,&v,4);
++   const uint32_t tab=rd(m,ee+0x1a38),remap=rd(m,ee+0x1ac8);
++   int level_index=-1, game_index=-1, level_orbs=-1;
++   if(tab>0x10000&&tab<0x3ffd000&&remap>0x10000&&remap<0x3fffc00){
++     const uint32_t nth=rd(m,ee+tab), nremap=rd(m,ee+remap);
++     for(uint32_t i=0;i<nth&&i<3;++i){
++       const uint32_t lvl=tab+0x60+i*0xa30;
++       if(rd(m,ee+lvl)!=0x2af8)continue;
++       const uint32_t li=rd(m,ee+lvl+52);
++       if(li<0x10000||li>0x3fffc00)continue;
++       level_index=(int)rd(m,ee+li+12);
++       if(level_index<1||(uint32_t)level_index>nremap||level_index>30)continue;
++       game_index=(int)rd(m,ee+remap+12+(level_index-1)*4);
++       if(game_index<0||game_index>=30)continue;
++       const uint32_t byte=info+24+game_index;
++       level_orbs=(rd(m,ee+(byte&~3u))>>((byte&3u)*8))&255;
++     }
++   }
++   fprintf(stderr,"QA ORIGINAL TRAINING LEDGER frame=%u cells=%.0f orbs=%.0f flies=%.0f wallet=%.0f level-index=%d game-index=%d local-orbs=%d",step,cells,orbs,flies,wallet,level_index,game_index,level_orbs);
++   fputc('\n',stderr);
+    continue;
+   }
+   if(line[0]=='i'){
