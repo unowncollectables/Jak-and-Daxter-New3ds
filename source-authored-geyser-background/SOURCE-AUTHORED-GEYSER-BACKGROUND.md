@@ -1,0 +1,19 @@
+# Original Geyser Rock background and opening checkpoint
+
+Source only. This overlays the existing unified New 3DS source checkpoint; it is not a separate game build or a ready-to-test package. The tool inputs must come from a privately supplied, appropriately owned original game extract. No game ROM, textures, scenes, streams, saves, generated bundles, or executables are included here.
+
+## Apply and reproduce
+
+1. Begin with the unified source at the previous Training-authored-visuals step, including the native scene fence and native opening camera includes.
+2. Run `enable-authored-geyser-background.py v116-main.c v116-native-source-world.inc rebuilt-main.c rebuilt-native-source-world.inc`. Stage the generated files and the five native `.inc` and `.h` inputs alongside the corresponding existing source includes; replace the earlier Training effects include at that step.
+3. Use the original OpenGOAL Training background export and the already authenticated seven-layer Training pack to run `pack-authored-geyser-background.py original-training-background.glb v116-training.j3dl private-full-training.j3dl`. Keep the output private, stage it as `training-full-tfrag.j3dl` on a disposable test setup, and keep the Village, Beach, and player resources on the same integrated target.
+4. `cc -std=c11 -Wall -Wextra -Werror test-gk-training-ripple.c -lm -o ripple-test && ./ripple-test` checks the independent original cosine expression and distance amplitude without game assets. `read-original-training-ripple.py` checks the authored ripple descriptor in a caller-supplied local original DGO.
+
+The full original static background contains all five original geometry roots: 28,296 normal terrain, 1,732 far terrain, 311,932 primary static-scene, 1,536 secondary static-scene, and 50,368 shrub triangles. The private package retains the full-resolution 69 unique original base images for these passes and the existing sky, clouds and pond. It uses spatial bounds to avoid submitting invisible full chunks. Static geometry and base material coverage are not equivalent to every dynamic effect; original reflections, light and wind material stages still need checking and implementation.
+
+## Bounded validation
+
+- The source overlay reproduced the tested local files byte-for-byte. ARM build and host ripple arithmetic passed.
+- On exact emulator v119 the authentic static scene cold-loaded, rendered, and supported about 4.2 m of ordinary walking plus jump and grounded landing. This brought more actual gate props, terrain and foliage into view. It also exposed a TIE rock face that the earlier partial camera blocker set did not cover; v120 extends camera obstruction checks to those original faces and is an in-progress candidate.
+- A fresh-start v118 emulator sweep reached all eleven original B animation chunks and original dialogue after A. The native C actor was admitted and its first original animation data linked, but original clone-anim playback then stalled while the native target requested the death scene. B/C camera presentation and successful C-through-Training progression are not established by that test.
+- The ripple code is designed from the original mesh effect descriptor, three authored wave coefficients, clock, and distance fade. Verified arithmetic is not yet a gameplay or visual proof. No physical New 3DS claim.

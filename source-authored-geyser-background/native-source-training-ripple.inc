@@ -1,0 +1,73 @@
+#include "gk-training-ripple.h"
+/* Descriptor verified against the owner's original TRA.DGO MERC extra info. */
+static const GktRippleGrid source_authored_pond_grid={-262144.f,-131072.f,8192.f,0.f};
+static GktRippleBasis *source_training_pond_basis;
+static uint16_t source_training_pond_phase[GKT_WAVE_COUNT];
+static uint32_t source_training_pond_clock;
+static bool source_training_pond_active;
+static void source_training_pond_release(void)
+{
+    free(source_training_pond_basis);
+    source_training_pond_basis=NULL;
+    source_training_pond_clock=0;
+    memset(source_training_pond_phase,0,sizeof source_training_pond_phase);
+    source_training_pond_active=false;
+}
+static void source_training_pond_bind(void)
+{
+    if(num_chunks<3)return;
+    const j3d_chunk *c=chunks+(num_chunks-1);
+    if(!c->verts||c->vcount!=1271||c->icount!=4560||c->dcount!=1)return;
+    GktRippleBasis *b=calloc(c->vcount,sizeof(*b));
+    if(!b)return;
+    for(unsigned j=0;j<c->vcount;++j)
+    {
+        const float *p=c->verts[j].position;
+        if(p[1]!=16.f||!(p[0]>-1306.f&&p[0]<-1215.f&&p[2]>902.f&&p[2]<968.f)){
+            free(b);return;
+        }
+        b[j]=gkt_make_basis(source_authored_pond_grid,(p[0]+1240.f)*4096.f,(p[2]-936.f)*4096.f);
+    }
+    source_training_pond_basis=b;
+}
+static void source_training_pond_tick(const float eye[3])
+{
+    if(!source_training_pond_basis)return;
+    const uint32_t disp=gk_sym_value("*display*");
+    const uint32_t display_t=gk_type_offset("display");
+    if(!display_t||!source_vs_span(disp,808)||source_vs_word(disp-4)!=display_t)return;
+    /* display is basic: the original byte offset 800 is payload +796. */
+    const uint32_t frame=source_vs_word(disp+796);
+    if(!frame||frame>10000000u)return;
+    unsigned elapsed=frame-source_training_pond_clock;
+    if(frame<source_training_pond_clock)elapsed=0;
+    if(elapsed){
+        for(unsigned j=0;j<GKT_WAVE_COUNT;++j)
+            source_training_pond_phase[j]=gkt_advance_phase(source_training_pond_phase[j],&gkt_training_pond[j],(float)elapsed);
+        source_training_pond_clock=frame;
+    }
+    const float dx=eye[0]+1240.f,dy=eye[1]-16.f,dz=eye[2]-936.f;
+    const float dist=sqrtf(dx*dx+dy*dy+dz*dz);
+    const float scale=.75f*fmaxf(0.f,fminf(1.f,(60.f-dist)/20.f));
+    if(!(scale>0.f)&&!source_training_pond_active)return;
+    float sinp[3],cosp[3];
+    for(unsigned j=0;j<3;++j){
+        const float angle=gkt_turn(source_training_pond_phase[j]);
+        sinp[j]=sinf(angle);cosp[j]=cosf(angle);
+    }
+    j3d_chunk *ch=chunks+(num_chunks-1);
+    float lo=INFINITY,hi=-INFINITY;
+    for(unsigned j=0;j<ch->vcount;++j)
+    {
+        const float y=16.f+gkt_pond_height(source_training_pond_basis+j,sinp,cosp,scale);
+        ch->verts[j].position[1]=y;
+        lo=fminf(lo,y);hi=fmaxf(hi,y);
+    }
+    GSPGPU_FlushDataCache(ch->verts,ch->vcount*sizeof(vertex));
+    const bool first=!source_training_pond_active;
+    source_training_pond_active=scale>0.f;
+    if(source_training_pond_active&&(first||source_world_frames%120==0))
+        gk_logf("SOURCE Training authored pond ripples frame=%lu phase=%u/%u/%u range=%.3f..%.3f",
+                (unsigned long)frame,source_training_pond_phase[0],source_training_pond_phase[1],
+                source_training_pond_phase[2],lo,hi);
+}
