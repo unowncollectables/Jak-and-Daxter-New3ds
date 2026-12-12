@@ -4,6 +4,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 
 static unsigned char memory[GK_EE_SIZE];
 unsigned char *gk_ee_base=memory;
@@ -48,6 +49,16 @@ int main(void) {
     assert(s()==L&&word(P+40)==0x4008&&word(P+56)==0&&word(P+60)==0x4008);
     buttons=0;position.dx=0;
     assert(s()==L&&word(P+40)==0&&word(P+44)==0x4008&&flt(P+72)==0.f);
+    position.dx=156;position.dy=0;
+    assert(s()==L&&fabsf(flt(P+68)+16466.f)<100.f&&flt(P+72)>.98f);
+    position.dx=-156;
+    assert(s()==L&&fabsf(flt(P+68)-16466.f)<100.f);
+    position.dx=0;position.dy=156;
+    assert(s()==L&&fabsf(flt(P+68))<1.f&&flt(P+72)>.98f);
+    position.dy=-156;
+    assert(s()==L&&fabsf(fabsf(flt(P+68))-32768.f)<1.f);
+    position.dx=8;position.dy=0;
+    assert(s()==L&&flt(P+72)==0.f&&flt(P+68)==0.f);
     buttons=KEY_A;put(P-4,0);
     assert(s()==L&&word(P+40)==0);
     puts("native-input fallback, direction, rising edge, release, history and wrong-type guard passed");

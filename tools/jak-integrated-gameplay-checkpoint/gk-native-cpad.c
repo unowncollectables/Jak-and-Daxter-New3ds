@@ -78,7 +78,10 @@ static uint32_t native_service(void) {
         if(n==0) {
             float x=((float)ax-128.f)/128.f,y=(127.f-(float)ay)/128.f;
             float speed=fminf(sqrtf(x*x+y*y),1.f);
-            f32(q+DIR,atan2f(-x,y));
+            /* GOAL sin/cos and the target control consume 65536 units per
+               turn, not radians. Preserve the original stick dead zone. */
+            float heading=speed>=0.30f?atan2f(-x,y)*10430.37835f:0.f;
+            f32(q+DIR,heading);
             f32(q+SPEED,speed>=0.30f?speed:0.f);
         } else { f32(q+DIR,0.f); f32(q+SPEED,0.f); }
     }
