@@ -101,3 +101,19 @@ Both cameras were cross-checked against the original pose
 tracks at 300 samples across D1, D2 and E (eye positions within
 0.016 mm; stock lens scale unchanged). Those later clips are
 prepared; they are not yet part of a validated title-to-Geyser run.
+
+### Original B-to-C sequence handoff
+
+After enable-original-cinematic-player-post.py, place
+native-source-opening-c-release.inc and gk-source-opening-c-release.s
+in the native source directory and transform main.c using
+enable-original-sequence-c-handoff.py. The native dispatch temporarily
+repairs one stale released process link only when the original Misty intro
+actor requests the exact C entity. It does not send an event, spawn C
+independently, alter a save, or skip original scenes.
+
+A fresh New Game in Azahar played B to its original stop, then played C
+with original dialogue, actors, geometry, and camera alignment through
+the recorded sample window. The final shore camera and the later Sage
+scenes still require separate validation within the same boot. This is
+not a physical 3DS proof or a test package.
