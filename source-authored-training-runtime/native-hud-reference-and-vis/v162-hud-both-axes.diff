@@ -1,0 +1,10 @@
+--- a/source/gkslice.s
++++ b/source/gkslice.s
+@@ -1310173,6 +1310173,7 @@
+ 	pop {r2,r3,r12,lr}
+ 	cmp r0,r11
+ 	beq .Lgk4360_250
++	mov r4,r0 @ stock icon Y also uses the validated HUD process
+ .Lgk4360_30:
+ 	add r12, r10, r0
+ 	ldr r3, [r12, #-4]

@@ -1,0 +1,14 @@
+--- a/qa/opening-sweep.py
++++ b/qa/opening-sweep.py
+@@ -66,6 +66,11 @@
+                     break
+             else:raise RuntimeError('Geyser Rock after intro never acquired native camera and render')
+             step('0 180 0') # Let the real entrance and landing settle first.
++            for attempt in range(12):
++                print("VIS HALT CHECK",attempt,cmd('v',r'^QA NATIVE VIS HANDOFF DONE frame (\d+)$'),flush=True)
++                if not re.search(r' state=77454 ',cmd('b',r'^QA BEACH .+$')):
++                    break
++                step('0 180 0')
+             before=live()
+             print('GAMEPLAY TRAINING PICTURE',cmd('j',r'^QA CAPTURE frame (\d+)$'),flush=True)
+             for command,rex in (('z',r'^QA OPENING .+$'),('b',r'^QA BEACH .+$'),('h',r'^QA SOURCE PAD .+$'),('f',r'^QA BEACH CONTROL .+$')):

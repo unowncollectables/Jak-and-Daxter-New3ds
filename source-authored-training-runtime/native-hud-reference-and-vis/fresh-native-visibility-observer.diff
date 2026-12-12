@@ -1,0 +1,43 @@
+--- a/qa/native-visibility-front.c
++++ b/qa/native-visibility-front.c
+@@ -466,6 +466,40 @@
+   }
+ 
+ 
++  if(line[0]=='v'){
++   void *sys=dlsym(lib,"_ZN4Core6System10s_instanceE");
++   void *(*memory)(void*)=dlsym(lib,"_ZN4Core6System6MemoryEv");
++   uint32_t (*rd)(void*,uint32_t)=dlsym(lib,"_ZN6Memory12MemorySystem6Read32Ej");
++   if(!sys||!memory||!rd)continue;
++   void *m=memory(sys);
++   const uint32_t ee=rd(m,0x006efe10);
++   if(ee<0x08000000u||ee>0x09000000u)continue;
++   const uint32_t target=rd(m,ee+0x2110),arr=rd(m,ee+0x1a38);
++   if(target<0x10000u||target>=0x3fff000u||arr<0x10000u||arr>=0x3ffd000u)continue;
++   const uint32_t level=rd(m,ee+target+472),n=rd(m,ee+arr);
++   fprintf(stderr,"QA NATIVE VIS HANDOFF frame=%u target=%x state=%x next=%x status=%x pp=%x top=%x own=%x count=%u\n",
++           step,target,rd(m,ee+target+52),rd(m,ee+target+72),rd(m,ee+target+32),
++           rd(m,ee+target+44),rd(m,ee+target+88),level,n);
++   for(uint32_t i=0;i<n&&i<3;++i){
++    const uint32_t lv=arr+0x60+i*0xa30,bsp=rd(m,ee+lv+44);
++    const uint32_t self=rd(m,ee+lv+436),adj=rd(m,ee+lv+440);
++    fprintf(stderr,"QA NATIVE VIS LEVEL index=%u level=%x name=%x state=%x all=%x inside=%x bsp=%x bits=%x self=%u adj=%u\n",
++            i,lv,rd(m,ee+lv),rd(m,ee+lv+16),rd(m,ee+lv+392),rd(m,ee+lv+368),
++            bsp,rd(m,ee+lv+388),self,adj);
++    for(unsigned j=0;j<8;++j){
++     const uint32_t vi=rd(m,ee+lv+404+4*j);
++     if(vi<0x10000u||vi>=0x3fff000u)continue;
++     const uint32_t from=rd(m,ee+vi+8),length=rd(m,ee+vi+16);
++     uint32_t leaf=0xFFFFFFFFu,which=0;
++     if(from>=0x10000u&&from<0x3fff000u){leaf=rd(m,ee+from+124)&65535;
++      if(leaf<length&&leaf<65536u&&vi+48u+4u*leaf<0x3fffffcu)which=rd(m,ee+vi+48+4*leaf);}
++     fprintf(stderr,"QA NATIVE VIS INFO j=%u p=%x from=%x leaf=%u flags=%x length=%u dictlen=%u disk=%x curr=%x desired=%x dest=%x\n",
++       j,vi,from,leaf,rd(m,ee+vi+12),length,rd(m,ee+vi+24),rd(m,ee+vi+36),rd(m,ee+vi+44),which,rd(m,ee+vi+40));
++    }
++   }
++   fprintf(stderr,"QA NATIVE VIS HANDOFF DONE frame %u\n",step);
++   continue;
++  }
+   if(line[0]=='o'){
+    void *sys=dlsym(lib,"_ZN4Core6System10s_instanceE");
+    void *(*memory)(void*)=dlsym(lib,"_ZN4Core6System6MemoryEv");
