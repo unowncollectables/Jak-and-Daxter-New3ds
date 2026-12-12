@@ -1,0 +1,18 @@
+--- a/source/gkslice.s
++++ b/source/gkslice.s
+@@ -529318,2 +529318,15 @@
+ .Lgk2430_40:
++    push {r0-r3,r12,lr}
++    vpush {d0-d7}
++    mov r0,r6
++    mov r1,r7
++    mov r2,r5
++    bl gk_source_training_valid_actor
++    cmp r0,#0
++    vpop {d0-d7}
++    pop {r0-r3,r12,lr}
++    beq .Ltraining_stock_actor_validation
++    mov r4,#0
++    b .Lgk2430_77
++.Ltraining_stock_actor_validation:
+ 	mov r3,r6
