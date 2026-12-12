@@ -63,6 +63,33 @@ def update(main, world):
                  '    if(stage==TRAIN){source_training_cloud_tick();source_training_pond_tick(walk_eye);}')
     world = once(world, '    sceneRender(cfg_draws,t);',
                  '    source_training_cull=stage==TRAIN;\n    sceneRender(cfg_draws,t);\n    source_training_cull=false;')
+    main = once(main, '#define SOURCE_TRAINING_LAKE_DRAW 0x08000000u',
+                '#define SOURCE_TRAINING_LAKE_DRAW 0x08000000u\n#define SOURCE_ORIGINAL_RGB_X2 0x04000000u')
+    main = once(main, '0xFF07u|SOURCE_TRAINING_CLOUD_DRAW|SOURCE_TRAINING_LAKE_DRAW',
+                '0xFF07u|SOURCE_TRAINING_CLOUD_DRAW|SOURCE_TRAINING_LAKE_DRAW|SOURCE_ORIGINAL_RGB_X2')
+    main = once(main, 'static bool source_lake_color_active;\n','')
+    main = once(main, 'static void sceneInitFlight(void)',
+                'static bool source_lake_color_active,source_original_rgb_active;\nstatic void sceneInitFlight(void)')
+    main = once(main, '''	C3D_TexEnv* env = C3D_GetTexEnv(0);
+	C3D_TexEnvInit(env);
+	C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+	C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
+}''', '''	C3D_TexEnv* env = C3D_GetTexEnv(0);
+	C3D_TexEnvInit(env);
+	C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+	C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
+    source_original_rgb_active=false;
+    C3D_TexEnvInit(C3D_GetTexEnv(1));
+    source_lake_color_active=false;
+}''')
+    main = once(main, '    const bool lake=(flags&SOURCE_TRAINING_LAKE_DRAW)!=0;',
+                """    const bool rgb2=(flags&SOURCE_ORIGINAL_RGB_X2)!=0;
+    if(rgb2!=source_original_rgb_active)
+    {
+        C3D_TexEnvScale(C3D_GetTexEnv(0),C3D_RGB,rgb2?GPU_TEVSCALE_2:GPU_TEVSCALE_1);
+        source_original_rgb_active=rgb2;
+    }
+    const bool lake=(flags&SOURCE_TRAINING_LAKE_DRAW)!=0;""")
     return main, world
 
 

@@ -32,3 +32,16 @@ counter is standing still. Recorded phase samples advanced
 61733/42845/31221, 58746/38640/22550, 55553/34145/13281.
 The physical handheld, full original pond reflection pass, and
 unassisted end-to-end progression are still unverified.
+
+## Original material range
+
+Original Geyser GLB metadata specifies the PS2-style doubled base
+RGB on 128 of its 129 materials. Preserve this after modulation in
+the New 3DS texture engine instead of adding a screen-wide brightness
+setting. The original mask boundary maps to the GPU's greater-than
+comparison. Exact integrated v123 repeated the walk, jump and warded
+pond isolation QA 0/0, with an unchanged native Journal image. The
+camera held and the pond clock advanced in all three samples; the
+shoreline's native RGB was restored rather than dimmed by a missing
+material stage. This is not a full lighting parity or real hardware
+test.

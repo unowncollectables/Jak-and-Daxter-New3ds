@@ -21,7 +21,7 @@ LAYERS = {
 }
 SECTOR = 64
 SECTOR_BASE = np.array((-1504., 736.))
-CULLABLE, SOLID = 0x20000000, 0x10000000
+CULLABLE, SOLID, ORIGINAL_RGB_X2 = 0x20000000, 0x10000000, 0x04000000
 FAR = (-1, -1)
 # Original solid cliff/rock decals and rock props may reside in TIE,
 # not just the terrain fragments. Leave foliage and small props alone.
@@ -59,6 +59,11 @@ def original_cells(bg):
                 p = xyz[used] @ matrix[:3, :3].T + matrix[:3, 3]
                 uv = bg.array(attrs['TEXCOORD_0'])[used]
                 rgb = bg.array(attrs['COLOR_0'])[used, :3]
+                material = g['materials'][primitive['material']]
+                factor = np.asarray(material['pbrMetallicRoughness'].get('baseColorFactor',[1.,1.,1.,1.]),np.float32)
+                doubled = np.all(factor[:3]==2.)
+                if not doubled:
+                    rgb = rgb * factor[:3]
                 v = np.concatenate((p, uv, np.clip(rgb, 0, 1)), axis=1).astype('<f4')
                 if not np.isfinite(v).all():
                     raise ValueError('invalid original coordinates')
@@ -67,13 +72,13 @@ def original_cells(bg):
                 tile = np.floor((centroid - SECTOR_BASE) / SECTOR).astype(np.int32)
                 close = np.all((tile >= 0) & (tile < (9, 8)), axis=1)
                 tile[~close] = FAR
-                material = g['materials'][primitive['material']]
                 tex, mode, flags = bg.material(primitive['material'])
+                flags |= ORIGINAL_RGB_X2 if doubled else 0
                 if mode == 'MASK':
                     thresh = round(material.get('alphaCutoff', .5)*255)
                     if not 0 <= thresh <= 255:
                         raise ValueError('invalid authored alpha cutoff')
-                    flags |= 4 | (thresh << 8)
+                    flags |= 4 | ((thresh-1) << 8) if thresh else 0
                 elif mode == 'BLEND':
                     flags |= 3
                 # Camera blockers must be near physical terrain. Alpha
