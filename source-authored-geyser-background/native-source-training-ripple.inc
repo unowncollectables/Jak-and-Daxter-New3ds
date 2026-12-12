@@ -4,12 +4,18 @@ static const GktRippleGrid source_authored_pond_grid={-262144.f,-131072.f,8192.f
 static GktRippleBasis *source_training_pond_basis;
 static uint16_t source_training_pond_phase[GKT_WAVE_COUNT];
 static uint32_t source_training_pond_clock;
+static uint32_t source_training_pond_native_clock;
+static uint32_t source_training_pond_gs_clock;
+static uint32_t source_training_pond_paused_value;
 static bool source_training_pond_active;
 static void source_training_pond_release(void)
 {
     free(source_training_pond_basis);
     source_training_pond_basis=NULL;
     source_training_pond_clock=0;
+    source_training_pond_native_clock=0;
+    source_training_pond_gs_clock=0;
+    source_training_pond_paused_value=0;
     memset(source_training_pond_phase,0,sizeof source_training_pond_phase);
     source_training_pond_active=false;
 }
@@ -28,7 +34,10 @@ static void source_training_pond_bind(void)
         }
         b[j]=gkt_make_basis(source_authored_pond_grid,(p[0]+1240.f)*4096.f,(p[2]-936.f)*4096.f);
     }
+    /* MERC original ripple + translucent mode. Set only on exact mesh. */
+    chunks[num_chunks-1].draws[0].flags|=SOURCE_TRAINING_LAKE_DRAW|3u;
     source_training_pond_basis=b;
+    source_training_pond_paused_value=gk_func_value("paused?");
 }
 static void source_training_pond_tick(const float eye[3])
 {
@@ -36,16 +45,39 @@ static void source_training_pond_tick(const float eye[3])
     const uint32_t disp=gk_sym_value("*display*");
     const uint32_t display_t=gk_type_offset("display");
     if(!display_t||!source_vs_span(disp,808)||source_vs_word(disp-4)!=display_t)return;
-    /* display is basic: the original byte offset 800 is payload +796. */
-    const uint32_t frame=source_vs_word(disp+796);
-    if(!frame||frame>10000000u)return;
-    unsigned elapsed=frame-source_training_pond_clock;
-    if(frame<source_training_pond_clock)elapsed=0;
+    /* Original compiled get-integral-current-time loads payload +796.
+     * The 3DS draw path can bypass the PS2 display-frame counter update.
+     * If frozen, count exactly the new game submissions, not rendered repeats,
+     * and respect the original native paused? predicate. */
+    const uint32_t native=source_vs_word(disp+796);
+    const uint32_t gs=gs_frames_submitted();
+    if(!native||native>10000000u)return;
+    if(!source_training_pond_native_clock)
+    {
+        source_training_pond_native_clock=native;
+        source_training_pond_gs_clock=gs;
+        source_training_pond_clock=native;
+        for(unsigned j=0;j<GKT_WAVE_COUNT;++j){
+            source_training_pond_phase[j]=gkt_advance_phase(0,&gkt_training_pond[j],(float)native);
+        }
+    }
+    unsigned elapsed=0;
+    if(native>source_training_pond_native_clock)
+        elapsed=native-source_training_pond_native_clock;
+    else if(native==source_training_pond_native_clock&&gs>source_training_pond_gs_clock&&source_training_pond_paused_value)
+    {
+        const uintptr_t addr=(uint32_t)(uintptr_t)gk_ee_base+source_training_pond_paused_value;
+        const uint32_t r=(uint32_t)gk_call1((const void *)addr,gk_ee_base,0,GK_SYMTAB_OFF,0);
+        if(r==GK_SYMTAB_OFF)elapsed=gs-source_training_pond_gs_clock;
+    }
+    source_training_pond_native_clock=native;
+    source_training_pond_gs_clock=gs;
     if(elapsed){
         for(unsigned j=0;j<GKT_WAVE_COUNT;++j)
             source_training_pond_phase[j]=gkt_advance_phase(source_training_pond_phase[j],&gkt_training_pond[j],(float)elapsed);
-        source_training_pond_clock=frame;
+        source_training_pond_clock+=elapsed;
     }
+    const uint32_t frame=source_training_pond_clock;
     const float dx=eye[0]+1240.f,dy=eye[1]-16.f,dz=eye[2]-936.f;
     const float dist=sqrtf(dx*dx+dy*dy+dz*dz);
     const float scale=.75f*fmaxf(0.f,fminf(1.f,(60.f-dist)/20.f));

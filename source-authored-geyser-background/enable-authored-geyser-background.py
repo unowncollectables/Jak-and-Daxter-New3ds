@@ -24,6 +24,28 @@ def update(main, world):
                 if(source_training_cull&&frustum_valid&&box->ready&&
                    !cellVisible(box->lo,box->hi))continue;
 \t\t\t\tif (cfg_window_active && !ch->resident)''')
+    main = once(main, 'static u32 applied_state = 0xFFFFFFFFu;',
+                '#define SOURCE_TRAINING_LAKE_DRAW 0x08000000u\n'
+                'static u32 applied_state = 0xFFFFFFFFu;\n'
+                'static bool source_lake_color_active;')
+    main = once(main, 'u32 key = flags & (0xFF07u|SOURCE_TRAINING_CLOUD_DRAW);',
+                'u32 key = flags & (0xFF07u|SOURCE_TRAINING_CLOUD_DRAW|SOURCE_TRAINING_LAKE_DRAW);')
+    main = once(main, "\tapplied_state = key;\n    if(flags&SOURCE_TRAINING_CLOUD_DRAW)", """\tapplied_state = key;
+    const bool lake=(flags&SOURCE_TRAINING_LAKE_DRAW)!=0;
+    if(lake!=source_lake_color_active)
+    {
+        C3D_TexEnv *tint=C3D_GetTexEnv(1);
+        C3D_TexEnvInit(tint);
+        if(lake)
+        {
+            /* stock training-water draw color-mult: .01/.45/.50/.75 */
+            C3D_TexEnvSrc(tint,C3D_Both,GPU_PREVIOUS,GPU_CONSTANT,0);
+            C3D_TexEnvFunc(tint,C3D_Both,GPU_MODULATE);
+            C3D_TexEnvColor(tint,0xBF807303u);
+        }
+        source_lake_color_active=lake;
+    }
+    if(flags&SOURCE_TRAINING_CLOUD_DRAW)""")
     world = once(world, '#include "native-source-training-effects.inc"',
                  '#include "native-source-training-effects.inc"\n#include "native-source-training-ripple.inc"')
     world = once(world, '        source_training_effects_clear();',

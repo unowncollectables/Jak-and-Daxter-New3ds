@@ -17,3 +17,18 @@ The full original static background contains all five original geometry roots: 2
 - On exact emulator v119 the authentic static scene cold-loaded, rendered, and supported about 4.2 m of ordinary walking plus jump and grounded landing. This brought more actual gate props, terrain and foliage into view. It also exposed a TIE rock face that the earlier partial camera blocker set did not cover; v120 extends camera obstruction checks to those original faces and is an in-progress candidate.
 - A fresh-start v118 emulator sweep reached all eleven original B animation chunks and original dialogue after A. The native C actor was admitted and its first original animation data linked, but original clone-anim playback then stalled while the native target requested the death scene. B/C camera presentation and successful C-through-Training progression are not established by that test.
 - The ripple code is designed from the original mesh effect descriptor, three authored wave coefficients, clock, and distance fade. Verified arithmetic is not yet a gameplay or visual proof. No physical New 3DS claim.
+
+## Verified pond and cliff pass
+
+The final v122 Azahar run finished 0/0 with normal walk/jump/land past
+the gate and a disposable authorized warp to the dry original pond
+bank. Solid original TIE rock faces now participate in camera
+clearance; no change to Jak's collision on that route. The original
+pond mesh now deforms across successive native frames and uses the
+original translucent draw color multiplier. Original integral time
+wins when it advances; the 3DS rendering path counts actual new
+simulation submissions with the original pause predicate if that
+counter is standing still. Recorded phase samples advanced
+61733/42845/31221, 58746/38640/22550, 55553/34145/13281.
+The physical handheld, full original pond reflection pass, and
+unassisted end-to-end progression are still unverified.
