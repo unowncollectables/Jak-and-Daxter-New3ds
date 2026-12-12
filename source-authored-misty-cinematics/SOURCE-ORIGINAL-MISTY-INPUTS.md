@@ -77,3 +77,27 @@ original B parts and ended B's original voice stream without
 restarting A. C was not yet playable: the original C entity still
 pointed to a dead released process after the native B exit. Normal
 first-area completion and handheld validation remain open.
+
+## Original sky and remaining original Sage inputs
+
+Misty uses eight unique original 32×32 images on page 520 of MIS.DGO.
+Run `pack-misty-native-sky.py` with the authenticated extracted sky
+directory and stage the format-1 output as `misty-native-opening-sky.j3sk`.
+The source sky overlay uses the original camera orientation and
+the game's own current mood weights, or evaluates the exact native
+mood interpolation table with the original clock if display-mode
+updates have not populated those weights. The exact v130 Azahar
+run showed the original 23:34 Misty sky; the first weights were
+226/255 on snapshot 6 and 29/255 on snapshot 7. The missing
+cloud, reflection, and cinematic light/particle stages are not
+claimed by this test.
+
+`port-original-sage-opening-cast.py` prepares all original D1, D2
+and E skeletal files. Input linked original artifacts consist
+of 17, 20 and 13 source animation chunks, respectively. All
+220 original pose pieces matched their original cast rigs and
+the original skinned fisherman's boat was also recovered.
+Both cameras were cross-checked against the original pose
+tracks at 300 samples across D1, D2 and E (eye positions within
+0.016 mm; stock lens scale unchanged). Those later clips are
+prepared; they are not yet part of a validated title-to-Geyser run.
