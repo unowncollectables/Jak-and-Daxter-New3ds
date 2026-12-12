@@ -1,0 +1,26 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -628,6 +628,23 @@
+ 	return 0;
+ }
+ 
++/* Original packed GOAL handle transported as independent ARM32 words.
++ * Re-read the ppointer, check native PID and HUD ancestry, and do not
++ * dispatch an event to a process that took over the recycled slot. */
++uint32_t gk_source_hud_handle(uint32_t slot,uint32_t pid)
++{
++	const uint32_t hud=gk_type_offset("hud"), type=gk_type_offset("type");
++	if(!hud||!type||!pid||!source_actor_span(slot,4))return GK_SYMTAB_OFF;
++	const uint32_t p=source_actor_word(slot);
++	if(!source_actor_span(p,40)||source_actor_word(p+20)!=slot||
++	   source_actor_word(p+36)!=pid)return GK_SYMTAB_OFF;
++	const uint32_t k=source_actor_word(p-4);
++	if(k<GK_TYPE_OFF||k>=GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ||
++	   (k-GK_TYPE_OFF)%GK_TYPE_OBJSZ||source_actor_word(k-4)!=type||!type_is_a(k,hud))
++		return GK_SYMTAB_OFF;
++	return p;
++}
++
+ static void types_build(void)
+ {
+ 	uint32_t type_of_type = gk_type_offset("type");

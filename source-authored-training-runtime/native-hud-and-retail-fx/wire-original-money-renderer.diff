@@ -1,0 +1,47 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -7688,6 +7688,7 @@
+ static float source_opening_up[3];
+ 
+ #include "native-source-training-background.inc"
++static void source_money_draw(const C3D_Mtx *camera);
+ static void sceneRender(int draws, float t)
+ {
+ 	C3D_Mtx modelView;
+@@ -8005,6 +8006,7 @@
+ 		}
+ 		cmdbufGuard(); // Build 25: the cast draws behind the same guard
+ 		drawAllChars(t);
++		source_money_draw(&modelView);
+ 		return;
+ 	}
+ 
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -179,6 +179,7 @@
+ #include "native-source-training-effects.inc"
+ #include "native-source-training-ripple.inc"
+ #include "native-source-training-iris.inc"
++#include "native-source-training-money.inc"
+ static bool source_render_world(float t)
+ {
+     if(!gk_ee_base||!boot_target)return false;
+@@ -225,7 +226,7 @@
+             source_training_pond_bind();
+         }
+         source_load_heroes();
+-        if(stage==TRAIN)source_iris_load();
++        if(stage==TRAIN){source_iris_load();source_money_load();}
+         source_world_id=(int)stage;
+         source_world_frames=0;
+         Mtx_PerspTilt(&projection,C3D_AngleFromDegrees(60.f),C3D_AspectRatioTop,0.5f,900.0f,false);
+@@ -270,7 +271,9 @@
+     source_white_draw=true;
+     C3D_CullFace(GPU_CULL_NONE); /* authored J3DL mixes winding across draw groups */
+     source_training_cull=stage==TRAIN;
++    source_money_level=stage==TRAIN?level:0;
+     sceneRender(cfg_draws,t);
++    source_money_level=0;
+     source_training_cull=false;
+     if(first)gk_logf("SOURCE render stage %lu: recorded draws",(unsigned long)stage);
+     source_white_draw=false;
