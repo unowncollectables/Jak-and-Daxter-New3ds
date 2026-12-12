@@ -1,0 +1,25 @@
+--- cold_front_probe.c
++++ cold_front_corridor.c
+@@ -144,0 +145,15 @@
++  if(line[0]=='f'){
++   void *sys=dlsym(lib,"_ZN4Core6System10s_instanceE");
++   void *(*memory)(void*)=dlsym(lib,"_ZN4Core6System6MemoryEv");
++   uint32_t (*rd)(void*,uint32_t)=dlsym(lib,"_ZN6Memory12MemorySystem6Read32Ej");
++   if(!sys||!memory||!rd)continue;
++   void *m=memory(sys);
++   uint32_t ee=rd(m,0x6cac44),cam=ee+0x67d2c4;
++   if(ee!=0x0816c000)continue;
++   float s[16],n[16];
++   for(int i=0;i<16;i++){uint32_t a=rd(m,cam+0x1ec+4*i), b=rd(m,cam+0x1ac+4*i);
++    memcpy(&s[i],&a,4);memcpy(&n[i],&b,4);}
++   fprintf(stderr,"QA BEACH CONTROL frame=%u sm=%.5f,%.5f,%.5f,%.5f,%.5f,%.5f ns=%.5f,%.5f,%.5f,%.5f,%.5f,%.5f\n",
++    step,s[0],s[2],s[8],s[10],s[3],s[11],n[0],n[2],n[8],n[10],n[3],n[11]);
++   continue;
++  }
+@@ -161,0 +177,3 @@
++  if(line[0]=='j'){
++   forced=1;((void(*)(void))retro_run)();step++;fprintf(stderr,"QA CAPTURE frame %u\n",step-1);continue;
++  }
+@@ -177 +195 @@
+-  forced=1;((void(*)(void))retro_run)();step++;fprintf(stderr,"QA AUDIO WINDOW frame=%u samples=%llu nonzero=%llu energy=%llu\n",step, (unsigned long long)(audio_frames-n0), (unsigned long long)(audio_nonzero-hit0), (unsigned long long)(audio_energy-e0));
++  forced=ticks>=190 || mask;((void(*)(void))retro_run)();step++;fprintf(stderr,"QA AUDIO WINDOW frame=%u samples=%llu nonzero=%llu energy=%llu\n",step, (unsigned long long)(audio_frames-n0), (unsigned long long)(audio_nonzero-hit0), (unsigned long long)(audio_energy-e0));
