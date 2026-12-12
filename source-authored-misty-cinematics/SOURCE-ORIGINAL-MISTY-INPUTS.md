@@ -137,3 +137,29 @@ replace that generated routine. Its fixture checks the assembled
 instructions, the original arithmetic for 100,006 seeds, and 65,536
 consecutive authored draws. The whole-boot run of this repair is not yet
 qualified; the checkpoint supplies no media, binaries, or test package.
+
+### Original eye tracks and complete opening evidence
+
+The original Misty B and C eye tracks are now seen in Azahar on their
+correct material slots. pack-original-misty-eyes.py uses original MERC
+texture IDs, original BSP remapped lids and original authored track bytes.
+It needs the existing eye tile baker and STR annotation inspector.
+native-original-misty-eyes.inc adds only the two original eye draw materials
+per known actor. The example camera wrapper matches the additive Sage
+presentation candidate. It has no retail textures in source control.
+
+A fresh v136 worked through the original D1 and D2 Sage streams, with
+both dialogues reaching their normal original stop. Some interior views
+still clip. The original Beach cutaway in D2 and the separate E scene
+are not qualified.
+
+The separate cold-boot Training blocker is the exact original type budget:
+the compiled native manifest has 572 types. Native room for 620 objects
+leaves 48 entries, all already in use before the opening completes.
+Authenticated DGO link tables need 55 runtime types through Training.
+The retail Training stage needs 8,828 type fixups; the affected Azahar
+boot only linked 5,617 and entered a load retry. The source repair reassigns
+unused room in the existing EE memory region, keeps type base/stride and
+the symbol pointer table fixed, and checks every adjacent arena at build
+time. This change still needs its fresh replay; no test installer is
+published here.
