@@ -44,3 +44,24 @@ runtime; the camera's tangent is corrected by 1.5 for that data.
 These are original input/host checks, not an Azahar playback result
 or a physical New 3DS test. C's original target clone still needs
 runtime verification in the unified branch.
+
+## Source renderer check
+
+`enable-original-misty-presentation.py` overlays the rolled-up v123
+game loop and source STR adapter. Put the generated main/STR adapter
+and the two appended native includes beside the existing source. The
+adapter binds the original logical voice stream start and its real
+original time to the correct five private rigs and authored poses,
+chooses the original camera eye, channels, FOV and orientation, and
+uses conservative homogeneous clip bounds for the original world
+chunks. This hook does not start or seek a video or spawn an actor.
+
+The 29 MB whole-island draw shell exceeded the tested GPU allocation.
+The source packer can use `--camera sihis-b-camera.j3ca --radius 48`:
+an 11,073,508-byte private result retained all original Misty TFrag,
+the authored camera-area TIE and shrubs, and 55 original images. Stage
+it as `misty-intro-bc.j3dl` only in the private diagnostic asset set.
+Actual v124 fresh-title Azahar playback showed original B characters,
+sets, authored cameras and stock dialogue. Scene framing, effects and
+the next scene transition are not complete; C's final original scene
+has not been qualified, and the full first area is not a release.

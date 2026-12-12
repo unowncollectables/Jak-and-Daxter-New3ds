@@ -4,7 +4,7 @@ from argparse import ArgumentParser
 from collections import defaultdict,Counter
 from hashlib import sha256
 from pathlib import Path
-from struct import pack
+from struct import pack, unpack_from
 import numpy as np
 from pack_village_sector import Background
 
@@ -13,7 +13,7 @@ BASE=np.array((-320.,640.))
 SPATIAL,ORIGINAL_X2=0x20000000,0x04000000
 MAXV,MAXI,MAXD=60000,300000,128
 
-def scene(bg):
+def scene(bg, shots=None):
     g=bg.g
     cells=defaultdict(lambda:defaultdict(list))
     counts=Counter()
@@ -43,6 +43,16 @@ def scene(bg):
                 keep=np.all((hi>=(-320,-45,690))&(lo<=(220,115,1315)),axis=1)
                 far=(name=='misty-tfrag-lowres') | (name=='misty-tie-1' and not np.any(keep))
                 if far:keep=np.ones(len(re),dtype=bool)
+                elif shots is not None and (name.startswith('misty-tie-') or name=='misty-shrub-0'):
+                    matched=np.zeros(len(lo),dtype=bool)
+                    # Mesh pieces are original; only omit distant optional
+                    # props that never enter the allowed shot envelope.
+                    # Keep the complete original TFrag, including the
+                    # dunes and long-distance original world silhouettes.
+                    for centre,radius in shots:
+                        mn=centre-radius;mx=centre+radius
+                        matched |= np.all((hi[:,[0,2]]>=mn)&(lo[:,[0,2]]<=mx),axis=1)
+                    keep &= matched
                 re=re[keep]
                 if not len(re):continue
                 tex,mode,flags=bg.material(prim['material'])
@@ -69,8 +79,8 @@ def scene(bg):
                     counts[name]+=len(z)
     return cells,counts
 
-def make(bg):
-    cells,counts=scene(bg)
+def make(bg,shots=None):
+    cells,counts=scene(bg,shots)
     images=sorted({k[0] for d in cells.values() for k in d if k[0]>=0})
     texid={k:i for i,k in enumerate(images)}
     textures=[bg.texture(i,1024) for i in images]
@@ -108,7 +118,26 @@ if __name__=='__main__':
     p=ArgumentParser(description=__doc__)
     p.add_argument('original',type=Path)
     p.add_argument('private_output',type=Path)
+    p.add_argument('--camera',type=Path)
+    p.add_argument('--radius',type=float,default=52.)
     a=p.parse_args()
-    raw=make(Background(a.original))
+    shots=None
+    if a.camera:
+        cam=a.camera.read_bytes()
+        magic,version,count,fps,ticks,num_cut,num_spans=unpack_from('<4s6I',cam)
+        assert (magic,version,fps,ticks)==(b'J3CA',1,30,1024)
+        poses=np.frombuffer(cam[40+8*(num_cut+num_spans):],dtype='<f4').reshape(count,2,10)
+        which=np.zeros(count,dtype='i4')
+        edge=[]
+        for i in range(num_cut):
+            frame,chan=unpack_from('<2I',cam,40+8*i)
+            which[frame:]=chan
+            edge.extend([max(0,frame-1),frame])
+        ii=np.asarray(sorted(set(edge+[count-1]+list(range(0,count,20)))),dtype='i4')
+        points=poses[ii,which[ii],:3][:,[0,2]]
+        # Neighboring source camera samples are less than a meter apart
+        # within a shot; retain five metres of coverage margin.
+        shots=[(c,a.radius+5.) for c in points if c[1]>687.]
+    raw=make(Background(a.original),shots)
     with a.private_output.open('xb') as f:f.write(raw)
     print(len(raw),sha256(raw).hexdigest(),flush=True)
