@@ -1,0 +1,213 @@
+.syntax unified
+.arch armv6k
+.fpu vfp
+.arm
+.text
+.global prepare_training_clouds,draw_training_cloud
+.equ STATE,0xada000
+.equ CLOUDPTR,0x1d0
+.equ WRITTEN,0x1d4
+.equ DRAWN,0x1d8
+.equ FIRST_UV,0x1dc
+prepare_training_clouds:
+    push {r0-r7,lr}
+    sub sp,sp,#4
+    ldr r4,=STATE
+    mov r2,#0
+    str r2,[r4,#CLOUDPTR]
+    ldr r2,[r0,#8]
+    str r2,[r4,#0x1e0]
+    ldr r2,[r0,#12]
+    str r2,[r4,#0x1e4]
+    ldr r2,[r0,#20]
+    str r2,[r4,#0x1e8]
+    ldr r1,[r0,#8]
+    ldr r2,=24350
+    cmp r1,r2
+    bne .Lordinary
+    ldr r1,[r0,#12]
+    ldr r2,=57744
+    cmp r1,r2
+    bne .Lordinary
+    ldr r1,[r0,#20]
+    cmp r1,#10
+    bne .Lordinary
+    ldr r1,[r0,#28]
+    cmp r1,#0
+    beq .Lordinary
+    ldr r2,[r1,#4]
+    cmp r2,#12
+    ldreq r2,[r1,#8]
+    cmpeq r2,#3
+    bne .Lordinary
+    ldr r2,[r1,#16]
+    cmp r2,#12
+    ldreq r2,[r1,#20]
+    cmpeq r2,#54
+    ldreq r2,[r1,#24]
+    cmpeq r2,#4
+    ldreq r2,[r1,#32]
+    cmpeq r2,#66
+    ldreq r2,[r1,#36]
+    cmpeq r2,#54
+    ldreq r2,[r1,#40]
+    cmpeq r2,#4
+    bne .Lordinary
+    str r0,[r4,#CLOUDPTR]
+    mov r2,#0
+    str r2,[r4,#0x1ec]
+    ldr r1,[r0,#24]
+    cmp r1,#0
+    beq .Lordinary
+    ldr r2,[r1,#104]
+    str r2,[r4,#0x1f4]
+    ldr r3,[r1,#100]
+    str r3,[r4,#0x1f8]
+    ldr r3,[r0]
+    str r3,[r4,#0x1fc]
+    ldr r3,=0x00400040
+    cmp r2,r3
+    ldreq r2,[r1,#100]
+    cmpeq r2,#0x40000
+    bne .Lordinary
+    add r1,r1,#72
+    ldr r2,[r1]
+    cmp r2,#0
+    beq .Lordinary
+    ldr r2,[r1,#8]
+    ldr r3,=0x00200020
+    cmp r2,r3
+    bne .Lordinary
+    ldr r2,[r1,#4]
+    cmp r2,#0x10000
+    bne .Lordinary
+    ldr r2,[r4,#0x124]
+    cmp r1,r2
+    strne r1,[r4,#0x124]
+    mvnne r3,#0
+    strne r3,[r4,#0x1c0]
+    ldr r6,[r0]
+    sub r2,r6,#0x14000000
+    cmp r2,#0x08000000
+    bhs .Lonlyroof
+    tst r6,#31
+    bne .Lonlyroof
+    ldr r1,=0x6cac44
+    ldr r1,[r1]
+    cmp r1,#0
+    beq .Lonlyroof
+    add r3,r1,#0x3100
+    ldr r3,[r3,#0x78]
+    sub r2,r3,#0x1000
+    ldr ip,=0x3ffee00
+    cmp r2,ip
+    bhs .Lonlyroof
+    tst r3,#3
+    bne .Lonlyroof
+    add r7,r1,r3
+    add r7,r7,#112
+    mov r2,#1
+    str r2,[r4,#0x1ec]
+    add r6,r6,#384
+    ldr r5,=0xada200+32768
+    ldr r2,=0x37800000
+    vmov s2,r2
+    mov r2,#2
+.Lscroll:
+    ldrh r0,[r7],#2
+    ldrh r1,[r7],#2
+.ifdef FREEZE
+    cmp r2,#2
+    ldreq r0,=0x9fe0
+    ldreq r1,=0x3fc0
+    ldrne r0,=0x2e2a
+    ldrne r1,=0xa3ac
+.endif
+    vmov s0,r0
+    vmov s1,r1
+    vcvt.f32.u32 s0,s0
+    vcvt.f32.u32 s1,s1
+    vmul.f32 s0,s0,s2
+    vmul.f32 s1,s1,s2
+    mov r3,#36
+.Lvertices:
+    vldmia r5!,{s4,s5}
+    vadd.f32 s4,s4,s0
+    vadd.f32 s5,s5,s1
+    vstr s4,[r6,#12]
+    vstr s5,[r6,#16]
+    add r6,r6,#32
+    subs r3,r3,#1
+    bne .Lvertices
+    subs r2,r2,#1
+    bne .Lscroll
+    sub r0,r6,#2304
+    ldr r1,[r0,#12]
+    str r1,[r4,#FIRST_UV]
+    mov r1,#2304
+    bl flush_cpu_vertices
+    ldr r1,[r4,#WRITTEN]
+    add r1,r1,#1
+    str r1,[r4,#WRITTEN]
+.Lonlyroof:
+    mov r0,r4
+    bl stock_update_original_sky
+    b .Loriginal
+.Lordinary:
+    add sp,sp,#4
+    pop {r0-r7,lr}
+    b old_prepare
+.Loriginal:
+    add sp,sp,#4
+    pop {r0-r7,lr}
+    b stock_draw_layer
+
+draw_training_cloud:
+    ldr ip,=STATE
+    ldr ip,[ip,#CLOUDPTR]
+    cmp r6,ip
+    cmpeq r1,#54
+    ldreq ip,[sl,#8]
+    cmpeq ip,#4
+    bne stock_draw_elements
+    ldr ip,[sl]
+    cmp ip,#12
+    cmpne ip,#66
+    bne stock_draw_elements
+    ldr ip,=STATE
+    ldr ip,[ip,#0x1ec]
+    cmp ip,#0
+    bxeq lr
+    push {r0-r3,r4-r7,r8,lr}
+    ldr r4,=0x9332e8
+    ldr r5,[r4,#252]
+    ldr r6,[r4,#260]
+    ldr r7,[r4,#216]
+    mov r0,#1
+    mov r1,#6
+    mov r2,#15
+    bl native_depth
+    sub sp,sp,#8
+    mov r0,#0
+    mov r1,#0
+    mov r2,#1
+    mov r3,#1
+    str r2,[sp,#4]
+    str r2,[sp]
+    bl native_blend
+    add sp,sp,#8
+    add r0,sp,#0
+    ldm r0,{r0-r3}
+    bl stock_draw_elements
+    str r5,[r4,#252]
+    str r6,[r4,#260]
+    str r7,[r4,#216]
+    ldr r0,[r4,#32]
+    orr r0,r0,#16
+    str r0,[r4,#32]
+    ldr r0,=STATE
+    ldr r1,[r0,#DRAWN]
+    add r1,r1,#1
+    str r1,[r0,#DRAWN]
+    pop {r0-r3,r4-r7,r8,pc}
+.ltorg
