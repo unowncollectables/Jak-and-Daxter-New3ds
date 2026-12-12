@@ -1,0 +1,26 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -620,6 +620,23 @@
+ 	 * clears the previous slot's last word). */
+ 	for (int i = 0; i < GK_TYPE_COUNT; i++)
+ 		*gk_type_tag(GK_TYPE_OFF + (uint32_t)i * GK_TYPE_OBJSZ) = type_of_type;
++	/* The original process-tree slot 13 is an entity-info cache, not
++	 * a default callable method. entity-info-lookup treats any nonzero
++	 * word as a cached record and reads its heap-size. A generic ARM
++	 * unset-method address here makes it read instruction bytes as the
++	 * actor's allocation size. Keep this slot empty until the original
++	 * lookup caches a real record or GOAL false. Other types may use
++	 * slot 13 as an ordinary virtual method. */
++	const uint32_t process_tree = gk_type_offset("process-tree");
++	if(process_tree)
++	{
++		for(int i=0;i<GK_TYPE_COUNT;++i)
++		{
++			const uint32_t off=GK_TYPE_OFF+(uint32_t)i*GK_TYPE_OBJSZ;
++			if(type_is_a(off,process_tree))
++				type_obj(off)->methods[13]=0;
++		}
++	}
+ }
+ 
+ /* ---------------- statics (Build 35) ---------------- */
