@@ -1,0 +1,40 @@
+--- a/source/gkslice.s
++++ b/source/gkslice.s
+@@ -990978,9 +990978,37 @@
+ .Lgk3944_1033:
+ .Lgk3944_1034:
+ .Lgk3944_1035:
++	@ Register a continuation only at the exact original blocking wait.
++	push {r0,r1}
++	add r0,r10,r6
++	ldr r0,[r0,#8]
++	ldr r1,=0x404
++	cmp r0,r1
++	bne .Lsource_tra_continue_suspend
++	ldr r0,=gk_native_training_wait
++	@ The original suspend call uses r9=cpu-thread. Recover its actual owner.
++	add r1,r10,r9
++	ldr r1,[r1,#4]
++	str r1,[r0]
++	str r6,[r0,#4]
++	str r5,[r0,#8]
++.Lsource_tra_continue_suspend:
++	pop {r0,r1}
+ 	add r12, r10, r3
+ 	blx r12
+ .Lgk3944_1036:
++	@ Stock normal dispatch or the ready-I/O notification clears it.
++	push {r0,r1}
++	ldr r0,=gk_native_training_wait
++	ldr r1,[r0]
++	cmp r1,r9
++	bne .Lsource_tra_continue_resumed
++	ldr r1,[r0,#4]
++	cmp r1,r6
++	moveq r1,#0
++	streq r1,[r0]
++.Lsource_tra_continue_resumed:
++	pop {r0,r1}
+ .Lgk3944_1037:
+ 	@ A retained slot may be reused during the cooperative intro handoff.
+ 	@ Re-resolve the exact requested level with the original level-get.
