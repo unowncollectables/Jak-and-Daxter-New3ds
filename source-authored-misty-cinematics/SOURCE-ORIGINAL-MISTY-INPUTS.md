@@ -1,0 +1,46 @@
+# Original Misty Island opening inputs
+
+This is a preparation and verification tool checkpoint for the unified
+New 3DS port. No original or generated game files are bundled, and this
+is not a playable build. Earlier original engine B/C admission and Geyser
+Rock continue unchanged.
+
+Use only local originals for the following inputs:
+* NTSC-U Jak original Misty and Intro OpenGOAL level export, from original
+  MIS.DGO / INT.DGO with the common, kernel, and game groups.
+* Original SIHISB.STR / SIHISC.STR (11 / 22 chunks), exact original linked
+  data annotation per part, the private original J3CA camera tables, and
+  already extracted original Jak/Daxter J3DA rigs. The DGO envelopes used
+  by the extractor preserve raw STR objects and names exactly.
+* `pack_village_sector.py` is in the earlier source-authored-geyser-background
+  step. The camera test also uses the repository's `validate_hero_anim.py`
+  and `build_workshop_camera.py`; add their source directories to PYTHONPATH.
+
+`port-original-opening-cast.py game_dir annotations_dir model_export_dir
+private_output_dir` emits original skinned meshes, texture sidecars,
+and exact pose pieces. Five matched cast members were recovered in each
+movie (165 total actor pieces). Original bone names, inverse binds,
+joint indices, and weights were reconciled with the existing runtime
+format. The Daxter human palette cross-check matched all 2,636 unique
+positions and UVs in the prior model; GLB local joint numbers convert
+to the native one-based palette. The texture sidecars carry base
+materials only; face, eye, env-map and original particle effects are
+separate work.
+
+`pack-original-misty-cinema.py original_misty_background.glb private_b_c.j3dl`
+kept 666,197 authentic original triangles, 63 spatial chunks, and 69
+source images in the selected Misty scenery. Because C eventually cuts
+outside those scene bounds, that final camera cue needs its actual
+original backdrop rather than extending or substituting this pack.
+
+`verify-source-opening-bc-camera.py private_camera_dir private_actor_dir`
+validated both original channels across each source animation: 66
+samples in B and 132 in C. Maximum difference was 0.06 mm in eye
+position and 0.00000006 radians in the corrected projection, without
+changing original shot framing or position. The historical camera
+pack used a display projection factor two-thirds of the unified
+runtime; the camera's tangent is corrected by 1.5 for that data.
+
+These are original input/host checks, not an Azahar playback result
+or a physical New 3DS test. C's original target clone still needs
+runtime verification in the unified branch.
