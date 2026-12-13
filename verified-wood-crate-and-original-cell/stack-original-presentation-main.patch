@@ -1,0 +1,34 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -7375,6 +7375,7 @@
+ // price is visible either way).
+ static u64 skin_frame_no = 0; // frames since boot (half-rate phase)
+ 
++#include "native-source-live-hero-pose.inc"
+ static void drawChar(Char* ch, int idx, float t, const float* Wf)
+ {
+ 	// Lane C half-rate evaluation for background cast (rate_div=2,
+@@ -7388,6 +7389,7 @@
+ 	if (!rate_skip)
+ 	{
+ 		u64 t0 = svcGetSystemTick();
++		if(!source_native_hero_pose(ch,idx,Wf))
+ 		composeBonesFor(ch, ch->t_override_on ? ch->t_override : t);
+ 		// Lane C unchanged-pose skip (bit-exact): skinChar is a pure
+ 		// function of (pal, Wf, layout); if both are bit-identical to
+@@ -7690,6 +7692,7 @@
+ #include "native-source-training-background.inc"
+ static void source_money_draw(const C3D_Mtx *camera);
+ static void source_crates_draw(uint32_t level,const C3D_Mtx *camera);
++static void source_power_cell_draw(uint32_t level,const C3D_Mtx *camera);
+ static uint32_t source_money_level;
+ static void sceneRender(int draws, float t)
+ {
+@@ -8010,6 +8013,7 @@
+ 		drawAllChars(t);
+ 		source_money_draw(&modelView);
+ 		source_crates_draw(source_money_level,&modelView);
++		source_power_cell_draw(source_money_level,&modelView);
+ 		return;
+ 	}
+ 
