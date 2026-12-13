@@ -1,0 +1,2 @@
+# Original Training wait after native presentation
+The v171 cold New Game reached the original Training level but never returned input. Within the guest frame, the original waiter kept seeing 'loading'; the external Azahar observer read authentic matching VIS later. V172 moves the private existing-thread readiness check after the native gameplay presentation. It does not change the authored scene, continue-point, VIS data, or save. This source patch is a candidate; fresh validation pending.
