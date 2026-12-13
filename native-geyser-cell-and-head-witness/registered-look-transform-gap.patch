@@ -1,0 +1,21 @@
+--- registered-look-transform-gap/a
++++ registered-look-transform-gap/b
+@@ -3129,6 +3129,18 @@
+ #define GK_GAPFN_REF(k) gk_gapfn_##k,
+ static uint32_t (*const gk_gapfn_fns[GK_GAPFN_COUNT + 1])(uint32_t) = { GK_GAPFN_STUBS(GK_GAPFN_REF) 0 };
+ 
++/* Keep authored callbacks fail-closed: only identify the exact generated
++ * placeholder registered for this symbol, never infer it from a code range. */
++bool gk_is_named_gap_binding(const char *name,uint32_t value)
++{
++    if(!gk_ee_base||!name||!value)return false;
++    for(unsigned i=0;i<GK_GAPFN_COUNT;++i)
++        if(strcmp(name,gk_gapfn_names[i])==0)
++            return value==(uint32_t)((uintptr_t)gk_gapfn_fns[i]-(uintptr_t)gk_ee_base);
++    return false;
++}
++
++
+ static void gk_bind_cstubs(void)
+ {
+ 	/* Build 77: retail mode. *debug-segment* #f: no 2 x 16 MiB debug DMA

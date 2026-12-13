@@ -1,0 +1,14 @@
+--- original-parented-arm-bridge/a
++++ original-parented-arm-bridge/b
+@@ -9,4 +9,11 @@
+     bl gk_world_original_joints
+     pop {r4,pc}
+ .size gk_world_joint_dispatch_arm,.-gk_world_joint_dispatch_arm
++.global gk_original_parented_pose_arm
++.type gk_original_parented_pose_arm,%function
++gk_original_parented_pose_arm:
++    push {r4,lr}
++    bl gk_original_parented_pose
++    pop {r4,pc}
++.size gk_original_parented_pose_arm,.-gk_original_parented_pose_arm
+ .section .note.GNU-stack,"",%progbits
