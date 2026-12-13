@@ -1,0 +1,25 @@
+--- a/gk-training-crate-contact-witness.c
++++ b/gk-training-crate-contact-witness.c
+@@ -148,7 +148,7 @@
+     }
+     if(!cache_row)return;
+     const uint32_t cell=rd(cache_row+12u);
+-    if(!span(cell,124u)||rd(cell-4)!=gk_type_offset("fuel-cell")||actor_id(cell)!=18827u)return;
++    if(!span(cell,276u)||rd(cell-4)!=gk_type_offset("fuel-cell")||actor_id(cell)!=18827u)return;
+     const uint32_t cr=rd(cell+108u);
+     if(!span(cr,164u))return;
+     const uint32_t p0=rd(root+156u),p1=rd(cr+156u);
+@@ -175,9 +175,10 @@
+         (unsigned long)rd(p0+64),(unsigned long)rd(p1+64),
+         v[0]/4096.,v[1]/4096.,v[2]/4096.,v[3]/4096.,
+         w[0]/4096.,w[1]/4096.,w[2]/4096.,w[3]/4096.);
+-    gk_logf("QA AUTHORED CELL STATE current=%lx next=%lx event=%lx trans=%lx old=%lx purpose=%lx target-flags=%lx perm=%lx progress=%lx",
+-        (unsigned long)st,(unsigned long)next,(unsigned long)rd(st+20u),(unsigned long)rd(st+16u),
+-        (unsigned long)rd(st+8u),(unsigned long)rd(st+12u),(unsigned long)rd(target+160u),
++    gk_logf("QA AUTHORED CELL STATE current=%lx next=%lx event=%lx post=%lx trans=%lx old=%lx code=%lx collect-flags=%lx joint=%u target-flags=%lx perm=%lx progress=%lx",
++        (unsigned long)st,(unsigned long)next,(unsigned long)rd(st+28u),(unsigned long)rd(st+20u),
++        (unsigned long)rd(st+16u),(unsigned long)rd(st+8u),(unsigned long)rd(st+12u),
++        (unsigned long)rd(cell+252u),(unsigned)gk_ee_base[p1+8u],(unsigned long)rd(target+160u),
+         (unsigned long)rd(cache_row+56u),(unsigned long)gk_sym_value("*progress-process*"));
+ }
+ static bool qa_attack_scope(uint32_t *t,uint32_t *r)

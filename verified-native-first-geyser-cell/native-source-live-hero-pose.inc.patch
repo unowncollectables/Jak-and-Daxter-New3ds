@@ -1,0 +1,20 @@
+--- a/native-source-live-hero-pose.inc
++++ b/native-source-live-hero-pose.inc
+@@ -14,6 +14,11 @@
+ }
+ static bool source_native_hero_pose(Char *ch,int index,const float world_placement[16])
+ {
++    /* Keep the previously accepted standing/movement presentation while
++       the experimental live palette's visual coordinate mapping is audited. */
++    (void)ch; (void)index; (void)world_placement;
++    return false;
++#if 0
+     const uint32_t t=source_native_visual_actor;
+     if(!t||index||ch!=chars||ch->bones<24||ch->bones!=ch->joints+1||
+        ch->bones>MERC_MAX_BONES||!source_native_pose_span(t,120))return false;
+@@ -62,4 +67,5 @@
+         gk_logf("SOURCE native hero palette admitted all %u referenced joints",admitted);
+     }
+     return true;
++#endif
+ }
