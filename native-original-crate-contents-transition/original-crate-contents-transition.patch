@@ -1,0 +1,56 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -3425,6 +3425,42 @@
+ }
+ 
+ 
++/* Crate's special-contents-die explicitly takes die.trans. In the
++ * linked ARM top level the former initializes before crate's die method 21
++ * is installed. Resolve that one edge again when both authored states are
++ * present, before a process can open any contents-bearing crate. */
++static int source_link_crate_contents_transition(void)
++{
++    const uint32_t crate = gk_type_offset("crate");
++    const uint32_t state = gk_type_offset("state");
++    if (!crate || !state)
++        return 0;
++    const uint32_t die = type_obj(crate)->methods[21];
++    const uint32_t contents = type_obj(crate)->methods[22];
++    const int die_id = gk_sym_index("die");
++    const int contents_id = gk_sym_index("special-contents-die");
++    if (die_id < 0 || contents_id < 0 || die == contents ||
++        !source_actor_span(die, 32) || !source_actor_span(contents, 32) ||
++        source_actor_word(die - 4) != state ||
++        source_actor_word(contents - 4) != state ||
++        source_actor_word(die) != sym_cell_off(die_id) ||
++        source_actor_word(contents) != sym_cell_off(contents_id))
++        return 0;
++    /* Keep the child code and notification handler. The only inherited
++     * callback is the explicit transition; it must be a linked function. */
++    const uint32_t transition = source_actor_word(die + 16);
++    const uint32_t enter_code = source_actor_word(contents + 12);
++    const uint32_t event = source_actor_word(contents + 28);
++    if (transition == GK_SYMTAB_OFF || enter_code == GK_SYMTAB_OFF ||
++        event == GK_SYMTAB_OFF || !source_linked_state_handler(transition) ||
++        !source_linked_state_handler(enter_code) ||
++        !source_linked_state_handler(event))
++        return 0;
++    memcpy(gk_ee_base + contents + 16, &transition, sizeof transition);
++    return 1;
++}
++
++
+ void gk_run_top_level(void)
+ {
+ 	uint32_t fv = gk_func_value("top-level");
+@@ -3438,6 +3474,10 @@
+ 	source_link_money_states();
+ 	source_link_fuel_cell_states();
+ 	source_link_buzzer_states();
++	if(source_link_crate_contents_transition())
++		gk_logf("SOURCE original special-contents-die linked to crate die transition");
++	else
++		gk_logf("SOURCE original special-contents-die transition failed validation");
+ 	gk_logf("GK top-level ran fv=0x%lx", (unsigned long)fv);
+ }
+ 
