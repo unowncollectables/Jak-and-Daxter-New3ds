@@ -1,0 +1,2 @@
+# Keep supplemental Training dispatch out of the stock startup state
+Exact v170, v171 and v172 Azahar replays showed the same unmapped connection read at the entrance to original Training. The v172 run never returned input: real visibility data became ready but the native outer dispatcher did not return to its readiness check. This candidate postpones only the additional actor/touch draw hook while the game's original target-continue state is current or next. Stock rendering, level load, actor types and gameplay/save data are unchanged. A fresh verification is pending.

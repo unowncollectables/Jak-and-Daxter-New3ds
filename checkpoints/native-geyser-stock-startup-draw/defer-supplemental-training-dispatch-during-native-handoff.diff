@@ -1,0 +1,17 @@
+--- a/source/native-source-training-draw-tail.inc
++++ b/source/native-source-training-draw-tail.inc
+@@ -11,6 +11,14 @@
+         source_vs_word(gi)!=source_lv_symbol("play")||!source_vs_span(level,48)||
+         source_vs_word(level-4)!=level_t||source_vs_word(level)!=source_lv_symbol("training")||
+         source_vs_word(level+16)!=source_lv_symbol("active"))return 0;
++    /* Training becomes active before the stock new-game target continues.
++     * Do not attach the supplementary actor/touch dispatch while that
++     * startup state is still constructing the original draw connections.
++     * The stock display loop and visibility processing are unmodified. */
++    const uint32_t resume=gk_sym_value("target-continue");
++    if(!resume||resume==GK_SYMTAB_OFF||
++       source_vs_word(target+52u)==resume||source_vs_word(target+72u)==resume)
++        return 0;
+     return level;
+ }
+ static uint32_t source_training_draw_hook_pointer(void)
