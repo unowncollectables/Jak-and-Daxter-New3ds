@@ -1,0 +1,19 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11445,6 +11445,7 @@
+ extern bool gk_install_native_moving_sphere(void);
+ extern bool gk_install_native_primitive_sweep(void);
+ extern bool gk_install_stock_foreground_mesh(void);
++extern bool gk_install_native_world_joints(void);
+ extern bool gk_install_native_background_y(void);
+ static uint32_t source_boundary_cell(const char* name)
+ {
+@@ -11477,6 +11478,8 @@
+         logLine("SOURCE native primitive sweep installed\n");
+     if(gk_install_stock_foreground_mesh())
+         logLine("SOURCE native indexed foreground mesh installed\n");
++    if(gk_install_native_world_joints())
++        logLine("SOURCE native world joint dispatch installed\n");
+     const bool rope=gk_bind_rope_foreground_cache();
+     logLine(rope?"SOURCE bridge callbacks linked\n":"SOURCE bridge callbacks unavailable\n");
+     source_boundary_installed=source_install_coast();
