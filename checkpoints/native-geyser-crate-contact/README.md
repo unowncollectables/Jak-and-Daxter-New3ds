@@ -1,0 +1,2 @@
+# Training crate contact observer
+Ordinary controls produced the running-attack state in Azahar, but the authored wood crate did not break; the grounded flag also dropped afterward. This independent QA build inspects the original touching list before it is consumed, and the original target attack dispatch before it delivers an event. The hooks only sample native game state, preserve caller registers, and never force hits, modify saves, or change the playable build. Cross-compiled for ARM; live contact/dispatch verification is pending.
