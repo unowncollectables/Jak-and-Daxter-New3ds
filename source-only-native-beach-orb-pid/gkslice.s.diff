@@ -1,0 +1,123 @@
+--- a/source/gkslice.s
++++ b/source/gkslice.s
+@@ -936691,6 +936691,7 @@
+ .Lgk3845_30:
+ .Lgk3845_31:
+ .Lgk3845_32:
++	mov r4,#0 @ null source: no native PID
+ 	add r12, r10, r8
+ 	blx r12
+ .Lgk3845_33:
+@@ -936778,8 +936779,11 @@
+ 	str r12, [sp, #132]
+ .Lgk3845_63:
+ .Lgk3845_64:
++	str r4,[sp,#136] @ keep the original pre-pickup comparison value
++	ldr r4,[sp,#132] @ high PID of the original packed source handle
+ 	add r12, r10, r8
+ 	blx r12
++	ldr r4,[sp,#136]
+ .Lgk3845_65:
+ .Lgk3845_66:
+ 	vmov s12, r4
+@@ -1271983,6 +1271987,7 @@
+ 	vpush {d8, d9}
+ 	sub sp, sp, #96
+ .Lgk4313_0:
++	str r4,[sp,#92] @ preserve high PID across original wallet hint calls
+ .Lgk4313_1:
+ 	mov r5, r0
+ .Lgk4313_2:
+@@ -1272177,65 +1272182,17 @@
+ 	bge .Lgk4313_194
+ .Lgk4313_85:
+ .Lgk4313_86:
+-.Lgk4313_87:
+-	mov r3, r7
+-	mov r12, #0
+-	str r12, [sp, #0]
+-.Lgk4313_88:
+-	mov r12, r3
+-	mov r3, #0
+-	str r12, [sp, #0]
+-.Lgk4313_89:
+-	ldr r12, [sp, #0]
+-	mov r3, r12
+-	mov r12, #0
+-	str r12, [sp, #0]
+-.Lgk4313_90:
+-	mov r2, r11
+-.Lgk4313_91:
+-	ldr r12, [sp, #0]
+-	mov lr, #0
+-	cmp r3, r2
+-	it eq
+-	cmpeq r12, lr
+-	beq .Lgk4313_107
+-.Lgk4313_92:
+-	mov r3, r7
+-	mov r12, #0
+-	str r12, [sp, #4]
+-.Lgk4313_93:
+-	mov r12, r3
+-	mov r3, #0
+-	str r12, [sp, #4]
+-.Lgk4313_94:
+-	ldr r12, [sp, #4]
+-	mov r3, r12
+-	mov r12, #0
+-	str r12, [sp, #4]
+-.Lgk4313_95:
+-	ldr r3, [r10, r3]
+-.Lgk4313_96:
+-.Lgk4313_97:
+-.Lgk4313_98:
+-	asr r12, r7, #31
+-	mov r7, r12
+-.Lgk4313_99:
+-	add r12, r10, r3
+-	ldr r2, [r12, #36]
+-.Lgk4313_100:
+-	cmp r7, r2
+-	bne .Lgk4313_103
+-.Lgk4313_101:
+-.Lgk4313_102:
+-	b .Lgk4313_104
+-.Lgk4313_103:
+-	mov r3, r11
+-.Lgk4313_104:
+-.Lgk4313_105:
+-.Lgk4313_106:
+-	b .Lgk4313_108
+-.Lgk4313_107:
+-	mov r3, r11
++
++    @ Keep the original money count, total and level branches below. Only
++    @ transport the packed handle in two native words and validate it.
++    vpush {d0-d7}
++    sub sp,sp,#8
++    mov r0,r7
++    ldr r1,[sp,#164] @ caller scratch [sp,#92] plus 8+64 bytes
++    bl gk_source_money_process_handle
++    add sp,sp,#8
++    vpop {d0-d7}
++    mov r3,r0
+ .Lgk4313_108:
+ .Lgk4313_109:
+ .Lgk4313_110:
+@@ -1273354,6 +1273311,7 @@
+ 	vpush {d10, d11}
+ 	sub sp, sp, #448
+ .Lgk4317_0:
++	str r4,[sp,#444] @ actual source PID from target get-pickup
+ .Lgk4317_1:
+ 	str r0, [sp, #80]
+ .Lgk4317_2:
+@@ -1274711,6 +1274669,7 @@
+ .Lgk4317_487:
+ .Lgk4317_488:
+ 	add r12, r10, r4
++	ldr r4,[sp,#444] @ pass high PID into original money adjust
+ 	blx r12
+ .Lgk4317_489:
+ .Lgk4317_490:
