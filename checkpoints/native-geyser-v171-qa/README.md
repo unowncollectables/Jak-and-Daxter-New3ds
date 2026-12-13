@@ -1,0 +1,2 @@
+# Scoped original Geyser entry candidate and source QA
+The v170 observed fresh run reached Geyser but stayed suspended. The new v171 candidate uses the original level VIS completion instead of requiring two incidental renderer mode flags. It has not yet passed. This checkpoint also contains normal-control crate QA, and a scalar PS2 blend reference for comparing authored effect rendering. The native effects are not enabled in this New Game candidate. No original assets, save or executables.

@@ -36,9 +36,11 @@ bool gk_native_sp_adgif(uint8_t *ee,size_t n,uint32_t cache,uint32_t dst,
     uint8_t *const c=ee+cache;
     const uint32_t count=rd32(c+COUNT);
     if(count>GK_SP_ADGIF_CAPACITY)return false;
-    /* The retained low hash bits are unaffected by the sign extension of
-     * the original arithmetic shifts on either positive or negative IDs. */
-    const uint16_t hash=(uint16_t)((material>>20)^(material>>8));
+    /* The source runner passes the selector through EE lw, then dsra.
+     * Extend before shifting so high-bit selectors have the same hash. */
+    const uint64_t selector=(uint64_t)material|
+        ((material&UINT32_C(0x80000000))?UINT64_C(0xffffffff00000000):0);
+    const uint16_t hash=(uint16_t)((selector>>20)^(selector>>8));
     uint32_t row=count;
     if(hash==rd16(c+LAST_HASH)){
         const uint32_t base=cache+PACKETS,last=rd32(c+LAST_PTR);

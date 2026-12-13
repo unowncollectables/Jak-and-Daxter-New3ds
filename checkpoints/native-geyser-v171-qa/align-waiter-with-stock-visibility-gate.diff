@@ -1,0 +1,37 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -2140,18 +2140,22 @@
+        !gt_valid_word(cp+8u)||!gt_valid_word(lv+436u))return false;
+     const uint32_t info=gk_symval("*game-info*"),progress=gk_symval("*progress-process*");
+     const uint32_t group=gk_symval("*level*"),train=gk_symoff("training");
+-    if(!gt_valid_word(info+104u)||!gt_valid_word(group+20u)||
+-       p!=gk_symval("*target*")||ee32(p-4u)!=gk_type_offset("target")||
+-       ee32(p+PR_STATUS)!=gk_symoff("suspended")||!ee32(p+PR_PID)||
+-       ee32(p+472u)!=lv||ee32(p+52u)!=ee32(p+72u)||
+-       ee32(info)!=gk_symoff("play")||ee32(info+104u)!=cp||
+-       ee32(cp-4u)!=gk_type_offset("continue-point")||
+-       ee32(cp+8u)!=0x404u||ee32(cp+4u)!=train||
+-       (gt_valid_word(progress)&&gt_valid_word(ee32(progress)))||
+-       ee32(lv-4u)!=gk_type_offset("level")||ee32(lv)!=train||
+-       ee32(lv+16u)!=gk_symoff("active")||ee32(lv+368u)!=GK_SYMTAB_OFF+8u||
+-       ee32(lv+392u)!=GK_SYMTAB_OFF||ee32(group+20u)!=GK_SYMTAB_OFF+8u)
+-        return false;
++    if(!gt_valid_word(info+104u)||!gt_valid_word(group+20u))return false;
++    uint32_t reason=0u;
++    if(p!=gk_symval("*target*")||ee32(p-4u)!=gk_type_offset("target"))reason|=1u;
++    if(ee32(p+PR_STATUS)!=gk_symoff("suspended")||!ee32(p+PR_PID))reason|=2u;
++    if(ee32(p+472u)!=lv||ee32(p+52u)!=ee32(p+72u))reason|=4u;
++    if(ee32(info)!=gk_symoff("play")||ee32(info+104u)!=cp)reason|=8u;
++    if(ee32(cp-4u)!=gk_type_offset("continue-point")||ee32(cp+8u)!=0x404u||
++       ee32(cp+4u)!=train)reason|=16u;
++    if(gt_valid_word(progress)&&gt_valid_word(ee32(progress)))reason|=32u;
++    if(ee32(lv-4u)!=gk_type_offset("level")||ee32(lv)!=train||
++       ee32(lv+16u)!=gk_symoff("active"))reason|=64u;
++    /* The retail continuation does not require render display? or the
++     * level group's global vis? toggle once its own PVS is installed.
++     * Keep the stage's own completion flag and validate real PVS below. */
++    if(ee32(lv+392u)!=GK_SYMTAB_OFF)reason|=128u;
++    if(reason)return false;
+     const uint32_t self_index=ee32(lv+436u),bsp=ee32(lv+44u);
+     if(self_index>=7u||!gt_valid_word(bsp+124u))return false;
+     const uint32_t vis=ee32(lv+404u+4u*self_index);

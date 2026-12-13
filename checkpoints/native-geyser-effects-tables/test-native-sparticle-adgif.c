@@ -39,5 +39,8 @@ int main(void)
     assert(calls==prev_calls+80&&ee[cache]==80&&ee[dst+1]==0x80);
     assert(!gk_native_sp_adgif(ee,sizeof ee,cache,cache+172,0x9000,setup,ee));
     assert(!gk_native_sp_adgif(ee,sizeof ee,cache,sizeof ee-4,0x9000,setup,ee));
+    memset(ee+cache,0,GK_SP_ADGIF_CACHE_BYTES);
+    assert(gk_native_sp_adgif(ee,sizeof ee,cache,dst,0x80000100u,setup,ee));
+    assert(ee[cache+12]==1&&ee[cache+13]==0xf8);
     puts("PASS original ADGIF cold, cached, full, stock-failure and pointer guards");
 }
