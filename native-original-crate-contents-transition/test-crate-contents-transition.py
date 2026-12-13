@@ -32,8 +32,12 @@ static uint32_t source_actor_word(uint32_t p) {
     if(source_actor_span(p,sizeof v))memcpy(&v,buffer+p,sizeof v);
     return v;
 }
+static int static_known=1;
 static int gk_sym_index(const char *s) {
-    return !strcmp(s,"die") ? 0 : !strcmp(s,"special-contents-die") ? 1 : -1;
+    return !strcmp(s,"die") ? 0 : -1;
+}
+static uint32_t gk_find_static_data_symbol(const char *s) {
+    return static_known && !strcmp(s,"special-contents-die") ? CONTENTS_NAME : 0;
 }
 static uint32_t sym_cell_off(int i) { return DIE_NAME+8*i; }
 static int source_linked_state_handler(uint32_t fn) {
@@ -45,6 +49,7 @@ static void state_at(uint32_t p, uint32_t name) {
     for(uint32_t i=4;i<=28;i+=4) put(p+i,GK_SYMTAB_OFF);
 }
 static void initialize(void) {
+    static_known=1;
     memset(buffer,0,sizeof buffer);
     state_at(DIE,DIE_NAME); state_at(CONTENTS,CONTENTS_NAME);
     crate_type.methods[21]=DIE; crate_type.methods[22]=CONTENTS;
@@ -69,6 +74,7 @@ int main(void) {
     assert(!memcmp(saved,buffer,sizeof saved));
     assert(source_link_crate_contents_transition()==1);
     assert(!memcmp(saved,buffer,sizeof saved));
+    initialize(); static_known=0; rejects_unchanged();
     initialize(); crate_type.methods[21]=0; rejects_unchanged();
     initialize(); crate_type.methods[21]=UINT32_MAX; rejects_unchanged();
     initialize(); crate_type.methods[22]=DIE; rejects_unchanged();
