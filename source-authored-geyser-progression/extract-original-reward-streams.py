@@ -51,6 +51,14 @@ ORIGINAL={
   ]
 }
 
+# Verified English reward media for the two first requested source sequences.
+# These are metadata only; files must be supplied by the user's owning disc.
+FIRST_REWARD = ("FUCV3", "FUCV7")
+ENGLISH = {
+    "FUCV3": (198448, "bcc851d982ad34a0711eac4cc115da8eb78cddb90bae897bf1c7a98d50a73b8f"),
+    "FUCV7": (197712, "6d7f57a421c82d45709de1daf4b6f391b0b595a7b469f1b53886dc522fc6faec"),
+}
+
 def read_at(f,offset,size,limit):
     if not 0<=offset<limit or not 0<size<=2**21 or offset+size>limit:
         raise ValueError('Out-of-bounds or oversized original ISO record')
@@ -98,12 +106,93 @@ def source_bytes(iso,expected=ORIGINAL,iso_size=EXPECTED_ISO_SIZE):
             results[name]=data
     return results
 
+def locate_entries(f, iso_size, wanted):
+    pvd=read_at(f,16*SECTOR,SECTOR,iso_size)
+    if pvd[:7]!=b"\x01CD001\x01":
+        raise ValueError("Not the verified ISO9660 primary descriptor")
+    walk=[(unpack_from("<I",pvd,158)[0],unpack_from("<I",pvd,166)[0])]
+    seen=set(); results={}
+    while walk:
+        extent,size=walk.pop()
+        if (extent,size) in seen:
+            continue
+        seen.add((extent,size))
+        if len(seen)>128:
+            raise ValueError("Unexpectedly deep ISO9660 directory")
+        folder=read_at(f,extent*SECTOR,size,iso_size)
+        for at in range(0,len(folder),SECTOR):
+            stop=min(at+SECTOR,len(folder))
+            while at<stop and folder[at]:
+                record=folder[at]
+                if at+record>stop or record<34 or folder[at+32]+33>record:
+                    raise ValueError("Invalid directory extent")
+                name=folder[at+33:at+33+folder[at+32]]
+                pos,n=unpack_from("<I",folder,at+2)[0],unpack_from("<I",folder,at+10)[0]
+                flags=folder[at+25]
+                at+=record
+                if name in (b"\x00",b"\x01"):
+                    continue
+                k=name.split(b";",1)[0]
+                if not (flags&2) and k not in wanted:
+                    continue
+                if not n or pos*SECTOR+n>iso_size:
+                    raise ValueError("ISO record outside original file")
+                if flags&2:
+                    walk.append((pos,n))
+                else:
+                    if k in results or flags&0x80:
+                        raise ValueError("Unsupported or duplicate original media extent")
+                    results[k]=(pos*SECTOR,n)
+    if wanted==results.keys():
+        return results
+    raise ValueError("Original English sound directory or WAD is missing")
+
+
+def english_reward(f, iso_size, names=FIRST_REWARD):
+    loc=locate_entries(f,iso_size,{b"VAGDIR.AYB",b"VAGWAD.ENG"})
+    index, index_len=loc[b"VAGDIR.AYB"]
+    wad, wad_len=loc[b"VAGWAD.ENG"]
+    if not 4<=index_len<=64*1024:
+        raise ValueError("Invalid original VAG directory length")
+    idx=read_at(f,index,index_len,iso_size)
+    count=unpack_from("<I",idx)[0]
+    if not 0<count<=868 or 4+count*12>len(idx):
+        raise ValueError("Invalid original VAG directory count")
+    entries=[unpack_from("<8sI",idx,4+i*12) for i in range(count)]
+    results={}
+    for name in names:
+        exp_len,digest=ENGLISH[name]
+        matches=[o*SECTOR for n,o in entries if n.rstrip(b"\0 ")==name.encode("ascii")]
+        if len(matches)!=1:
+            raise ValueError(f"Expected exactly one original voice entry {name}")
+        offset=matches[0]
+        next_voice=min((o*SECTOR for _,o in entries if o*SECTOR>offset),default=wad_len)
+        if offset+exp_len>min(wad_len,next_voice):
+            raise ValueError(f"Voice {name} exceeds its original segment")
+        voice=read_at(f,wad+offset,exp_len,iso_size)
+        header=unpack_from(">II",voice,12)
+        if voice[:4]!=b"VAGp" or header!=(exp_len-48,48000) or sha256(voice).hexdigest()!=digest:
+            raise ValueError(f"Original voice data checksum/header mismatch at {name}")
+        results[name+".VAG"]=voice
+    return results
+
+
 def main():
     p=ArgumentParser(description=__doc__)
     p.add_argument('iso',type=Path)
     p.add_argument('private_output',type=Path)
+    p.add_argument('--first-reward',action='store_true',
+                   help='Extract just the two original movies requested by Geyser Rock.')
+    p.add_argument('--english',action='store_true',
+                   help='Include authenticated original English reward audio (first-reward only).')
     a=p.parse_args()
-    results=source_bytes(a.iso)
+    if a.english and not a.first_reward:
+        p.error('--english requires --first-reward')
+    selection={n+'.STR':ORIGINAL[n+'.STR'] for n in FIRST_REWARD} if a.first_reward else ORIGINAL
+    results=source_bytes(a.iso,selection)
+    if a.english:
+        with a.iso.open('rb') as f:
+            results.update(english_reward(f,EXPECTED_ISO_SIZE))
     a.private_output.mkdir(exist_ok=False)
     for name,blob in results.items():
         with (a.private_output/name).open('xb') as f:f.write(blob)
