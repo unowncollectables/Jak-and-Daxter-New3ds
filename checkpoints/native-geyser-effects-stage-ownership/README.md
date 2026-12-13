@@ -1,0 +1,2 @@
+# Geyser native stage-owned effects installation
+Composes exact private J3FP decoding, EE level-heap placement, and protected publication of the original typed launch/group table slots. Verified end to end against a privately extracted owner copy in an instrumented host fixture, including conflict rollback and detachment without a heap rewind. ARM cross-compile also passed. Live data loading, callbacks, and renderer hooking are not enabled in this checkpoint. The test uses your own privately extracted pack and does not embed retail data.
