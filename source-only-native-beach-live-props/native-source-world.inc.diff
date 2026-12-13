@@ -1,0 +1,19 @@
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -239,6 +239,7 @@
+         source_live_eye_stage();
+         source_eco_hud_load();
+         if(stage==TRAIN){source_iris_load();source_money_load();source_crates_load();source_power_cell_load();source_pontoon_load();source_scout_load();}
++        else if(stage==BEACH){source_money_load();source_crates_load();}
+         source_world_id=(int)stage;
+         source_world_frames=0;
+         Mtx_PerspTilt(&projection,C3D_AngleFromDegrees(60.f),C3D_AspectRatioTop,0.5f,900.0f,false);
+@@ -286,7 +287,7 @@
+     source_white_draw=true;
+     C3D_CullFace(GPU_CULL_NONE); /* authored J3DL mixes winding across draw groups */
+     source_training_cull=stage==TRAIN;
+-    source_money_level=stage==TRAIN?level:0;
++    source_money_level=(stage==TRAIN||stage==BEACH)?level:0;
+     sceneRender(cfg_draws,t);
+     source_eco_hud_draw(actor);
+     source_money_level=0;

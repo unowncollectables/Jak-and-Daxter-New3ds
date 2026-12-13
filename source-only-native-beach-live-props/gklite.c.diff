@@ -1,0 +1,53 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -584,7 +584,7 @@
+ /* The stock birth request owns all timing, permissions and placement.
+  * Its two valid? checks cannot recognize linked ARM text as a GOAL
+  * function. Admit only a real actor with a registered native initializer
+- * after matching the original Training entity, link, and active level. */
++ * after matching the original entity, link, and scoped active level. */
+ static int source_actor_span(uint32_t p,size_t n)
+ {
+ 	return gk_ee_base && p>=0x10000u && !(p&3u) && n<=GK_EE_SIZE && p<=GK_EE_SIZE-n;
+@@ -599,8 +599,8 @@
+ {
+ 	const uint32_t process=gk_type_offset("process"),type=gk_type_offset("type");
+ 	const uint32_t et=gk_type_offset("entity-actor"),lv=gk_type_offset("level");
+-	const int train=gk_sym_index("training"),active=gk_sym_index("active");
+-	if(!process||!type||!et||!lv||train<0||active<0||
++	const int train=gk_sym_index("training"),beach=gk_sym_index("beach"),active=gk_sym_index("active");
++	if(!process||!type||!et||!lv||train<0||beach<0||active<0||
+ 	   kind<GK_TYPE_OFF||kind>=GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ||
+ 	   (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ||source_actor_word(kind-4)!=type||
+ 	   !type_is_a(kind,process)||!source_actor_span(proc,112)||
+@@ -611,8 +611,15 @@
+ 	if(!source_actor_span(link,64)||source_actor_word(link+8)!=entity||
+ 	   source_actor_word(link+60)!=source_actor_word(entity+44)||
+ 	   !source_actor_span(level,48)||source_actor_word(level-4)!=lv||
+-	   source_actor_word(level)!=sym_cell_off(train)||source_actor_word(level+16)!=sym_cell_off(active))
++	   source_actor_word(level+16)!=sym_cell_off(active))
+ 	  return 0;
++	const uint32_t local=source_actor_word(level);
++	const bool is_beach=local==sym_cell_off(beach);
++	if(local!=sym_cell_off(train)&&!is_beach)return 0;
++	/* Admit only the original common Beach props and pickups already backed
++	 * by known compiled native initializers. No replacement/fabricated actors. */
++	if(is_beach&&kind!=gk_type_offset("crate")&&kind!=gk_type_offset("money")&&
++	   kind!=gk_type_offset("eco"))return 0;
+ 	const uint32_t init=type_obj(kind)->methods[11];
+ 	if(!init)return 0;
+ 	const uint32_t addr=(uint32_t)(uintptr_t)gk_ee_base+init;
+@@ -620,9 +627,10 @@
+ 	for(int i=0;i<GK_FUNC_COUNT;++i)
+ 	  if(gk_func_table[i]==addr&&!strncmp(gk_func_names[i],prefix,sizeof(prefix)-1u))
+ 	  {
+-	    static unsigned reports;
+-	    if(reports++<24u)gk_logf("SOURCE original Training actor admitted: AID=%lu %s",
+-	                             (unsigned long)source_actor_word(entity+44),gk_func_names[i]);
++	    static unsigned reports[2];
++	    if(reports[is_beach?1u:0u]++<24u)
++	      gk_logf("SOURCE original %s actor admitted: AID=%lu %s",is_beach?"Beach":"Training",
++	              (unsigned long)source_actor_word(entity+44),gk_func_names[i]);
+ 	    return 1;
+ 	  }
+ 	return 0;
