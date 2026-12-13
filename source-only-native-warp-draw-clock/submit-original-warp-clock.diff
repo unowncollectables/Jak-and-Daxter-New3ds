@@ -1,0 +1,27 @@
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -161,6 +161,7 @@
+     }
+     if(logFile){fprintf(logFile,"SOURCE VIEW hero meshes=%u\n",source_hero_count);fflush(logFile);}
+ }
++#include "native-source-warp-draw-clock.inc"
+ static unsigned source_hero_state(uint32_t actor)
+ {
+     if(!source_hero_count)return 0;
+@@ -262,6 +263,8 @@
+     walk_tgt[0]=player[0];walk_tgt[1]=player[1]+1.25f;walk_tgt[2]=player[2];
+     if(stage==TRAIN)source_training_camera_clip(walk_eye,walk_tgt);
+     unsigned show=source_hero_state(actor);
++    uint32_t warp_draw=0;
++    if(source_original_warp_draw(actor,&warp_draw)&&(source_vs_word(warp_draw)&SOURCE_WARP_DRAW_HIDDEN))show=0;
+     source_live_eye_frame(actor,show);
+     if(source_world_frames==0&&logFile){fprintf(logFile,"SOURCE VIEW visible heroes=%u camera-native=%u distance2=%.3f sidekick-pptr=%lx sidekick=%lx\n",show,use_native,distance,(unsigned long)source_vs_word(actor+204),(unsigned long)source_vs_word(source_vs_word(actor+204)));fflush(logFile);}
+     /* Ownership and lifetime stay in the native game. A sleeping/unloaded
+@@ -294,6 +297,7 @@
+     chars[1].loaded=dax_loaded;
+     cmdbufFrameDone();
+     C3D_FrameEnd(0);
++    source_original_warp_draw_tick(actor);
+     walk_active=false;
+     ++source_world_frames;
+     if(source_world_frames==1&&logFile){fprintf(logFile,"SOURCE VIEW first camera %.3f %.3f %.3f look %.3f %.3f %.3f\n",
