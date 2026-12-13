@@ -1,0 +1,15 @@
+--- a/source/goalc_gate_appendix.s
++++ b/source/goalc_gate_appendix.s
+@@ -5449,9 +5449,9 @@
+ .Lgk1_141:
+ .Lgk1_142:
+ .Lgk1_143:
+-	ldr r12, =__gk_symoff_vector_length
+-	add r12, r12, r11
+-	ldr r3, [r10, r12]
++	ldr r12, =gkfn_vector_length
++	sub r3, r12, r10
++	nop
+ .Lgk1_144:
+ 	mov r0, r4
+ .Lgk1_145:
