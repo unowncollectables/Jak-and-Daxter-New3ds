@@ -1,0 +1,430 @@
+--- a/gkslice.s
++++ b/gkslice.s
+@@ -9618,64 +9618,9 @@
+-	push {r8, lr}
+-.Lgk43_0:
+-.Lgk43_1:
+-.Lgk43_2:
+-	ldr r3, [r10, r0]
+-.Lgk43_3:
+-.Lgk43_4:
+-	ldr r2, =0x41a7
+-.Lgk43_5:
+-.Lgk43_6:
+-	push {r0, r1}
+-	mov r0, r2
+-	mov r1, r3
+-	umull r0, r1, r0, r1
+-	mov r2, r0
+-	push {r1}
+-.Lgk43_7:
+-.Lgk43_8:
+-	mov r3, r2
+-.Lgk43_9:
+-	pop {r0}
+-	mov r3, r0
+-.Lgk43_10:
+-.Lgk43_11:
+-.Lgk43_12:
+-.Lgk43_13:
+-.Lgk43_14:
+-.Lgk43_15:
+-.Lgk43_16:
+-	mov r1, r3
+-.Lgk43_17:
+-	add r1, r1, r3
+-.Lgk43_18:
+-.Lgk43_19:
+-	ldr r3, =0xffffffff
+-.Lgk43_20:
+-	mov r8, r2
+-.Lgk43_21:
+-	lsr r8, r8, #31
+-.Lgk43_22:
+-.Lgk43_23:
+-	and r3, r3, r8
+-.Lgk43_24:
+-.Lgk43_25:
+-.Lgk43_26:
+-.Lgk43_27:
+-	orr r1, r1, r3
+-.Lgk43_28:
+-	add r2, r2, r1
+-.Lgk43_29:
+-.Lgk43_30:
+-	ldr r3, =0xffffffff
+-.Lgk43_31:
+-.Lgk43_32:
+-	lsl r2, r2, #1
+-.Lgk43_33:
+-.Lgk43_34:
+-	and r3, r3, r2
+-.Lgk43_35:
+-.Lgk43_36:
+-	lsr r3, r3, #1
+-.Lgk43_37:
+-	mov r2, r3
+-.Lgk43_38:
++	/* R0 is the original EE generator address, R10 the EE base.
++	   R5900 mult3, mfhi, signed lo and 31-bit fold, with no stack spilling. */
++	ldr r1, [r10, r0]
++	ldr r12, =16807
++	smull r2, r3, r1, r12
++	lsl r3, r3, #1
++	orr r3, r3, r2, asr #31
++	add r2, r2, r3
++	bic r2, r2, #0x80000000
+@@ -9683 +9627,0 @@
+-.Lgk43_39:
+@@ -9685,11 +9629 @@
+-.Lgk43_40:
+-.Lgk43_41:
+-.Lgk43_42:
+-.Lgk43_43:
+-.Lgk43_44:
+-.Lgk43_45:
+-.Lgk43_46:
+-.Lgk43_47:
+-.Lgk43_48:
+-.Lgk43_49:
+-	pop {r8, pc}
++	bx lr
+@@ -53317,0 +53252,2 @@
++	cmp r3,r11 @ no native exit handler on this state frame
++	beq .Lgk379_50
+@@ -170840 +170776 @@
+-	vmov r3, s8
++	vmov r3, s9
+@@ -311453 +311389 @@
+-	ldr r2, =0x38
++	ldr r2, =0x18
+@@ -529384,0 +529321,13 @@
++    push {r0-r3,r12,lr}
++    vpush {d0-d7}
++    mov r0,r6
++    mov r1,r7
++    mov r2,r5
++    bl gk_source_training_valid_actor
++    cmp r0,#0
++    vpop {d0-d7}
++    pop {r0-r3,r12,lr}
++    beq .Ltraining_stock_actor_validation
++    mov r4,#0
++    b .Lgk2430_77
++.Ltraining_stock_actor_validation:
+@@ -621881,11 +621830,2 @@
+-	ldr r0, =0x0
+-.Lgk2826_91:
+-.Lgk2826_92:
+-.Lgk2826_93:
+-.Lgk2826_94:
+-	orr r0, r0, r3
+-.Lgk2826_95:
+-.Lgk2826_96:
+-.Lgk2826_97:
+-	orr r0, r0, r2
+-.Lgk2826_98:
++	mov r0,r3 @ original ppointer word
++	mov r1,r2 @ original PID word
+@@ -991012,0 +990953,16 @@
++	@ Register a continuation only at the exact original blocking wait.
++	push {r0,r1}
++	add r0,r10,r6
++	ldr r0,[r0,#8]
++	ldr r1,=0x404
++	cmp r0,r1
++	bne .Lsource_tra_continue_suspend
++	ldr r0,=gk_native_training_wait
++	@ The original suspend call uses r9=cpu-thread. Recover its actual owner.
++	add r1,r10,r9
++	ldr r1,[r1,#4]
++	str r1,[r0]
++	str r6,[r0,#4]
++	str r5,[r0,#8]
++.Lsource_tra_continue_suspend:
++	pop {r0,r1}
+@@ -991015,0 +990972,12 @@
++	@ Stock normal dispatch or the ready-I/O notification clears it.
++	push {r0,r1}
++	ldr r0,=gk_native_training_wait
++	ldr r1,[r0]
++	cmp r1,r9
++	bne .Lsource_tra_continue_resumed
++	ldr r1,[r0,#4]
++	cmp r1,r6
++	moveq r1,#0
++	streq r1,[r0]
++.Lsource_tra_continue_resumed:
++	pop {r0,r1}
+@@ -991016,0 +990985,18 @@
++	@ A retained slot may be reused during the cooperative intro handoff.
++	@ Re-resolve the exact requested level with the original level-get.
++	ldr r12, =__gk_symoff__starlevel_star
++	add r12, r12, r11
++	ldr r0, [r10, r12]
++	add r12, r10, r6
++	ldr r1, [r12, #4]
++	bl gkfn__x28method_x20level_get_x20level_group_x29
++	cmp r0, r11
++	beq .Lgk3944_991
++	mov r5, r0
++	add r12, r10, r5
++	ldr r3, [r12, #16]
++	ldr r12, =__gk_symoff_active
++	add r12, r12, r11
++	cmp r3, r12
++	bne .Lgk3944_991
++	@ Re-read the current slot's real vis state. Never mark it ready here.
+@@ -993105,0 +993092,9 @@
++    cmp r3,#0
++    bne .Lgk3944_2080
++    push {r0-r3,r12,lr}
++    mov r0,r6
++    mov r1,r9
++    bl gk_source_ordinary_training_entry
++    cmp r0,#0
++    pop {r0-r3,r12,lr}
++    bne .Lgk3944_2155
+@@ -1293707,0 +1293703 @@
++	add sp, sp, #16
+@@ -1293751,0 +1293748 @@
++	add sp, sp, #16
+@@ -1296587,0 +1296585 @@
++	add sp, sp, #16
+@@ -1296631,0 +1296630 @@
++	add sp, sp, #16
+@@ -1297203,0 +1297203 @@
++	add sp, sp, #16
+@@ -1297247,0 +1297248 @@
++	add sp, sp, #16
+@@ -1297761,0 +1297763 @@
++	add sp, sp, #16
+@@ -1297808,0 +1297811 @@
++	add sp, sp, #16
+@@ -1298322,0 +1298326 @@
++	add sp, sp, #16
+@@ -1298366,0 +1298371 @@
++	add sp, sp, #16
+@@ -1298873,0 +1298879 @@
++	add sp, sp, #16
+@@ -1298917,0 +1298924 @@
++	add sp, sp, #16
+@@ -1299442,0 +1299450 @@
++	add sp, sp, #16
+@@ -1299486,0 +1299495 @@
++	add sp, sp, #16
+@@ -1300058,0 +1300068 @@
++	add sp, sp, #16
+@@ -1300102,0 +1300113 @@
++	add sp, sp, #16
+@@ -1300616,0 +1300628 @@
++	add sp, sp, #16
+@@ -1300663,0 +1300676 @@
++	add sp, sp, #16
+@@ -1301177,0 +1301191 @@
++	add sp, sp, #16
+@@ -1301221,0 +1301236 @@
++	add sp, sp, #16
+@@ -1301736,0 +1301752 @@
++	add sp, sp, #16
+@@ -1301780,0 +1301797 @@
++	add sp, sp, #16
+@@ -1302492,0 +1302510 @@
++	add sp, sp, #16
+@@ -1302536,0 +1302555 @@
++	add sp, sp, #16
+@@ -1303196,0 +1303216 @@
++	add sp, sp, #16
+@@ -1303240,0 +1303261 @@
++	add sp, sp, #16
+@@ -1303840,0 +1303862 @@
++	add sp, sp, #16
+@@ -1303884,0 +1303907 @@
++	add sp, sp, #16
+@@ -1304484,0 +1304508 @@
++	add sp, sp, #16
+@@ -1304528,0 +1304553 @@
++	add sp, sp, #16
+@@ -1305176,0 +1305202 @@
++	add sp, sp, #16
+@@ -1305220,0 +1305247 @@
++	add sp, sp, #16
+@@ -1310173,0 +1310201 @@
++	str r1,[sp,#24] @ preserve original HUD PID across suspend
+@@ -1310179,65 +1310207,16 @@
+-	mov r3, r5
+-.Lgk4360_5:
+-.Lgk4360_6:
+-	mov r2, r3
+-	mov r12, #0
+-	str r12, [sp, #24]
+-.Lgk4360_7:
+-	mov r12, r2
+-	mov r2, #0
+-	str r12, [sp, #24]
+-.Lgk4360_8:
+-	ldr r12, [sp, #24]
+-	mov r2, r12
+-	mov r12, #0
+-	str r12, [sp, #24]
+-.Lgk4360_9:
+-	mov r1, r11
+-.Lgk4360_10:
+-	ldr r12, [sp, #24]
+-	mov lr, #0
+-	cmp r2, r1
+-	it eq
+-	cmpeq r12, lr
+-	beq .Lgk4360_26
+-.Lgk4360_11:
+-	mov r2, r3
+-	mov r12, #0
+-	str r12, [sp, #28]
+-.Lgk4360_12:
+-	mov r12, r2
+-	mov r2, #0
+-	str r12, [sp, #28]
+-.Lgk4360_13:
+-	ldr r12, [sp, #28]
+-	mov r2, r12
+-	mov r12, #0
+-	str r12, [sp, #28]
+-.Lgk4360_14:
+-	ldr r4, [r10, r2]
+-.Lgk4360_15:
+-.Lgk4360_16:
+-.Lgk4360_17:
+-	asr r12, r3, #31
+-	mov r3, r12
+-.Lgk4360_18:
+-	add r12, r10, r4
+-	ldr r2, [r12, #36]
+-.Lgk4360_19:
+-	cmp r3, r2
+-	bne .Lgk4360_22
+-.Lgk4360_20:
+-.Lgk4360_21:
+-	b .Lgk4360_23
+-.Lgk4360_22:
+-	mov r4, r11
+-.Lgk4360_23:
+-.Lgk4360_24:
+-.Lgk4360_25:
+-	b .Lgk4360_27
+-.Lgk4360_26:
+-	mov r4, r11
+-.Lgk4360_27:
+-.Lgk4360_28:
+-.Lgk4360_29:
+-	mov r0, r4
++	mov r0,r5
++	ldr r1,[sp,#24]
++	push {r2,r3,r12,lr}
++	vpush {d0-d7}
++	mov r12,sp
++	bic sp,sp,#7
++	sub sp,sp,#8
++	str r12,[sp]
++	bl gk_source_hud_handle
++	ldr r12,[sp]
++	mov sp,r12
++	vpop {d0-d7}
++	pop {r2,r3,r12,lr}
++	cmp r0,r11
++	beq .Lgk4360_250
++	mov r4,r0 @ stock icon Y also uses the validated HUD process
+@@ -1310673,0 +1310653,15 @@
++	mov r0,r5
++	ldr r1,[sp,#24]
++	push {r2,r3,r12,lr}
++	vpush {d0-d7}
++	mov r12,sp
++	bic sp,sp,#7
++	sub sp,sp,#8
++	str r12,[sp]
++	bl gk_source_hud_handle
++	ldr r12,[sp]
++	mov sp,r12
++	vpop {d0-d7}
++	pop {r2,r3,r12,lr}
++	cmp r0,r11
++	beq .Lgk4360_250
+@@ -1310675,70 +1310669,3 @@
+-	add r12, r12, r11
+-	ldr r3, [r10, r12]
+-.Lgk4360_221:
+-	mov r2, r5
+-.Lgk4360_222:
+-.Lgk4360_223:
+-	mov r1, r2
+-	mov r12, #0
+-	str r12, [sp, #32]
+-.Lgk4360_224:
+-	mov r12, r1
+-	mov r1, #0
+-	str r12, [sp, #32]
+-.Lgk4360_225:
+-	ldr r12, [sp, #32]
+-	mov r1, r12
+-	mov r12, #0
+-	str r12, [sp, #32]
+-.Lgk4360_226:
+-	mov r0, r11
+-.Lgk4360_227:
+-	ldr r12, [sp, #32]
+-	mov lr, #0
+-	cmp r1, r0
+-	it eq
+-	cmpeq r12, lr
+-	beq .Lgk4360_243
+-.Lgk4360_228:
+-	mov r1, r2
+-	mov r12, #0
+-	str r12, [sp, #36]
+-.Lgk4360_229:
+-	mov r12, r1
+-	mov r1, #0
+-	str r12, [sp, #36]
+-.Lgk4360_230:
+-	ldr r12, [sp, #36]
+-	mov r1, r12
+-	mov r12, #0
+-	str r12, [sp, #36]
+-.Lgk4360_231:
+-	ldr r0, [r10, r1]
+-.Lgk4360_232:
+-.Lgk4360_233:
+-.Lgk4360_234:
+-	asr r12, r2, #31
+-	mov r2, r12
+-.Lgk4360_235:
+-	add r12, r10, r0
+-	ldr r1, [r12, #36]
+-.Lgk4360_236:
+-	cmp r2, r1
+-	bne .Lgk4360_239
+-.Lgk4360_237:
+-.Lgk4360_238:
+-	b .Lgk4360_240
+-.Lgk4360_239:
+-	mov r0, r11
+-.Lgk4360_240:
+-.Lgk4360_241:
+-.Lgk4360_242:
+-	b .Lgk4360_244
+-.Lgk4360_243:
+-	mov r0, r11
+-.Lgk4360_244:
+-.Lgk4360_245:
+-.Lgk4360_246:
+-.Lgk4360_247:
+-.Lgk4360_248:
+-	add r12, r10, r3
++	add r12,r12,r11
++	ldr r3,[r10,r12]
++	add r12,r10,r3
+@@ -1310746 +1310672,0 @@
+-.Lgk4360_249:
+@@ -1354181 +1354107 @@
+-	ldr r12, [sp, #152]
++	asr r12, r3, #31
