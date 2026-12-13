@@ -1,0 +1,29 @@
+--- a/qa-native-source-v169-ready-training.c
++++ b/qa-native-source-v169-why-ready-guard.c
+@@ -519,6 +519,26 @@
+    const uint32_t pending=0x6f217cu;
+    fprintf(stderr,"QA STOCK TRAINING WAITER target=%x continue=%x level=%x main=%x top=%x\n",
+       rd(m,pending),rd(m,pending+4),rd(m,pending+8),rd(m,ee+target+40),rd(m,ee+target+44));
++   const uint32_t pw=rd(m,pending),cp0=rd(m,pending+4),lv0=rd(m,pending+8);
++   if(pw==target&&pw>0x10000u&&pw<0x3fff800u&&cp0>0x10000u&&cp0<0x3fff800u&&lv0>0x10000u&&lv0<0x3fff800u){
++    const uint32_t info=rd(m,ee+0x1a30u),pr=rd(m,ee+0x2068u);
++    const uint32_t cp_hdr=rd(m,ee+cp0-4u),target_hdr=rd(m,ee+pw-4u),lv_hdr=rd(m,ee+lv0-4u);
++    const uint32_t thread=rd(m,ee+pw+40u);
++    fprintf(stderr,"QA OWNER EXACT hdr=%x/%x cp-hdr=%x/%x level-hdr=%x/%x pid=%x current-next=%x/%x own=%x info=%x mode=%x checkpoint=%x progress=%x voice=%x/%x depth=%u\n",
++         target_hdr,0x140320u,cp_hdr,0x115030u,lv_hdr,0x12a8a0u,rd(m,ee+pw+36u),rd(m,ee+pw+52u),rd(m,ee+pw+72u),
++         rd(m,ee+pw+472u),info,rd(m,ee+info),rd(m,ee+info+104u),pr,rd(m,0x703f00u),rd(m,0x703f04u),rd(m,0x6f0ea0u));
++    if(thread>0x10000u&&thread<0x3fffd00u){
++     fprintf(stderr,"QA OWNER THREAD %x pid=%x main=%x top=%x thread-owner=%x thread-pc=%x bootstrap=%x\n",
++             target,rd(m,ee+pw+36u),thread,rd(m,ee+pw+44u),rd(m,ee+thread+4u),rd(m,ee+thread+20u),rd(m,0x6f12c0u));
++     for(unsigned i=0;i<192;++i){
++      const uint32_t at=0x6f4f98u+i*316u;
++      if(rd(m,at)!=thread)continue;
++      fprintf(stderr,"QA ARM THREAD RECORD idx=%u live=%u running=%u ret=%x fn=%x owner=%x pid=%x arg0=%x\n",
++              i,rd(m,at+256u),rd(m,at+260u),rd(m,at+264u),rd(m,at+268u),rd(m,at+272u),rd(m,at+280u),rd(m,at+284u));
++      break;
++     }
++    }
++   }
+    const uint32_t tt=rd(m,ee+target+44);
+    for(unsigned i=0;i<192;++i) {
+     uint32_t at=0x6f4f98u+i*316u;

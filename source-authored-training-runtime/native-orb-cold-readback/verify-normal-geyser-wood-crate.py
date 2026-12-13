@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Follow the original Geyser path and punch a genuine authored wood crate.
+
+Call only in a loaded disposable Azahar test using the native FIFO commands.
+No emulator memory writes or stage warps; no save changes.
+"""
+from pathlib import Path
+import json
+import math
+import os
+import re
+import sys
+import time
+
+def run(lane,actor_file):
+    events=lane/"emulator.log"
+    fifo=lane/"control"
+    def read():return events.read_text(errors="replace")
+    def trans(c,pattern):
+        n=len(re.findall(pattern,read(),re.M))
+        fd=os.open(fifo,os.O_WRONLY|os.O_NONBLOCK)
+        try:os.write(fd,(c+"\n").encode())
+        finally:os.close(fd)
+        end=time.monotonic()+90
+        while time.monotonic()<end:
+            data=read()
+            m=re.findall(pattern,data[:data.rfind("\n")+1],re.M)
+            if len(m)>n:return m[-1]
+            if "Exception Type:" in data or "QA END" in data:break
+            time.sleep(.06)
+        raise RuntimeError(c)
+    def step(c):return trans(c,r"^QA READY frame (\d+)$")
+    def player():
+        row=trans("b",r"^QA BEACH .+$")
+        m=re.search(r" name=(\w+) xyz=([-\d.,]+)",row)
+        assert m and m[1]=="2af8", row
+        return tuple(map(float,m[2].split(",")))
+    def crate(aid):
+        before=len(re.findall(rf"^QA GEYSER ACTOR frame=.* aid={aid} .*",read(),re.M))
+        trans(f"o {aid}",r"^QA GEYSER ACTOR DONE .+$")
+        hits=re.findall(rf"^QA GEYSER ACTOR frame=.* aid={aid} .*",read(),re.M)
+        assert len(hits)==before+1
+        row=hits[-1]
+        return int(re.search(r" perm=([0-9a-f]+)",row)[1],16),row
+    def level_axes():
+        row=trans("f",r"^QA BEACH CONTROL .+$")
+        return tuple(map(float,re.search(r" sm=([-0-9.,]+)",row)[1].split(",")))[:4]
+    data=json.loads(actor_file.read_text())
+    aid=17623
+    actor,=(a for a in data if a["aid"]==aid)
+    assert actor["etype"]=="crate" and actor["lump"].get("crate-type","wood")=="wood"
+    assert actor["lump"].get("eco-info") is None
+    gx,gy,gz,_=actor["trans"]
+    initial,row=crate(aid)
+    assert initial&4==0,row
+    travelled=math.inf
+    blocked=0
+    for j in range(44):
+        x,y,z=player()
+        dx,dz=gx-x,gz-z
+        d=math.hypot(dx,dz)
+        print("Native wood crate approach",j,d,(x,y,z),flush=True)
+        if d<1.45 and abs(y-gy)<.7:break
+        blocked=blocked+1 if travelled-d<.10 else 0
+        travelled=d
+        rx,rz,fx,fz=level_axes()
+        det=rx*fz-rz*fx
+        assert abs(det)>.2
+        a,b=-(dx*fz-dz*fx)/det,-(rx*dz-rz*dx)/det
+        h=math.hypot(a,b)
+        if h<.1:raise RuntimeError("authored crate is not reachable with its current vertical geometry")
+        angle=.25*(-1 if blocked%2 else 1)*min(4,blocked)
+        a,b=a*math.cos(angle)-b*math.sin(angle),a*math.sin(angle)+b*math.cos(angle)
+        level=24000 if d>3 else 16500
+        buttons="100" if blocked==3 else "0"
+        step(f"p {int(a*level/h)} {int(b*level/h)} {buttons} {max(5,min(70,int(d*13)))} 24")
+    else:raise RuntimeError("couldn't approach the original crate within this normal-control route")
+    for _ in range(3):
+        step("2 12 75")  # normal 3DS Y / punch, then release
+        after,row=crate(aid)
+        if after&4:
+            print("Original wood crate broke through normal Y input:",row,flush=True)
+            trans("j",r"^QA CAPTURE frame (\d+)$")
+            return
+    raise AssertionError(("no native crate death after ordinary Y",row))
+
+if __name__=="__main__":
+    run(Path(sys.argv[1]),Path(sys.argv[2]))
