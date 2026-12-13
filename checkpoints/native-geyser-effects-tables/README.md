@@ -1,0 +1,2 @@
+# Stock Geyser particle material and registration
+This checkpoint adds the original-layout ADGIF cache and an optional native ARM binding to the game's existing packet builder, plus verified all-or-nothing registration with the original group and launcher tables. Host fixtures pass under UBSan; the two modules and the optional trampoline compile for ARM. No game data is included. These helpers are not installed in the current Azahar build: frame-boundary linkage, stock launch/update, and rendering are separate live tests.
