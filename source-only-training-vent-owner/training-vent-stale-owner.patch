@@ -1,0 +1,117 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -671,6 +671,71 @@
+ 	return 0;
+ }
+ 
++/* Normal native actors-update keeps all of the original distance, visibility,
++ * allocation and birth checks. If the Training vent's entity still names a
++ * recycled slot owned by another type, restore only the entity link's original
++ * deactivation state; do not touch the other process, create an actor, emit an
++ * event, or give the player a charge here. */
++#include "gk-training-vent-owner.h"
++void gk_source_training_vent_unlink_stale(void)
++{
++    static uint32_t last_level, last_list, vent_link;
++    const uint32_t target=gk_sym_value("*target*");
++    if (!source_actor_span(target,476u))
++        return;
++    const uint32_t lv=source_actor_word(target+472u);
++    if (!source_actor_span(lv,284u))
++        return;
++    const int train=gk_sym_index("training"), active=gk_sym_index("active");
++    if(train<0 || active<0 || source_actor_word(lv)!=sym_cell_off(train) ||
++       source_actor_word(lv+16u)!=sym_cell_off(active))
++        return;
++    const uint32_t level_type=gk_type_offset("level"), ent_type=gk_type_offset("entity-actor");
++    const uint32_t vent_type=gk_type_offset("ecovent"), proc_type=gk_type_offset("process"), typ=gk_type_offset("type");
++    if (!level_type || !ent_type || !vent_type || !proc_type || !typ ||
++        source_actor_word(lv-4u)!=level_type)
++        return;
++    const uint32_t list=source_actor_word(lv+280u);
++    const uint32_t n=source_actor_word(list);
++    if (!n || n>2048u || !source_actor_span(list,12u+64u*n)) return;
++    if (lv!=last_level || list!=last_list || !vent_link ||
++        vent_link<list+12u || vent_link>=list+12u+64u*n ||
++        source_actor_word(vent_link+60u)!=17716u)
++    {
++        vent_link=0; last_level=lv; last_list=list;
++        for(unsigned i=0;i<n;++i) {
++            const uint32_t x=list+12u+64u*i;
++            if(source_actor_word(x+60u)==17716u) {vent_link=x;break;}
++        }
++    }
++    if(!vent_link) return;
++    const uint32_t ent=source_actor_word(vent_link+8u), proc=source_actor_word(vent_link+12u);
++    const uint32_t root=source_actor_word(target+108u);
++    if(!source_actor_span(ent,56u) || source_actor_word(ent-4u)!=ent_type ||
++       source_actor_word(ent+20u)!=vent_link || source_actor_word(ent+44u)!=17716 ||
++       source_actor_word(ent+52u)!=vent_type || source_actor_word(vent_link+16u)!=lv ||
++       !source_actor_span(proc,52u) || !source_actor_span(root,28u)) return;
++    const uint32_t kind=source_actor_word(proc-4u), other=source_actor_word(proc+48u);
++    if(kind<GK_TYPE_OFF || kind>=GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ ||
++       (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ || source_actor_word(kind-4u)!=typ ||
++       !type_is_a(kind,proc_type)) return;
++    const uint32_t flags=source_actor_word(vent_link+56u);
++    if(!gk_training_vent_stale_owner(proc,kind,other,vent_type,ent,GK_SYMTAB_OFF,flags)) return;
++
++    /* Only repair the original gameplay vent while the target is on the
++     * approach; no attempt is made to override the native birth policy. */
++    float a[3], b[3];
++    memcpy(a,gk_ee_base+root+12u,sizeof(a));
++    memcpy(b,gk_ee_base+ent+28u,sizeof(b));
++    const float dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
++    if(!(dx*dx+dy*dy+dz*dz < (36.f*4096.f)*(36.f*4096.f))) return;
++    const uint32_t clear=GK_SYMTAB_OFF, next=gk_training_vent_after_unlink(flags);
++    memcpy(gk_ee_base+vent_link+12u,&clear,sizeof(clear));
++    memcpy(gk_ee_base+vent_link+56u,&next,sizeof(next));
++    gk_logf("SOURCE orphaned original Training vent link cleared, previous type %lx",
++            (unsigned long)kind);
++}
++
+ /* Original packed GOAL handle transported as independent ARM32 words.
+  * Re-read the ppointer, check native PID and HUD ancestry, and do not
+  * dispatch an event to a process that took over the recycled slot. */
+--- a/source/gkslice.s
++++ b/source/gkslice.s
+@@ -531879,6 +531879,12 @@
+ 	.type gkfn__x28method_x20actors_update_x20level_group_x29, %function
+ gkfn__x28method_x20actors_update_x20level_group_x29:
+ 	push {r4, r5, r6, r7, r8, lr}
++	@ Check the original Training vent link before native scheduling.
++	push {r0-r3,r12,lr}
++	vpush {d0-d7}
++	bl gk_source_training_vent_unlink_stale
++	vpop {d0-d7}
++	pop {r0-r3,r12,lr}
+ 	vpush {d8, d9}
+ 	sub sp, sp, #176
+ .Lgk2441_0:
+--- /dev/null
++++ b/source/gk-training-vent-owner.h
+@@ -0,0 +1,25 @@
++#ifndef GK_TRAINING_VENT_OWNER_H
++#define GK_TRAINING_VENT_OWNER_H
++#include <stdint.h>
++
++/* Match the authored entity's real stale-link case. A fully linked original
++ * process, or an ambiguous mismatch, is not safe to detach here. */
++static inline int gk_training_vent_stale_owner(uint32_t process,
++    uint32_t process_type, uint32_t process_entity, uint32_t expected_type,
++    uint32_t entity, uint32_t false_symbol, uint32_t perm)
++{
++    if (!process || process == false_symbol || !process_type || !expected_type || !entity)
++        return 0;
++    /* Authored disabled/dead or storyboard-gated objects stay disabled. */
++    if (perm & ((1u << 0) | (1u << 2) | (1u << 9) | (1u << 10)))
++        return 0;
++    return process_type != expected_type && process_entity != entity;
++}
++
++static inline uint32_t gk_training_vent_after_unlink(uint32_t perm)
++{
++    /* Original entity-deactivate-handler clears the transient bits 1/3
++     * of the entity record, never the state of the process at that address. */
++    return perm & ~((1u << 1) | (1u << 3));
++}
++#endif
