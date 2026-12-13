@@ -1,0 +1,18 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -7690,6 +7690,7 @@
+ #include "native-source-training-background.inc"
+ static void source_money_draw(const C3D_Mtx *camera);
+ static void source_crates_draw(uint32_t level,const C3D_Mtx *camera);
++static void source_power_cell_draw(uint32_t level,const C3D_Mtx *camera);
+ static uint32_t source_money_level;
+ static void sceneRender(int draws, float t)
+ {
+@@ -8010,6 +8011,7 @@
+ 		drawAllChars(t);
+ 		source_money_draw(&modelView);
+ 		source_crates_draw(source_money_level,&modelView);
++		source_power_cell_draw(source_money_level,&modelView);
+ 		return;
+ 	}
+ 

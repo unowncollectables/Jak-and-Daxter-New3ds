@@ -1,0 +1,2 @@
+# Original Training Power Cell candidate
+Binds the privately generated original fuel-cell model, exact textures and first authored idle pose to a real living Training fuel-cell actor. Position, orientation, scale, draw visibility and life/collection ownership come from the game; the renderer never spawns or awards a Power Cell. Idle timing, glow, live visibility and natural collection remain unverified. Cross-compiled as a separate validation candidate. Generate the required game assets privately with the earlier original rewards packer; they are not included here.
