@@ -1,0 +1,95 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -7690,6 +7690,30 @@
+ static float source_opening_up[3];
+ 
+ #include "native-source-training-background.inc"
++/* A J3DL ground draw encodes the original clamp at bit 16 (S) and
++ * bit 17 (T). The same image can be used by both clamp and repeat
++ * materials, so keep the GPU memory shared but choose sampler state
++ * on each authored Training terrain draw. */
++static void sourceBindTrainingMaterialTexture(s32 texture_id, u32 flags, bool training_cell)
++{
++    const u32 sampler_flags = flags & 0x00030000u;
++    if(!training_cell||!sampler_flags||vstream_on||
++       ((texstream_on||cfg_texcache)&&tc_slot>=0)||
++       !textures_loaded||texture_id<0||(u32)texture_id>=tex_count_loaded)
++    {
++        bindDrawTexture(texture_id);
++        return;
++    }
++    /* Citro3D holds the sampler pointer until it emits this draw. Do not
++     * put this view on the stack or change the owned texture parameters. */
++    static C3D_Tex authored_sampler_view;
++    authored_sampler_view=bundle_tex[texture_id];
++    C3D_TexSetWrap(&authored_sampler_view,
++        (sampler_flags&0x00010000u)?GPU_CLAMP_TO_EDGE:GPU_REPEAT,
++        (sampler_flags&0x00020000u)?GPU_CLAMP_TO_EDGE:GPU_REPEAT);
++    C3D_TexBind(0,&authored_sampler_view);
++    bound_tex_id=-2; /* Subsequent repeat/cast materials must bind afresh. */
++}
+ static void source_money_draw(const C3D_Mtx *camera);
+ static void source_crates_draw(uint32_t level,const C3D_Mtx *camera);
+ static void source_power_cell_draw(uint32_t level,const C3D_Mtx *camera);
+@@ -7841,6 +7865,7 @@
+ 			{
+ 				j3d_chunk* ch = &chunks[c];
+                 const SourceTrainingSceneBox *box=source_training_boxes+c;
++                const bool authored_training_material=source_training_cull&&box->ready;
+                 if(source_training_cull&&frustum_valid&&box->ready&&
+                    !cellVisible(box->lo,box->hi))continue;
+                 if(source_open_bc_cull&&box->ready&&
+@@ -7911,7 +7936,7 @@
+ 						}
+ 						if (coal_open)
+ 						{
+-							bindDrawTexture(coal_tex);
++							sourceBindTrainingMaterialTexture(coal_tex,coal_flags,authored_training_material);
+ 							applyDrawState(coal_flags);
+ 							C3D_DrawElements(GPU_TRIANGLES, coal_count,
+ 								C3D_UNSIGNED_SHORT, ch->indices + coal_start);
+@@ -7932,7 +7957,7 @@
+ 					}
+ 					if (coal_open)
+ 					{
+-						bindDrawTexture(coal_tex);
++						sourceBindTrainingMaterialTexture(coal_tex,coal_flags,authored_training_material);
+ 						applyDrawState(coal_flags);
+ 						C3D_DrawElements(GPU_TRIANGLES, coal_count,
+ 							C3D_UNSIGNED_SHORT, ch->indices + coal_start);
+@@ -7952,7 +7977,7 @@
+ 						const j3d_draw* dr = &ch->draws[d];
+ 						if (!ch->seg_first || ch->seg_first[d] == 0xFFFFFFFFu)
+ 						{
+-							bindDrawTexture(dr->tex_id);
++							sourceBindTrainingMaterialTexture(dr->tex_id,dr->flags,authored_training_material);
+ 							applyDrawState(dr->flags);
+ 							C3D_DrawElements(GPU_TRIANGLES, dr->index_count,
+ 								C3D_UNSIGNED_SHORT, ch->indices + dr->index_start);
+@@ -7969,7 +7994,7 @@
+ 								continue;
+ 							if (!bound)
+ 							{
+-								bindDrawTexture(dr->tex_id);
++								sourceBindTrainingMaterialTexture(dr->tex_id,dr->flags,authored_training_material);
+ 								applyDrawState(dr->flags);
+ 								bound = true;
+ 							}
+@@ -7988,7 +8013,7 @@
+ 						if (!cellVisible(cell->bmin, cell->bmax))
+ 							continue;
+ 						const j3d_draw* dr = &ch->draws[cell->draw];
+-						bindDrawTexture(dr->tex_id);
++						sourceBindTrainingMaterialTexture(dr->tex_id,dr->flags,authored_training_material);
+ 						applyDrawState(dr->flags);
+ 						C3D_DrawElements(GPU_TRIANGLES, cell->index_count,
+ 							C3D_UNSIGNED_SHORT, ch->indices + cell->index_start);
+@@ -8000,7 +8025,7 @@
+ 				{
+ 					for (u32 d = 0; d < ch->dcount; d++)
+ 					{
+-						bindDrawTexture(ch->draws[d].tex_id);
++						sourceBindTrainingMaterialTexture(ch->draws[d].tex_id,ch->draws[d].flags,authored_training_material);
+ 						applyDrawState(ch->draws[d].flags);
+ 						C3D_DrawElements(GPU_TRIANGLES, ch->draws[d].index_count,
+ 							C3D_UNSIGNED_SHORT, ch->indices + ch->draws[d].index_start);
