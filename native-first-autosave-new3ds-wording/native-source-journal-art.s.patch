@@ -1,0 +1,19 @@
+--- a/source/native-source-journal-art.s
++++ b/source/native-source-journal-art.s
+@@ -5,4 +5,16 @@
+ gk_source_journal_art:
+     .incbin "../source/journal_art.raw"
+ gk_source_journal_art_end:
++.balign 4
++.global gk_original_autosave_notice_art
++.global gk_original_autosave_notice_art_end
++gk_original_autosave_notice_art:
++    .incbin "../source/native_autosave_notice.raw"
++gk_original_autosave_notice_art_end:
++.balign 4
++.global gk_original_autosave_wait_art
++.global gk_original_autosave_wait_art_end
++gk_original_autosave_wait_art:
++  .incbin "../source/native_autosave_wait.raw"
++gk_original_autosave_wait_art_end:
+ .section .note.GNU-stack,"",%progbits

@@ -1,0 +1,76 @@
+--- a/source/native-source-journal.c
++++ b/source/native-source-journal.c
+@@ -5,6 +5,10 @@
+ #include <string.h>
+ extern const uint8_t gk_source_journal_art[];
+ extern const uint8_t gk_source_journal_art_end[];
++extern const uint8_t gk_original_autosave_notice_art[];
++extern const uint8_t gk_original_autosave_notice_art_end[];
++extern const uint8_t gk_original_autosave_wait_art[];
++extern const uint8_t gk_original_autosave_wait_art_end[];
+ enum { STRIDE=720 };
+ static uint32_t word(uint32_t p)
+ {
+@@ -52,11 +56,30 @@
+         b+=12*STRIDE;
+     }
+ }
++/* Mirror only the native first-save notice. Original GOAL controls own
++ * the modal, text screen lifetime, and player's A/B acknowledgment. */
++static bool native_autosave_notice_active(void)
++{
++    const uint32_t link=gk_sym_value("*progress-process*");
++    const uint32_t p=word(link),type=gk_type_offset("progress");
++    /* Stock progress-screen auto-save is 29. display-state is +124. */
++    return type&&p>=0x10004u&&p<=GK_EE_SIZE-136u&&word(p-4)==type&&word(p+124)==29u;
++}
+ /* Returns false for original title/cutscene or absent native state. */
++static bool native_autosave_write_active(uint32_t gi)
++{
++    const uint32_t link=word(gi+268u),pid=word(gi+272u),p=word(link);
++    const uint32_t type=gk_type_offset("auto-save");
++    if(!pid||!type||p<0x10004u||p>GK_EE_SIZE-128u||word(p-4)!=type||
++       word(p+36u)!=pid||word(p+124u)!=sym("auto-save"))return false;
++    const uint32_t name=word(word(p+72u));
++    return name&&name!=sym("done")&&name!=sym("error");
++}
+ bool gk_source_field_journal(void)
+ {
+     static unsigned lastscore=0xffffffffu,lastpage=0xffffffffu;
+     static bool live;
++    static unsigned lastnotice;
+     if(!gk_ee_base)return false;
+     const uint32_t actor=gk_sym_value("*target*"), info=gk_sym_value("*game-info*");
+     const uint32_t level=word(actor+472), stage=word(level);
+@@ -68,7 +91,12 @@
+     int c=number_at(info+92),o=number_at(info+20),f=number_at(info+88);
+     if(c<0||o<0||f<0||c>255||f>255)return false;
+     const unsigned score=(unsigned)c|((unsigned)o<<8)|((unsigned)f<<21);
+-    if(live&&lastscore==score&&lastpage==page)return true;
++    const bool waiting=native_autosave_write_active(info)&&
++        (size_t)(gk_original_autosave_wait_art_end-gk_original_autosave_wait_art)==272u*134u*3u;
++    const bool confirm=native_autosave_notice_active()&&
++        (size_t)(gk_original_autosave_notice_art_end-gk_original_autosave_notice_art)==272u*134u*3u;
++    const unsigned notice=confirm?2u:waiting?1u:0u;
++    if(live&&lastscore==score&&lastpage==page&&lastnotice==notice)return true;
+     uint16_t w=0,h=0;
+     uint8_t *fb=gfxGetFramebuffer(GFX_BOTTOM,GFX_LEFT,&w,&h);
+     if(!fb||!((w==240&&h==320)||(w==320&&h==240)))return false;
+@@ -79,8 +107,16 @@
+     number(fb,glyph,(unsigned)c,64,0xffde9b);
+     number(fb,glyph,(unsigned)o,157,0xffd0a8);
+     number(fb,glyph,(unsigned)f,250,0x8ce2cd);
++    if(confirm)overlay(fb,gk_original_autosave_notice_art,24,62,272,134);
++    else if(waiting)overlay(fb,gk_original_autosave_wait_art,24,62,272,134);
++    if(notice==2u&&lastnotice!=2u)
++        gk_logf("SOURCE original first autosave notice presented");
++    else if(notice!=2u&&lastnotice==2u)
++        gk_logf("SOURCE original first autosave notice dismissed by stock progress");
++    else if(notice==1u&&!lastnotice)
++        gk_logf("SOURCE native save wait presented");
+     gfxFlushBuffers();
+     gfxScreenSwapBuffers(GFX_BOTTOM,false);
+-    live=true;lastscore=score;lastpage=page;
++    live=true;lastscore=score;lastpage=page;lastnotice=notice;
+     return true;
+ }
