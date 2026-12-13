@@ -1,0 +1,14 @@
+--- a/source/gkslice.s
++++ b/source/gkslice.s
+@@ -1084586,6 +1084586,11 @@
+ 	str r0, [sp, #32]
+ .Lgk4097_2:
+ 	str r1, [sp, #48]
++	vpush {d0-d7}
++	bl gk_source_logo_playback_queue
++	vpop {d0-d7}
++	ldr r0,[sp,#32]
++	ldr r1,[sp,#48]
+ .Lgk4097_3:
+ 	ldr r2, [sp, #32]
+ 	add r12, r10, r2
