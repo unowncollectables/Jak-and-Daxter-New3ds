@@ -26,6 +26,11 @@ static_assert(sizeof(Vertex) == 52);
 const std::set<std::string> kAllowed = {
     "eichar-lod0", "sidekick-lod0", "assistant-lod0", "sage-lod0", "sidekick-human-lod0",
     "buzzer-lod0", "crate-iron-lod0", "crate-wood-lod0", "money-lod0", "fuel-cell-lod0"};
+// The pose and camera streams are extracted separately. These are the
+// original drawables selected by the English title state, not replacements.
+const std::set<std::string> kStartupModels = {
+    "ndi-lod0", "ndi-volumes-lod0", "logo-english-lod0",
+    "logo-volumes-english-lod0", "logo-black-lod0"};
 
 void put(FILE* f, const void* buffer, size_t size) {
   if (size && fwrite(buffer, 1, size, f) != size) {
@@ -53,8 +58,10 @@ Vertex convert(const tfrag3::MercVertex& v) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc != 3) {
-    fputs("Usage: Extract-Original-Merc-Tables OWNED_LEVEL.fr3 NEW_LOCAL_TABLE\n", stderr);
+  const bool startup = argc == 4 && !strcmp(argv[3], "--startup");
+  if (argc != 3 && !startup) {
+    fputs("Usage: Extract-Original-Merc-Tables OWNED_LEVEL.fr3 NEW_LOCAL_TABLE [--startup]\n",
+          stderr);
     return 2;
   }
   const auto compressed = file_util::read_binary_file(std::string(argv[1]));
@@ -67,11 +74,17 @@ int main(int argc, char** argv) {
     return 2;
   }
   const auto& merc = level.merc_data;
+  const auto& allowed = startup ? kStartupModels : kAllowed;
   std::vector<const tfrag3::MercModel*> models;
+  std::set<std::string> found;
   std::set<u32> palette;
   std::set<u32> selected_verts;
   for (const auto& m : merc.models) {
-    if (!kAllowed.count(m.name)) continue;
+    if (!allowed.count(m.name)) continue;
+    if (startup && !found.insert(m.name).second) {
+      fprintf(stderr, "duplicate original title drawable: %s\n", m.name.c_str());
+      return 2;
+    }
     models.push_back(&m);
     for (const auto& e : m.effects) for (const auto& d : e.all_draws) {
       if (d.tree_tex_id < 0 || (size_t)d.tree_tex_id >= level.textures.size() ||
@@ -91,6 +104,11 @@ int main(int argc, char** argv) {
         selected_verts.insert(value);
       }
     }
+  }
+  if (startup && found != kStartupModels) {
+    for (const auto& name : kStartupModels)
+      if (!found.count(name)) fprintf(stderr, "missing original title drawable: %s\n", name.c_str());
+    return 2;
   }
   if (models.empty() || palette.empty() || selected_verts.empty()) return 2;
   FILE* f = fopen(argv[2], "wbx");
