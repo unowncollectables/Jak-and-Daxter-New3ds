@@ -1,0 +1,9 @@
+{
+  "exact_azahar_3dsx_sha256": "22aba49222a559de3c00a00ae6ccdb1cf19857c63c4a74491fb3c8fff0bd9d68",
+  "native_vent_filled_under_normal_controls": true,
+  "original_iris_opened_and_crossed": true,
+  "original_iris_reward": {"cells": 3, "orbs": 22, "flies": 7},
+  "normal_pond_exit": {"frame": 3630, "grounded": true, "ordinary_walk_after_exit": true, "warped": false},
+  "entire_training_return_verified": false,
+  "physical_console_tested": false
+}
