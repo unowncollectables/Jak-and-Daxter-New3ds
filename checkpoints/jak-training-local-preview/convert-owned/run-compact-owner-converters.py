@@ -35,13 +35,25 @@ def projected_export(native, lanes, target):
     # The source tree is held locally and never overwritten. Retain relative
     # geometry/texture paths expected by the unchanged individually tested packers.
     target.mkdir()
-    for subtree in ("levels", "textures", "entities"):
+    for subtree in ("levels", "entities"):
         base = native / subtree
         files = [x for x in base.rglob("*") if x.is_file()] if base.is_dir() else []
         if not files:
             raise ValueError(f"Missing original {subtree} extraction")
         for src in files:
             link_or_copy(src, target / src.relative_to(native))
+    # The native extractor writes PNG dumps into each lane, not its shared project.
+    # Mirror the stock export overlay order: Training, coast, then opening.
+    merged = {}
+    for lane in ("training", "coast", "intro"):
+        base = lanes / lane / "export/textures"
+        for entry in base.rglob("*"):
+            if entry.is_file():
+                merged[entry.relative_to(base)] = entry
+    if not merged:
+        raise ValueError("Missing extracted local texture pages.")
+    for relative, entry in sorted(merged.items()):
+        link_or_copy(entry, target / "textures" / relative)
     sources = lanes / "str-annotations/export"
     streamed = list(sources.rglob("*-ag.asm"))
     if len(streamed) != 105:
@@ -114,12 +126,12 @@ def command_plan(recipe_dirs, project, lanes, owner, port, kit, helpers, output)
        hero/"eichar-ag.asm", "--eichar-glb", full/"common/eichar-lod0.glb", "--training-models",
        full/"training", "--source-checkpoint", port, "--checklist", checklist, "--output", assets/"overlays")
     py("Build-Original-Mid-Ocean.py", gfx/"ocean/ocean-tables.gc", ocean)
-    py("Build-Original-Village-Sky.py", dep/"textures/village1-vis-alpha", gfx/"mood/mood-tables.gc",
+    py("Build-Original-Village-Sky.py", src/"textures/village1-vis-alpha", gfx/"mood/mood-tables.gc",
        gfx/"sky/sky-tng.gc", roof_dir)
     py("Build-Original-Opening-Scenery.py", full, port, cameras, ocean, assets/"opening-scenery")
     py("Build-Original-Coast-Stages.py", port, full, roof_dir/"beach-original-sky-roof.j3dl",
        ocean, gfx/"ocean/ocean-frames.gc", assets/"coast")
-    py("Build-Original-Geyser-Scenery.py", port, dep, roof_dir/"beach-original-sky-roof.j3dl",
+    py("Build-Original-Geyser-Scenery.py", port, src, roof_dir/"beach-original-sky-roof.j3dl",
        lake, assets/"geyser/training-full-tfrag.j3dl")
     native("jak_owner_merc", fr3/"GAME.fr3", raw_tables/"GAME.j3mr")
     native("jak_owner_merc", fr3/"village1.fr3", raw_tables/"village1.j3mr")
@@ -129,8 +141,8 @@ def command_plan(recipe_dirs, project, lanes, owner, port, kit, helpers, output)
         native("jak_owner_face", fr3/(level+".fr3"), model+"-lod0", raw_tables/(model+"-face-roster.txt"))
     py("Build-Original-Legacy-Models.py", raw_tables, assets/"legacy-models")
     py("Build-Original-Legacy-Opening-Poses.py", streams, src, cast, port, assets/"legacy-poses")
-    py("Build-Original-Legacy-Face-Tracks.py", streams, src, raw_tables, dep, port, assets/"legacy-face")
-    py("Build-Original-Legacy-Eye-Tracks.py", streams, src, dep/"textures", port, assets/"legacy-eye")
+    py("Build-Original-Legacy-Face-Tracks.py", streams, src, raw_tables, src, port, assets/"legacy-face")
+    py("Build-Original-Legacy-Eye-Tracks.py", streams, src, src/"textures", port, assets/"legacy-eye")
     py("pack-original-misty-opening.py", misty/"original-sequence.bin", misty/"original-roster.bin",
        full/"misty/misty-background.glb", "--output", assets/"misty/misty-opening.j3dl")
     return plan
