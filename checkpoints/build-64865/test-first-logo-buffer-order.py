@@ -11,6 +11,7 @@ SOURCE=ROOT/"source-only-native-logo-buffer-order/gklite.c.diff"
 prefix=r'''
 #include <assert.h>
 #include <stdint.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
@@ -84,8 +85,28 @@ static void reorder(unsigned old,unsigned next){
     gk_source_logo_playback_queue(CTL);
     assert(logs==1&&!memcmp(ee,reference,sizeof ee));
 }
+static void third(unsigned part){
+    const unsigned r=CTL+108u;
+    wr(r,0x11300u);wr(r+16u,NM);wr(r+24u,part);
+    wr(r+28u,0xc1a00000u);wr(r+32u,0x10700u);wr(r+36u,42u);
+}
+static void promote_third(unsigned current){
+    state(current,current-1u);third(current+1u);
+    memcpy(reference,ee,sizeof ee);
+    memcpy(reference+R1,ee+CTL+108u,48u);
+    memcpy(reference+CTL+108u,ee+R1,48u);
+    gk_source_logo_playback_queue(CTL);
+    assert(logs==1&&!memcmp(ee,reference,sizeof ee));
+    gk_source_logo_playback_queue(CTL);
+    assert(logs==1&&!memcmp(ee,reference,sizeof ee));
+}
 int main(void){
     reorder(0u,1u);reorder(7u,8u);
+    promote_third(1u);promote_third(13u);
+    state(1u,0u);third(3u);unchanged();
+    state(1u,0u);third(2u);wr(CTL+136u,0xc1200000u);unchanged();
+    state(1u,0u);third(2u);wr(CTL+144u,43u);unchanged();
+    state(14u,13u);third(15u);unchanged();
     state(1u,2u);unchanged();
     state(0u,1u);wr(R1+28u,0xc1200000u);unchanged();
     state(0u,1u);wr(B+8u,sym_cell_off(100));unchanged();
@@ -106,13 +127,18 @@ def main():
     mod=importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     candidate=mod.patch(original)
+    spec=importlib.util.spec_from_file_location("third_request",
+        Path(__file__).with_name("repair-logo-missing-third-request.py"))
+    mod=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    candidate=mod.patch(candidate)
     with tempfile.TemporaryDirectory(prefix="jak-startup-order-test-") as tmp:
         c,exe=(Path(tmp)/name for name in ("fixture.c","fixture"))
         c.write_text(prefix+candidate+suffix)
         subprocess.run(["cc","-std=c11","-Wall","-Wextra","-Werror",
                         "-fsanitize=address,undefined","-g","-no-pie",c,"-o",exe],check=True)
         subprocess.run([exe],env=dict(os.environ,ASAN_OPTIONS="detect_leaks=0"),check=True)
-    print("Original 0→1 and 7→8 queues repaired in fixtures; eight mismatched queues untouched.")
+    print("Original pair checks and live-observed three-record queue pattern pass with refusal controls.")
 
 
 if __name__=="__main__":
