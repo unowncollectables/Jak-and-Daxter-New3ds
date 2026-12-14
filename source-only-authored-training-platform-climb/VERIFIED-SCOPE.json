@@ -1,0 +1,11 @@
+{
+  "exact_azahar_3dsx_sha256": "22aba49222a559de3c00a00ae6ccdb1cf19857c63c4a74491fb3c8fff0bd9d68",
+  "authored_round_platforms": [
+    {"frame": 989, "grounded": true, "y": 21.94281},
+    {"frame": 1585, "grounded": true, "y": 24.80917}
+  ],
+  "original_dry_ridge": {"frame": 2648, "grounded": true, "y": 28.04041},
+  "before_later_spike_row": {"frame": 4929, "grounded": true, "health": 1, "cells": 3, "orbs": 23, "flies": 7, "warp": false},
+  "entire_training_return_verified": false,
+  "physical_console_tested": false
+}
