@@ -1,0 +1,59 @@
+--- a/main.c
++++ b/main.c
+@@ -7720,2 +7720,3 @@
+ }
++#include "native-startup-coast.inc"
+ static void source_money_draw(const C3D_Mtx *camera);
+@@ -7834,2 +7835,3 @@
+ 		applied_state = 0xFFFFFFFFu; // state re-applied from draw 0 each frame
++        const bool title_sky_drawn=source_draw_title_sky(&modelView);
+ 		cull_stat_frames++;
+@@ -8038,2 +8040,3 @@
+ 					{
++                        if(title_sky_drawn&&c==0&&d==0&&(ch->draws[d].flags&SOURCE_TITLE_HORIZON))continue;
+                         if(source_sandover_ready&&
+--- a/native-startup-picture.inc
++++ b/native-startup-picture.inc
+@@ -84,3 +84,3 @@
+     if(source_world_id==(int)startup_stage){
+-        C3D_FrameSync();unloadLevel();source_world_id=0;
++        C3D_FrameSync();source_title_sky_release();unloadLevel();source_world_id=0;
+         startup_picture.ready=false;startup_picture.sequence=-1;
+@@ -95,5 +95,7 @@
+     if(!same_stage){
+-        if(source_world_id){C3D_FrameSync();unloadLevel();source_world_id=0;}
++        if(source_world_id){C3D_FrameSync();source_title_sky_release();unloadLevel();source_world_id=0;}
+         const char *asset=s?"village1-opening.j3dl":"title-original-set.j3dl";
+-        if(!source_world_inline_textures(asset,NULL))goto fail;
++        if(s&&source_world_inline_textures("title-village1-water.j3dl",NULL))
++            asset="title-village1-water.j3dl";
++        else if(!source_world_inline_textures(asset,NULL))goto fail;
+         source_world_id=(int)startup_stage;
+@@ -102,2 +104,6 @@
+         if(!loadRealData())goto fail;
++        if(!strcmp(asset,"title-village1-water.j3dl")){
++            if(!source_title_sky_prepare())goto fail;
++            gk_logf("SOURCE original Sandover title roof re-centered; authored ocean reflection material");
++        }
+         sceneInitFlight();
+@@ -178,3 +184,6 @@
+     const C3D_Mtx before=projection;
+-    Mtx_PerspTilt(&projection,a->fov+(b->fov-a->fov)*weight,C3D_AspectRatioTop,.15f,1000.f,false);
++    /* The original title flyover sees beyond the gameplay picture's 1 km
++       clip. Use the total bound of the original mid-ocean grid here only. */
++    const bool title_coast=seq&&source_title_sky;
++    Mtx_PerspTilt(&projection,a->fov+(b->fov-a->fov)*weight,C3D_AspectRatioTop,.15f,title_coast?4096.f:1000.f,false);
+     if(!C3D_FrameBegin(C3D_FRAME_SYNCDRAW)){projection=before;return false;}
+@@ -190,3 +199,5 @@
+     num_chars=(int)visible_actors;
++    source_title_sky_active=title_coast;
+     sceneRender(cfg_draws,0.f);
++    source_title_sky_active=false;
+     num_chars=allocated_actors;
+--- a/native-sandover-draw-cull.inc
++++ b/native-sandover-draw-cull.inc
+@@ -47,3 +47,3 @@
+     source_sandover_draw_reset();
+-    if(strcmp(cfg_data,"village1-opening.j3dl")||num_chunks<=0||num_chunks>MAX_CHUNKS||
++    if((strcmp(cfg_data,"village1-opening.j3dl")&&strcmp(cfg_data,"title-village1-water.j3dl"))||num_chunks<=0||num_chunks>MAX_CHUNKS||
+        real_total_verts!=SOURCE_SANDOVER_VERTS||real_total_draws!=SOURCE_SANDOVER_DRAWS||
