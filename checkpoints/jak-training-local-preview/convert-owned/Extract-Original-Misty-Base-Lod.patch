@@ -1,0 +1,103 @@
+--- a/decompiler/level_extractor/extract_tfrag.cpp
++++ b/decompiler/level_extractor/extract_tfrag.cpp
+@@ -1,3 +1,5 @@
++#include <cstdio>
++#include <cstdlib>
+ #include "extract_tfrag.h"
+ 
+ #include "common/custom_data/pack_helpers.h"
+@@ -2157,13 +2159,47 @@
+ 
+   for (auto& frag : frags) {
+     TFragColorUnpack color_indices;
+-    emulate_dma_building_for_tfrag(geom, frag, vu_mem, color_indices, &stats);
++    int local_geom = geom;
++    if (geom == 0) {
++      if (const char* q = std::getenv("JAK_ORIGINAL_AUTHORED_LOD")) {
++        if (q[0] == '2' && q[1] == '\0') local_geom = 2;
++        if (q[0] == '1' && q[1] == '\0') local_geom = 1;
++      }
++    }
++    emulate_dma_building_for_tfrag(local_geom, frag, vu_mem, color_indices, &stats);
+     VuMemWrapper mem(vu_mem);
+     auto draws = emulate_tfrag_execution<false>(frag, mem, color_indices, &stats);
+     all_draws.insert(all_draws.end(), draws.begin(), draws.end());
+   }
+ 
+   process_draw_mode(all_draws, map, tree_out.kind, disable_alpha_test_in_normal);
++
++  if (geom == 0 && level_name == "misty") {
++    if (const char* path = std::getenv("JAK_ORIGINAL_TFRAG_SEQUENCE")) {
++      FILE* fh = std::fopen(path, "wbx");
++      if (!fh) std::exit(2);
++      auto word = [&](u32 value) { if (std::fwrite(&value, 4, 1, fh)!=1) std::exit(2); };
++      word(frags.size());
++      for (const auto& frag:frags) {
++        word(frag.id);
++        if(std::fwrite(frag.bsphere.data,4,4,fh)!=4)std::exit(2);
++      }
++      word(all_draws.size());
++      for (const auto& d : all_draws) {
++        word(d.tfrag_id); word(((u32)d.tpage << 16) | d.tex_in_page);
++        word((d.mode.get_clamp_s_enable() ? 1 << 16 : 0) |
++             (d.mode.get_clamp_t_enable() ? 1 << 17 : 0));
++        word(d.verts.size());
++        for(const auto& v:d.verts) {
++          if(std::fwrite(v.pre_cam_trans_pos.data(),4,3,fh)!=3 ||
++             std::fwrite(v.stq.data(),4,2,fh)!=2)std::exit(2);
++          word(v.rgba/4);
++        }
++      }
++      if(std::fclose(fh)) std::exit(2);
++    }
++  }
++
+   auto groups = make_draw_groups(all_draws);
+ 
+   make_tfrag3_data(groups, tree_out, vertices, level_out.textures, tdb, expected_missing_textures,
+@@ -2274,6 +2310,45 @@
+     pack_tfrag_vertices(&this_tree.packed_vertices, vertices);
+     extract_time_of_day(tree, this_tree);
+ 
++    if (geom == 0 && level_name == "misty") {
++      if (const char* path = std::getenv("JAK_ORIGINAL_TFRAG_ROSTER")) {
++        FILE* fh = std::fopen(path, "wbx");
++        if (!fh) std::exit(2);
++        auto write = [&](const void* data, size_t count) {
++          if (count && std::fwrite(data, 1, count, fh) != count) std::exit(2);
++        };
++        auto word = [&](u32 value) { write(&value, 4); };
++        write("JTFR", 4); word(1); word(vertices.size()); word(this_tree.draws.size());
++        auto& colors = this_tree.colors;
++        for (const auto& v : vertices) {
++          write(&v.x, 4); write(&v.y, 4); write(&v.z, 4); write(&v.s, 4); write(&v.t, 4);
++          word(v.color_index);
++          for (int palette = 0; palette < 8; ++palette) {
++            for (int color = 0; color < 4; ++color) {
++              u8 val = colors.read(v.color_index, palette, color);
++              write(&val, 1);
++            }
++          }
++        }
++        for (const auto& d : this_tree.draws) {
++          auto& tex = out.textures.at(d.tree_tex_id);
++          word(tex.debug_name.size()); write(tex.debug_name.data(), tex.debug_name.size());
++          word(tex.combo_id); word((d.mode.get_clamp_s_enable() ? 1 << 16 : 0) |
++                                    (d.mode.get_clamp_t_enable() ? 1 << 17 : 0));
++          word(d.runs.size()); word(d.plain_indices.size());
++          for (const auto& run : d.runs) { word(run.vertex0); word(run.length); }
++          for (u32 i : d.plain_indices) word(i);
++          word(d.vis_groups.size());
++          for (const auto& g : d.vis_groups) {
++            word(g.num_inds); word(g.num_tris); word(g.vis_idx_in_pc_bvh);
++          }
++        }
++        if (std::fclose(fh)) std::exit(2);
++        std::exit(0);
++      }
++    }
++
++
+     for (auto& draw : this_tree.draws) {
+       for (auto& str : draw.vis_groups) {
+         auto it = tfrag_parents.find(str.vis_idx_in_pc_bvh);
