@@ -16,6 +16,13 @@ import sys
 
 PIN = "2e97536849eabcc9cebe59ca862e329ffd8fa5cc3b0b0bf1734942113396de62"
 RUNTIME_TREES = ("custom_assets", "decompiler", "game", "goal_src", "launcher")
+DEFAULT_RECIPE_FOLDERS = (
+    "checkpoints/jak-training-local-preview/convert-owned",
+    "dev/qa/jak-local-builder-opening-cameras",
+    "dev/qa/jak-local-builder-training-lake",
+    "private-builder-owned-disc-source",
+    "tools/local-builder",
+)
 
 
 def sha(path):
@@ -53,7 +60,8 @@ def main():
     for arg in ("original_iso", "pinned_opengoal_sources", "port_sources", "preview_kit",
                 "native_helpers", "ports_builder", "new_private_work", "new_final_zip"):
         c.add_argument(arg, type=Path)
-    c.add_argument("--recipes", action="append", type=Path, required=True)
+    c.add_argument("--recipes", action="append", type=Path,
+                   help="Override the verified checkpoint recipe directories.")
     c.add_argument("--plan-only", action="store_true", help="Validate all tool paths without writing any files.")
     a = c.parse_args()
     source = a.original_iso.resolve(strict=True)
@@ -62,7 +70,8 @@ def main():
     kit = a.preview_kit.resolve(strict=True)
     tools = a.native_helpers.resolve(strict=True)
     builder = a.ports_builder.resolve(strict=True)
-    recipes = list(dict.fromkeys(p.resolve(strict=True) for p in a.recipes))
+    recipe_paths = a.recipes or [port / name for name in DEFAULT_RECIPE_FOLDERS]
+    recipes = list(dict.fromkeys(p.resolve(strict=True) for p in recipe_paths))
     work = a.new_private_work.parent.resolve(strict=True) / a.new_private_work.name
     dest = a.new_final_zip.parent.resolve(strict=True) / a.new_final_zip.name
     protected = (og, port, kit, tools, builder, *recipes)
