@@ -1,0 +1,59 @@
+--- a/source/native-original-gameplay-pose.inc
++++ b/source/native-original-gameplay-pose.inc
+@@ -149,7 +149,7 @@
+     "stance-loop","walk","run","jump-loop","jump","jump-land","jump-forward","jump-short-land",
+     "stance-to-duck","duck-stance","duck-high-jump","flop-down","flop-down-loop","flop-down-land",
+     "attack-from-stance","attack-punch","attack-punch-end","swim-stance","swim-walk","swim-down",
+-    "swim-up","swim-jump"
++    "swim-up","swim-jump","run-to-stance","run-to-stance-loop","run-squash","run-squash-weak","attack-punch-alt-end"
+ };
+ enum { SOURCE_HERO_CLIPS=sizeof native_hero_suffix/sizeof *native_hero_suffix };
+ static struct {AnimClip files[SOURCE_HERO_CLIPS]; unsigned active;uint32_t reported;bool ready;} native_hero_bank[2];
+@@ -167,11 +167,20 @@
+ /* Cheap deterministic validation of the two exact owner-converted packs.
+  * Reject incomplete copies and older layouts before the v1 J3DA parser.
+  * The builder verifies the full SHA-256 before installation. */
+-static bool native_hero_training_pack(const u8 *data,size_t n,unsigned a)
++static unsigned native_hero_training_pack(const u8 *data,size_t n,unsigned a)
+ {
+     static const size_t bytes[]={1315736u,748328u};
+     static const uint32_t want[]={UINT32_C(0xb5a7a377),UINT32_C(0x26e58d62)};
+-    if(a>=2u||!data||n!=bytes[a])return false;
++    static const size_t recovery_bytes[]={1578604u,905316u};
++    static const uint32_t recovery_crc[]={UINT32_C(0xbd238aee),UINT32_C(0x594178d9)};
++    static const size_t extra_bytes[]={1676703u,963753u};
++    static const uint32_t extra_crc[]={UINT32_C(0xd2320bca),UINT32_C(0x1b18ea36)};
++    if(a>=2u||!data)return 0;
++    unsigned count=0;uint32_t expected=0;
++    if(n==bytes[a]){count=22u;expected=want[a];}
++    else if(n==recovery_bytes[a]){count=26u;expected=recovery_crc[a];}
++    else if(n==extra_bytes[a]){count=SOURCE_HERO_CLIPS;expected=extra_crc[a];}
++    else return 0;
+     static const uint32_t table[16]={
+         0x00000000u,0x1db71064u,0x3b6e20c8u,0x26d930acu,
+         0x76dc4190u,0x6b6b51f4u,0x4db26158u,0x5005713cu,
+@@ -184,7 +193,7 @@
+         crc=(crc>>4)^table[crc&15u];
+         crc=(crc>>4)^table[crc&15u];
+     }
+-    return (crc^UINT32_MAX)==want[a];
++    return (crc^UINT32_MAX)==expected?count:0u;
+ }
+ static void native_hero_bank_load(Char *ch,unsigned a,const char *path)
+ {
+@@ -193,13 +202,13 @@
+     if(strcmp(ch->clip,name))return;
+     size_t bytes=0;
+     u8 *data=readAnimBytes(a?"sdmc:/jak3ds/sidekick-training.j3da":"sdmc:/jak3ds/eichar-training.j3da",&bytes);
+-    const bool extended=native_hero_training_pack(data,bytes,a);
++    const unsigned extended=native_hero_training_pack(data,bytes,a);
+     if(!extended){
+         free(data);data=readAnimBytes(path,&bytes);
+     }
+     if(!data)return;
+     AnimClip stance={0};clipSnapshot(ch,&stance);
+-    const unsigned wanted=extended?SOURCE_HERO_CLIPS:4u;
++    const unsigned wanted=extended?extended:4u;
+     for(unsigned j=1;j<wanted;++j){
+         ch->anim_loaded=false;
+         native_hero_name(name,a,j);
