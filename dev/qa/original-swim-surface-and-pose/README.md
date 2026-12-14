@@ -40,3 +40,22 @@ retained for diagnosis only: rebuilding that slice faulted before
 title. The registered candidate cold-booted through the menu and read
 the original native save in Azahar. Steering, visible strokes,
 and the normal route through the portal remain separate checks.
+
+
+## Aligned packet and complete draw-only palette
+
+The registered candidate can call the right function but its guest heap
+placed the authored sample at an address eight bytes off a 16-byte
+boundary. Its live palette was also missing native weighted bone 7.
+The renderer was showing its standing fallback, not swimming.
+
+After the registered bridge, apply
+`apply-original-swim-aligned-pose.py` to a new local source snapshot.
+Rebuild both the game-world joint object and the renderer object; the
+includes are part of those object dependencies. This preserves the
+exact patched AOT object. It aligns the original native decode buffers
+and reconstructs missing specialty paths from the original evaluated
+transformqs in a separate draw-only palette. It does not fill the
+game's own collision skeleton or move the player by a fixture.
+The normal Training-to-Sandover route and physical hardware remain
+separate verification gates.
