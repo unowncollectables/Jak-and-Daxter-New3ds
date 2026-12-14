@@ -1,0 +1,19 @@
+--- a/v164-continue-live-slot-qa.py
++++ b/v169-continue-ready-fresh-qa.py
+@@ -94,6 +94,7 @@
+             travelled=math.hypot(running[1][0]-landing[1][0],running[1][2]-landing[1][2])
+             print('ORIGINAL TITLE TO GEYSER ROCK NORMAL CONTROLS',before,jumping,landing,running,travelled,flush=True)
+             assert travelled>.4 and jumping[1][1]>before[1][1]+.2 and running[0]=='2af8'
++            print('AUTHORED VIS WAKE USED', 'SOURCE original target-continue resumed on authenticated Training VIS' in read(g),flush=True)
+             print('GAMEPLAY TRAINING AFTER JUMP',cmd('j',r'^QA CAPTURE frame (\d+)$'),flush=True)
+             def ledger():
+                 note=cmd('m',r'^QA ORIGINAL TRAINING LEDGER .+$')
+@@ -106,7 +107,7 @@
+             gx,gy,gz,_=orb['trans']
+             assert len([a for a in authored if a['etype']=='money'])==50
+             prev=1e9;blocked=0
+-            for j in range(32):
++            for j in range(56):
+                 if ledger()[1]>0:
+                     print('ORIGINAL TRAINING COLLECTED VIA NORMAL INPUT',ledger(),flush=True)
+                     print('GAMEPLAY FIRST ORB PICTURE',cmd('j',r'^QA CAPTURE frame (\d+)$'),flush=True)

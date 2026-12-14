@@ -1,0 +1,9 @@
+629930 38a9823b95be4d61bc4d2f763b9a22529d4f2b7cdbf7f6bebf7ca8735a19565a
+Packed both verified original lift appearances for the local test only.
+Original Training portal switch verified, 99 vertices, 180 indices, 3 draws, 77362 bytes, SHA-256 6cc288a7e80614354043e6e2b851db1d0048f7b91bf079c91db506cd0cbb5613
+{
+  "files_verified": 6,
+  "output": null,
+  "game_data_distributed": false
+}
+The six-file checks-only and new-directory outputs both matched the Builder checklist. No original or converted retail assets are present in this source checkpoint.

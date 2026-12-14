@@ -1,0 +1,18 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -2129,7 +2129,14 @@
+ {
+     const uint32_t p=gk_native_training_wait[0];
+     const uint32_t cp=gk_native_training_wait[1],lv=gk_native_training_wait[2];
+-    if(!p||!gk_ee_base||gt_depth||!gt_valid_word(p+472u)||
++    /* This hook is only called at the outer native frame boundary after
++     * kernel-dispatcher returns. The host's thread-dispatch bookkeeping can
++     * retain a depth entry after the original cinematic continuation yields.
++     * Depth alone is not ownership. gt_run supports nested callers; below
++     * require this exact saved context to be live and not running, and do
++     * not clear, restart or unwind any parent entry. */
++    if(!p||!gk_ee_base||gt_depth<0||gt_depth>=(int)(sizeof(gt_stack)/sizeof(gt_stack[0]))||
++       !gt_valid_word(p+472u)||
+        !gt_valid_word(cp+8u)||!gt_valid_word(lv+436u))return false;
+     const uint32_t info=gk_symval("*game-info*"),progress=gk_symval("*progress-process*");
+     const uint32_t group=gk_symval("*level*"),train=gk_symoff("training");

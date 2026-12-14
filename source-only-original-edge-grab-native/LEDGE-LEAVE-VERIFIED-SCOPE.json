@@ -1,0 +1,21 @@
+{
+  "ordinary_same_executable_native_ledge_grab_verified": true,
+  "ordinary_handhold_3dsx": "3f6bb836f49360b0d77e8f989029bd2393469d979ba0e0bfa522aef50c07e531",
+  "new_3dsx_sha256": "c22f235b86333b49aec53b5ae2de70b5c21be850be55d58f74534492241312e8",
+  "new_elf_sha256": "8a9ee2c4205ac5bf4a6487cff0fbc01ff4a73c9197b0e70c9613369facfdd281",
+  "two_original_exit_callbacks_live_on_cold_boot": true,
+  "new_elf_symbols_preserved": true,
+  "same_build_exit_jump_verified": true,
+  "same_build_ordinary_portal_verified": false,
+  "physical_new3ds_verified": false,
+  "contains_no_game_data": true,
+  "same_build_post_jump_regrab_verified": true,
+  "same_build_grounded_landing_after_regrab_verified": false,
+  "same_build_manual_ledge_release_verified": false,
+  "exact_azahar_check_frames": {
+    "jump_child": 28,
+    "post_jump": 107,
+    "second_grab": 185,
+    "emulator_clean_end": 263
+  }
+}

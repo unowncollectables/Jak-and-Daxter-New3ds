@@ -1,0 +1,61 @@
+{
+  "status": "passed",
+  "scope": "Azahar only; no physical hardware or install claim",
+  "executable_sha256": "a2906932044e672ea0693be08cdecfbb7ae3325b444caacd654f31bde86dfe96",
+  "started_from_cold_native_save": true,
+  "warm_replay_joins_verified": 12,
+  "ordered_milestones": [
+    {
+      "segment": "cold_game_save",
+      "result_log_sha256": "4307e73302f7f0717df754e689a785639b02bee4f17f9ae039501184a7b2131a"
+    },
+    {
+      "segment": "blue_eco_vent",
+      "result_log_sha256": "c816f47122fa5751335d6767848ddd411f9c0e5b47f59905f4affff4d357f882"
+    },
+    {
+      "segment": "blue_eco_door",
+      "result_log_sha256": "d2fe369da1895caf32cee84255fb0aed4a859daed62df92f5a4b3a6f2bd62e66"
+    },
+    {
+      "segment": "third_cell",
+      "result_log_sha256": "e1f2289e1f501c1d7ecb468e8e67033617dc99f00ef71a4c7c113a531a8dddc4"
+    },
+    {
+      "segment": "pond_and_first_stone",
+      "result_log_sha256": "be0ea7a3f804369a38ca252eff85c603afea1ac30943f96fc2182cc14085c562"
+    },
+    {
+      "segment": "second_stone_and_ridge_jump",
+      "result_log_sha256": "c49dbb59848ef73cd31fbb57764e1e00e7a019ae1221c73365afbb9689217bea"
+    },
+    {
+      "segment": "ridge_landing_and_second_upper_stone",
+      "result_log_sha256": "58343d24747c55f922225febf5882ff7b3ae0cd42ceb6b748a8df5d21f684678"
+    },
+    {
+      "segment": "upper_cliff_and_first_grass_gap",
+      "result_log_sha256": "ef0d6921dc191b7a06470a9be5acafe8dbf9e4e133dcb2e9206dc0b3df2a37d4"
+    },
+    {
+      "segment": "near_side_second_grass_gap",
+      "result_log_sha256": "a6cde3f6764c11219344277f9196529548070e7d351e8fc5460e20ba9297b126"
+    },
+    {
+      "segment": "four_cells_and_first_lift_attempt",
+      "result_log_sha256": "940c6d41518c6d1a3666064586333f77c4e5268658823d32a8ed02208b068313"
+    },
+    {
+      "segment": "physical_lift_ride",
+      "result_log_sha256": "b8356ec37fac1d58cfc77d0de2ab6fb1c0b08751d8278270330770d0438239f0"
+    },
+    {
+      "segment": "actual_lift_dismount_and_gate_activation",
+      "result_log_sha256": "1e01efb0b348aefea2b3b15b15cad608c0eae8b1a0adb7f9af9f2690d5ef69f9"
+    },
+    {
+      "segment": "original_portal_and_live_sandover",
+      "result_log_sha256": "faf5c4331769a1dae179fb7520d681a9ebcb87717c48606811d95102f9a07cbe"
+    }
+  ]
+}

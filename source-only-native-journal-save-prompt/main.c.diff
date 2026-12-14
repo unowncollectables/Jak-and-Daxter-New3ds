@@ -1,0 +1,20 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11476,6 +11476,7 @@
+ extern bool gk_install_native_world_joints(void);
+ extern bool gk_install_native_background_y(void);
+ extern bool gk_source_field_journal(void);
++extern bool gk_source_journal_prompt_active(void);
+ static uint32_t source_boundary_cell(const char* name)
+ {
+     const int i=gk_sym_index(name);
+@@ -11600,7 +11601,8 @@
+         if(title_presented)source_bridge_birth_tick();
+         if(title_presented)source_commit_native_level_event();
+         gs_frame* f = gs_last_frame();
+-        if((frames&7u)==0)
++        const bool journal_prompt=gk_source_journal_prompt_active();
++        if(journal_prompt||(frames&7u)==0)
+             (void)gk_source_field_journal();
+         if(!source_render_opening_a((float)frames/60.0f)&&
+            !source_render_opening_bc((float)frames/60.0f)&&!source_render_world((float)frames/60.0f))

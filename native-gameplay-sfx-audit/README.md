@@ -1,0 +1,5 @@
+# Original crate and Scout Fly SFX audit
+
+The v216 cumulative pass had zero audible samples in its crate/open/pickup windows. Its graphics path and original reward voice are separate; the native sound-player RPC currently advances streamed dialogue timing without handling ordinary gameplay cue playback. The original common bank contains both the authored iron-crate break and Scout Fly pickup, with two original audible ADPCM grains each. No cue data is included here.
+
+The small read-only diagnostic validates the named cue and the original section bounds against a caller-provided copy of their own sound bank. It rejects unsupported grain programs rather than turning them into substitute sounds. The synthetic bounds test does not need any game data. The version-one block fields were cross-checked with the [vgmstream Sony bank format reader](https://github.com/vgmstream/vgmstream/blob/master/src/meta/bnk_sony.c). Runtime routing, positional mixing, pitch, gameplay cues and actual audio restoration remain unverified. The original reward voice has its own CSND fallback in Azahar and must not be disrupted.

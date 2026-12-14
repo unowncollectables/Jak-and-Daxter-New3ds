@@ -1,0 +1,65 @@
+--- a/qa/run-warm-native-post-iris-cell.sh
++++ b/qa/run-warm-native-post-iris-cell.sh
+@@ -94,6 +94,38 @@
+  sha256sum -c <<<"${UPPER_CLIMB_REPLAY_SHA:?exact ordinary climb capture digest}  $U/play.state"
+  RESUME_FROM="$U"
+ fi
++if [ -n "${AFTER_UPPER_SPIKE_REPLAY_PARENT:-}" ]; then
++ test -n "${UPPER_CLIMB_REPLAY_PARENT:-}"
++ J="$(realpath "$AFTER_UPPER_SPIKE_REPLAY_PARENT")"
++ test "$J" = "$W/qa-warm-native-training-climb-and-portal-1Ei3lj"
++ test "$(cat "$J/private-game-build")" = "$EXE"
++ test "$(realpath "$J/load.state")" = "$(realpath "$RESUME_FROM/play.state")"
++ test "$(cat "$J/exit.txt")" = "1 0"
++ test "$(tail -n1 "$J/emulator.log")" = 'QA END frames displayed 1431'
++ grep -q '^Ordinary jump at the original upper first round pedestal: .* True QA BEACH frame=683 .*state=ba174 ' "$J/result.log"
++ grep -q '^Disposable evidence replay point: actual-climb-or-portal-stopped QA SAVE frame 1430 ok 1 bytes 35243077$' "$J/result.log"
++ grep -q '^QA RECOVER PLAYER frame=1430 .* feet=-1321.38940,39.99610,959.92499 cells=3 orbs=26 flies=7$' "$J/emulator.log"
++ grep -q '^QA ORIGINAL HEALTH frame=1430 current=1.000 max=3.000$' "$J/emulator.log"
++ ! grep -Eq 'QA (POND|VENT|SIDE) ISOLATION PLACEMENT' "$J/emulator.log"
++ sha256sum -c <<<'16749f7bee8cf703452777e7c08b2b1626abb9a6f0fcb0ab0e4cc5285e80c22c  '"$J/play.state"
++ RESUME_FROM="$J"
++fi
++if [ -n "${UPPER_SECOND_STONE_PARENT:-}" ]; then
++ test -n "${AFTER_UPPER_SPIKE_REPLAY_PARENT:-}"
++ J="$(realpath "$UPPER_SECOND_STONE_PARENT")"
++ test "$J" = "$W/qa-warm-native-training-climb-and-portal-Azyb0n"
++ test "$(cat "$J/private-game-build")" = "$EXE"
++ test "$(realpath "$J/load.state")" = "$(realpath "$RESUME_FROM/play.state")"
++ test "$(cat "$J/exit.txt")" = "1 0"
++ test "$(tail -n1 "$J/emulator.log")" = 'QA END frames displayed 1433'
++ grep -q '^Ordinary jump at the original upper second round pedestal from directly below: .* True QA BEACH frame=730 .*state=baa14 ' "$J/result.log"
++ grep -q '^Disposable evidence replay point: actual-climb-or-portal-stopped QA SAVE frame 1432 ok 1 bytes 35149210$' "$J/result.log"
++ grep -q '^QA RECOVER PLAYER frame=1432 .* feet=-1323.87354,44.94587,961.87354 cells=3 orbs=29 flies=7$' "$J/emulator.log"
++ grep -q '^QA ORIGINAL HEALTH frame=1432 current=1.000 max=3.000$' "$J/emulator.log"
++ ! grep -Eq 'QA (POND|VENT|SIDE) ISOLATION PLACEMENT' "$J/emulator.log"
++ sha256sum -c <<<'53ab3b8597a633a478f145095e347c143bcb7d17e7977d1171287126168d9cb5  '"$J/play.state"
++ RESUME_FROM="$J"
++fi
+ exec 9>"$W/one-active-emulator.lock"; flock -w 4500 9
+ if [ "${CONTINUE_TRAINING_CLIMB:-}" = 1 ]; then
+  lane=warm-native-training-climb-and-portal
+@@ -102,12 +134,12 @@
+ fi
+ L=$(mktemp -d "$W/qa-$lane-XXXXXX"); printf '%s\n' "$L" >"$W/current-$lane-qa.txt"
+ # All emulator NAND and copied game banks are disposable. Keep written proof beside the lane.
+-native_fixture_home=$(mktemp -d /tmp/jak-native-disposable-sd-home-XXXXXX)
++native_fixture_home=$(mktemp -d "$L/jak-native-disposable-sd-home-XXXXXX")
+ ln -s "$native_fixture_home" "$L/home"
+ S="$L/home/share/azahar-emu/sdmc/jak3ds"; mkdir -p "$S/saves3ds"
+ # Raw native observation QA frames use isolated temporary storage.
+ # The existing closed-lane archive preserves verified frames byte-for-byte.
+-frame_scratch=$(mktemp -d /tmp/jak-native-observation-frames-XXXXXX)
++frame_scratch=$(mktemp -d "$L/jak-native-observation-frames-XXXXXX")
+ ln -s "$frame_scratch" "$L/shots"
+ oldsd="$RESUME_FROM/home/share/azahar-emu/sdmc/jak3ds"
+ for f in "$oldsd/"*; do
+@@ -126,7 +158,7 @@
+ export HOME="$L/home" XDG_DATA_HOME="$L/home/share" XDG_CONFIG_HOME="$L/home/config" XDG_CACHE_HOME="$L/home/cache"
+ case "${IRIS_OBSERVER:-}" in /tmp/play-read-geyser-vent-reclaim-native|/tmp/play-read-geyser-m3-exact-native|/tmp/play-read-m4-actor-lifecycle-qa|/tmp/play-read-bounded-goal-stack-qa|/tmp/play-read-stock-swim-late-bind-qa) export DOOR_CAPTURE_WINDOW=1;; esac
+ export MESA_SHADER_CACHE_DISABLE=true EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=4 QA_QUIET=1 PYTHONDONTWRITEBYTECODE=1
+-native_logs=$(mktemp -d /tmp/jak-post-iris-cell-logs-XXXXXX)
++native_logs=$(mktemp -d "$L/jak-post-iris-cell-logs-XXXXXX")
+ ln -s "$native_logs/emulator.log" "$L/emulator.log"
+ ln -s "$native_logs/result.log" "$L/result.log"
+ (ulimit -f 49152; exec timeout 4450 "${IRIS_OBSERVER:-/tmp/play-observe-native-geyser-iris}" "$PWD/b2w2-playing/front/azahar_libretro.so" "$EXE" "$L" 1 "$L/no-input" 0) >"$L/emulator.log" 2>&1 &

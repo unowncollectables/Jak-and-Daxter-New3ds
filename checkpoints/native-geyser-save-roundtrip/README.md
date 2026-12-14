@@ -1,0 +1,2 @@
+# Verified Training save round trip
+Azahar loaded a newly written Slot 2 save in the same clean test executable after a full process restart. The first original Training Orb remained gone from the world and counted once in the original three ledgers. The script reads the two separate normal-control QA lanes and verifies both game receipts and byte identity. It does not contain, write, or distribute save data or game assets. This is emulator evidence, not hardware certification.

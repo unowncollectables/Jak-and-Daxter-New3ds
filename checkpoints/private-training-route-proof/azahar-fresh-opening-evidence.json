@@ -1,0 +1,21 @@
+{
+  "scope": "Azahar only; no hardware benchmark or install",
+  "guest_executable_sha256": "a2906932044e672ea0693be08cdecfbb7ae3325b444caacd654f31bde86dfe96",
+  "result_log_sha256": "e21b4b2b7eff5df2fbfeaac1b9c28d4e39aacc5ffd2d5f999c3119ad1d959df8",
+  "cold_new_game": true,
+  "native_opening_scenes_rendered": [
+    "A",
+    "B",
+    "C",
+    "D1",
+    "D2"
+  ],
+  "original_voice_streams_finished": [
+    "A",
+    "B",
+    "C",
+    "D1",
+    "D2"
+  ],
+  "training_normal_jump_and_walk": true
+}

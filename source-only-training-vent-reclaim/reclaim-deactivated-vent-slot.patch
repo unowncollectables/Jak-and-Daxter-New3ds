@@ -1,0 +1,42 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -720,13 +720,13 @@
+        (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ || source_actor_word(kind-4u)!=typ ||
+        !type_is_a(kind,proc_type)) return;
+     const uint32_t flags=source_actor_word(vent_link+56u);
+-    if(!gk_training_vent_stale_owner(proc,kind,other,vent_type,ent,GK_SYMTAB_OFF,flags)) return;
++    if(!gk_training_vent_stale_owner(proc,kind,other,source_actor_word(proc+52u),vent_type,ent,GK_SYMTAB_OFF,flags)) return;
+ 
+     /* Only repair the original gameplay vent while the target is on the
+      * approach; no attempt is made to override the native birth policy. */
+     float a[3], b[3];
+     memcpy(a,gk_ee_base+root+12u,sizeof(a));
+-    memcpy(b,gk_ee_base+ent+28u,sizeof(b));
++    memcpy(b,gk_ee_base+vent_link+32u,sizeof(b));
+     const float dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
+     if(!(dx*dx+dy*dy+dz*dz < (36.f*4096.f)*(36.f*4096.f))) return;
+     const uint32_t clear=GK_SYMTAB_OFF, next=gk_training_vent_after_unlink(flags);
+--- a/source/gk-training-vent-owner.h
++++ b/source/gk-training-vent-owner.h
+@@ -5,7 +5,7 @@
+ /* Match the authored entity's real stale-link case. A fully linked original
+  * process, or an ambiguous mismatch, is not safe to detach here. */
+ static inline int gk_training_vent_stale_owner(uint32_t process,
+-    uint32_t process_type, uint32_t process_entity, uint32_t expected_type,
++    uint32_t process_type, uint32_t process_entity, uint32_t process_state, uint32_t expected_type,
+     uint32_t entity, uint32_t false_symbol, uint32_t perm)
+ {
+     if (!process || process == false_symbol || !process_type || !expected_type || !entity)
+@@ -13,7 +13,11 @@
+     /* Authored disabled/dead or storyboard-gated objects stay disabled. */
+     if (perm & ((1u << 0) | (1u << 2) | (1u << 9) | (1u << 10)))
+         return 0;
+-    return process_type != expected_type && process_entity != entity;
++    if(process_entity == entity) return 0;
++    if(process_type != expected_type) return 1;
++    /* Also reject a native slot that deactivated since the last update.
++       Match both inactive sentinels; a partial initialization is not stale. */
++    return process_entity == false_symbol && process_state == false_symbol;
+ }
+ 
+ static inline uint32_t gk_training_vent_after_unlink(uint32_t perm)

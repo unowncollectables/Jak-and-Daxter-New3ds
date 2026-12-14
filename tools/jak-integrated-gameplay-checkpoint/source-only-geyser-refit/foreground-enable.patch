@@ -1,0 +1,31 @@
+--- a/main.c
++++ b/main.c
+@@ -11473,4 +11473,6 @@
+ extern bool gk_install_native_moving_sphere(void);
+ extern bool gk_install_native_primitive_sweep(void);
++extern bool gk_install_stock_foreground_mesh(void);
++extern bool gk_install_native_world_joints(void);
+ extern bool gk_install_native_background_y(void);
+ extern bool gk_source_field_journal(void);
+@@ -11504,4 +11506,8 @@
+     if(gk_install_native_primitive_sweep())
+         logLine("SOURCE native primitive sweep installed\n");
++    if(gk_install_stock_foreground_mesh())
++        logLine("SOURCE native indexed foreground mesh installed\n");
++    if(gk_install_native_world_joints())
++        logLine("SOURCE native world joint dispatch installed\n");
+     const bool rope=gk_bind_rope_foreground_cache();
+     logLine(rope?"SOURCE bridge callbacks linked\n":"SOURCE bridge callbacks unavailable\n");
+--- a/gkslice.s
++++ b/gkslice.s
+@@ -1140363,0 +1140364,10 @@
++	push {r0-r5,r12,lr}
++	vpush {d0-d7}
++	bl gk_valid_shape_aabb
++	cmp r0, #0
++	vpop {d0-d7}
++	pop {r0-r5,r12,lr}
++	beq .Lgk_shape_bbox_stock_path
++	add r0, r11, #8
++	bx lr
++.Lgk_shape_bbox_stock_path:

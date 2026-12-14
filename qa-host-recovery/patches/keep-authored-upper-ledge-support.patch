@@ -1,0 +1,20 @@
+--- a/verify-warm-native-ordinary-training-reclaim-route.py
++++ b/verify-warm-native-ordinary-training-reclaim-route.py
+@@ -574,9 +574,15 @@
+                         sx,sy=stick(tx-x,tz-z,17300 if d>1 else 14000)
+                         command(f'p {sx} {sy} 0 {max(9,min(35,round(d*23)))} 6')
+                     raise RuntimeError(('Measured shelf turn needs another approach',tx,tz,witness()))
+-                for x,z in ((-1183.42,914.28),(-1183.48,912.28),(-1183.40,911.45),(-1183.20,910.65),(-1183.15,910.39)):
+-                    ledge_step(x,z,12.6,.37)
++                # Stop on the stable, west-facing part of the takeoff lip.
++                # The previous last point let momentum cross the east edge
++                # and land a meter below the shelf, even though both points
++                # were close in the horizontal plane.
++                for x,z in ((-1183.45,914.35),(-1183.48,912.34),(-1183.48,911.56),(-1183.35,910.99),(-1183.26,910.82)):
++                    ledge_step(x,z,12.6,.35)
+                     print('Kept the original upper shelf:',witness(),flush=True)
++                x,y,z=rr(witness())
++                assert -1183.70<x<-1182.91 and y>=13.13 and 910.47<z<911.18,('Normal takeoff needs solid upper lip support',witness())
+                 checkpoint('stable-lip-for-the-upper-rise')
+                 preserve_verified_state('stable-lip-for-the-upper-rise')
+                 assert high_jump(-1184.04,908.18,14.6),('Original small rise',witness())

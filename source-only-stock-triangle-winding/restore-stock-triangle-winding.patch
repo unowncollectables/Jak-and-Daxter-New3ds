@@ -1,0 +1,49 @@
+--- a/source/moving-sphere.c
++++ b/source/moving-sphere.c
+@@ -30,11 +30,12 @@
+     if(!isfinite(radius)||radius<0)return -1;
+     V p[3]={readv(vertices[0]),readv(vertices[1]),readv(vertices[2])};
+     V o=readv(start), v=readv(dir);
+-    float u=2; V at={0}, sn={0};
++    float u=2; V at={0};
+     V n=cross(sub(p[1],p[0]),sub(p[2],p[0]));
+     float lensq=dot(n,n), rr=radius*radius;
+     if(!(lensq>0)||!isfinite(lensq))return -1;
+     n=scale(n,1/sqrtf(lensq));
++    const V winding_normal=n;
+     float height=dot(sub(o,p[0]),n), slope=dot(v,n);
+     if(height<0){height=-height;slope=-slope;n=scale(n,-1);}
+     if(slope<0) {
+@@ -42,7 +43,7 @@
+         if(t>=0&&t<=1) {
+             V center=add(o,scale(v,t));
+             V q=sub(center,scale(n,dot(sub(center,p[0]),n)));
+-            if(in_triangle(q,p,cross(sub(p[1],p[0]),sub(p[2],p[0])))){u=t;at=q;sn=n;}
++            if(in_triangle(q,p,cross(sub(p[1],p[0]),sub(p[2],p[0])))){u=t;at=q;}
+         }
+     }
+     for(unsigned i=0;i<3;++i) {
+@@ -55,15 +56,20 @@
+             if(t>=0&&t<=1&&t<u&&q>0&&q<1) {
+                 V surface=add(a,scale(edge,q)), radial=sub(add(o,scale(v,t)),surface);
+                 float d=dot(radial,radial);
+-                if(d>0){u=t;at=surface;sn=scale(radial,1/sqrtf(d));}
++                if(d>0){u=t;at=surface;}
+             }
+         }
+         float t=entering_root(rel,v,rr);
+         if(t>=0&&t<=1&&t<u) {
+             V radial=sub(add(o,scale(v,t)),a);float d=dot(radial,radial);
+-            if(d>0){u=t;at=a;sn=scale(radial,1/sqrtf(d));}
++            if(d>0){u=t;at=a;}
+         }
+     }
+     if(u>1)return -1;
+-    writev(hit,at);writev(normal,sn);return u;
++    /* Original moving-sphere-triangle-intersect reports the face's
++       authored normal, even at an edge or vertex and on back-side
++       geometric hits. The solid sweep caller uses the face winding for
++       acceptance; the target separately computes a radial contact
++       normal from the intersection. Never substitute that radial here. */
++    writev(hit,at);writev(normal,winding_normal);return u;
+ }

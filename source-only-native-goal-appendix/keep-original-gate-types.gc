@@ -1,0 +1,4 @@
+;; Original world actor types with only inherited behavior must get real
+;; native type entries even when their bodies emit no stand-alone methods.
+(define gk-training-original-warp-field-type warpgate)
+(define gk-training-original-particle-type training-part)

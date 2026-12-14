@@ -1,0 +1,37 @@
+--- a/v158-native-money-qa.py
++++ b/v163-native-orb-ledger-qa.py
+@@ -97,7 +97,16 @@
+  def watch(aid):
+   return command(f'o {aid}',r'^QA GEYSER ACTOR DONE .+$')
+  print(watch(17601),watch(18851),watch(18812),flush=True)
+- base=orbcount()
++ def ledger():
++  row=command('m',r'^QA ORIGINAL TRAINING LEDGER .+$')
++  fields=tuple(int(re.search(rf' {field}=(-?[0-9]+)',row)[1])
++                for field in ('orbs','wallet','local-orbs'))
++  return row,fields
++
++ before_ledger, baseline = ledger()
++ print('LEDGER BEFORE',before_ledger,flush=True)
++ base=baseline[0]
++ assert min(baseline)>=0, f"Original triplet could not be read: {baseline}" 
+  last=float('inf');blocked=0
+  for j in range(42):
+   if orbcount()>base:
+@@ -131,9 +140,15 @@
+   else:
+    next('100 17 82')
+   if j in (15,25,35):print(command('u',r'^QA PARTICLE OBSERVER DONE frame (\d+)$'),flush=True)
+- print('COLD NATIVE ORB PASSED',orbcount()>base,flush=True)
++ next('0 180 0')
++ after_ledger, final = ledger()
++ print('LEDGER AFTER',after_ledger,flush=True)
++ deltas=tuple(b-a for a,b in zip(baseline,final))
++ print('Native lifetime, wallet, Geyser ledger deltas:',deltas,flush=True)
++ print('COLD NATIVE ORB PASSED',deltas==(1,1,1),flush=True)
+  print(watch(17601),watch(18851),flush=True)
+  command('j',r'^QA CAPTURE frame (\d+)$',timeout=20)
++ assert deltas==(1,1,1), 'Stock collectible triplet did not increment exactly once'
+ 
+ finally:
+  try:

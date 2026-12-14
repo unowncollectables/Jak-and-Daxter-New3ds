@@ -1,0 +1,100 @@
+--- a/qa/run-warm-native-post-iris-cell.sh
++++ b/qa/run-warm-native-post-iris-cell.sh
+@@ -21,6 +21,79 @@
+ test -s "$BANK_PROOF"
+ EXE=$(cat "$P/private-game-build")
+ sha256sum -c <<<"${EXPECTED_BUILD_SHA:?exact candidate}  $EXE"
++RESUME_FROM="$P"
++if [ -n "${POND_CLIMB_REPLAY_PARENT:-}" ]; then
++ # Keep this exact played state on the original run. A closed QA harness
++ # ended after it walked off the pond bank and collected one more Orb.
++ test "${CONTINUE_TRAINING_CLIMB:-}" = 1
++ test "${EXPECTED_BUILD_SHA}" = 22aba49222a559de3c00a00ae6ccdb1cf19857c63c4a74491fb3c8fff0bd9d68
++ R="$(realpath "$POND_CLIMB_REPLAY_PARENT")"
++ test "$R" = "$W/qa-warm-native-training-climb-and-portal-8SB1rs"
++ test "$(cat "$R/private-game-build")" = "$EXE"
++ test "$(cat "$R/exit.txt")" = "1 0"
++ test "$(tail -n1 "$R/emulator.log")" = "QA END frames displayed 7215"
++ grep -q '^Reached the original shore and regained ordinary grounded controls:' "$R/result.log"
++ grep -q '^Disposable evidence replay point: actual-climb-or-portal-stopped QA SAVE frame 7214 ok 1 bytes 35075156$' "$R/result.log"
++ grep -q '^QA RECOVER PLAYER frame=7214 level=2af8 .* feet=-1270.46692,17.51474,933.22437 cells=3 orbs=23 flies=7$' "$R/emulator.log"
++ ! grep -Eq 'QA (POND|VENT|SIDE) ISOLATION PLACEMENT' "$R/emulator.log"
++ sha256sum -c <<<"554dcfa75175102392c422e51c3edabf499a755a49fcf64de49e9fe8bfebdfd5  $R/play.state"
++ RESUME_FROM="$R"
++fi
++if [ -n "${MID_CLIMB_REPLAY_PARENT:-}" ]; then
++ test -n "${POND_CLIMB_REPLAY_PARENT:-}"
++ J="$(realpath "$MID_CLIMB_REPLAY_PARENT")"
++ test "$J" = "$W/qa-warm-native-training-climb-and-portal-S15Vne"
++ test "$(cat "$J/private-game-build")" = "$EXE"
++ test "$(realpath "$J/load.state")" = "$(realpath "$RESUME_FROM/play.state")"
++ test "$(tail -n1 "$J/emulator.log")" = 'QA END frames displayed 2813'
++ grep -q '^Disposable evidence replay point: actual-climbed-rock-above-the-real-pond QA SAVE frame 2648 ok 1 bytes ' "$J/result.log"
++ grep -q '^Disposable evidence replay point: actual-climb-or-portal-stopped QA SAVE frame 2812 ok 1 bytes 35245938$' "$J/result.log"
++ grep -q '^QA RECOVER PLAYER frame=2812 .* feet=-1275.19104,28.89185,935.13074 cells=3 orbs=23 flies=7$' "$J/emulator.log"
++ grep -q '^QA ORIGINAL HEALTH frame=2812 current=1.000 max=3.000$' "$J/emulator.log"
++ ! grep -Eq 'QA (POND|VENT|SIDE) ISOLATION PLACEMENT' "$J/emulator.log"
++ sha256sum -c <<<'1b70d4b09c211c9074eef9eab83f4a0b6226778aad8d78a0528ff3e3564b8ca4  '"$J/play.state"
++ RESUME_FROM="$J"
++fi
++if [ -n "${UPPER_CLIMB_REPLAY_PARENT:-}" ]; then
++ test -n "${POND_CLIMB_REPLAY_PARENT:-}"
++ U="$(realpath "$UPPER_CLIMB_REPLAY_PARENT")"
++ [[ "$U" == "$W"/qa-warm-native-training-climb-and-portal-* ]]
++ test "$(cat "$U/private-game-build")" = "$EXE"
++ test "$(realpath "$U/load.state")" = "$(realpath "$RESUME_FROM/play.state")"
++ grep -Eq '^Original stepped platforms rejoined the measured climb route:|^Continuing exact ordinary upper ridge after verifying both original pedestals:' "$U/result.log"
++ grep -q '^Original course 25 .*state=ba174 ' "$U/result.log"
++ case "$(cat "$U/exit.txt")" in
++  '0 0')
++    grep -q '^Grounded before the upper-course hazard with normal input:' "$U/result.log"
++    grep -q '^Disposable evidence replay point: actual-upper-course-before-hazard QA SAVE frame ' "$U/result.log"
++    ;;
++  '1 0')
++    # Do not accept a different goal or a stop without the genuine
++    # checkpoint, even if it happens to be on the right level.
++    grep -q "^    assert math.dist(current," "$U/result.log"
++    grep -q '^AssertionError: QA BEACH frame=[0-9]* .*state=ba174 ' "$U/result.log"
++    grep -q '^Disposable evidence replay point: actual-climb-or-portal-stopped QA SAVE frame ' "$U/result.log"
++    ;;
++  *) exit 91 ;;
++ esac
++ ! grep -Eq 'QA (POND|VENT|SIDE) ISOLATION PLACEMENT' "$U/emulator.log"
++ python3 - "$U" <<'PYPROOF'
++from pathlib import Path
++import math,re,sys
++d=Path(sys.argv[1]); log=(d/'emulator.log').read_text(); story=(d/'result.log').read_text()
++f,x,y,z=re.findall(r'^QA RECOVER PLAYER frame=(\d+) level=2af8 .* feet=([-0-9.]+),([-0-9.]+),([-0-9.]+) cells=3 orbs=23 flies=7$',log,re.M)[-1]
++assert math.dist((float(x),float(y),float(z)),(-1311.90,40.04,952.97))<1.26
++assert re.findall(r'^QA ORIGINAL HEALTH frame='+f+r' current=1.000 max=3.000$',log,re.M)
++assert re.findall(r'^QA BEACH frame='+f+r' .* state=ba174 .* name=2af8 ',log,re.M)
++save,size=re.findall(r'^QA SAVE frame (\d+) ok 1 bytes (\d+)$',log,re.M)[-1]
++assert int(save)-int(f) in (0,1), (save,f)
++assert int(size)==(d/'play.state').stat().st_size
++assert log.splitlines()[-1] in (f'QA END frames displayed {save}',f'QA END frames displayed {int(save)+1}')
++assert f'QA SAVE frame {save} ok 1 bytes' in story
++PYPROOF
++ sha256sum -c <<<"${UPPER_CLIMB_REPLAY_SHA:?exact ordinary climb capture digest}  $U/play.state"
++ RESUME_FROM="$U"
++fi
+ exec 9>"$W/one-active-emulator.lock"; flock -w 4500 9
+ if [ "${CONTINUE_TRAINING_CLIMB:-}" = 1 ]; then
+  lane=warm-native-training-climb-and-portal
+@@ -36,7 +109,7 @@
+ # The existing closed-lane archive preserves verified frames byte-for-byte.
+ frame_scratch=$(mktemp -d /tmp/jak-native-observation-frames-XXXXXX)
+ ln -s "$frame_scratch" "$L/shots"
+-oldsd="$P/home/share/azahar-emu/sdmc/jak3ds"
++oldsd="$RESUME_FROM/home/share/azahar-emu/sdmc/jak3ds"
+ for f in "$oldsd/"*; do
+  case "${f##*/}" in jak-84-witness.log|jakp0-s2-log.txt) continue;; esac
+  if [ -f "$f" ];then ln -s "$(readlink -f "$f")" "$S/${f##*/}"; fi
+@@ -45,7 +118,7 @@
+  if [ -f "$bank" ]; then cp -L "$bank" "$S/saves3ds/${bank##*/}"; fi
+ done
+ for k in DE0181 DE0182 DE0184 DE0186 DE0187 DE0191 DE0193 DE0195 DE0197 DE0199 DE0202; do test -s "$S/$k.STR"; done
+-ln -s "$(readlink -f "$P/play.state")" "$L/load.state"
++ln -s "$(readlink -f "$RESUME_FROM/play.state")" "$L/load.state"
+ tmp=$(mktemp -d "${JAK_QA_STATE_SPOOL:-/tmp}/jak-onward-scout-XXXXXX")
+ ln -s "$tmp/play.state" "$L/play.state"
+ mkfifo "$L/control"; touch "$L/no-input"

@@ -1,0 +1,4 @@
+# Original foreground line/sphere probe candidate
+The ordinary v179 Azahar run proved the original wood crate admitted its authentic 20-triangle mesh and a prior earned Orb cold-loaded byte-for-byte. It did not prove a successful punch: no authored touching pair or attack event was recorded and the crate remained. This incremental candidate completes mesh slot 13 (the local line/sphere query) on top of the existing box and vertical-query methods. Original arithmetic compares in the probe basis but returns triangles in world space. No event injection or game data is shipped. The host regression checks this two-space separation; ARM linked successfully; not yet a successful crate claim.
+
+Replace the corresponding source files in native-indexed-foreground-mesh, using that same main.c integration patch. The new save/contact proof checker intentionally rejects a passed harness exit when the crate remains intact.

@@ -1,0 +1,117 @@
+--- original-head-callback/a
++++ original-head-callback/b
+@@ -11,6 +11,10 @@
+ static uint32_t sample,kind[3],draw_kind,nodes_kind,skel_kind,anim_kind;
+ static uint32_t generate,root_tr,root_tr_plus,root_tr_world,head_matrix,head_parented,legacy;
+ static bool active;
++static uint32_t look_at, joint_mod_kind, parented_symbol_cell, parented_gap;
++extern bool gk_is_named_gap_binding(const char *,uint32_t);
++static uint32_t active_look_node, active_look_sample;
++extern void gk_original_parented_pose_arm(void);
+ extern void gk_world_joint_dispatch_arm(void);
+ extern const uint32_t gk_func_table[],gk_func_table1[];
+ static bool span(uint32_t p,size_t n)
+@@ -87,6 +91,57 @@
+     memcpy(gk_ee_base+out,r,sizeof r);
+     return true;
+ }
++/* Same parented transformq choice as the retail joint routine, including
++ * the native scale compensation. No position or collision state is written.
++ * Reference: OpenGOAL game/mips2c/jak1_functions/joint.cpp,
++ * cspace_parented_transformq_joint. */
++static bool write_parented_pose(uint32_t bone,uint32_t parent_bone,uint32_t local)
++{
++    if(!span(bone,80)||!mat(parent_bone)||!span(local,48))return false;
++    float p[4][4],ps[4],tq[3][4],w[4][4];
++    memcpy(p,gk_ee_base+parent_bone,64);memcpy(ps,gk_ee_base+parent_bone+64,16);
++    memcpy(tq,gk_ee_base+local,sizeof tq);
++    if(!jak_compose_original_joint(w,p,ps,tq))return false;
++    memcpy(gk_ee_base+bone,w,64);memcpy(gk_ee_base+bone+64,tq[2],16);
++    return true;
++}
++uint32_t gk_original_parented_pose(uint32_t node,uint32_t local)
++{
++    if(!active_look_node||node!=active_look_node||local!=active_look_sample||
++       !span(node,32))return GK_SYMTAB_OFF;
++    const uint32_t parent=rd(node);
++    if(span(parent,32))
++        (void)write_parented_pose(rd(node+16),rd(parent+16),local);
++    return GK_SYMTAB_OFF;
++}
++static bool run_live_head_look(uint32_t who,uint32_t node,uint32_t cb,uint32_t local)
++{
++    if(!look_at||!parented_symbol_cell||cb!=look_at||who!=gk_sym_value("*target*")||
++       !span(local,48))return false;
++    const void *f=code(cb);
++    const uint32_t mod=rd(node+24),bone=rd(node+16),parent=rd(node);
++    if(!f||!type(mod,140,joint_mod_kind)||rd(mod+4)!=who||rd(mod+8)!=node||
++       !span(parent,32)||!span(bone,80)||!mat(rd(parent+16)))return false;
++    const uint8_t *axes=gk_ee_base+mod+132;
++    if(axes[0]>2||axes[1]>2||axes[2]>2)return false;
++    float local_pose[3][4]; memcpy(local_pose,gk_ee_base+local,sizeof local_pose);
++    float candidate[4][4],parent_pose[4][4],ps[4];
++    const uint32_t pb=rd(parent+16);
++    memcpy(parent_pose,gk_ee_base+pb,64);memcpy(ps,gk_ee_base+pb+64,16);
++    if(!jak_compose_original_joint(candidate,parent_pose,ps,local_pose))return false;
++    const uint32_t saved=rd(parented_symbol_cell);
++    const uint32_t replacement=(uint32_t)((uintptr_t)gk_original_parented_pose_arm-(uintptr_t)gk_ee_base);
++    if(saved&&saved!=GK_SYMTAB_OFF&&saved!=parented_gap)return false; // preserve any real binding
++    active_look_node=node; active_look_sample=local;
++    memcpy(gk_ee_base+parented_symbol_cell,&replacement,4);
++    (void)gk_call2(f,gk_ee_base,who,GK_SYMTAB_OFF,node,local);
++    memcpy(gk_ee_base+parented_symbol_cell,&saved,4);
++    active_look_node=active_look_sample=0;
++    if(!mat(bone))return false;
++    static unsigned noted;
++    if(noted++<3u)gk_logf("SOURCE authored live Jak look-at published");
++    return true;
++}
+ static unsigned publish(uint32_t who,uint32_t arr,unsigned count)
+ {
+     const uint32_t root=rd(who+108);
+@@ -114,13 +169,12 @@
+         if(!span(bone,80)||parent<n0||parent>=n||(parent-n0)%32)continue;
+         const uint32_t parent_bone=rd(parent+16);
+         if(!mat(parent_bone))continue;
+-        if(cb&&cb!=GK_SYMTAB_OFF)continue; /* specialty callbacks are not overridden by this candidate */
+-        float p[4][4],ps[4],tq[3][4],w[4][4];
+-        memcpy(p,gk_ee_base+parent_bone,64);memcpy(ps,gk_ee_base+parent_bone+64,16);
+-        memcpy(tq,gk_ee_base+sample+128u+(i-3u)*48u,sizeof tq);
+-        if(!jak_compose_original_joint(w,p,ps,tq))continue;
+-        memcpy(gk_ee_base+bone,w,64);memcpy(gk_ee_base+bone+64,tq[2],16);
+-        ++written;
++        const uint32_t local=sample+128u+(i-3u)*48u;
++        if(cb&&cb!=GK_SYMTAB_OFF){
++            if(run_live_head_look(who,n,cb,local))++written;
++            continue;
++        }
++        if(write_parented_pose(bone,parent_bone,local))++written;
+     }
+     return written;
+ }
+@@ -196,6 +250,25 @@
+     root_tr_world=gk_func_value("cspace<-transformq+world-trans!");
+     head_matrix=gk_func_value("cspace<-matrix-joint!");
+     head_parented=gk_func_value("cspace<-parented-matrix-joint!");
++    look_at=gk_func_value("joint-mod-look-at-handler");
++    joint_mod_kind=gk_type_offset("joint-mod");
++    const int parented_index=gk_sym_index("cspace<-parented-transformq-joint!");
++    const char *const dependency[]={
++        "vector-dot","vector-normalize!","deg-diff","vector-y-angle",
++        "vector-flatten!","quaternion-rotate-x!","quaternion-rotate-z!"
++    };
++    bool imports=true;
++    for(unsigned i=0;i<sizeof dependency/sizeof *dependency;++i)
++        if(!code(gk_sym_value(dependency[i])))imports=false;
++    if(parented_index>=0&&imports&&look_at&&joint_mod_kind){
++        const uint32_t p=GK_SYMTAB_OFF+(GK_SYM_RESERVED+(uint32_t)parented_index)*GK_SYM_SLOT;
++        if(p<GK_SYMTAB_END){
++            parented_symbol_cell=p;
++            const uint32_t old=rd(p);
++            if(gk_is_named_gap_binding("cspace<-parented-transformq-joint!",old))
++                parented_gap=old;
++        }
++    }
+     legacy=rd(pd+84u);
+     if(!draw_kind||!nodes_kind||!skel_kind||!anim_kind||!generate||!root_tr||!head_matrix||!head_parented)return false;
+     kind[0]=gk_type_offset("target");kind[1]=gk_type_offset("crate");kind[2]=gk_type_offset("crate-buzzer");

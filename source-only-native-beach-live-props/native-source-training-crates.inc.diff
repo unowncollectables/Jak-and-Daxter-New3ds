@@ -1,0 +1,23 @@
+--- a/source/native-source-training-crates.inc
++++ b/source/native-source-training-crates.inc
+@@ -141,8 +141,10 @@
+ 
+ static void source_crates_draw(uint32_t level,const C3D_Mtx *camera)
+ {
++    const uint32_t local_level=source_vs_word(level);
++    const bool training=local_level==source_lv_symbol("training");
+     if((source_crate_slots[0]<0&&source_crate_slots[1]<0)||!source_vs_span(level,284)||
+-       source_vs_word(level)!=source_lv_symbol("training")||
++       (!training&&local_level!=source_lv_symbol("beach"))||
+        source_vs_word(level+16)!=source_lv_symbol("active"))return;
+     const uint32_t array=source_vs_word(level+280);
+     if(!source_vs_span(array,12))return;
+@@ -166,7 +168,7 @@
+            !source_vs_word(p+36)||source_vs_word(p+32)==dead||source_vs_word(p+48)!=e)continue;
+         const uint32_t type=source_vs_word(p-4);
+         if(type!=crate&&type!=scout)continue;
+-        if(type==scout)source_scout_draw_child(p,source_vs_word(link+60),camera,buzzer,
++        if(training&&type==scout)source_scout_draw_child(p,source_vs_word(link+60),camera,buzzer,
+                                               root_type,draw_type,joint_ctrl,scout_idle,dead);
+         const uint32_t look=source_vs_word(p+220);
+         const int kind=look==wood?SOURCE_CRATE_WOOD:look==iron?SOURCE_CRATE_IRON:-1;

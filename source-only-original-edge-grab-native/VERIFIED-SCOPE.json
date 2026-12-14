@@ -1,0 +1,11 @@
+{
+  "baseline_azahar_sha256":"22aba49222a559de3c00a00ae6ccdb1cf19857c63c4a74491fb3c8fff0bd9d68",
+  "baseline_runtime_missing_edge_methods":[ "collide-edge-work:15", "collide-edge-work:16", "collide-edge-work:18", "collide-edge-hold-list:10" ],
+  "synthetic_host_geometry_and_hold_retry_passed":true,
+  "repaired_candidate_3dsx_sha256":"2a20e8895338121853ca059f3d0dd105320dcd914429134604a8bc8e81630c5a",
+  "repaired_candidate_elf_sha256":"9de10efa095d40733194db3c9868f22b61ba9113cdb5aa7b43e8a2dccd4e8608",
+  "arm_relink_passed":true,
+  "cold_runtime_repair_verified":false,
+  "original_ledge_grab_playthrough_verified":false,
+  "physical_console_tested":false
+}

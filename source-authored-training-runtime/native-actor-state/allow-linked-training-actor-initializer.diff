@@ -1,0 +1,56 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -581,6 +581,53 @@
+ 	return 0;
+ }
+ 
++/* The stock birth request owns all timing, permissions and placement.
++ * Its two valid? checks cannot recognize linked ARM text as a GOAL
++ * function. Admit only a real actor with a registered native initializer
++ * after matching the original Training entity, link, and active level. */
++static int source_actor_span(uint32_t p,size_t n)
++{
++	return gk_ee_base && p>=0x10000u && !(p&3u) && n<=GK_EE_SIZE && p<=GK_EE_SIZE-n;
++}
++static uint32_t source_actor_word(uint32_t p)
++{
++	uint32_t v=0;
++	if(source_actor_span(p,4))memcpy(&v,gk_ee_base+p,4);
++	return v;
++}
++uint32_t gk_source_training_valid_actor(uint32_t kind,uint32_t proc,uint32_t entity)
++{
++	const uint32_t process=gk_type_offset("process"),type=gk_type_offset("type");
++	const uint32_t et=gk_type_offset("entity-actor"),lv=gk_type_offset("level");
++	const int train=gk_sym_index("training"),active=gk_sym_index("active");
++	if(!process||!type||!et||!lv||train<0||active<0||
++	   kind<GK_TYPE_OFF||kind>=GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ||
++	   (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ||source_actor_word(kind-4)!=type||
++	   !type_is_a(kind,process)||!source_actor_span(proc,112)||
++	   source_actor_word(proc-4)!=kind||!source_actor_span(entity,56)||
++	   source_actor_word(entity-4)!=et||source_actor_word(entity+52)!=kind)
++	  return 0;
++	const uint32_t link=source_actor_word(entity+20),level=source_actor_word(link+16);
++	if(!source_actor_span(link,64)||source_actor_word(link+8)!=entity||
++	   source_actor_word(link+60)!=source_actor_word(entity+44)||
++	   !source_actor_span(level,48)||source_actor_word(level-4)!=lv||
++	   source_actor_word(level)!=sym_cell_off(train)||source_actor_word(level+16)!=sym_cell_off(active))
++	  return 0;
++	const uint32_t init=type_obj(kind)->methods[11];
++	if(!init)return 0;
++	const uint32_t addr=(uint32_t)(uintptr_t)gk_ee_base+init;
++	const char prefix[]="(method init-from-entity! ";
++	for(int i=0;i<GK_FUNC_COUNT;++i)
++	  if(gk_func_table[i]==addr&&!strncmp(gk_func_names[i],prefix,sizeof(prefix)-1u))
++	  {
++	    static unsigned reports;
++	    if(reports++<24u)gk_logf("SOURCE original Training actor admitted: AID=%lu %s",
++	                             (unsigned long)source_actor_word(entity+44),gk_func_names[i]);
++	    return 1;
++	  }
++	return 0;
++}
++
+ static void types_build(void)
+ {
+ 	uint32_t type_of_type = gk_type_offset("type");

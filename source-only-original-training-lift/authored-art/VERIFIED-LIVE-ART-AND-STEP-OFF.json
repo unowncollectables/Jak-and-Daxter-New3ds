@@ -1,0 +1,21 @@
+{
+  "candidate_sha256": "d6a124c15053fe0b6a978ffa6318f8591c0a8d186ebc35728d7a3576cd22aa18",
+  "environment": "Azahar, scoped original lift test",
+  "isolated_start": true,
+  "original_unlit": true,
+  "original_lit": true,
+  "ruler": {
+    "active_observations": 25,
+    "maximum_root_error_m": 0.00015,
+    "verified": true,
+    "visited_knot_spans": [
+      0,
+      1,
+      2
+    ],
+    "worst_frame": 9227
+  },
+  "normal_pad_step_off": true,
+  "standing_state_at_step_off": "ba4c4",
+  "physical_hardware": false
+}

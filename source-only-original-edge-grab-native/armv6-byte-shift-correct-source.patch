@@ -1,0 +1,67 @@
+--- a/goalc/compiler/IR_armv6.cpp
++++ b/goalc/compiler/IR_armv6.cpp
+@@ -1429,48 +1429,23 @@
+     case Kind::VPSLLDQ: {
+       // byte-shift the whole 16 bytes by imm (0..15) toward LSB (SRL)
+-      // or MSB (SLL); vacated bytes zero. Stack temp + memmove-style
+-      // halfword copies keep it simple.
++      // or MSB (SLL); vacated bytes zero. Two separate scratch halves
++      // preserve the source even when the virtual registers alias.
+       gen->ins("push {r0, r1}");
+       gen->ins("sub sp, sp, #32");
+       gen->ins(fmt::format("vstmia sp, {{{}-{}}}", SL(src, 0), SL(src, 3)));
+-      int n = imm;
+-      if (n > 15) n = 16;
+-      if (m_kind == Kind::VPSRLDQ) {
+-        // dst byte j = src byte j - imm (j >= imm), else 0
+-        for (int j = 0; j < 16; j++) {
+-          int from = j - n;
+-          if (from >= 0 && (from & 1) == 0 && n > 0) {
+-            gen->ins(fmt::format("ldrh r0, [sp, #{}]", from));
+-            gen->ins(fmt::format("strh r0, [sp, #{}]", 16 + j));
+-          } else if (from >= 0 && (from & 1) == 1) {
+-            // odd source byte: read the containing halfword and take the
+-            // high byte (little-endian)
+-            gen->ins(fmt::format("ldrh r0, [sp, #{}]", from - 1));
+-            gen->ins("lsr r0, r0, #8");
+-            gen->ins(fmt::format("strb r0, [sp, #{}]", 16 + j));
+-          } else {
+-            gen->ins(fmt::format("mov r0, #0"));
+-            gen->ins(fmt::format("strb r0, [sp, #{}]", 16 + j));
+-          }
+-        }
+-      } else {
+-        // dst byte j = src byte j + imm (j + imm < 16), else 0
+-        for (int j = 0; j < 16; j++) {
+-          int from = j + n;
+-          if (from < 16 && (from & 1) == 0 && n > 0) {
+-            gen->ins(fmt::format("ldrh r0, [sp, #{}]", from));
+-            gen->ins(fmt::format("strh r0, [sp, #{}]", 16 + j));
+-          } else if (from < 16 && (from & 1) == 1) {
+-            gen->ins(fmt::format("ldrh r0, [sp, #{}]", from - 1));
+-            gen->ins("lsr r0, r0, #8");
+-            gen->ins(fmt::format("strb r0, [sp, #{}]", 16 + j));
+-          } else {
+-            gen->ins(fmt::format("mov r0, #0"));
+-            gen->ins(fmt::format("strb r0, [sp, #{}]", 16 + j));
+-          }
+-        }
+-      }
+-      gen->ins(fmt::format("vldmia sp!, {{{}-{}}}", SL(dst, 0), SL(dst, 3)));
+-      // vldmia ! increments sp by 16; pop restores r0/r1
++      int n = imm > 15 ? 16 : imm;
++      for (int j = 0; j < 16; ++j) {
++        const int from = m_kind == Kind::VPSRLDQ ? j + n : j - n;
++        if (from >= 0 && from < 16) {
++          gen->ins(fmt::format("ldrb r0, [sp, #{}]", from));
++        } else {
++          gen->ins("mov r0, #0");
++        }
++        gen->ins(fmt::format("strb r0, [sp, #{}]", 16 + j));
++      }
++      // Read the destination half of the temporary, then release both halves.
++      gen->ins("add r12, sp, #16");
++      gen->ins(fmt::format("vldmia r12, {{{}-{}}}", SL(dst, 0), SL(dst, 3)));
++      gen->ins("add sp, sp, #32");
+       gen->ins("pop {r0, r1}");
+       return;

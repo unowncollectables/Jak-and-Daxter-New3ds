@@ -1,0 +1,203 @@
+/* Exact preview candidate. Start only the linked original Assistant near
+   her authored workshop; leave other in-range actors untouched. */
+.syntax unified
+.arch armv6k
+.fpu vfp
+.arm
+.section .text
+.global workshop_tick
+workshop_tick:
+    push {r0-r8,lr}
+    ldr ip,=0x93a400
+    cmp r0,ip
+    bne .Ltail
+    ldr r0,=0x6cac44
+    ldr r5,[r0]
+    ldr r0,=0x0816c000
+    cmp r5,r0
+    bne .Ltail
+    ldr r4,=0x28f2094
+    add r3,r5,r4
+    ldr r0,[r3,#44]
+    ldr r2,=15731
+    cmp r0,r2
+    bne .Ltail
+    ldr r0,[r3,#20]
+    ldr ip,=0x2a39560
+    cmp r0,ip
+    bne .Ltail
+    add r6,r5,r0
+    ldr r0,[r6,#8]
+    cmp r0,r4
+    ldreq r0,[r6,#60]
+    cmpeq r0,r2
+    bne .Ltail
+    ldr r0,[r6,#16]
+    ldr r2,=0x65e34
+    cmp r0,r2
+    bne .Ltail
+    add ip,r5,r2
+    ldr r0,[ip,#16]
+    ldr r2,=0x1c48
+    cmp r0,r2
+    ldreq r0,[ip,#0x174]
+    ldr r2,=0x3430
+    cmpeq r0,r2
+    bne .Ltail
+    ldr r3,=0x2110
+    ldr r0,[r5,r3]
+    cmp r0,#0x10000
+    blo .Ltail
+    cmp r0,#0x3f00000
+    bhs .Ltail
+    add ip,r5,r0
+    ldr r0,[ip,#0x6c]
+    cmp r0,#0x10000
+    blo .Ltail
+    cmp r0,#0x3f00000
+    bhs .Ltail
+    add r3,r5,r0
+    add r3,r3,#12
+    add ip,r5,r4
+    add ip,ip,#28
+    vpush {d0-d7}
+    vldmia r3,{s0-s2}
+    vldmia ip,{s3-s5}
+    vsub.f32 s0,s0,s3
+    vsub.f32 s1,s1,s4
+    vsub.f32 s2,s2,s5
+    vmul.f32 s0,s0,s0
+    vmla.f32 s0,s1,s1
+    vmla.f32 s0,s2,s2
+    vldr s1,.Lradius2
+    vcmpe.f32 s0,s1
+    vmrs APSR_nzcv,fpscr
+    vpop {d0-d7}
+    bvs .Ltail
+    bhi .Ltail
+
+    ldr r7,[r6,#12]
+    cmp r7,#0x1000
+    bne .Lcollider
+    ldr r0,[r6,#56]
+    tst r0,#5
+    bne .Ltail
+    ldr r8,=0xae2900
+    ldr r0,[r8]
+    cmp r0,#0
+    bne .Ltail
+    add r0,r5,r4
+    ldr r0,[r0,#-4]
+    add r0,r5,r0
+    ldr r0,[r0,#104]
+    ldr r2,=0xf7f942f4
+    cmp r0,r2
+    bne .Ltail
+    mov r0,#1
+    str r0,[r8]
+    mov r0,#1
+    str r0,[r8,#4]
+    ldr r0,=0x1002f4
+    mov r1,r5
+    mov r2,#0
+    mov r3,#0x1000
+    vpush {d0-d7}
+    sub sp,sp,#8
+    str r4,[sp]
+    bl gk_call1
+    add sp,sp,#8
+    vpop {d0-d7}
+    mov r0,#0
+    str r0,[r8,#4]
+    ldr r7,[r6,#12]
+.Lcollider:
+    cmp r7,#0x10000
+    blo .Ltail
+    cmp r7,#0x3f00000
+    bhs .Ltail
+    add ip,r5,r7
+    ldr r0,[ip,#-4]
+    ldr r2,=0x10a710
+    cmp r0,r2
+    ldreq r0,[ip,#48]
+    cmpeq r0,r4
+    bne .Ltail
+    ldr r0,[ip,#0x6c]
+    cmp r0,#0x10000
+    blo .Ltail
+    cmp r0,#0x3f00000
+    bhs .Ltail
+    add ip,r5,r0
+    ldr r2,[ip,#0x9c]
+    cmp r2,#0x10000
+    blo .Ltail
+    cmp r2,#0x3f00000
+    bhs .Ltail
+    add ip,r5,r2
+    ldr r2,[ip]
+    cmp r2,r0
+    bne .Ltail
+    ldrsb r0,[ip,#8]
+    cmp r0,#3
+    bne .Ltail
+    ldr r0,[ip,#0x2c]
+    ldr r1,[ip,#0x30]
+    orr r0,r0,r1
+    ldr r1,[ip,#0x34]
+    orrs r0,r0,r1
+    bne .Ltail
+    ldr r0,[ip,#0x38]
+    ldr r1,=0x45800000
+    cmp r0,r1
+    bne .Ltail
+    ldr r2,=0x7fc00000
+    ldr r0,[ip,#0xc]
+    cmp r0,r2
+    ldreq r0,[ip,#0x10]
+    cmpeq r0,r2
+    ldreq r0,[ip,#0x14]
+    cmpeq r0,r2
+    bne .Ltail
+    /* Stock update-transforms! handles -2 as world root + local sphere.
+       Only choose that path while Keira's authored joint is unavailable. */
+    mov r0,#254
+    strb r0,[ip,#8]
+    ldr r2,=0xae2900
+    mov r0,#1
+    str r0,[r2,#8]
+.Ltail:
+    pop {r0-r8,lr}
+    b original_lens
+.align 2
+.Lradius2: .float 603979776.0 /* (6 * 4096)^2 */
+
+.global assistant_exact_gate
+assistant_exact_gate:
+    cmp r3,fp
+    bne .Lsage
+    ldr ip,=0x10a710
+    cmp r6,ip
+    bne .Lsage
+    ldr ip,=0x28f2094
+    cmp r5,ip
+    bne .Lsage
+    push {r0}
+    add ip,sl,r5
+    ldr ip,[ip,#44]
+    ldr r0,=15731
+    cmp ip,r0
+    bne .Lgate_done
+    add ip,sl,r6
+    ldr ip,[ip,#60]
+    ldr r0,=0xf829068c
+    cmp ip,r0
+    bne .Lgate_done
+    ldr r0,=0xae2904
+    ldr ip,[r0]
+    cmp ip,#1
+    addeq r3,fp,#8
+.Lgate_done:
+    pop {r0}
+.Lsage:
+    b unchanged_sage_gate
+.ltorg

@@ -1,0 +1,59 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -3368,6 +3368,48 @@
+ 	gk_logf("SOURCE original money state inheritance failed validation");
+ }
+ 
++
++/* The generated slice registers fuel-cell.wait/pickup before the parent's
++ * pickup state exists (method 23). Replay GOAL's exact inheritance after link:
++ * preserve the authored wait code/event and pickup code/trans/post/enter.
++ * In particular, a missing parent's exit is GOAL #f, not an ARM code word. */
++static void source_link_fuel_cell_states(void)
++{
++	const uint32_t fuel=gk_type_offset("fuel-cell");
++	const uint32_t eco=gk_type_offset("eco-collectable");
++	const uint32_t state=gk_type_offset("state");
++	const unsigned methods[]={22,23};
++	const unsigned overrides[]={(1u<<1)|(1u<<5),(1u<<1)|(1u<<2)|(1u<<3)|(1u<<4)};
++	const char *const names[]={"wait","pickup"};
++	uint32_t hooks[2][6], child[2];
++	if(!fuel||!eco||!state||!type_is_a(fuel,eco))goto reject;
++	for(unsigned i=0;i<2;++i)
++	{
++		const int name=gk_sym_index(names[i]);
++		const uint32_t parent=type_obj(eco)->methods[methods[i]];
++		child[i]=type_obj(fuel)->methods[methods[i]];
++		if(name<0||parent==child[i]||!source_actor_span(parent,32)||
++		   !source_actor_span(child[i],32)||source_actor_word(parent-4)!=state||
++		   source_actor_word(child[i]-4)!=state||
++		   source_actor_word(parent)!=sym_cell_off(name)||
++		   source_actor_word(child[i])!=sym_cell_off(name))goto reject;
++		for(unsigned k=0;k<6;++k)
++		{
++			const uint32_t from=(overrides[i]&(1u<<k))?child[i]:parent;
++			const uint32_t handler=source_actor_word(from+8+4*k);
++			if(!source_linked_state_handler(handler))goto reject;
++			hooks[i][k]=handler;
++		}
++	}
++	for(unsigned i=0;i<2;++i)
++		memcpy(gk_ee_base+child[i]+8,hooks[i],sizeof(hooks[i]));
++	gk_logf("SOURCE original fuel-cell states linked after eco-collectable; pickup exit 0x%lx event 0x%lx",
++	        (unsigned long)hooks[1][0],(unsigned long)hooks[1][5]);
++	return;
++reject:
++	gk_logf("SOURCE original fuel-cell state inheritance failed validation");
++}
++
+ void gk_run_top_level(void)
+ {
+ 	uint32_t fv = gk_func_value("top-level");
+@@ -3379,6 +3421,7 @@
+ 	gk_call1((const void*)(gk_ee_base + fv), gk_ee_base, 0,
+ 	         GK_SYMTAB_OFF, 0);
+ 	source_link_money_states();
++	source_link_fuel_cell_states();
+ 	gk_logf("GK top-level ran fv=0x%lx", (unsigned long)fv);
+ }
+ 

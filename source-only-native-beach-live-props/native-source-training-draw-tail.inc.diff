@@ -1,0 +1,34 @@
+--- a/source/native-source-training-draw-tail.inc
++++ b/source/native-source-training-draw-tail.inc
+@@ -7,9 +7,11 @@
+     const uint32_t gi=gk_sym_value("*game-info*"),target=gk_sym_value("*target*");
+     const uint32_t target_t=gk_type_offset("target"),level_t=gk_type_offset("level");
+     const uint32_t level=source_vs_word(target+472);
++    const uint32_t local=source_vs_word(level);
+     if(!target_t||!level_t||!source_vs_span(target,476)||source_vs_word(target-4)!=target_t||
+         source_vs_word(gi)!=source_lv_symbol("play")||!source_vs_span(level,48)||
+-        source_vs_word(level-4)!=level_t||source_vs_word(level)!=source_lv_symbol("training")||
++        source_vs_word(level-4)!=level_t||
++        (local!=source_lv_symbol("training")&&local!=source_lv_symbol("beach"))||
+         source_vs_word(level+16)!=source_lv_symbol("active"))return 0;
+     /* Training becomes active before the stock new-game target continues.
+      * Do not attach the supplementary actor/touch dispatch while that
+@@ -56,11 +58,13 @@
+     if(!length||length>3||level<group+0x60u||
+        level>=group+0x60u+0xa30u*length||(level-group-0x60u)%0xa30u)return GK_SYMTAB_OFF;
+     const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
+-    static bool noted;
+-    if(!noted){
+-        noted=true;
+-        gk_logf("SOURCE Training original draw context pp=%lx actors=%lx send=%lx free=%lx",
+-                (unsigned long)pp,(unsigned long)actors,(unsigned long)send,(unsigned long)release);
++    static uint32_t noted;
++    const uint32_t local=source_vs_word(level);
++    if(local!=noted){
++        noted=local;
++        gk_logf("SOURCE original gameplay draw context level=%lx pp=%lx actors=%lx send=%lx free=%lx",
++                (unsigned long)local,(unsigned long)pp,(unsigned long)actors,
++                (unsigned long)send,(unsigned long)release);
+     }
+     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+send),gk_ee_base,pp,symtab,list);
+     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+release),gk_ee_base,pp,symtab,list);

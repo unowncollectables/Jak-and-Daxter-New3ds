@@ -1,0 +1,68 @@
+--- a/main.c
++++ b/main.c
+@@ -11518,4 +11518,5 @@
+ 
+ #include "gk-cinema-voice.h"
++#include "gk-native-gameplay-audio.h"
+ #include "native-source-world.inc"
+ #include "native-source-bridge-birth.inc"
+@@ -11596,4 +11597,5 @@
+         }
+         gk_cinema_voice_pump();
++        gk_native_sfx_pump();
+         if(title_presented)source_bridge_birth_tick();
+         if(title_presented)source_commit_native_level_event();
+@@ -12925,4 +12927,5 @@
+ 		fflush(logFile);
+ 	}
++	gk_native_sfx_exit();
+ 	gk_cinema_voice_exit();
+ 	gfxExit();
+--- a/gklite_dgo.c
++++ b/gklite_dgo.c
+@@ -17,4 +17,5 @@
+ #include "gklite_dgo.h"
+ #include "gk-cinema-voice.h"
++#include "gk-native-gameplay-audio.h"
+ #include "gkmanifest.h" /* GK_SYM_COUNT / GK_TYPE_COUNT (as gklite.c) */
+ 
+@@ -1662,4 +1663,9 @@
+ 		return 0;
+ 	}
++    if ((port==0 || port==1) && fno==0 && send_off>=GK_SYMTAB_OFF &&
++        send_off<GK_EE_SIZE && send_size<=GK_EE_SIZE-send_off) {
++        if(port==0)gk_native_sfx_player(gk_ee_base+send_off,send_size);
++        else gk_native_sfx_loader(gk_ee_base+send_off,send_size);
++    }
+ 	if (port == 0 && playstr.active)
+ 	{
+--- a/gk-cinema-voice.c
++++ b/gk-cinema-voice.c
+@@ -7,5 +7,5 @@
+ enum { VOICE_CHANNEL=0, VOICE_BUFFERS=6, BLOCKS=128, PCM_SAMPLES=28*BLOCKS,
+        CSND_RING=PCM_SAMPLES*64 };
+-enum { AUDIO_NONE, AUDIO_NDSP, AUDIO_CSND };
++enum { AUDIO_NONE=GK_CINE_AUDIO_NONE, AUDIO_NDSP=GK_CINE_AUDIO_NDSP, AUDIO_CSND=GK_CINE_AUDIO_CSND };
+ static struct {
+     FILE *file;
+@@ -81,4 +81,11 @@
+ }
+ 
++int gk_cinema_voice_share_device(unsigned *exclusive_csnd)
++{
++    if(!exclusive_csnd||!voice_setup())return GK_CINE_AUDIO_NONE;
++    *exclusive_csnd=voice.cs_channel;
++    return (int)voice.backend;
++}
++
+ /* A block may only be rewritten after the looping DMA cursor has passed it.
+  * The spare block leaves one hardware update of slack on the trailing edge. */
+--- a/gk-cinema-voice.h
++++ b/gk-cinema-voice.h
+@@ -11,3 +11,6 @@
+ /* Actual speech clock, extended at the same rate through a silent authored tail. */
+ bool gk_cinema_voice_clock(uint32_t *position);
++enum { GK_CINE_AUDIO_NONE,GK_CINE_AUDIO_NDSP,GK_CINE_AUDIO_CSND };
++/* Borrow service ownership, not the exclusive cinematic channel. */
++int gk_cinema_voice_share_device(unsigned *exclusive_csnd);
+ #endif

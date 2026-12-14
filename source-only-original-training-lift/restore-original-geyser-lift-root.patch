@@ -1,0 +1,59 @@
+--- a/source/gk-native-world-joints.c
++++ b/source/gk-native-world-joints.c
+@@ -8,7 +8,9 @@
+ /* Authored frame decoding remains in the original game's live joint
+  * controller. This implements its missing world-matrix publication step. */
+ #define JOINT_MAX 128u
+-#define JOINT_KIND_COUNT 5u
++#define LIFT_JOINT_KIND 5u
++#define JOINT_KIND_COUNT 6u
++static uint32_t entity_actor_kind;
+ static uint32_t sample,kind[JOINT_KIND_COUNT],draw_kind,nodes_kind,skel_kind,anim_kind;
+ static uint32_t generate,root_tr,root_tr_plus,root_tr_world,head_matrix,head_parented,legacy;
+ static bool active;
+@@ -144,6 +146,23 @@
+ }
+ #include "native-original-swim-view.inc"
+ 
++/* The Geyser Rock eco lift carries one rigid collision mesh on the
++ * stock cspace-array root. Publish its authored rigid transform even
++ * when skin animation isn't active. The original process still owns
++ * the spline, Blue Eco behavior, and rider contact. */
++static bool publish_training_lift_root(uint32_t who, uint32_t arr)
++{
++    const uint32_t ent=rd(who+48u),root=rd(who+108u);
++    if(!type(ent,56,entity_actor_kind)||rd(ent+44u)!=17717u||
++       !type(arr,12,nodes_kind)||rd(arr)!=4u||
++       !span(arr,12u+4u*32u)||!span(root,160u))return false;
++    const uint32_t prim=rd(root+156u);
++    if(!span(prim,72u)||rd(prim)!=root||(rd(prim+8u)&255u))return false;
++    const uint32_t n0=arr+12u, cb=rd(n0+20u), a0=rd(n0+24u);
++    if(a0!=root+12u||!cb||(cb!=root_tr&&cb!=root_tr_plus&&cb!=root_tr_world))return false;
++    return root_matrix(rd(n0+16u),a0,rd(n0+28u),cb==root_tr_plus?1u:cb==root_tr_world?2u:0u);
++}
++
+ uint32_t gk_world_original_joints(uint32_t who)
+ {
+     if(active||!span(who,124)){skip_joint(who,1,active,0);return 0;}
+@@ -152,6 +171,12 @@
+     while(k<JOINT_KIND_COUNT&&(!kind[k]||kind[k]!=typ))++k;
+     if(k==JOINT_KIND_COUNT){skip_joint(who,2,typ,kind[0]);return 0;}
+     const uint32_t s=rd(who+120),a=rd(who+112),d=rd(who+116);
++    if(k==LIFT_JOINT_KIND){
++        if(!publish_training_lift_root(who,a))return 0;
++        static bool reported;
++        if(!reported){gk_logf("SOURCE authored Geyser Rock eco lift root published");reported=true;}
++        return GK_SYMTAB_OFF;
++    }
+     /* Render suppression is not a reason to discard active, typed
+        animation needed by native collision. Never clear the draw flags:
+        the following checks still require the stock active art group. */
+@@ -219,6 +244,8 @@
+        Admit its original animation to the existing world-joint service,
+        not the renderer, and leave stock contact and pickup dispatch intact. */
+     kind[4]=gk_type_offset("fuel-cell");
++    entity_actor_kind=gk_type_offset("entity-actor");
++    kind[LIFT_JOINT_KIND]=entity_actor_kind?gk_type_offset("plat-eco"):0;
+     const uint32_t entry=(uint32_t)((uintptr_t)gk_world_joint_dispatch_arm-(uintptr_t)gk_ee_base);
+     bool ok=false;
+     for(unsigned i=0;i<JOINT_KIND_COUNT;++i){

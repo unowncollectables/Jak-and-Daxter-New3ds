@@ -1,0 +1,112 @@
+/* Private QA only. Capture the original game data before either contact
+ * dispatch mutates the list. No events emitted and no guest memory written. */
+#include "gklite.h"
+#include <stdint.h>
+#include <string.h>
+
+static bool span(uint32_t p,uint32_t size)
+{
+    return gk_ee_base&&p>=0x10000u&&!(p&3u)&&size<=GK_EE_SIZE&&p<=GK_EE_SIZE-size;
+}
+static uint32_t rd(uint32_t p)
+{
+    uint32_t x=0;
+    if(span(p,4))memcpy(&x,gk_ee_base+p,4);
+    return x;
+}
+static uint32_t symbol(const char *s)
+{
+    const int64_t i=gk_sym_index(s);
+    return i<0?0u:GK_SYMTAB_OFF+(GK_SYM_RESERVED+(uint32_t)i)*GK_SYM_SLOT;
+}
+static uint32_t actor_id(uint32_t proc)
+{
+    if(!span(proc,52))return 0u;
+    const uint32_t ent=rd(proc+48);
+    if(!span(ent,52)||rd(ent-4)!=gk_type_offset("entity-actor"))return 0u;
+    return rd(ent+44);
+}
+static uint32_t target_root(uint32_t t)
+{
+    const uint32_t target_type=gk_type_offset("target");
+    if(!target_type||!span(t,476)||t!=gk_sym_value("*target*")||
+       rd(t-4)!=target_type)return 0u;
+    const uint32_t l=rd(t+472);
+    if(!span(l,24)||rd(l)!=symbol("training")||rd(l+16)!=symbol("active"))return 0u;
+    return rd(t+108);
+}
+static bool attack_state(uint32_t s)
+{
+    if(!span(s,32))return false;
+    return s==gk_sym_value("target-running-attack")||s==gk_sym_value("target-attack")||
+           s==gk_sym_value("target-attack-air")||s==gk_sym_value("target-attack-uppercut")||
+           s==gk_sym_value("target-attack-dive");
+}
+void qa_training_crate_touch(uint32_t list);
+void qa_training_crate_attack(uint32_t recipient,uint32_t entry,uint32_t from);
+void qa_training_crate_touch(uint32_t list)
+{
+    static unsigned n;
+    const uint32_t pp=gk_sym_value("*target*"),root=target_root(pp);
+    if(n>=120u||!span(root,272)||!attack_state(rd(pp+52))||list!=gk_sym_value("*touching-list*"))return;
+    const uint32_t ct=rd(list),stone=rd(root+264),motion=rd(root+268);
+    if(ct>128u||!span(list,8u+ct*16u))return;
+    unsigned target_pairs=0,authored_crate_pairs=0;
+    for(uint32_t i=0;i<ct;++i){
+        const uint32_t e=list+8u+16u*i,a=rd(e),b=rd(e+4);
+        if(a!=root&&b!=root)continue;
+        ++target_pairs;
+        const uint32_t other=a==root?b:a;
+        if(!span(other,140))continue;
+        const uint32_t proc=rd(other+136), aid=actor_id(proc);
+        if(!aid)continue;
+        if(aid==17623u||aid==17622u||aid==17627u)++authored_crate_pairs;
+        const uint32_t h=rd(e+12);
+        gk_logf("QA TRAINING CONTACT aid=%lu shape=%lx proc=%lx head=%lx p1=%lx p2=%lx pat1=%lx pat2=%lx",
+                (unsigned long)aid,(unsigned long)other,(unsigned long)proc,(unsigned long)h,
+                (unsigned long)rd(h+16u),(unsigned long)rd(h+128u),
+                (unsigned long)rd(h+112u),(unsigned long)rd(h+224u));
+    }
+    if(n<14u||target_pairs||(n%8u)==0u)
+        gk_logf("QA TRAINING CONTACT totals slot=%u raw=%lu target=%u authored-crates=%u state=%lx motion=%lx ground=%lx",
+                n,(unsigned long)ct,target_pairs,authored_crate_pairs,(unsigned long)rd(pp+52),
+                (unsigned long)motion,(unsigned long)stone);
+    ++n;
+}
+void qa_training_crate_attack(uint32_t recipient,uint32_t entry,uint32_t from)
+{
+    static unsigned n;
+    const uint32_t root=target_root(from);
+    if(n++>=96u||!span(root,272))return;
+    const uint32_t a=rd(entry),b=rd(entry+4);
+    gk_logf("QA TRAINING ATTACK sent aid=%lu receiver=%lx entry=%lx pair=%lx/%lx ground=%lx motion=%lx",
+            (unsigned long)actor_id(recipient),(unsigned long)recipient,(unsigned long)entry,
+            (unsigned long)a,(unsigned long)b,(unsigned long)rd(root+264),(unsigned long)rd(root+268));
+}
+
+void qa_training_unsupported_fg_primitive(uint32_t prim,uint32_t method);
+void qa_training_unsupported_fg_primitive(uint32_t prim,uint32_t method)
+{
+    static struct {uint32_t key,aid,role,method;} seen[48];
+    static unsigned used;
+    if(used>=sizeof seen/sizeof *seen||(method!=12u&&method!=14u)||!span(prim,20))
+        return;
+    const uint32_t target=gk_sym_value("*target*"),r=target_root(target);
+    if(!span(r,272))return;
+    const uint32_t root=rd(prim);
+    if(!span(root,140))return;
+    const uint32_t owner=rd(root+136u),aid=actor_id(owner);
+    const bool attacking=attack_state(rd(target+52u));
+    if(owner!=target&&aid!=17623u&&aid!=17622u&&aid!=17627u&&!attacking)return;
+    const uint32_t typ=rd(prim-4u),role=(owner==target?1u:0u)|(attacking?2u:0u);
+    for(unsigned i=0;i<used;++i)
+        if(seen[i].key==typ&&seen[i].aid==aid&&seen[i].role==role&&seen[i].method==method)return;
+    seen[used].key=typ;seen[used].aid=aid;seen[used].role=role;seen[used].method=method;++used;
+    const uint32_t method_addr=span(typ,16u+4u*(method+1u))&&rd(typ-4u)==gk_type_offset("type")?
+                               rd(typ+16u+4u*method):0u;
+    gk_logf("QA TRAINING FG BASE method=%lu primitive=%lx type=%lx sphere=%lx group=%lx owner=%lx aid=%lu role=%lx slot=%lx",
+            (unsigned long)method,(unsigned long)prim,(unsigned long)typ,
+            (unsigned long)gk_type_offset("collide-shape-prim-sphere"),
+            (unsigned long)gk_type_offset("collide-shape-prim-group"),
+            (unsigned long)owner,(unsigned long)aid,(unsigned long)role,(unsigned long)method_addr);
+}

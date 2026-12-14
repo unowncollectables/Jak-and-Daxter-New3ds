@@ -1,0 +1,80 @@
+.syntax unified
+.arch armv6k
+.fpu vfp
+.arm
+.global beach_eco_birth_probe
+.section .text
+/* Disposable, exact command. Call the original native actor birth method for
+   only the first original Beach Orb. Never alter save, flags, HP, or pickup. */
+beach_eco_birth_probe:
+    push {r0-r7,ip,lr}
+    ldr ip,=0x93a400
+    cmp r0,ip
+    bne finish
+    ldr r6,=0xae2eb0
+    ldr r7,[r6]
+    cmp r7,#1
+    bne finish
+    mov r0,#0
+    str r0,[r6]
+    ldr r5,=0x6cac44
+    ldr r5,[r5]
+    ldr ip,=0x0816c000
+    cmp r5,ip
+    bne finish
+    ldr r3,=0x65404
+    ldr r0,[r5,r3]
+    ldr ip,=0x2dc0
+    cmp r0,ip
+    bne finish
+    ldr r4,=0x1e06b74
+    add ip,r5,r4
+    ldr r0,[ip,#44]
+    ldr r2,=2230
+    cmp r0,r2
+    bne finish
+    ldr r0,[ip,#52]
+    ldr lr,=0x12f4f0
+    cmp r0,lr
+    bne finish
+    ldr r1,[ip,#20]
+    ldr lr,=0x2a53070
+    cmp r1,lr
+    bne finish
+    add r1,r5,r1
+    ldr lr,[r1,#8]
+    cmp lr,r4
+    ldreq lr,[r1,#16]
+    cmpeq lr,r3
+    ldreq lr,[r1,#60]
+    cmpeq lr,r2
+    ldreq lr,[r1,#12]
+    cmpeq lr,#0x1000
+    bne finish
+    ldr r0,[ip,#-4]
+    add r0,r5,r0
+    ldr r0,[r0,#104]
+    str r0,[r6,#8]
+    ldr ip,=0xf7f942f4
+    cmp r0,ip
+    bne finish
+    str r7,[r6,#4]
+    push {r1,r6}
+    ldr r0,=0x1002f4
+    mov r1,r5
+    mov r2,#0
+    mov r3,#0x1000
+    vpush {d0-d7}
+    sub sp,sp,#8
+    str r4,[sp]
+    bl gk_call1
+    add sp,sp,#8
+    vpop {d0-d7}
+    pop {r1,r6}
+    str r0,[r6,#12]
+    ldr r0,[r1,#12]
+    str r0,[r6,#16]
+finish:
+    pop {r0-r7,ip,lr}
+    b beach_eye_lens
+.ltorg

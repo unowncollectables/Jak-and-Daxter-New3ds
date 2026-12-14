@@ -1,0 +1,49 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -595,6 +595,30 @@
+ 	if(source_actor_span(p,4))memcpy(&v,gk_ee_base+p,4);
+ 	return v;
+ }
++/* The translated kernel initially bound entity-deactivate-handler to the
++ * nothing stub. The stock entity module's actual callback must unlink
++ * the allocator slot, otherwise repeated visibility retire attempts
++ * spend the actor-update budget without ever reaching later actors.
++ * Preserve native PVS, birth policy, pickup logic and persistent flags. */
++#include "gk-entity-retire.h"
++uint32_t gk_source_entity_deactivate_handler(uint32_t process, uint32_t entity)
++{
++    if(!source_actor_span(entity,56u)||
++       source_actor_word(entity-4u)!=gk_type_offset("entity-actor"))
++        return GK_SYMTAB_OFF;
++    const uint32_t l=source_actor_word(entity+20u);
++    if(!source_actor_span(l,64u)||
++       !gk_entity_retire_match(entity,source_actor_word(entity+44u),
++                               source_actor_word(l+8u),source_actor_word(l+60u),
++                               process,source_actor_word(l+12u)))
++        return GK_SYMTAB_OFF;
++    const uint32_t prev=source_actor_word(l+56u);
++    const uint32_t clear=GK_SYMTAB_OFF,next=gk_entity_retire_flags(prev);
++    memcpy(gk_ee_base+l+56u,&next,sizeof(next));
++    memcpy(gk_ee_base+l+12u,&clear,sizeof(clear));
++    return GK_SYMTAB_OFF;
++}
++
+ /* The shipped GOAL birth! fallback creates a debug viewer on this
+  * native slice for unqualified types, consuming actor memory and process
+  * slots. The additional Beach update must not populate those viewers.
+--- a/source/gkslice.s
++++ b/source/gkslice.s
+@@ -1420398,9 +1420398,10 @@
+ 	blx r12
+ .Lgk5081_1431:
+ .Lgk5081_1432:
+-	ldr r12, =__gk_symoff_nothing
+-	add r12, r12, r11
+-	ldr r3, [r10, r12]
++	@ Restore the entity module's ownership cleanup instead of the loader stub.
++	ldr r3, =gk_source_entity_deactivate_handler
++	sub r3, r3, r10
++	nop
+ .Lgk5081_1433:
+ .Lgk5081_1434:
+ 	ldr r12, =__gk_symoff_entity_deactivate_handler

@@ -1,0 +1,36 @@
+--- a/source/native-source-opening-c-release.inc
++++ b/source/native-source-opening-c-release.inc
+@@ -45,14 +45,26 @@
+     /* entity-birth-no-kill itself sets bit 3 on entry, so a released
+        reference can be seen with bit 3 clear or already set. Do not
+        clear a permanent-dead/alive link or any other status flags. */
+-    if((before_perm&~8u)==0&&source_vs_span(p,76)&&
+-       source_vs_word(p+32)==source_lv_symbol("dead")&&!source_vs_word(p+36)&&
+-       source_vs_word(p+48)==false_cell&&source_vs_word(p+52)==false_cell&&
+-       source_vs_word(p+72)==false_cell)
++    if((before_perm&~8u)==0&&p!=self&&source_vs_span(p,76)&&
++       source_vs_word(p+48)==false_cell&&source_vs_word(p+52)==false_cell)
+     {
+-        memcpy(gk_ee_base+l+12,&false_cell,4);
+-        gk_logf("SOURCE original %s birth discarded released pool link aid=%u process=%lx",
+-                sage?"Sage":"C",aid,(unsigned long)p);
++        const uint32_t status=source_vs_word(p+32),pid=source_vs_word(p+36);
++        const uint32_t next=source_vs_word(p+72);
++        const bool retired=status==source_lv_symbol("dead")&&!pid&&next==false_cell;
++        /* The restored entity allocator can reuse this pool slot for Daxter
++         * before B exits. A waiting, detached sidekick with a valid planned
++         * state cannot be the original C entity's process. Unlink the stale
++         * edge, not Daxter, and let the original request do its normal birth. */
++        const uint32_t sidekick=gk_type_offset("sidekick"),state=gk_type_offset("state");
++        const bool reused_by_daxter=!sage&&sidekick&&state&&pid&&
++            source_vs_word(p-4)==sidekick&&status==source_lv_symbol("waiting-to-run")&&
++            source_vs_span(next,32)&&source_vs_word(next-4)==state;
++        if(retired||reused_by_daxter)
++        {
++            memcpy(gk_ee_base+l+12,&false_cell,4);
++            gk_logf("SOURCE original %s birth discarded %s pool link aid=%u process=%lx",
++                    sage?"Sage":"C",reused_by_daxter?"reused":"released",aid,(unsigned long)p);
++        }
+     }
+     const uint32_t gk[5]={gk_bridge_valid_object,gk_bridge_valid_type,gk_bridge_valid_initializer,
+                           gk_bridge_valid_function,gk_bridge_valid_original};

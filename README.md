@@ -1,77 +1,58 @@
 # Jak and Daxter for New 3DS
 
-A native New Nintendo 3DS port of **Jak and Daxter: The Precursor Legacy**
-(PS2), built on the OpenGOAL decompilation. This is the heroic one of the
-three ports: a from-scratch ARM11 backend for the GOAL compiler and a
-from-scratch citro3d renderer, against a hard bar — the PS2 original runs
-at 60 fps, and this port counts as "as good as the original" only if it
-gets there too.
+An experimental native New Nintendo 3DS port of **Jak and Daxter: The
+Precursor Legacy**, built on the [OpenGOAL project](https://github.com/open-goal/jak-project).
+It uses an ARM11 backend for GOAL and a citro3d renderer. This is a work in
+progress, not a complete port or a public release.
 
-## BYO data — no game data in this repo, ever
+## What works now
 
-This repository contains **code and documents only**. No game data is
-committed, shipped, or distributed here — no disc images, and nothing
-extracted from one: no geometry, textures, audio, or text from the game.
+**Geyser Rock → Sandover Village** passed on one integrated build in
+Azahar on December 14, 2026. A fresh New Game rendered the five opening
+scenes, finished their original dialogue streams, and returned control in
+Geyser Rock. In the training run, Jak opened and crossed the original Blue Eco
+door, swam out of the training pond, earned all four Power Cells, rode the
+original lift, and used the original portal. Sandover rendered and normal
+movement resumed. The test used ordinary controller inputs and verified
+continuity across replay checkpoints; it did not use a test warp.
 
-To play, you supply an image of **your own legally obtained PS2 disc**
-(the NTSC-U release, SCUS-97124, is the reference pressing). Extraction
-happens at build/install time from your image, on your side — the same
-bring-your-own-data pattern as the OpenGOAL project itself.
+The exact application content from **Ports Builder test build 64864**
+also cold-booted in Azahar, loaded the genuine four-Cell autosave, and
+returned to playable Sandover through the original portal.
 
-## Status: Phase 0 (Dec 3, 2026)
+**Not yet verified for this build:** installation, performance, and play
+on physical New 3DS hardware, or a full playthrough beyond the training
+return. Earlier [hardware measurements](phase0/hardware-verdict-build2.md)
+were for a terrain renderer prototype, not this playable build or a
+60 FPS claim.
 
-Phase 0 asks two questions cheaply: can GOAL code become fast ARM11 code,
-and can Sandover Village render at 60 fps at 400×240 on a real New 3DS?
+## Bring your own game files
 
-- **Extractor run complete.** The OpenGOAL toolchain ran against the
-  reference disc image and produced the full level census. Sandover
-  (village1) in numbers: 667 textures (~11 MB), terrain layer 64,404 tris
-  at full detail, and — the discovery that moved the odds — visible
-  geometry coalesces into far fewer draw calls than the raw counts
-  suggest (~95 in a typical view, 242 worst). Record:
-  `phase0/extractor-run.md`.
-- **Spike 2 (renderer) measured on hardware (Dec 3, 2026).** Build 2 flies
-  a ~75-second route over the real Sandover terrain (terrain layer only,
-  checker stand-in texture — the buildings/bushes/character layers are not
-  converted yet) and logs frame rates. Nate's hardware verdicts:
-  - repeat=1 (terrain as-is): **~59 fps average** (16.91 ms; worst frame
-    33.46 ms — one periodic dropped frame is the entire gap to locked 60)
-  - repeat=3 (full-scene submission stand-in): **~44 fps average**
-  - repeat=6 (deliberate overload): ~22.5 fps, degrades without collapsing
+Use your own legally obtained PS2 disc. The reference pressing is the
+North American release, **SCUS-97124, Rev 1**. No disc images, converted
+geometry, textures, audio, saves, or installers are distributed in this
+repository.
 
-  Full record: `phase0/hardware-verdict-build2.md`. Test card:
-  `phase0/TEST-CARD.md`.
-- **Gate re-grade on real data:** Sandover-class scenes at locked 60 now
-  rated ~60% (up from ~45%); whole-game 60 ~15% (the tail is heavier than
-  Sandover — the lava tube carries 2.4× its geometry, the citadel 35 MB of
-  textures, so texture streaming is a Phase 1 design item); locked 30 ~90%.
-  Per Nate's gate, a solid-30 outcome is a stop-and-decide point, not a
-  pass — 60 remains the bar.
+The private test kit uses the existing
+[Ports Builder](https://github.com/unowncollectables/Ports-Builder). It
+requires the matching locally converted game files; **a raw ISO alone
+cannot build this preview yet**. See the
+[local Builder workflow](checkpoints/jak-training-local-preview/README.md).
+The main branch carries the source and verification records, not the
+private kit’s code package or an install-ready download.
 
-## What's here
+## Source and testing
 
-- `docs/phase0-scope.md` — the Phase 0 spike scope (compiler spike +
-  Sandover renderer spike).
-- `research/` — two rounds of deep-research dossiers (compiler routes,
-  vector-math benchmarks, renderer data, 60 fps analysis, citro3d notes,
-  and the gap hunt).
-- `phase0/` — the work log, the extractor run record, the FR3 inspection /
-  frame-simulation / conversion tools (`phase0/tools/`, source only), the
-  Spike 2 skeleton source (`phase0/spike2/`), the test card, and the
-  hardware verdicts.
-
-## Upstream
-
-The decompilation is not vendored in this repo:
-
-- [open-goal/jak-project](https://github.com/open-goal/jak-project) — the
-  OpenGOAL decompilation and toolchain this port's compiler work builds on.
+- [Training-route evidence](checkpoints/private-training-route-proof/azahar-training-evidence.json)
+  and [fresh New Game evidence](checkpoints/private-training-route-proof/azahar-fresh-opening-evidence.json).
+- [Verification tool and tests](checkpoints/private-training-route-proof/README.md).
+- [Original pond crash fix and build guard](checkpoints/jak-training-original-pond-statics/README.md).
+- [Early renderer and extractor work](phase0/extractor-run.md),
+  [Phase 0 scope](docs/phase0-scope.md), and [technical research](research/).
 
 ## Licence
 
-This repo's own port code, tools, and documents are Nate's project work.
-The upstream OpenGOAL project (jak-project) is MIT-licensed; code derived
-from it carries that licence's terms, and this repo will carry the
-corresponding licence text alongside any such code when it lands. No
-licence here grants any rights to Jak and Daxter game data, which remains
-Sony/Naughty Dog's and is never distributed here.
+The port code, tools, and project documents are Nate's project work.
+OpenGOAL is MIT-licensed; derived code retains the applicable upstream
+licence terms. This project does not grant rights to the original game
+data.

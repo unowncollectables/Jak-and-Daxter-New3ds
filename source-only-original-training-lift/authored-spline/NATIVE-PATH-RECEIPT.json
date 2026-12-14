@@ -1,0 +1,21 @@
+{
+  "candidate_sha256": "a826ce65f4964c40c1e02f2f1c665fe2826471e920b433eeec43ad6305219fe0",
+  "linked_and_host_fixture_passed": true,
+  "environment": "Azahar, scoped lift fixture with a single isolated start followed by normal pickup, jump, and controls",
+  "independent_curve_comparison": {
+    "active_observations": 25,
+    "maximum_root_error_m": 0.000113,
+    "verified": true,
+    "visited_knot_spans": [
+      0,
+      1,
+      2
+    ],
+    "worst_frame": 9218
+  },
+  "valid_rider_at_lower_approach": true,
+  "original_art_render_passed": false,
+  "normal_dismount_verified": false,
+  "whole_course_certified": false,
+  "physical_hardware": false
+}

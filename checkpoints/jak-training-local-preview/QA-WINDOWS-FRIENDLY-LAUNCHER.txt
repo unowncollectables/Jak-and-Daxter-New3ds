@@ -1,0 +1,2 @@
+The preview entry point verified the real local 889-file checklist and provisional code hash with the existing engine.
+Raw ISO and disk-root outputs were refused. No output tree or install was attempted by this wrapper test.

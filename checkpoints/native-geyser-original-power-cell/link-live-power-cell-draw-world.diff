@@ -1,0 +1,19 @@
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -185,6 +185,7 @@
+ #include "native-source-training-iris.inc"
+ #include "native-source-training-money.inc"
+ #include "native-source-training-crates.inc"
++#include "native-source-training-power-cell.inc"
+ static bool source_render_world(float t)
+ {
+     if(!gk_ee_base||!boot_target)return false;
+@@ -231,7 +232,7 @@
+             source_training_pond_bind();
+         }
+         source_load_heroes();
+-        if(stage==TRAIN){source_iris_load();source_money_load();source_crates_load();}
++        if(stage==TRAIN){source_iris_load();source_money_load();source_crates_load();source_power_cell_load();}
+         source_world_id=(int)stage;
+         source_world_frames=0;
+         Mtx_PerspTilt(&projection,C3D_AngleFromDegrees(60.f),C3D_AspectRatioTop,0.5f,900.0f,false);

@@ -1,0 +1,11 @@
+--- a/source/gkslice.s
++++ b/source/gkslice.s
+@@ -53249,6 +53249,8 @@
+ 	add r12, r10, r3
+ 	ldr r3, [r12, #8]
+ .Lgk379_45:
++	cmp r3,r11 @ no native exit handler on this state frame
++	beq .Lgk379_50
+ .Lgk379_46:
+ 	add r12, r10, r3
+ 	blx r12

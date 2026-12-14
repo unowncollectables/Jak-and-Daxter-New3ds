@@ -1,0 +1,37 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -1794,7 +1794,10 @@
+  * ================================================================ */
+ #include <setjmp.h>
+ 
+-#define GT_MAX        64
++/* Actor resumes are now driven by the original visibility list. Geyser Rock
++ * has 152 authored objects before kernel/player/ambient threads. Slots are
++ * metadata only; each 64 KiB ARM stack is still allocated on its first use. */
++#define GT_MAX        192
+ #define GT_STACK      (64u * 1024u)
+ #define TH_PROCESS    GKF(8u)   /* thread fields (type-relative, Build 78: GKF) */
+ #define TH_PC         GKF(24u)
+@@ -1823,6 +1826,7 @@
+ static gt_rec gt_recs[GT_MAX];
+ static gt_rec* gt_stack[32];
+ static int gt_depth;
++static unsigned gt_live_peak;
+ uint32_t gk_thread_starts, gk_thread_suspends, gk_thread_resumes;
+ static uint32_t gt_bootstrap_val, gt_deactivate_id = 10u;
+ 
+@@ -1941,6 +1945,14 @@
+ 	r->ctx.lr = 0;
+     r->owner_pid=r->pp<GK_EE_SIZE&&gt_valid_word(r->pp+PR_PID)?ee32(r->pp+PR_PID):0u;
+ 	r->live = 1;
++	unsigned live=0;
++	for(int i=0;i<GT_MAX;++i)live+=(unsigned)(gt_recs[i].live!=0);
++	if(live>gt_live_peak)
++	{
++		gt_live_peak=live;
++		if(live>=64u&&!(live&15u))
++			gk_logf("GK original actor host-thread peak %u/%u",live,(unsigned)GT_MAX);
++	}
+ 	gk_thread_starts++;
+ }
+ 

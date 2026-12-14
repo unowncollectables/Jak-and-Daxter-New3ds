@@ -1,0 +1,16 @@
+--- a/source/native-source-training-power-cell.inc
++++ b/source/native-source-training-power-cell.inc
+@@ -19,9 +19,12 @@
+     mIdent(c->attach_off);
+     if(loadMercFor(c,"sdmc:/jak3ds/fuel-cell-lod0.j3dm",c->name)&&
+        loadAnimFor(c,"sdmc:/jak3ds/fuel-cell-lod0.j3da","fuel-cell-idle")&&
+-       c->frames==31&&c->joints==10&&c->bones==10&&c->vcount==899&&c->icount==2160&&c->dcount==2&&
++       c->frames==31&&c->joints==10&&c->bones==c->joints+1&&c->vcount==899&&c->icount==2160&&c->dcount==2&&
+        !strcmp(c->clip,"fuel-cell-idle")&&source_world_inline_textures("fuel-cell-lod0.j3dl",c))
++    {
+         source_cell_char=slot;
++        gk_logf("SOURCE original Power Cell mesh and idle admitted with native palette");
++    }
+ }
+ static void source_power_cell_draw(uint32_t level,const C3D_Mtx *camera)
+ {

@@ -1,0 +1,92 @@
+--- a/source/gk-stock-foreground-mesh.c
++++ b/source/gk-stock-foreground-mesh.c
+@@ -1,6 +1,7 @@
+ #include "gklite.h"
+ #include "foreground-mesh.h"
+ #include "gk-training-rider-probe.h"
++#include "gk-training-stock-lift-spline.h"
+ #include <string.h>
+ #include <math.h>
+ #ifndef GK_FG_MESH_QA
+@@ -181,6 +182,37 @@
+     return 1;
+ }
+ 
++/* Scope the scalar evaluator to the single authored Geyser Rock lift.
++ * Timing, phase easing, mirrored travel, and all motion/rider events
++ * remain owned by the original process. No replacement control points. */
++static uint32_t stock_lift_curve_type;
++uintptr_t gk_training_lift_original_curve_eval;
++extern void gk_training_lift_curve_arm(void);
++uint32_t gk_training_lift_curve_eval(uint32_t curve,uint32_t out,uint32_t sample_bits)
++{
++    if(!stock_lift_curve_type||!span(curve,28u)||word(curve-4u)!=stock_lift_curve_type||
++       (word(curve)&16u)||!span(out,16u))return 0;
++    const uint32_t proc=word(curve+8u);
++    if(!stock_lift_type||!span(proc,116u)||word(proc-4u)!=stock_lift_type)return 0;
++    const uint32_t ent=word(proc+48u);
++    if(!span(ent,56u)||word(ent-4u)!=stock_lift_entity||word(ent+44u)!=17717u)return 0;
++    const uint32_t verts=word(curve+12u),knots=word(curve+20u);
++    if(word(curve+16u)!=6u||word(curve+24u)!=10u||!span(verts,96u)||!span(knots,40u))return 0;
++    float v[6][4],k[10],f,w[4];
++    memcpy(v,gk_ee_base+verts,sizeof v);memcpy(k,gk_ee_base+knots,sizeof k);
++    memcpy(&f,&sample_bits,sizeof f);
++    if(!gk_training_eval_authored_spline(v,k,f,w))return 0;
++    memcpy(gk_ee_base+out,w,sizeof w);
++    static unsigned logged;
++    const unsigned bit=f>=.995f?2u:f>=k[5]?4u:1u;
++    if(!(logged&bit)){
++        logged|=bit;
++        gk_logf("SOURCE authored Training eco lift spline evaluated phase=%.5f xyz=%.5f,%.5f,%.5f",
++                (double)f,(double)w[0]/4096.0,(double)w[1]/4096.0,(double)w[2]/4096.0);
++    }
++    return 1;
++}
++
+ /* Generated GOAL reserves input/callee frames. Match other native leaf
+  * callbacks and enter through an ARM wrapper rather than a Thumb address. */
+ extern void gk_add_stock_foreground_mesh_arm(void);
+@@ -230,5 +262,14 @@
+             *slot=bind;
+         }
+     }
++    stock_lift_curve_type=gk_type_offset("curve-control");
++    const uint32_t eval=gk_func_value("(method eval-path-curve! curve-control)");
++    if(stock_lift_type&&eval&&span(stock_lift_curve_type,72u)&&word(stock_lift_curve_type-4u)==meta){
++        uint32_t *slot=(uint32_t*)(gk_ee_base+stock_lift_curve_type+68u);
++        if(*slot==eval){
++            gk_training_lift_original_curve_eval=(uint32_t)((uintptr_t)gk_ee_base+eval);
++            *slot=(uint32_t)((uintptr_t)gk_training_lift_curve_arm-(uintptr_t)gk_ee_base);
++        }
++    }
+     return installed;
+ }
+--- a/source/gk-stock-foreground-mesh-arm.s
++++ b/source/gk-stock-foreground-mesh-arm.s
+@@ -59,4 +59,26 @@
+     bx lr
+ .size gk_training_rider_detect_arm,.-gk_training_rider_detect_arm
+ .ltorg
++/* curve-control eval uses GOAL soft-float bits in r2 and returns
++ * the original output vector pointer. Other curves stay original. */
++.global gk_training_lift_curve_arm
++.type gk_training_lift_curve_arm,%function
++gk_training_lift_curve_arm:
++    push {r0-r5,r8,lr}
++    mov r5,sp
++    bic sp,sp,#7
++    bl gk_training_lift_curve_eval
++    mov sp,r5
++    cmp r0,#0
++    bne 3f
++    ldr ip,=gk_training_lift_original_curve_eval
++    ldr ip,[ip]
++    pop {r0-r5,r8,lr}
++    bx ip
++3:
++    pop {r0-r5,r8,lr}
++    mov r0,r1
++    bx lr
++.size gk_training_lift_curve_arm,.-gk_training_lift_curve_arm
++.ltorg
+ .section .note.GNU-stack,"",%progbits

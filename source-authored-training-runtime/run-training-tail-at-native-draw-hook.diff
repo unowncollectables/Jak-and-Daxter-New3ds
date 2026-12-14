@@ -1,0 +1,20 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11604,7 +11604,9 @@
+             uint32_t pid=0,old_post=0;
+             const uint32_t scoped=source_open_scoped_target_post(&pid,&old_post);
+             source_opening_check_c_release();
++            const uint32_t native_draw_hook=source_training_begin_native_draw_tail();
+             source_native_dispatch_allow_original_opening(kdisp,ee,symtab);
++            source_training_end_native_draw_tail(native_draw_hook);
+             source_opening_end_c_release();
+             source_open_restore_target_post(scoped,pid,old_post);
+         }
+@@ -11625,7 +11627,6 @@
+         gk_cinema_voice_pump();
+         if(title_presented)source_bridge_birth_tick();
+         if(title_presented)source_commit_native_level_event();
+-        if(title_presented)source_training_stock_draw_tail();
+         gs_frame* f = gs_last_frame();
+         if((frames&7u)==0)
+             (void)gk_source_field_journal();

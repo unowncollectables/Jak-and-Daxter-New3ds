@@ -1,0 +1,8 @@
+{
+  "static_bytes": 953508,
+  "validated_relocations": 28551,
+  "training_wave_ptr": "0xf4c24",
+  "waves": 3,
+  "normal_scale": 1.0,
+  "pair_pool_start": "0xf4cb0"
+}

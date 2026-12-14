@@ -1,0 +1,23 @@
+--- a/source/native-source-training-draw-tail.inc
++++ b/source/native-source-training-draw-tail.inc
+@@ -67,14 +67,12 @@
+                 (unsigned long)local,(unsigned long)pp,(unsigned long)actors,
+                 (unsigned long)send,(unsigned long)release);
+     }
+-    /* The existing Training path requires this supplemental touching-list
+-     * tail. Beach already has ordinary target movement through the native
+-     * physics path. Restore its actor population here without a second
+-     * touch send/free phase until that area's stock dispatch is qualified. */
+-    if(local==source_lv_symbol("training")){
+-        (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+send),gk_ee_base,pp,symtab,list);
+-        (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+release),gk_ee_base,pp,symtab,list);
+-    }
++    /* Preserve the order of the stock draw tail: send genuine overlap
++     * events then free that frame's entries, before the authored actor
++     * update below. This hook is only installed for active, playable
++     * Training or Beach with no competing stock draw owner. */
++    (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+send),gk_ee_base,pp,symtab,list);
++    (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+release),gk_ee_base,pp,symtab,list);
+     /* The stock debug switch skips optional compaction, while retaining
+      * real actor births, kills, budgets, authored visibility and touch
+      * dispatch. Do not let the PS2 relocation pass move ARM pinned

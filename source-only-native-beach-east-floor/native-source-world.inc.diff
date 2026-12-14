@@ -1,0 +1,13 @@
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -15,7 +15,9 @@
+ {
+     source_waves=false;
+     source_wave_last=0xffffffffu;
+-    if(num_chunks!=1)return;
++    /* Optional authored terrain sectors follow the original wave
++     * chunk. Only that exact first chunk may own animated wave indices. */
++    if(num_chunks<1)return;
+     j3d_chunk *c=chunks;
+     if(c->dcount!=75||c->icount!=SOURCE_WAVE_END)return;
+     j3d_draw *tail=c->draws+74,*near=c->draws+2;

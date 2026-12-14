@@ -1,0 +1,22 @@
+--- a/source/gk-native-world-joints.c
++++ b/source/gk-native-world-joints.c
+@@ -8,7 +8,7 @@
+ /* Authored frame decoding remains in the original game's live joint
+  * controller. This implements its missing world-matrix publication step. */
+ #define JOINT_MAX 128u
+-#define JOINT_KIND_COUNT 4u
++#define JOINT_KIND_COUNT 5u
+ static uint32_t sample,kind[JOINT_KIND_COUNT],draw_kind,nodes_kind,skel_kind,anim_kind;
+ static uint32_t generate,root_tr,root_tr_plus,root_tr_world,head_matrix,head_parented,legacy;
+ static bool active;
+@@ -204,6 +204,10 @@
+     /* The switch's stock collision mesh follows joint four. Without a
+        published world transform it cannot contribute to stock contact. */
+     kind[3]=gk_type_offset("warp-gate-switch");
++    /* The original fuel-cell sphere is attached to authored joint 3.
++       Admit its original animation to the existing world-joint service,
++       not the renderer, and leave stock contact and pickup dispatch intact. */
++    kind[4]=gk_type_offset("fuel-cell");
+     const uint32_t entry=(uint32_t)((uintptr_t)gk_world_joint_dispatch_arm-(uintptr_t)gk_ee_base);
+     bool ok=false;
+     for(unsigned i=0;i<JOINT_KIND_COUNT;++i){

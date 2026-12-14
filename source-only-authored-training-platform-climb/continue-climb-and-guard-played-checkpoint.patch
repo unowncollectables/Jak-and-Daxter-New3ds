@@ -1,0 +1,192 @@
+--- a/qa/verify-warm-native-post-iris-cell.py
++++ b/qa/verify-warm-native-post-iris-cell.py
+@@ -3,7 +3,12 @@
+ import json,math,os,re,sys,time
+ l=Path(sys.argv[1]); log=l/'emulator.log'; fifo=l/'control'
+ stage=l/'home/share/azahar-emu/sdmc/jak3ds'; game=stage/'jakp0-s2-log.txt'
+-def text(p):return p.read_text(errors='replace') if p.exists() else ''
++def text(p):
++    # Azahar writes receipts in pieces. A pattern ending at a transient
++    # partial line must not be mistaken for an observed game state.
++    if not p.exists():return ''
++    return p.read_text(errors='replace').rpartition('\n')[0]+'\n'
++
+ def command(c,pat=r'^QA READY frame (\d+)$',timeout=265):
+     if re.fullmatch(r"(?:[0-9a-f]+ \d+ \d+|p -?\d+ -?\d+ [0-9a-f]+ \d+ \d+)",c):
+         with (l/"normal-inputs.log").open("a") as receipts:
+@@ -144,6 +149,9 @@
+         for i in range(tries):
+             current=witness(); assert ' name=2af8 ' in current,current
+             if ' state=bbeb4 ' in current:
++                health=re.findall(r'^QA ORIGINAL HEALTH frame=\d+ current=([.\d]+) max=.+$',text(log),re.M)
++                if health and float(health[-1])<=0:
++                    raise RuntimeError(('Original damage/death, not a training hint',goal,current))
+                 watch_hint(('Original training hint en route to vent', goal),True)
+                 continue
+             x,y,z=rr(current); tx,ty,tz,kind=goal
+@@ -201,8 +209,10 @@
+         path=l/'shots'/f'f{frame:06}.ppm'
+         assert path.stat().st_size==576015,path
+         return path
+-    def walk_path(path, name=None):
++    def walk_path(path, name=None, start_at=0):
++        took_upper_platforms=False
+         for i,g in enumerate(path):
++            if i < start_at or (took_upper_platforms and 9<i<18):continue
+             goalx,goaly,goalz,mode=g
+             xr,yr,zr=rr(witness())
+             threshold=1.04 if mode=='jump' else 1.21
+@@ -223,6 +233,48 @@
+                         raise RuntimeError(('Jump left the authentic grass approach',witness()))
+                 if not ok:
+                     raise RuntimeError(('Original post-door lip did not admit the normal jump',witness()))
++            if name=='onward from authored pond shore to upper climb' and i==9 and os.getenv('STOCK_LIVE_KEY_SWIM_ACTIVE')=='1':
++                # The lower mathematical route aimed below stacked
++                # surfaces and ran into a real cliff on both sides.
++                # Start on the intact round platforms beside the pond:
++                # the original collision shows shelves at 22, 25, 27 m.
++                def safe_floor(goal,epsilon=.60):
++                    assert steer_step(goal,epsilon,tries=14),('Original stone platform approach missing',goal,witness())
++                    command('0 24 0')
++                    st,row=state(); x,y,z=rr(row)
++                    assert st in ('ba174','baa14','ba4c4') and y>=goal[1]-.36,(goal,row)
++                    print('Ordinary grounded position on the original platform course:',row,
++                          command('F',r'^QA COAST FLOOR .+$'),flush=True)
++                for g0 in ((-1269.50,17.32,928.5,'walk'),
++                           (-1269.25,17.36,923.9,'walk')):
++                    safe_floor(g0)
++                for launch,landing in (
++                        ((-1269.38,17.36,923.8,'walk'),(-1271.45,925.78,21.25)),
++                        ((-1271.10,17.20,922.9,'walk'),(-1271.95,925.25,21.25))):
++                    safe_floor(launch)
++                    ok=high_jump(*landing)
++                    print('Ordinary jump onto the original first round platform:',landing,ok,witness(),flush=True)
++                    if ok:
++                        check_replay('actual-original-first-round-platform')
++                        capture()
++                        break
++                    if rr(witness())[1]<16.55:
++                        raise RuntimeError(('Fell from the approach to the first round platform',witness()))
++                else:raise RuntimeError(('The first visible round platform is not yet walkable',witness()))
++                safe_floor((-1270.35,21.96,927.16,'walk'))
++                assert high_jump(-1266.7,930.38,24.35),('Next original platform landing not established',witness())
++                print('Ordinary jump grounded on the second original platform:',witness(),flush=True)
++                check_replay('actual-original-second-round-platform')
++                for g1 in ((-1266.85,24.83,932.10,'walk'),(-1267.50,24.77,932.75,'walk')):
++                    safe_floor(g1)
++                assert high_jump(-1270.75,935.35,25.75),('Next original rock shelf landing not established',witness())
++                for g2 in ((-1271.40,26.54,935.35,'walk'),(-1272.05,26.61,936.0,'walk'),
++                           (-1272.70,26.69,936.65,'walk'),(-1273.35,26.86,936.65,'walk')):
++                    safe_floor(g2)
++                print('Original stepped platforms rejoined the measured climb route:',witness(),flush=True)
++                check_replay('actual-climbed-rock-above-the-real-pond')
++                took_upper_platforms=True
++                ok=True
+             if not ok:ok=mode=='jump' and up>1.62 and high_jump(goalx,goalz,goaly-.7)
+             if not ok:ok=steer_step(g,threshold,11)
+             if not ok and .9<goaly-rr(witness())[1]<5.:
+@@ -232,6 +284,15 @@
+                 ok=math.hypot(xr-goalx,zr-goalz)<threshold+.20 and yr>=goaly-.91
+             if not ok:raise RuntimeError(('Normal path needs a different approach',i,g,witness()))
+             if i%5==0:print('Original course',i,g,witness(),flush=True)
++            if name=='high Blue to last Cell foot floor' and i==28 and os.getenv('TRAINING_STOP_BEFORE_UPPER_HAZARD')=='1':
++                row=witness();current=rr(row)
++                assert math.dist(current,(-1311.63977,40.08496,953.15790))<.18,row
++                assert cells()[0]==3 and money()[0]==23 and flies()[0]==7
++                assert state()[0]=='ba174'
++                print('Grounded before the upper-course hazard with normal input:',row,
++                      command('F',r'^QA COAST FLOOR .+$'),capture(),flush=True)
++                check_replay('actual-upper-course-before-hazard')
++                raise SystemExit(0)
+     def eco():
+         line=command('u',r'^QA NATIVE ECO TIMER .+$')
+         m=re.search(r'active=(\d+) kind=(\d+) .* ticks=(\d+)$',line)
+@@ -266,10 +327,27 @@
+     if continuation:
+         routes=json.loads(Path(__file__).with_name('private-geyser-tutorial-post-iris-original-floor.json').read_text())
+         assert cells()[0]==3 and flies()[0]==7 and money()[0]>=13 and tasks()=={92:1,93:1,94:0,95:1}
+-        assert math.dist((x,y,z),(-1245.71,23.98,903.17))<6.,row
++        pond_bank_replay=bool(os.getenv('POND_CLIMB_REPLAY_PARENT'))
++        upper_replay=bool(os.getenv('UPPER_CLIMB_REPLAY_PARENT'))
++        mid_replay=bool(os.getenv('MID_CLIMB_REPLAY_PARENT')) and not upper_replay
++        if mid_replay:
++            assert pond_bank_replay and state()[0]=='ba174' and money()[0]==23
++            assert math.dist((x,y,z),(-1275.19104,28.89185,935.13074))<.10,row
++            print('Continuing exact ordinary upper ridge after verifying both original pedestals:',row,flush=True)
++        elif upper_replay:
++            assert pond_bank_replay and state()[0]=='ba174' and money()[0]==23
++            assert (math.dist((x,y,z),(-1312.07458,40.02299,952.38257))<.16
++                    or math.dist((x,y,z),(-1311.63977,40.08496,953.15790))<.16),row
++            print('Continuing the exact ordinary climb with Jak alive before the upper hazard:',row,flush=True)
++        elif pond_bank_replay:
++            assert math.dist((x,y,z),(-1270.46692,17.51474,933.22437))<.15,row
++            assert money()[0]==23 and state()[0]=='ba174'
++            print('Continuing the exact original playthrough above the cleared pond:',row,flush=True)
++        else:
++            assert math.dist((x,y,z),(-1245.71,23.98,903.17))<6.,row
+         original_pool_path=(os.getenv('TRAINING_PROVE_ORIGINAL_POOL')=='1'
+                             or os.getenv('STOCK_POND_ACTIVATION_ACTIVE')=='1')
+-        if original_pool_path:
++        if original_pool_path and not pond_bank_replay:
+             # In the original game the collected Cell's shelf leads down
+             # onto the pond and pontoons. The provisional western plan
+             # incorrectly attempted to walk through an overlapping rock.
+@@ -363,10 +441,57 @@
+                 assert math.dist(authored['waypoints'][0][:3],(-1268.2,17.35,923.1))<.02
+                 authored['name']='onward from authored pond shore to upper climb'
+                 active_routes=[authored,*routes[2:4]]
++            if upper_replay:
++                active_routes=[]
++                # The collision-only planner threaded the low centre seam.
++                # A real walk there took Jak's last hit point. Follow the
++                # original round stepping stones under the Orb trail.
++                def upper_safe(goal, eps=.68):
++                    walked=steer_step(goal,eps,tries=12)
++                    row=witness(); x,y,z=rr(row)
++                    hp=re.findall(r'^QA ORIGINAL HEALTH frame=\d+ current=([.\d]+) max=.+$',text(log),re.M)
++                    assert walked and hp and float(hp[-1])>0. and abs(y-goal[1])<.52,(goal,row)
++                    assert math.hypot(x-goal[0],z-goal[2])<eps+.15,(goal,row)
++                    print('Alive and grounded at the original upper climb approach:',row,
++                          command('F',r'^QA COAST FLOOR .+$'),flush=True)
++                def upper_jump(goal, min_y, label):
++                    ok=high_jump(goal[0],goal[1],min_y)
++                    row=witness()
++                    print('Ordinary jump at the original '+label+':',goal,ok,row,flush=True)
++                    assert ok,(label,row)
++                    hp=re.findall(r'^QA ORIGINAL HEALTH frame=\d+ current=([.\d]+) max=.+$',text(log),re.M)
++                    assert hp and float(hp[-1])>0.,row
++                    capture()
++                upper_safe((-1313.9,40.05,952.65,'walk'))
++                upper_safe((-1314.35,40.03,953.65,'walk'))
++                upper_jump((-1316.05,958.05),42.45,'upper first round pedestal')
++                upper_safe((-1317.4,42.95,958.75,'walk'))
++                upper_jump((-1322.55,960.12),44.45,'upper second round pedestal')
++                upper_safe((-1323.75,44.95,961.15,'walk'))
++                upper_jump((-1324.15,963.10),51.5,'double-jump shelf')
++                print('Clear of the upper hazard on the original climb shelf:',witness(),flush=True)
++                check_replay('actual-upper-double-jump-shelf')
++                # PS2 baked geometry yields two visible upper grass islands,
++                # around five metres from one walkable lip to the next.
++                # The low-layer path finder mistakenly dropped under them.
++                for g in ((-1323.75,52.41,966.0,'walk'),(-1322.25,52.37,969.0,'walk'),
++                          (-1322.25,52.30,971.0,'walk'),(-1322.25,52.24,972.46,'walk')):
++                    upper_safe(g)
++                upper_jump((-1322.25,978.86),50.80,'first original upper grass gap')
++                for g in ((-1322.25,51.16,979.75,'walk'),(-1321.75,51.30,983.50,'walk'),
++                          (-1319.75,51.25,984.25,'walk'),(-1317.10,51.12,984.32,'walk')):
++                    upper_safe(g)
++                upper_jump((-1311.45,984.25),52.15,'second original upper grass gap')
++                for g in ((-1309.75,52.73,986.0,'walk'),(-1307.5,52.46,987.25,'walk'),
++                          (-1305.25,52.28,988.0,'walk'),(-1303.75,52.24,988.75,'walk')):
++                    if cells()[0]==4:break
++                    upper_safe(g)
+             for route in active_routes:
+                 assert route['within_goal_bounds'],route['name']
+                 print('Taking next section of authentic training course:',route['name'],witness(),flush=True)
+-                walk_path(route['waypoints'],route['name'])
++                walk_path(route['waypoints'],route['name'],
++                          (21 if mid_replay else 9)
++                          if pond_bank_replay and route['name']=='onward from authored pond shore to upper climb' else 0)
+                 print('Training course result:',route['name'],witness(),capture(),flush=True)
+                 check_replay('actual-course-'+route['name'])
+             for dx,dz in ((0.,0.),(-.31,.24),(.34,0.),(0.,.33)):

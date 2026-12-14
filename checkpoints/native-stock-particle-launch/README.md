@@ -1,0 +1,2 @@
+# Training particle launch arithmetic
+Source-only checkpoint for the native effects path. Stock-derived launch credit, lock routing, level ownership, original mood tint, alpha staging, and auxiliary-layer initialization are covered by two UBSan-clean host fixtures; both translation units also compile for ARM. These helpers are not yet linked to the live emitter or renderer; this is not a visual effects pass. No game binaries or extracted retail assets.

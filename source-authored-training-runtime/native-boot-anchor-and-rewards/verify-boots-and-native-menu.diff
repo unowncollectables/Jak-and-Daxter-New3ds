@@ -1,0 +1,50 @@
+--- a/v164-native-orb-save-qa.py
++++ b/v167-exact-boots-and-orb-save-qa.py
+@@ -55,12 +55,25 @@
+ from hashlib import sha256
+ slots=guest.parent/'saves3ds'
+ def state(page,opt=None):
++ samples=[]
+  for _ in range(4):
+-  rows=re.findall(r'^PROGRESS frame=(\d+) p=([0-9a-f]+) pos=(\d+) disp=(-?\d+)/(-?\d+) option=(-?\d+)$',read(guest),re.M)
+-  if rows and tuple(map(int,rows[-1][3:5]))==(page,page) and (opt is None or int(rows[-1][5])==opt):
+-   return rows[-1]
++  row=command('y',r'^QA SOURCE PROGRESS .+$')
++  samples.append(row)
++  mt=re.search(r' screens=([0-9a-f]+),([0-9a-f]+) option=([0-9a-f]+)',row)
++  if mt and tuple(int(n,16) for n in mt.groups()[:2])==(page,page) and (opt is None or int(mt[3],16)==opt):
++   print('Read stock menu',row,flush=True)
++   return row
+   next('0 180 0')
+- raise AssertionError(('native progress',page,opt,rows[-8:]))
++ raise AssertionError(('native menu state',page,opt,samples))
++def boots():
++ observed=command('x',r'^QA JAK BOOTS DONE .+$')
++ f=re.search(r'frame=(\d+) collected=(\d+)',observed)
++ assert f and int(f[2])>=12,observed
++ values=[float(a) for a in re.findall(rf'^QA JAK BOOT VERTEX frame={f[1]} .* delta=([-0-9.]+)$',read(events),re.M)]
++ assert len(values)==int(f[2]) and -.020<=min(values)<=.035,(observed,values)
++ print(f'Rendered boot sits at {min(values)*100:+.2f} cm from the original character root',flush=True)
++ return observed
++
+ try:
+  prior={p.name:sha256(p.read_bytes()).hexdigest() for p in slots.glob('slot1.?')}
+  assert prior and not list(slots.glob('slot2.?'))
+@@ -89,6 +102,7 @@
+  next('0 95 0')
+  after=pos()
+  travel=math.hypot(after[0][0]-before[0][0],after[0][2]-before[0][2])
++ print(boots(),flush=True)
+  print('Training walk, jump, land:',before,moving,air,after,travel,flush=True)
+  command('j',r'^QA CAPTURE frame (\d+)$',timeout=20)
+ 
+@@ -152,6 +166,9 @@
+    next('100 17 82')
+   if j in (15,25,35):print(command('u',r'^QA PARTICLE OBSERVER DONE frame (\d+)$'),flush=True)
+  next('0 180 0')
++ print(boots(),flush=True)
++ print('LEDGE FINAL',pos(),flush=True)
++ print('LEDGE SCREENSHOT',command('j',r'^QA CAPTURE frame (\d+)$',timeout=20),flush=True)
+  after_ledger, final = ledger()
+  print('LEDGER AFTER',after_ledger,flush=True)
+  deltas=tuple(b-a for a,b in zip(baseline,final))

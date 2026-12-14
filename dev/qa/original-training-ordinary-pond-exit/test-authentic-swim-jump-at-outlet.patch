@@ -1,0 +1,54 @@
+--- qa/verify-warm-native-post-iris-cell.py
++++ qa/verify-warm-native-post-iris-cell.py
+@@ -301,12 +301,42 @@
+             print('Original post-Cell water entry:',row,
+                   re.findall(r'^QA WARP ABI .+$',text(log),re.M)[-1],capture(),flush=True)
+             check_replay('normal-entry-to-authored-training-pool')
++            def jump_pond_lip(tx,tz):
++                # Original swimming has a distinct A jump. The measured
++                # western contact stops flat strokes at x=-1259, y=14.
++                # Test a normal jump into the outlet, not a change to
++                # the water level, collision, player state, or input map.
++                wall=rr(witness())
++                print('At the real pond lip before pressing A:',witness(),
++                      command('F',r'^QA COAST FLOOR .+$'),pond_flags()[1],capture(),flush=True)
++                for az in (0.,.8,-.8):
++                    x,y,z=rr(witness())
++                    if x<-1260.2:
++                        return
++                    sx,sy=stick(tx-x,tz-z+az,29000)
++                    command(f'p {sx} {sy} 100 24 0')
++                    print('Authentic directional A at pond lip:',witness(),pond_flags()[1],flush=True)
++                    for _ in range(5):
++                        x,y,z=rr(witness())
++                        if x<-1260.2:
++                            print('Passed the solid pond contact using the native pad:',witness(),flush=True)
++                            check_replay('actual-past-original-pond-lip')
++                            return
++                        sx,sy=stick(tx-x,tz-z+az,29000)
++                        command(f'p {sx} {sy} 0 22 0')
++                    command('0 28 0')
++                    assert pond_flags()[0] or abs(rr(witness())[0]-wall[0])<2.6,witness()
++                print('Pond outlet after honest jump attempts:',witness(),
++                      command('F',r'^QA COAST FLOOR .+$'),pond_flags()[1],capture(),flush=True)
++                check_replay('actual-original-pond-lip-stopped')
+             for tx,tz in ((-1249.0,915.7),(-1254.4,918.4),(-1259.3,920.0),(-1263.5,921.7),(-1268.1,922.0)):
+                 for count in range(2):
+                     swimming=pond_flags()[0] if stock else False
+                     # A is the native swim-jump input; avoid automatic jumps
+                     # from the land seeker's jump recovery while crossing.
+                     if swimming and os.getenv('STOCK_LIVE_KEY_SWIM_ACTIVE')=='1':
++                        if tx==-1263.5 and -1259.5<x<-1258.0 and 13.7<y<14.4:
++                            jump_pond_lip(tx,tz)
+                         swim_aim(tx,tz)
+                     else:
+                         aim(tx,tz,.85,allow_jump=not swimming)
+@@ -315,6 +345,8 @@
+                     assert (12.6 if swimming else 14.35)<y<20.75,('Unexpected water departure',row)
+                 else:raise RuntimeError(('Original pond approach needs another controller heading',tx,tz,row))
+                 print('Normal original pond crossing:',row,command('F',r'^QA COAST FLOOR .+$'),flush=True)
++                if tx==-1259.3 and stock:
++                    check_replay('normal-stroke-to-authored-pond-lip')
+             command('0 60 0')
+             row=witness()
+             assert math.dist(rr(row),(-1268.1,17.25,922.0))<2.25 and state()[0] in ('ba174','baa14','ba4c4'),row

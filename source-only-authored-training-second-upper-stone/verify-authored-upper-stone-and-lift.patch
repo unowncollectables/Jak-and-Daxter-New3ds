@@ -1,0 +1,204 @@
+--- a/qa/verify-warm-native-post-iris-cell.py
++++ b/qa/verify-warm-native-post-iris-cell.py
+@@ -10,7 +10,7 @@
+     return p.read_text(errors='replace').rpartition('\n')[0]+'\n'
+ 
+ def command(c,pat=r'^QA READY frame (\d+)$',timeout=265):
+-    if re.fullmatch(r"(?:[0-9a-f]+ \d+ \d+|p -?\d+ -?\d+ [0-9a-f]+ \d+ \d+)",c):
++    if re.fullmatch(r"(?:[0-9a-f]+ \d+ \d+|p -?\d+ -?\d+ [0-9a-f]+ \d+ \d+|H -?\d+ -?\d+ [0-9a-f]+ \d+)",c):
+         with (l/"normal-inputs.log").open("a") as receipts:
+             receipts.write(c+"\n")
+     before=len(re.findall(pat,text(log),re.M))
+@@ -330,7 +330,17 @@
+         pond_bank_replay=bool(os.getenv('POND_CLIMB_REPLAY_PARENT'))
+         upper_replay=bool(os.getenv('UPPER_CLIMB_REPLAY_PARENT'))
+         mid_replay=bool(os.getenv('MID_CLIMB_REPLAY_PARENT')) and not upper_replay
+-        if mid_replay:
++        after_upper_spike=bool(os.getenv('AFTER_UPPER_SPIKE_REPLAY_PARENT'))
++        upper_pedestal_replay=bool(os.getenv('UPPER_SECOND_STONE_PARENT'))
++        if upper_pedestal_replay:
++            assert after_upper_spike and state()[0]=='ba174' and money()[0]==29
++            assert math.dist((x,y,z),(-1323.87354,44.94587,961.87354))<.12,row
++            print('Continuing the real upper climb grounded on the second pedestal:',row,flush=True)
++        elif after_upper_spike:
++            assert upper_replay and state()[0]=='ba174' and money()[0]==26
++            assert math.dist((x,y,z),(-1321.38940,39.99610,959.92499))<.12,row
++            print('Continuing the same run on the safe floor beyond the upper spikes:',row,flush=True)
++        elif mid_replay:
+             assert pond_bank_replay and state()[0]=='ba174' and money()[0]==23
+             assert math.dist((x,y,z),(-1275.19104,28.89185,935.13074))<.10,row
+             print('Continuing exact ordinary upper ridge after verifying both original pedestals:',row,flush=True)
+@@ -441,7 +451,25 @@
+                 assert math.dist(authored['waypoints'][0][:3],(-1268.2,17.35,923.1))<.02
+                 authored['name']='onward from authored pond shore to upper climb'
+                 active_routes=[authored,*routes[2:4]]
+-            if upper_replay:
++            if upper_pedestal_replay and os.getenv('TRAINING_TRAVERSE_AUTHORED_LOWER_UPPER_FOOTPATH')=='1':
++                # The original model has a parallel, real grass ribbon
++                # beyond the spikes. Continue the SAME normally played
++                # save on that physical ground to validate the last reward
++                # and exit independently of the optional tall shelf.
++                for gx,gz in ((-1321.3,960.9),(-1319.9,961.45),(-1318.3,962.2),
++                              (-1316.0,963.60),(-1313.90,964.00),(-1311.60,964.05)):
++                    assert steer_step((gx,39.95,gz,'walk'),.82,tries=13),(gx,gz,witness())
++                    row=witness()
++                    hp=re.findall(r'^QA ORIGINAL HEALTH frame=\d+ current=([.\d]+) max=.+$',text(log),re.M)
++                    assert hp and float(hp[-1])>0.,row
++                    print('Original clear footpath after the upper spike row:',row,
++                          command('F',r'^QA COAST FLOOR .+$'),flush=True)
++                assert 39.3<rr(witness())[1]<41.0 and rr(witness())[2]>962.85,witness()
++                capture()
++                resumes=routes[3]
++                active_routes=[]
++                walk_path(resumes['waypoints'],resumes['name'],start_at=34)
++            elif upper_replay:
+                 active_routes=[]
+                 # The collision-only planner threaded the low centre seam.
+                 # A real walk there took Jak's last hit point. Follow the
+@@ -462,13 +490,122 @@
+                     hp=re.findall(r'^QA ORIGINAL HEALTH frame=\d+ current=([.\d]+) max=.+$',text(log),re.M)
+                     assert hp and float(hp[-1])>0.,row
+                     capture()
+-                upper_safe((-1313.9,40.05,952.65,'walk'))
+-                upper_safe((-1314.35,40.03,953.65,'walk'))
+-                upper_jump((-1316.05,958.05),42.45,'upper first round pedestal')
+-                upper_safe((-1317.4,42.95,958.75,'walk'))
+-                upper_jump((-1322.55,960.12),44.45,'upper second round pedestal')
+-                upper_safe((-1323.75,44.95,961.15,'walk'))
+-                upper_jump((-1324.15,963.10),51.5,'double-jump shelf')
++                if upper_pedestal_replay:
++                    pass
++                elif not after_upper_spike:
++                    upper_safe((-1313.9,40.05,952.65,'walk'))
++                    upper_safe((-1314.35,40.03,953.65,'walk'))
++                    upper_jump((-1316.05,958.05),42.45,'upper first round pedestal')
++                    upper_safe((-1317.4,42.95,958.75,'walk'))
++                    upper_jump((-1322.55,960.12),44.45,'upper second round pedestal')
++                else:
++                    # Jak had gained three Orbs while crossing the actual
++                    # spike row but fell short of the second platform rim.
++                    # Launch from the current west floor rather than reset
++                    # him or ask for another long diagonal jump.
++                    upper_safe((-1321.35,39.99,959.94,'walk'),.45)
++                    # A stationary crouch first charges the authentic high
++                    # jump. Direct the two stock A edges early enough to
++                    # cross the pedestal lip during ascent.
++                    command('0 35 0')
++                    command('400 38 0')
++                    x,y,z=rr(witness())
++                    sx,sy=stick(-1322.83-x,960.14-z,28700)
++                    command(f'p {sx} {sy} 500 17 1')
++                    top=[rr(witness())]
++                    command(f'p {sx} {sy} 0 12 0')
++                    top.append(rr(witness()))
++                    command(f'p {sx} {sy} 100 20 0')
++                    top.append(rr(witness()))
++                    for i in range(5):
++                        x,y,z=rr(witness())
++                        if abs(x+1322.93)<.62 and abs(z-960.12)<.86 and y>45.:break
++                        sx,sy=stick(-1322.93-x,960.12-z,19400)
++                        command(f'p {sx} {sy} 0 12 0')
++                        top.append(rr(witness()))
++                    command('0 112 0')
++                    row=witness();x,y,z=rr(row)
++                    print('Corrected short jump to the original second upper platform:',top,row,flush=True)
++                    if y<44.45:
++                        upper_jump((-1323.03,960.08),44.45,'upper second round pedestal from directly below')
++                    else:
++                        assert state()[0] in ('baa14','ba174') and math.hypot(x+1322.93,z-960.12)<1.35,row
++                        capture()
++                if not upper_pedestal_replay:
++                    upper_safe((-1323.75,44.95,961.15,'walk'))
++                    upper_jump((-1324.15,963.10),51.5,'double-jump shelf')
++                elif os.getenv('TRAINING_TAKE_ACTUAL_RIGHT_SHELF')=='1':
++                    # The top cliff layer lies above the ceiling on the
++                    # near face. The original collision has a broad lower
++                    # shelf to the right of that ceiling at y49.9–50.1.
++                    # Take it around the face rather than climb through it.
++                    upper_safe((-1322.89,44.95,960.45,'walk'),.55)
++                    upper_safe((-1322.37,44.95,960.86,'walk'),.52)
++                    upper_jump((-1320.33,965.28),49.30,'right-hand intermediate shelf')
++                    upper_safe((-1320.53,50.12,966.02,'walk'),.63)
++                    upper_safe((-1321.14,50.43,966.32,'walk'),.65)
++                    upper_jump((-1323.15,966.94),51.80,'grass shelf past the overhang')
++                elif os.getenv('TRAINING_USE_CONTINUOUS_STOCK_PAD')=='1':
++                    landed=False
++                    for t,pre in (((-1324.06,963.03),94),((-1323.51,962.77),102),
++                                  ((-1324.42,962.76),110)):
++                        row=witness()
++                        assert state()[0] in ('ba174','baa14','ba4c4') and 44.40<rr(row)[1]<45.40,row
++                        command('H 0 0 0 23')
++                        command('H 0 0 400 46')
++                        command(f'H 0 0 500 {pre}')
++                        row=witness(); samples=[row];top=rr(row)[1]
++                        # Press A once, and KEEP it held across stick
++                        # corrections. The stock variable-jump code cuts
++                        # off its height ramp on even one release.
++                        for cycle in range(8):
++                            x,y,z=rr(row)
++                            st=state()[0]
++                            if y>51.59 and st in ('ba174','baa14','ba4c4'):break
++                            d=math.hypot(x-t[0],z-t[1]);sx,sy=stick(t[0]-x,t[1]-z,28000 if d>.6 else 11000)
++                            command(f'H {sx} {sy} 100 14')
++                            row=witness(); samples.append(row);top=max(top,rr(row)[1])
++                        print('Original high jump with no artificial A release:',t,'max_y',round(top,4),samples,flush=True)
++                        command('H 0 0 0 105')
++                        row=witness()
++                        if rr(row)[1]>51.50 and state()[0] in ('ba174','baa14','ba4c4'):
++                            capture();landed=True;break
++                        if not 44.40<rr(row)[1]<45.40:break
++                    assert landed,('Continuous stock A did not reach the measured lip',witness())
++                else:
++                    # The longer approach hit the shelf face early. From
++                    # the original second stone's edge, jump almost straight
++                    # up and aim late. Try the authentic mantle with A when
++                    # Jak owns the actual edge state. Never change height.
++                    passed=False
++                    for target,wait in (((-1323.85,962.90),74),((-1324.32,962.95),80),
++                                        ((-1323.50,962.80),62)):
++                        row=witness(); x,y,z=rr(row)
++                        if y<44.4 or y>45.4 or math.hypot(x+1323.7,z-961.25)>1.85:
++                            raise RuntimeError(('No grounded footing on the original second pedestal',row))
++                        command('0 26 0')
++                        command('400 45 0')
++                        command(f'500 {wait} 0')
++                        row=witness(); x,y,z=rr(row)
++                        seen=[row]
++                        for i in range(6):
++                            if y>=51.65 and math.hypot(x-target[0],z-target[1])<1.2:
++                                command('0 30 0')
++                                break
++                            sx,sy=stick(target[0]-x,target[1]-z,26400)
++                            command(f'p {sx} {sy} {"100" if i in (0,3) else "0"} {16 if i<3 else 12} 0')
++                            row=witness(); x,y,z=rr(row); seen.append(row)
++                        print('Original lip jump sampled during the rise:',target,seen,flush=True)
++                        command('0 76 0')
++                        row=witness(); x,y,z=rr(row)
++                        if y>=51.50 and state()[0] in ('ba174','baa14','ba4c4'):
++                            passed=True
++                            capture()
++                            break
++                        if 44.4<=y<=45.4:
++                            for g in ((-1323.55,44.95,961.40,'walk'),(-1323.65,44.95,961.80,'walk')):
++                                upper_safe(g,.52)
++                    assert passed,('Upper shelf mantle not yet reached by the normal pad',witness())
+                 print('Clear of the upper hazard on the original climb shelf:',witness(),flush=True)
+                 check_replay('actual-upper-double-jump-shelf')
+                 # PS2 baked geometry yields two visible upper grass islands,
+@@ -508,6 +645,16 @@
+             # terrain drop or a guest relocation as evidence the lift worked.
+             walk_path(routes[4]['waypoints'])
+             origin=rr(witness())
++            # The original platform only wakes on Blue Eco; the main floor
++            # waypoints pass west of this authentic source pickup.
++            if not (eco()[0][0] and eco()[0][1]==3):
++                for tx,tz in ((-1299.52,997.12),(-1298.91,997.14),(-1298.57,997.45)):
++                    if eco()[0][0] and eco()[0][1]==3:break
++                    aim(tx,tz,.40)
++                    if not (eco()[0][0] and eco()[0][1]==3):
++                        command('100 24 40')
++                assert eco()[0][0] and eco()[0][1]==3,('Original Blue Eco pickup for the return lift did not charge',eco()[1],actor(17616),witness())
++                print('Earned live Blue Eco near the original return lift:',eco()[1],actor(17616),witness(),flush=True)
+             print('Live authored lift approach:',origin,actor(17717),eco()[1],capture(),flush=True)
+             for lx,lz in ((-1299.3,1007.6),(-1298.98,1008.7),(-1298.9,1009.3)):
+                 if rr(witness())[1]<49:break

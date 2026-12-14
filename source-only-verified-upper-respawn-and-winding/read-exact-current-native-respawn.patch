@@ -1,0 +1,41 @@
+--- a/qa/play-read-native-death-log-ring.c
++++ b/qa/play-read-native-death-log-ring.c
+@@ -230,17 +230,17 @@
+      continue;
+    }
+    if(line[0]=='z'){
+-     uint32_t file=rd(m,0x00869324u), i=rd(m,0x00869308u),o=rd(m,0x00869300u),drop=rd(m,0x00869318u);
++     uint32_t file=0u, i=rd(m,0x00889178u),o=rd(m,0x00889170u),drop=rd(m,0x00889188u);
+      fprintf(stderr,"QA STOCK DEATH LOG ring frame=%u in=%u out=%u drop=%u handle=%x\n",step,i,o,drop,file);
+      uint32_t from=i>65536u?i-65536u:0u;
+      char word[320];
+      unsigned n=0;bool valid=true;
+      for(uint32_t j=from;j<i;++j){
+-       uint32_t off=j&65535u, raw=rd(m,0x009b10c0u+(off&~3u));
++       uint32_t off=j&65535u, raw=rd(m,0x009d3940u+(off&~3u));
+        unsigned c=(raw>>(8u*(off&3u)))&255u;
+        if(c=='\n'){
+          word[n]=0;
+-         if(valid&&(strstr(word,"DE0181")||strstr(word,"death-0181")||strstr(word,"external-art-buffer")||strstr(word,"deathcam")))
++         if(valid&&(strstr(word,"DE01")||strstr(word,"DE0202")||strstr(word,"death-0")||strstr(word,"external-art-buffer")||strstr(word,"deathcam")))
+            fprintf(stderr,"QA STOCK DEATH LOG %s\n",word);
+          n=0;valid=true;
+        }else if(c>=32u&&c<=126u&&n<319u)word[n++]=(char)c;
+@@ -255,7 +255,7 @@
+               fact=PTR(p)?RD(p+140u):0, display=RD(0x1000u+440u);
+      uint32_t holds=PTR(p)?RD(p+160u):0, power=RD(0x1000u+5216u);
+      float health=-1.f;
+-     if(PTR(fact))FLT(health,fact+56u);
++     if(PTR(fact)&&RD(fact-4u)==RD(0x1000u+28432u)&&RD(fact)==p)FLT(health,fact+60u);
+      uint32_t channel=PTR(skel)?RD(skel+12u):0, art=PTR(channel)?RD(channel+12u):0;
+      float frame=-1.f;
+      if(PTR(channel))FLT(frame,channel+16u);
+@@ -288,7 +288,7 @@
+      unsigned count=0,workers=0;
+      const uint32_t goal=RD(6704u), ds=RD(0x1000u+15376u);
+      for(unsigned i=0;i<192;i++){
+-       const uint32_t at=0x0073a6e8u+316u*i, live=rd(m,at+256u), th=rd(m,at);
++       const uint32_t at=QA_GT_TABLE+316u*i, live=rd(m,at+256u), th=rd(m,at);
+        if(!th||!live)continue;
+        ++count;
+        const uint32_t owner=rd(m,at+272u), proc_fn=rd(m,at+268u)+ee;

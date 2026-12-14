@@ -1,0 +1,50 @@
+--- a/gk-native-world-joints.c
++++ b/gk-native-world-joints.c
+@@ -8,7 +8,7 @@
+ /* Authored frame decoding remains in the original game's live joint
+  * controller. This implements its missing world-matrix publication step. */
+ #define JOINT_MAX 128u
+-static uint32_t sample,kind[3],draw_kind,nodes_kind,skel_kind,anim_kind;
++static uint32_t sample,kind[4],draw_kind,nodes_kind,skel_kind,anim_kind;
+ static uint32_t generate,root_tr,root_tr_plus,root_tr_world,head_matrix,head_parented,legacy;
+ static bool active;
+ static uint32_t look_at, joint_mod_kind, parented_symbol_cell, parented_gap;
+@@ -191,7 +191,7 @@
+ {
+     if(active||!span(who,124)){skip_joint(who,1,active,0);return 0;}
+     const uint32_t typ=rd(who-4);
+-    if(typ!=kind[0]&&typ!=kind[1]&&typ!=kind[2]){skip_joint(who,2,typ,kind[0]);return 0;}
++    if(typ!=kind[0]&&typ!=kind[1]&&typ!=kind[2]&&typ!=kind[3]){skip_joint(who,2,typ,kind[0]);return 0;}
+     const uint32_t s=rd(who+120),a=rd(who+112),d=rd(who+116);
+     /* Render suppression is not a reason to discard active, typed
+        animation needed by native collision. Never clear the draw flags:
+@@ -229,8 +229,13 @@
+     if(!n)skip_joint(who,7,rd(a+12u+20u),rd(a+12u+24u));
+     if(post_pc&&n)(void)gk_call1(post_pc,gk_ee_base,who,GK_SYMTAB_OFF,who);
+     active=false;
+-    static unsigned noted[3];
+-    const unsigned k=typ==kind[0]?0:typ==kind[1]?1:2;
++    static unsigned noted[4];
++    const unsigned k=typ==kind[0]?0:typ==kind[1]?1:typ==kind[2]?2:3;
++    if(k==3&&n){
++        static unsigned count;
++        const uint32_t joint3=rd(a+12u+3u*32u+16u);
++        if(count++<3u)gk_logf("SOURCE original fuel-cell animated collision joint3 valid=%u",mat(joint3)?1u:0u);
++    }
+     if(n&&noted[k]++<3u){
+         const uint32_t target22=count>22?rd(a+12u+32u*22u+16u):0;
+         gk_logf("SOURCE native joint packet type=%lu wrote=%u/%lu fist-valid=%u",
+@@ -272,9 +277,12 @@
+     legacy=rd(pd+84u);
+     if(!draw_kind||!nodes_kind||!skel_kind||!anim_kind||!generate||!root_tr||!head_matrix||!head_parented)return false;
+     kind[0]=gk_type_offset("target");kind[1]=gk_type_offset("crate");kind[2]=gk_type_offset("crate-buzzer");
++    /* Retail fuel-cell attaches its 1.2 m powerup sphere to authored
++       joint 3; unlike skeleton-less crates this needs the live clip. */
++    kind[3]=gk_type_offset("fuel-cell");
+     const uint32_t entry=(uint32_t)((uintptr_t)gk_world_joint_dispatch_arm-(uintptr_t)gk_ee_base);
+     bool ok=false;
+-    for(unsigned i=0;i<3;++i){
++    for(unsigned i=0;i<4;++i){
+         if(!type(kind[i],88,meta))continue;
+         gk_type_obj *t=(gk_type_obj*)(gk_ee_base+kind[i]);
+         if(t->methods[17]==legacy||t->methods[17]==entry){t->methods[17]=entry;ok=true;}

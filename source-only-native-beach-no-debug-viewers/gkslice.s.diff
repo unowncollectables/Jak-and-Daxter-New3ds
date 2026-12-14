@@ -1,0 +1,17 @@
+--- a/source/gkslice.s
++++ b/source/gkslice.s
+@@ -529239,6 +529239,14 @@
+ .Lgk2430_0:
+ .Lgk2430_1:
+ 	mov r5, r0
++	@ Scope is only active during the stock Beach draw-owner update.
++	push {r0-r3,r12,lr}
++	vpush {d0-d7}
++	bl gk_source_stock_actor_birth_allowed
++	cmp r0,#0
++	vpop {d0-d7}
++	pop {r0-r3,r12,lr}
++	beq .Lgk2430_114
+ .Lgk2430_2:
+ 	add r12, r10, r5
+ 	ldr r6, [r12, #52]

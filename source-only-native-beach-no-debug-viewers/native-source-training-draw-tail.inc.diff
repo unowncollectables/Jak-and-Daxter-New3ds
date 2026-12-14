@@ -1,0 +1,37 @@
+--- a/source/native-source-training-draw-tail.inc
++++ b/source/native-source-training-draw-tail.inc
+@@ -1,6 +1,7 @@
+ /* Run the original gameplay tail from the game's real draw-hook slot so
+  * the stock display process and GOAL symbol context stay intact. */
+ extern void gk_source_training_native_draw_hook(void);
++extern uint32_t gk_source_scope_beach_actor_births(uint32_t level);
+ static uint32_t source_training_draw_hook_level(void)
+ {
+     if(gk_source_intro_owns_level_boundaries())return 0;
+@@ -66,15 +67,24 @@
+                 (unsigned long)local,(unsigned long)pp,(unsigned long)actors,
+                 (unsigned long)send,(unsigned long)release);
+     }
+-    (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+send),gk_ee_base,pp,symtab,list);
+-    (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+release),gk_ee_base,pp,symtab,list);
++    /* The existing Training path requires this supplemental touching-list
++     * tail. Beach already has ordinary target movement through the native
++     * physics path. Restore its actor population here without a second
++     * touch send/free phase until that area's stock dispatch is qualified. */
++    if(local==source_lv_symbol("training")){
++        (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+send),gk_ee_base,pp,symtab,list);
++        (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+release),gk_ee_base,pp,symtab,list);
++    }
+     /* The stock debug switch skips optional compaction, while retaining
+      * real actor births, kills, budgets, authored visibility and touch
+      * dispatch. Do not let the PS2 relocation pass move ARM pinned
+      * process storage; isolate this from the permanent gameplay settings. */
+     const uint32_t compact=gk_sym_value("*compact-actors*");
+     if(compact&&compact!=GK_SYMTAB_OFF)gk_set_sym_value("*compact-actors*",GK_SYMTAB_OFF);
++    const bool beach=local==source_lv_symbol("beach");
++    const uint32_t scope=beach?gk_source_scope_beach_actor_births(level):0;
+     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+actors),gk_ee_base,pp,symtab,group);
++    if(beach)(void)gk_source_scope_beach_actor_births(scope);
+     if(compact&&compact!=GK_SYMTAB_OFF)gk_set_sym_value("*compact-actors*",compact);
+     return GK_SYMTAB_OFF;
+ }

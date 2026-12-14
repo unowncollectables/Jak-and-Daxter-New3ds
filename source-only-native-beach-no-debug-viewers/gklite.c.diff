@@ -1,0 +1,44 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -595,6 +595,41 @@
+ 	if(source_actor_span(p,4))memcpy(&v,gk_ee_base+p,4);
+ 	return v;
+ }
++/* The shipped GOAL birth! fallback creates a debug viewer on this
++ * native slice for unqualified types, consuming actor memory and process
++ * slots. The additional Beach update must not populate those viewers.
++ * Scope the admission to the already-active Beach table and leave the
++ * original visibility, positioning, persistence and valid birth intact. */
++static uint32_t source_beach_birth_level;
++static uint32_t source_beach_birth_types[3];
++
++uint32_t gk_source_scope_beach_actor_births(uint32_t level)
++{
++    const uint32_t previous=source_beach_birth_level;
++    if(level&&!source_beach_birth_types[0]){
++        source_beach_birth_types[0]=gk_type_offset("crate");
++        source_beach_birth_types[1]=gk_type_offset("money");
++        source_beach_birth_types[2]=gk_type_offset("eco");
++    }
++    source_beach_birth_level=level;
++    return previous;
++}
++
++uint32_t gk_source_stock_actor_birth_allowed(uint32_t entity)
++{
++    if(!source_beach_birth_level)return 1;
++    if(!source_actor_span(entity,56)||
++       source_actor_word(entity-4)!=gk_type_offset("entity-actor"))return 0;
++    const uint32_t link=source_actor_word(entity+20);
++    if(!source_actor_span(link,64)||source_actor_word(link+8)!=entity||
++       source_actor_word(link+16)!=source_beach_birth_level||
++       source_actor_word(link+60)!=source_actor_word(entity+44))return 0;
++    const uint32_t kind=source_actor_word(entity+52);
++    return kind&&(kind==source_beach_birth_types[0]||
++                  kind==source_beach_birth_types[1]||
++                  kind==source_beach_birth_types[2]);
++}
++
+ uint32_t gk_source_training_valid_actor(uint32_t kind,uint32_t proc,uint32_t entity)
+ {
+ 	const uint32_t process=gk_type_offset("process"),type=gk_type_offset("type");

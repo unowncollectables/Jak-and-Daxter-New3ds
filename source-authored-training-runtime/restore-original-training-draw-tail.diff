@@ -1,0 +1,18 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11486,6 +11486,7 @@
+ #include "native-source-opening-c-release.inc"
+ #include "native-source-opening-camera.inc"
+ #include "native-source-opening-misty-sky.inc"
++#include "native-source-training-draw-tail.inc"
+ #include "native-source-opening-bc-camera.inc"
+ #include "native-source-opening-b-admission.inc"
+ static void source_follow_beach_vis_symbol(void)
+@@ -11624,6 +11625,7 @@
+         gk_cinema_voice_pump();
+         if(title_presented)source_bridge_birth_tick();
+         if(title_presented)source_commit_native_level_event();
++        if(title_presented)source_training_stock_draw_tail();
+         gs_frame* f = gs_last_frame();
+         if((frames&7u)==0)
+             (void)gk_source_field_journal();

@@ -1,0 +1,250 @@
+#include "gk-cinema-voice.h"
+#include "gk-cinema-vag.h"
+#include "gklite.h"
+#include <3ds.h>
+#include <limits.h>
+
+enum { VOICE_CHANNEL=0, VOICE_BUFFERS=6, BLOCKS=128, PCM_SAMPLES=28*BLOCKS,
+       CSND_RING=PCM_SAMPLES*64 };
+enum { AUDIO_NONE, AUDIO_NDSP, AUDIO_CSND };
+static struct {
+    FILE *file;
+    int16_t *samples;
+    struct cinema_vag_history history;
+    ndspWaveBuf wave[VOICE_BUFFERS];
+    uint32_t start[VOICE_BUFFERS], tail[VOICE_BUFFERS];
+    uint8_t compressed[16*BLOCKS];
+    uint32_t bytes_left, rate, queued, complete, pos;
+    uint64_t end_tick;
+    uint64_t cs_tick;
+    uint32_t cs_written, cs_total;
+    unsigned backend, cs_channel;
+    bool active, failed, cs_playing;
+} voice;
+
+static void stop_ring(void)
+{
+    if(!voice.cs_playing)return;
+    CSND_SetPlayStateR(voice.cs_channel,0);
+    csndExecCmds(true);
+    voice.cs_playing=false;
+}
+
+void gk_cinema_voice_stop(void)
+{
+    if(voice.file)fclose(voice.file);
+    voice.file=NULL;
+    if(voice.backend==AUDIO_NDSP&&voice.active)ndspChnWaveBufClear(VOICE_CHANNEL);
+    if(voice.backend==AUDIO_CSND)stop_ring();
+    voice.active=false;
+    voice.bytes_left=0;
+}
+
+void gk_cinema_voice_exit(void)
+{
+    gk_cinema_voice_stop();
+    if(voice.backend==AUDIO_NDSP)ndspExit();
+    if(voice.backend==AUDIO_CSND)csndExit();
+    voice.backend=AUDIO_NONE;
+    if(voice.samples)linearFree(voice.samples);
+    voice.samples=NULL;
+}
+
+static bool voice_setup(void)
+{
+    if(voice.backend!=AUDIO_NONE)return true;
+    if(voice.failed)return false;
+    if(R_SUCCEEDED(ndspInit())) {
+        voice.samples=linearAlloc(VOICE_BUFFERS*PCM_SAMPLES*sizeof(*voice.samples));
+        if(voice.samples) {
+            voice.backend=AUDIO_NDSP;
+            ndspSetOutputMode(NDSP_OUTPUT_STEREO);
+            return true;
+        }
+        ndspExit();
+    }
+    if(R_SUCCEEDED(csndInit())) {
+        for(unsigned ch=0;ch<CSND_NUM_CHANNELS;++ch)if((csndChannels&(1u<<ch))!=0) {
+            voice.samples=linearAlloc(CSND_RING*sizeof(*voice.samples));
+            if(voice.samples) {
+                voice.backend=AUDIO_CSND;
+                voice.cs_channel=ch;
+                return true;
+            }
+            break;
+        }
+        csndExit();
+    }
+    voice.failed=true;
+    gk_logf("CINE VOICE audio service unavailable; animation clock only");
+    return false;
+}
+
+/* A block may only be rewritten after the looping DMA cursor has passed it.
+ * The spare block leaves one hardware update of slack on the trailing edge. */
+static unsigned fill_pcm(int16_t *dst)
+{
+    unsigned blocks=voice.bytes_left/16, decoded=0;
+    if(blocks>BLOCKS)blocks=BLOCKS;
+    if(blocks&&fread(voice.compressed,16,blocks,voice.file)!=blocks) {
+        voice.bytes_left=0;
+        gk_logf("CINE VOICE truncated data; ending at verified samples");
+    } else if(blocks) {
+        for(;decoded<blocks;++decoded)
+            if(!cinema_vag_decode(&voice.history,voice.compressed+16*decoded,dst+28*decoded))
+                break;
+        voice.bytes_left-=16*blocks;
+        if(decoded!=blocks) {
+            voice.bytes_left=0;
+            gk_logf("CINE VOICE unsupported ADPCM block; ending at verified samples");
+        }
+    }
+    if(!voice.bytes_left&&voice.file) {
+        fclose(voice.file);voice.file=NULL;
+        const uint32_t last=voice.queued+28*decoded;
+        if(last<voice.cs_total)voice.cs_total=last;
+    }
+    if(decoded<BLOCKS)memset(dst+28*decoded,0,(PCM_SAMPLES-28*decoded)*sizeof *dst);
+    voice.queued+=28*decoded;
+    return decoded*28;
+}
+
+static void ring_write_one(void)
+{
+    int16_t *dst=voice.samples+voice.cs_written%CSND_RING;
+    fill_pcm(dst);
+    CSND_FlushDataCache(dst,PCM_SAMPLES*sizeof *dst);
+    voice.cs_written+=PCM_SAMPLES;
+}
+
+static uint32_t ring_cursor(void)
+{
+    const uint64_t delta=svcGetSystemTick()-voice.cs_tick;
+    /* The CSND divider uses 1/4 of the ARM11 source clock. */
+    const uint64_t now=delta/(4u*CSND_TIMER(voice.rate));
+    return now>UINT32_MAX?UINT32_MAX:(uint32_t)now;
+}
+
+void gk_cinema_voice_start(FILE *file,const char *stem)
+{
+    gk_cinema_voice_stop();
+    if(!file)return;
+    uint8_t hdr[48];
+    uint32_t bytes,rate;
+    if(fread(hdr,1,sizeof(hdr),file)!=sizeof(hdr)||!cinema_vag_header(hdr,&bytes,&rate)||
+       fseek(file,0,SEEK_END)||ftell(file)!=(long)(48+bytes)||fseek(file,48,SEEK_SET)) {
+        fclose(file);
+        gk_logf("CINE VOICE rejected incomplete VAG: %s",stem);
+        return;
+    }
+    if(!voice_setup()){fclose(file);return;}
+    if(voice.backend==AUDIO_NDSP) {
+        ndspChnReset(VOICE_CHANNEL);
+        ndspChnSetInterp(VOICE_CHANNEL,NDSP_INTERP_POLYPHASE);
+        ndspChnSetRate(VOICE_CHANNEL,(float)rate);
+        ndspChnSetFormat(VOICE_CHANNEL,NDSP_FORMAT_MONO_PCM16);
+        float mix[12]={0.78f,0.78f};
+        ndspChnSetMix(VOICE_CHANNEL,mix);
+    }
+    memset(voice.wave,0,sizeof voice.wave);
+    memset(voice.start,0,sizeof voice.start);
+    memset(voice.tail,0,sizeof voice.tail);
+    voice.history=(struct cinema_vag_history){0};
+    voice.file=file;
+    voice.bytes_left=bytes;
+    voice.queued=voice.complete=voice.pos=0;
+    voice.end_tick=0;
+    voice.rate=rate;
+    voice.active=true;
+    voice.cs_total=(bytes/16)*28;
+    voice.cs_written=0;
+    gk_logf("CINE VOICE original %s backend=%s rate=%lu samples=%lu",stem,
+            voice.backend==AUDIO_CSND?"CSND":"NDSP",(unsigned long)rate,
+            (unsigned long)voice.cs_total);
+    if(voice.backend==AUDIO_CSND) {
+        while(voice.cs_written<CSND_RING)ring_write_one();
+        const uint32_t flags=SOUND_FORMAT_16BIT|SOUND_REPEAT|SOUND_LINEAR_INTERP;
+        Result rc=csndPlaySound(voice.cs_channel,flags,rate,0.78f,0.f,
+                               voice.samples,voice.samples,CSND_RING*sizeof(*voice.samples));
+        voice.cs_tick=svcGetSystemTick();
+        if(R_FAILED(rc)){
+            gk_logf("CINE VOICE CSND play failed rc=%lx",(unsigned long)(uint32_t)rc);
+            gk_cinema_voice_stop();
+        } else voice.cs_playing=true;
+    } else gk_cinema_voice_pump();
+}
+
+void gk_cinema_voice_pump(void)
+{
+    if(!voice.active)return;
+    if(voice.backend==AUDIO_CSND) {
+        if(!voice.cs_playing)return;
+        const uint32_t read=ring_cursor();
+        if(read>=voice.cs_total) {
+            stop_ring();
+            gk_logf("CINE VOICE finished samples=%lu",(unsigned long)voice.cs_total);
+        } else if(read>=voice.cs_written) {
+            stop_ring();
+            gk_logf("CINE VOICE CSND underrun at sample=%lu; animation clock continues",
+                    (unsigned long)read);
+            if(voice.file){fclose(voice.file);voice.file=NULL;}
+            voice.bytes_left=0;
+        } else {
+            uint32_t writable=(read/PCM_SAMPLES)*PCM_SAMPLES;
+            if(writable>=PCM_SAMPLES)writable-=PCM_SAMPLES;
+            while((uint64_t)voice.cs_written+PCM_SAMPLES<=(uint64_t)writable+CSND_RING)
+                ring_write_one();
+        }
+        return;
+    }
+    for(unsigned i=0;i<VOICE_BUFFERS;++i) {
+        ndspWaveBuf *buf=&voice.wave[i];
+        if(buf->status==NDSP_WBUF_DONE&&voice.tail[i]>voice.complete)
+            voice.complete=voice.tail[i];
+        if(!voice.file||!voice.bytes_left||
+           (buf->status!=NDSP_WBUF_FREE&&buf->status!=NDSP_WBUF_DONE))continue;
+        int16_t *dst=voice.samples+i*PCM_SAMPLES;
+        const uint32_t first=voice.queued;
+        const unsigned count=fill_pcm(dst);
+        if(count) {
+            memset(buf,0,sizeof *buf);
+            buf->data_pcm16=dst;
+            buf->nsamples=count;
+            voice.start[i]=first;
+            voice.tail[i]=voice.queued;
+            DSP_FlushDataCache(dst,buf->nsamples*sizeof *dst);
+            ndspChnWaveBufAdd(VOICE_CHANNEL,buf);
+        }
+    }
+}
+bool gk_cinema_voice_clock(uint32_t *position)
+{
+    if(!voice.active||!position)return false;
+    if(voice.backend==AUDIO_CSND) {
+        const uint64_t now=((uint64_t)ring_cursor()*1024u)/voice.rate;
+        *position=now>INT32_MAX?INT32_MAX:(uint32_t)now;
+        return true;
+    }
+    uint32_t samples=voice.complete;
+    const uint16_t seq=ndspChnGetWaveBufSeq(VOICE_CHANNEL);
+    const uint32_t now=ndspChnGetSamplePos(VOICE_CHANNEL);
+    for(unsigned i=0;i<VOICE_BUFFERS;++i) {
+        const ndspWaveBuf *b=&voice.wave[i];
+        if(b->status==NDSP_WBUF_PLAYING&&b->sequence_id==seq) {
+            uint32_t pos=voice.start[i]+(now<b->nsamples?now:b->nsamples);
+            if(pos>samples)samples=pos;
+        }
+    }
+    if(samples>voice.pos)voice.pos=samples;
+    uint64_t clock=((uint64_t)voice.pos*1024u)/voice.rate;
+    if(!voice.file&&voice.pos>=voice.queued) {
+        const uint64_t now_tick=svcGetSystemTick();
+        if(!voice.end_tick) {
+            voice.end_tick=now_tick;
+            gk_logf("CINE VOICE finished samples=%lu",(unsigned long)voice.pos);
+        }
+        clock+=((now_tick-voice.end_tick)*1024u)/SYSCLOCK_ARM11;
+    }
+    *position=clock>INT32_MAX?INT32_MAX:(uint32_t)clock;
+    return true;
+}

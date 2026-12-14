@@ -1,0 +1,128 @@
+--- a/source/native-source-training-crates.inc
++++ b/source/native-source-training-crates.inc
+@@ -38,6 +38,107 @@
+     }
+ }
+ 
++/* Original Geyser Rock Scout Flies are children of their own iron crates
++ * while free in the world. The renderer consumes the stock live actor, not
++ * the collectible count, and never changes a pickup or save. */
++enum { SOURCE_SCOUT_FIRST_AID=17627, SOURCE_SCOUT_COUNT=7 };
++static int source_scout_slots[SOURCE_SCOUT_COUNT];
++static unsigned source_scout_seen;
++static void source_scout_load(void)
++{
++    for(unsigned i=0;i<SOURCE_SCOUT_COUNT;++i)source_scout_slots[i]=-1;
++    source_scout_seen=0;
++    if(num_chars<2||num_chars>=MAX_CHARS)return;
++    for(unsigned i=0;i<SOURCE_SCOUT_COUNT&&num_chars<MAX_CHARS;++i){
++        const int slot=num_chars++;
++        Char *c=chars+slot;
++        memset(c,0,sizeof *c);
++        c->name="buzzer-lod0";
++        c->attach=-1;
++        c->rate_div=1;
++        mIdent(c->invmain);
++        mIdent(c->attach_off);
++        if(!loadMercFor(c,"sdmc:/jak3ds/buzzer-lod0.j3dm",c->name)||
++           !loadAnimFor(c,"sdmc:/jak3ds/buzzer-lod0.j3da","buzzer-idle")||
++           c->frames!=18||c->joints!=15||c->bones!=16||c->vcount!=274||
++           c->icount!=960||c->dcount!=4||strcmp(c->clip,"buzzer-idle")||
++           !isfinite(c->fps)||!(c->fps>0.f))break;
++        if(!i){
++            if(!source_world_inline_textures("buzzer-lod0.j3dl",c))break;
++        }else{
++            const Char *ref=chars+source_scout_slots[0];
++            for(unsigned j=0;j<c->dcount;++j)c->draws[j].tex_id=ref->draws[j].tex_id;
++        }
++        source_scout_slots[i]=slot;
++    }
++}
++static uint32_t source_scout_process(uint32_t link)
++{
++    if(!source_vs_span(link,4))return 0;
++    const uint32_t p=source_vs_word(link);
++    if(!source_vs_span(p,124)||source_vs_word(p+20)!=link||
++       source_vs_word(p+24)!=p||!source_vs_word(p+36))return 0;
++    return p;
++}
++static void source_scout_draw_child(uint32_t crate,uint32_t aid,const C3D_Mtx *camera,
++                                    uint32_t buzzer_type,uint32_t root_type,uint32_t draw_type,
++                                    uint32_t joint_ctrl_type,uint32_t idle_group,uint32_t dead)
++{
++    if(aid<SOURCE_SCOUT_FIRST_AID||aid>=SOURCE_SCOUT_FIRST_AID+SOURCE_SCOUT_COUNT)return;
++    const unsigned index=aid-SOURCE_SCOUT_FIRST_AID;
++    const int slot=source_scout_slots[index];
++    if(slot<0||!buzzer_type||!joint_ctrl_type||!source_vs_span(idle_group,4))return;
++    const uint32_t parent=source_vs_word(crate+20);
++    if(!source_vs_span(parent,4)||source_vs_word(parent)!=crate)return;
++    uint32_t link=source_vs_word(crate+16),p=0;
++    for(unsigned child=0;child<12;++child){
++        p=source_scout_process(link);
++        if(!p||source_vs_word(p+8)!=parent)return;
++        if(source_vs_word(p-4)==buzzer_type)break;
++        const uint32_t next=source_vs_word(p+12);
++        if(next==link)return;
++        link=next;
++        p=0;
++    }
++    if(!p||source_vs_word(p+32)==dead)return;
++    const uint32_t root=source_vs_word(p+108),draw=source_vs_word(p+116);
++    const uint32_t joint=source_vs_word(p+120);
++    if(!source_vs_span(root,60)||source_vs_word(root-4)!=root_type||
++       !source_vs_span(draw,4)||source_vs_word(draw-4)!=draw_type||(source_vs_word(draw)&2u)||
++       !source_vs_span(joint,16)||source_vs_word(joint-4)!=joint_ctrl_type)return;
++    /* The emitted original buzzer.animate reads joint-control.root-channel
++       through joint+12. The channel contains group at +12 and frame at +16. */
++    const uint32_t chan=source_vs_word(joint+12);
++    if(!source_vs_span(chan,24)||source_vs_word(chan+12)!=idle_group)return;
++    float frame;
++    memcpy(&frame,gk_ee_base+chan+16,sizeof frame);
++    if(!isfinite(frame)||frame<0.f||frame>=18.f)return;
++    float xyz[3],q[4],scale[3];
++    if(!source_vs_vector(root+12,xyz)||!source_vs_vector(root+44,scale))return;
++    memcpy(q,gk_ee_base+root+28,sizeof q);
++    const float norm=q[0]*q[0]+q[1]*q[1]+q[2]*q[2]+q[3]*q[3];
++    if(!(norm>.85f&&norm<1.15f)||!(scale[0]>.015f&&scale[0]<8.f)||
++       !(scale[1]>.015f&&scale[1]<8.f)||!(scale[2]>.015f&&scale[2]<8.f))return;
++    const j3d_sphere bounds={{xyz[0]/4096.f,xyz[1]/4096.f,xyz[2]/4096.f},
++                             2.5f*fmaxf(scale[0],fmaxf(scale[1],scale[2]))};
++    if(frustum_valid&&!sphereVisible(&bounds))return;
++    const float inv=1.f/sqrtf(norm);
++    C3D_Mtx model,view;
++    Mtx_FromQuat(&model,Quat_New(q[0]*inv,q[1]*inv,q[2]*inv,q[3]*inv));
++    Mtx_Translate(&model,bounds.c[0],bounds.c[1],bounds.c[2],false);
++    Mtx_Scale(&model,scale[0],scale[1],scale[2]);
++    Mtx_Multiply(&view,camera,&model);
++    float local[16];mIdent(local);
++    cmdbufGuard();
++    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,&view);
++    drawChar(chars+slot,slot,frame/chars[slot].fps,local);
++    if(!(source_scout_seen&(1u<<index))){
++        source_scout_seen|=1u<<index;
++        gk_logf("SOURCE original live Scout Fly model and authored idle from crate AID %lu",
++                (unsigned long)aid);
++    }
++}
++
+ static void source_crates_draw(uint32_t level,const C3D_Mtx *camera)
+ {
+     if((source_crate_slots[0]<0&&source_crate_slots[1]<0)||!source_vs_span(level,284)||
+@@ -51,6 +152,8 @@
+     const uint32_t scout=gk_type_offset("crate-buzzer"),root_type=gk_type_offset("collide-shape-moving");
+     const uint32_t draw_type=gk_type_offset("draw-control"),dead=source_lv_symbol("dead");
+     const uint32_t wood=source_lv_symbol("wood"),iron=source_lv_symbol("iron");
++    const uint32_t buzzer=gk_type_offset("buzzer"),joint_ctrl=gk_type_offset("joint-control");
++    const uint32_t scout_idle=gk_sym_value("buzzer-idle-ja");
+     if(!entity_type||!crate||!scout||!root_type||!draw_type||!dead||!wood||!iron)return;
+     float local[16]; mIdent(local);
+     for(uint32_t i=0;i<n;++i) {
+@@ -63,6 +166,8 @@
+            !source_vs_word(p+36)||source_vs_word(p+32)==dead||source_vs_word(p+48)!=e)continue;
+         const uint32_t type=source_vs_word(p-4);
+         if(type!=crate&&type!=scout)continue;
++        if(type==scout)source_scout_draw_child(p,source_vs_word(link+60),camera,buzzer,
++                                              root_type,draw_type,joint_ctrl,scout_idle,dead);
+         const uint32_t look=source_vs_word(p+220);
+         const int kind=look==wood?SOURCE_CRATE_WOOD:look==iron?SOURCE_CRATE_IRON:-1;
+         if(kind<0||source_crate_slots[kind]<0)continue;

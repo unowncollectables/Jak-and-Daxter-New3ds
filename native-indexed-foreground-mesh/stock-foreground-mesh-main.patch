@@ -1,0 +1,19 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11444,6 +11444,7 @@
+ extern bool gk_source_field_journal(void);
+ extern bool gk_install_native_moving_sphere(void);
+ extern bool gk_install_native_primitive_sweep(void);
++extern bool gk_install_stock_foreground_mesh(void);
+ extern bool gk_install_native_background_y(void);
+ static uint32_t source_boundary_cell(const char* name)
+ {
+@@ -11474,6 +11475,8 @@
+         logLine("SOURCE native y-probe installed\n");
+     if(gk_install_native_primitive_sweep())
+         logLine("SOURCE native primitive sweep installed\n");
++    if(gk_install_stock_foreground_mesh())
++        logLine("SOURCE native indexed foreground mesh installed\n");
+     const bool rope=gk_bind_rope_foreground_cache();
+     logLine(rope?"SOURCE bridge callbacks linked\n":"SOURCE bridge callbacks unavailable\n");
+     source_boundary_installed=source_install_coast();

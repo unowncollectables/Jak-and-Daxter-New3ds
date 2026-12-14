@@ -1,0 +1,18 @@
+--- a/source/gk-cinema-voice.c
++++ b/source/gk-cinema-voice.c
+@@ -30,8 +30,15 @@
+     voice.cs_playing=false;
+ }
+ 
++static uint32_t ring_cursor(void);
++
+ void gk_cinema_voice_stop(void)
+ {
++    if(voice.active&&voice.backend==AUDIO_CSND&&voice.cs_playing&&voice.rate) {
++        const uint32_t read=ring_cursor();
++        gk_logf("QA CINE VOICE explicit stop cursor=%lu decoded=%lu rate=%lu",
++                (unsigned long)read,(unsigned long)voice.cs_total,(unsigned long)voice.rate);
++    }
+     if(voice.file)fclose(voice.file);
+     voice.file=NULL;
+     if(voice.backend==AUDIO_NDSP&&voice.active)ndspChnWaveBufClear(VOICE_CHANNEL);

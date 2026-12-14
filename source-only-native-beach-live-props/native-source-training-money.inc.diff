@@ -1,0 +1,19 @@
+--- a/source/native-source-training-money.inc
++++ b/source/native-source-training-money.inc
+@@ -28,11 +28,13 @@
+ }
+ static void source_money_draw(const C3D_Mtx *camera)
+ {
+-    const uint32_t lev=source_money_level;
++    const uint32_t lev=source_money_level,local_level=source_vs_word(lev);
+     if(source_money_slot<0||!source_vs_span(lev,284)||
+-       source_vs_word(lev)!=source_lv_symbol("training")||
++       (local_level!=source_lv_symbol("training")&&local_level!=source_lv_symbol("beach"))||
+        source_vs_word(lev+16)!=source_lv_symbol("active"))return;
+-    const uint32_t list=source_vs_word(lev+280),n=source_vs_word(list);
++    const uint32_t list=source_vs_word(lev+280);
++    if(!source_vs_span(list,12))return;
++    const uint32_t n=source_vs_word(list);
+     const uint32_t actor=gk_type_offset("entity-actor"),kind=gk_type_offset("money");
+     const uint32_t root_type=gk_type_offset("collide-shape-moving");
+     const uint32_t draw_type=gk_type_offset("draw-control");
