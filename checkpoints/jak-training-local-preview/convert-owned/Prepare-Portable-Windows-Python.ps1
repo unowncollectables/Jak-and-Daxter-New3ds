@@ -37,7 +37,10 @@ $exe = Join-Path $root.FullName 'python\python.exe'
 if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Missing portable Python executable.' }
 
 # Dependencies stay within the new work folder; never use or change global site packages.
-$vendor = (New-Item -Path (Join-Path $root.FullName 'vendor') -ItemType Directory).FullName
+$vendor = Join-Path $root.FullName 'python\Lib\site-packages'
+if (!(Test-Path -LiteralPath $vendor -PathType Container)) {
+    $null = New-Item -Path $vendor -ItemType Directory
+}
 $extractWheel = @'
 from pathlib import Path, PurePosixPath
 import re, shutil, sys, zipfile
