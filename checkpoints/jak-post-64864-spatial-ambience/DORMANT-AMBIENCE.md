@@ -1,0 +1,5 @@
+# Dormant spatial ambience follow-up
+
+Apply this small patch after `spatial-ambient.patch`, not to the first hardware-test package. A one-time original ambient play command can arrive while the camera is out of range. Previously that command was discarded, so walking close later remained silent. Keep at most 16 small pending loop records without occupying an active audio channel or decoding PCM until audible. Honor the original move, stop, pause and bank-lifecycle messages while pending.
+
+Host reproduction (same authored RPC layout, simulated audio device): after a listener moved from 16m to 2m, the previous source stayed silent on NDSP and CSND; patched source started both original fixture tones on both backends. Existing positional/volume tests passed with ASan and UBSan. Added before-activation stop, group pause/resume and bank unload cases; all passed. The modified C unit compiled for ARMv6K EABI5 with the deployed libctru headers and `-Wall -Wextra -Werror`. This has not yet been linked into the game or tested in Azahar or on hardware. No game assets or native objects are included.
