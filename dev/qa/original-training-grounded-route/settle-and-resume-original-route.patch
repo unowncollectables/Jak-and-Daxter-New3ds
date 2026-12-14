@@ -1,0 +1,85 @@
+--- a/qa/verify-warm-native-ordinary-training-reclaim-route.py
++++ b/qa/verify-warm-native-ordinary-training-reclaim-route.py
+@@ -344,6 +344,11 @@
+             resume_stage,resume_index='upper-blue to ridge',10
+             cut=next(i for i,(stage,_) in enumerate(groups) if stage==resume_stage)
+             groups=groups[cut:]
++        elif name in ('unwarped-vent-stable-lip-for-the-upper-rise','unwarped-vent-past-upper-rock-shelf'):
++            cut=next(i for i,(stage,_) in enumerate(groups) if stage=='stay on the measured upper rock shelf')
++            # A real saved takeoff is already on the shelf. Replaying the
++            # earlier waypoints would backtrack toward the lower floor.
++            groups=groups[cut if name.endswith('upper-rise') else cut+1:]
+         elif name.startswith('unwarped-vent-'):
+             whole=name[len('unwarped-vent-'):]
+             cut=next(i for i,(stage,_) in enumerate(groups) if stage==whole)
+@@ -555,13 +560,35 @@
+                         break
+                 else:raise RuntimeError(('Far-side landing did not release to normal control',witness()))
+             if stage=='ordinary crouch-jump to previously measured high support':
+-                for px,pz,mesh_y in ((-1183.8,915.46,7.9),(-1184.25,913.32,8.72),(-1183.62,916.03,7.74)):
+-                    if high_jump(px,pz,mesh_y-.4) and rr(witness())[1]>12.6:
+-                        print('Grounded beyond the lower rock:',witness(),flush=True)
+-                        break
+-                    if rr(witness())[1]<7:
+-                        aim(-1180.68,min(915.1,max(912.2,pz)),.6)
+-                else:raise RuntimeError(('Could not reach stable high support',witness()))
++                if os.getenv('STOCK_LIVE_KEY_SWIM_ACTIVE')=='1':
++                    # The broad lower waypoint is not a takeoff. A moving,
++                    # airborne sample can be a meter above the wrong floor.
++                    # Match the previously walked lower support first; the
++                    # distance test only counts after releasing the pad.
++                    def lower_launch_once(x,z):
++                        goal=(x,7.62,z,'jump')
++                        if not steer_step(goal,.32,tries=18):
++                            return False
++                        command('0 32 0')
++                        st,row=state(); px,py,pz=rr(row)
++                        print('Settled lower-rock takeoff before crouch-jump:',row,flush=True)
++                        return (st in ('ba174','baa14','ba4c4') and py>=7.44
++                                and math.hypot(x-px,z-pz)<.52)
++                    for px,pz in ((-1182.45,914.28),(-1182.53,914.10),(-1182.22,914.55)):
++                        if not lower_launch_once(px,pz):
++                            continue
++                        if high_jump(-1183.8,915.46,12.6):
++                            print('Grounded beyond the lower rock:',witness(),flush=True)
++                            break
++                    else:raise RuntimeError(('No stable high support after measured grounded takeoffs',witness()))
++                else:
++                    for px,pz,mesh_y in ((-1183.8,915.46,7.9),(-1184.25,913.32,8.72),(-1183.62,916.03,7.74)):
++                        if high_jump(px,pz,mesh_y-.4) and rr(witness())[1]>12.6:
++                            print('Grounded beyond the lower rock:',witness(),flush=True)
++                            break
++                        if rr(witness())[1]<7:
++                            aim(-1180.68,min(915.1,max(912.2,pz)),.6)
++                    else:raise RuntimeError(('Could not reach stable high support',witness()))
+             if stage=='stay on the measured upper rock shelf':
+                 # The original route has stacked traversable surfaces. Follow
+                 # the measured upper contour instead of correcting toward the
+@@ -578,7 +605,10 @@
+                 # The previous last point let momentum cross the east edge
+                 # and land a meter below the shelf, even though both points
+                 # were close in the horizontal plane.
+-                for x,z in ((-1183.45,914.35),(-1183.48,912.34),(-1183.48,911.56),(-1183.35,910.99),(-1183.26,910.82)):
++                approach_lip=((-1183.45,914.35),(-1183.48,912.34),(-1183.48,911.56),(-1183.35,910.99),(-1183.26,910.82))
++                if resume and resume['label']=='unwarped-vent-stable-lip-for-the-upper-rise':
++                    approach_lip=()
++                for x,z in approach_lip:
+                     ledge_step(x,z,12.6,.35)
+                     print('Kept the original upper shelf:',witness(),flush=True)
+                 x,y,z=rr(witness())
+--- a/qa/run-cold-m3-earned-training-return.sh
++++ b/qa/run-cold-m3-earned-training-return.sh
+@@ -17,6 +17,13 @@
+ H="$L/home/share/azahar-emu"; S="$H/sdmc/jak3ds"
+ mkdir -p "$S/saves3ds" "$L/shots" "$L/home/"{config,cache}
+ for f in "$J/"*; do [ ! -f "$f" ] || ln -s "$f" "$S/${f##*/}"; done
++if [ "${fields[3]}" = 22aba49222a559de3c00a00ae6ccdb1cf19857c63c4a74491fb3c8fff0bd9d68 ]; then
++ # Match the actual ordinary run's derived animation file as well as its
++ # executable. The older private stage predates the finished swim clip.
++ clip="$P/home/share/azahar-emu/sdmc/jak3ds/eichar-swim-lod0.j3da"
++ sha256sum -c <<<"38a9823b95be4d61bc4d2f763b9a22529d4f2b7cdbf7f6bebf7ca8735a19565a  $clip"
++ ln -s "$(readlink -f "$clip")" "$S/eichar-swim-lod0.j3da"
++fi
+ cp "${fields[0]}" "$S/saves3ds/${fields[1]}"
+ sha256sum -c <<<"${fields[2]}  $S/saves3ds/${fields[1]}"
+ cp "$receipt" "$L/source-receipt.json"

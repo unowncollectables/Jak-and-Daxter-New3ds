@@ -1,0 +1,37 @@
+{
+  "azahar_ordinary_upper_rock_passed": true,
+  "builder_smoke": {
+    "byte_exact_builder_reassembly": true,
+    "bytes": 2602944,
+    "checksums": true,
+    "no_romfs": true,
+    "physical_console_test": false,
+    "private_smoke_only": true,
+    "sha256": "a1fb83c5d373c7947f489756a9d4b546856acc7a7db34a4a1a64ef46fa6f5cd5"
+  },
+  "end_to_end_training_and_portal_certified": false,
+  "native_code": {
+    "bytes": 2602944,
+    "elf": "bb6cd812987ced2edf43ea6a625018359c91d7285a6588a715dd663b5125e487",
+    "exefs": {
+      ".code": "0312e6980575081c4277c1ca7aa798a1e2da85e1a816a2599617e9804b2ed82d",
+      "icon": "7d017495b89afc93e1967afb38a1a0796f5b1eeebf1aba6f83746b5ec6aefc70"
+    },
+    "heap_bytes": 25165824,
+    "linear_bytes": 50331648,
+    "matched_3dsx": "22aba49222a559de3c00a00ae6ccdb1cf19857c63c4a74491fb3c8fff0bd9d68",
+    "package": "a1fb83c5d373c7947f489756a9d4b546856acc7a7db34a4a1a64ef46fa6f5cd5",
+    "romfs": false,
+    "title": "0004000004A4D000",
+    "version": 65504
+  },
+  "owned_input_plan": {
+    "asset_bytes": 356436208,
+    "asset_copy_plan_has_no_saves": true,
+    "asset_files_verified": 885,
+    "candidate_live_inputs_included": 885,
+    "made_full_package": false,
+    "new_local_swim_clip_matches_test": true,
+    "physical_console_test": false
+  }
+}
