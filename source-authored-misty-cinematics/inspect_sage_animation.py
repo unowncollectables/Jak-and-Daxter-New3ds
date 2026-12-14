@@ -73,14 +73,15 @@ def read_string(data,kinds,ptr):
     assert 0<=n<=126 and data[ptr+4+n]==0
     return data[ptr+4:ptr+4+n].decode('ascii')
 
-def unpack_clip(data,kinds,p):
+def unpack_clip(data,kinds,p,*,expected_scene=None,expected_speed=0.5):
+    scene=SCENE if expected_scene is None else expected_scene
     assert kinds.get(p-4)=='art-joint-anim'
     def val(o):return word(data,p+o)
     def string(o):return read_string(data,kinds,val(o))
     name=string(4); count=val(8)
     speed,base,step=unpack(data,p+16,'3f')
     master=string(28);number=val(32)
-    assert name==master+'-'+SCENE and speed==0.5 and step>0
+    assert name==master+'-'+scene and speed==expected_speed and step>0
     control=val(40)
     nf,fq,aq=unpack(data,control,'3I')
     assert 1<=nf<=250 and 0<fq<256 and 0<aq<256
@@ -160,10 +161,11 @@ def get_joints(d):
         joint_names.append(d[p+4:p+4+n].decode())
         p+=n+4+4+64
     return header[0],joint_names,d[start:p]
-def emit_j3da(b,rig):
+def emit_j3da(b,rig,*,scene=None):
+    scene=SCENE if scene is None else scene
     rig_title,joints,raw=get_joints(rig)
     assert joints==b['joints'],(rig_title,len(joints),len(b['joints']),[(i,a,c) for i,(a,c) in enumerate(zip(joints,b['joints'])) if a!=c])
-    h=pack('<4sIII',b'J3DA',1,len(joints),1)+j3da_string(rig_title)+j3da_string(b['master'])+j3da_string(SCENE)
+    h=pack('<4sIII',b'J3DA',1,len(joints),1)+j3da_string(rig_title)+j3da_string(b['master'])+j3da_string(scene)
     a=j3da_string(b['name'])+pack('<f5I',b['speed'],b['nf'],b['fq'],b['aq'],b['k'],b['m'])+pack('<14I',*b['codes'])
     for segment in [b['fixed'],*b['streams']]:
         for s in segment:a+=pack('<Q',len(s))+s
