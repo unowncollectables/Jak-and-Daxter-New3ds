@@ -1,0 +1,16 @@
+--- a/source/gk-native-world-joints-arm.s
++++ b/source/gk-native-world-joints-arm.s
+@@ -6,7 +6,13 @@
+ .type gk_world_joint_dispatch_arm,%function
+ gk_world_joint_dispatch_arm:
+     push {r4,lr}
++    @ GOAL can reach an assembly hook with only word-aligned SP.
++    @ The C/AAPCS boundary and its nested calls require 8-byte alignment.
++    @ Preserve the exact incoming stack and nonvolatile register.
++    mov r4,sp
++    bic sp,sp,#7
+     bl gk_world_original_joints
++    mov sp,r4
+     pop {r4,pc}
+ .size gk_world_joint_dispatch_arm,.-gk_world_joint_dispatch_arm
+ .section .note.GNU-stack,"",%progbits
