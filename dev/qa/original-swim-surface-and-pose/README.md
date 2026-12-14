@@ -29,8 +29,14 @@ stroke alignment patch reads that authentic native interpolated M0 for
 the original swim alignment node, preserving the original calculation
 of swimming speed. It also excludes unused zero-initialized bones from
 the presentation check while still requiring all weighted bones and
-the shoulder attachment. In a new staging directory, apply the scoped
-surface/pose bridge first and then the stroke alignment patch.
+the shoulder attachment.
 
-The corrected candidate compiles. The runtime acceptance for good swim
-steering, animation, and normal passage to Sandover remains pending.
+In a new staging directory, apply the scoped surface/pose bridge,
+then `apply-original-swim-registered-align.py`. This registers a
+narrow wrapper after the original symbol resolves and delegates all
+unmatched calls to the original function. It preserves the exact
+already-patched AOT object. The older direct-assembly injection is
+retained for diagnosis only: rebuilding that slice faulted before
+title. The registered candidate cold-booted through the menu and read
+the original native save in Azahar. Steering, visible strokes,
+and the normal route through the portal remain separate checks.
