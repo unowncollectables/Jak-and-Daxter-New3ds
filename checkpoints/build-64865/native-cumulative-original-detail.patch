@@ -1,0 +1,250 @@
+--- a/bottomui.c
++++ b/bottomui.c
+@@ -209,4 +209,13 @@
+ }
+ 
++void bottomUiClearForCinema(void)
++{
++    /* The playable journal and stock progress menu draw directly; make
++       the first quiet frame dirty even when the legacy state is TITLE. */
++    g_st = BUI_TITLE;
++    g_dirty = true;
++    bottomUiPresent();
++}
++
+ void bottomUiPresent(void)
+ {
+@@ -218,4 +227,12 @@
+ 		return;
+ 
++    if (g_st == BUI_TITLE)
++    {
++        fillRect(fb,0,0,W,H,0x000000u);
++        gfxFlushBuffers();
++        gfxScreenSwapBuffers(GFX_BOTTOM,false);
++        g_dirty=false;
++        return;
++    }
+ 	for (int y = 0; y < 216; y++)
+ 	{
+--- a/bottomui.h
++++ b/bottomui.h
+@@ -31,4 +31,5 @@
+ void bottomUiSetSelect(const char* const* items, int n, int sel);
+ void bottomUiPresent(void); /* paint + flip if dirty; cheap if unchanged */
++void bottomUiClearForCinema(void);
+ 
+ #ifdef __cplusplus
+--- a/main.c
++++ b/main.c
+@@ -8039,5 +8039,5 @@
+ 					for (u32 d = 0; d < ch->dcount; d++)
+ 					{
+-                        if(title_sky_drawn&&c==0&&d==0&&(ch->draws[d].flags&SOURCE_TITLE_HORIZON))continue;
++                        if(title_sky_drawn&&c==0&&d==0&&ch->draws[d].flags==source_title_roof_flags)continue;
+                         if(source_sandover_ready&&
+                            !source_sandover_draw_visible(c,d,ch,&source_frustum))continue;
+@@ -11585,14 +11585,8 @@
+ 	int font_done = 0;
+ 	int title_presented = 0;
+-	int menu_input = 0;
++    bool quiet_bottom=false;
+ 	while (aptMainLoop())
+ 	{
+ 		hidScanInput(); /* START stays game input; normal HOME/exit stays intact. */
+-		if (title_presented && !menu_input && hidKeysDown())
+-		{
+-			menu_input = 1;
+-			bottomUiSetStatus("Main menu");
+-			bottomUiPresent();
+-		}
+ 		if (hud && !title_presented)
+ 			gk_call1((const void*)(gk_ee_base + hud), ee, 0, symtab, 0);
+@@ -11642,4 +11636,9 @@
+           gspWaitForVBlank();
+         }
++        const uint32_t panel=gk_sym_value("*progress-process*");
++        const bool now_quiet=(perf_path==4||gk_source_intro_owns_level_boundaries())&&
++                             (!panel||panel==GK_SYMTAB_OFF);
++        if(now_quiet&&!quiet_bottom)bottomUiClearForCinema();
++        quiet_bottom=now_quiet;
+         /* Check the stock waiter only after actual rendering and presentation. */
+         if(title_presented&&!gk_source_intro_owns_level_boundaries())
+@@ -11677,7 +11676,4 @@
+ 				title_presented = 1;
+ 				logLine("LIVE title presented (target in target-title-wait)\n");
+-				bottomUiSetState(BUI_TITLE);
+-				bottomUiSetStatus("Title");
+-				bottomUiPresent();
+ 				if (titlechk)
+ 					gk_call1((const void*)(gk_ee_base + titlechk), ee, 0, symtab, 0);
+--- a/native-sandover-draw-cull.inc
++++ b/native-sandover-draw-cull.inc
+@@ -6,5 +6,5 @@
+ #define SOURCE_TITLE_EXTRA_DRAWS 20u
+ #define SOURCE_TITLE_EXTRA_VERTS 8462u
+-#define SOURCE_SANDOVER_MAX_DRAWS (SOURCE_SANDOVER_DRAWS+SOURCE_TITLE_EXTRA_DRAWS)
++#define SOURCE_SANDOVER_MAX_DRAWS (SOURCE_SANDOVER_DRAWS+SOURCE_TITLE_EXTRA_DRAWS+1u)
+ static struct {
+     const j3d_draw *draws;
+@@ -28,5 +28,5 @@
+     if(!ch->verts||!ch->indices||!dr->index_count||dr->index_count%3u||
+        dr->index_start>=ch->icount||dr->index_count>ch->icount-dr->index_start||
+-       (dr->flags&0x48000003u))return false;
++       (dr->flags&0x49000003u))return false; /* Includes deforming title wave geometry. */
+     const unsigned end=dr->index_start+dr->index_count;
+     for(unsigned a=0;a<3u;++a){box->lo[a]=INFINITY;box->hi[a]=-INFINITY;}
+@@ -50,8 +50,9 @@
+     source_sandover_draw_reset();
+     const bool title=!strcmp(cfg_data,"title-village1-water.j3dl");
+-    const bool extra=title&&num_chunks==6;
+-    const unsigned want=SOURCE_SANDOVER_DRAWS+(extra?SOURCE_TITLE_EXTRA_DRAWS:0u);
++    const bool extra=title&&(num_chunks==6||num_chunks==7);
++    const bool wave=title&&num_chunks==7&&chunks[6].dcount==1&&chunks[6].vcount==297u;
++    const unsigned want=SOURCE_SANDOVER_DRAWS+(extra?SOURCE_TITLE_EXTRA_DRAWS:0u)+(wave?1u:0u);
+     if((!title&&strcmp(cfg_data,"village1-opening.j3dl"))||num_chunks<=0||num_chunks>MAX_CHUNKS||
+-       real_total_verts!=SOURCE_SANDOVER_VERTS+(extra?SOURCE_TITLE_EXTRA_VERTS:0u)||real_total_draws!=want||
++       real_total_verts!=SOURCE_SANDOVER_VERTS+(extra?SOURCE_TITLE_EXTRA_VERTS:0u)+(wave?297u:0u)||real_total_draws!=want||
+        cfg_window_active||vstream_on||lod_on)return;
+     unsigned n=0,ready=0;
+--- a/native-source-journal.c
++++ b/native-source-journal.c
+@@ -97,4 +97,6 @@
+     return name&&name!=sym("done")&&name!=sym("error");
+ }
++extern bool gk_source_intro_owns_level_boundaries(void);
++
+ bool gk_source_field_journal(void)
+ {
+@@ -102,5 +104,5 @@
+     static bool live;
+     static unsigned lastnotice;
+-    if(!gk_ee_base)return false;
++    if(!gk_ee_base||gk_source_intro_owns_level_boundaries()){live=false;return false;}
+     const uint32_t actor=gk_sym_value("*target*"), info=gk_sym_value("*game-info*");
+     const uint32_t level=word(actor+472), stage=word(level);
+--- a/native-source-opening-bc-camera.inc
++++ b/native-source-opening-bc-camera.inc
+@@ -38,4 +38,5 @@
+     }};
+ #include "native-original-misty-eyes.inc"
++#include "native-original-cinematic-face.inc"
+ struct SourceOpenCamera {
+     struct opening_header h;
+@@ -145,4 +146,7 @@
+             if(source_misty_eyes[i].known)
+                 (void)source_opening_eyes_segment(i,part,segment,a->master,span->start,span->value);
++            if(part==3u&&segment==3u)
++                (void)source_face_load(i,ch,a->master,span->start,span->value);
++            else source_face_drop(i,ch);
+             if(!loadAnimFor(ch,p,clip)||ch->frames!=(int)span->value||ch->fps!=30.f
+                ||strcmp(ch->clip,clip)!=0)
+@@ -154,4 +158,5 @@
+         }
+         if(!ch->anim_loaded)all=false;
++        else source_face_frame(i,ch,artist);
+         if(source_opening_eyes_frame(i,ch,artist,&synced))++eyes;
+     }
+@@ -168,5 +173,8 @@
+     uint32_t ticks;
+     if(!boot_target||!gk_source_opening_bc_position(&part,&ticks)){
+-        if(!gk_source_intro_owns_level_boundaries())source_opening_eyes_clear();
++        if(!gk_source_intro_owns_level_boundaries()){
++            source_opening_eyes_clear();
++            source_face_reset_scene();
++        }
+         return false;
+     }
+@@ -206,4 +214,5 @@
+         }
+         source_opening_eyes_clear();
++        source_face_reset_scene();
+         source_training_background_clear();
+         source_world_id=0;
+--- a/native-source-opening-camera.inc
++++ b/native-source-opening-camera.inc
+@@ -109,5 +109,9 @@
+     {
+         if(source_world_rejected==stage)return false;
+-        if(source_world_id)unloadLevel();
++        if(source_world_id){
++            C3D_FrameSync();
++            source_title_sky_release();
++            unloadLevel();
++        }
+         source_world_id=0;
+         const char *file=stage==4?"village1-opening.j3dl":"misty-opening.j3dl";
+@@ -117,4 +121,7 @@
+         if(!loadRealData()){unloadLevel();source_world_rejected=stage;return false;}
+         source_waves=false;
++        sceneInitFlight();
++        if(stage==4&&source_title_sky_prepare(false))
++            gk_logf("SOURCE original Sage A dawn roof re-centered on the upward camera");
+         source_opening_sage_start();
+         source_world_id=stage;source_world_frames=0;
+@@ -140,5 +147,7 @@
+     const int keep=num_chars;
+     if(!opening_sage_loaded||!chars[0].anim_loaded)num_chars=0;
++    source_title_sky_active=stage==4&&source_title_sky;
+     sceneRender(cfg_draws,t);
++    source_title_sky_active=false;
+     num_chars=keep;
+     source_white_draw=false;source_opening_up_active=false;walk_active=false;
+--- a/native-startup-coast.inc
++++ b/native-startup-coast.inc
+@@ -1,18 +1,21 @@
+-/* Only the title flyover has a wide enough authored camera to expose the
+- * baked opening sky polygon's edges. Use the exact same roof vertices and
+- * texture, centered in the title camera; the lower cap closes the horizon.
+- * No terrain, logo, gameplay camera or authored timing is modified. */
++/* The stock title and the upward-looking first Sage shot expose
++ * the baked roof's edges. Reuse the exact same roof vertices and texture
++ * in camera-relative space; the lower cap closes the horizon. No terrain,
++ * gameplay camera, actor, lens or authored timing is modified. */
++#include "native-title-wave.inc"
+ #define SOURCE_TITLE_HORIZON 0x20000000u
+ #define SOURCE_TITLE_SCENERY 0x02000000u
+ static bool source_title_sky_active;
+ static vertex *source_title_sky;
++static uint32_t source_title_roof_flags;
+ static void source_title_sky_release(void)
+ {
++    native_title_wave.mesh=NULL;
+     if(source_title_sky){linearFree(source_title_sky);source_title_sky=NULL;}
+ }
+-static bool source_title_sky_prepare(void)
++static bool source_title_sky_prepare(bool title_pack)
+ {
+-    if((num_chunks!=5&&num_chunks!=6)||!textures_loaded)return false;
+-    if(num_chunks==6){
++    if((num_chunks!=5&&(!title_pack||(num_chunks!=6&&num_chunks!=7)))||!textures_loaded)return false;
++    if(num_chunks>=6){
+         const j3d_chunk *extra=chunks+5;
+         if(extra->vcount!=8462u||extra->icount!=25845u||extra->dcount!=20u||!extra->draws)return false;
+@@ -23,7 +26,8 @@
+     if(!ch->dcount||!ch->draws||!ch->verts||!ch->indices||ch->icount<12)return false;
+     const j3d_draw *dr=ch->draws;
+-    if(dr->index_start!=0||dr->index_count!=12||
+-       dr->flags!=(SOURCE_TITLE_HORIZON|0x30000u)||dr->tex_id!=58||
++    const uint32_t flags=0x30000u|(title_pack?SOURCE_TITLE_HORIZON:0u);
++    if(dr->index_start!=0||dr->index_count!=12||dr->flags!=flags||dr->tex_id!=58||
+        tex_count_loaded<=58u)return false;
++    source_title_roof_flags=flags;
+     if(!source_title_sky)source_title_sky=linearAlloc(sizeof(vertex)*24u);
+     if(!source_title_sky)return false;
+--- a/native-startup-picture.inc
++++ b/native-startup-picture.inc
+@@ -104,5 +104,6 @@
+         if(!loadRealData())goto fail;
+         if(!strcmp(asset,"title-village1-water.j3dl")){
+-            if(!source_title_sky_prepare())goto fail;
++            if(!source_title_sky_prepare(true))goto fail;
++            (void)source_title_wave_load();
+             gk_logf("SOURCE original Sandover title roof re-centered; authored ocean reflection material");
+         }
+@@ -199,4 +200,5 @@
+     num_chars=(int)visible_actors;
+     source_title_sky_active=title_coast;
++    if(title_coast)source_title_wave_step();
+     sceneRender(cfg_draws,0.f);
+     source_title_sky_active=false;
