@@ -21,6 +21,15 @@ changed and every linked symbol kept its address.
 The new integrated candidate passes a true Azahar cold menu/load/movement
 run. Both original child exits now resolve to the same existing original
 callback on that build, before any emulator state restore. The ordinary
-jump out, final Geyser Rock Power Cell and real Sandover return must still
-be played on the exact new executable. There is no claim of handheld
-validation. This checkpoint contains only authored source and test notes.
+jump has now run on the exact new executable in Azahar. From an actual
+ledge grab produced by normal controls, a same-executable replay used an
+ordinary A press. Frame 28 was in the original jump child, frame 107 was
+past its previous crash point, and frame 185 caught another original ledge
+while descending. The emulator ended normally with the same inventory.
+This verifies the exit crash fix, not a grounded landing past that second
+ledge or the separate let-go input.
+
+The final Geyser Rock Power Cell, original portal, and real Sandover
+play still need verification on this executable. There is no claim of
+handheld validation. This checkpoint contains only authored source and
+test notes.
