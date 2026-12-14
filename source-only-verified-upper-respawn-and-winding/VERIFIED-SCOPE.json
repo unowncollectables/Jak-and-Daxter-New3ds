@@ -1,0 +1,13 @@
+{
+  "exact_azahar_3dsx_sha256": "22aba49222a559de3c00a00ae6ccdb1cf19857c63c4a74491fb3c8fff0bd9d68",
+  "original_upper_spike_respawn": {
+    "source": "genuine normally played fatal hit",
+    "replayed_separately_in_azahar": true,
+    "original_death_sequence_finished": true,
+    "health_at_restart": 3,
+    "normal_pad_movement_after_restart": true
+  },
+  "authored_floor_normals_ignore_ceilings": true,
+  "final_training_cell_or_portal_verified": false,
+  "new_3ds_hardware_tested": false
+}

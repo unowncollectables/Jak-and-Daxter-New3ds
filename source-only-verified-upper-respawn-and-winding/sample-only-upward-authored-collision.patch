@@ -1,0 +1,50 @@
+--- a/qa/plan-private-authored-collision-route.py
++++ b/qa/plan-private-authored-collision-route.py
+@@ -6,7 +6,9 @@
+ from pathlib import Path
+ import numpy as np
+ 
+-def collision_layers(file,start,goal,spacing,margin):
++def collision_layers(file,start,goal,spacing,margin,*,include_ceilings=False):
++    """Sample original directed polygons. A downward face is not a floor."""
++
+     v=[]; faces=[]
+     for line in Path(file).open():
+         if line.startswith('v '):
+@@ -27,7 +29,12 @@
+         u=b-a;t=c-a
+         n=np.cross(u,t)
+         den=u[0]*t[2]-u[2]*t[0]
+-        if abs(den)<1e-5 or abs(n[1])<.57*np.linalg.norm(n):continue
++        # The authored winding is verified against live grounded floor
++        # normals. Baked ledges can stack several metres apart; sampling
++        # negative-Y undersides as landings makes an impossible route look
++        # valid. Keep absolute-normal sampling only as an explicit audit.
++        slope_component=abs(n[1]) if include_ceilings else n[1]
++        if abs(den)<1e-5 or slope_component<.57*np.linalg.norm(n):continue
+         tx=np.min(tri[:,0]);Tx=np.max(tri[:,0]);ty=np.min(tri[:,2]);Ty=np.max(tri[:,2])
+         for i in range(max(xy_budget[0],math.ceil(tx/spacing)),min(xy_budget[1],math.floor(Tx/spacing))+1):
+             x=i*spacing-a[0]
+@@ -117,9 +124,21 @@
+     pp.add_argument('--aid',type=int,default=17618)
+     pp.add_argument('--spacing',type=float,default=0.85)
+     pp.add_argument('--margin',type=float,default=18)
++    pp.add_argument('--audit-include-ceilings',action='store_true',
++                    help='inspect underside intersections; these are not movement targets')
+     pp.add_argument('--out',type=Path,required=True)
+     a=pp.parse_args()
+-    x=route(collision_layers(a.mesh,a.start,a.goal,a.spacing,a.margin),a.start,a.goal,a.spacing)
++    layers=collision_layers(a.mesh,a.start,a.goal,a.spacing,a.margin)
++    if a.audit_include_ceilings:
++        intersections=collision_layers(a.mesh,a.start,a.goal,a.spacing,a.margin,
++                                      include_ceilings=True)
++        x={'audit_only':True,'upward_floor_columns':len(layers),
++           'total_columns':len(intersections),
++           'underside_only_samples':sum(len(ys-layers.get(k,set()))
++                                        for k,ys in intersections.items())}
++    else:
++        x=route(layers,a.start,a.goal,a.spacing)
++        x['floor_normals']='original upward normals only'
+     x['aid']=a.aid
+     a.out.write_text(json.dumps([x],indent=2)+'\n')
+     print(x)
