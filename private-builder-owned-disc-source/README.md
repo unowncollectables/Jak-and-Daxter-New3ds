@@ -44,3 +44,23 @@ private input index and the checked output are not a public artifact.
 This is a partial conversion step, not a complete substitute for the
 converted folder. It intentionally rejects a mismatched output, leaves an
 existing directory alone, and writes only private regenerated assets.
+
+### Original opening eye animation
+
+`rebuild-jak-opening-eyes.py` can recreate the 280 segment eye tracks for
+Misty B/C and Sage D1/D2/E from the matching local STRs, already derived
+camera tables, and the pinned OpenGOAL texture export and original STR
+linked annotations. Follow `source-only-opening-input-recovery/README.md`
+for the private animation annotation envelope. The original extraction
+and all generated eye tiles stay local. The same five sequences and every
+asset hash matched the integrated emulator build. This part still needs
+the local camera tables as an input and is not an ISO-only converter.
+
+```
+python rebuild-jak-opening-eyes.py LOCAL_STR_AND_CAMERA_FOLDER OPENGOAL_EXPORT_WITH_STR_ANNOTATIONS PACKER_CHECKOUT PRIVATE_ASSET_INDEX NEW_OUTPUT --index-sha256 EXPECTED_INDEX_HASH --check-only
+```
+
+Omit `--check-only` to write the exact files to a new output folder. Python
+3.11+, NumPy and Pillow are required. Use `--group misty` or `--group sage`
+to check them separately. Neither group overwrites existing files, and
+the four legacy D2 fixture eye tracks are not part of this conversion.
