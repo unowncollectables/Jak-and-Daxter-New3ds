@@ -1,0 +1,59 @@
+--- a/main.c
++++ b/main.c
+@@ -8043,3 +8043,5 @@
+                            !source_sandover_draw_visible(c,d,ch,&source_frustum))continue;
+-						sourceBindTrainingMaterialTexture(ch->draws[d].tex_id,ch->draws[d].flags,authored_training_material);
++						const bool title_material=title_sky_drawn&&c==5&&(ch->draws[d].flags&SOURCE_TITLE_SCENERY);
++                        sourceBindTrainingMaterialTexture(ch->draws[d].tex_id,ch->draws[d].flags,
++                                                         authored_training_material||title_material);
+ 						applyDrawState(ch->draws[d].flags);
+--- a/native-startup-coast.inc
++++ b/native-startup-coast.inc
+@@ -5,2 +5,3 @@
+ #define SOURCE_TITLE_HORIZON 0x20000000u
++#define SOURCE_TITLE_SCENERY 0x02000000u
+ static bool source_title_sky_active;
+@@ -13,3 +14,9 @@
+ {
+-    if(num_chunks!=5||!textures_loaded)return false;
++    if((num_chunks!=5&&num_chunks!=6)||!textures_loaded)return false;
++    if(num_chunks==6){
++        const j3d_chunk *extra=chunks+5;
++        if(extra->vcount!=8462u||extra->icount!=25845u||extra->dcount!=20u||!extra->draws)return false;
++        for(unsigned i=0;i<extra->dcount;++i)
++            if(!(extra->draws[i].flags&SOURCE_TITLE_SCENERY))return false;
++    }
+     const j3d_chunk *ch=chunks;
+--- a/native-sandover-draw-cull.inc
++++ b/native-sandover-draw-cull.inc
+@@ -5,2 +5,5 @@
+ #define SOURCE_SANDOVER_VERTS 160694u
++#define SOURCE_TITLE_EXTRA_DRAWS 20u
++#define SOURCE_TITLE_EXTRA_VERTS 8462u
++#define SOURCE_SANDOVER_MAX_DRAWS (SOURCE_SANDOVER_DRAWS+SOURCE_TITLE_EXTRA_DRAWS)
+ static struct {
+@@ -11,3 +14,3 @@
+ } source_sandover_groups[MAX_CHUNKS];
+-static SourceTrainingSceneBox source_sandover_bounds[SOURCE_SANDOVER_DRAWS];
++static SourceTrainingSceneBox source_sandover_bounds[SOURCE_SANDOVER_MAX_DRAWS];
+ static unsigned source_sandover_ready;
+@@ -47,4 +50,7 @@
+     source_sandover_draw_reset();
+-    if((strcmp(cfg_data,"village1-opening.j3dl")&&strcmp(cfg_data,"title-village1-water.j3dl"))||num_chunks<=0||num_chunks>MAX_CHUNKS||
+-       real_total_verts!=SOURCE_SANDOVER_VERTS||real_total_draws!=SOURCE_SANDOVER_DRAWS||
++    const bool title=!strcmp(cfg_data,"title-village1-water.j3dl");
++    const bool extra=title&&num_chunks==6;
++    const unsigned want=SOURCE_SANDOVER_DRAWS+(extra?SOURCE_TITLE_EXTRA_DRAWS:0u);
++    if((!title&&strcmp(cfg_data,"village1-opening.j3dl"))||num_chunks<=0||num_chunks>MAX_CHUNKS||
++       real_total_verts!=SOURCE_SANDOVER_VERTS+(extra?SOURCE_TITLE_EXTRA_VERTS:0u)||real_total_draws!=want||
+        cfg_window_active||vstream_on||lod_on)return;
+@@ -53,3 +59,3 @@
+         const j3d_chunk *ch=chunks+c;
+-        if(!ch->draws||n>SOURCE_SANDOVER_DRAWS||ch->dcount>SOURCE_SANDOVER_DRAWS-n)
++        if(!ch->draws||n>want||ch->dcount>want-n)
+             return;
+@@ -66,3 +72,3 @@
+     }
+-    if(n==SOURCE_SANDOVER_DRAWS&&ready){
++    if(n==want&&ready){
+         source_sandover_ready=ready;
