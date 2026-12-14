@@ -88,6 +88,9 @@ jobs:
           Get-ChildItem -LiteralPath $output.FullName -Filter '*.exe' | Get-FileHash -Algorithm SHA256 |
             ForEach-Object { "$($_.Hash)  $(Split-Path -Leaf $_.Path)" } |
             Set-Content -LiteralPath (Join-Path $output.FullName 'SHA256SUMS')
+          # All exit codes above were checked. Do not let the runner's PowerShell
+          # wrapper reinterpret the last expected nonzero usage result as an error.
+          exit 0
       - name: Preserve compiler output only
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
