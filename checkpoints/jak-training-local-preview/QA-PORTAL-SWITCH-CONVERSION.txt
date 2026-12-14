@@ -1,0 +1,2 @@
+Original Training portal switch verified, 99 vertices, 180 indices, 3 draws, 77362 bytes, SHA-256 6cc288a7e80614354043e6e2b851db1d0048f7b91bf079c91db506cd0cbb5613
+Refused original file from the wrong level and an existing destination; existing bytes remained unchanged.
