@@ -1,0 +1,133 @@
+--- a/source/gk-native-gameplay-audio.c
++++ b/source/gk-native-gameplay-audio.c
+@@ -16,7 +16,7 @@
+ typedef struct { char name[17];void *alloc;GkSbk data;bool requested; } Bank;
+ typedef struct { uint32_t id,count,rate,loop_sample; unsigned channel,bank; int16_t *pcm; size_t alloc_sz;
+                  uint8_t group; uint64_t due,end; float vol,pan; ndspWaveBuf wave[2];
+-                 GkSbkTone model; bool playing,repeat,paused; char name[17]; } Voice;
++                 GkSbkTone model; GkSoundPacket source; bool playing,repeat,paused; char name[17]; } Voice;
+ typedef struct { char name[17]; GkSbkTone tones[GK_SBK_MAX_TONES]; unsigned count,bank; } Cue;
+ static Bank banks[N_BANK];
+ static Voice voices[N_VOICE];
+@@ -150,7 +150,8 @@
+     *vol=gain;
+ }
+ static void update_gain(Voice *v,float vol,float pan){
+-    if(fabsf(v->vol-vol)<0.008f&&fabsf(v->pan-pan)<0.015f)return;
++    /* Exact silence must not be hidden by the normal no-churn threshold. */
++    if((v->vol==0.f)==(vol==0.f)&&fabsf(v->vol-vol)<0.008f&&fabsf(v->pan-pan)<0.015f)return;
+     v->vol=vol;v->pan=pan;
+     if(!v->playing)return;
+     if(output==GK_CINE_AUDIO_NDSP){
+@@ -161,6 +162,11 @@
+         csndExecCmds(false);
+     }
+ }
++static void refresh_gain(Voice *v){
++    float vol,pan;
++    shape(&v->source,&v->model,&vol,&pan);
++    update_gain(v,vol,pan);
++}
+ static void pause_voice(Voice *v,bool pause){
+     if(v->paused==pause)return;
+     v->paused=pause;
+@@ -247,7 +253,7 @@
+         v->id=p->id;v->channel=(unsigned)channel;v->count=g->blocks*28u;v->rate=rate;
+         v->due=due;v->vol=vol;v->pan=pan;v->repeat=g->repeat;
+         v->loop_sample=g->repeat?g->loop_block*28u:0u;
+-        v->group=p->group;v->bank=bank;v->model=*g;
++        v->group=p->group;v->bank=bank;v->model=*g;v->source=*p;
+         memcpy(v->name,p->name,strlen(p->name)+1u);
+         return true;
+     }
+@@ -260,6 +266,21 @@
+ static void submit(const GkSoundPacket *p,void *unused){
+     (void)unused;
+     if(p->action==GK_SFX_EAR)return;
++    if(p->action==GK_SFX_SET_PARAM){
++        const bool pos=(p->mask&GK_SFX_PARAM_TRANS)!=0;
++        /* Auto ramps need a timeline and are intentionally left to the
++           future mixer; do not substitute an abrupt volume change. */
++        const bool volume=(p->mask&(GK_SFX_PARAM_VOLUME|GK_SFX_PARAM_TIME))==GK_SFX_PARAM_VOLUME;
++        if(!pos&&!volume)return;
++        for(unsigned i=0;i<N_VOICE;++i){
++            Voice *v=voices+i;
++            if(v->id!=p->id)continue;
++            if(pos)memcpy(v->source.pos,p->pos,sizeof p->pos);
++            if(volume)v->source.volume=p->volume;
++            refresh_gain(v);
++        }
++        return;
++    }
+     if(p->action!=GK_SFX_PLAY){
+         const bool group=p->action>=GK_SFX_GROUP_PAUSE&&p->action<=GK_SFX_GROUP_CONTINUE;
+         for(unsigned i=0;i<N_VOICE;++i){
+@@ -274,9 +295,8 @@
+     bool found=false;
+     for(unsigned i=0;i<N_VOICE;++i)if(voices[i].id==p->id){
+         Voice *v=voices+i;
+-        float vol,pan;
+-        shape(p,&v->model,&vol,&pan);
+-        update_gain(v,vol,pan);
++        v->source=*p;
++        refresh_gain(v);
+         found=true;
+     }
+     if(found)return;
+@@ -299,8 +319,17 @@
+ }
+ void gk_native_sfx_player(const void *bytes,size_t len){
+     if(!bytes||!len)return;
++    const GkSoundPacket old=listener;
++    const bool had_ear=native_ear;
+     gk_visit_sound_packets(bytes,len,observe_ear,NULL);
+     gk_visit_sound_packets(bytes,len,submit,NULL);
++    if(native_ear&&(!had_ear||old.angle!=listener.angle||
++       memcmp(old.pos,listener.pos,sizeof old.pos)||
++       memcmp(old.camera,listener.camera,sizeof old.camera))){
++        /* Existing loops follow Jak/the camera even without another PLAY.
++           Do not sweep short one-shots for every listener update. */
++        for(unsigned i=N_ONESHOT;i<N_VOICE;++i)if(voices[i].id)refresh_gain(voices+i);
++    }
+ }
+ void gk_native_sfx_exit(void){
+     for(unsigned i=0;i<N_VOICE;++i){
+@@ -310,5 +339,7 @@
+     }
+     for(unsigned i=0;i<N_BANK;++i){free(banks[i].alloc);banks[i]=(Bank){0};}
+     output=0;
++    native_ear=false;listener=(GkSoundPacket){0};
++    common_checked=false;
+     clear_cache();
+ }
+--- a/source/gk-native-sound-packet.c
++++ b/source/gk-native-sound-packet.c
+@@ -48,6 +48,15 @@
+             for(unsigned a=0;a<3;++a) q.pos[a]=s32(p+48+4*a);
+             q.group=p[60];
+             break;
++          case GK_SFX_SET_PARAM:
++            /* Unlike PLAY, SET_PARAM has no embedded name; stock parms
++               start immediately after the ID, at packet offset 8. */
++            q.id=u32(p+4);
++            q.mask=u16(p+8);
++            if(!q.id || !(q.mask & (GK_SFX_PARAM_VOLUME|GK_SFX_PARAM_TRANS)))continue;
++            q.volume=s32(p+20);
++            for(unsigned a=0;a<3;++a)q.pos[a]=s32(p+24+4*a);
++            break;
+           case GK_SFX_PAUSE:case GK_SFX_STOP:case GK_SFX_CONTINUE:
+             q.id=u32(p+4);
+             if(!q.id)continue;
+--- a/source/gk-native-sound-packet.h
++++ b/source/gk-native-sound-packet.h
+@@ -5,8 +5,9 @@
+ #include <stdint.h>
+ enum { GK_SFX_RPC_STRIDE=80, GK_SFX_RPC_MAX=128 };
+ typedef enum { GK_SFX_PLAY=3, GK_SFX_PAUSE=4, GK_SFX_STOP=5,
+-               GK_SFX_CONTINUE=6, GK_SFX_GROUP_PAUSE=9, GK_SFX_GROUP_STOP=10,
++               GK_SFX_CONTINUE=6, GK_SFX_SET_PARAM=7, GK_SFX_GROUP_PAUSE=9, GK_SFX_GROUP_STOP=10,
+                GK_SFX_GROUP_CONTINUE=11, GK_SFX_EAR=19 } GkSoundAction;
++enum { GK_SFX_PARAM_VOLUME=0x01, GK_SFX_PARAM_TIME=0x10, GK_SFX_PARAM_TRANS=0x20 };
+ typedef struct {
+     GkSoundAction action;
+     uint32_t id;
