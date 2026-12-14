@@ -74,18 +74,13 @@ def run(game, source, checkpoint, manifest, manifest_sha, output, groups, check_
     pins = verify_pins(manifest, manifest_sha, frozenset.union(*(SET_NAMES[g] for g in groups)))
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1')
     env['PYTHONPATH'] = os.pathsep.join(str(checkpoint / n) for n in (MISTY, EYE_BAKER))
-    packers = {
-        'misty': checkpoint / MISTY / 'pack-original-misty-eyes.py',
-        'sage': Path(__file__).resolve().parent / 'runtime-packers' / 'pack-original-sage-eyes.py',
-    }
+    env.pop('PYTHONOPTIMIZE', None)  # The original annotation checker validates linked words.
+    packer = Path(__file__).resolve().parent / 'runtime-packers' / 'pack-authored-opening-eye-tracks.py'
     with tempfile.TemporaryDirectory(prefix='.jak-opening-derivation-', dir=output.parent) as root:
         scratch = Path(root)
         files = {}
         for group in groups:
-            argv = [sys.executable, str(packers[group]), str(game), str(source),
-                    str(source / 'textures'), str(scratch / group)]
-            if group == 'sage':
-                argv.append(str(packers['misty']))
+            argv = [sys.executable, str(packer), str(game), str(source), str(scratch / group), group]
             subprocess.run(argv, check=True, env=env, cwd=scratch)
             files.update(check_files(scratch / group, {key: pins[key] for key in SET_NAMES[group]}))
         if not check_only:
@@ -115,7 +110,7 @@ def run(game, source, checkpoint, manifest, manifest_sha, output, groups, check_
 
 def main():
     a = argparse.ArgumentParser(description=__doc__)
-    for n in ('disc_and_camera_assets', 'opengoal_export_and_annotations', 'packer_checkout',
+    for n in ('local_original_str_files', 'opengoal_export_and_annotations', 'packer_checkout',
               'private_asset_index', 'output'):
         a.add_argument(n, type=Path)
     a.add_argument('--index-sha256', required=True)
@@ -123,7 +118,7 @@ def main():
     a.add_argument('--check-only', action='store_true')
     j = a.parse_args()
     groups = tuple(dict.fromkeys(j.group or SET_NAMES))
-    print(json.dumps(run(j.disc_and_camera_assets.resolve(strict=True),
+    print(json.dumps(run(j.local_original_str_files.resolve(strict=True),
                          j.opengoal_export_and_annotations.resolve(strict=True),
                          j.packer_checkout.resolve(strict=True),
                          j.private_asset_index, j.index_sha256, j.output.absolute(), groups,

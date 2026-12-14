@@ -31,14 +31,14 @@ class EyePreparation(unittest.TestCase):
         self.sha = module.digest(self.manifest)
 
     def fake_tool(self, argv, **kwargs):
-        out = Path(argv[-1])
+        out = Path(argv[-2])
         out.mkdir()
         (out / self.sample).write_bytes(self.payload)
 
     def run_fake(self, *, check=False, corrupt=False):
         def bad_tool(argv, **kwargs):
             self.fake_tool(argv, **kwargs)
-            (Path(argv[-1]) / self.sample).write_bytes(b'tampered')
+            (Path(argv[-2]) / self.sample).write_bytes(b'tampered')
 
         with patch.dict(module.SET_NAMES, {'misty': frozenset({self.sample})}), \
                 patch.object(module.subprocess, 'run', side_effect=bad_tool if corrupt else self.fake_tool):

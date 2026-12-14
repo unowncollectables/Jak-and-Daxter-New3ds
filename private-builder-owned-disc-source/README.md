@@ -48,19 +48,41 @@ existing directory alone, and writes only private regenerated assets.
 ### Original opening eye animation
 
 `rebuild-jak-opening-eyes.py` can recreate the 280 segment eye tracks for
-Misty B/C and Sage D1/D2/E from the matching local STRs, already derived
-camera tables, and the pinned OpenGOAL texture export and original STR
-linked annotations. Follow `source-only-opening-input-recovery/README.md`
+Misty B/C and Sage D1/D2/E from the matching local STRs and the pinned
+OpenGOAL texture export and original STR linked annotations. It reads the
+original span timings from the joint data; no generated camera files are
+required. Follow `source-only-opening-input-recovery/README.md`
 for the private animation annotation envelope. The original extraction
 and all generated eye tiles stay local. The same five sequences and every
-asset hash matched the integrated emulator build. This part still needs
-the local camera tables as an input and is not an ISO-only converter.
+asset hash matched the integrated emulator build without any camera files
+in the input folder. This is one local conversion step, not an ISO-only
+installer.
 
 ```
-python rebuild-jak-opening-eyes.py LOCAL_STR_AND_CAMERA_FOLDER OPENGOAL_EXPORT_WITH_STR_ANNOTATIONS PACKER_CHECKOUT PRIVATE_ASSET_INDEX NEW_OUTPUT --index-sha256 EXPECTED_INDEX_HASH --check-only
+python rebuild-jak-opening-eyes.py LOCAL_ORIGINAL_STR_FOLDER OPENGOAL_EXPORT_WITH_STR_ANNOTATIONS PACKER_CHECKOUT PRIVATE_ASSET_INDEX NEW_OUTPUT --index-sha256 EXPECTED_INDEX_HASH --check-only
 ```
 
 Omit `--check-only` to write the exact files to a new output folder. Python
 3.11+, NumPy and Pillow are required. Use `--group misty` or `--group sage`
 to check them separately. Neither group overwrites existing files, and
 the four legacy D2 fixture eye tracks are not part of this conversion.
+
+### Original opening animation, cast meshes and materials
+
+`rebuild-jak-opening-cast.py` recreated 441 files byte for byte: 407
+original skeletal clips, 22 compatibility copies of the original Sage A
+clips, and six original character/boat mesh and texture pairs. It builds
+the skeletal basis from the owner's own matching OpenGOAL level exports
+and reads the original timings and animation streams from six STR files
+and their linked annotations. No cached rig, animation, or camera file is
+required for this step. Keep the original disc sources and OpenGOAL
+outputs local.
+
+```
+python rebuild-jak-opening-cast.py LOCAL_ORIGINAL_STR_FOLDER OPENGOAL_EXPORT_WITH_STR_ANNOTATIONS PACKER_CHECKOUT PRIVATE_ASSET_INDEX NEW_OUTPUT --index-sha256 EXPECTED_INDEX_HASH --check-only
+```
+
+Checking compares each file's byte count and digest without writing game
+data. Omit `--check-only` to put verified outputs in a new local folder.
+Use `--scene b` (or `a`, `c`, `d1`, `d2`, `e`) for a smaller run. This
+does not recreate the camera files or complete the Builder input set.
