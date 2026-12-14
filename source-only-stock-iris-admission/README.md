@@ -24,7 +24,8 @@ compiled table; the parent `eco-door` was already present.
 - Compile the extracted forms to `iris-appendix.s` and `iris-appendix.h`.
   Run `stage-original-training-iris.py --base <cumulative build folder>
   --appendix <generated folder> --merge prepare-appendix-boundary.py
-  --out <fresh build folder>`. Use the existing assembly legalizer on
+  --out <fresh build folder>`. The new tree is physically separate so edits cannot affect
+  the prior build. Use the existing assembly legalizer on
   `iris-distinct.s` only, with its output named
   `source/goalc_training_iris_appendix.s` in that fresh folder.
 - Link with the same toolchain and `make NO_SMDH=1`. The existing local

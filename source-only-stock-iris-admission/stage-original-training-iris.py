@@ -36,9 +36,9 @@ def stage(base, app, merge, out):
     if out.exists():raise FileExistsError(out)
     source=out/"source"
     for name in ("source","build","include","data","gfx"):
-        if (base/name).is_dir():shutil.copytree(base/name,out/name,copy_function=os.link)
+        if (base/name).is_dir():shutil.copytree(base/name,out/name)
     for name in ("Makefile","patch_linear_heap.py","jak-icon.png"):
-        if (base/name).is_file():os.link(base/name,out/name)
+        if (base/name).is_file():shutil.copy2(base/name,out/name)
     def own(dest, data):
         scratch=dest.with_suffix(dest.suffix+".new")
         with scratch.open("x") as f:f.write(data)
@@ -59,8 +59,8 @@ def stage(base, app, merge, out):
 '''
     own(source/"gklite.c",old.replace(marker,init+marker,1))
     # Deps for the sealed base refer to its own tree. Localize them before
-    # incremental compilation and unlink potential linker outputs, so no
-    # generated object can be written through to the previous candidate.
+    # incremental compilation. Keep this tree physically independent of
+    # the prior build and invalidate potential stale linker outputs.
     for p in (out/"build").glob("*.d"):
         old_dep=p.read_text()
         own(p,old_dep.replace(str(base),str(out)))
