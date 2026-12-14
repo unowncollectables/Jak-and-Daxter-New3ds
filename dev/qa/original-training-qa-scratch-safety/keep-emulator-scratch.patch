@@ -1,0 +1,70 @@
+--- a/qa-host-recovery/capture-latest-played-m4-progress.py
++++ b/qa-host-recovery/capture-latest-played-m4-progress.py
+@@ -5,6 +5,8 @@
+ import os
+ from pathlib import Path
+ import re
++import errno
++import shutil
+ import sys
+ import time
+ 
+@@ -26,6 +28,7 @@
+ assert source.is_relative_to('/tmp') or source.is_relative_to(lane.parent/'qa-swim-exact-route-state-spool')
+ meta=out/'rolling-checkpoint.json'; active=out/'rolling-checkpoint.state'
+ latest=0
++reserve_warned=False
+ limit=time.monotonic()+4700
+ while time.monotonic()<limit:
+     log=(lane/'result.log').read_text(errors='replace')
+@@ -49,8 +52,27 @@
+                 time.sleep(.7);continue
+         except (FileNotFoundError,IndexError):
+             time.sleep(.7);continue
++        # A rolling proof is optional, unlike the running emulator.
++        # Keep enough scratch for its logs, screenshots and regular saves.
++        if shutil.disk_usage(out).free < size+48*1024*1024:
++            if not reserve_warned:
++                print('Skipping optional rolling snapshots to preserve emulator scratch.',flush=True)
++                reserve_warned=True
++            if (lane/'exit.txt').exists():break
++            time.sleep(3)
++            continue
+         draft=out/'next.state'
+-        with draft.open('wb') as f:f.write(blob)
++        try:
++            with draft.open('wb') as f:f.write(blob)
++        except OSError as ex:
++            if ex.errno!=errno.ENOSPC:raise
++            draft.unlink(missing_ok=True)
++            print('Optional rolling snapshot skipped because scratch filled.',flush=True)
++            time.sleep(3)
++            continue
++        if draft.stat().st_size!=size:
++            draft.unlink(missing_ok=True)
++            continue
+         hsh=hashlib.sha256(blob).hexdigest()
+         earned={"cells":2,"orbs":int(bank[-1]),"flies":7,"hp":float(h[-1][0])}
+         data=dict(label=label,frame=frame,bytes=size,sha256=hsh,build=build,source_lane=str(lane),path=str(active),
+--- a/qa-host-recovery/run-warm-native-ordinary-training-reclaim-route.sh
++++ b/qa-host-recovery/run-warm-native-ordinary-training-reclaim-route.sh
+@@ -138,7 +138,7 @@
+ ln -s "$native_logs/emulator.log" "$L/emulator.log"
+ ln -s "$native_logs/result.log" "$L/result.log"
+ if [ "${CONTINUE_M4_FROM_HIGH_SHELF:-}" = 1 ] || [ "${CONTINUE_M4_FROM_LOWER_ROCK:-}" = 1 ] || [ -n "${M4_RESUME_PLAYED_JSON:-}" ] || [ "${ORIGINAL_WINDING_ORDINARY:-}" = 1 ]; then
+- rolling=$(mktemp -d /tmp/jak-m4-next-ordinary-rolling-proof-XXXXXX)
++ rolling=$(mktemp -d "${JAK_QA_ROLLING_SPOOL:-/tmp}/jak-m4-next-ordinary-rolling-proof-XXXXXX")
+  printf '%s\n' "$rolling" >"$W/current-m4-rolling-normal-proof.txt"
+  touch "$L/result.log"
+  timeout 4480 python3 "$E/capture-latest-played-m4-progress.py" "$L" "$rolling" >"$rolling/watcher.log" 2>&1 &
+--- a/qa-host-recovery/validate-m4-normal-resume.py
++++ b/qa-host-recovery/validate-m4-normal-resume.py
+@@ -16,7 +16,7 @@
+     assert old_emulator.rstrip().splitlines()[-1].startswith("QA END frames displayed ")
+ else:
+     raise SystemExit("The previous ordinary pass must end cleanly before recovery")
+-if not meta.is_relative_to("/tmp"):
++if not (meta.is_relative_to("/tmp") or meta.is_relative_to(w/"qa-swim-exact-route-state-spool")):
+     raise SystemExit("M4 recovery file must be a separate disposable checkpoint")
+ j=json.loads(meta.read_text()); f=Path(j["path"]).resolve()
+ if not f.is_relative_to(meta.parent) or f.name!="rolling-checkpoint.state":
