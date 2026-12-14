@@ -1,0 +1,131 @@
+--- a/source/gk-stock-foreground-mesh.c
++++ b/source/gk-stock-foreground-mesh.c
+@@ -1,5 +1,6 @@
+ #include "gklite.h"
+ #include "foreground-mesh.h"
++#include "gk-training-rider-probe.h"
+ #include <string.h>
+ #include <math.h>
+ #ifndef GK_FG_MESH_QA
+@@ -71,6 +72,79 @@
+ #endif
+     return 0;
+ }
++/* Restore the missing sphere-support leaf for this authored lift only.
++ * Stock on-platform, detect-riders and pull-riders still own the rider;
++ * the general mesh routines and the actor's path are unchanged. */
++static uint32_t stock_lift_entity, stock_lift_type, stock_rider_sphere;
++uintptr_t gk_training_rider_original_handler;
++extern void gk_training_rider_support_arm(void);
++
++static unsigned char *overlap_result(uint32_t off)
++{
++    if(span(off,100u))return gk_ee_base+off;
++#if defined(__arm__)
++    uintptr_t sp;
++    __asm__ volatile("mov %0, sp":"=r"(sp));
++    const uintptr_t abs=(uint32_t)((uintptr_t)gk_ee_base+off);
++    if(!(abs&3u)&&abs>=sp&&abs-sp<=65536u-100u)return (unsigned char*)abs;
++#endif
++    return NULL;
++}
++static gk_lift_v3 world_point(const float m[4][4],uint32_t v)
++{
++    float in[3],value[3];memcpy(in,gk_ee_base+v,12u);
++    for(unsigned k=0;k<3;++k)
++        value[k]=((m[3][k]+m[0][k]*in[0])+m[1][k]*in[1])+m[2][k]*in[2];
++    return (gk_lift_v3){value[0],value[1],value[2]};
++}
++static void store_v(unsigned char *p,gk_lift_v3 in)
++{
++    const float v[4]={in.x,in.y,in.z,1.f};memcpy(p,v,sizeof v);
++}
++uint32_t gk_training_lift_sphere_support(uint32_t prim,uint32_t other,uint32_t dst)
++{
++    if(!span(prim,72u)||word(prim-4u)!=mesh_prim_type||!stock_rider_sphere||
++       !span(other,40u)||word(other-4)!=stock_rider_sphere)return 0;
++    const uint32_t root=word(prim), proc=span(root,160u)?word(root+136u):0;
++    if(!stock_lift_type||!span(proc,116u)||word(proc-4u)!=stock_lift_type||
++       word(proc+108u)!=root||word(root+156u)!=prim)return 0;
++    const uint32_t ent=word(proc+48u);
++    if(!stock_lift_entity||!span(ent,56u)||word(ent-4u)!=stock_lift_entity||
++       word(ent+44u)!=17717u||(word(prim+8u)&255u))return 0;
++    const uint32_t mesh=word(prim+68u),arr=word(proc+112u);
++    if(!span(mesh,28u)||word(mesh-4u)!=mesh_type||!span(arr,32u)||word(arr)!=4u)return 1;
++    const uint32_t matrix=word(arr+28u),nt=word(mesh+4u),nv=word(mesh+8u),v=word(mesh+12u);
++    if(!span(matrix,64u)||nt!=96u||!nv||nv>256u||
++       !span(v,16u*nv)||!span(mesh,28u+96u*FG_INDEX_TRI_BYTES))return 1;
++    unsigned char *output=overlap_result(dst);
++    if(!output)return 1;
++    float w[4][4],b[4],best;
++    memcpy(w,gk_ee_base+matrix,sizeof w);
++    if(w[3][3]!=1.f)return 1;
++    memcpy(b,gk_ee_base+other+12u,sizeof b);
++    memcpy(&best,output,4u);
++    const gk_lift_v3 center={b[0],b[1],b[2]};
++    for(unsigned i=0;i<nt;++i){
++        const uint32_t t=mesh+28u+FG_INDEX_TRI_BYTES*i;
++        const unsigned char *index=gk_ee_base+t;
++        if(index[0]>=nv||index[1]>=nv||index[2]>=nv)continue;
++        const unsigned pat=word(t+4u);
++        if((pat&56u)!=0u&&(pat&56u)!=16u)continue;
++        const gk_lift_v3 face[3]={world_point(w,v+16u*index[0]),world_point(w,v+16u*index[1]),
++                                  world_point(w,v+16u*index[2])};
++        float dist;gk_lift_v3 near,normal;
++        if(!gk_original_rider_support(center,b[3],face,pat,best,&dist,&near,&normal))continue;
++        best=dist;
++        memcpy(output,&best,4u);memcpy(output+4u,&prim,4u);memcpy(output+8u,&other,4u);
++        for(unsigned j=0;j<3u;++j)store_v(output+16u+16u*j,face[j]);
++        store_v(output+64u,near);store_v(output+80u,normal);
++        memcpy(output+96u,&pat,4u);
++        static bool noted;
++        if(!noted){gk_logf("SOURCE original Geyser Rock lift rider contact found");noted=true;}
++    }
++    return 1;
++}
++
+ /* Generated GOAL reserves input/callee frames. Match other native leaf
+  * callbacks and enter through an ARM wrapper rather than a Thumb address. */
+ extern void gk_add_stock_foreground_mesh_arm(void);
+@@ -98,5 +172,16 @@
+             installed=true;
+         }
+     }
++    stock_lift_type=gk_type_offset("plat-eco");
++    stock_lift_entity=gk_type_offset("entity-actor");
++    stock_rider_sphere=gk_type_offset("collide-shape-prim-sphere");
++    const unsigned rider_slot=22;
++    const uint32_t on_platform=gk_func_value("(method on-platform-test collide-shape-prim-mesh)");
++    const uint32_t entry=(uint32_t)((uintptr_t)gk_training_rider_support_arm-(uintptr_t)gk_ee_base);
++    if(stock_lift_type&&stock_lift_entity&&stock_rider_sphere&&on_platform&&
++       shape->methods[rider_slot]==on_platform){
++        gk_training_rider_original_handler=(uint32_t)((uintptr_t)gk_ee_base+on_platform);
++        shape->methods[rider_slot]=entry;
++    }
+     return installed;
+ }
+--- a/source/gk-stock-foreground-mesh-arm.s
++++ b/source/gk-stock-foreground-mesh-arm.s
+@@ -18,4 +18,22 @@
+     bl gk_native_add_stock_foreground_mesh
+     pop {r4,pc}
+ .size gk_add_stock_local_foreground_mesh_arm,.-gk_add_stock_local_foreground_mesh_arm
++/* Leave incoming GOAL arguments intact when other objects use this slot. */
++.global gk_training_rider_support_arm
++.type gk_training_rider_support_arm,%function
++gk_training_rider_support_arm:
++    push {r0-r4,lr}
++    bl gk_training_lift_sphere_support
++    cmp r0,#0
++    bne 1f
++    ldr ip,=gk_training_rider_original_handler
++    ldr ip,[ip]
++    pop {r0-r4,lr}
++    bx ip
++1:
++    pop {r0-r4,lr}
++    mov r0,r11
++    bx lr
++.size gk_training_rider_support_arm,.-gk_training_rider_support_arm
++.ltorg
+ .section .note.GNU-stack,"",%progbits

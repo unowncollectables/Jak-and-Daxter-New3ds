@@ -1,0 +1,117 @@
+--- a/source/gk-stock-foreground-mesh.c
++++ b/source/gk-stock-foreground-mesh.c
+@@ -145,6 +145,42 @@
+     return 1;
+ }
+ 
++/* Stock detect-riders owns the overlap, active rider group, and ridden
++ * event. Correct this one actor's generated local transform and handle
++ * after detection, before its normal authored update and pull pass. */
++uintptr_t gk_training_rider_original_detect;
++static uint32_t stock_rider_group;
++extern void gk_training_rider_detect_arm(void);
++uint32_t gk_training_lift_detect_riders(uint32_t root,uint32_t current)
++{
++    const uint32_t proc=span(root,164u)?word(root+136u):0;
++    if(!stock_lift_type||!span(proc,116u)||proc!=current||word(proc-4u)!=stock_lift_type||
++       word(proc+108u)!=root||!gk_training_rider_original_detect)return 0;
++    const uint32_t ent=word(proc+48u),prim=word(root+156u),arr=word(proc+112u);
++    if(!span(ent,56u)||word(ent-4u)!=stock_lift_entity||word(ent+44u)!=17717u||
++       !span(prim,72u)||word(prim-4u)!=mesh_prim_type||word(prim)!=root||
++       !span(arr,32u)||word(arr)!=4u||(word(prim+8u)&255u))return 0;
++    const uint32_t matrix=word(arr+28u);
++    gk_call1((const void*)gk_training_rider_original_detect,gk_ee_base,proc,GK_SYMTAB_OFF,root);
++    const uint32_t g=word(root+160u),player=gk_sym_value("*target*");
++    if(!span(g,44u)||word(g-4u)!=stock_rider_group||word(g)!=1u||word(g+4u)!=1u||
++       word(g+20u)!=prim||!span(matrix,64u)||!span(player,116u))return 1;
++    const uint32_t player_cell=word(g+12u),hpid=word(g+16u),live_pid=word(player+36u);
++    if(!span(player_cell,4u)||word(player_cell)!=player||!live_pid||(hpid&&hpid!=live_pid))return 1;
++    const uint32_t target_root=word(player+108u);
++    if(!span(target_root,28u))return 1;
++    float m[4][4],v[4];memcpy(m,gk_ee_base+matrix,sizeof m);
++    memcpy(v,gk_ee_base+target_root+12u,sizeof v);
++    gk_lift_v3 local;
++    if(!gk_stock_rider_local(m,(gk_lift_v3){v[0],v[1],v[2]},&local)||
++       fabsf(local.x)>24576.f||fabsf(local.y)>24576.f||fabsf(local.z)>24576.f)return 1;
++    store_v(gk_ee_base+g+28u,local);
++    memcpy(gk_ee_base+g+16u,&live_pid,4u);
++    static bool reported;
++    if(!reported){gk_logf("SOURCE original lift rider local transform and live handle restored");reported=true;}
++    return 1;
++}
++
+ /* Generated GOAL reserves input/callee frames. Match other native leaf
+  * callbacks and enter through an ARM wrapper rather than a Thumb address. */
+ extern void gk_add_stock_foreground_mesh_arm(void);
+@@ -183,5 +219,16 @@
+         gk_training_rider_original_handler=(uint32_t)((uintptr_t)gk_ee_base+on_platform);
+         shape->methods[rider_slot]=entry;
+     }
++    stock_rider_group=gk_type_offset("collide-sticky-rider-group");
++    const uint32_t moving=gk_type_offset("collide-shape-moving");
++    const uint32_t detect=gk_func_value("(method detect-riders! collide-shape)");
++    const uint32_t bind=(uint32_t)((uintptr_t)gk_training_rider_detect_arm-(uintptr_t)gk_ee_base);
++    if(stock_lift_type&&stock_rider_group&&detect&&span(moving,160u)&&word(moving-4u)==meta){
++        uint32_t *slot=(uint32_t*)(gk_ee_base+moving+156u);
++        if(*slot==detect){
++            gk_training_rider_original_detect=(uint32_t)((uintptr_t)gk_ee_base+detect);
++            *slot=bind;
++        }
++    }
+     return installed;
+ }
+--- a/source/gk-stock-foreground-mesh-arm.s
++++ b/source/gk-stock-foreground-mesh-arm.s
+@@ -36,4 +36,27 @@
+     bx lr
+ .size gk_training_rider_support_arm,.-gk_training_rider_support_arm
+ .ltorg
++/* A generated GOAL caller may enter with a four-byte-aligned stack.
++ * Realign for the standard ARM C ABI and preserve the original frame. */
++.global gk_training_rider_detect_arm
++.type gk_training_rider_detect_arm,%function
++gk_training_rider_detect_arm:
++    push {r0-r5,r8,lr}
++    mov r5,sp
++    bic sp,sp,#7
++    mov r1,r9
++    bl gk_training_lift_detect_riders
++    mov sp,r5
++    cmp r0,#0
++    bne 2f
++    ldr ip,=gk_training_rider_original_detect
++    ldr ip,[ip]
++    pop {r0-r5,r8,lr}
++    bx ip
++2:
++    pop {r0-r5,r8,lr}
++    mov r0,r11
++    bx lr
++.size gk_training_rider_detect_arm,.-gk_training_rider_detect_arm
++.ltorg
+ .section .note.GNU-stack,"",%progbits
+--- a/source/gk-training-rider-probe.h
++++ b/source/gk-training-rider-probe.h
+@@ -56,4 +56,22 @@
+     if(sep>maxdist||sep>=122.88f||sep<=-1024.f||along<.707f*d)return false;
+     *hitdist=sep;*near=c;*norm=n;return true;
+ }
++/* Repair the original rider's local coordinate from the already published
++ * collision joint. Subtract the world translation before solving the
++ * affine inverse; this preserves precision on large authored coordinates. */
++static inline bool gk_stock_rider_local(const float m[4][4],gk_lift_v3 p,gk_lift_v3 *result)
++{
++    if(m[3][3]!=1.f)return false;
++    const gk_lift_v3 a={m[0][0],m[0][1],m[0][2]},b={m[1][0],m[1][1],m[1][2]},
++                     c={m[2][0],m[2][1],m[2][2]},t={m[3][0],m[3][1],m[3][2]};
++    const gk_lift_v3 bc=gk_lift_cross(b,c),ca=gk_lift_cross(c,a),ab=gk_lift_cross(a,b);
++    const float det=gk_lift_dot(a,bc);
++    if(!isfinite(det)||fabsf(det)<1.e-8f)return false;
++    const gk_lift_v3 d=gk_lift_sub(p,t);
++    const gk_lift_v3 v={gk_lift_dot(d,bc)/det,gk_lift_dot(d,ca)/det,gk_lift_dot(d,ab)/det};
++    if(!isfinite(v.x)||!isfinite(v.y)||!isfinite(v.z))return false;
++    *result=v;
++    return true;
++}
++
+ #endif
