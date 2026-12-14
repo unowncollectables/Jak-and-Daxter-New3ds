@@ -16,12 +16,11 @@ class Derived(unittest.TestCase):
         self.root = Path(d.name)
         self.generated = self.root / "temp"
         self.generated.mkdir()
-        for sub in M.PROPS:
+        for sub in (*M.PROPS, "rewards"):
             (self.generated / sub).mkdir()
         self.files = {}
         for name in M.OUTPUTS:
-            sub = next((p for p, stem in M.PROPS.items() if name.startswith(stem + ".")), "")
-            f = self.generated / sub / name
+            f = M.generated_path(self.generated, name)
             f.write_bytes(b"fixture " + name.encode())
             self.files[name] = f
         self.pins = {n: (f.stat().st_size, M.sha256(f)) for n, f in self.files.items()}
@@ -30,7 +29,8 @@ class Derived(unittest.TestCase):
         self.index.write_text(json.dumps({"files": self.rows}))
         self.dest = self.root / "fresh"
 
-    def test_all_12_inputs_are_verified_before_staging(self):
+    def test_all_24_inputs_are_verified_before_staging(self):
+        self.assertEqual(len(M.OUTPUTS), 24)
         pins = M.load_pins(self.index, M.sha256(self.index))
         M.publish(M.checked_files(self.generated, pins), pins, self.dest)
         self.assertEqual({x.name for x in self.dest.iterdir()}, set(M.OUTPUTS))

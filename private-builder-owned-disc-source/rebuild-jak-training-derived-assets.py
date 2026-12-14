@@ -22,8 +22,9 @@ PROPS = {
     "orb": "money-lod0",
 }
 SINGLES = ("live-hero-eyes.j3le", "original-eco-hud.j3eh", "misty-native-opening-sky.j3sk")
-OUTPUTS = SINGLES + tuple(f"{stem}.{ext}" for stem in PROPS.values()
-                         for ext in ("j3dm", "j3dl", "j3da"))
+REWARDS = ("crate-wood-lod0", "crate-iron-lod0", "buzzer-lod0", "fuel-cell-lod0")
+FORMATS = ("j3dm", "j3dl", "j3da")
+OUTPUTS = SINGLES + tuple(f"{stem}.{ext}" for stem in (*PROPS.values(), *REWARDS) for ext in FORMATS)
 
 
 def sha256(path):
@@ -64,12 +65,22 @@ def jobs(source, checkpoint, helpers, work):
            source / "pontoonfive-ag.asm", cast, inspect, work / "pontoon")
     yield (checkpoint / "source-authored-geyser-orb/pack-original-geyser-orb.py",
            source / "levels/common/money-lod0.glb", cast, work / "orb")
+    yield (checkpoint / "source-authored-training-runtime/native-boot-anchor-and-rewards/pack-original-geyser-rewards.py",
+           source, source / "levels/common", cast, work / "rewards")
+
+
+def generated_path(work, name):
+    if name in SINGLES:
+        return work / name
+    if name.rsplit(".", 1)[0] in REWARDS:
+        return work / "rewards" / name
+    job, = (key for key, stem in PROPS.items() if name.startswith(stem + "."))
+    return work / job / name
+
 
 
 def checked_files(work, pins):
-    files = {name: work / name for name in SINGLES}
-    for job, stem in PROPS.items():
-        files.update({name: work / job / name for name in OUTPUTS if name.startswith(stem + ".")})
+    files = {name: generated_path(work, name) for name in OUTPUTS}
     for name, path in files.items():
         size, digest = pins[name]
         if path.is_symlink() or not path.is_file() or path.stat().st_size != size or sha256(path) != digest:
@@ -95,7 +106,7 @@ def publish(files, pins, output):
         raise
 
 
-def run(source, checkpoint, helpers, manifest, manifest_sha, output):
+def run(source, checkpoint, helpers, manifest, manifest_sha, output, *, check_only=False):
     for path in (source, checkpoint, helpers):
         if not path.is_dir():
             raise ValueError(f"missing local input folder: {path}")
@@ -104,6 +115,7 @@ def run(source, checkpoint, helpers, manifest, manifest_sha, output):
         raise FileExistsError(f"output must not already exist: {output}")
     pins = load_pins(manifest, manifest_sha)
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")
+    env.pop("PYTHONOPTIMIZE", None)
     env["PYTHONPATH"] = os.pathsep.join(
         str(checkpoint / name) for name in ("source-authored-misty-cinematics", "tools/village-sector-checkpoint",
                                             "source-authored-geyser-background"))
@@ -111,9 +123,12 @@ def run(source, checkpoint, helpers, manifest, manifest_sha, output):
         work = Path(scratch)
         for job in jobs(source, checkpoint, helpers, work):
             subprocess.run((sys.executable, *map(str, job)), check=True, env=env, cwd=work)
-        publish(checked_files(work, pins), pins, output)
+        matched = checked_files(work, pins)
+        if not check_only:
+            publish(matched, pins, output)
     return {"derived_assets": len(pins), "bytes": sum(size for size, digest in pins.values()),
-            "same_candidate_input_hashes": True, "complete_game_input_set": False}
+            "same_candidate_input_hashes": True, "wrote_local_output": not check_only,
+            "complete_game_input_set": False}
 
 
 def main():
@@ -122,10 +137,11 @@ def main():
         parser.add_argument(name.replace("-", "_"), type=Path, metavar=name.upper())
     parser.add_argument("--runtime-packer-sources", type=Path, default=Path(__file__).resolve().with_name("runtime-packers"))
     parser.add_argument("--index-sha256", required=True)
+    parser.add_argument("--check-only", action="store_true")
     a = parser.parse_args()
     result = run(a.opengoal_jak1_export.resolve(strict=True), a.packer_checkout.resolve(strict=True),
                  a.runtime_packer_sources.resolve(strict=True), a.private_asset_index,
-                 a.index_sha256, a.output)
+                 a.index_sha256, a.output, check_only=a.check_only)
     print(json.dumps(result, indent=2))
 
 

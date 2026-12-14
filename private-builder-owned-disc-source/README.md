@@ -28,10 +28,11 @@ installer. Direct disc extraction and conversion are separate stages.
 
 ### Verified local conversion subset
 
-`rebuild-jak-training-derived-assets.py` recreates 12 files byte for byte from
+`rebuild-jak-training-derived-assets.py` recreates 24 files byte for byte from
 the matching OpenGOAL Jak 1 export: the original Training iris, pontoon
 and Orb meshes/materials/animation, live hero eye textures, Eco dial
-textures, and the Misty opening sky **with** its clouds. Run with Python
+textures, the Misty opening sky **with** its clouds, and original crate,
+Scout Fly and Power Cell geometry, materials and animations. Run with Python
 3.11 or newer and the packers' NumPy and Pillow dependencies:
 
 ```text
@@ -43,7 +44,8 @@ The two helper packers are bundled as source in `runtime-packers/`. The
 private input index and the checked output are not a public artifact.
 This is a partial conversion step, not a complete substitute for the
 converted folder. It intentionally rejects a mismatched output, leaves an
-existing directory alone, and writes only private regenerated assets.
+existing directory alone, and writes only private regenerated assets. Use `--check-only` to verify
+without keeping the generated files.
 
 ### Original opening eye animation
 
