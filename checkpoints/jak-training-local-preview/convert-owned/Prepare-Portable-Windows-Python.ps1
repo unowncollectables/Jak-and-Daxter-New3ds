@@ -28,7 +28,8 @@ foreach ($name in $pins.Keys) {
     $paths[$name] = $candidate.FullName
 }
 
-$tar = (Get-Command tar.exe -CommandType Application -ErrorAction Stop).Source
+$tar = Join-Path ([Environment]::SystemDirectory) 'tar.exe'
+if (!(Test-Path -LiteralPath $tar -PathType Leaf)) { throw 'Windows built-in tar.exe is not available.' }
 $root = New-Item -Path $owner -ItemType Directory
 & $tar -xf $paths[$zip] -C $root.FullName
 if ($LASTEXITCODE -ne 0) { throw 'The pinned Python archive did not extract.' }
