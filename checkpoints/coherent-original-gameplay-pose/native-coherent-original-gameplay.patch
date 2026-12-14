@@ -1,0 +1,132 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -7494,8 +7494,10 @@
+ 		Char* ch = &chars[i];
+ 		if (!ch->loaded)
+ 			continue;
+-        native_hero_palette_current=i==0&&native_hero_process&&native_hero_live_palette(ch,native_hero_process);
+-        if(native_hero_palette_current)mIdent(Wf[i]);
++        const bool world_palette=i==0&&native_hero_process&&native_hero_live_palette(ch,native_hero_process);
++        native_hero_palette_current=world_palette||
++            (i==1&&native_hero_process&&native_hero_rider_palette(ch,native_hero_process));
++        if(world_palette)mIdent(Wf[i]);
+ 		else if (ch->attach >= 0 && have[ch->attach])
+ 		{
+ 			// Riding the parent char's bone: the parent's bone worlds
+--- a/source/native-original-gameplay-pose.inc
++++ b/source/native-original-gameplay-pose.inc
+@@ -15,11 +15,8 @@
+ {
+     return t&&native_hero_pose_span(p,n)&&rd32(gk_ee_base+p-4u)==t;
+ }
+-static bool native_hero_bone(const Char *ch,uint32_t bone,float m[16])
++static bool native_hero_matrix(const Char *ch,const float raw[16],float m[16])
+ {
+-    if(!native_hero_pose_span(bone,64u))return false;
+-    float raw[16];
+-    memcpy(raw,gk_ee_base+bone,sizeof raw);
+     if(raw[3]!=0.f||raw[7]!=0.f||raw[11]!=0.f||raw[15]!=1.f)return false;
+     for(unsigned r=0;r<3u;++r){
+         for(unsigned k=0;k<3u;++k)
+@@ -30,6 +27,14 @@
+     mtxFromStorage(m,(const u8*)raw);
+     return true;
+ }
++static bool native_hero_bone(const Char *ch,uint32_t bone,float m[16])
++{
++    if(!native_hero_pose_span(bone,64u))return false;
++    float raw[16];
++    memcpy(raw,gk_ee_base+bone,sizeof raw);
++    return native_hero_matrix(ch,raw,m);
++}
++extern bool gk_original_gameplay_draw_pose(uint32_t,unsigned,float (*)[4][4],uint8_t *);
+ static bool native_hero_live_palette(Char *ch,uint32_t actor)
+ {
+     if(!ch->anim_loaded||ch->bones<15||ch->bones>MERC_MAX_BONES||ch->joints!=ch->bones-1||
+@@ -38,9 +43,22 @@
+     const unsigned n=(unsigned)ch->bones;
+     if(!native_hero_pose_typed(nodes,12u+32u*n,gk_type_offset("cspace-array"))||
+        native_hero_pose_read(nodes)!=n)return false;
+-    for(unsigned j=0;j<n;++j){
+-        /* The shoulder is required for the true Daxter attachment even
+-           when it isn't directly referenced by Jak's vertex palette. */
++    static float packet[MERC_MAX_BONES][4][4];
++    static uint8_t valid[MERC_MAX_BONES];
++    bool coherent=gk_original_gameplay_draw_pose(actor,n,packet,valid);
++    static unsigned failure=UINT32_MAX;
++    if(coherent)for(unsigned j=0;j<n;++j){
++        if(!ch->pal_referenced[j]&&j!=14u)continue;
++        if(!valid[j]||!native_hero_matrix(ch,&packet[j][0][0],ch->world[j])){
++            if(failure==UINT32_MAX){
++                failure=j;
++                gk_logf("SOURCE coherent gameplay pose waiting for authored bone %u",j);
++            }
++            coherent=false;
++            break;
++        }
++    }
++    if(!coherent)for(unsigned j=0;j<n;++j){
+         if(!ch->pal_referenced[j]&&j!=14u)continue;
+         if(!native_hero_bone(ch,native_hero_pose_read(nodes+12u+32u*j+16u),ch->world[j]))return false;
+     }
+@@ -56,6 +74,33 @@
+         gk_logf("SOURCE gameplay Jak uses original evaluated live skeleton, bones=%u",n);
+         noted=true;
+     }
++    static bool noted_coherent;
++    if(coherent&&!noted_coherent){
++        noted_coherent=true;
++        gk_logf("SOURCE gameplay Jak uses coherent original blended draw packet");
++    }
++    return true;
++}
++
++extern bool gk_original_sidekick_draw_pose(uint32_t,uint32_t,unsigned,const int *,float (*)[4][4]);
++static bool native_hero_rider_palette(Char *ch,uint32_t hero)
++{
++    const uint32_t h=native_hero_pose_read(hero+204u);
++    const uint32_t actor=native_hero_pose_read(h);
++    static float packet[MERC_MAX_BONES][4][4];
++    if(!ch->anim_loaded||ch->bones!=50||ch->joints!=49||
++       !gk_original_sidekick_draw_pose(actor,hero,50u,ch->parent,packet))return false;
++    for(unsigned j=0;j<50u;++j){
++        float *m=ch->world[j];const float *raw=&packet[j][0][0];
++        for(unsigned r=0;r<3;++r)if(fabsf(raw[12u+r]/4096.f)>6.f)return false;
++        mtxFromStorage(m,(const u8*)raw);
++        if(!ch->pal_referenced[j]||!j)mIdent(ch->pal[j]);
++        else if(ch->pal_flags[j]==2)memcpy(ch->pal[j],m,sizeof ch->pal[j]);
++        else if(ch->pal_flags[j]==1)mMul_affine_full(ch->pal[j],m,ch->invbind[j-1u]);
++        else mMul(ch->pal[j],m,ch->invbind[j-1u]);
++    }
++    static bool noted;
++    if(!noted){noted=true;gk_logf("SOURCE gameplay Daxter uses live original compensated body");}
+     return true;
+ }
+ 
+--- a/source/gk-native-world-joints.c
++++ b/source/gk-native-world-joints.c
+@@ -88,6 +88,8 @@
+     memcpy(gk_ee_base+out,r,sizeof r);
+     return true;
+ }
++#include "native-original-live-draw-pose.inc"
++#include "native-original-sidekick-draw-pose.inc"
+ static unsigned publish(uint32_t who,uint32_t arr,unsigned count)
+ {
+     const uint32_t root=rd(who+108);
+@@ -138,6 +140,7 @@
+ {
+     if(active||!span(who,124)){skip_joint(who,1,active,0);return 0;}
+     const uint32_t typ=rd(who-4);
++    if(typ==kind[0]&&who==draw_pose.actor)draw_pose.actor=0;
+     unsigned k=0;
+     while(k<JOINT_KIND_COUNT&&(!kind[k]||kind[k]!=typ))++k;
+     if(k==JOINT_KIND_COUNT){skip_joint(who,2,typ,kind[0]);return 0;}
+@@ -175,6 +178,7 @@
+     (void)gk_call3(decoder_pc,gk_ee_base,who,GK_SYMTAB_OFF,sample,count-1u,who);
+     if(pre_pc)(void)gk_call3(pre_pc,gk_ee_base,who,GK_SYMTAB_OFF,sample,count-1u,who);
+     const unsigned n=publish(who,a,count);
++    if(n)retain_original_draw_pose(who,a,count,ch);
+     if(!n)skip_joint(who,7,rd(a+12u+20u),rd(a+12u+24u));
+     if(post_pc&&n)(void)gk_call1(post_pc,gk_ee_base,who,GK_SYMTAB_OFF,who);
+     active=false;
