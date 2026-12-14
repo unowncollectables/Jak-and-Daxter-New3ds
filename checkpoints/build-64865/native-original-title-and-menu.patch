@@ -1,0 +1,253 @@
+--- a/gs_raster.h
++++ b/gs_raster.h
+@@ -1,5 +1,5 @@
+ /* gs_raster.h -- draw a gs_frame into an RGB image (Build 79). */
+-#ifndef GS_RASTER_H
+-#define GS_RASTER_H
++#ifndef GS_RASTER_API_H
++#define GS_RASTER_API_H
+ #include <stdint.h>
+ #include "gs_ps2.h"
+@@ -13,4 +13,9 @@
+ /* rgb: GS_RASTER_W * GS_RASTER_H * 3 bytes, row-major, R G B. */
+ void gs_raster_frame(const gs_frame* f, uint8_t* rgb, uint32_t clear_rgb);
++/* Lower half of the original 4:3 field, 400x128 row-major RGBA. */
++#define GS_TITLE_TEXT_Y 112
++#define GS_TITLE_TEXT_H 128
++int gs_title_font_draw(const gs_draw *d);
++void gs_raster_title_overlay(const gs_frame *f,uint8_t *rgba);
+ /* Forget decoded textures (call after VRAM changes). */
+ void gs_raster_invalidate_textures(void);
+--- a/gs_raster.c
++++ b/gs_raster.c
+@@ -14,4 +14,6 @@
+ #include <stdlib.h>
+ #include <string.h>
++#include <math.h>
++#include <stdbool.h>
+ #include "gs_ps2.h"
+ #include "gs_raster.h"
+@@ -78,8 +80,9 @@
+ static inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+ 
+-void gs_raster_frame(const gs_frame* f, uint8_t* rgb, uint32_t clear_rgb)
++static void render(const gs_frame* f, uint8_t* rgb, uint32_t clear_rgb, int title_overlay)
+ {
+ 	/* clear */
+-	for (int i = 0; i < GS_RASTER_W * GS_RASTER_H; i++)
++	if(title_overlay)memset(rgb,0,GS_RASTER_W*GS_TITLE_TEXT_H*4u);
++	else for (int i = 0; i < GS_RASTER_W * GS_RASTER_H; i++)
+ 	{
+ 		rgb[i * 3 + 0] = (uint8_t)(clear_rgb >> 16);
+@@ -87,5 +90,5 @@
+ 		rgb[i * 3 + 2] = (uint8_t)clear_rgb;
+ 	}
+-	if (!f)
++	if (!f||f->draws>GS_MAX_DRAWS||f->verts>GS_MAX_VERTS)
+ 		return;
+ 	const float sx = (float)GS_VIEW_W / (float)(f->frame_w ? f->frame_w : 512);
+@@ -94,5 +97,8 @@
+ 	{
+ 		const gs_draw* dr = &f->draws_buf[d];
++        if(title_overlay&&!gs_title_font_draw(dr))continue;
++        if(dr->first>f->verts||dr->count>f->verts-dr->first)continue;
+ 		const tex_ent* te = dr->tme ? tex_get(dr->tex0) : NULL;
++        if(title_overlay&&!te)continue;
+ 		uint32_t tfx = (uint32_t)((dr->tex0 >> 35) & 3u);
+ 		uint32_t tcc = (uint32_t)((dr->tex0 >> 34) & 1u);
+@@ -105,6 +111,12 @@
+ 			{
+ 				X[k] = GS_VIEW_X + v[k]->x * sx;
+-				Y[k] = v[k]->y * sy;
++				Y[k] = v[k]->y * sy - (title_overlay?GS_TITLE_TEXT_Y:0);
+ 			}
++            if(title_overlay){
++                bool safe=true;
++                for(unsigned k=0;k<3;++k)
++                    if(!(fabsf(X[k])<8192.f&&fabsf(Y[k])<8192.f))safe=false;
++                if(!safe)continue;
++            }
+ 			float area = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]);
+ 			if (area == 0.0f)
+@@ -112,6 +124,6 @@
+ 			int x0 = clampi((int)(X[0] < X[1] ? (X[0] < X[2] ? X[0] : X[2]) : (X[1] < X[2] ? X[1] : X[2])), 0, GS_RASTER_W - 1);
+ 			int x1 = clampi((int)(X[0] > X[1] ? (X[0] > X[2] ? X[0] : X[2]) : (X[1] > X[2] ? X[1] : X[2])) + 1, 0, GS_RASTER_W - 1);
+-			int y0 = clampi((int)(Y[0] < Y[1] ? (Y[0] < Y[2] ? Y[0] : Y[2]) : (Y[1] < Y[2] ? Y[1] : Y[2])), 0, GS_RASTER_H - 1);
+-			int y1 = clampi((int)(Y[0] > Y[1] ? (Y[0] > Y[2] ? Y[0] : Y[2]) : (Y[1] > Y[2] ? Y[1] : Y[2])) + 1, 0, GS_RASTER_H - 1);
++			int y0 = clampi((int)(Y[0] < Y[1] ? (Y[0] < Y[2] ? Y[0] : Y[2]) : (Y[1] < Y[2] ? Y[1] : Y[2])), 0, (title_overlay?GS_TITLE_TEXT_H:GS_RASTER_H) - 1);
++			int y1 = clampi((int)(Y[0] > Y[1] ? (Y[0] > Y[2] ? Y[0] : Y[2]) : (Y[1] > Y[2] ? Y[1] : Y[2])) + 1, 0, (title_overlay?GS_TITLE_TEXT_H:GS_RASTER_H) - 1);
+ 			float inv = 1.0f / area;
+ 			for (int py = y0; py <= y1; py++)
+@@ -152,6 +164,14 @@
+ 					if (af <= 0.0f)
+ 						continue;
+-					uint8_t* o = &rgb[((uint32_t)py * GS_RASTER_W + (uint32_t)px) * 3u];
++					uint8_t* o = &rgb[((uint32_t)py * GS_RASTER_W + (uint32_t)px) * (title_overlay?4u:3u)];
+ 					float R = r > 255.0f ? 255.0f : r, G = g > 255.0f ? 255.0f : g, B = b > 255.0f ? 255.0f : b;
++                    if(title_overlay){
++                        const float back=o[3]*(1.0f-af)/255.0f, sum=af+back;
++                        o[0]=(uint8_t)((R*af+o[0]*back)/sum);
++                        o[1]=(uint8_t)((G*af+o[1]*back)/sum);
++                        o[2]=(uint8_t)((B*af+o[2]*back)/sum);
++                        o[3]=(uint8_t)(sum*255.f+.5f);
++                        continue;
++                    }
+ 					o[0] = (uint8_t)(R * af + o[0] * (1.0f - af));
+ 					o[1] = (uint8_t)(G * af + o[1] * (1.0f - af));
+@@ -161,2 +181,22 @@
+ 	}
+ }
++
++
++/* The original title font is relocated to the high 4-bit GS formats.
++   Never substitute the old untextured bars for missing glyph art. */
++int gs_title_font_draw(const gs_draw *d)
++{
++    const unsigned psm=(unsigned)((d->tex0>>20)&63u);
++    return d->tme&&d->abe&&(psm==0x24u||psm==0x2cu)&&
++           d->count&&gs_tex0_available(d->tex0);
++}
++
++void gs_raster_frame(const gs_frame* f, uint8_t* rgb, uint32_t clear_rgb)
++{
++    render(f,rgb,clear_rgb,0);
++}
++
++void gs_raster_title_overlay(const gs_frame* f,uint8_t* rgba)
++{
++    render(f,rgba,0,1);
++}
+--- a/gklite_dgo.c
++++ b/gklite_dgo.c
+@@ -1161,4 +1161,6 @@
+ }
+ 
++#include "native-stock-common-text.inc"
++
+ /* file_util::ISONameFromAnimationName (jak1), transcribed: the
+  * 8-char ISO name for an animation name ("ndi-intro" -> "NDINTRO ",
+@@ -1917,4 +1919,9 @@
+ 	gk_set_sym_value("mc-get-slot-info",
+ 	                 (uint32_t)(uintptr_t)bridge_mc_get_slot_info - base);
++    memset(stock_text_banks,0,sizeof stock_text_banks);
++    stock_text_live=stock_text_missing=stock_text_live_object=0;
++    stock_text_language=STOCK_TEXT_LANGUAGES;
++    gk_set_sym_value("load-level-text-files",
++                     (uint32_t)(uintptr_t)bridge_load_level_disc_text-base);
+ 	gk_logf("GK dgo-load bridge registered (+ B84 rpc/link/pad/mc bridges)");
+ }
+--- a/main.c
++++ b/main.c
+@@ -11630,5 +11630,5 @@
+         const float native_time=(float)frames/60.0f;
+         unsigned perf_path=0;
+-        if(source_render_startup_picture())perf_path=4;
++        if(source_render_startup_picture(title_presented,atwait,ee,symtab))perf_path=4;
+         else if(source_render_opening_a(native_time))perf_path=1;
+         else if(source_render_opening_bc(native_time))perf_path=2;
+--- a/native-source-journal.c
++++ b/native-source-journal.c
+@@ -66,4 +66,25 @@
+     return type&&p>=0x10004u&&p<=GK_EE_SIZE-136u&&word(p-4)==type&&word(p+124)==29u;
+ }
++#include "native-source-progress-panel.inc"
++
++/* Match the delivered test's readable controls without inventing a second
++ * menu or advancing any real GOAL state. Keep drawing the original title
++ * on top while the authentic progress process owns the lower display. */
++bool gk_source_title_progress_panel(void)
++{
++    static unsigned last=~0u;
++    const uint32_t p=np_owner(),mode=p?word(p+124u):~0u;
++    bool visible=false;
++    switch(mode){
++    case 27u:case 28u:case 4u:case 5u:case 6u:
++    case 16u:case 18u:case 11u:case 12u:case 13u:case 15u:case 20u:case 21u:
++        if((size_t)(gk_source_journal_art_end-gk_source_journal_art)>=PAGE_BYTES)
++            visible=np_draw_owner(p,0u,0,0,0,last!=mode);
++        break;
++    default:break;
++    }
++    last=visible?mode:~0u;
++    return visible;
++}
+ /* Returns false for original title/cutscene or absent native state. */
+ static bool native_autosave_write_active(uint32_t gi)
+@@ -91,4 +112,8 @@
+     int c=number_at(info+92),o=number_at(info+20),f=number_at(info+88);
+     if(c<0||o<0||f<0||c>255||f>255)return false;
++    static bool panel_live;
++    const uint32_t pause=np_owner();
++    if(pause&&np_draw_owner(pause,page,c,o,f,!panel_live)){panel_live=true;live=false;return true;}
++    panel_live=false;
+     const unsigned score=(unsigned)c|((unsigned)o<<8)|((unsigned)f<<21);
+     const bool waiting=native_autosave_write_active(info)&&
+--- a/native-startup-picture.inc
++++ b/native-startup-picture.inc
+@@ -2,4 +2,6 @@
+  * The stock title still owns START, the progress menu, STOP, and all state.
+  * Asset preparation is owner-local. No encoded media ships in code. */
++#include "native-title-prompt.inc"
++extern bool gk_source_title_progress_panel(void);
+ extern bool gk_source_startup_position(unsigned *sequence,uint32_t *ticks);
+ typedef struct { float eye[3],forward[3],up[3],fov; } StartupPose;
+@@ -17,4 +19,5 @@
+     int sequence,loaded_part;
+     unsigned frames;
++    uint32_t last_tick;
+     bool ready;
+ } startup_picture={.sequence=-1,.loaded_part=-1};
+@@ -156,5 +159,5 @@
+ }
+ 
+-static bool source_render_startup_pose(unsigned seq,uint32_t tick)
++static bool source_render_startup_pose(unsigned seq,uint32_t tick,bool title_waiting)
+ {
+     if(!boot_target||seq>=4u||tick>102400u)return false;
+@@ -199,6 +202,9 @@
+     source_title_sky_active=false;
+     num_chars=allocated_actors;
++    const uint32_t title_text=gk_sym_value("*common-text*");
++    if(seq&&title_waiting&&title_text&&title_text!=GK_SYMTAB_OFF)source_draw_title_prompt(gs_last_frame());
+     source_white_draw=old_white;source_opening_up_active=false;walk_active=false;
+     cmdbufFrameDone();C3D_FrameEnd(0);projection=before;
++    startup_picture.last_tick=tick;
+     if(++startup_picture.frames==1u)
+         gk_logf("SOURCE original startup picture seq=%u part=%u tick=%lu",seq,part,(unsigned long)tick);
+@@ -206,14 +212,27 @@
+ }
+ 
+-static bool source_render_startup_picture(void)
+-{
++static bool source_render_startup_picture(bool title_waiting,uint32_t atwait,const void *ee,uint32_t symtab)
++{
++    const bool intro=gk_source_intro_owns_level_boundaries();
++    if(intro){
++        if(startup_picture.ready)source_startup_picture_release();
++        return false;
++    }
+     unsigned seq;uint32_t tick;
+-    if(!gk_source_startup_position(&seq,&tick)){
+-        /* Do not mask the stock save/pause/progress screen or ordinary gameplay. */
+-        if(startup_picture.ready&&gk_source_intro_owns_level_boundaries())source_startup_picture_release();
++    const bool clock=gk_source_startup_position(&seq,&tick);
++    const bool is_title=clock?seq>0u:startup_picture.ready&&startup_picture.sequence>0;
++    const bool native_wait=is_title&&title_waiting&&atwait&&
++        gk_call1((const void*)(gk_ee_base+atwait),ee,0,symtab,0);
++    const bool title_menu=native_wait&&gk_source_title_progress_panel();
++    const uint32_t progress=gk_sym_value("*progress-process*");
++    if(progress&&progress!=GK_SYMTAB_OFF){
++        if(!title_menu)return false;
++        /* The stock title progress screen halts its world pose. Show the
++           existing last real title image, not a new scene or a fake menu. */
++        if(startup_picture.ready&&startup_picture.sequence>0)
++            return source_render_startup_pose((unsigned)startup_picture.sequence,
++                                              startup_picture.last_tick,false);
+         return false;
+     }
+-    const uint32_t progress=gk_sym_value("*progress-process*");
+-    if(progress&&progress!=GK_SYMTAB_OFF)return false;
+-    return source_render_startup_pose(seq,tick);
+-}
++    return clock&&source_render_startup_pose(seq,tick,native_wait);
++}
