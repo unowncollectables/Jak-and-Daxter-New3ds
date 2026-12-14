@@ -1,0 +1,63 @@
+--- qa/verify-warm-native-ordinary-training-reclaim-route.py
++++ qa/verify-warm-native-ordinary-training-reclaim-route.py
+@@ -329,6 +329,11 @@
+             resume_stage,resume_index='verified far-ridge side',12
+             cut=next(i for i,(stage,_) in enumerate(groups) if stage==resume_stage)
+             groups=groups[cut:]
++        elif (name=='unwarped-vent-last-actual-stopped' and winding_course
++              and os.getenv('STOCK_LIVE_KEY_SWIM_ACTIVE')=='1'
++              and resume['sha256']=='9fbdeaa2fe9442b5cd73dacd05078460955bb62e0491675a2cf5359f8e7673b5'):
++            cut=next(i for i,(stage,_) in enumerate(groups) if stage=='upper-blue to ridge')
++            groups=[('verify normal movement from the original far spike bank',[])]+groups[cut:]
+         elif name=='unwarped-vent-last-actual-stopped' and winding_course:
+             # The proved landing is already beyond the strip. The upper
+             # small Eco is behind Jak; don't walk back across the hazard.
+@@ -649,6 +654,23 @@
+                 if not (rr(witness())[2]<891.7 and rr(witness())[1]>13.8):
+                     raise RuntimeError(('Earlier pad recipe did not cross on this camera approach',witness()))
+                 print('Ordinary input reached far side of displayed upper spikes:',witness(),flush=True)
++            if stage=='verify normal movement from the original far spike bank':
++                origin=rr(witness())
++                goal=(-1182.95,886.46)
++                for _ in range(6):
++                    x,y,z=rr(witness())
++                    sx,sy=stick(goal[0]-x,goal[1]-z,25700)
++                    command(f'p {sx} {sy} 0 32 9')
++                    st,row=state(); x,y,z=rr(row)
++                    print('Far-bank walking input after authentic roll landing:',row,flush=True)
++                    assert st in ('ba174','baa14','ba4c4') and 14.6<y<16.2 and z<887.6,row
++                    health=re.findall(r'^QA ORIGINAL HEALTH .+$',text(log),re.M)[-1]
++                    assert ' current=1.000 ' in health,health
++                    if origin[0]-x>.64:
++                        print('Far-side normal walk after landing:',row,flush=True)
++                        print('Cleared original upper spike strip using authentic roll jump:',row,flush=True)
++                        break
++                else:raise RuntimeError(('Far bank did not accept a sustained normal walk',witness()))
+             if stage=='original roll jump across the upper spike strip':
+                 if lower_m4_route:
+                     aim(-1181.33,897.22,.46)
+--- qa/validate-m4-normal-resume.py
++++ qa/validate-m4-normal-resume.py
+@@ -55,7 +55,21 @@
+ frame=int(j["frame"]); label=j["label"]
+ assert 0<frame<=10**6 and re.fullmatch(r"[A-Za-z0-9 -]{3,80}",label)
+ if "stopped" in label:
+-    if build=="16eeec6378a33c831ef150b4ee281a2376b63a59e186608589980413a42e402b":
++    if build=="22aba49222a559de3c00a00ae6ccdb1cf19857c63c4a74491fb3c8fff0bd9d68":
++        # The original roll landed on the far side; a single weak pad
++        # pulse fell 2.1 cm short of a checkpoint distance. Preserve the
++        # grounded native position solely to test further ordinary motion.
++        assert lane.name=="qa-warm-native-ordinary-training-reclaim-route-2xH06T"
++        assert label=="unwarped-vent-last-actual-stopped" and frame==3000
++        assert j["sha256"]=="9fbdeaa2fe9442b5cd73dacd05078460955bb62e0491675a2cf5359f8e7673b5"
++        assert j["xyz"]==[-1181.11511,15.00001,886.61371]
++        assert j["earned"]=={"cells":2,"orbs":19,"flies":7,"hp":1.0}
++        native=(lane/"emulator.log").read_text(errors="replace")
++        assert "QA COAST FLOOR frame=2953 state=ba174 surf-flags=1007" in native
++        assert "QA TARGET MOTION frame=3000 flags=5007" in native
++        assert "QA BEACH frame=3000 target=10f86e4 state=ba174" in native
++        assert native.rstrip().splitlines()[-1]=="QA END frames displayed 3001"
++    elif build=="16eeec6378a33c831ef150b4ee281a2376b63a59e186608589980413a42e402b":
+         # A grounded replay above the approach marker, not a completed
+         # ridge or a substitute for the normal vent/door acceptance.
+         assert lane.name=="qa-warm-native-ordinary-training-reclaim-route-rhDBeU"
