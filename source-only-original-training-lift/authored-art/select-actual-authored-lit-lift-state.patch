@@ -1,0 +1,30 @@
+--- a/source/native-source-training-eco-lift.inc
++++ b/source/native-source-training-eco-lift.inc
+@@ -33,9 +33,15 @@
+     if(!source_vs_span(list,12u))return;
+     const uint32_t n=source_vs_word(list),et=gk_type_offset("entity-actor"),
+        plat=gk_type_offset("plat-eco"), moving=gk_type_offset("collide-shape-moving"),
+-       drawtype=gk_type_offset("draw-control"), dead=source_lv_symbol("dead"),
+-       activepath=source_lv_symbol("plat-path-active");
+-    if(n>2048u||!source_vs_span(list,12u+n*64u)||!et||!plat||!moving||!drawtype||!dead||!activepath)return;
++       drawtype=gk_type_offset("draw-control"), dead=source_lv_symbol("dead");
++    /* plat-path-active is virtual. Its live derived state is already in
++       method slot 32, even when the authored state name is not an AOT
++       global symbol. This is the same state that selects lit-look. */
++    enum { path_state_slot=16u+32u*4u };
++    if(n>2048u||!source_vs_span(list,12u+n*64u)||!et||!moving||!drawtype||!dead||
++       !source_vs_span(plat,path_state_slot+4u))return;
++    const uint32_t activepath=source_vs_word(plat+path_state_slot);
++    if(!source_vs_span(activepath,8u))return;
+     for(uint32_t k=0;k<n;++k){
+         const uint32_t link=list+12u+k*64u;
+         if(source_vs_word(link+60u)!=17717u||source_vs_word(link+16u)!=level||
+@@ -57,7 +63,7 @@
+         for(int n=0;n<4;++n)for(int i=0;i<4;++i)if(!isfinite(m[n][i]))return;
+         const j3d_sphere bounds={{m[3][0]/4096.f,m[3][1]/4096.f,m[3][2]/4096.f},4.5f};
+         if(frustum_valid&&!sphereVisible(&bounds))return;
+-        const unsigned lit=(source_vs_word(state)==activepath);
++        const unsigned lit=(state==activepath);
+         const int slot=source_eco_lift_models[lit];
+         if(slot<0)return;
+         C3D_Mtx model,view;
