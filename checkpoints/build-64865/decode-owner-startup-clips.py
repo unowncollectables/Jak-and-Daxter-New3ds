@@ -76,8 +76,8 @@ def run(source,checklist,annotations,title,common,output):
         glbs[name]=Background(folder/(rig+".glb"))
         rigs[name]=read_rig(glbs[name],rig)
     for name in MODELS:
-        meshes,tex,verts,idx,draws=read_model(glbs[name],RIGS[name])
-        models[name]=(meshes,tex,verts,idx,draws)
+        mesh_payload,tex,verts,idx,draws=read_model(glbs[name],RIGS[name])
+        models[name]=(mesh_payload,tex,verts,idx,draws)
     stage = Background(title / "title-background.glb")
     groups,counts=meshes(stage,{"title-tfrag-normal"},np.asarray([[-400,-100,-400],[400,300,400]]))
     if counts!={"title-tfrag-normal":2}:
