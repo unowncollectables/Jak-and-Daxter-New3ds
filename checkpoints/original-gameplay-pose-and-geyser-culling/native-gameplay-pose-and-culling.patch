@@ -1,0 +1,148 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -7377,6 +7377,7 @@
+ // inside composeBonesFor), NOT hidden inside the frame time (it is
+ // inside the frame interval too -- the log reports both, so the
+ // price is visible either way).
++static bool native_hero_palette_current;
+ static u64 skin_frame_no = 0; // frames since boot (half-rate phase)
+ 
+ static void drawChar(Char* ch, int idx, float t, const float* Wf)
+@@ -7392,7 +7393,7 @@
+ 	if (!rate_skip)
+ 	{
+ 		u64 t0 = svcGetSystemTick();
+-		composeBonesFor(ch, ch->t_override_on ? ch->t_override : t);
++		if(!native_hero_palette_current)composeBonesFor(ch, ch->t_override_on ? ch->t_override : t);
+ 		// Lane C unchanged-pose skip (bit-exact): skinChar is a pure
+ 		// function of (pal, Wf, layout); if both are bit-identical to
+ 		// the last skinned frame, the position buffer already holds
+@@ -7449,6 +7450,7 @@
+ 	mMul(Wf, W, ch->invmain);
+ }
+ 
++#include "native-original-gameplay-pose.inc"
+ static void drawAllChars(float t)
+ {
+ 	if (!skin_rate_init)
+@@ -7480,7 +7482,9 @@
+ 		Char* ch = &chars[i];
+ 		if (!ch->loaded)
+ 			continue;
+-		if (ch->attach >= 0 && have[ch->attach])
++        native_hero_palette_current=i==0&&native_hero_process&&native_hero_live_palette(ch,native_hero_process);
++        if(native_hero_palette_current)mIdent(Wf[i]);
++		else if (ch->attach >= 0 && have[ch->attach])
+ 		{
+ 			// Riding the parent char's bone: the parent's bone worlds
+ 			// for THIS frame were composed during its drawChar above
+@@ -7499,6 +7503,7 @@
+ 		have[i] = true;
+ 		drawChar(ch, i, t, Wf[i]);
+ 	}
++    native_hero_palette_current=false;
+ }
+ // ---- Build 18: CPU frustum for spatial-cell culling -------------------------
+ // Plain-math replica of the flight camera (the same formulas as the
+@@ -7694,6 +7699,7 @@
+ #include "native-source-training-background.inc"
+ #include "conservative-static-frustum.h"
+ #include "native-sandover-draw-cull.inc"
++#include "native-geyser-static-draw-cull.inc"
+ /* A J3DL ground draw encodes the original clamp at bit 16 (S) and
+  * bit 17 (T). The same image can be used by both clamp and repeat
+  * materials, so keep the GPU memory shared but choose sampler state
+@@ -7840,7 +7846,7 @@
+ 		// camera armed the frustum; otherwise the original loop.
+ 		bool use_cull = cfg_cull_active && frustum_valid;
+         JakStaticFrustum source_frustum={0};
+-        if(source_open_bc_cull||source_sandover_ready){
++        if(source_open_bc_cull||source_sandover_ready||(source_training_cull&&source_geyser_draw_active)){
+             C3D_Mtx clip;
+             Mtx_Multiply(&clip,&projection,&modelView);
+             const float x[4]={clip.r[0].x,clip.r[0].y,clip.r[0].z,clip.r[0].w};
+@@ -8041,6 +8047,8 @@
+                         if(title_sky_drawn&&c==0&&d==0&&ch->draws[d].flags==source_title_roof_flags)continue;
+                         if(source_sandover_ready&&
+                            !source_sandover_draw_visible(c,d,ch,&source_frustum))continue;
++                        if(authored_training_material&&
++                           !source_geyser_draw_visible(c,d,ch,&source_frustum))continue;
+ 						const bool title_material=title_sky_drawn&&c==5&&(ch->draws[d].flags&SOURCE_TITLE_SCENERY);
+                         sourceBindTrainingMaterialTexture(ch->draws[d].tex_id,ch->draws[d].flags,
+                                                          authored_training_material||title_material);
+@@ -8499,7 +8507,10 @@
+ 
+ static void unloadLevel(void)
+ {
++    native_hero_banks_clear();
+     source_sandover_draw_reset();
++    source_geyser_draw_reset();
++    memset(&game_geyser_perf,0,sizeof game_geyser_perf);
+ 	// Build 31: vstream/LOD state dies first (its texture
+ 	// cleanup zeroes tex_count_loaded so the loop below does
+ 	// not double-delete; chunk payloads/draws stay this
+@@ -11590,6 +11601,7 @@
+ 		hidScanInput(); /* START stays game input; normal HOME/exit stays intact. */
+ 		if (hud && !title_presented)
+ 			gk_call1((const void*)(gk_ee_base + hud), ee, 0, symtab, 0);
++        const uint64_t dispatch_start=svcGetSystemTick();
+ 		if(title_presented){
+             uint32_t pid=0,old_post=0;
+             const uint32_t scoped=source_open_scoped_target_post(&pid,&old_post);
+@@ -11601,6 +11613,7 @@
+             source_open_restore_target_post(scoped,pid,old_post);
+         }
+ 		else gk_call1(kdisp, ee, 0, symtab, 0);
++        game_native_dispatch_ticks=svcGetSystemTick()-dispatch_start;
+         if (!source_card_installed && title_presented && gk_install_native_card_reader())
+         {
+             source_card_installed=true;
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -158,6 +158,8 @@
+            source_world_inline_textures("sidekick.j3dl",dax))
+             source_hero_count=2;
+     }
++    if(source_hero_count>=1)native_hero_bank_load(jak,0,"sdmc:/jak3ds/eichar-lod0.j3da");
++    if(source_hero_count>=2)native_hero_bank_load(dax,1,"sdmc:/jak3ds/sidekick-lod0.j3da");
+     if(logFile){fprintf(logFile,"SOURCE VIEW hero meshes=%u\n",source_hero_count);fflush(logFile);}
+ }
+ static unsigned source_hero_state(uint32_t actor)
+@@ -229,6 +231,7 @@
+         if(stage==TRAIN){
+             const unsigned cells=source_training_background_bind();
+             if(cells)gk_logf("SOURCE authored Geyser static geometry: %u spatial chunks",cells);
++            if(source_geyser_draw_prepare())gk_logf("SOURCE Geyser original opaque draw bounds ready");
+             source_training_effects_bind();
+             source_training_pond_bind();
+         }
+@@ -264,7 +267,9 @@
+     walk_active=true;
+     const bool first=source_world_frames==0;
+     if(first)gk_logf("SOURCE render stage %lu: try to acquire frame",(unsigned long)stage);
++    const uint64_t acquire_start=svcGetSystemTick();
+     if(!C3D_FrameBegin(C3D_FRAME_SYNCDRAW)){walk_active=false;return false;}
++    const uint64_t acquired=svcGetSystemTick();
+     if(first)gk_logf("SOURCE render stage %lu: acquired frame",(unsigned long)stage);
+     C3D_RenderTargetClear(boot_target,C3D_CLEAR_ALL,CLEAR_COLOR,0);
+     C3D_FrameDrawOn(boot_target);
+@@ -279,7 +284,11 @@
+     C3D_CullFace(GPU_CULL_NONE); /* authored J3DL mixes winding across draw groups */
+     source_training_cull=stage==TRAIN;
+     source_money_level=stage==TRAIN?level:0;
++    native_hero_process=show?actor:0;
++    if(show)native_hero_bank_frame(chars,0,actor);
++    if(show>1)native_hero_bank_frame(chars+1,1,source_vs_word(source_vs_word(actor+204u)));
+     sceneRender(cfg_draws,t);
++    native_hero_process=0;
+     source_money_level=0;
+     source_training_cull=false;
+     if(first)gk_logf("SOURCE render stage %lu: recorded draws",(unsigned long)stage);
+@@ -288,6 +297,7 @@
+     chars[1].loaded=dax_loaded;
+     cmdbufFrameDone();
+     C3D_FrameEnd(0);
++    if(stage==TRAIN)source_geyser_frame_timing(acquired-acquire_start,svcGetSystemTick()-acquired);
+     walk_active=false;
+     ++source_world_frames;
+     if(source_world_frames==1&&logFile){fprintf(logFile,"SOURCE VIEW first camera %.3f %.3f %.3f look %.3f %.3f %.3f\n",
