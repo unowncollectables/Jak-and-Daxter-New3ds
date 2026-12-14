@@ -1,0 +1,76 @@
+--- a/source/native-original-live-draw-pose.inc
++++ b/source/native-original-live-draw-pose.inc
+@@ -1,3 +1,4 @@
++#include "native-grounded-stance-root.inc"
+ /* A draw-only view of the stock animation's current, blended packet.
+  * The native publisher intentionally skips some specialty matrices.
+  * Rebuild the visual hierarchy from one real packet, not a mixture
+@@ -31,6 +32,7 @@
+     if(!span(r,60u)||!span(m0,64u)||!span(sample,128u+(n-3u)*48u))return;
+     memcpy(draw_pose.root,gk_ee_base+m0,64u);
+     if(!dp_mat(draw_pose.root))return;
++    keep_original_grounded_stance(r,c,draw_pose.root);
+     memcpy(draw_pose.root_scale,gk_ee_base+r+44u,16u);
+     memcpy(draw_pose.head,gk_ee_base+sample,128u);
+     if(!dp_mat(draw_pose.head[1]))return;
+--- /dev/null
++++ b/source/native-grounded-stance-root.h
+@@ -0,0 +1,30 @@
++#ifndef JAK_GROUNDED_STANCE_ROOT_H
++#define JAK_GROUNDED_STANCE_ROOT_H
++#include <math.h>
++#include <stdbool.h>
++#include <stdint.h>
++/* Draw-only protection for a verified, flat-ground standing pose. Keep the
++ * original target heading and position. Unknown, leaned, airborne, wet,
++ * scripted and deliberately tilted states retain their exact native basis. */
++static inline bool jak_keep_grounded_stance_upright(
++    float m[4][4],const float direction[4],const float gravity[4],
++    const float bent[4],const float floor[4],float bend,float goal,uint32_t flags)
++{
++    if (!(flags&3u)||(flags&(1u<<10))||
++        !(m[1][1]<.65f)||!(fabsf(bend)<.01f&&fabsf(goal)<.01f)||
++        !(gravity[1]>.98f&&bent[1]>.97f&&floor[1]>.6f)) return false;
++    const float x=direction[0],y=direction[1],z=direction[2],w=direction[3];
++    const float qn=((x*x+y*y)+z*z)+w*w;
++    if (!(qn>.98f&&qn<1.02f&&1.f-2.f*(x*x+z*z)>.95f))return false;
++    float fx=2.f*(x*z+w*y),fz=1.f-2.f*(x*x+y*y);
++    const float nn=fx*fx+fz*fz;
++    if (!(nn>.85f&&nn<1.15f))return false;
++    const float n=1.f/sqrtf(nn);
++    fx*=n;fz*=n;
++    /* Native target unit scale is checked independently before use. */
++    m[0][0]=fz;m[0][1]=0.f;m[0][2]=-fx;
++    m[1][0]=0.f;m[1][1]=1.f;m[1][2]=0.f;
++    m[2][0]=fx;m[2][1]=0.f;m[2][2]=fz;
++    return true;
++}
++#endif
+--- /dev/null
++++ b/source/native-grounded-stance-root.inc
+@@ -0,0 +1,25 @@
++#include "native-grounded-stance-root.h"
++static void keep_original_grounded_stance(uint32_t r,uint32_t channel,float basis[4][4])
++{
++    if(!span(r,1732u)||basis[1][1]>=.65f)return;
++    const uint32_t anim=rd(channel+12u);
++    if(!type(anim,44u,anim_kind))return;
++    const uint32_t name=rd(anim+4u);
++    if(!type(name,23u,gk_type_offset("string"))||rd(name)!=18u||
++       memcmp(gk_ee_base+name+4u,"eichar-stance-loop",19u))return;
++    const uint32_t dyn=rd(r+652u);
++    if(!type(dyn,44u,gk_type_offset("dynamics")))return;
++    float sc[3],grav[4],bent[4],floor[4],dir[4],bend,goal;
++    memcpy(sc,gk_ee_base+r+44u,12u);
++    for(unsigned i=0;i<3u;++i)if(sc[i]!=1.f)return;
++    memcpy(grav,gk_ee_base+dyn+28u,16u);
++    memcpy(bent,gk_ee_base+r+476u,16u);
++    memcpy(floor,gk_ee_base+r+364u,16u);
++    memcpy(dir,gk_ee_base+r+108u,16u);
++    memcpy(&bend,gk_ee_base+r+1720u,4u);
++    memcpy(&goal,gk_ee_base+r+1724u,4u);
++    if(jak_keep_grounded_stance_upright(basis,dir,grav,bent,floor,bend,goal,rd(r+268u))){
++        static bool noted;
++        if(!noted){noted=true;gk_logf("SOURCE grounded standing pose retained native facing");}
++    }
++}
