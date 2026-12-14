@@ -17,6 +17,8 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO / "source-authored-misty-cinematics"))
 sys.path.insert(0, str(REPO / "tools/village-sector-checkpoint"))
 from inspect_sage_animation import load_annotation, read_string, unpack_clip, emit_j3da, word
+from pack_village_sector import export, meshes
+import numpy as np
 
 def read_cast_helpers():
     spec=importlib.util.spec_from_file_location("original_cast",REPO/"source-authored-misty-cinematics/port-original-opening-cast.py")
@@ -49,7 +51,7 @@ SOURCE_CLOCK = {
     "ndi-intro": (0.5,1.0), "logo-intro": (0.49875450134277344,1.0025125741958618),
     "logo-intro-2": (0.250030517578125,2.0),"logo-loop": (0.250030517578125,2.0),
 }
-MODELS = ("ndi","ndi-volumes","logo","logo-black","logo-volumes")
+MODELS = ("ndi","ndi-volumes","logo","logo-black","logo-volumes","eichar","sidekick")
 
 def original_actor_clip(data,kinds,p,scene):
     actor=read_string(data,kinds,word(data,p+28))
@@ -76,7 +78,11 @@ def run(source,checklist,annotations,title,common,output):
     for name in MODELS:
         meshes,tex,verts,idx,draws=read_model(glbs[name],RIGS[name])
         models[name]=(meshes,tex,verts,idx,draws)
-    files={}
+    stage = Background(title / "title-background.glb")
+    groups,counts=meshes(stage,{"title-tfrag-normal"},np.asarray([[-400,-100,-400],[400,300,400]]))
+    if counts!={"title-tfrag-normal":2}:
+        raise ValueError("Unexpected retail title room overlay geometry")
+    files={"title-original-set.j3dl":export(stage,groups,128)}
     receipt={"sequences":{},"static_drawables":{},"parts":0,"clips":0}
     for filename,scene,count in prep.STREAMS:
         by_scene=receipt["sequences"][scene]=[]
