@@ -1,0 +1,16 @@
+{
+  "original_opening_camera_files_verified_byte_for_byte": 6,
+  "previous_repeatable_builder_files": 819,
+  "total_repeatable_builder_files": 825,
+  "all_builder_required_files": 884,
+  "cached_camera_tables_used_as_inputs": false,
+  "camera_metadata_source": "Pinned original sequence command source and locally extracted actor anchors",
+  "camera_motion_source": "Both original camera joints in independently regenerated opening cast clips",
+  "host_cases_passed": 3,
+  "read_only_check_wrote_original_game_data": false,
+  "separate_code_only_smoke_exact_ports_builder_round_trip": true,
+  "separate_code_only_smoke_rejected_altered_code": true,
+  "already_converted_private_corpus_validation": 884,
+  "handheld_hardware_tested": false,
+  "authorized_workspace_scope": "Source and dry-run receipts only. Neither the diagnostic build nor original data is distributed."
+}
