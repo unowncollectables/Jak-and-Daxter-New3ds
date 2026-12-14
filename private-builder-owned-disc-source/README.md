@@ -25,3 +25,22 @@ create, or modify a 3DS title or SD card. They are not a distribution package.
 
 The check never bundles retail files or reads saves and does not write an
 installer. Direct disc extraction and conversion are separate stages.
+
+### Verified local conversion subset
+
+`rebuild-jak-training-derived-assets.py` recreates 12 files byte for byte from
+the matching OpenGOAL Jak 1 export: the original Training iris, pontoon
+and Orb meshes/materials/animation, live hero eye textures, Eco dial
+textures, and the Misty opening sky **with** its clouds. Run with Python
+3.11 or newer and the packers' NumPy and Pillow dependencies:
+
+```text
+python rebuild-jak-training-derived-assets.py OPENGOAL_JAK1_EXPORT PACKER_CHECKOUT PRIVATE_ASSET_INDEX NEW_OUTPUT --index-sha256 EXPECTED_INDEX_HASH
+```
+
+Use the matching source checkpoint containing the authoring packers.
+The two helper packers are bundled as source in `runtime-packers/`. The
+private input index and the checked output are not a public artifact.
+This is a partial conversion step, not a complete substitute for the
+converted folder. It intentionally rejects a mismatched output, leaves an
+existing directory alone, and writes only private regenerated assets.
