@@ -14,7 +14,12 @@ from subprocess import run
 import sys
 
 MANIFEST = "2e97536849eabcc9cebe59ca862e329ffd8fa5cc3b0b0bf1734942113396de62"
-LAKE_FR3 = "6de7d7005535ef14b612d970a421c62c29916df3609ae61f075e74d6f5e9a90e"
+# Exact Windows and Linux intermediate FR3 encodings differ. Both reproduce
+# the same frozen lake output, independently verified against the manifest.
+LAKE_FR3 = (
+    "d5ee9cc4cc812af46893ecc2716764f6407c65cee528c59957cb075bc5eb5983"
+    if os.name == "nt" else "6de7d7005535ef14b612d970a421c62c29916df3609ae61f075e74d6f5e9a90e"
+)
 LAKE_GLB = "38717f50077fe68c40a5a063be9634c2cf49dd0190a773e50ba5b84c6e1a6242"
 PROP_NAMES = {"crate-ag", "buzzer-ag", "fuel-cell-ag", "jng-iris-door-ag", "pontoonfive-ag"}
 
