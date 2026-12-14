@@ -1,0 +1,55 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11682,10 +11682,10 @@
+             if(jak_frame_sample(&native_perf,scene,svcGetSystemTick(),&window)){
+                 const double ms=1000.0/(double)JAK_PERF_HZ;
+                 snprintf(buf,sizeof buf,
+-                    "PERF native: path=%u stage=%d n=%u mean_ms=%.2f max_ms=%.2f gt50=%u gt100=%u\n",
++                    "PERF native: path=%u stage=%d n=%u mean_ms=%.2f max_ms=%.2f gt50=%u gt100=%u p50_ms=%.2f p95_ms=%.2f\n",
+                     perf_path,perf_path?source_world_id:0,window.intervals,
+                     (double)window.ticks*ms/window.intervals,(double)window.worst*ms,
+-                    window.above_50,window.above_100);
++                    window.above_50,window.above_100,window.median_ticks*ms,window.p95_ticks*ms);
+                 logLine(buf); /* no added SD flush */
+             }
+         }
+--- a/source/native-frame-window.h
++++ b/source/native-frame-window.h
+@@ -10,6 +10,7 @@
+ 
+ typedef struct {
+     uint64_t ticks, worst;
++    uint32_t median_ticks, p95_ticks;
+     unsigned intervals, above_50, above_100;
+ } JakFrameStats;
+ 
+@@ -18,6 +19,7 @@
+     unsigned scene;
+     bool started;
+     JakFrameStats recent;
++    uint32_t arrivals[JAK_PERF_WINDOW];
+ } JakFrameWindow;
+ 
+ /* Compare completed loop iterations of the same render path. A scene change,
+@@ -38,7 +40,21 @@
+     if (dt > w->recent.worst) w->recent.worst = dt;
+     w->recent.above_50 += dt > JAK_PERF_50MS;
+     w->recent.above_100 += dt > JAK_PERF_100MS;
++    /* The five-second guard keeps dt within uint32_t. Record in RAM
++       and sort once per window, without any extra per-frame SD writes. */
++    w->arrivals[w->recent.intervals] = (uint32_t)dt;
+     if (++w->recent.intervals < JAK_PERF_WINDOW) return false;
++    for (unsigned i=1;i<JAK_PERF_WINDOW;++i) {
++        const uint32_t cur=w->arrivals[i];
++        unsigned j=i;
++        while (j && w->arrivals[j-1u]>cur) {
++            w->arrivals[j]=w->arrivals[j-1u];
++            --j;
++        }
++        w->arrivals[j]=cur;
++    }
++    w->recent.median_ticks=(uint32_t)(((uint64_t)w->arrivals[JAK_PERF_WINDOW/2u-1u]+w->arrivals[JAK_PERF_WINDOW/2u])/2u);
++    w->recent.p95_ticks=w->arrivals[(JAK_PERF_WINDOW*95u+99u)/100u-1u];
+     *out = w->recent;
+     w->recent = (JakFrameStats){0};
+     return true;
