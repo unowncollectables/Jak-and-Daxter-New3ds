@@ -1,0 +1,47 @@
+--- a/source/native-original-gameplay-pose.inc
++++ b/source/native-original-gameplay-pose.inc
+@@ -235,15 +235,29 @@
+ static void native_hero_bank_frame(Char *ch,unsigned a,uint32_t actor)
+ {
+     if(a>=2u||!native_hero_bank[a].ready)return;
+-    char clip[64];float frame;
+-    if(!native_hero_channel(actor,clip,&frame))return;
++    const unsigned old=native_hero_bank[a].active;
++    char clip[64];float frame=0.f;
++    const bool decoded=native_hero_channel(actor,clip,&frame);
+     const char *prefix=a?"sidekick-":"eichar-";
+     const size_t len=strlen(prefix);
+-    if(strncmp(clip,prefix,len))return;
+     unsigned want=0;
+-    while(want<SOURCE_HERO_CLIPS&&strcmp(native_hero_suffix[want],clip+len))++want;
+-    if(want==SOURCE_HERO_CLIPS)return;
+-    const unsigned old=native_hero_bank[a].active;
++    bool matched=decoded&&!strncmp(clip,prefix,len);
++    if(matched){
++        while(want<SOURCE_HERO_CLIPS&&strcmp(native_hero_suffix[want],clip+len))++want;
++        matched=want<SOURCE_HERO_CLIPS&&(want==old||native_hero_bank[a].files[want].tq);
++    }
++    // Never carry a ground-pound/punch pose (or phase) into a different
++    // live motion when only the fallback bank is available. The coherent
++    // live pose still takes priority over the bank in the draw path.
++    ch->t_override_on=false;
++    if(!matched){
++        static unsigned missing[2];
++        if(decoded&&old&&missing[a]<8u){
++            ++missing[a];
++            gk_logf("SOURCE gameplay fallback reset: %s -> unbanked %s",ch->clip,clip);
++        }
++        want=0;
++    }
+     if(want!=old&&native_hero_bank[a].files[want].tq){
+         clipSnapshot(ch,&native_hero_bank[a].files[old]);
+         clipCommit(ch,&native_hero_bank[a].files[want]);
+@@ -254,7 +268,7 @@
+             gk_logf("SOURCE gameplay original %s clip %s",ch->name,ch->clip);
+         }
+     }
+-    if(ch->fps>0.f&&frame<ch->frames+1.f){
++    if(matched&&want==native_hero_bank[a].active&&ch->fps>0.f&&frame<ch->frames+1.f){
+         ch->t_override_on=true;
+         ch->t_override=fminf(frame,ch->frames-.001f)/ch->fps;
+     }
