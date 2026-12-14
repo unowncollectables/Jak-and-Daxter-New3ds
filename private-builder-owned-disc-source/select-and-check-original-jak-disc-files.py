@@ -7,8 +7,8 @@ from struct import unpack_from
 import json
 import re
 
-STOCK_SUFFIXES={".CGO",".DGO",".VIS",".STR",".VAG"}
-FILENAME=re.compile(r"[A-Z0-9_]{1,8}\.(?:CGO|DGO|VIS|STR|VAG)")
+STOCK_SUFFIXES={".CGO",".DGO",".VIS",".STR",".VAG",".SBK",".MUS"}
+FILENAME=re.compile(r"[A-Z0-9_]{1,8}\.(?:CGO|DGO|VIS|STR|VAG|SBK|MUS)")
 HASH=re.compile(r"[0-9a-f]{64}")
 INDEX_SOURCE_SHA256="c13cae11bc693e372fd498c8addf3cefe35274d4f3ecbd27e7dfe58c0f313871"
 

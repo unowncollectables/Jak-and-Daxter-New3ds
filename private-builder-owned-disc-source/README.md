@@ -5,7 +5,7 @@ create, or modify a 3DS title or SD card. They are not a distribution package.
 
 - `select-and-check-original-jak-disc-files.py` checks the matching owner's
   USA Rev 1 ISO against the checked asset list. It can extract the direct
-  CGO/DGO/VIS/STR/English VAG files into a **new** private folder. It is not
+  CGO/DGO/VIS/STR/English VAG files and the original SBK/MUS audio into a **new** private folder. It is not
   a substitute for converting the remaining models, textures, and audio.
 - `prepare-local-jak-builder-inputs.py` verifies the manifest digest first
   and combines the matching ISO with its locally converted files. With no
