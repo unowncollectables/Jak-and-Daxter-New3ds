@@ -59,3 +59,23 @@ transformqs in a separate draw-only palette. It does not fill the
 game's own collision skeleton or move the player by a fixture.
 The normal Training-to-Sandover route and physical hardware remain
 separate verification gates.
+
+
+## Original whole-body pose at the live key
+
+The active clip in the engine and its published draw pose could disagree
+during dive entry and resurfacing. The coherent body stage takes the
+stock draw root and assembles one complete native frame-packet pose.
+An independent follow-up draws the eight originally authored swim clips
+at the exact current native animation key. Do not force the body flat:
+the original surface stroke is about 44–48 degrees above horizontal,
+while the original dive tips nose-down. There are no new hardcoded poses.
+
+Apply `apply-coherent-original-swim-body.py` after the aligned decoder,
+then `apply-original-swim-live-key-pose.py`. Rebuild both joint and
+renderer objects. The draw-only key bank must be reconstructed locally
+by `rebuild-jak-original-swim-tracks.py`, using the owner's original
+GAME.CGO, original linked annotations and original hero rig. No original
+assets are included here. The known-good steering stays on original
+native state logic; the new view does not set position or velocity.
+This is an in-progress visual comparison, not a passed route.
