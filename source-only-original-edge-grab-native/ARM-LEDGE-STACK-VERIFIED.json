@@ -1,0 +1,13 @@
+{
+  "baseline_3dsx_sha256": "2a20e8895338121853ca059f3d0dd105320dcd914429134604a8bc8e81630c5a",
+  "new_3dsx_sha256": "3f6bb836f49360b0d77e8f989029bd2393469d979ba0e0bfa522aef50c07e531",
+  "new_elf_sha256": "174e6d3bd26d5a58b8a9bf4a43264dd4361a8d6dc5a0ca1abc66284ac3009f90",
+  "compiled_with_devkitarm": true,
+  "arm_vector_byte_order_and_stack_regression_checked": true,
+  "baseline_symbol_layout_preserved": true,
+  "exact_sized_own_game_code_replacements": 2,
+  "same_build_live_ledge_grab_verified": false,
+  "same_build_ordinary_portal_verified": false,
+  "physical_hardware_verified": false,
+  "retail_assets_in_checkpoint": false
+}
