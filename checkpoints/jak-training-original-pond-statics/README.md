@@ -24,3 +24,13 @@ existing output file.
 
 The source checkpoint contains no game data. Both input assemblies are
 local build inputs. This is not an installer or a console result.
+
+## Prevent the same integration mistake
+
+Run `python audit-linked-jak-static-image.py candidate.elf gkmanifest.h`
+on each compiled candidate. It reads the linked ARM static extent, checks
+every generated relocation against it, and validates the original Training
+wave object and nonoverlapping pair-pool start. The test rejected the
+earlier broken linked image at the two out-of-bounds pond fixups and passed
+all 28,551 relocations on the repaired candidate. This is a build-time
+check, not a firmware or gameplay result.

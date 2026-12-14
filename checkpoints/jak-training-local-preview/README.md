@@ -52,3 +52,15 @@ and Pillow. An optional output must be a new path named
 The tested output is byte-identical to the Builder file, including
 the original textured geometry. This recovers that one asset and is not
 a replacement for the rest of the original file conversion.
+
+All six locally regenerated training inputs, including the original swim
+animation, both original lift appearances and the portal switch, can be
+produced together with
+`python convert-owned/rebuild-training-overlays.py --help`.
+This narrower conversion uses your matching local PS2 extraction, the
+original Jak joint annotation, and the existing port source packers.
+It hash-checks every output against the same preview checklist. With no
+`--output` it verifies in temporary local scratch; with `--output` it
+writes into a new folder. The other required game files still need their
+local extraction and conversion. The wrapper was verified in private cloud
+tests, not by running it on a physical Windows device.
