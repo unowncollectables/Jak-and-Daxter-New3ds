@@ -16,7 +16,7 @@ import sys
 
 PIN = "2e97536849eabcc9cebe59ca862e329ffd8fa5cc3b0b0bf1734942113396de62"
 USA_REV1_BYTES = 1_460_305_920
-RUNTIME_TREES = ("custom_assets", "decompiler", "game", "goal_src", "launcher")
+RUNTIME_TREES = ("custom_assets", "decompiler", "game", "goal_src")
 DEFAULT_RECIPE_FOLDERS = (
     "checkpoints/jak-training-local-preview/convert-owned",
     "dev/qa/jak-local-builder-opening-cameras",
