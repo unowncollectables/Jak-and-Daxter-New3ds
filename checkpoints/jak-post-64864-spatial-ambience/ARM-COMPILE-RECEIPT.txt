@@ -1,0 +1,17 @@
+devkitARM r68 GCC 16.1.0, libctru 2.7.0 (installed headers); two affected translation units; complete compilation to disposable .o
+Build 64864 Makefile architecture and codegen flags, plus -Werror and patched-source include path.
+  Type:                              REL (Relocatable file)
+  Machine:                           ARM
+  Flags:                             0x5000000, Version5 EABI
+  Tag_CPU_name: "6K"
+  Tag_CPU_arch: v6K
+  Tag_ABI_VFP_args: VFP registers
+   7285	      0	  23216	  30501	   7725	gk-native-gameplay-audio.o
+  Type:                              REL (Relocatable file)
+  Machine:                           ARM
+  Flags:                             0x5000000, Version5 EABI
+  Tag_CPU_name: "6K"
+  Tag_CPU_arch: v6K
+  Tag_ABI_VFP_args: VFP registers
+    668	      0	      0	    668	    29c	gk-native-sound-packet.o
+PASS: warning-free (even with -Werror); no whole-app build, final link, Azahar, or hardware test; no retained objects.
