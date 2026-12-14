@@ -1,0 +1,15 @@
+{
+  "build": 64864,
+  "validation_environment": "Owner Windows PC with portable tools, no global installation",
+  "firmware_execution_test": "not performed by this packaging check",
+  "preview_scope": "Previously qualified in Azahar through normal Geyser Rock and first return to Sandover",
+  "verified_original_disc_inputs": 71,
+  "finished_zip_entries": 883,
+  "verified_converted_and_original_game_files": 882,
+  "verified_installer": "cias/Jak-New3DS-Training-Test.cia",
+  "finished_zip_bytes": 111574529,
+  "finished_zip_sha256": "d8a317ebb99bf7305281917494bb698af9b14d50d99f41d672c1ef8fb4e9652a",
+  "save_files_copied": false,
+  "wrote_to_sd": false,
+  "game_media_in_source_checkpoint": false
+}
