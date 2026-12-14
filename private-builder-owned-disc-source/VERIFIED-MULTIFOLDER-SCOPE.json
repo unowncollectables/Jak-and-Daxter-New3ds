@@ -1,0 +1,13 @@
+{
+  "direct_original_files_in_existing_index": 71,
+  "exact_derived_matches_from_multiple_folders": 813,
+  "exact_derived_bytes": 248435238,
+  "group_counts": {
+    "cast": 471,
+    "eyes": 284,
+    "other": 58
+  },
+  "existing_staged_corpus_verified": true,
+  "generated_new_game_data": false,
+  "wrote_a_test_build": false
+}

@@ -86,3 +86,10 @@ Checking compares each file's byte count and digest without writing game
 data. Omit `--check-only` to put verified outputs in a new local folder.
 Use `--scene b` (or `a`, `c`, `d1`, `d2`, `e`) for a smaller run. This
 does not recreate the camera files or complete the Builder input set.
+
+To stage separate local converter outputs together, keep one directory as
+the normal `converted_folder` argument and repeat
+`--converted-from OTHER_LOCAL_FOLDER` for each additional output. The
+preflight verifies the complete set before writing anything. A duplicate
+is allowed only if every copy matches the tested bytes. With `--stage`,
+the one merged output must be a new folder outside all input directories.

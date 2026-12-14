@@ -36,9 +36,9 @@ class Stage(unittest.TestCase):
             dest.mkdir()
             for n,b in STOCK.items():
                 (dest/n).write_bytes(b)
-    def check(self, out=None):
+    def check(self, out=None, additional=()):
         return NEW["prepare"](self.manifest, SELECT["stock_selection"], self.extract,
-                              None, self.disc, self.inp, out)
+                              None, self.disc, self.inp, out, additional=additional)
     def test_read_only(self):
         result = self.check()
         self.assertEqual(result["direct_files"], 2)
@@ -49,6 +49,42 @@ class Stage(unittest.TestCase):
         self.assertTrue(self.check(self.dst)["wrote_private_staging"])
         self.assertEqual({p.name:p.read_bytes() for p in self.dst.iterdir()}, STOCK | DERIVED)
         self.assertEqual({p.name:p.read_bytes() for p in self.inp.iterdir()}, DERIVED)
+    def test_merge_multiple_local_outputs(self):
+        another = self.inp.with_name("another")
+        another.mkdir()
+        name = "eye-track.j3ey"
+        asset = b"checked fixture"
+        (another / name).write_bytes(asset)
+        self.manifest["files"].append(dict(src=name, size=len(asset), sha256=digest(asset)))
+        self.assertEqual(self.check(self.dst, (another,))["converted_files"], 2)
+        self.assertEqual((self.dst / name).read_bytes(), asset)
+
+    def test_stale_duplicate_fails_before_disc_or_stage(self):
+        another = self.inp.with_name("another")
+        another.mkdir()
+        name, asset = next(iter(DERIVED.items()))
+        (another / name).write_bytes(b"." * len(asset))
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            self.check(self.dst, (another,))
+        self.assertEqual(self.called, 0)
+        self.assertFalse(self.dst.exists())
+
+    def test_identical_duplicate_allowed(self):
+        another = self.inp.with_name("another")
+        another.mkdir()
+        name, asset = next(iter(DERIVED.items()))
+        (another / name).write_bytes(asset)
+        self.assertEqual(self.check(self.dst, (another,))["converted_files"], 1)
+        self.assertEqual((self.dst / name).read_bytes(), asset)
+
+    def test_no_staging_inside_an_additional_source(self):
+        another = self.inp.with_name("another")
+        another.mkdir()
+        with self.assertRaisesRegex(ValueError, "outside the input tree"):
+            self.check(another / "nested", (another,))
+        self.assertEqual(self.called, 0)
+        self.assertFalse((another / "nested").exists())
+
     def test_wrong_converted_hash_does_not_touch_disc_or_output(self):
         name, content = next(iter(DERIVED.items()))
         (self.inp / name).write_bytes(bytes([content[0]^1])+content[1:])
