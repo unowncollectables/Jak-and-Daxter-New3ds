@@ -14,13 +14,21 @@ from subprocess import run
 import sys
 
 BASE = tuple(f"CGO/{part}.CGO" for part in ("KERNEL", "ENGINE", "GAME", "COMMON", "ART"))
+# Leave the stock opening extraction last among the geometry passes;
+# the helpers emit a common GAME.fr3 alongside their area-specific files.
 LEVELS = {
-    "training": ("TRA",),
-    "intro": ("MIS", "INT"),
-    "coast": ("VI1", "BEA"),
     "misty-base": ("MIS", "INT"),
+    "training": ("TRA",),
+    "coast": ("VI1", "BEA"),
+    "intro": ("MIS", "INT"),
+    "prop-annotations": ("TRA",),
+    "hero-annotations": (),
     "str-annotations": (),
 }
+PROP_OBJECTS = (
+    "crate-ag", "buzzer-ag", "fuel-cell-ag", "jng-iris-door-ag", "pontoonfive-ag"
+)
+HERO_OBJECTS = ("eichar-ag", "sidekick-ag")
 STRS = (
     ("SIHISB", 11), ("SIHISC", 22), ("SAISA", 22),
     ("SAISD1", 17), ("SAISD2", 20), ("SAISE", 13),
@@ -29,9 +37,15 @@ STRS = (
 
 def lane_config(lane, target):
     names = LEVELS[lane]
-    annotations = lane == "str-annotations"
+    animations = lane == "str-annotations"
+    annotations = lane.endswith("-annotations")
     base = lane == "misty-base"
-    dgos = ["DGO/RECLIP.DGO"] if annotations else [*BASE, *(f"DGO/{name}.DGO" for name in names)]
+    if animations:
+        dgos = ["DGO/RECLIP.DGO"]
+    elif lane == "hero-annotations":
+        dgos = ["CGO/GAME.CGO"]
+    else:
+        dgos = [*BASE, *(f"DGO/{name}.DGO" for name in names)]
     inputs = {"dgo_names": dgos, "object_file_names": [], "str_file_names": [],
               "streamed_audio_file_names": [], "levels_to_extract": [f"{x}.DGO" for x in names]}
     cfg = {"inputs_file": target.as_posix(), "game_version": 1, "levels_extract": not annotations,
@@ -40,8 +54,13 @@ def lane_config(lane, target):
            "process_game_count": False, "process_part_group_table": False,
            "dump_objs": False, "decompile_code": False, "apply_patches": False}
     if annotations:
-        cfg.update(obj_file_name_map_file="", process_tpages=False, disassemble_data=True,
-                   find_functions=False)
+        cfg.update(process_tpages=False, disassemble_data=True)
+    if animations:
+        cfg.update(obj_file_name_map_file="", find_functions=False)
+    elif lane == "hero-annotations":
+        cfg.update(allowed_objects=list(HERO_OBJECTS))
+    elif lane == "prop-annotations":
+        cfg.update(allowed_objects=list(PROP_OBJECTS), dump_objs=True)
     return inputs, cfg
 
 
@@ -83,6 +102,10 @@ def launch(exe, project, disc, annotation_tool, lane, root):
         for name in ("original-sequence.bin", "original-roster.bin"):
             if not (lane_dir / name).is_file():
                 raise RuntimeError("Wrong extractor: a pinned helper must export both Misty tables.")
+    if lane in ("hero-annotations", "prop-annotations"):
+        expected = HERO_OBJECTS if lane == "hero-annotations" else PROP_OBJECTS
+        if not set(expected) <= {p.stem for p in export.rglob("*-ag.asm")}:
+            raise RuntimeError("Missing owned gameplay model animation annotations.")
     if lane == "str-annotations":
         generated = tuple(export.rglob("*-ag.asm"))
         if len(generated) != sum(number for _, number in STRS):
