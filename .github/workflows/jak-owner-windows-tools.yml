@@ -51,28 +51,33 @@ jobs:
             }
             if ($LASTEXITCODE -ne 0) { throw 'NASM prerequisite failed' }
           }
-          nasm -v
+          $standard = Join-Path $env:ProgramFiles 'NASM/nasm.exe'
+          $command = Get-Command nasm -ErrorAction SilentlyContinue
+          $nasmPath = if ($command) { $command.Source } elseif (Test-Path -LiteralPath $standard) { $standard } else { throw 'NASM prerequisite did not produce a usable executable' }
+          & $nasmPath -v
           if ($LASTEXITCODE -ne 0) { throw 'NASM is unavailable' }
+          "JAK_NASM_PATH=$nasmPath" | Out-File -LiteralPath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Build Windows x64 tools
         shell: pwsh
         run: |
           $helpers = Join-Path $PWD 'port/checkpoints/jak-training-local-preview/convert-owned'
           $include = Join-Path $helpers 'OpenGOAL-Owner-Preview.cmake'
           $env:PATH = $env:PATH -replace 'C:\\Strawberry\\c\\bin;', ''
-          cmake -S upstream -B build -G 'Visual Studio 17 2022' -A x64 -DSTATICALLY_LINK=ON "-DCMAKE_PROJECT_jak_INCLUDE=$include"
+          cmake -S upstream -B build -G 'Visual Studio 17 2022' -A x64 -DSTATICALLY_LINK=ON "-DCMAKE_PROJECT_jak_INCLUDE=$include" "-DCMAKE_ASM_NASM_COMPILER=$env:JAK_NASM_PATH"
           if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed' }
-          cmake --build build --config Release --target jak_owner_extract jak_owner_merc jak_owner_face --parallel 2
+          cmake --build build --config Release --target jak_owner_extract jak_owner_merc jak_owner_face jak_owner_lake --parallel 2
           if ($LASTEXITCODE -ne 0) { throw 'Tool build failed' }
       - name: Verify tools boot without local media
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $false
           $output = New-Item -ItemType Directory -Path owner-tools
-          foreach ($tool in @('jak_owner_extract', 'jak_owner_merc', 'jak_owner_face')) {
+          foreach ($tool in @('jak_owner_extract', 'jak_owner_merc', 'jak_owner_face', 'jak_owner_lake')) {
             $exe = Get-ChildItem -LiteralPath 'build/bin' -Recurse -File -Filter "$tool.exe"
             if (@($exe).Count -ne 1) { throw "Expected one $tool.exe" }
             & $exe.FullName
-            if ($LASTEXITCODE -ne 2) { throw "$tool cannot start or reject an empty invocation" }
+            $expect = if ($tool -eq 'jak_owner_lake') { 1 } else { 2 }
+            if ($LASTEXITCODE -ne $expect) { throw "$tool cannot start or reject an empty invocation" }
             Copy-Item -LiteralPath $exe.FullName -Destination $output.FullName
           }
           @('Pinned OpenGOAL source: https://github.com/open-goal/jak-project/tree/acf0c39262c03b9df5f4e2b7ff377c593cd2ae88',
