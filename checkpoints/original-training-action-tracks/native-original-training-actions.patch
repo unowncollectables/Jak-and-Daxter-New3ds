@@ -1,0 +1,198 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -5905,25 +5905,31 @@
+ 	return p + (size_t)(*nf) * (*K) * 10 * sizeof(float);
+ }
+ 
+-static bool loadAnimFor(Char* ch, const char* path, const char* clipname)
++static u8 *readAnimBytes(const char *path, size_t* size)
+ {
+ 	FILE* f = fopen(path, "rb");
+ 	if (!f)
+-		return false;
++		return NULL;
+ 	fseek(f, 0, SEEK_END);
+ 	long fsize = ftell(f);
++	if (fsize < 20 || fsize > 32L * 1024L * 1024L) { fclose(f); return NULL; }
+ 	fseek(f, 0, SEEK_SET);
+ 	u8* buf = (u8*)malloc((size_t)fsize);
+ 	if (!buf || fread(buf, 1, (size_t)fsize, f) != (size_t)fsize)
+ 	{
+ 		free(buf);
+ 		fclose(f);
+-		return false;
++		return NULL;
+ 	}
+ 	fclose(f);
++	*size=(size_t)fsize;
++	return buf;
++}
++
++static bool loadAnimForBytes(Char* ch,const u8* buf,size_t fsize,const char* clipname)
++{
+ 	if (fsize < 20 || memcmp(buf, "J3DA", 4) != 0 || rd32(buf + 4) != 1)
+ 	{
+-		free(buf);
+ 		return false;
+ 	}
+ 	const u8* p = buf + 8;
+@@ -5935,7 +5941,6 @@
+ 	p = jpStr(p, tmp, sizeof(tmp)); // dgo name
+ 	if (jc == 0 || jc > ANIM_MAX_JOINTS)
+ 	{
+-		free(buf);
+ 		return false;
+ 	}
+ 	for (u32 j = 0; j < jc; j++)
+@@ -6008,13 +6013,11 @@
+ 	}
+ 	if (!sel_tq || sel_K > ANIM_MAX_JOINTS)
+ 	{
+-		free(buf);
+ 		return false;
+ 	}
+ 	ch->tq = (float*)malloc((size_t)sel_nf * sel_K * 10 * sizeof(float));
+ 	if (!ch->tq)
+ 	{
+-		free(buf);
+ 		return false;
+ 	}
+ 	memcpy(ch->tq, sel_tq, (size_t)sel_nf * sel_K * 10 * sizeof(float));
+@@ -6097,11 +6100,20 @@
+ 				ch->pal_flags[b] = 3;
+ 		}
+ 	}
+-	free(buf);
+ 	ch->anim_loaded = true;
+ 	return true;
+ }
+ 
++static bool loadAnimFor(Char* ch,const char* path,const char* clipname)
++{
++    size_t n=0;
++    u8 *data=readAnimBytes(path,&n);
++    if(!data)return false;
++    const bool good=loadAnimForBytes(ch,data,n,clipname);
++    free(data);
++    return good;
++}
++
+ // ---- Walk-mode clip banks ------------------------------------------------
+ // One character, several clips: walk mode swaps the player's whole
+ // per-clip state (tq/K/frames/fps, invmain, the frame matrices and
+--- a/source/native-original-gameplay-pose.inc
++++ b/source/native-original-gameplay-pose.inc
+@@ -63,36 +63,76 @@
+  * the exact original animation clips from their verified hero assets
+  * on level admission and borrow the current real channel/frame instead
+  * of doing disk IO on an input transition. */
+-enum { SOURCE_HERO_CLIPS=4 };
+-static struct {AnimClip files[SOURCE_HERO_CLIPS]; unsigned active;bool ready;} native_hero_bank[2];
+-static const char *const native_hero_names[2][SOURCE_HERO_CLIPS]={
+-    {"eichar-stance-loop","eichar-walk","eichar-run","eichar-jump-loop"},
+-    {"sidekick-stance-loop","sidekick-walk","sidekick-run","sidekick-jump-loop"}
++static const char *const native_hero_suffix[]={
++    "stance-loop","walk","run","jump-loop","jump","jump-land","jump-forward","jump-short-land",
++    "stance-to-duck","duck-stance","duck-high-jump","flop-down","flop-down-loop","flop-down-land",
++    "attack-from-stance","attack-punch","attack-punch-end","swim-stance","swim-walk","swim-down",
++    "swim-up","swim-jump"
+ };
++enum { SOURCE_HERO_CLIPS=sizeof native_hero_suffix/sizeof *native_hero_suffix };
++static struct {AnimClip files[SOURCE_HERO_CLIPS]; unsigned active;uint32_t reported;bool ready;} native_hero_bank[2];
++static void native_hero_name(char out[64],unsigned a,unsigned j)
++{
++    snprintf(out,64,"%s-%s",a?"sidekick":"eichar",native_hero_suffix[j]);
++}
+ static void native_hero_banks_clear(void)
+ {
+     for(unsigned a=0;a<2u;++a){
+         for(unsigned j=0;j<SOURCE_HERO_CLIPS;++j)clipFree(&native_hero_bank[a].files[j]);
+-        native_hero_bank[a].active=0;native_hero_bank[a].ready=false;
++        native_hero_bank[a].active=0;native_hero_bank[a].reported=0;native_hero_bank[a].ready=false;
+     }
+ }
++/* Cheap deterministic validation of the two exact owner-converted packs.
++ * Reject incomplete copies and older layouts before the v1 J3DA parser.
++ * The builder verifies the full SHA-256 before installation. */
++static bool native_hero_training_pack(const u8 *data,size_t n,unsigned a)
++{
++    static const size_t bytes[]={1315736u,748328u};
++    static const uint32_t want[]={UINT32_C(0xb5a7a377),UINT32_C(0x26e58d62)};
++    if(a>=2u||!data||n!=bytes[a])return false;
++    static const uint32_t table[16]={
++        0x00000000u,0x1db71064u,0x3b6e20c8u,0x26d930acu,
++        0x76dc4190u,0x6b6b51f4u,0x4db26158u,0x5005713cu,
++        0xedb88320u,0xf00f9344u,0xd6d6a3e8u,0xcb61b38cu,
++        0x9b64c2b0u,0x86d3d2d4u,0xa00ae278u,0xbdbdf21cu
++    };
++    uint32_t crc=UINT32_MAX;
++    for(size_t i=0;i<n;++i){
++        crc^=data[i];
++        crc=(crc>>4)^table[crc&15u];
++        crc=(crc>>4)^table[crc&15u];
++    }
++    return (crc^UINT32_MAX)==want[a];
++}
+ static void native_hero_bank_load(Char *ch,unsigned a,const char *path)
+ {
+-    if(a>=2u||!ch->anim_loaded||strcmp(ch->clip,native_hero_names[a][0]))return;
++    if(a>=2u||!ch->anim_loaded)return;
++    char name[64];native_hero_name(name,a,0);
++    if(strcmp(ch->clip,name))return;
++    size_t bytes=0;
++    u8 *data=readAnimBytes(a?"sdmc:/jak3ds/sidekick-training.j3da":"sdmc:/jak3ds/eichar-training.j3da",&bytes);
++    const bool extended=native_hero_training_pack(data,bytes,a);
++    if(!extended){
++        free(data);data=readAnimBytes(path,&bytes);
++    }
++    if(!data)return;
+     AnimClip stance={0};clipSnapshot(ch,&stance);
+-    for(unsigned j=1;j<SOURCE_HERO_CLIPS;++j){
++    const unsigned wanted=extended?SOURCE_HERO_CLIPS:4u;
++    for(unsigned j=1;j<wanted;++j){
+         ch->anim_loaded=false;
+-        if(loadAnimFor(ch,path,native_hero_names[a][j])&&ch->anim_loaded){
++        native_hero_name(name,a,j);
++        if(loadAnimForBytes(ch,data,bytes,name)&&ch->anim_loaded){
+             AnimClip decoded={0};clipSnapshot(ch,&decoded);
+-            if(strcmp(decoded.clip,native_hero_names[a][j]))clipFree(&decoded);
++            if(strcmp(decoded.clip,name))clipFree(&decoded);
+             else native_hero_bank[a].files[j]=decoded;
+         }
+     }
++    free(data);
+     clipCommit(ch,&stance);
+     native_hero_bank[a].active=0;native_hero_bank[a].ready=true;
+     ch->skinned_once=false;
+-    unsigned n=1;for(unsigned j=1;j<SOURCE_HERO_CLIPS;++j)n+=native_hero_bank[a].files[j].tq!=NULL;
+-    gk_logf("SOURCE gameplay original %s animation bank %u/%u",ch->name,n,SOURCE_HERO_CLIPS);
++    unsigned n=1;for(unsigned j=1;j<wanted;++j)n+=native_hero_bank[a].files[j].tq!=NULL;
++    gk_logf("SOURCE gameplay original %s animation bank %u/%u",ch->name,n,wanted);
+ }
+ static bool native_hero_channel(uint32_t actor,char name[64],float *phase)
+ {
+@@ -115,8 +155,11 @@
+     if(a>=2u||!native_hero_bank[a].ready)return;
+     char clip[64];float frame;
+     if(!native_hero_channel(actor,clip,&frame))return;
++    const char *prefix=a?"sidekick-":"eichar-";
++    const size_t len=strlen(prefix);
++    if(strncmp(clip,prefix,len))return;
+     unsigned want=0;
+-    while(want<SOURCE_HERO_CLIPS&&strcmp(native_hero_names[a][want],clip))++want;
++    while(want<SOURCE_HERO_CLIPS&&strcmp(native_hero_suffix[want],clip+len))++want;
+     if(want==SOURCE_HERO_CLIPS)return;
+     const unsigned old=native_hero_bank[a].active;
+     if(want!=old&&native_hero_bank[a].files[want].tq){
+@@ -124,7 +167,10 @@
+         clipCommit(ch,&native_hero_bank[a].files[want]);
+         native_hero_bank[a].active=want;
+         ch->skinned_once=false;
+-        gk_logf("SOURCE gameplay original %s clip %s",ch->name,ch->clip);
++        if(!(native_hero_bank[a].reported&(1u<<want))){
++            native_hero_bank[a].reported|=1u<<want;
++            gk_logf("SOURCE gameplay original %s clip %s",ch->name,ch->clip);
++        }
+     }
+     if(ch->fps>0.f&&frame<ch->frames+1.f){
+         ch->t_override_on=true;
