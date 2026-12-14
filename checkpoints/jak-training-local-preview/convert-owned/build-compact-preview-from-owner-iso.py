@@ -15,6 +15,7 @@ import os
 import sys
 
 PIN = "2e97536849eabcc9cebe59ca862e329ffd8fa5cc3b0b0bf1734942113396de62"
+USA_REV1_BYTES = 1_460_305_920
 RUNTIME_TREES = ("custom_assets", "decompiler", "game", "goal_src", "launcher")
 DEFAULT_RECIPE_FOLDERS = (
     "checkpoints/jak-training-local-preview/convert-owned",
@@ -120,14 +121,18 @@ def main():
             print(description)
         print(f"{len(plan)} converter steps resolved. No output written.")
         return
+    if source.stat().st_size != USA_REV1_BYTES:
+        raise ValueError("Use the matching original Jak and Daxter USA Rev 1 ISO; nothing changed.")
     if disk_usage(work.parent).free < 3 * 1024**3 or disk_usage(dest.parent).free < 180 * 1024**2:
         raise ValueError("Not enough checked free space for private extraction and the final ZIP.")
     work.mkdir(mode=0o700)
-    copy_project_source(og, project)
     logs = work / "checks"
     logs.mkdir()
     for i, (description, script, args) in enumerate(steps, 1):
         print(f"{i}/4: {description}", flush=True)
+        if i == 3:
+            # Do not copy or run the extraction project if disc verification failed.
+            copy_project_source(og, project)
         with (logs / f"{i:02d}.log").open("xb") as f:
             run([sys.executable, "-B", str(script), *map(str, args)], cwd=work,
                 stdout=f, stderr=f, check=True, timeout=7200)
