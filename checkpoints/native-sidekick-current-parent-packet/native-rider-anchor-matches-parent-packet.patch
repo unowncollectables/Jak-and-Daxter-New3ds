@@ -1,0 +1,60 @@
+--- a/source/native-original-gameplay-pose.inc
++++ b/source/native-original-gameplay-pose.inc
+@@ -35,21 +35,23 @@
+     return native_hero_matrix(ch,raw,m);
+ }
+ extern bool gk_original_gameplay_draw_pose(uint32_t,unsigned,float (*)[4][4],uint8_t *);
++static uint32_t native_hero_packet_owner;
++static float native_hero_packet[MERC_MAX_BONES][4][4];
++static uint8_t native_hero_packet_valid[MERC_MAX_BONES];
+ static bool native_hero_live_palette(Char *ch,uint32_t actor)
+ {
++    native_hero_packet_owner=0;
+     if(!ch->anim_loaded||ch->bones<15||ch->bones>MERC_MAX_BONES||ch->joints!=ch->bones-1||
+        !native_hero_pose_typed(actor,124u,gk_type_offset("target")))return false;
+     const uint32_t nodes=native_hero_pose_read(actor+112u);
+     const unsigned n=(unsigned)ch->bones;
+     if(!native_hero_pose_typed(nodes,12u+32u*n,gk_type_offset("cspace-array"))||
+        native_hero_pose_read(nodes)!=n)return false;
+-    static float packet[MERC_MAX_BONES][4][4];
+-    static uint8_t valid[MERC_MAX_BONES];
+-    bool coherent=gk_original_gameplay_draw_pose(actor,n,packet,valid);
++    bool coherent=gk_original_gameplay_draw_pose(actor,n,native_hero_packet,native_hero_packet_valid);
+     static unsigned failure=UINT32_MAX;
+     if(coherent)for(unsigned j=0;j<n;++j){
+         if(!ch->pal_referenced[j]&&j!=14u)continue;
+-        if(!valid[j]||!native_hero_matrix(ch,&packet[j][0][0],ch->world[j])){
++        if(!native_hero_packet_valid[j]||!native_hero_matrix(ch,&native_hero_packet[j][0][0],ch->world[j])){
+             if(failure==UINT32_MAX){
+                 failure=j;
+                 gk_logf("SOURCE coherent gameplay pose waiting for authored bone %u",j);
+@@ -74,6 +76,7 @@
+         gk_logf("SOURCE gameplay Jak uses original evaluated live skeleton, bones=%u",n);
+         noted=true;
+     }
++    if(coherent)native_hero_packet_owner=actor;
+     static bool noted_coherent;
+     if(coherent&&!noted_coherent){
+         noted_coherent=true;
+@@ -122,14 +125,19 @@
+     if(parent<first||parent>=first+32u*84u||(parent-first)%32u||
+        !native_hero_pose_span(q,16u))return false;
+     float m[16],t[10];
+-    if(!native_hero_bone(jak,native_hero_pose_read(parent+16u),m))return false;
++    const unsigned i=(parent-first)/32u;
++    /* Use the same interpolated packet that rendered Jak, not a native
++       cspace joint that may be stale on a skipped specialty chain. */
++    const bool current=native_hero_packet_owner==hero&&native_hero_packet_valid[i]&&
++                       native_hero_matrix(jak,&native_hero_packet[i][0][0],m);
++    if(!current&&!native_hero_bone(jak,native_hero_pose_read(parent+16u),m))return false;
+     t[0]=m[3];t[1]=m[7];t[2]=m[11];memcpy(t+3,gk_ee_base+q,16u);
+     const float len=t[3]*t[3]+t[4]*t[4]+t[5]*t[5]+t[6]*t[6];
+     if(!(len>.99f&&len<1.01f))return false;
+     t[7]=t[8]=t[9]=1.f;
+     tqLocal(out,t);
+     static bool reported;
+-    if(!reported){reported=true;gk_logf("SOURCE Daxter original sidekick-clone placement uses cspace %u",(unsigned)((parent-first)/32u));}
++    if(!reported){reported=true;gk_logf("SOURCE Daxter original sidekick-clone placement uses cspace %u live-parent-packet=%u",i,current?1u:0u);}
+     return true;
+ }
+ 

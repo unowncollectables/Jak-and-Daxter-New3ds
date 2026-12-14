@@ -1,0 +1,1 @@
+Apply after native-sidekick-clone-placement. Keep the original cspace attachment but use Jak’s current coherent render packet for its position when validated. This avoids a one-frame disagreement with the separate gameplay cspace packet during quick actions. ARM compiled; compare native gameplay frames and handheld timing before shipping. Source only.
