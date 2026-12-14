@@ -99,7 +99,7 @@ def original_cells(bg):
     return cells, count
 
 
-def make(bg, old, texture_cap):
+def make(bg, old, texture_cap, *, seed_layers_only=False):
     # Keep the authenticated dynamic sky/clouds and authentic pond from the
     # existing bundle; replace only the partial background chunks between.
     if old[:4] != b'J3DL':
@@ -120,7 +120,8 @@ def make(bg, old, texture_cap):
         old_chunks.append(old[offset:end])
         offset = end
     assert offset == len(old)
-    assert len(old_chunks) == 7
+    if len(old_chunks) != (2 if seed_layers_only else 7):
+        raise ValueError("expected only the declared original layer layout")
     sky, lake = old_chunks[0], old_chunks[-1]
     assert unpack_from('<III', sky) == (84, 120, 3)
     assert unpack_from('<III', lake) == (1271, 4560, 1)
