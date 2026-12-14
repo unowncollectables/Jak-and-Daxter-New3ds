@@ -1,0 +1,5 @@
+part 2 artist frame 720: 252 -> 91 draws, 54236 triangles skipped; 96,000 matched RGB pixels; sha256 06c64c54b76b7b0e1b7e8bf54744cc91228643f5d9f67d9fd863ec7e4c13bbba
+part 3 artist frame 310: 252 -> 74 draws, 58919 triangles skipped; 96,000 matched RGB pixels; sha256 a72d9d027b9e45617cb15e350e34c8479e33d5caa80fedb3c20f5e3f7e411d31
+part 3 artist frame 1120: 252 -> 28 draws, 74590 triangles skipped; 96,000 matched RGB pixels; sha256 4e2d7d6aae83e8e3be6d1ca5a9d476c33c1ac5a30b0e1be9c17ea0cb32eb4ea0
+part 3 artist frame 1500: 252 -> 207 draws, 5541 triangles skipped; 96,000 matched RGB pixels; sha256 e59fa50fc71efa3cbca184373a5a3c8f878403e025f2bf7abff7c933fec6b67a
+PASS four fixed original camera poses; static rendering only; no hardware FPS claim
