@@ -1,0 +1,55 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -7495,9 +7495,12 @@
+ 		if (!ch->loaded)
+ 			continue;
+         const bool world_palette=i==0&&native_hero_process&&native_hero_live_palette(ch,native_hero_process);
+-        native_hero_palette_current=world_palette||
+-            (i==1&&native_hero_process&&native_hero_rider_palette(ch,native_hero_process));
++        const bool rider_palette=i==1&&native_hero_process&&native_hero_rider_palette(ch,native_hero_process);
++        native_hero_palette_current=world_palette||rider_palette;
+         if(world_palette)mIdent(Wf[i]);
++        else if(rider_palette&&native_hero_rider_placement(native_hero_process,chars,Wf[i])){
++            /* Already has the authentic unit-scale world root. */
++        }
+ 		else if (ch->attach >= 0 && have[ch->attach])
+ 		{
+ 			// Riding the parent char's bone: the parent's bone worlds
+--- a/source/native-original-gameplay-pose.inc
++++ b/source/native-original-gameplay-pose.inc
+@@ -104,6 +104,35 @@
+     return true;
+ }
+ 
++/* The original sidekick clone builds a unit-quaternion placement at
++ * its authored parent's cspace position. Multiplying by Jak's whole
++ * shoulder matrix incorrectly inherits his pose scale and rotation. */
++static bool native_hero_rider_placement(uint32_t hero,const Char *jak,float out[16])
++{
++    const uint32_t rider=native_hero_pose_read(native_hero_pose_read(hero+204u));
++    if(!native_hero_pose_typed(rider,124u,gk_type_offset("sidekick")))return false;
++    const uint32_t arr=native_hero_pose_read(rider+112u),start=native_hero_pose_read(hero+112u);
++    const uint32_t ct=gk_type_offset("cspace-array");
++    if(!native_hero_pose_typed(arr,44u,ct)||!native_hero_pose_typed(start,12u+84u*32u,ct)||
++       native_hero_pose_read(arr)!=50u||native_hero_pose_read(start)!=84u)return false;
++    const uint32_t hook=gk_func_value("cspace<-cspace+quaternion!");
++    if(!hook||native_hero_pose_read(arr+32u)!=hook)return false;
++    const uint32_t parent=native_hero_pose_read(arr+36u),q=native_hero_pose_read(arr+40u);
++    const uint32_t first=start+12u;
++    if(parent<first||parent>=first+32u*84u||(parent-first)%32u||
++       !native_hero_pose_span(q,16u))return false;
++    float m[16],t[10];
++    if(!native_hero_bone(jak,native_hero_pose_read(parent+16u),m))return false;
++    t[0]=m[3];t[1]=m[7];t[2]=m[11];memcpy(t+3,gk_ee_base+q,16u);
++    const float len=t[3]*t[3]+t[4]*t[4]+t[5]*t[5]+t[6]*t[6];
++    if(!(len>.99f&&len<1.01f))return false;
++    t[7]=t[8]=t[9]=1.f;
++    tqLocal(out,t);
++    static bool reported;
++    if(!reported){reported=true;gk_logf("SOURCE Daxter original sidekick-clone placement uses cspace %u",(unsigned)((parent-first)/32u));}
++    return true;
++}
++
+ /* Older data sets may not publish every referenced live joint. Preload
+  * the exact original animation clips from their verified hero assets
+  * on level admission and borrow the current real channel/frame instead
