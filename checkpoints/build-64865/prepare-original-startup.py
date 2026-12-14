@@ -9,8 +9,10 @@ import hashlib
 import json
 from pathlib import Path
 import struct
+import zipfile
 
 MANIFEST_SHA256 = "2e97536849eabcc9cebe59ca862e329ffd8fa5cc3b0b0bf1734942113396de62"
+OWNER_PACKAGE_SHA256 = "d8a317ebb99bf7305281917494bb698af9b14d50d99f41d672c1ef8fb4e9652a"
 STREAMS = (
     ("NDINTRO.STR", "ndi-intro", 4),
     ("LOINTRO.STR", "logo-intro", 3),
@@ -99,9 +101,27 @@ def write_json(path, obj):
         json.dump(obj, output, indent=2)
         output.write("\n")
 
+def read_owner_package(path):
+    # Match the already-delivered private bundle before trusting member names.
+    # Stream the hash and selected members rather than extracting the archive.
+    with path.open("rb") as file:
+        if hashlib.file_digest(file, "sha256").hexdigest() != OWNER_PACKAGE_SHA256:
+            raise ValueError("not the independently verified owner-built 64864 ZIP")
+        with zipfile.ZipFile(file) as package:
+            names = package.namelist()
+            data = {}
+            for name in (*CORE, *LEVELS, *(entry[0] for entry in STREAMS)):
+                member = f"jak3ds/{name}"
+                if names.count(member) != 1:
+                    raise ValueError(f"missing or duplicated checked member: {name}")
+                if not 0 < package.getinfo(member).file_size <= 16 * 1024 * 1024:
+                    raise ValueError(f"unsupported checked member size: {name}")
+                data[name] = package.read(member)
+    return data
+
 
 def prepare(owner, checklist, target):
-    data = read_owner_files(owner, checklist)
+    data = read_owner_files(owner, checklist) if checklist is not None else read_owner_package(owner)
     objects = title_inventory(data["TIT.DGO"])
     parts = tuple(part for file, name, count in STREAMS
                   for part in stream_parts(data[file], name, count))
@@ -145,11 +165,16 @@ def prepare(owner, checklist, target):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("original_flat_files", type=Path)
-    cli.add_argument("verified_build64864_checklist", type=Path)
+    cli.add_argument("verified_build64864_checklist", type=Path, nargs="?")
+    cli.add_argument("--from-owner-zip", action="store_true",
+                     help="read the already delivered exact Build 64864 ZIP instead")
     cli.add_argument("--new-workspace", type=Path, help="omit for read-only verification")
     args = cli.parse_args()
+    if args.from_owner_zip == bool(args.verified_build64864_checklist):
+        cli.error("use a verified checklist for a flat input folder, or --from-owner-zip")
     receipt = prepare(args.original_flat_files.resolve(strict=True),
-                      args.verified_build64864_checklist.resolve(strict=True),
+                      (args.verified_build64864_checklist.resolve(strict=True)
+                       if args.verified_build64864_checklist else None),
                       args.new_workspace.resolve() if args.new_workspace else None)
     print(f"Verified {len(receipt['title_archive_objects'])} original title objects "
           f"and {len(receipt['clips'])} startup animation parts.")

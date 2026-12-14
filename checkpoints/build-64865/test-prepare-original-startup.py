@@ -5,6 +5,7 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
+import zipfile
 
 spec = importlib.util.spec_from_file_location("startup", Path(__file__).with_name(
     "prepare-original-startup.py"))
@@ -107,6 +108,31 @@ class StartupTest(unittest.TestCase):
                 self.assertFalse((root / "not-created").exists())
             finally:
                 startup.MANIFEST_SHA256 = original
+
+    def test_verified_owner_zip_never_extracts_unrelated_members(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "test-owner-package.zip"
+            with zipfile.ZipFile(source, "x") as bundle:
+                for file in (*startup.CORE, *startup.LEVELS):
+                    bundle.writestr(f"jak3ds/{file}", archive() if file == "TIT.DGO" else b"fixture")
+                for name, _, count in startup.STREAMS:
+                    bundle.writestr(f"jak3ds/{name}", stream(count))
+                bundle.writestr("../ignore-me", b"do not extract")
+            with self.assertRaises(ValueError):
+                startup.prepare(source, None, root / "not-created")
+            self.assertEqual(list(root.iterdir()), [source])
+            old = startup.OWNER_PACKAGE_SHA256
+            startup.OWNER_PACKAGE_SHA256 = hashlib.sha256(source.read_bytes()).hexdigest()
+            try:
+                probe = startup.prepare(source, None, None)
+                real = startup.prepare(source, None, root / "new-private-workspace")
+                self.assertEqual(real, probe)
+                self.assertEqual(len(real["clips"]), 39)
+                self.assertFalse((root / "ignore-me").exists())
+                self.assertFalse((root / "new-private-workspace/ignore-me").exists())
+            finally:
+                startup.OWNER_PACKAGE_SHA256 = old
 
 
 if __name__ == "__main__":

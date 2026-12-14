@@ -25,6 +25,11 @@ configs separate title geometry from the original 39 stream parts:
 | LOI2.STR | logo-intro-2 | 15 |
 | LOLOOP.STR | logo-loop | 17 |
 
+Alternatively, use `--from-owner-zip` on the previously verified,
+owner-built 64864 package. The tool checks the whole package digest, reads
+only the exact selected game members, and does not extract unrelated archive
+entries. Omit `--new-workspace` to audit without any output writes.
+
 Point the established local extractor at `title-geometry-inputs.json` with
 level extraction enabled, and at `startup-animations-inputs.json` with the
 same private annotation settings as the story opening extraction. Use the
@@ -33,6 +38,9 @@ the English subtitle or cover art. Keep extracted textures, converted
 geometry, animation, and original disc data off GitHub.
 
 The synthetic tests verify exact chunk preservation, wrong and overlapping
-inputs, original title object order, and refusal to write into the source
-folder. This is input preparation; it does not yet fix the native title
-or qualify a new install.
+inputs, original title object order, and no extraction of unrelated members.
+The separate startup clock hook observes the original STR dispatcher and
+the live original 1024 Hz playback position. It rejects stale voice IDs
+or a different active stream and does not advance or replace the scene.
+These are extraction and clock steps; neither yet fixes the native title
+or qualifies a new install.
