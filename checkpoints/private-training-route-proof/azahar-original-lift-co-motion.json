@@ -1,0 +1,15 @@
+{
+  "grounded_paired_frames": 28,
+  "ride_started_frame": 1402,
+  "ride_ended_frame": 2522,
+  "player_displacement": [
+    -6.6500200000000405,
+    -38.47606,
+    31.960690000000113
+  ],
+  "original_lift_displacement": [
+    -6.234986000000163,
+    -38.341697,
+    32.42181399999993
+  ]
+}
