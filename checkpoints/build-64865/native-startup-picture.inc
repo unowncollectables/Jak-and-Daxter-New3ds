@@ -25,7 +25,9 @@ struct StartupActor { const char *actor,*model; };
 static const struct StartupActor startup_ndi_visual[]={
     {"ndi","ndi-lod0"},{"eichar","eichar-lod0"},{"sidekick","sidekick-lod0"}
 };
-static const struct StartupActor startup_logo_visual[]={{"logo","logo-english-lod0"}};
+static const struct StartupActor startup_logo_visual[]={
+    {"logo","logo-english-lod0"},{"logo-black","logo-black-lod0"}
+};
 
 static bool source_startup_camera_load(unsigned s)
 {
@@ -69,7 +71,8 @@ static bool source_startup_camera_load(unsigned s)
 static const struct StartupActor *source_startup_actors(unsigned seq,unsigned *n)
 {
     if(!seq){*n=sizeof startup_ndi_visual/sizeof startup_ndi_visual[0];return startup_ndi_visual;}
-    *n=sizeof startup_logo_visual/sizeof startup_logo_visual[0];
+    *n=seq==1u?2u:1u;
+    /* The original title actor deactivates its black slave before LOI2. */
     return startup_logo_visual;
 }
 
@@ -96,7 +99,7 @@ static bool source_startup_picture_setup(unsigned s)
         if(!loadRealData())goto fail;
         sceneInitFlight();
         unsigned n;
-        const struct StartupActor *actors=source_startup_actors(s,&n);
+        const struct StartupActor *actors=source_startup_actors(s?1u:0u,&n);
         num_chars=(int)n;
         for(unsigned i=0;i<n;++i){
             Char *ch=chars+i;
@@ -178,7 +181,12 @@ static bool source_render_startup_pose(unsigned seq,uint32_t tick)
     const bool old_white=source_white_draw;
     source_white_draw=true;
     C3D_CullFace(GPU_CULL_NONE);
+    unsigned visible_actors;
+    (void)source_startup_actors(seq,&visible_actors);
+    const int allocated_actors=num_chars;
+    num_chars=(int)visible_actors;
     sceneRender(cfg_draws,0.f);
+    num_chars=allocated_actors;
     source_white_draw=old_white;source_opening_up_active=false;walk_active=false;
     cmdbufFrameDone();C3D_FrameEnd(0);projection=before;
     if(++startup_picture.frames==1u)
