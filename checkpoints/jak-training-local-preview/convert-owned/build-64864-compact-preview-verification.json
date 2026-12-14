@@ -1,0 +1,23 @@
+{
+  "status": "pass",
+  "build": 64864,
+  "asset_input_count": 882,
+  "excluded_legacy_files": [
+    "beach-original-cut.j3dl",
+    "training-cliffs-original.j3dl",
+    "training-spawn-tie-only.j3dl",
+    "training-tfrag.j3dl",
+    "training-walls-0.j3dl",
+    "training-walls-1.j3dl",
+    "training-walls-2.j3dl"
+  ],
+  "kept_original_misty_a": true,
+  "scope": "Azahar; exact CIA NCCH only; no install or handheld claim",
+  "app_content_sha256": "d8d9f62cd6ae5ec4c1755ea61241296169e553ea8376026dc9dad1696ab64211",
+  "normal_opening_and_geyser_walk": true,
+  "actual_cold_earned_bank_real_portal_visible_sandover": true,
+  "fresh_result_sha256": "f489b5e86bececc99f50d4a7c67f287aaa1e65384357792498d80163f1c05cbd",
+  "cold_result_sha256": "2ccb4d2bf2b596bec6579fafe7dfdc8a203f8b2b60a294307b23503a97a29fd1",
+  "did_not_rerun_full_normal_training_loop_on_compact_manifest": true,
+  "packaged_on_windows": false
+}
