@@ -1,0 +1,150 @@
+--- a/source/gk-native-world-joints.c
++++ b/source/gk-native-world-joints.c
+@@ -190,6 +190,7 @@
+     }
+     return GK_SYMTAB_OFF;
+ }
++#include "native-target-turn.inc"
+ bool gk_install_native_world_joints(void)
+ {
+     const uint32_t pd=gk_type_offset("process-drawable"),meta=gk_type_offset("type");
+@@ -219,5 +220,6 @@
+         gk_type_obj *t=(gk_type_obj*)(gk_ee_base+kind[i]);
+         if(t->methods[17]==legacy||t->methods[17]==entry){t->methods[17]=entry;ok=true;}
+     }
++    if(ok)gk_install_native_target_turn();
+     return ok;
+ }
+--- a/source/gk-native-world-joints-arm.s
++++ b/source/gk-native-world-joints-arm.s
+@@ -16,3 +16,24 @@
+     pop {r4,pc}
+ .size gk_world_joint_dispatch_arm,.-gk_world_joint_dispatch_arm
+ .section .note.GNU-stack,"",%progbits
++.text
++.align 2
++.global gk_native_target_turn_arm
++.type gk_native_target_turn_arm,%function
++gk_native_target_turn_arm:
++    push {r0-r4,lr}
++    mov r4,sp
++    bic sp,sp,#7
++    bl gk_keep_original_target_turn
++    mov sp,r4
++    cmp r0,#0
++    beq .Loriginal_turn
++    add sp,sp,#16
++    pop {r4,pc}
++.Loriginal_turn:
++    pop {r0-r4,lr}
++    ldr r12,=gk_native_target_turn_original
++    ldr r12,[r12]
++    add r12,r12,r10
++    bx r12
++.size gk_native_target_turn_arm,.-gk_native_target_turn_arm
+--- /dev/null
++++ b/source/native-target-turn.inc
+@@ -0,0 +1,43 @@
++#include "original-target-orientation.h"
++extern void gk_native_target_turn_arm(void);
++uint32_t gk_native_target_turn_original;
++static uint32_t turn_control_type,turn_dynamics_type;
++/* Original control-info method slot 17, admitted only for the live grounded
++ * Jak with a known upright target and exact one-step stock stand/walk rates.
++ * Preserve deliberate bends, bespoke overrides, and every unrelated caller. */
++uint32_t gk_keep_original_target_turn(uint32_t ctrl,uint32_t target,uint32_t yb,uint32_t zb)
++{
++    uint32_t hero=gk_sym_value("*target*");
++    if(!type(hero,124u,kind[0])||rd(hero+108u)!=ctrl||!type(ctrl,1732u,turn_control_type)||
++       !span(target,16u)||target!=ctrl+108u)return 0;
++    uint32_t st=rd(ctrl+268u),dyn=rd(ctrl+652u);
++    if((st&3u)!=3u||(st&(1u<<10))||!type(dyn,44u,turn_dynamics_type))return 0;
++    float y,z,alpha,bend,goal,gy,by,fy,want[4],current[4],rot[4];
++    memcpy(&y,&yb,4);memcpy(&z,&zb,4);
++    if(!((y==131072.f&&z==0.f)||(y==0.f&&z==65536.f)))return 0;
++    memcpy(&alpha,gk_ee_base+ctrl+524u,4);
++    memcpy(&bend,gk_ee_base+ctrl+1720u,4);memcpy(&goal,gk_ee_base+ctrl+1724u,4);
++    memcpy(&gy,gk_ee_base+dyn+32u,4);
++    memcpy(&by,gk_ee_base+ctrl+480u,4);memcpy(&fy,gk_ee_base+ctrl+368u,4);
++    if(!(alpha==0.f&&fabsf(bend)<.01f&&fabsf(goal)<.01f&&gy>.98f&&by>.97f&&fy>.6f))return 0;
++    memcpy(want,gk_ee_base+target,16u);memcpy(current,gk_ee_base+ctrl+492u,16u);
++    if(!(1.f-2.f*(want[0]*want[0]+want[2]*want[2])>.95f))return 0;
++    const float radians_per_game_step=6.2831853071795864769f/(65536.f*60.f);
++    if(!jak_target_rotate_toward(rot,current,want,y*radians_per_game_step,z*radians_per_game_step))return 0;
++    memcpy(gk_ee_base+ctrl+492u,rot,16u);
++    static unsigned log;
++    if(log++<4u)gk_logf("QA TARGET original grounded orientation step axis=%s",y?"heading":"tilt");
++    return ctrl+492u;
++}
++static void gk_install_native_target_turn(void)
++{
++    const uint32_t ctrl=gk_type_offset("control-info"),meta=gk_type_offset("type");
++    const uint32_t orig=gk_func_value("(method rotate-toward-orientation! trsqv)");
++    const uint32_t hook=(uint32_t)((uintptr_t)gk_native_target_turn_arm-(uintptr_t)gk_ee_base);
++    if(!orig||!type(ctrl,88u,meta))return;
++    gk_type_obj *t=(gk_type_obj*)(gk_ee_base+ctrl);
++    if(t->methods[17]!=orig&&t->methods[17]!=hook)return;
++    turn_control_type=ctrl;turn_dynamics_type=gk_type_offset("dynamics");
++    gk_native_target_turn_original=orig;t->methods[17]=hook;
++    gk_logf("QA TARGET guarded native orientation method installed");
++}
+--- /dev/null
++++ b/source/original-target-orientation.h
+@@ -0,0 +1,57 @@
++#ifndef JAK_ORIGINAL_TARGET_ORIENTATION_H
++#define JAK_ORIGINAL_TARGET_ORIENTATION_H
++#include <math.h>
++#include <stdbool.h>
++#include <string.h>
++static inline void jak_axis_from_quat(const float q[4],bool z_axis,float axis[3])
++{
++    const float x=q[0],y=q[1],z=q[2],w=q[3];
++    if(z_axis){axis[0]=2.f*(x*z+y*w);axis[1]=2.f*(y*z-x*w);axis[2]=1.f-2.f*(x*x+y*y);}
++    else{axis[0]=2.f*(x*y-z*w);axis[1]=1.f-2.f*(x*x+z*z);axis[2]=2.f*(y*z+x*w);}
++}
++static inline void jak_vec_cross(float dst[3],const float a[3],const float b[3]){
++    dst[0]=a[1]*b[2]-a[2]*b[1];dst[1]=a[2]*b[0]-a[0]*b[2];dst[2]=a[0]*b[1]-a[1]*b[0];
++}
++static inline float jak_dot3(const float a[3],const float b[3]){
++    return (a[0]*b[0]+a[1]*b[1])+a[2]*b[2];
++}
++static inline bool jak_qnorm(float q[4]){
++    const float v=((q[0]*q[0]+q[1]*q[1])+q[2]*q[2])+q[3]*q[3];
++    if(!(v>.5f&&v<1.5f))return false;
++    const float n=1.f/sqrtf(v);
++    for(unsigned i=0;i<4;++i)q[i]*=n;
++    return true;
++}
++/* Follow original trsqv behavior: slew Y (tilt), then Z (heading).
++   Positive limits in radians per step. Robust no-op for nearly parallel
++   axes and stable deterministic cross direction around anti-parallel. */
++static inline bool jak_target_rotate_axis(float cur[4],const float desired[4],bool z_axis,float cap)
++{
++    if(!(cap>0.f))return true;
++    float a[3],b[3],cross[3];jak_axis_from_quat(cur,z_axis,a);jak_axis_from_quat(desired,z_axis,b);
++    jak_vec_cross(cross,a,b);
++    const float dot=fmaxf(-1.f,fminf(1.f,jak_dot3(a,b)));
++    float d=jak_dot3(cross,cross);
++    if(d<1e-12f){
++        if(dot>=0.f)return true;
++        jak_axis_from_quat(cur,!z_axis,cross); d=jak_dot3(cross,cross);
++    }
++    if(!(d>0.f))return false;
++    const float half=.5f*fminf(cap,acosf(dot)),l=sinf(half)/sqrtf(d);
++    const float x=cross[0]*l,y=cross[1]*l,z=cross[2]*l,w=cosf(half);
++    const float x0=cur[0],y0=cur[1],z0=cur[2],w0=cur[3];
++    cur[0]=((w*x0+x*w0)+y*z0)-z*y0;
++    cur[1]=((w*y0+y*w0)+z*x0)-x*z0;
++    cur[2]=((w*z0+z*w0)+x*y0)-y*x0;
++    cur[3]=((w*w0-x*x0)-y*y0)-z*z0;
++    return jak_qnorm(cur);
++}
++static inline bool jak_target_rotate_toward(float out[4],const float source[4],const float target[4],float heading_cap,float tilt_cap)
++{
++    if(!isfinite(heading_cap)||!isfinite(tilt_cap)||heading_cap<0.f||tilt_cap<0.f)return false;
++    float cur[4],want[4];memcpy(cur,source,16u);memcpy(want,target,16u);
++    if(!jak_qnorm(cur)||!jak_qnorm(want))return false;
++    if(!jak_target_rotate_axis(cur,want,false,tilt_cap)||!jak_target_rotate_axis(cur,want,true,heading_cap))return false;
++    memcpy(out,cur,16u);return true;
++}
++#endif
