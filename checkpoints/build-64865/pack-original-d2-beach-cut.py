@@ -12,6 +12,9 @@ import numpy as np
 FIRST, END, FRAMES = 1246, 1369, 2371
 ASPECT = 400 / 240
 FAR = 1000.
+RECOVERED_CUT_SHA256 = "c2ebd954c1efcf17ec3c1e8f6beee00bc38b6380cd7f9addf4e3058272c68ab3"
+CAMERA_SHA256 = "192d5c8ee29f582ebc9224f9de7321eaa53b73174fb92965dcd705d7479e6a55"
+OCEAN_SHA256 = "f3fc2a4e6d81be21e2d407ae37848bd8fde044bab74970029ce6a9d20abb4b7e"
 
 
 def poses(raw):
@@ -116,17 +119,25 @@ def main():
     cli.add_argument("complete_original_beach_terrain",type=Path)
     cli.add_argument("original_mid_ocean",type=Path)
     cli.add_argument("new_private_stage",type=Path)
+    cli.add_argument("--restore-verified-private-cut",action="store_true",
+                     help="allow only the exact earlier owner-local Beach cinema pack")
     a=cli.parse_args()
-    if a.complete_original_beach_terrain.name in {"sentinel-beach-live.j3dl","beach-original-cut.j3dl"}:
-        cli.error("use the complete original Beach terrain export, not previous bounded sectors")
+    terrain=a.complete_original_beach_terrain.read_bytes()
+    if a.restore_verified_private_cut:
+        if hashlib.sha256(terrain).hexdigest()!=RECOVERED_CUT_SHA256:
+            cli.error("the prior owner-local cut must match the exact recovered archive")
+    elif a.complete_original_beach_terrain.name in {"sentinel-beach-live.j3dl","beach-original-cut.j3dl"}:
+        cli.error("use the full owner-local original terrain or --restore-verified-private-cut")
     helper=Path(__file__).resolve().parents[2]/"source-authored-misty-cinematics/pack-original-c-closing-map.py"
     spec=importlib.util.spec_from_file_location("validated_j3dl_reader",helper)
     src=importlib.util.module_from_spec(spec)
     spec.loader.exec_module(src)
     raw=a.original_mid_ocean.read_bytes()
+    cam=a.original_d2_camera.read_bytes()
+    if hashlib.sha256(raw).hexdigest()!=OCEAN_SHA256 or hashlib.sha256(cam).hexdigest()!=CAMERA_SHA256:
+        cli.error("the camera and ocean must be the exact verified original assets")
     result,counts=pack_stage([("ocean",src.read_pack(raw)),
-                              ("terrain",src.read_pack(a.complete_original_beach_terrain.read_bytes()))],
-                             poses(a.original_d2_camera.read_bytes()))
+                              ("terrain",src.read_pack(terrain))],poses(cam))
     src.read_pack(result)
     with a.new_private_stage.open("xb") as f:
         f.write(result)
