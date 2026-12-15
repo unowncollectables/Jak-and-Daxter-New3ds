@@ -68,6 +68,9 @@ private kit’s code package or an install-ready download.
   On the matched Azahar route, frame intervals fell from about 67 ms to
   50 ms while the original punch collision still worked. Handheld timing
   and a new installer are not verified.
+- [Original Training crate spawning](checkpoints/native-training-crate-birth-guard/README.md).
+  Original crates now initialize and draw in Azahar instead of loading as
+  debug viewers. Close-range destruction is a separate test.
 - [Original pond crash fix and build guard](checkpoints/jak-training-original-pond-statics/README.md).
 - [Clean-machine build recovery](checkpoints/native-toolchain-recovery/README.md) and
   [optional ARM compiler regression tests](checkpoints/native-static-pair-compiler/README.md).
