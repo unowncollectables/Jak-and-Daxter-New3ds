@@ -1,0 +1,25 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -3356,8 +3356,8 @@
+ 
+ uint32_t gk_source_sequence_init_is_native(uint32_t type,uint32_t proc)
+ {
+-    const uint32_t b=gk_type_offset("sequenceB"),c=gk_type_offset("sequenceC");
+-    if(!type||(type!=b&&type!=c)||!source_actor_span(proc,52))return 0;
++    const uint32_t b=gk_type_offset("sequenceB"),c=gk_type_offset("sequenceC"),sage=gk_type_offset("sage");
++    if(!type||(type!=b&&type!=c&&type!=sage)||!source_actor_span(proc,52))return 0;
+     const uint32_t stamp=source_actor_word(type-4u);
+     const uint32_t actual=source_actor_word(proc-4u);
+     const uint32_t fn=source_actor_word(type+60u);
+@@ -3368,6 +3368,11 @@
+     }
+     const uint32_t b_init=gk_func_value("(method init-from-entity! sequenceB)");
+     const uint32_t c_init=gk_func_value("(method init-from-entity! sequenceC)");
++    if(type==sage){
++        if(!fn||fn!=gk_func_value("(method init-from-entity! sage)"))return 0;
++        gk_logf("SOURCE original Sandover Sage bound to his compiled initializer");
++        return 1;
++    }
+     if(!source_sequence_actor_exact(type,fn,b,b_init,c,c_init))return 0;
+     gk_logf("SOURCE original opening %c actor bound to its compiled initializer",type==b?'B':'C');
+     return 1;

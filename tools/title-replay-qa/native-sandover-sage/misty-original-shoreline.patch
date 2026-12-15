@@ -1,0 +1,38 @@
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -141,10 +141,12 @@
+        scale. Raw original rig comparisons confirmed scale .73603m per basis,
+        whereas unified 3DS authored camera calibration is 1.10405. */
+     const float lens=2.f*atanf(1.5f*tanf(pose->lens*.5f));
+-    /* This candidate only presents frames actually backed by original Misty
+-       cells. Do not copy or stretch Misty geometry onto the final C shot. */
+-    if(pose->eye[2]<687.f)return false;
+-    const int stage=6+(int)part;
++    /* Original C screen direction switches to the Village coast at 2536.
++       The authored pack contains only original Village/Misty/ocean triangles
++       selected conservatively across all camera poses in the closing cue. */
++    const bool coast=part==1u&&artist>=2536u;
++    if(coast?(pose->eye[2]<300.f||pose->eye[2]>400.f):pose->eye[2]<687.f)return false;
++    const int stage=coast?8:6+(int)part;
+     if(source_world_id!=stage)
+     {
+         if(source_world_rejected==stage)return false;
+@@ -154,7 +156,8 @@
+         }
+         source_training_background_clear();
+         source_world_id=0;
+-        const char *file=part?"misty-intro-c-memory-fit.j3dl":"misty-intro-bc.j3dl";
++        const char *file=coast?"misty-c-closing.j3dl":
++            part?"misty-intro-c-memory-fit.j3dl":"misty-intro-bc.j3dl";
+         if(!source_world_inline_textures(file,NULL)){source_world_rejected=stage;return false;}
+         snprintf(cfg_data,sizeof cfg_data,"%s",file);
+         vstream_on=false;cfg_window_active=false;
+@@ -181,7 +184,7 @@
+     }
+     C3D_RenderTargetClear(boot_target,C3D_CLEAR_ALL,CLEAR_COLOR,0);
+     C3D_FrameDrawOn(boot_target);
+-    source_draw_misty_original_sky(pose);
++    if(!coast)source_draw_misty_original_sky(pose);
+     const bool old_white=source_white_draw;
+     C3D_CullFace(GPU_CULL_NONE);source_white_draw=true;
+     source_open_bc_cull=true;
