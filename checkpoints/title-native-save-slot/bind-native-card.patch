@@ -1,0 +1,44 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11449,11 +11449,16 @@
+ #include "native-startup-picture.inc"
+ #include "native-frame-window.h"
+ #include "gk-native-cpad.h"
++#include "gk-native-card-reader.h"
+ 
+ /* Observe the genuine typed progress process; don't advance its state. */
+ static uint32_t source_title_progress_mode(void)
+ {
+-    const uint32_t process=gk_sym_value("*progress-process*");
++    const uint32_t handle=gk_sym_value("*progress-process*");
++    if ((handle&3u)||handle<0x10000u||handle>GK_EE_SIZE-4u)
++        return UINT32_MAX;
++    uint32_t process;
++    memcpy(&process,gk_ee_base+handle,4u);
+     const uint32_t kind=gk_type_offset("progress");
+     if(!kind||(process&3u)||process<0x10004u||process>GK_EE_SIZE-308u)
+         return UINT32_MAX;
+@@ -11563,6 +11568,7 @@
+ 	int font_done = 0;
+ 	int title_presented = 0;
+ 	int start_held = 0;
++    bool native_card_installed=false;
+ 	while (aptMainLoop())
+ 	{
+ 		hidScanInput();
+@@ -11579,10 +11585,14 @@
+ 		if (hud && !title_presented)
+ 			gk_call1((const void*)(gk_ee_base + hud), ee, 0, symtab, 0);
+ 		gk_call1(kdisp, ee, 0, symtab, 0);
++        if (!native_card_installed && gk_install_native_card_reader()) {
++            native_card_installed=true;
++            gk_logf("SOURCE native card bound on original slot screen\n");
++        }
+         source_trace_title_queue((hidKeysDown()&KEY_START)!=0);
+         const uint32_t mode=source_title_progress_mode();
+         if(mode!=last_progress_mode){
+-            if(mode!=UINT32_MAX)gk_logf("SOURCE original progress mode=%lu",(unsigned long)mode);
++            if(mode!=UINT32_MAX)gk_logf("SOURCE original progress mode=%lu\n",(unsigned long)mode);
+             last_progress_mode=mode;
+         }
+ 		gs_frame* f = gs_last_frame();
