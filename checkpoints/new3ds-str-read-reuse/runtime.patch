@@ -1,0 +1,87 @@
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -1104,6 +1104,8 @@
+ 	return fopen(file_name, "rb");
+ }
+ 
++#include "native-str-read-reuse.inc"
++
+ /* file_util::ISONameFromAnimationName (jak1), transcribed: the
+  * 8-char ISO name for an animation name ("ndi-intro" -> "NDINTRO ",
+  * "logo-intro-2" -> "LOI2    "). dst must hold 16 bytes; the
+@@ -1447,47 +1449,26 @@
+ 		{
+ 			snprintf(file_name, sizeof(file_name), "%s", name);
+ 		}
+-		FILE* f = str_open_file(file_name);
+-		uint32_t delivered = 0;
+-		int ok = 0;
+-		if (f && addr && addr < GK_EE_SIZE)
+-		{
+-			if (chunk >= 0)
+-			{
+-				uint32_t hdr[128];
+-				if (read_to_host(f, (uint8_t*)hdr, sizeof(hdr)) == 0 &&
+-				    chunk < 64)
+-				{
+-					uint32_t sector = hdr[chunk];
+-					uint32_t size = hdr[64 + chunk];
+-					if (size && size <= maxlen &&
+-					    addr + size <= GK_EE_SIZE &&
+-					    fseek(f, (long)sector * 2048L, SEEK_SET) == 0 &&
+-					    read_to_ee(f, addr, size) == 0)
+-					{
+-						delivered = size;
+-						ok = 1;
+-					}
+-				}
+-			}
+-			else
+-			{
+-				fseek(f, 0, SEEK_END);
+-				long fsz = ftell(f);
+-				fseek(f, 0, SEEK_SET);
+-				uint32_t size = fsz > 0 ? (uint32_t)fsz : 0;
+-				if (size > maxlen)
+-					size = maxlen;
+-				if (size && addr + size <= GK_EE_SIZE &&
+-				    read_to_ee(f, addr, size) == 0)
+-				{
+-					delivered = size;
+-					ok = 1;
+-				}
+-			}
+-		}
+-		if (f)
+-			fclose(f);
++        uint32_t delivered=0;
++        if(chunk>=0)
++            delivered=gk_str_read_chunk(file_name,chunk,addr,maxlen);
++        else {
++            /* Keep the whole-file request and handle lifetime independent. */
++            gk_str_reader_close();
++            FILE *f=str_open_file(file_name);
++            if(f){
++                if(addr&&addr<GK_EE_SIZE&&fseek(f,0,SEEK_END)==0){
++                    const long fsz=ftell(f);
++                    if(fsz>0&&fseek(f,0,SEEK_SET)==0){
++                        const uint32_t size=(uint64_t)fsz>maxlen?maxlen:(uint32_t)fsz;
++                        if(size&&size<=GK_EE_SIZE-addr&&read_to_ee(f,addr,size)==0)
++                            delivered=size;
++                    }
++                }
++                fclose(f);
++            }
++        }
++        const int ok=delivered!=0;
+ 		*(uint16_t*)(gk_ee_base + msg + 2) = ok ? 0u : 1u;
+ 		ee_wr32(msg + 12, delivered);
+ 		gk_logf("STRRPC name=%s file=%s chunk=%ld addr=0x%lx maxlen=%lu -> %s len=%lu",
+@@ -1761,6 +1742,7 @@
+ 
+ void gk_dgo_register(void)
+ {
++    gk_str_reader_close();
+ 	uint32_t base = (uint32_t)(uintptr_t)gk_ee_base;
+ 	gk_set_sym_value("dgo-load",
+ 	                 (uint32_t)(uintptr_t)bridge_dgo_load - base);
