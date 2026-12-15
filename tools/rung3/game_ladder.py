@@ -705,8 +705,7 @@ for _e in report:
 # Build 77: def-mips2c functions are hand-ported C++ in the PC port and do
 # not exist here at all (ripple-execute-init from display-loop's first
 # frame). Stub them too, by name from the checkout.
-_JP = os.path.expanduser('~/jak-toolchain/jak-project/goal_src/jak1')
-for _root, _ds, _fs in os.walk(_JP):
+for _root, _ds, _fs in os.walk(SRC):
     for _fn in _fs:
         if _fn.endswith('.gc'):
             with open(os.path.join(_root, _fn), encoding='utf-8', errors='replace') as _src:

@@ -16,6 +16,14 @@ next console package or graft its static addresses into another build.
    directory. It reconstructs the recorded 6,502-form ladder and 33
    title forms. It inherits the B83 test fragments, applies the saved
    symbol-string constant rewrite and legalizes the generated assembly.
+   It also emits `compile/gk_gapfns.h` from that pinned checkout. Do not
+   copy this header from an earlier replay: a ladder run on a fresh
+   account formerly omitted the PC-only callback declarations by
+   searching a default checkout under HOME, even when the declared
+   checkout was correctly supplied. The replay now searches the
+   declared checkout and refuses to proceed without the expected
+   texture and ripple callback names. These are fallback declarations
+   for the reference runtime, not implementations of the ripple effects.
 3. With devkitARM, a baseline validation tree can copy the existing B83
    source support and heap patcher, then overlay tracked B84 source and
    Makefile. Install the regenerated assembly/manifest/infofix and the
