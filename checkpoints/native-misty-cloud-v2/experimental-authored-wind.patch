@@ -1,0 +1,151 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -193,4 +193,5 @@
+ #include <math.h>
+ #include "vshader_shbin.h"
++#include "mistycloud_shbin.h"
+ #include "skin_opt.h" // Build 10: optimised merc skinning (phase1/merc/skin/)
+ #include "texcache.h" // Build 15: streaming texture cache (phase1/streaming/)
+@@ -10273,4 +10274,5 @@
+ }
+ 
++static void source_misty_cloud_shader_release(void);
+ static void appExit(void)
+ {
+@@ -10284,4 +10286,5 @@
+ 	linearFree(ui_vbo);
+ 	C3D_RenderTargetDelete(boot_target);
++	source_misty_cloud_shader_release();
+ 	shaderProgramFree(&program);
+ 	DVLB_Free(vshader_dvlb);
+--- a/source/native-source-opening-misty-sky.inc
++++ b/source/native-source-opening-misty-sky.inc
+@@ -174,4 +174,54 @@
+     return misty_sky_blended=true;
+ }
++static DVLB_s *misty_cloud_dvlb;
++static shaderProgram_s misty_cloud_program;
++static int misty_cloud_proj, misty_cloud_view, misty_cloud_uv;
++static int misty_cloud_shader_status;
++
++static void source_misty_cloud_shader_release(void)
++{
++    if(misty_cloud_dvlb)
++    {
++        shaderProgramFree(&misty_cloud_program);
++        DVLB_Free(misty_cloud_dvlb);
++        misty_cloud_dvlb=NULL;
++    }
++}
++
++static bool source_misty_cloud_shader(void)
++{
++    if(misty_cloud_shader_status)return misty_cloud_shader_status>0;
++    misty_cloud_shader_status=-1;
++    misty_cloud_dvlb=DVLB_ParseFile((u32*)mistycloud_shbin,mistycloud_shbin_size);
++    if(!misty_cloud_dvlb)return false;
++    if(R_FAILED(shaderProgramInit(&misty_cloud_program)))
++    {
++        DVLB_Free(misty_cloud_dvlb);misty_cloud_dvlb=NULL;return false;
++    }
++    if(R_FAILED(shaderProgramSetVsh(&misty_cloud_program,&misty_cloud_dvlb->DVLE[0])))
++    {
++        source_misty_cloud_shader_release();return false;
++    }
++    misty_cloud_proj=shaderInstanceGetUniformLocation(misty_cloud_program.vertexShader,"projection");
++    misty_cloud_view=shaderInstanceGetUniformLocation(misty_cloud_program.vertexShader,"modelView");
++    misty_cloud_uv=shaderInstanceGetUniformLocation(misty_cloud_program.vertexShader,"uvOffset");
++    if(misty_cloud_proj<0||misty_cloud_view<0||misty_cloud_uv<0)
++    {
++        source_misty_cloud_shader_release();return false;
++    }
++    misty_cloud_shader_status=1;
++    return true;
++}
++
++/* Match the stock sky-tng-data layout and unsigned phase wrap. Never use
++   host frame count; dropped draws and cutscene pauses must not alter wind. */
++static bool source_misty_cloud_uv_phase(uint16_t whole[4])
++{
++    const uint32_t p=gk_sym_value("*sky-tng-data*"),kind=gk_type_offset("sky-tng-data");
++    if(!kind||!source_misty_guest_span(p,120)||source_misty_guest_word(p-4)!=kind)return false;
++    memcpy(whole,gk_ee_base+p+112,8u);
++    return (whole[0]|whole[1]|whole[2]|whole[3])!=0;
++}
++
+ static void source_draw_misty_original_sky(const struct opening_pose *pose)
+ {
+@@ -212,5 +262,22 @@
+         bi=C3D_GetBufInfo(); /* Mark the changed buffer binding dirty. */
+         BufInfo_Init(bi);BufInfo_Add(bi,misty_cloud_verts,sizeof(vertex),3,0x210);
+-        C3D_DrawArrays(GPU_TRIANGLES,0,MSKI_CLOUD_VERTS);
++        uint16_t phase[4];
++        if(source_misty_cloud_uv_phase(phase)&&source_misty_cloud_shader())
++        {
++            C3D_BindProgram(&misty_cloud_program);
++            C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,misty_cloud_view,&rot);
++            C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,misty_cloud_proj,&projection);
++            for(unsigned i=0;i<2;++i)
++            {
++                C3D_FVUnifSet(GPU_VERTEX_SHADER,misty_cloud_uv,
++                             phase[2u*i]/65536.f,phase[2u*i+1u]/65536.f,0.f,0.f);
++                C3D_DrawArrays(GPU_TRIANGLES,i*54u,54u);
++            }
++            /* Rebind regular geometry shader without changing its path. */
++            C3D_BindProgram(&program);
++            C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,&rot);
++            C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_projection,&projection);
++        }
++        else C3D_DrawArrays(GPU_TRIANGLES,0,MSKI_CLOUD_VERTS);
+         C3D_AlphaBlend(GPU_BLEND_ADD,GPU_BLEND_ADD,GPU_ONE,GPU_ZERO,GPU_ONE,GPU_ZERO);
+     }
+--- /dev/null
++++ b/source/mistycloud.v.pica
+@@ -0,0 +1,47 @@
++; Spike 2 skeleton vertex shader (Jak 1 Phase 0, citro3d reality check)
++; One MVP pair (projection x modelView) updated once per frame = the
++; "free camera" of the scope doc. Per-vertex: position, texcoord, colour.
++; Colour is the tfrag stand-in: FR3/tfie bakes time-of-day into vertex
++; colours, so texture x vertex-colour on the TEV is the whole fragment
++; story this skeleton needs.
++
++; Uniforms
++.fvec projection[4], modelView[4], uvOffset
++
++; Constants
++.constf myconst(0.0, 1.0, 0.0, 0.0)
++.alias  zeros myconst.xxxx
++.alias  ones  myconst.yyyy
++
++; Outputs
++.out outpos position
++.out outtc0 texcoord0
++.out outclr color
++
++; Inputs
++.alias inpos v0
++.alias intex v1
++.alias inclr v2
++
++.proc main
++	mov r0.xyz, inpos
++	mov r0.w,   ones
++
++	; r1 = modelView * inpos
++	dp4 r1.x, modelView[0], r0
++	dp4 r1.y, modelView[1], r0
++	dp4 r1.z, modelView[2], r0
++	dp4 r1.w, modelView[3], r0
++
++	; outpos = projection * r1
++	dp4 outpos.x, projection[0], r1
++	dp4 outpos.y, projection[1], r1
++	dp4 outpos.z, projection[2], r1
++	dp4 outpos.w, projection[3], r1
++
++	add outtc0.xy, uvOffset, intex
++	mov outclr.xyz, inclr
++	mov outclr.w,   ones
++
++	end
++.end
