@@ -1,0 +1,28 @@
+--- a/source/native-original-gameplay.inc
++++ b/source/native-original-gameplay.inc
+@@ -148,6 +148,7 @@
+     return (source_hero_count==2&&kind&&source_vs_span(sidekick,108)&&
+             source_vs_word(sidekick-4)==kind)?2:1;
+ }
++#include "native-source-training-crates.inc"
+ static bool source_render_world(float t)
+ {
+     if(!gk_ee_base||!boot_target)return false;
+@@ -183,6 +184,7 @@
+         const unsigned frustum_cells=stage==TRAIN?source_original_scene_bind_bounds(0,num_chunks):0;
+         gk_logf("SOURCE live Training conservative cull cells=%u",frustum_cells);
+         source_load_heroes();
++        source_crates_load();
+         source_world_id=(int)stage;
+         source_world_frames=0;
+         Mtx_PerspTilt(&projection,C3D_AngleFromDegrees(60.f),C3D_AspectRatioTop,0.5f,900.0f,false);
+@@ -261,7 +263,9 @@
+     source_white_draw=true;
+     source_open_bc_cull=stage==TRAIN;
+     C3D_CullFace(GPU_CULL_NONE); /* authored J3DL mixes winding across draw groups */
++    source_active_training_draw_level=level;
+     sceneRender(cfg_draws,t);
++    source_active_training_draw_level=0;
+     source_open_bc_cull=false;
+     source_white_draw=old_white;
+     num_chars=loaded_chars;

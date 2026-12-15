@@ -1,0 +1,155 @@
+--- a/source/native-original-gameplay.inc
++++ b/source/native-original-gameplay.inc
+@@ -21,7 +21,14 @@
+     return isfinite(out[0])&&isfinite(out[1])&&isfinite(out[2]);
+ }
+ static unsigned source_hero_count;
+-static AnimClip source_hero_clips[2][2];
++static const char*const source_hero_suffix[]={
++    "stance-loop","walk","run","jump","jump-loop","jump-forward","jump-land",
++    "jump-short-land","attack-from-stance","attack-punch","attack-punch-end",
++    "attack-punch-alt-end","flop-down","flop-down-loop","flop-down-land"
++};
++enum { SOURCE_HERO_BANKS=sizeof source_hero_suffix/sizeof *source_hero_suffix };
++static AnimClip source_hero_clips[2][SOURCE_HERO_BANKS];
++static uint32_t source_hero_seen[2];
+ static unsigned source_hero_clip_active[2];
+ static bool source_hero_walk_ready[2],source_hero_last_valid,source_hero_is_moving;
+ static float source_hero_last_x,source_hero_last_z;
+@@ -31,7 +38,8 @@
+ static void source_hero_motion_clear(void)
+ {
+     for(unsigned i=0;i<2;++i){
+-        for(unsigned c=0;c<2;++c)clipFree(&source_hero_clips[i][c]);
++        for(unsigned c=0;c<SOURCE_HERO_BANKS;++c)clipFree(&source_hero_clips[i][c]);
++        source_hero_seen[i]=0;
+         source_hero_clip_active[i]=0;
+         source_hero_walk_ready[i]=false;
+     }
+@@ -40,25 +48,62 @@
+     source_hero_change_ticks=0;
+ }
+ 
+-static void source_hero_motion_prepare(unsigned i,const char* walk_clip,const char* pack)
++static void source_hero_motion_prepare(unsigned i,const char* pack)
+ {
+     Char* ch=&chars[i];
+     if(!ch->anim_loaded||!ch->tq)return;
++    size_t size=0;
++    u8* bytes=readAnimBytes(pack,&size);
++    if(!bytes)return;
+     clipSnapshot(ch,&source_hero_clips[i][0]);
+-    ch->anim_loaded=false;
+-    if(loadAnimFor(ch,pack,walk_clip)&&!strcmp(ch->clip,walk_clip)&&ch->frames>1&&ch->tq){
+-        clipSnapshot(ch,&source_hero_clips[i][1]);
+-        source_hero_walk_ready[i]=true;
+-    }else if(ch->tq){
+-        AnimClip rejected={0};clipSnapshot(ch,&rejected);clipFree(&rejected);
++    unsigned cached=1;
++    for(unsigned j=1;j<SOURCE_HERO_BANKS;++j){
++        char name[64];
++        snprintf(name,sizeof name,"%s-%s",i?"sidekick":"eichar",source_hero_suffix[j]);
++        ch->anim_loaded=false;
++        if(loadAnimForBytes(ch,bytes,size,name)&&!strcmp(ch->clip,name)&&ch->frames>1&&ch->tq){
++            clipSnapshot(ch,&source_hero_clips[i][j]);
++            ++cached;
++        } else if(ch->tq){
++            AnimClip rejected={0};clipSnapshot(ch,&rejected);clipFree(&rejected);
++        }
+     }
++    free(bytes);
++    source_hero_walk_ready[i]=source_hero_clips[i][1].tq!=NULL;
+     clipCommit(ch,&source_hero_clips[i][0]);
++    gk_logf("SOURCE Training actor art %s cached=%u/%u",ch->name,cached,SOURCE_HERO_BANKS);
+     ch->skinned_once=false;
+     ch->t_override_on=true;
+     ch->t_override=0.f;
+ }
+ 
+-static void source_hero_motion_live(unsigned shown,const float pos[3])
++static bool source_hero_channel_typed(u32 object,size_t bytes,const char* name)
++{
++    const u32 type=gk_type_offset(name);
++    return type&&source_vs_span(object,bytes)&&source_vs_word(object-4u)==type;
++}
++
++/* Read the real native joint channel; never change target state. */
++static bool source_hero_channel(u32 actor,char name[64],float* frame)
++{
++    if(!source_vs_span(actor,124u))return false;
++    const u32 joint=source_vs_word(actor+120u);
++    if(!source_hero_channel_typed(joint,64u,"joint-control")||!source_vs_word(joint+20u))return false;
++    const u32 c=source_vs_word(joint+12u);
++    if(!source_vs_span(c,48u))return false;
++    const u32 anim=source_vs_word(c+12u);
++    if(!source_hero_channel_typed(anim,48u,"art-joint-anim"))return false;
++    const u32 str=source_vs_word(anim+4u);
++    if(!source_hero_channel_typed(str,8u,"string"))return false;
++    const u32 len=source_vs_word(str);
++    if(!len||len>=64u||!source_vs_span(str,len+5u)||gk_ee_base[str+4u+len])return false;
++    memcpy(frame,gk_ee_base+c+16u,sizeof *frame);
++    if(!isfinite(*frame)||*frame<0.f||*frame>=10000.f)return false;
++    memcpy(name,gk_ee_base+str+4u,len+1u);
++    return true;
++}
++
++static void source_hero_motion_live(unsigned shown,const float pos[3],u32 actor)
+ {
+     const u64 now=svcGetSystemTick();
+     if(source_hero_last_valid){
+@@ -81,8 +126,25 @@
+     const float age=(float)((double)(now-source_hero_change_ticks)/268123480.0);
+     for(unsigned i=0;i<shown&&i<2u;++i){
+         Char* ch=&chars[i];
+-        const unsigned want=source_hero_walk_ready[i]&&source_hero_is_moving;
++        unsigned want=source_hero_walk_ready[i]&&source_hero_is_moving;
+         const unsigned active=source_hero_clip_active[i];
++        char observed[64];float phase=0.f;
++        bool authored=false;
++        const u32 process=i?source_vs_word(source_vs_word(actor+204u)):actor;
++        const char* prefix=i?"sidekick-":"eichar-";
++        const size_t pre=strlen(prefix);
++        if(source_hero_channel(process,observed,&phase)&&!strncmp(observed,prefix,pre)){
++            for(unsigned j=0;j<SOURCE_HERO_BANKS;++j){
++                if(strcmp(observed+pre,source_hero_suffix[j])||(!source_hero_clips[i][j].tq&&j!=active))continue;
++                const unsigned frames=j==active?ch->frames:source_hero_clips[i][j].frames;
++                if(!frames||phase>=frames+1.f)break;
++                want=j;authored=true;break;
++            }
++        }
++        if(authored&&!(source_hero_seen[i]&(UINT32_C(1)<<want))){
++            source_hero_seen[i]|=UINT32_C(1)<<want;
++            gk_logf("SOURCE Training native channel actor=%u clip=%s phase=%.2f",i,observed,phase);
++        }
+         if(want!=active&&source_hero_clips[i][want].tq){
+             clipSnapshot(ch,&source_hero_clips[i][active]);
+             clipCommit(ch,&source_hero_clips[i][want]);
+@@ -90,7 +152,7 @@
+             ch->skinned_once=false;
+             if(i==0)gk_logf("SOURCE Training motion clip=%s",ch->clip);
+         }
+-        ch->t_override=age;
++        ch->t_override=authored&&ch->fps>0.f?fminf(phase,ch->frames-.001f)/ch->fps:age;
+     }
+ }
+ static void source_load_heroes(void)
+@@ -125,8 +187,8 @@
+            source_world_inline_textures("sidekick-opening-bc.j3dl",dax))
+             source_hero_count=2;
+     }
+-    if(source_hero_count>0)source_hero_motion_prepare(0,"eichar-walk","sdmc:/jak3ds/eichar-training.j3da");
+-    if(source_hero_count>1)source_hero_motion_prepare(1,"sidekick-walk","sdmc:/jak3ds/sidekick-training.j3da");
++    if(source_hero_count>0)source_hero_motion_prepare(0,"sdmc:/jak3ds/eichar-training.j3da");
++    if(source_hero_count>1)source_hero_motion_prepare(1,"sdmc:/jak3ds/sidekick-training.j3da");
+     if(logFile){fprintf(logFile,"SOURCE VIEW hero meshes=%u\n",source_hero_count);fflush(logFile);}
+ }
+ static unsigned source_hero_state(uint32_t actor)
+@@ -249,7 +311,7 @@
+                 (unsigned long)c,camera_ready,use_native,(unsigned long)root);
+     walk_tgt[0]=player[0];walk_tgt[1]=player[1]+1.25f;walk_tgt[2]=player[2];
+     unsigned show=source_hero_state(actor);
+-    source_hero_motion_live(show,player);
++    source_hero_motion_live(show,player,actor);
+     if(source_world_frames==0&&logFile){fprintf(logFile,"SOURCE VIEW visible heroes=%u camera-native=%u distance2=%.3f sidekick-pptr=%lx sidekick=%lx\n",show,use_native,distance,(unsigned long)source_vs_word(actor+204),(unsigned long)source_vs_word(source_vs_word(actor+204)));fflush(logFile);}
+     /* Ownership and lifetime stay in the native game. A sleeping/unloaded
+        Daxter is not animated as if he were present. */

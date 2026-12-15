@@ -1,0 +1,19 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -7697,6 +7697,8 @@
+ typedef struct {float lo[3],hi[3]; bool ready;} SourceTrainingSceneBox;
+ #include "native-sandover-draw-cull.inc"
+ #include "native-source-bc-bounds.inc"
++static void source_crates_draw(uint32_t level,const C3D_Mtx *camera);
++static u32 source_active_training_draw_level;
+ static void sceneRender(int draws, float t)
+ {
+ 	C3D_Mtx modelView;
+@@ -8022,6 +8024,7 @@
+         source_sandover_draw_report();
+ 		cmdbufGuard(); // Build 25: the cast draws behind the same guard
+ 		drawAllChars(t);
++        if(source_active_training_draw_level)source_crates_draw(source_active_training_draw_level,&modelView);
+ 		return;
+ 	}
+ 

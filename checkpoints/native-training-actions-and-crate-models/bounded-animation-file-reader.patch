@@ -1,0 +1,82 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -5905,25 +5905,31 @@
+ 	return p + (size_t)(*nf) * (*K) * 10 * sizeof(float);
+ }
+ 
+-static bool loadAnimFor(Char* ch, const char* path, const char* clipname)
++static u8 *readAnimBytes(const char *path, size_t* size)
+ {
+ 	FILE* f = fopen(path, "rb");
+ 	if (!f)
+-		return false;
++		return NULL;
+ 	fseek(f, 0, SEEK_END);
+ 	long fsize = ftell(f);
++	if (fsize < 20 || fsize > 32L * 1024L * 1024L) { fclose(f); return NULL; }
+ 	fseek(f, 0, SEEK_SET);
+ 	u8* buf = (u8*)malloc((size_t)fsize);
+ 	if (!buf || fread(buf, 1, (size_t)fsize, f) != (size_t)fsize)
+ 	{
+ 		free(buf);
+ 		fclose(f);
+-		return false;
++		return NULL;
+ 	}
+ 	fclose(f);
++	*size=(size_t)fsize;
++	return buf;
++}
++
++static bool loadAnimForBytes(Char* ch,const u8* buf,size_t fsize,const char* clipname)
++{
+ 	if (fsize < 20 || memcmp(buf, "J3DA", 4) != 0 || rd32(buf + 4) != 1)
+ 	{
+-		free(buf);
+ 		return false;
+ 	}
+ 	const u8* p = buf + 8;
+@@ -5935,7 +5941,6 @@
+ 	p = jpStr(p, tmp, sizeof(tmp)); // dgo name
+ 	if (jc == 0 || jc > ANIM_MAX_JOINTS)
+ 	{
+-		free(buf);
+ 		return false;
+ 	}
+ 	for (u32 j = 0; j < jc; j++)
+@@ -6008,13 +6013,11 @@
+ 	}
+ 	if (!sel_tq || sel_K > ANIM_MAX_JOINTS)
+ 	{
+-		free(buf);
+ 		return false;
+ 	}
+ 	ch->tq = (float*)malloc((size_t)sel_nf * sel_K * 10 * sizeof(float));
+ 	if (!ch->tq)
+ 	{
+-		free(buf);
+ 		return false;
+ 	}
+ 	memcpy(ch->tq, sel_tq, (size_t)sel_nf * sel_K * 10 * sizeof(float));
+@@ -6097,11 +6100,20 @@
+ 				ch->pal_flags[b] = 3;
+ 		}
+ 	}
+-	free(buf);
+ 	ch->anim_loaded = true;
+ 	return true;
+ }
+ 
++static bool loadAnimFor(Char* ch,const char* path,const char* clipname)
++{
++    size_t n=0;
++    u8 *data=readAnimBytes(path,&n);
++    if(!data)return false;
++    const bool good=loadAnimForBytes(ch,data,n,clipname);
++    free(data);
++    return good;
++}
++
+ // ---- Walk-mode clip banks ------------------------------------------------
+ // One character, several clips: walk mode swaps the player's whole
+ // per-clip state (tq/K/frames/fps, invmain, the frame matrices and
