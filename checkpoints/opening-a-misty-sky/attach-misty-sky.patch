@@ -1,0 +1,17 @@
+--- a/source/native-source-opening-camera.inc
++++ b/source/native-source-opening-camera.inc
+@@ -1,5 +1,6 @@
+ /* Authored camera track for the native Sequence A request only. */
+ struct opening_pose { float eye[3], direction[3], up[3], lens; };
++#include "native-source-opening-misty-sky.inc"
+ struct opening_header { char magic[4];u32 version,count,fps,ticks,cuts,spans;float anchor[3]; };
+ struct opening_cue {u32 start,value;};
+ static struct opening_pose opening_poses[2579][2];
+@@ -136,6 +137,7 @@
+     }
+     C3D_RenderTargetClear(boot_target,C3D_CLEAR_ALL,CLEAR_COLOR,0);
+     C3D_FrameDrawOn(boot_target);
++    if(stage==5)source_draw_misty_original_sky(p);
+     const bool old_white=source_white_draw;
+     source_white_draw=true;C3D_CullFace(GPU_CULL_NONE);
+     const int keep=num_chars;
