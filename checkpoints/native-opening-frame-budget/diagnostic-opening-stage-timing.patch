@@ -1,0 +1,136 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -193,4 +193,6 @@
+ #include <math.h>
+ #include "vshader_shbin.h"
++#include "native-opening-stage-timing.h"
++OpenStageFrame open_stage_frame;
+ #include "mistycloud_shbin.h"
+ #include "skin_opt.h" // Build 10: optimised merc skinning (phase1/merc/skin/)
+@@ -11604,4 +11606,7 @@
+ 	uint32_t frames = 0;
+     JakFrameWindow native_perf={0};
++    OpenStageFrame worst_open_stage={0};
++    uint64_t worst_open_ticks=0;
++    unsigned open_stage_samples=0;
+     logLine(gk_install_native_cpad()?"SOURCE verified pad service installed\n":
+                                     "SOURCE native pad service retained or unavailable\n");
+@@ -11620,4 +11625,5 @@
+ 	while (aptMainLoop())
+ 	{
++        open_stage_frame=(OpenStageFrame){.start=svcGetSystemTick(),.part=UINT32_MAX};
+ 		hidScanInput();
+ 		if (hud && !title_presented)
+@@ -11629,4 +11635,5 @@
+         source_training_end_native_draw_tail(previous_training_draw_hook);
+         training_dispatch_work=svcGetSystemTick()-native_start;
++        open_stage_frame.elapsed[OP_GOAL]=training_dispatch_work;
+         if (!native_card_installed && gk_install_native_card_reader()) {
+             native_card_installed=true;
+@@ -11664,4 +11671,22 @@
+         }
+         if(logFile){
++            const uint64_t now=svcGetSystemTick();
++            if(open_stage_frame.part<2u)
++            {
++                const uint64_t took=now-open_stage_frame.start;
++                if(took>worst_open_ticks){worst_open_ticks=took;worst_open_stage=open_stage_frame;}
++                ++open_stage_samples;
++            }
++            if(open_stage_samples>=120u||(open_stage_samples&&open_stage_frame.part>=2u))
++            {
++                const double ms=1000.0/(double)JAK_PERF_HZ;
++                const uint64_t *e=worst_open_stage.elapsed;
++                snprintf(buf,sizeof buf,
++                    "OPENING budget n=%u part=%u artist=%u total=%.2f goal=%.2f str_nested=%.2f link_nested=%.2f cast=%.2f map=%.2f draw=%.2f\n",
++                    open_stage_samples,worst_open_stage.part,worst_open_stage.artist,worst_open_ticks*ms,
++                    e[OP_GOAL]*ms,e[OP_STR]*ms,e[OP_LINK]*ms,e[OP_CAST]*ms,e[OP_MAP]*ms,e[OP_DRAW]*ms);
++                logLine(buf);
++                open_stage_samples=0;worst_open_ticks=0;
++            }
+             JakFrameStats timing;
+             if(jak_frame_sample(&native_perf,timing_scene,svcGetSystemTick(),&timing)){
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -16,4 +16,6 @@
+  */
+ #include "gklite_dgo.h"
++#include "native-opening-stage-timing.h"
++#include <3ds.h>
+ #include "gk-cinema-voice.h"
+ #include "gkmanifest.h" /* GK_SYM_COUNT / GK_TYPE_COUNT (as gklite.c) */
+@@ -1061,6 +1063,8 @@
+ 	memset(&res, 0, sizeof(res));
+ 	uint32_t top = 0;
++	uint64_t phase_start=svcGetSystemTick();
+ 	int rc = load_object_mem(obj_off, len, obj_name, "STR-LINK", &heap,
+ 	                         0, name_off, &res, &top);
++	open_stage_frame.elapsed[OP_LINK]+=svcGetSystemTick()-phase_start;
+ 	if (rc == 0)
+ 	{
+@@ -1561,4 +1565,5 @@
+ 			snprintf(file_name, sizeof(file_name), "%s", name);
+ 		}
++        const uint64_t phase_start=svcGetSystemTick();
+         uint32_t delivered=0;
+         if(chunk>=0)
+@@ -1580,4 +1585,5 @@
+             }
+         }
++        open_stage_frame.elapsed[OP_STR]+=svcGetSystemTick()-phase_start;
+         const int ok=delivered!=0;
+ 		*(uint16_t*)(gk_ee_base + msg + 2) = ok ? 0u : 1u;
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -152,4 +152,5 @@
+        !source_open_bc_begin(part))return false;
+     const unsigned artist=(unsigned)((uint64_t)ticks*30u/1024u);
++    open_stage_frame.part=part;open_stage_frame.artist=artist;
+     if(artist>=opening_bc.h.count)return false;
+     unsigned channel=0;
+@@ -174,4 +175,5 @@
+     if(source_world_id!=stage)
+     {
++        const uint64_t map_start=svcGetSystemTick();
+         if(source_world_rejected==stage)return false;
+         if(source_world_id){
+@@ -193,7 +195,11 @@
+         opening_bc_cast_ok=source_open_bc_cast_load(part);
+         source_world_id=stage;source_world_frames=0;
++        open_stage_frame.elapsed[OP_MAP]+=svcGetSystemTick()-map_start;
+         gk_logf("SOURCE original opening %s map cells=%u complete-geometry=%u artist=%u",opening_labels[part],cells,opening_bc_cast_ok,artist);
+     }
+-    if(!source_open_bc_cast_pose(part,artist,ticks))return false;
++    const uint64_t cast_start=svcGetSystemTick();
++    const bool has_cast=source_open_bc_cast_pose(part,artist,ticks);
++    open_stage_frame.elapsed[OP_CAST]+=svcGetSystemTick()-cast_start;
++    if(!has_cast)return false;
+     for(unsigned i=0;i<3;++i){
+         walk_eye[i]=pose->eye[i];
+@@ -204,4 +210,5 @@
+     Mtx_PerspTilt(&projection,lens,C3D_AspectRatioTop,.15f,1000.f,false);
+     walk_active=true;source_opening_up_active=true;
++    const uint64_t draw_start=svcGetSystemTick();
+     if(!C3D_FrameBegin(C3D_FRAME_SYNCDRAW)){
+         walk_active=source_opening_up_active=false;projection=projection_before;return false;
+@@ -217,4 +224,5 @@
+     source_white_draw=old_white;source_opening_up_active=false;walk_active=false;
+     cmdbufFrameDone();C3D_FrameEnd(0);projection=projection_before;
++    open_stage_frame.elapsed[OP_DRAW]+=svcGetSystemTick()-draw_start;
+     if(++source_world_frames==1)
+         gk_logf("SOURCE opening %s first authored picture artist=%u cam=%u eye=%.3f %.3f %.3f",opening_labels[part],artist,channel,
+--- /dev/null
++++ b/source/native-opening-stage-timing.h
+@@ -0,0 +1,12 @@
++#ifndef JAK_OPENING_STAGE_TIMING_H
++#define JAK_OPENING_STAGE_TIMING_H
++#include <stdint.h>
++enum OpenStageMetric { OP_GOAL, OP_STR, OP_LINK, OP_CAST, OP_MAP, OP_DRAW, OP_METRICS };
++typedef struct {
++    uint64_t start, elapsed[OP_METRICS];
++    unsigned part, artist;
++} OpenStageFrame;
++extern OpenStageFrame open_stage_frame;
++/* Azahar diagnostic only, not intended for shipping. Measured GOAL includes
++   STR and link costs; these two fields are a breakdown, not extra totals. */
++#endif
