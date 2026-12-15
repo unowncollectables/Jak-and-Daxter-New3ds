@@ -1,0 +1,31 @@
+--- a/source/gklite.h
++++ b/source/gklite.h
+@@ -48,7 +48,7 @@
+  * STATIC_OFF (was 0x1000; 32 types × 144 still fit in 0x4000). */
+ #define GK_TYPE_NMETHODS 128u /* Build 62: was 32; GAME types go past id 31 */
+ #define GK_TYPE_OBJSZ   (16u + GK_TYPE_NMETHODS * 4u)
+-#define GK_TYPE_REGION  0x50000u /* Build 77: 0x100000..0x150000. Build 73: 0xB0000..0x100000, 620 types (B67: 0x60000, 744) */
++#define GK_TYPE_REGION  0x70000u /* Authorial title/Village/Misty/Training needs >620 types; fixed start and stride. */
+ #define GK_STATIC_OFF   0xC000u   /* statics image, fixups applied (Build 35) */
+ /* Build 57: KERNEL objects pushed the slice statics image to ~7 KiB
+  * (was 4 KiB). Region grows into the unused gap before GK_COMMON_OFF. */
+@@ -60,8 +60,8 @@
+                                    * 604,796 B, so the raise is pure margin (66,948 B
+                                    * over the B72 image) for record variance. */
+ #define GK_SYMTAB_END   GK_STATIC_OFF /* Build 62: symtab may grow up to statics */
+-#define GK_COMMON_OFF   0x150000u /* Build 77: was 0x100000 (types moved up). common kmalloc heap (Build 62: was 0x10000) */
+-#define GK_COMMON_SIZE  0x20000u /* Build 81: was 0xB0000 (census peak use ~1.1 KiB); 0x150000..0x170000 */
++#define GK_COMMON_OFF   0x170000u /* Shared heap after the expanded types. */
++#define GK_COMMON_SIZE  0x20000u /* Unchanged shared allocator capacity. */
+ /* Build 81: symbol->string. The game's (symbol->string sym) macro reads the
+  * word at sym + SYM_TO_STRING_OFFSET. OpenGOAL's 0x20000 lands inside the
+  * statics image here (B80: name= in file-info-correct-version? read a
+@@ -69,7 +69,7 @@
+  * hostgate.sh rewrites the constant to GK_SYMSTR_DELTA for the slice, and
+  * gk-lite fills one string pointer per symbol cell at cell + DELTA. */
+ #define GK_SYMSTR_DELTA   0x1EF000u /* sym 0x1000..0xC000 -> table 0x1F0000..0x1FB000 */
+-#define GK_SYMSTR_STR_OFF 0x170000u /* the name strings themselves */
++#define GK_SYMSTR_STR_OFF 0x190000u /* Names moved; fixed symbol-to-string pointer table stays put. */
+ #define GK_SYMSTR_STR_END (GK_SYMTAB_OFF + GK_SYMSTR_DELTA) /* 0x1F0000 */
+ void gk_symstr_set(uint32_t cell_off, const char* name); /* Build 81 */
+ extern uint32_t gk_stack_news; /* Build 83 */

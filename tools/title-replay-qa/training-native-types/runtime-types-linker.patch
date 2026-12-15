@@ -1,0 +1,33 @@
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -55,6 +55,14 @@
+ #define DGO_MAX_INTERN_SYMS 512
+ #define DGO_MAX_INTERN_TYPES 192
+ 
++_Static_assert(GK_STATIC_OFF+GK_STATIC_REGION<=GK_TYPE_OFF,"static/type overlap");
++_Static_assert(GK_TYPE_OFF+GK_TYPE_REGION<=GK_COMMON_OFF,"type/shared heap overlap");
++_Static_assert(GK_COMMON_OFF+GK_COMMON_SIZE<=GK_SYMSTR_STR_OFF,"shared heap/name overlap");
++_Static_assert(GK_SYMSTR_STR_OFF<GK_SYMSTR_STR_END,"missing name storage");
++_Static_assert(GK_SYMSTR_STR_END<GK_POOL_OFF,"name/pool overlap");
++_Static_assert(GK_TYPE_COUNT+DGO_MAX_INTERN_TYPES<=GK_TYPE_REGION/GK_TYPE_OBJSZ,
++               "the entire dynamic intern table must fit in its native arena");
++
+ static struct { char name[128]; uint32_t cell_off; } intern_syms[DGO_MAX_INTERN_SYMS];
+ static int intern_sym_count = 0;
+ static uint32_t intern_sym_next_slot = 0; /* lazily initialised */
+@@ -107,8 +115,13 @@
+ 	if (!intern_type_next)
+ 		intern_type_next = GK_TYPE_COUNT;
+ 	uint32_t max_types = GK_TYPE_REGION / GK_TYPE_OBJSZ;
+-	if (intern_type_next >= max_types || intern_type_count >= DGO_MAX_INTERN_TYPES)
+-		return 0;
++    if(intern_type_next>=max_types||intern_type_count>=DGO_MAX_INTERN_TYPES){
++        static unsigned errors;
++        if(errors++<12)
++            gk_logf("DGO original type space full for %s: used=%lu limit=%lu",
++                    name,(unsigned long)intern_type_next,(unsigned long)max_types);
++        return 0;
++    }
+ 	if (strlen(name) >= sizeof(intern_types[0].name))
+ 		return 0;
+ 	uint32_t off = GK_TYPE_OFF + intern_type_next * GK_TYPE_OBJSZ;
