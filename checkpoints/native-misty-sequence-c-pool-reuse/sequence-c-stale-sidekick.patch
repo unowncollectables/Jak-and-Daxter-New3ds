@@ -1,0 +1,35 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -3490,12 +3490,28 @@
+             (unsigned long)flags,(unsigned long)p,(unsigned long)source_actor_word(p+32u),
+             (unsigned long)source_actor_word(p+36u),(unsigned long)source_actor_word(p+48u),
+             (unsigned long)source_actor_word(p+52u),(unsigned long)source_actor_word(p+72u));
+-    if((flags&~8u)!=0||!source_actor_span(p,76)||source_actor_word(p+32u)!=sym_cell_off(dead)||
+-       source_actor_word(p+36u)||source_actor_word(p+48u)!=GK_SYMTAB_OFF||
+-       source_actor_word(p+52u)!=GK_SYMTAB_OFF||source_actor_word(p+72u)!=GK_SYMTAB_OFF)return;
++    if((flags&~8u)!=0||!source_actor_span(p,76))return;
+     const uint32_t empty=GK_SYMTAB_OFF;
++    const uint32_t pid=source_actor_word(p+36u),status=source_actor_word(p+32u);
++    const uint32_t entity=source_actor_word(p+48u),current=source_actor_word(p+52u);
++    const uint32_t next=source_actor_word(p+72u);
++    const bool released=status==sym_cell_off(dead)&&!pid&&entity==empty&&current==empty&&next==empty;
++    bool reused=false;
++    /* A released slot can be reused by the original sidekick before B
++     * exits. It is not sequence C even though C still links to its address.
++     * Detach only this exact stale link; never touch the live sidekick. */
++    if(!released&&pid&&entity==empty&&current==empty&&source_actor_span(next,4)){
++        const int waiting=gk_sym_index("waiting-to-run");
++        const uint32_t sk=gk_type_offset("sidekick"),kind=gk_type_offset("type");
++        const uint32_t state=gk_type_offset("state"),ref=source_actor_word(p+20u);
++        reused=waiting>=0&&status==sym_cell_off(waiting)&&sk&&kind&&state&&
++          source_actor_word(p-4u)==sk&&source_actor_word(sk-4u)==kind&&
++          source_actor_word(next-4u)==state&&source_actor_span(ref,4)&&source_actor_word(ref)==p;
++    }
++    if(!released&&!reused)return;
+     memcpy(gk_ee_base+link+12u,&empty,sizeof empty);
+-    gk_logf("SOURCE original B exit removed released sequence C pool link");
++    gk_logf("SOURCE original B exit removed %s sequence C pool link",
++            reused?"reused sidekick":"released");
+ }
+ 
+ void gk_source_sequence_c_native_play_trace(uint32_t p,uint32_t do_play)

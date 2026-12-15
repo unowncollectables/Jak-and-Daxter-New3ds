@@ -90,3 +90,7 @@ The port code, tools, and project documents are Nate's project work.
 OpenGOAL is MIT-licensed; derived code retains the applicable upstream
 licence terms. This project does not grant rights to the original game
 data.
+- [Misty Island opening handoff](checkpoints/native-misty-sequence-c-pool-reuse/README.md).
+  A fresh Azahar New Game now passes the previously blocked transition into
+  the next original Misty scene and reaches the following Sage dialogue.
+  This is a source checkpoint, not a replacement installer.
