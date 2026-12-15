@@ -1,0 +1,104 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -64,6 +64,11 @@
+ #include <malloc.h>
+ #include <stdarg.h>
+ #include <stddef.h>
++#ifdef __3DS__
++#include <3ds/types.h>
++#include <3ds/allocator/linear.h>
++#endif
++#include "gk-bounded-thread-stack.h"
+ 
+ #include "gklite.h"
+ #include "gs_ps2.h" /* Build 79 */
+@@ -2016,7 +2021,7 @@
+  * has 152 authored objects before kernel/player/ambient threads. Slots are
+  * metadata only; each 64 KiB ARM stack is still allocated on its first use. */
+ #define GT_MAX        192
+-#define GT_STACK      (64u * 1024u)
++#define GT_STACK      GK_GOAL_STACK_SIZE
+ #define TH_PROCESS    GKF(8u)   /* thread fields (type-relative, Build 78: GKF) */
+ #define TH_PC         GKF(24u)
+ #define TH_SP         GKF(28u)
+@@ -2099,18 +2104,40 @@
+     gt_depth=depth;
+ }
+ 
++/* Same-size CPU stacks can outlive one scene, so their spill budget is
++ * global for the full live session. Host records keep their stack for
++ * reuse; no extra allocations are made for their later owners. */
++static size_t gt_linear_stack_bytes;
++static void *gt_application_stack(size_t bytes, size_t alignment)
++{
++    return memalign(alignment, bytes);
++}
++#ifdef __3DS__
++static size_t gt_linear_free_bytes(void) { return linearSpaceFree(); }
++static void *gt_linear_stack(size_t bytes, size_t alignment)
++{
++    return linearMemAlign(bytes, alignment);
++}
++#endif
++
+ static gt_rec* gt_find(uint32_t thread)
+ {
+ 	gt_rec* free_r = NULL;
++	gt_rec* unallocated_r = NULL;
+ 	for (int i = 0; i < GT_MAX; i++)
+ 	{
+         if(gt_recs[i].thread==thread){
+             if(gt_stale_record(&gt_recs[i]))gt_recs[i].live=0;
+             return &gt_recs[i];
+         }
+-		if (!free_r && !gt_recs[i].running &&
++		if (!gt_recs[i].running &&
+ 		    (gt_recs[i].thread == 0u || !gt_recs[i].live))
+-			free_r = &gt_recs[i];
++		{
++			if (gt_recs[i].stack && !free_r)
++				free_r = &gt_recs[i];
++			else if (!gt_recs[i].stack && !unallocated_r)
++				unallocated_r = &gt_recs[i];
++		}
+ 	}
+     if(!free_r)for(int i=0;i<GT_MAX;++i){
+         if(gt_stale_record(&gt_recs[i])){
+@@ -2123,6 +2150,8 @@
+         }
+     }
+ 	if (!free_r)
++		free_r = unallocated_r;
++	if (!free_r)
+ 	{
+         static unsigned full;
+         if(full++<8u||!(full&255u)){
+@@ -2136,7 +2165,26 @@
+ 	}
+ 	if (!free_r->stack)
+ 	{
+-		free_r->stack = (uint8_t*)memalign(16, GT_STACK);
++#ifdef __3DS__
++        const size_t prior = gt_linear_stack_bytes;
++        free_r->stack = gk_acquire_goal_stack(&gt_linear_stack_bytes,
++                            gt_application_stack, gt_linear_free_bytes, gt_linear_stack);
++        if (gt_linear_stack_bytes != prior)
++            gk_logf("GK bounded linear host stack bytes=%lu free=%lu",
++                    (unsigned long)gt_linear_stack_bytes, (unsigned long)linearSpaceFree());
++#else
++        free_r->stack = gk_acquire_goal_stack(&gt_linear_stack_bytes,
++                            gt_application_stack, NULL, NULL);
++#endif
+ 		if (!free_r->stack)
+ 		{
+-			gk_logf("GK thread STACK-OOM");
++            static unsigned failures;
++            if (failures++ < 8u || !(failures & 255u)) {
++#ifdef __3DS__
++                gk_logf("GK thread STACK-OOM leased=%lu lfree=%lu",
++                    (unsigned long)(gt_linear_stack_bytes / GT_STACK),
++                    (unsigned long)linearSpaceFree());
++#else
++                gk_logf("GK thread STACK-OOM");
++#endif
++            }
