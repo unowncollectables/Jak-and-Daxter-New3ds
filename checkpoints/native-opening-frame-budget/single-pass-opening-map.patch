@@ -1,0 +1,101 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -4158,4 +4158,6 @@
+ static void source_sandover_draw_prepare(void);
+ static void source_sandover_draw_reset(void);
++static bool loadRealGeometryStream(FILE* f,const char* path,u32 ntex);
++
+ static bool loadRealData(void)
+ {
+@@ -4171,5 +4173,5 @@
+ 		return loadFail("legacy-open", path);
+ 	char magic[4];
+-	u32 version = 0, ntex = 0, nch = 0;
++	u32 version = 0, ntex = 0;
+ 	if (fread(magic, 1, 4, f) != 4 || memcmp(magic, "J3DL", 4) != 0 ||
+ 	    fread(&version, 4, 1, f) != 1 || version != 3 ||
+@@ -4179,5 +4181,4 @@
+ 		return loadFail("legacy-header", path);
+ 	}
+-	bundle_textures = ntex;
+ 	for (u32 t = 0; t < ntex; t++)
+ 	{
+@@ -4193,4 +4194,13 @@
+ 		}
+ 	}
++    return loadRealGeometryStream(f,path,ntex);
++}
++
++/* Takes ownership of the stream at the chunk-count word, immediately after
++   the inline textures. The original file stays open and geometry is identical. */
++static bool loadRealGeometryStream(FILE* f,const char* path,u32 ntex)
++{
++    u32 nch=0;
++    bundle_textures=ntex;
+ 	if (fread(&nch, 4, 1, f) != 1 || nch == 0 || nch > MAX_CHUNKS)
+ 	{
+--- a/source/probe-inline-textures.inc
++++ b/source/probe-inline-textures.inc
+@@ -1,4 +1,5 @@
+ static bool source_vs_side(unsigned v){return v>=8&&v<=1024&&!(v&(v-1u));}
+-static bool source_world_inline_textures(const char *name,Char *model)
++static bool source_world_inline_tex_stream(const char *name,Char *model,
++                                           FILE **next,u32 *next_texture_count)
+ {
+     char path[96];
+@@ -48,11 +49,22 @@
+         }
+     }
+-    fclose(f);
+     if(!ok)
+     {
++        fclose(f);
+         while(tex_count_loaded>base)C3D_TexDelete(&bundle_tex[--tex_count_loaded]);
+         return false;
+     }
+     textures_loaded=true;
++    if(next&&next_texture_count&&!model)
++    {
++        *next=f;
++        *next_texture_count=count;
++    }
++    else fclose(f);
+     return true;
+ }
++static bool source_world_inline_textures(const char *name,Char *model)
++{
++    return source_world_inline_tex_stream(name,model,NULL,NULL);
++}
++
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -184,4 +184,5 @@
+     {
+         if(source_world_rejected==stage)return false;
++        const uint64_t map_start=svcGetSystemTick();
+         if(source_world_id){
+             C3D_FrameSync();
+@@ -192,8 +193,13 @@
+         const char *file=coast?"misty-c-closing.j3dl":
+             part==0u?"misty-intro-bc.j3dl":part==1u?"misty-intro-c-memory-fit.j3dl":"village1-opening.j3dl";
+-        if(!source_world_inline_textures(file,NULL)){source_world_rejected=stage;return false;}
++        FILE *world=NULL;u32 ntex=0;
++        if(!source_world_inline_tex_stream(file,NULL,&world,&ntex))
++        {
++            source_world_rejected=stage;return false;
++        }
+         snprintf(cfg_data,sizeof cfg_data,"%s",file);
+         vstream_on=false;cfg_window_active=false;
+-        const bool loaded=loadRealData();
++        source_sandover_draw_reset();
++        const bool loaded=loadRealGeometryStream(world,file,ntex);
+         if(!loaded){unloadLevel();source_world_rejected=stage;return false;}
+         const unsigned cells=source_original_scene_bind_bounds(0,num_chunks);
+@@ -202,5 +208,6 @@
+         opening_bc_cast_ok=source_open_bc_cast_load(part);
+         source_world_id=stage;source_world_frames=0;
+-        gk_logf("SOURCE original opening %s map cells=%u complete-geometry=%u artist=%u",opening_labels[part],cells,opening_bc_cast_ok,artist);
++        gk_logf("SOURCE original opening %s map cells=%u complete-geometry=%u artist=%u onepass_ms=%.2f",
++                opening_labels[part],cells,opening_bc_cast_ok,artist,(svcGetSystemTick()-map_start)/268123.480);
+     }
+     if(!source_open_bc_cast_pose(part,artist,ticks))return false;
