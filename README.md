@@ -57,6 +57,10 @@ private kit’s code package or an install-ready download.
   a grouped collision box no longer loses every valid sphere to one invalid joint.
   The first Geyser Rock fall-through replay stayed grounded in Azahar. The second
   corridor and physical New 3DS remain unverified; no new installer.
+- [Training punch collision joint](checkpoints/native-training-animated-collision-joints/README.md).
+  The original punch now moves a valid strike volume in Azahar. This is an
+  opt-in source checkpoint while frame pacing and crate contact are tested;
+  it does not change the preview installer.
 - [Original pond crash fix and build guard](checkpoints/jak-training-original-pond-statics/README.md).
 - [Clean-machine build recovery](checkpoints/native-toolchain-recovery/README.md) and
   [optional ARM compiler regression tests](checkpoints/native-static-pair-compiler/README.md).
