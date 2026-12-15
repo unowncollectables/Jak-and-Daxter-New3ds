@@ -1,0 +1,82 @@
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -1092,7 +1092,24 @@
+  * device path sdmc:/jak3ds/<name> first, then the host gate's
+  * staged copy, then the bare name. */
+ #include "native-startup-clock.inc"
++enum source_opening_voice_part { SOURCE_VOICE_NONE, SOURCE_VOICE_A, SOURCE_VOICE_B, SOURCE_VOICE_C };
++static uint32_t source_opening_voice;
++static enum source_opening_voice_part source_opening_part;
+ static uint32_t source_opening_a_voice;
++
++bool gk_source_opening_bc_position(unsigned *part,uint32_t *out)
++{
++    if(!part||!out||!source_opening_voice||
++       (source_opening_part!=SOURCE_VOICE_B&&source_opening_part!=SOURCE_VOICE_C))return false;
++    const uint32_t info=gk_sym_value("*sound-iop-info*");
++    if(!source_startup_clock_span(info,24u)||(info&3u)||
++       ee_rd32(info+20u)!=source_opening_voice)return false;
++    const uint32_t pos=ee_rd32(info+16u);
++    if(pos>=100u*1024u)return false;
++    *part=source_opening_part==SOURCE_VOICE_C?1u:0u;
++    *out=pos;
++    return true;
++}
+ bool gk_source_opening_a_position(uint32_t *out)
+ {
+     if(!out||!source_opening_a_voice)return false;
+@@ -1531,12 +1548,27 @@
+ 				playstr.active = 1;
+ 				playstr.id = ee_rd32(msg + 4);
+                 source_startup_note_play(nm,48u,playstr.id);
+-                source_opening_a_voice=memcmp(nm,"sage-intro-sequence-a",sizeof("sage-intro-sequence-a"))==0?playstr.id:0;
+-                if(source_opening_a_voice){
+-                    FILE *f=str_open_file("SAISA.VAG");
+-                    if(!f)f=fopen("sdmc:/jak3ds/VAG/SAISA.VAG","rb");
+-                    if(!f)gk_logf("CINE VOICE original SAISA missing; animation clock only");
+-                    gk_cinema_voice_start(f,"SAISA");
++                const char* voice=NULL;
++                const char* stem=NULL;
++                source_opening_part=SOURCE_VOICE_NONE;
++                if(memcmp(nm,"sage-intro-sequence-a",sizeof("sage-intro-sequence-a"))==0){
++                    source_opening_part=SOURCE_VOICE_A; voice="SAISA.VAG"; stem="SAISA";
++                } else if(memcmp(nm,"sidekick-human-intro-sequence-b",sizeof("sidekick-human-intro-sequence-b"))==0){
++                    source_opening_part=SOURCE_VOICE_B; voice="SIHISB.VAG"; stem="SIHISB";
++                } else if(memcmp(nm,"sidekick-human-intro-sequence-c",sizeof("sidekick-human-intro-sequence-c"))==0){
++                    source_opening_part=SOURCE_VOICE_C; voice="SIHISC.VAG"; stem="SIHISC";
++                }
++                source_opening_voice=voice?playstr.id:0;
++                source_opening_a_voice=source_opening_part==SOURCE_VOICE_A?playstr.id:0;
++                if(source_opening_voice){
++                    FILE *f=str_open_file(voice);
++                    if(!f){
++                        char path[64];
++                        snprintf(path,sizeof(path),"sdmc:/jak3ds/VAG/%s",voice);
++                        f=fopen(path,"rb");
++                    }
++                    if(!f)gk_logf("CINE VOICE original %s missing; animation clock only",stem);
++                    gk_cinema_voice_start(f,stem);
+                 } else gk_cinema_voice_stop();
+ 				playstr.frames = 0;
+ 				gk_logf("PLAYSTR start id=0x%lx name=%s",
+@@ -1546,8 +1578,9 @@
+ 			{
+ 				playstr.active = 0;
+                 source_startup_note_stop();
+-                if(source_opening_a_voice)gk_cinema_voice_stop();
+-                source_opening_a_voice=0;
++                if(source_opening_voice)gk_cinema_voice_stop();
++                source_opening_a_voice=source_opening_voice=0;
++                source_opening_part=SOURCE_VOICE_NONE;
+ 				gk_logf("PLAYSTR stop name=%s", nm);
+ 			}
+ 		}
+@@ -1564,7 +1597,7 @@
+ 			 * boot-time -1 sitting in strpos). */
+ 			ee_wr32(info + 20, playstr.id);
+             uint32_t pos;
+-            if(!source_opening_a_voice||!gk_cinema_voice_clock(&pos))
++            if(!source_opening_voice||!gk_cinema_voice_clock(&pos))
+                 pos=(playstr.frames*1024u)/60u;
+             ee_wr32(info+16u,pos);
+ 		}

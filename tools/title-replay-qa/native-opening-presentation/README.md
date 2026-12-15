@@ -1,0 +1,5 @@
+# Original Misty Island story presentation
+
+Code-only checkpoint for the authored camera and cast presentation driven by the live original sequence clock. Apply after the original A/camera and Misty sky changes, using the native opening handoff checkpoint for the actor birth. Use only owner-local original inputs. The exporter must create each of the seven original meshes and texture sidecars, including the two original common character meshes, and the associated B/C motion files; these are not part of this commit.
+
+Cold New Game in Azahar reached B in the same boot, rendered all 11 original B animation segments with five cast tracks and camera cuts, and started the original B dialogue through the native audio backend. A replay after B shows the next handoff is still open. No hardware FPS or complete cutscene parity is claimed. Timings during B varied roughly 33–50 ms at p50, with asset-change spikes beyond 500 ms in the emulator. C is compile-only at this checkpoint; the final shore shot and original effects are not verified.
