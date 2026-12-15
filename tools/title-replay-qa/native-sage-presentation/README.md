@@ -1,0 +1,1 @@
+Keep the original live stream and actor clock for D1 and D2. Source-only, applied atop the native Sage handoff. In a single 32,000-frame Azahar replay from cold New Game, D1 rendered its 17 segments and stopped normally; D2 started its original dialogue and rendered segments 0–12. Indoor clipping and the Beach cutaway remain open. No retail files or hardware claims.

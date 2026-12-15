@@ -1,0 +1,40 @@
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -1092,7 +1092,7 @@
+  * device path sdmc:/jak3ds/<name> first, then the host gate's
+  * staged copy, then the bare name. */
+ #include "native-startup-clock.inc"
+-enum source_opening_voice_part { SOURCE_VOICE_NONE, SOURCE_VOICE_A, SOURCE_VOICE_B, SOURCE_VOICE_C };
++enum source_opening_voice_part { SOURCE_VOICE_NONE, SOURCE_VOICE_A, SOURCE_VOICE_B, SOURCE_VOICE_C, SOURCE_VOICE_D1, SOURCE_VOICE_D2, SOURCE_VOICE_E };
+ static uint32_t source_opening_voice;
+ static enum source_opening_voice_part source_opening_part;
+ static uint32_t source_opening_a_voice;
+@@ -1100,13 +1100,13 @@
+ bool gk_source_opening_bc_position(unsigned *part,uint32_t *out)
+ {
+     if(!part||!out||!source_opening_voice||
+-       (source_opening_part!=SOURCE_VOICE_B&&source_opening_part!=SOURCE_VOICE_C))return false;
++       source_opening_part<SOURCE_VOICE_B||source_opening_part>SOURCE_VOICE_E)return false;
+     const uint32_t info=gk_sym_value("*sound-iop-info*");
+     if(!source_startup_clock_span(info,24u)||(info&3u)||
+        ee_rd32(info+20u)!=source_opening_voice)return false;
+     const uint32_t pos=ee_rd32(info+16u);
+     if(pos>=100u*1024u)return false;
+-    *part=source_opening_part==SOURCE_VOICE_C?1u:0u;
++    *part=(unsigned)(source_opening_part-SOURCE_VOICE_B);
+     *out=pos;
+     return true;
+ }
+@@ -1557,6 +1557,12 @@
+                     source_opening_part=SOURCE_VOICE_B; voice="SIHISB.VAG"; stem="SIHISB";
+                 } else if(memcmp(nm,"sidekick-human-intro-sequence-c",sizeof("sidekick-human-intro-sequence-c"))==0){
+                     source_opening_part=SOURCE_VOICE_C; voice="SIHISC.VAG"; stem="SIHISC";
++                } else if(memcmp(nm,"sage-intro-sequence-d1",sizeof("sage-intro-sequence-d1"))==0){
++                    source_opening_part=SOURCE_VOICE_D1; voice="SAISD1.VAG"; stem="SAISD1";
++                } else if(memcmp(nm,"sage-intro-sequence-d2",sizeof("sage-intro-sequence-d2"))==0){
++                    source_opening_part=SOURCE_VOICE_D2; voice="SAISD2.VAG"; stem="SAISD2";
++                } else if(memcmp(nm,"sage-intro-sequence-e",sizeof("sage-intro-sequence-e"))==0){
++                    source_opening_part=SOURCE_VOICE_E; voice="SAISE.VAG"; stem="SAISE";
+                 }
+                 source_opening_voice=voice?playstr.id:0;
+                 source_opening_a_voice=source_opening_part==SOURCE_VOICE_A?playstr.id:0;

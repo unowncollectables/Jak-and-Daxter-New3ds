@@ -1,0 +1,11 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11615,7 +11615,7 @@
+         const bool authored_bc=!startup&&!authored_a&&mode==UINT32_MAX&&source_render_opening_bc(film_time);
+         const bool authored=authored_a||authored_bc;
+         if(authored)timing_scene=authored_bc?7u:6u;
+-        else if(!startup&&source_world_id>=4&&source_world_id<=8){
++        else if(!startup&&source_world_id>=4&&source_world_id<=11){
+             C3D_FrameSync();
+             unloadLevel();
+             source_world_id=0;opening_sage_segment=-1;opening_sage_loaded=false;

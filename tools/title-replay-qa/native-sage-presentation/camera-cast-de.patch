@@ -1,0 +1,187 @@
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -4,7 +4,7 @@
+ struct SourceOpenCast {
+     const char *asset,*rig,*master;
+ };
+-static const struct SourceOpenCast opening_bc_models[2][5]={
++static const struct SourceOpenCast opening_bc_models[5][5]={
+     {
+         {"bonelurker-opening-bc","bonelurker-lod0","bonelurker"},
+         {"eichar-opening-bc","eichar-lod0","eichar"},
+@@ -17,6 +17,22 @@
+         {"sidekick-opening-bc","sidekick-lod0","sidekick"},
+         {"darkecocan-opening-bc","darkecocan-lod0","darkecocan"},
+         {"sidekick-human-opening-bc","sidekick-human-lod0","sidekick-human"},
++    },{
++        {"eichar-opening-bc","eichar-lod0","eichar"},
++        {"sidekick-opening-bc","sidekick-lod0","sidekick"},
++        {"sage-intro","sage-lod0","sage"},
++        {"fishermans-boat-opening","fishermans-boat-lod0","fishermans-boat"},
++    },{
++        {"eichar-opening-bc","eichar-lod0","eichar"},
++        {"sidekick-opening-bc","sidekick-lod0","sidekick"},
++        {"sage-intro","sage-lod0","sage"},
++        {"fishermans-boat-opening","fishermans-boat-lod0","fishermans-boat"},
++        {"assistant-opening","assistant-lod0","assistant"},
++    },{
++        {"eichar-opening-bc","eichar-lod0","eichar"},
++        {"sidekick-opening-bc","sidekick-lod0","sidekick"},
++        {"sage-intro","sage-lod0","sage"},
++        {"fishermans-boat-opening","fishermans-boat-lod0","fishermans-boat"},
+     }};
+ struct SourceOpenCamera {
+     struct opening_header h;
+@@ -27,14 +43,20 @@
+ static struct SourceOpenCamera opening_bc;
+ static int opening_bc_camera_id=-1,opening_bc_pose_index=-1;
+ static bool opening_bc_camera_ok,opening_bc_cast_ok;
+-static const unsigned opening_bc_frames[2]={1286,2601},opening_bc_cuts[2]={11,31},opening_bc_spans[2]={11,22};
++static const unsigned opening_bc_frames[5]={1286,2601,2031,2371,1531};
++static const unsigned opening_bc_cuts[5]={11,31,17,25,7},opening_bc_spans[5]={11,22,17,20,13};
++static const unsigned opening_count[5]={5,5,4,5,4};
++static const char* const opening_labels[5]={"B","C","D1","D2","E"};
++static const char* const opening_tokens[5]={"b","c","d1","d2","e"};
++static const char* const opening_cameras[5]={"sihis-b","sihis-c","saisd1","saisd2","saise"};
++
+ static bool source_open_bc_begin(unsigned part)
+ {
+     if(opening_bc_camera_id==(int)part)return opening_bc_camera_ok;
+     opening_bc_camera_id=(int)part;
+     opening_bc_camera_ok=false;
+     char file_path[96];
+-    snprintf(file_path,sizeof file_path,"sdmc:/jak3ds/sihis-%c-camera.j3ca",part?'c':'b');
++    snprintf(file_path,sizeof file_path,"sdmc:/jak3ds/%s-camera.j3ca",opening_cameras[part]);
+     FILE *f=fopen(file_path,"rb");
+     if(!f)return false;
+     struct opening_header *h=&opening_bc.h;
+@@ -62,9 +84,9 @@
+ }
+ static bool source_open_bc_cast_load(unsigned part)
+ {
+-    num_chars=5;skin_rate_init=false;opening_bc_pose_index=-1;
++    num_chars=(int)opening_count[part];skin_rate_init=false;opening_bc_pose_index=-1;
+     bool all=true;
+-    for(unsigned i=0;i<5;++i)
++    for(unsigned i=0;i<opening_count[part];++i)
+     {
+         const struct SourceOpenCast *a=opening_bc_models[part]+i;
+         Char *ch=chars+i;
+@@ -76,11 +98,11 @@
+         snprintf(p,sizeof p,"sdmc:/jak3ds/%s.j3dm",a->asset);
+         bool ok=loadMercFor(ch,p,a->rig);
+         if(ok){
+-            if(!strcmp(a->asset,"game-merc"))snprintf(p,sizeof p,"%s.j3dl",a->master);
++            if(!strcmp(a->asset,"game-merc")||!strcmp(a->asset,"sage-intro"))snprintf(p,sizeof p,"%s.j3dl",a->master);
+             else snprintf(p,sizeof p,"%s.j3dl",a->asset);
+             ok=source_world_inline_textures(p,ch);
+         }
+-        if(!ok)gk_logf("SOURCE opening %c missing original cast: %s",part?'C':'B',a->master);
++        if(!ok)gk_logf("SOURCE opening %s missing original cast: %s",opening_labels[part],a->master);
+         if(!ok)all=false;
+     }
+     return all;
+@@ -95,7 +117,7 @@
+     const float phase=fminf(fmaxf(0.f,(float)ticks/1024.f-(float)span->start/30.f),(span->value-1.f)/30.f);
+     const bool changed=opening_bc_pose_index!=(int)segment;
+     bool all=true;
+-    for(unsigned i=0;i<5;++i)
++    for(unsigned i=0;i<opening_count[part];++i)
+     {
+         Char *ch=chars+i;
+         ch->t_override=phase;
+@@ -105,20 +127,20 @@
+             ch->anim_loaded=false;ch->skinned_once=false;
+             char p[96],clip[88];
+             const struct SourceOpenCast *a=opening_bc_models[part]+i;
+-            snprintf(p,sizeof p,"sdmc:/jak3ds/%s-live-%c-%u.j3da",a->master,part?'c':'b',segment);
+-            snprintf(clip,sizeof clip,"%s-sidekick-human-intro-sequence-%c",a->master,part?'c':'b');
++            snprintf(p,sizeof p,"sdmc:/jak3ds/%s-live-%s-%u.j3da",a->master,opening_tokens[part],segment);
++            snprintf(clip,sizeof clip,"%s-%s-intro-sequence-%s",a->master,part<2?"sidekick-human":"sage",opening_tokens[part]);
+             if(!loadAnimFor(ch,p,clip)||ch->frames!=(int)span->value||ch->fps!=30.f
+                ||strcmp(ch->clip,clip)!=0)
+             {
+                 if(ch->anim_loaded){AnimClip bad={0};clipSnapshot(ch,&bad);clipFree(&bad);}
+                 ch->anim_loaded=false;all=false;
+-                gk_logf("SOURCE opening %c missing original clip for %s segment %u",part?'C':'B',a->master,segment);
++                gk_logf("SOURCE opening %s missing original clip for %s segment %u",opening_labels[part],a->master,segment);
+             }
+         }
+         if(!ch->anim_loaded)all=false;
+     }
+     opening_bc_pose_index=(int)segment;
+-    if(changed&&all)gk_logf("SOURCE original opening %c %u: rendered-authored cast ready (%d)",part?'C':'B',segment,num_chars);
++    if(changed&&all)gk_logf("SOURCE original opening %s %u: rendered-authored cast ready (%d)",opening_labels[part],segment,num_chars);
+     return all;
+ }
+ bool gk_source_opening_bc_position(unsigned *part,uint32_t *out);
+@@ -126,7 +148,7 @@
+ {
+     unsigned part;
+     uint32_t ticks;
+-    if(!boot_target||!gk_source_opening_bc_position(&part,&ticks)||part>1||
++    if(!boot_target||!gk_source_opening_bc_position(&part,&ticks)||part>4||
+        !source_open_bc_begin(part))return false;
+     const unsigned artist=(unsigned)((uint64_t)ticks*30u/1024u);
+     if(artist>=opening_bc.h.count)return false;
+@@ -140,13 +162,15 @@
+     /* The earlier original B/C camera packs omitted the live 3DS projection
+        scale. Raw original rig comparisons confirmed scale .73603m per basis,
+        whereas unified 3DS authored camera calibration is 1.10405. */
+-    const float lens=2.f*atanf(1.5f*tanf(pose->lens*.5f));
++    const float lens=part<2u?2.f*atanf(1.5f*tanf(pose->lens*.5f)):pose->lens;
+     /* Original C screen direction switches to the Village coast at 2536.
+        The authored pack contains only original Village/Misty/ocean triangles
+        selected conservatively across all camera poses in the closing cue. */
+     const bool coast=part==1u&&artist>=2536u;
+-    if(coast?(pose->eye[2]<300.f||pose->eye[2]>400.f):pose->eye[2]<687.f)return false;
+-    const int stage=coast?8:6+(int)part;
++    if(part<2u&&(coast?(pose->eye[2]<300.f||pose->eye[2]>400.f):pose->eye[2]<687.f))return false;
++    /* Do not substitute Village geometry for the original Beach cutaways. */
++    if((part==3u&&artist>=1246u&&artist<1369u)||(part==4u&&artist>=940u&&artist<1160u))return false;
++    const int stage=coast?11:6+(int)part;
+     if(source_world_id!=stage)
+     {
+         if(source_world_rejected==stage)return false;
+@@ -157,18 +181,18 @@
+         source_training_background_clear();
+         source_world_id=0;
+         const char *file=coast?"misty-c-closing.j3dl":
+-            part?"misty-intro-c-memory-fit.j3dl":"misty-intro-bc.j3dl";
++            part==0u?"misty-intro-bc.j3dl":part==1u?"misty-intro-c-memory-fit.j3dl":"village1-opening.j3dl";
+         if(!source_world_inline_textures(file,NULL)){source_world_rejected=stage;return false;}
+         snprintf(cfg_data,sizeof cfg_data,"%s",file);
+         vstream_on=false;cfg_window_active=false;
+         const bool loaded=loadRealData();
+         if(!loaded){unloadLevel();source_world_rejected=stage;return false;}
+         const unsigned cells=source_original_scene_bind_bounds(0,num_chunks);
+-        if(cells!=(unsigned)num_chunks){unloadLevel();source_world_rejected=stage;return false;}
++        if(part<2u&&cells!=(unsigned)num_chunks){unloadLevel();source_world_rejected=stage;return false;}
+         sceneInitFlight();
+         opening_bc_cast_ok=source_open_bc_cast_load(part);
+         source_world_id=stage;source_world_frames=0;
+-        gk_logf("SOURCE original opening %c map cells=%u complete-geometry=%u artist=%u",part?'C':'B',cells,opening_bc_cast_ok,artist);
++        gk_logf("SOURCE original opening %s map cells=%u complete-geometry=%u artist=%u",opening_labels[part],cells,opening_bc_cast_ok,artist);
+     }
+     if(!source_open_bc_cast_pose(part,artist,ticks))return false;
+     for(unsigned i=0;i<3;++i){
+@@ -184,16 +208,16 @@
+     }
+     C3D_RenderTargetClear(boot_target,C3D_CLEAR_ALL,CLEAR_COLOR,0);
+     C3D_FrameDrawOn(boot_target);
+-    if(!coast)source_draw_misty_original_sky(pose);
++    if(!coast&&part<2u)source_draw_misty_original_sky(pose);
+     const bool old_white=source_white_draw;
+     C3D_CullFace(GPU_CULL_NONE);source_white_draw=true;
+-    source_open_bc_cull=true;
++    source_open_bc_cull=part<2u;
+     sceneRender(cfg_draws,t);
+     source_open_bc_cull=false;
+     source_white_draw=old_white;source_opening_up_active=false;walk_active=false;
+     cmdbufFrameDone();C3D_FrameEnd(0);projection=projection_before;
+     if(++source_world_frames==1)
+-        gk_logf("SOURCE opening %c first authored picture artist=%u cam=%u eye=%.3f %.3f %.3f",part?'C':'B',artist,channel,
++        gk_logf("SOURCE opening %s first authored picture artist=%u cam=%u eye=%.3f %.3f %.3f",opening_labels[part],artist,channel,
+                 pose->eye[0],pose->eye[1],pose->eye[2]);
+     return true;
+ }
