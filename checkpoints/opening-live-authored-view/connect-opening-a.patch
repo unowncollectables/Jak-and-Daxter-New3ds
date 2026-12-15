@@ -1,0 +1,68 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11447,6 +11447,10 @@
+ #include "probe-inline-textures.inc"
+ #include "native-title-wave.inc"
+ #include "native-startup-picture.inc"
++static int source_world_rejected;
++static unsigned source_world_frames;
++extern bool gk_source_opening_a_position(uint32_t *out);
++#include "native-source-opening-camera.inc"
+ #include "native-frame-window.h"
+ #include "gk-native-cpad.h"
+ #include "gk-native-card-reader.h"
+@@ -11597,7 +11601,15 @@
+         }
+ 		gs_frame* f = gs_last_frame();
+         unsigned timing_scene=title_presented?5u:0u;
+-        if (!source_render_startup_picture(atwait,ee,symtab,&timing_scene)) {
++        const bool startup=source_render_startup_picture(atwait,ee,symtab,&timing_scene);
++        const bool authored=!startup&&mode==UINT32_MAX&&source_render_opening_a((float)frames/60.f);
++        if(authored)timing_scene=6u;
++        else if(!startup&&(source_world_id==4||source_world_id==5)){
++            C3D_FrameSync();
++            unloadLevel();
++            source_world_id=0;opening_sage_segment=-1;opening_sage_loaded=false;
++        }
++        if(!startup&&!authored) {
+             gs_raster_frame(f, img, 0x000000);
+             topBlitRgb(img);
+             gfxFlushBuffers();
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -1091,6 +1091,19 @@
+  * device path sdmc:/jak3ds/<name> first, then the host gate's
+  * staged copy, then the bare name. */
+ #include "native-startup-clock.inc"
++static uint32_t source_opening_a_voice;
++bool gk_source_opening_a_position(uint32_t *out)
++{
++    if(!out||!source_opening_a_voice)return false;
++    const uint32_t info=gk_sym_value("*sound-iop-info*");
++    if(!source_startup_clock_span(info,24u)||(info&3u)||
++       ee_rd32(info+20u)!=source_opening_a_voice)return false;
++    const uint32_t pos=ee_rd32(info+16u);
++    if(pos>=100u*1024u)return false;
++    *out=pos;
++    return true;
++}
++
+ 
+ static FILE* str_open_file(const char* file_name)
+ {
+@@ -1517,6 +1530,7 @@
+ 				playstr.active = 1;
+ 				playstr.id = ee_rd32(msg + 4);
+                 source_startup_note_play(nm,48u,playstr.id);
++                source_opening_a_voice=memcmp(nm,"sage-intro-sequence-a",sizeof("sage-intro-sequence-a"))==0?playstr.id:0;
+ 				playstr.frames = 0;
+ 				gk_logf("PLAYSTR start id=0x%lx name=%s",
+ 				        (unsigned long)playstr.id, nm);
+@@ -1525,6 +1539,7 @@
+ 			{
+ 				playstr.active = 0;
+                 source_startup_note_stop();
++                source_opening_a_voice=0;
+ 				gk_logf("PLAYSTR stop name=%s", nm);
+ 			}
+ 		}

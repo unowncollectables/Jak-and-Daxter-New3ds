@@ -1,0 +1,5 @@
+# Connect the original opening camera to stock New Game
+
+This brings the previously reconstructed native Sequence A picture into the same branch of the live loop as the real title and save-slot screen. The engine still owns PLAYSTR/STOP, save slots, and sequencing; the picture reads its active original clock. It never advances or skips the scene. The loader uses the nested archive lookup from the prior checkpoint and locally derived camera and cast inputs.
+
+The private recovery verified all 22 original Sage pose chunks and the original camera against the checked asset digests, plus the original Sage mesh and texture. No retail inputs, converted files, or screenshots are included here. In a clean Azahar New Game, the original camera now draws the Village1 opening and the Sage pose segments advance with the original stream instead of a black screen. Misty scenery for the later cut, original voice output, other effects, performance and an installer are still open. This is not a handheld benchmark.
