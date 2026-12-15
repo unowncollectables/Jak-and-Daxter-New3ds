@@ -50,6 +50,9 @@ private kit’s code package or an install-ready download.
   original visibility, grounded movement and authored walk-to-idle verified in
   Azahar from a fresh New Game on December 15. These are source fixes, not a
   new installer. Broader collision and respawn tests are still open.
+- [Native Training respawn memory fix](checkpoints/native-training-respawn-memory/README.md):
+  two falls now return Jak to playable ground in the Azahar replay. The
+  underlying terrain collision holes still need a separate fix.
 - [Original pond crash fix and build guard](checkpoints/jak-training-original-pond-statics/README.md).
 - [Clean-machine build recovery](checkpoints/native-toolchain-recovery/README.md) and
   [optional ARM compiler regression tests](checkpoints/native-static-pair-compiler/README.md).
