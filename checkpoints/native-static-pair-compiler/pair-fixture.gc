@@ -1,0 +1,6 @@
+(defun audit-title-status-a ()
+  '(audit-loaded audit-active))
+(defun audit-title-status-b ()
+  '(audit-active audit-loaded))
+(defun audit-title-status-string ()
+  "independent marker")

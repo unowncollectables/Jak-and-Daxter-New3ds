@@ -1,0 +1,26 @@
+--- a/goalc/compiler/StaticObject.cpp
++++ b/goalc/compiler/StaticObject.cpp
+@@ -174,16 +174,19 @@
+ ///////////////////
+ 
+ StaticPair::StaticPair(StaticResult car, StaticResult cdr, int _seg)
+-    : StaticStructure(_seg), m_car(std::move(car)), m_cdr(std::move(cdr)) {}
++    : StaticStructure(_seg), m_car(std::move(car)), m_cdr(std::move(cdr)) {
++  // Both backends need the storage and relocation records. ARM lays out
++  // EE statics directly, without calling the x86 object-generator path.
++  data.resize(2 * POINTER_SIZE);
++  generate_item(m_car, 0);
++  generate_item(m_cdr, 4);
++}
+ 
+ int StaticPair::get_addr_offset() const {
+   return PAIR_OFFSET;
+ }
+ 
+ void StaticPair::generate(emitter::ObjectGenerator* gen) {
+-  data.resize(2 * POINTER_SIZE);  // size of pair
+-  generate_item(m_car, 0);
+-  generate_item(m_cdr, 4);
+   generate_structure(gen);
+ }
+ 

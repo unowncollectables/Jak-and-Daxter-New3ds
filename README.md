@@ -47,6 +47,9 @@ private kit’s code package or an install-ready download.
   and [fresh New Game evidence](checkpoints/private-training-route-proof/azahar-fresh-opening-evidence.json).
 - [Verification tool and tests](checkpoints/private-training-route-proof/README.md).
 - [Original pond crash fix and build guard](checkpoints/jak-training-original-pond-statics/README.md).
+- [Clean-machine build recovery](checkpoints/native-toolchain-recovery/README.md) and
+  [optional ARM compiler regression tests](checkpoints/native-static-pair-compiler/README.md).
+  These are source tools, not changes to the current test installer.
 - [Early renderer and extractor work](phase0/extractor-run.md),
   [Phase 0 scope](docs/phase0-scope.md), and [technical research](research/).
 
