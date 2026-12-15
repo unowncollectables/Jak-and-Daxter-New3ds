@@ -61,6 +61,9 @@ private kit’s code package or an install-ready download.
   The original punch now moves a valid strike volume in Azahar. This is an
   opt-in source checkpoint while frame pacing and crate contact are tested;
   it does not change the preview installer.
+- [Geyser Rock opaque draw culling](checkpoints/native-geyser-opaque-draw-culling/README.md).
+  Four fixed-camera Azahar comparisons matched every top-screen pixel while
+  removing off-screen draws. Handheld frame pacing is not verified.
 - [Original pond crash fix and build guard](checkpoints/jak-training-original-pond-statics/README.md).
 - [Clean-machine build recovery](checkpoints/native-toolchain-recovery/README.md) and
   [optional ARM compiler regression tests](checkpoints/native-static-pair-compiler/README.md).
