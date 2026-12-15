@@ -1,0 +1,45 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -3321 +3321,22 @@
+ }
++
++#include "native-sequence-actor-check.h"
++
++uint32_t gk_source_sequence_init_is_native(uint32_t type,uint32_t proc)
++{
++    const uint32_t b=gk_type_offset("sequenceB"),c=gk_type_offset("sequenceC");
++    if(!type||(type!=b&&type!=c)||!source_actor_span(proc,52))return 0;
++    const uint32_t stamp=source_actor_word(type-4u);
++    const uint32_t actual=source_actor_word(proc-4u);
++    const uint32_t fn=source_actor_word(type+60u);
++    if(stamp!=gk_type_offset("type")||actual!=type||!type_is_a(type,gk_type_offset("process"))) {
++        gk_logf("SOURCE original opening actor rejected type=%08lx stamp=%08lx actor=%08lx init=%08lx",
++                (unsigned long)type,(unsigned long)stamp,(unsigned long)actual,(unsigned long)fn);
++        return 0;
++    }
++    const uint32_t b_init=gk_func_value("(method init-from-entity! sequenceB)");
++    const uint32_t c_init=gk_func_value("(method init-from-entity! sequenceC)");
++    if(!source_sequence_actor_exact(type,fn,b,b_init,c,c_init))return 0;
++    gk_logf("SOURCE original opening %c actor bound to its compiled initializer",type==b?'B':'C');
++    return 1;
++}
+--- a/source/gkslice.s
++++ b/source/gkslice.s
+@@ -529376,4 +529376,15 @@
+ .Lgk2430_54:
+-	add r12, r10, r8
+-	blx r12
++    push {r0-r4, r12}
++    vpush {d0-d7}
++    mov r1, r7
++    bl gk_source_sequence_init_is_native
++    cmp r0, #0
++    vpop {d0-d7}
++    pop {r0-r4, r12}
++    beq .Lsource_seq_validate_stock
++    add r3, r11, #8
++    b .Lgk2430_75
++.Lsource_seq_validate_stock:
++    add r12, r10, r8
++    blx r12
+ .Lgk2430_55:
