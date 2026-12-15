@@ -1,0 +1,21 @@
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -1106,6 +1106,7 @@
+ 	return fopen(file_name, "rb");
+ }
+ 
++#include "native-str-layout.inc"
+ #include "native-str-read-reuse.inc"
+ 
+ #include "native-stock-common-text.inc"
+--- a/source/native-str-read-reuse.inc
++++ b/source/native-str-read-reuse.inc
+@@ -23,7 +23,7 @@
+        !file_name[0]||strlen(file_name)>=sizeof gk_str_reader.name)return 0;
+     if(!gk_str_reader.file||strcmp(gk_str_reader.name,file_name)){
+         gk_str_reader_close();
+-        FILE *f=str_open_file(file_name);
++        FILE *f=str_open_chunk_file(file_name);
+         if(!f)return 0;
+         if(read_to_host(f,(uint8_t*)gk_str_reader.index,sizeof gk_str_reader.index)){
+             fclose(f);
