@@ -46,6 +46,10 @@ private kit’s code package or an install-ready download.
 - [Training-route evidence](checkpoints/private-training-route-proof/azahar-training-evidence.json)
   and [fresh New Game evidence](checkpoints/private-training-route-proof/azahar-fresh-opening-evidence.json).
 - [Verification tool and tests](checkpoints/private-training-route-proof/README.md).
+- [Native Training source checkpoints](checkpoints/native-training-gait/README.md):
+  original visibility, grounded movement and authored walk-to-idle verified in
+  Azahar from a fresh New Game on December 15. These are source fixes, not a
+  new installer. Broader collision and respawn tests are still open.
 - [Original pond crash fix and build guard](checkpoints/jak-training-original-pond-statics/README.md).
 - [Clean-machine build recovery](checkpoints/native-toolchain-recovery/README.md) and
   [optional ARM compiler regression tests](checkpoints/native-static-pair-compiler/README.md).

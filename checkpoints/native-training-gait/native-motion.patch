@@ -1,0 +1,106 @@
+--- a/source/native-original-gameplay.inc
++++ b/source/native-original-gameplay.inc
+@@ -21,6 +21,78 @@
+     return isfinite(out[0])&&isfinite(out[1])&&isfinite(out[2]);
+ }
+ static unsigned source_hero_count;
++static AnimClip source_hero_clips[2][2];
++static unsigned source_hero_clip_active[2];
++static bool source_hero_walk_ready[2],source_hero_last_valid,source_hero_is_moving;
++static float source_hero_last_x,source_hero_last_z;
++static unsigned source_hero_still;
++static u64 source_hero_change_ticks;
++
++static void source_hero_motion_clear(void)
++{
++    for(unsigned i=0;i<2;++i){
++        for(unsigned c=0;c<2;++c)clipFree(&source_hero_clips[i][c]);
++        source_hero_clip_active[i]=0;
++        source_hero_walk_ready[i]=false;
++    }
++    source_hero_last_valid=source_hero_is_moving=false;
++    source_hero_still=0;
++    source_hero_change_ticks=0;
++}
++
++static void source_hero_motion_prepare(unsigned i,const char* walk_clip,const char* pack)
++{
++    Char* ch=&chars[i];
++    if(!ch->anim_loaded||!ch->tq)return;
++    clipSnapshot(ch,&source_hero_clips[i][0]);
++    ch->anim_loaded=false;
++    if(loadAnimFor(ch,pack,walk_clip)&&!strcmp(ch->clip,walk_clip)&&ch->frames>1&&ch->tq){
++        clipSnapshot(ch,&source_hero_clips[i][1]);
++        source_hero_walk_ready[i]=true;
++    }else if(ch->tq){
++        AnimClip rejected={0};clipSnapshot(ch,&rejected);clipFree(&rejected);
++    }
++    clipCommit(ch,&source_hero_clips[i][0]);
++    ch->skinned_once=false;
++    ch->t_override_on=true;
++    ch->t_override=0.f;
++}
++
++static void source_hero_motion_live(unsigned shown,const float pos[3])
++{
++    const u64 now=svcGetSystemTick();
++    if(source_hero_last_valid){
++        const float dx=pos[0]-source_hero_last_x,dz=pos[2]-source_hero_last_z;
++        const float d2=dx*dx+dz*dz;
++        if(d2>.001225f&&d2<9.f){
++            source_hero_still=0;
++            if(!source_hero_is_moving)source_hero_change_ticks=now;
++            source_hero_is_moving=true;
++        }else if(d2<.000324f||d2>=9.f){
++            if(source_hero_still<4u)++source_hero_still;
++            if(source_hero_still==4u&&source_hero_is_moving){
++                source_hero_is_moving=false;source_hero_change_ticks=now;
++            }
++        }
++    }
++    source_hero_last_valid=true;
++    source_hero_last_x=pos[0];source_hero_last_z=pos[2];
++    if(!source_hero_change_ticks)source_hero_change_ticks=now;
++    const float age=(float)((double)(now-source_hero_change_ticks)/268123480.0);
++    for(unsigned i=0;i<shown&&i<2u;++i){
++        Char* ch=&chars[i];
++        const unsigned want=source_hero_walk_ready[i]&&source_hero_is_moving;
++        const unsigned active=source_hero_clip_active[i];
++        if(want!=active&&source_hero_clips[i][want].tq){
++            clipSnapshot(ch,&source_hero_clips[i][active]);
++            clipCommit(ch,&source_hero_clips[i][want]);
++            source_hero_clip_active[i]=want;
++            ch->skinned_once=false;
++            if(i==0)gk_logf("SOURCE Training motion clip=%s",ch->clip);
++        }
++        ch->t_override=age;
++    }
++}
+ static void source_load_heroes(void)
+ {
+     source_hero_count=0;
+@@ -53,6 +125,8 @@
+            source_world_inline_textures("sidekick-opening-bc.j3dl",dax))
+             source_hero_count=2;
+     }
++    if(source_hero_count>0)source_hero_motion_prepare(0,"eichar-walk","sdmc:/jak3ds/eichar-training.j3da");
++    if(source_hero_count>1)source_hero_motion_prepare(1,"sidekick-walk","sdmc:/jak3ds/sidekick-training.j3da");
+     if(logFile){fprintf(logFile,"SOURCE VIEW hero meshes=%u\n",source_hero_count);fflush(logFile);}
+ }
+ static unsigned source_hero_state(uint32_t actor)
+@@ -97,6 +171,7 @@
+     if(source_world_id!=(int)stage)
+     {
+         if(source_world_rejected==(int)stage)return false;
++        source_hero_motion_clear();
+         if(source_world_id){C3D_FrameSync();unloadLevel();}
+         source_world_id=0;
+         const char *file="training-full-tfrag.j3dl";
+@@ -172,6 +247,7 @@
+                 (unsigned long)c,camera_ready,use_native,(unsigned long)root);
+     walk_tgt[0]=player[0];walk_tgt[1]=player[1]+1.25f;walk_tgt[2]=player[2];
+     unsigned show=source_hero_state(actor);
++    source_hero_motion_live(show,player);
+     if(source_world_frames==0&&logFile){fprintf(logFile,"SOURCE VIEW visible heroes=%u camera-native=%u distance2=%.3f sidekick-pptr=%lx sidekick=%lx\n",show,use_native,distance,(unsigned long)source_vs_word(actor+204),(unsigned long)source_vs_word(source_vs_word(actor+204)));fflush(logFile);}
+     /* Ownership and lifetime stay in the native game. A sleeping/unloaded
+        Daxter is not animated as if he were present. */
