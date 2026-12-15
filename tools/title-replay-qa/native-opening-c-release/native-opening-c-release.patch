@@ -1,0 +1,63 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -3342 +3342,37 @@
+ }
++
++/* The original B exit calls entity-birth-no-kill and then sends play-anim.
++ * A dead pool slot must not masquerade as C's current actor. Repair only
++ * the exact original entity's released link immediately before that call. */
++void gk_source_sequence_c_release_pending_link(uint32_t e,uint32_t sender)
++{
++    const uint32_t ct=gk_type_offset("sequenceC"),bt=gk_type_offset("sequenceB");
++    const uint32_t et=gk_type_offset("entity-actor");
++    if(!ct||!bt||!et||!source_actor_span(e,56)||!source_actor_span(sender,76)||
++       source_actor_word(sender-4u)!=bt||source_actor_word(e-4u)!=et||
++       source_actor_word(e+52u)!=ct||source_actor_word(e+44u)!=22138u||
++       source_actor_word(ct+60u)!=gk_func_value("(method init-from-entity! sequenceC)"))return;
++    const uint32_t link=source_actor_word(e+20u);
++    const uint32_t lv=source_actor_word(link+16u),p=source_actor_word(link+12u);
++    const int misty=gk_sym_index("misty"),active=gk_sym_index("active"),dead=gk_sym_index("dead");
++    if(misty<0||active<0||dead<0||!source_actor_span(link,64)||!source_actor_span(lv,48)||
++       source_actor_word(link+8u)!=e||source_actor_word(link+60u)!=22138u||
++       source_actor_word(lv)!=sym_cell_off(misty)||source_actor_word(lv+16u)!=sym_cell_off(active))return;
++    const uint32_t flags=source_actor_word(link+56u)&65535u;
++    gk_logf("SOURCE original B exit C link flags=%04lx proc=%08lx status=%08lx pid=%08lx entity=%08lx state=%08lx next=%08lx",
++            (unsigned long)flags,(unsigned long)p,(unsigned long)source_actor_word(p+32u),
++            (unsigned long)source_actor_word(p+36u),(unsigned long)source_actor_word(p+48u),
++            (unsigned long)source_actor_word(p+52u),(unsigned long)source_actor_word(p+72u));
++    if((flags&~8u)!=0||!source_actor_span(p,76)||source_actor_word(p+32u)!=sym_cell_off(dead)||
++       source_actor_word(p+36u)||source_actor_word(p+48u)!=GK_SYMTAB_OFF||
++       source_actor_word(p+52u)!=GK_SYMTAB_OFF||source_actor_word(p+72u)!=GK_SYMTAB_OFF)return;
++    const uint32_t empty=GK_SYMTAB_OFF;
++    memcpy(gk_ee_base+link+12u,&empty,sizeof empty);
++    gk_logf("SOURCE original B exit removed released sequence C pool link");
++}
++
++void gk_source_sequence_c_native_play_trace(uint32_t p,uint32_t do_play)
++{
++    gk_logf("SOURCE original C play-anim method proc=%08lx request=%08lx",
++            (unsigned long)p,(unsigned long)do_play);
++}
+--- a/source/gkslice.s
++++ b/source/gkslice.s
+@@ -1381405,4 +1381405,10 @@
+ .Lgk4973_308:
+-	add r12, r10, r3
+-	blx r12
++    push {r0-r3,r12}
++    vpush {d0-d7}
++    mov r1, r9
++    bl gk_source_sequence_c_release_pending_link
++    vpop {d0-d7}
++    pop {r0-r3,r12}
++    add r12, r10, r3
++    blx r12
+ .Lgk4973_309:
+@@ -1384541,2 +1384541,7 @@
+ .Lgk4983_0:
++    push {r0-r3,r12,lr}
++    vpush {d0-d7}
++    bl gk_source_sequence_c_native_play_trace
++    vpop {d0-d7}
++    pop {r0-r3,r12,lr}
+ .Lgk4983_1:
