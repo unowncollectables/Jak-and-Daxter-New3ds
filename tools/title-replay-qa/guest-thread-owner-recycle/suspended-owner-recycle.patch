@@ -1,0 +1,79 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -1893,6 +1893,7 @@
+ #define TH_STACK_TOP  GKF(32u)
+ #define TH_RREG       GKF(40u)  /* cpu-thread rreg[7], uint64 */
+ #define PR_STATUS     GKF(36u)  /* process fields */
++#define PR_PID        GKF(40u)
+ #define PR_MAIN       GKF(44u)
+ #define PR_TOP        GKF(48u)
+ #define PR_SFT        GKF(92u)  /* stack-frame-top */
+@@ -1907,6 +1908,7 @@
+ 	int running;
+ 	uint32_t retval;
+ 	uint32_t fn, pp, dead_on_return;
++	uint32_t owner_pid;  /* generation observed when this host stack was prepared */
+ 	uint32_t args[8];
+ } gt_rec;
+ 
+@@ -1932,20 +1934,49 @@
+ 	return i >= 0 ? sym_cell_off(i) : 0u;
+ }
+ 
++/* A process can be deactivated by a different process while its
++ * native stack is suspended. Never resume or retain that stale stack
++ * after the exact guest owner slot is released or assigned a new PID. */
++static bool gt_owner_expired(const gt_rec* r,uint32_t dead)
++{
++    if(r->running||!r->live||!r->owner_pid||
++       !source_actor_span(r->pp,PR_PID+4u))return false;
++    const uint32_t current=ee32(r->pp+PR_PID);
++    if(current)return current!=r->owner_pid;
++    return dead&&ee32(r->pp+PR_STATUS)==dead;
++}
++
+ static gt_rec* gt_find(uint32_t thread)
+ {
++    static uint32_t dead_sym,expired,pressure;
++    if(!dead_sym)dead_sym=gk_symoff("dead");
+ 	gt_rec* free_r = NULL;
+ 	for (int i = 0; i < GT_MAX; i++)
+ 	{
+-		if (gt_recs[i].thread == thread)
+-			return &gt_recs[i];
++        gt_rec* r=&gt_recs[i];
++        if(gt_owner_expired(r,dead_sym)){
++            if(expired++<8u)gk_logf("GK thread recycle released owner=%08lx saved-pid=%lu current-pid=%lu",
++                            (unsigned long)r->pp,(unsigned long)r->owner_pid,
++                            (unsigned long)ee32(r->pp+PR_PID));
++            r->live=0;r->owner_pid=0;
++        }
++		if (r->thread == thread)
++			return r;
+ 		if (!free_r && !gt_recs[i].running &&
+ 		    (gt_recs[i].thread == 0u || !gt_recs[i].live))
+ 			free_r = &gt_recs[i];
+ 	}
+ 	if (!free_r)
+ 	{
+-		gk_logf("GK thread TABLE-FULL thread=0x%lx", (unsigned long)thread);
++        if(++pressure<=8u||(pressure&255u)==0u){
++            unsigned zero_generation=0,running=0;
++            for(unsigned i=0;i<GT_MAX;++i){
++                running+=(unsigned)(gt_recs[i].running!=0);
++                zero_generation+=(unsigned)(gt_recs[i].owner_pid==0);
++            }
++            gk_logf("GK thread TABLE-FULL thread=0x%lx count=%lu running=%u unknown-owner=%u reclaimed=%lu",
++                    (unsigned long)thread,(unsigned long)pressure,running,zero_generation,(unsigned long)expired);
++        }
+ 		return NULL;
+ 	}
+ 	if (!free_r->stack)
+@@ -1975,6 +2006,7 @@
+ 	r->ctx.sp = (uint32_t)(uintptr_t)(r->stack + GT_STACK - 16u);
+ 	r->ctx.pc = (uint32_t)(uintptr_t)gt_entry;
+ 	r->ctx.lr = 0;
++    r->owner_pid=source_actor_span(r->pp,PR_PID+4u)?ee32(r->pp+PR_PID):0;
+ 	r->live = 1;
+ 	gk_thread_starts++;
+ }
