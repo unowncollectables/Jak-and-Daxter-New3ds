@@ -71,6 +71,9 @@ private kit’s code package or an install-ready download.
 - [Original Training crate spawning](checkpoints/native-training-crate-birth-guard/README.md).
   Original crates now initialize and draw in Azahar instead of loading as
   debug viewers. Close-range destruction is a separate test.
+- [Original Training crate collision](checkpoints/native-training-original-foreground-mesh/README.md).
+  The authored wood crate mesh now participates in normal collision in
+  Azahar, and a live crate broke and was removed during a gameplay replay.
 - [Original pond crash fix and build guard](checkpoints/jak-training-original-pond-statics/README.md).
 - [Clean-machine build recovery](checkpoints/native-toolchain-recovery/README.md) and
   [optional ARM compiler regression tests](checkpoints/native-static-pair-compiler/README.md).
