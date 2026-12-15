@@ -1,0 +1,158 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -10274,6 +10274,7 @@
+ }
+ 
+ static void source_misty_cloud_shader_release(void);
++static void source_open_bc_prefetch_release(void);
+ static void appExit(void)
+ {
+ 	if (walk_irrst_live)
+@@ -10285,6 +10286,7 @@
+ 	linearFree(vbo_data);
+ 	linearFree(ui_vbo);
+ 	C3D_RenderTargetDelete(boot_target);
++	source_open_bc_prefetch_release();
+ 	source_misty_cloud_shader_release();
+ 	shaderProgramFree(&program);
+ 	DVLB_Free(vshader_dvlb);
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -107,6 +107,8 @@
+     }
+     return all;
+ }
++#include "native-opening-bc-prefetch.inc"
++
+ static bool source_open_bc_cast_pose(unsigned part,unsigned artist,uint32_t ticks)
+ {
+     if(!opening_bc_cast_ok)return false;
+@@ -116,6 +118,9 @@
+     const struct opening_cue *span=opening_bc.spans+segment;
+     const float phase=fminf(fmaxf(0.f,(float)ticks/1024.f-(float)span->start/30.f),(span->value-1.f)/30.f);
+     const bool changed=opening_bc_pose_index!=(int)segment;
++    struct OpenBcPrefetch *job=&open_bc_prefetch;
++    const bool cached=changed && part<2u && source_open_bc_prefetch_poll(job) &&
++        job->ready && job->part==part && job->segment==segment && job->count==opening_count[part];
+     bool all=true;
+     for(unsigned i=0;i<opening_count[part];++i)
+     {
+@@ -129,7 +134,9 @@
+             const struct SourceOpenCast *a=opening_bc_models[part]+i;
+             snprintf(p,sizeof p,"sdmc:/jak3ds/%s-live-%s-%u.j3da",a->master,opening_tokens[part],segment);
+             snprintf(clip,sizeof clip,"%s-%s-intro-sequence-%s",a->master,part<2?"sidekick-human":"sage",opening_tokens[part]);
+-            if(!loadAnimFor(ch,p,clip)||ch->frames!=(int)span->value||ch->fps!=30.f
++            const bool loaded=cached ? loadAnimForBytes(ch,job->blob[i],job->size[i],clip)
++                                     : loadAnimFor(ch,p,clip);
++            if(!loaded||ch->frames!=(int)span->value||ch->fps!=30.f
+                ||strcmp(ch->clip,clip)!=0)
+             {
+                 if(ch->anim_loaded){AnimClip bad={0};clipSnapshot(ch,&bad);clipFree(&bad);}
+@@ -139,8 +146,10 @@
+         }
+         if(!ch->anim_loaded)all=false;
+     }
++    if(cached)source_open_bc_prefetch_clear(job);
++    source_open_bc_prefetch_next(part,segment+1u);
+     opening_bc_pose_index=(int)segment;
+-    if(changed&&all)gk_logf("SOURCE original opening %s %u: rendered-authored cast ready (%d)",opening_labels[part],segment,num_chars);
++    if(changed&&all)gk_logf("SOURCE original opening %s %u: rendered-authored cast ready (%d) prefetch=%u",opening_labels[part],segment,num_chars,(unsigned)cached);
+     return all;
+ }
+ bool gk_source_opening_bc_position(unsigned *part,uint32_t *out);
+--- /dev/null
++++ b/source/native-opening-bc-prefetch.inc
+@@ -0,0 +1,93 @@
++// One speculative next B/C segment; keep the retail animation decode on the
++// main thread and preserve synchronous fallback if the worker cannot help.
++enum { BC_PREFETCH_ACTORS=5, BC_PREFETCH_FILE_LIMIT=512*1024,
++       BC_PREFETCH_GROUP_LIMIT=2*1024*1024 };
++static struct OpenBcPrefetch {
++    Thread thread;
++    unsigned part, segment, count;
++    char paths[BC_PREFETCH_ACTORS][96];
++    u8 *blob[BC_PREFETCH_ACTORS];
++    size_t size[BC_PREFETCH_ACTORS];
++    bool ready;
++} open_bc_prefetch;
++
++static u8 *source_open_bc_prefetch_read(const char *path,size_t limit,size_t *len)
++{
++    FILE *f=fopen(path,"rb");
++    if(!f)return NULL;
++    u8 *buf=NULL;
++    if(fseek(f,0,SEEK_END)==0)
++    {
++        const long size=ftell(f);
++        if(size>=20 && (size_t)size<=limit && fseek(f,0,SEEK_SET)==0)
++        {
++            buf=malloc((size_t)size);
++            if(buf)
++            {
++                if(fread(buf,1,(size_t)size,f)==(size_t)size)*len=(size_t)size;
++                else {free(buf);buf=NULL;}
++            }
++        }
++    }
++    fclose(f);
++    return buf;
++}
++
++static void source_open_bc_prefetch_worker(void *arg)
++{
++    struct OpenBcPrefetch *job=arg;
++    size_t left=BC_PREFETCH_GROUP_LIMIT;
++    for(unsigned i=0;i<job->count;++i)
++    {
++        const size_t limit=left<BC_PREFETCH_FILE_LIMIT?left:BC_PREFETCH_FILE_LIMIT;
++        job->blob[i]=source_open_bc_prefetch_read(job->paths[i],limit,&job->size[i]);
++        if(!job->blob[i])return;
++        left-=job->size[i];
++    }
++    job->ready=true; // Read only after a successful threadJoin, never by polling this field.
++}
++
++static void source_open_bc_prefetch_clear(struct OpenBcPrefetch *job)
++{
++    for(unsigned i=0;i<BC_PREFETCH_ACTORS;++i)
++        free(job->blob[i]);
++    memset(job,0,sizeof *job);
++}
++
++// A zero-timeout join is both a completion test and a memory barrier.
++static bool source_open_bc_prefetch_poll(struct OpenBcPrefetch *job)
++{
++    if(!job->thread)return true;
++    if(threadJoin(job->thread,0)!=0)return false;
++    threadFree(job->thread);job->thread=NULL;
++    if(!job->ready)source_open_bc_prefetch_clear(job);
++    return true;
++}
++
++static void source_open_bc_prefetch_release(void)
++{
++    struct OpenBcPrefetch *job=&open_bc_prefetch;
++    if(job->thread)
++    {
++        if(threadJoin(job->thread,U64_MAX)!=0)return;
++        threadFree(job->thread);job->thread=NULL;
++    }
++    source_open_bc_prefetch_clear(job);
++}
++
++static void source_open_bc_prefetch_next(unsigned part,unsigned next)
++{
++    struct OpenBcPrefetch *job=&open_bc_prefetch;
++    if(part>=2u||next>=opening_bc.h.spans||aff_loader_core<0||
++       opening_count[part]>BC_PREFETCH_ACTORS)return;
++    if(job->count&&job->part==part&&job->segment==next)return;
++    if(!source_open_bc_prefetch_poll(job))return;
++    source_open_bc_prefetch_clear(job);
++    job->part=part;job->segment=next;job->count=opening_count[part];
++    for(unsigned i=0;i<job->count;++i)
++        snprintf(job->paths[i],sizeof job->paths[i],"sdmc:/jak3ds/%s-live-%s-%u.j3da",
++                 opening_bc_models[part][i].master,opening_tokens[part],next);
++    job->thread=threadCreate(source_open_bc_prefetch_worker,job,48u*1024u,
++                             0x30,aff_loader_core,false);
++    if(!job->thread)source_open_bc_prefetch_clear(job);
++}
