@@ -1,0 +1,6 @@
+# Native grouped collision bounds
+The port rebuilds the original collision group's bounding box from its transformed primitive spheres, authored collision masks, and caller-supplied padding. A single sphere with non-finite coordinates must not contaminate the box for other valid spheres. This change does not create new terrain or a substitute floor. It does not reconstruct an invalid joint transform.
+The C helper and ARM shim replace only the grouped add-to-bounding-box method. Apply the source transformer to the locally generated assembly, and compile and link both helpers. The host test exercises masked and nested groups, invalid sibling coordinates, empty groups and malformed group structure. The stub header is for the host test only; compile the production helper against the port's existing gklite.h.
+
+## Azahar verification
+The same ordinary-input replay that previously fell through the first Geyser Rock corridor stayed on the original ground with this change, while continuing to respond to movement and jump inputs. The replay completed 18,500 host frames. Because the fix eliminated the first respawn, the same tape did not take the old second post-respawn path; that corridor is being checked separately. This is a source checkpoint, not an installer or a physical New 3DS result.

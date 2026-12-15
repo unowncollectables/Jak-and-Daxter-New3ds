@@ -53,6 +53,10 @@ private kit’s code package or an install-ready download.
 - [Native Training respawn memory fix](checkpoints/native-training-respawn-memory/README.md):
   two falls now return Jak to playable ground in the Azahar replay. The
   underlying terrain collision holes still need a separate fix.
+- [Native Training collision bounds](checkpoints/native-training-finite-shape-bounds/README.md):
+  a grouped collision box no longer loses every valid sphere to one invalid joint.
+  The first Geyser Rock fall-through replay stayed grounded in Azahar. The second
+  corridor and physical New 3DS remain unverified; no new installer.
 - [Original pond crash fix and build guard](checkpoints/jak-training-original-pond-statics/README.md).
 - [Clean-machine build recovery](checkpoints/native-toolchain-recovery/README.md) and
   [optional ARM compiler regression tests](checkpoints/native-static-pair-compiler/README.md).
