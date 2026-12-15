@@ -1,0 +1,5 @@
+# Original dialogue on live opening A
+
+This checkpoint connects the existing native VAG playback module to the game's ordinary Sequence A PLAYSTR/STOP events. Use the three module files from source-cinematic-dialogue-v103 in the repository; the patch adds only the integration. The native audio sample clock feeds both the stock stream and its original camera. If the voice file or the audio service is unavailable, the old animation-only clock is preserved.
+
+In a cold Azahar New Game with a dedicated save directory and the original private VAG, the CSND path completed all 4,126,444 48 kHz decoded samples with no underrun reported, and the same run reached the Misty Island camera cue. The libretro audio capture matched a separately decoded original VAG with normalized correlation above 0.997 at eight reference windows from 0.25 to 60 seconds. The included verifier expects the exact private host stereo capture and independent 48 kHz mono raw decode; neither file is distributed. The first scene currently repeats afterward. Additional scenes, view/effect parity and physical 3DS verification are not part of this checkpoint.

@@ -1,0 +1,78 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11454,6 +11454,7 @@
+ #include "native-frame-window.h"
+ #include "gk-native-cpad.h"
+ #include "gk-native-card-reader.h"
++#include "gk-cinema-voice.h"
+ 
+ /* Observe the genuine typed progress process; don't advance its state. */
+ static uint32_t source_title_progress_mode(void)
+@@ -11588,6 +11589,7 @@
+ 			start_held = 0;
+ 		if (hud && !title_presented)
+ 			gk_call1((const void*)(gk_ee_base + hud), ee, 0, symtab, 0);
++		gk_cinema_voice_pump();
+ 		gk_call1(kdisp, ee, 0, symtab, 0);
+         if (!native_card_installed && gk_install_native_card_reader()) {
+             native_card_installed=true;
+@@ -12937,6 +12939,7 @@
+ 		logLine("TEARDOWN C3D_Fini done\n");
+ 		fflush(logFile);
+ 	}
++	gk_cinema_voice_exit();
+ 	gfxExit();
+ 	if (logFile)
+ 	{
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -15,6 +15,7 @@
+  * MIPS code: placed, counted, never run.
+  */
+ #include "gklite_dgo.h"
++#include "gk-cinema-voice.h"
+ #include "gkmanifest.h" /* GK_SYM_COUNT / GK_TYPE_COUNT (as gklite.c) */
+ 
+ #include <stdio.h>
+@@ -1513,7 +1514,7 @@
+ 	 * strpos (1024 units/sec, the rate the game's own anim math
+ 	 * expects: anim frame = pos * 0.05859375 at 60 fps) into
+ 	 * *sound-iop-info*, exactly where retail's DMA puts them.
+-	 * No audio is produced; this is the stream clock only. */
++	 * Opening A uses its original VAG sample clock when audio is available. */
+ 	static struct { int active; uint32_t id; uint32_t frames; } playstr;
+ 	if (port == 5)
+ 	{
+@@ -1531,6 +1532,12 @@
+ 				playstr.id = ee_rd32(msg + 4);
+                 source_startup_note_play(nm,48u,playstr.id);
+                 source_opening_a_voice=memcmp(nm,"sage-intro-sequence-a",sizeof("sage-intro-sequence-a"))==0?playstr.id:0;
++                if(source_opening_a_voice){
++                    FILE *f=str_open_file("SAISA.VAG");
++                    if(!f)f=fopen("sdmc:/jak3ds/VAG/SAISA.VAG","rb");
++                    if(!f)gk_logf("CINE VOICE original SAISA missing; animation clock only");
++                    gk_cinema_voice_start(f,"SAISA");
++                } else gk_cinema_voice_stop();
+ 				playstr.frames = 0;
+ 				gk_logf("PLAYSTR start id=0x%lx name=%s",
+ 				        (unsigned long)playstr.id, nm);
+@@ -1539,6 +1546,7 @@
+ 			{
+ 				playstr.active = 0;
+                 source_startup_note_stop();
++                if(source_opening_a_voice)gk_cinema_voice_stop();
+                 source_opening_a_voice=0;
+ 				gk_logf("PLAYSTR stop name=%s", nm);
+ 			}
+@@ -1555,7 +1563,10 @@
+ 			 * from the basic's value, verified against the
+ 			 * boot-time -1 sitting in strpos). */
+ 			ee_wr32(info + 20, playstr.id);
+-			ee_wr32(info + 16, (playstr.frames * 1024u) / 60u);
++            uint32_t pos;
++            if(!source_opening_a_voice||!gk_cinema_voice_clock(&pos))
++                pos=(playstr.frames*1024u)/60u;
++            ee_wr32(info+16u,pos);
+ 		}
+ 	}
+ 	if (port != 3)
