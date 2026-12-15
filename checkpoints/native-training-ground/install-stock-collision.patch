@@ -1,0 +1,24 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11459,6 +11459,9 @@
+ #include "native-source-opening-camera.inc"
+ #include "native-source-opening-bc-camera.inc"
+ #include "native-original-gameplay.inc"
++extern bool gk_install_native_background(void);
++extern bool gk_install_native_moving_sphere(void);
++extern bool gk_install_native_primitive_sweep(void);
+ #include "native-frame-window.h"
+ #include "gk-native-cpad.h"
+ #include "gk-native-card-reader.h"
+@@ -11577,6 +11580,11 @@
+     JakFrameWindow native_perf={0};
+     logLine(gk_install_native_cpad()?"SOURCE verified pad service installed\n":
+                                     "SOURCE native pad service retained or unavailable\n");
++    const bool stock_bg=gk_install_native_background();
++    const bool stock_mv=gk_install_native_moving_sphere();
++    const bool stock_sweep=gk_install_native_primitive_sweep();
++    gk_logf("SOURCE original collision background=%u moving-sphere=%u primitive-sweep=%u",
++             stock_bg,stock_mv,stock_sweep);
+     uint32_t last_progress_mode=UINT32_MAX;
+ 	int font_done = 0;
+ 	int title_presented = 0;

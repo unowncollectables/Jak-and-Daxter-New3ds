@@ -1,0 +1,20 @@
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -103,6 +103,17 @@
+ 	return cell;
+ }
+ 
++/* Resolve the compiler's exact registered type or an already-linked
++ * original DGO object type. Never create a placeholder for collision. */
++uint32_t gk_dgo_find_linked_type(const char *name)
++{
++    uint32_t t=gk_type_offset(name);
++    if(t)return t;
++    for(int i=0;i<intern_type_count;++i)
++        if(!strcmp(intern_types[i].name,name))return intern_types[i].type_off;
++    return 0;
++}
++
+ static uint32_t type_off_intern(const char* name, int* created)
+ {
+ 	*created = 0;
