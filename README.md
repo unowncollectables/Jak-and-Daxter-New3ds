@@ -26,6 +26,14 @@ return. Earlier [hardware measurements](phase0/hardware-verdict-build2.md)
 were for a terrain renderer prototype, not this playable build or a
 60 FPS claim.
 
+### Latest private test: 64868
+
+The exact private Builder package passed the Misty Island opening through
+its coastline cue and first Sage scene in Azahar, with the original moving
+clouds and clip prefetch. A separate Geyser Rock replay verified walking,
+jumping, landing, and punching. Handheld performance is not yet verified.
+See the [combined source and test notes](checkpoints/native-combined-64868/README.md).
+
 ## Bring your own game files
 
 Use your own legally obtained PS2 disc. The reference pressing is the
