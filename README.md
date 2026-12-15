@@ -64,6 +64,10 @@ private kit’s code package or an install-ready download.
 - [Geyser Rock opaque draw culling](checkpoints/native-geyser-opaque-draw-culling/README.md).
   Four fixed-camera Azahar comparisons matched every top-screen pixel while
   removing off-screen draws. Handheld frame pacing is not verified.
+- [Training actor-work feedback](checkpoints/native-training-actor-work-feedback/README.md).
+  On the matched Azahar route, frame intervals fell from about 67 ms to
+  50 ms while the original punch collision still worked. Handheld timing
+  and a new installer are not verified.
 - [Original pond crash fix and build guard](checkpoints/jak-training-original-pond-statics/README.md).
 - [Clean-machine build recovery](checkpoints/native-toolchain-recovery/README.md) and
   [optional ARM compiler regression tests](checkpoints/native-static-pair-compiler/README.md).
