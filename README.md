@@ -50,6 +50,9 @@ private kit’s code package or an install-ready download.
 - [Clean-machine build recovery](checkpoints/native-toolchain-recovery/README.md) and
   [optional ARM compiler regression tests](checkpoints/native-static-pair-compiler/README.md).
   These are source tools, not changes to the current test installer.
+- [Verified original title text source](checkpoints/native-title-glyph-recovery/README.md).
+  Azahar shows the blinking original prompt; menu handoff and a new
+  combined installer are not yet verified.
 - [Early renderer and extractor work](phase0/extractor-run.md),
   [Phase 0 scope](docs/phase0-scope.md), and [technical research](research/).
 
