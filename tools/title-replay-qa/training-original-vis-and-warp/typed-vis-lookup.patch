@@ -1,0 +1,56 @@
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -1275,4 +1275,47 @@
+ }
+ 
++/* A quoted symbol from a separately linked DGO can be formatted as its
++ * decimal EE cell. Recover the *actual* interned filename stem at this
++ * specialized VIS bridge, never guess a level or accept a numeric alias. */
++static int ramdisk_restore_vis_symbol(char *name,size_t capacity)
++{
++	if (!gk_ee_base || !name || capacity<6u)
++		return 0;
++	const size_t length=strlen(name);
++	if (length<5u || strcasecmp(name+length-4u,".VIS"))
++		return 0;
++	uint32_t cell=0;
++	for (size_t i=0;i<length-4u;++i) {
++		const unsigned d=(unsigned char)name[i]-'0';
++		if (d>9u || cell>(GK_SYMTAB_END-d)/10u)
++			return 0;
++		cell=10u*cell+d;
++	}
++	if (cell<GK_SYMTAB_OFF+GK_SYM_RESERVED*GK_SYM_SLOT ||
++	    cell>=GK_SYMTAB_END || (cell&(GK_SYM_SLOT-1u)))
++		return 0;
++	const uint32_t str=ee_rd32(cell+GK_SYMSTR_DELTA);
++	const uint32_t tag=gk_type_offset("string");
++	if (!tag || str<GK_SYMSTR_STR_OFF+4u || str>=GK_SYMSTR_STR_END-4u ||
++	    (str&3u) || ee_rd32(str-4u)!=tag)
++		return 0;
++	const uint32_t n=ee_rd32(str+GK_STR_LEN);
++	if (!n || n>8u || n+5u>capacity || str+GK_STR_CHARS+n>=GK_SYMSTR_STR_END)
++		return 0;
++	const char *stem=(const char *)(gk_ee_base+str+GK_STR_CHARS);
++	if (stem[n])
++		return 0;
++	for (uint32_t i=0;i<n;++i) {
++		const unsigned char c=(unsigned char)stem[i];
++		if (!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')))
++			return 0;
++	}
++	memcpy(name,stem,n);
++	memcpy(name+n,".VIS",5);
++	gk_logf("RAMDISK original visibility name %s restored from interned symbol %lx",
++	        name,(unsigned long)cell);
++	return 1;
++}
++
+ uint32_t bridge_rpc_call(uint32_t port, uint32_t fno, uint32_t async_,
+                          uint32_t send_off, uint32_t send_size,
+@@ -1339,4 +1382,5 @@
+ 				}
+ 			}
++			(void)ramdisk_restore_vis_symbol(name, sizeof(name));
+ 			/* staged files carry the uppercase ISO name
+ 			 * (vi1.VIS -> VI1.VIS), as dgo_make_path does */
