@@ -1,0 +1,64 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -381,7 +381,7 @@
+ // upload / sampling from the log alone; the photo is a bonus
+ // now, not a dependency (four runs produced none).
+ #ifndef JAK_PACKAGE_BUILD
+-#define JAK_PACKAGE_BUILD 64932
++#define JAK_PACKAGE_BUILD 64933
+ #endif
+ #define BUILD_NUM JAK_PACKAGE_BUILD
+ #define TEXPROBE_ENABLE 0 /* B44 canary: backdrop-gap stayed clear; park overlay */
+--- a/source/native-source-training-power-cell.inc
++++ b/source/native-source-training-power-cell.inc
+@@ -20,9 +20,13 @@
+     mIdent(c->attach_off);
+     if(loadMercFor(c,"sdmc:/jak3ds/fuel-cell-lod0.j3dm",c->name)&&
+        loadAnimFor(c,"sdmc:/jak3ds/fuel-cell-lod0.j3da","fuel-cell-idle")&&
+-       c->frames==31&&c->joints==10&&c->bones==10&&c->vcount==899&&c->icount==2160&&c->dcount==2&&
++       // The source has 10 joints and 10 mesh bones; loadAnimFor
++       // reserves the extra identity slot in the actual palette.
++       c->frames==31&&c->joints==10&&c->bones==c->joints+1&&c->vcount==899&&c->icount==2160&&c->dcount==2&&
+        !strcmp(c->clip,"fuel-cell-idle")&&source_world_inline_textures("fuel-cell-lod0.j3dl",c))
+         source_cell_char=slot;
++    if(bare_scene)gk_logf("SOURCE original D2 Beach cell assets valid=%u frames=%d joints=%d palette=%d",
++                         source_cell_char>=0,c->frames,c->joints,c->bones);
+ }
+ static void source_power_cell_load(void){source_power_cell_load_mode(false);}
+ 
+@@ -44,7 +48,11 @@
+     }
+     const uint32_t candidate=gk_call1(gk_ee_base+lookup,gk_ee_base,0,GK_SYMTAB_OFF,name);
+     if(!source_vs_span(candidate,56u)||source_vs_word(candidate-4u)!=actor||
+-       source_vs_word(candidate+52u)!=cell)return 0;
++       source_vs_word(candidate+52u)!=cell){
++        static bool reported_missing;
++        if(!reported_missing){reported_missing=true;gk_logf("SOURCE original D2 Beach cell lookup unresolved=%lx",(unsigned long)candidate);}
++        return 0;
++    }
+     const uint32_t link=source_vs_word(candidate+20u),level=source_vs_word(link+16u);
+     if(!source_vs_span(link,64u)||source_vs_word(link+8u)!=candidate||
+        !source_vs_span(level,284u)||source_vs_word(level)!=source_lv_symbol("beach"))return 0;
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -1805,6 +1805,20 @@
+ 		gk_logf("GK format-real BADFMT off=0x%lx", (unsigned long)fmt_off);
+ 		return 0;
+ 	}
++    static const char repeated_probe[]=
++        "ERROR: Illegal collide-shape-prim type passed to collide-shape-prim::add-fg-prim-using-y-probe!~%";
++    /* One stock probe can emit this same text thousands of times per
++       visit. Keep the first failures and periodic counts, omit formatting
++       and SD traffic for duplicates. Preserve the original return value. */
++    if((dest==0||dest==GK_SYMTAB_OFF+GK_SYM_SLOT)&&
++       fmt_len==sizeof(repeated_probe)-1u&&!memcmp(fmt,repeated_probe,sizeof(repeated_probe)-1u)){
++        static uint32_t repeated;
++        if(++repeated>4u){
++            if(!(repeated&1023u))
++                gk_logf("ERROR: unresolved foreground y-probe; cumulative repeats=%lu",(unsigned long)repeated);
++            return (uint32_t)sizeof(repeated_probe)-2u;
++        }
++    }
+ 	uint32_t args[6] = { a0, a1, a2, a3, a4, a5 };
+ 	int ai = 0;
+ 	char out[256];
