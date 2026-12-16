@@ -1,0 +1,137 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -533,7 +533,20 @@
+ // and never touches it).
+ static DVLB_s* vshader_dvlb;
+ static shaderProgram_s program;
+-static int uLoc_projection, uLoc_modelView;
++static int uLoc_projection, uLoc_modelView, uLoc_uvScale;
++static bool source_uv_short;
++static void source_uv_mode(bool packed)
++{
++    if(source_uv_short==packed)return;
++    source_uv_short=packed;
++    C3D_AttrInfo *attr=C3D_GetAttrInfo();
++    AttrInfo_Init(attr);
++    AttrInfo_AddLoader(attr,0,GPU_FLOAT,3);
++    AttrInfo_AddLoader(attr,1,packed?GPU_SHORT:GPU_FLOAT,2);
++    AttrInfo_AddLoader(attr,2,GPU_FLOAT,3);
++    const float scale=packed?0.000244140625f:1.0f;
++    C3D_FVUnifSet(GPU_VERTEX_SHADER,uLoc_uvScale,scale,scale,1.0f,1.0f);
++}
+ static C3D_Mtx projection;
+ static C3D_RenderTarget* boot_target = NULL;
+ 
+@@ -998,6 +1011,8 @@
+ 
+ 	uLoc_projection = shaderInstanceGetUniformLocation(program.vertexShader, "projection");
+ 	uLoc_modelView  = shaderInstanceGetUniformLocation(program.vertexShader, "modelView");
++    uLoc_uvScale=shaderInstanceGetUniformLocation(program.vertexShader,"uvScale");
++    C3D_FVUnifSet(GPU_VERTEX_SHADER,uLoc_uvScale,1.0f,1.0f,1.0f,1.0f);
+ 
+ 	C3D_AttrInfo* attrInfo = C3D_GetAttrInfo();
+ 	AttrInfo_Init(attrInfo);
+@@ -7896,7 +7911,10 @@
+ 				               // draws can fill the command buffer
+ 				C3D_BufInfo* bufInfo = C3D_GetBufInfo();
+ 				BufInfo_Init(bufInfo);
+-				BufInfo_Add(bufInfo, ch->verts, sizeof(vertex), 3, 0x210);
++                const SourcePackedTerrainVertex *packed=geyser_cull?source_geyser_packed[c]:NULL;
++                source_uv_mode(packed!=NULL);
++                if(packed)BufInfo_Add(bufInfo,packed,sizeof(*packed),3,0x210);
++                else BufInfo_Add(bufInfo,ch->verts,sizeof(vertex),3,0x210);
+ 				if (use_vis && use_cull && ch->vruns)
+ 				{
+ 					// Build 28 coalescing (B27 verdict's named
+@@ -8049,6 +8067,7 @@
+ 				}
+ 			}
+ 		}
++        source_uv_mode(false);
+         source_sandover_draw_report();
+         if(training_profile_armed){
+             training_profile_cast_stamp=svcGetSystemTick();
+--- a/source/vshader.v.pica
++++ b/source/vshader.v.pica
+@@ -6,7 +6,7 @@
+ ; story this skeleton needs.
+ 
+ ; Uniforms
+-.fvec projection[4], modelView[4]
++.fvec projection[4], modelView[4], uvScale
+ 
+ ; Constants
+ .constf myconst(0.0, 1.0, 0.0, 0.0)
+@@ -39,7 +39,7 @@
+ 	dp4 outpos.z, projection[2], r1
+ 	dp4 outpos.w, projection[3], r1
+ 
+-	mov outtc0, intex
++	mul outtc0, uvScale, intex
+ 	mov outclr.xyz, inclr
+ 	mov outclr.w,   ones
+ 
+--- a/source/native-geyser-static-draw-cull.inc
++++ b/source/native-geyser-static-draw-cull.inc
+@@ -11,12 +11,53 @@
+     uint16_t base,count;
+ } source_geyser_draw_groups[MAX_CHUNKS];
+ static bool source_geyser_draw_active;
++typedef struct {float position[3]; int16_t texcoord[2]; float color[3];} SourcePackedTerrainVertex;
++_Static_assert(sizeof(SourcePackedTerrainVertex)==28,"packed terrain stride");
++static SourcePackedTerrainVertex *source_geyser_packed[MAX_CHUNKS];
++static void source_geyser_qa_pack(void)
++{
++    /* Test-only path. Keep CPU vertices and exact original fallback. */
++    FILE *flag=fopen("sdmc:/jak3ds/.qa-packed-uv","rb");
++    if(!flag)return;
++    fclose(flag);
++    unsigned groups=0,verts=0;
++    for(int c=0;c<num_chunks;c++){
++        const j3d_chunk *ch=chunks+c;
++        if(!ch->verts||!ch->vcount||ch->vcount>SOURCE_GEYSER_VERTS)continue;
++        bool exact=true;
++        for(unsigned i=0;i<ch->vcount&&exact;i++){
++            for(unsigned axis=0;axis<2;axis++){
++                float orig=ch->verts[i].texcoord[axis], k=orig*4096.0f;
++                if(!isfinite(k)||k<-32768.0f||k>32767.0f){exact=false;break;}
++                float back=(float)(int16_t)k*0.000244140625f;
++                if(memcmp(&orig,&back,sizeof orig)){exact=false;break;}
++            }
++        }
++        if(!exact)continue;
++        size_t bytes=sizeof(SourcePackedTerrainVertex)*(size_t)ch->vcount;
++        SourcePackedTerrainVertex *new=linearAlloc(bytes);
++        if(!new)continue;
++        for(unsigned i=0;i<ch->vcount;i++){
++            memcpy(new[i].position,ch->verts[i].position,sizeof new[i].position);
++            memcpy(new[i].color,ch->verts[i].color,sizeof new[i].color);
++            for(unsigned axis=0;axis<2;axis++)new[i].texcoord[axis]=(int16_t)(ch->verts[i].texcoord[axis]*4096.0f);
++        }
++        if(R_FAILED(GSPGPU_FlushDataCache(new,bytes))){linearFree(new);continue;}
++        source_geyser_packed[c]=new;
++        groups++;verts+=ch->vcount;
++    }
++    gk_logf("TRAIN UV QA chunks=%u vertices=%u potential_bytes_saved=%u\n",groups,verts,verts*4u);
++}
+ #ifdef JAK_GEYSER_CULL_QA
+ static unsigned source_geyser_draw_skipped,source_geyser_tri_skipped;
+ #endif
+ static void source_geyser_draw_reset(void)
+ {
+     source_geyser_draw_active=false;
++    for(unsigned c=0;c<MAX_CHUNKS;c++){
++        if(source_geyser_packed[c])linearFree(source_geyser_packed[c]);
++        source_geyser_packed[c]=NULL;
++    }
+ #ifdef JAK_GEYSER_CULL_QA
+     source_geyser_draw_skipped=source_geyser_tri_skipped=0;
+ #endif
+@@ -53,6 +94,7 @@
+         }
+     }
+     source_geyser_draw_active=n==SOURCE_GEYSER_DRAWS&&marked>0;
++    if(source_geyser_draw_active)source_geyser_qa_pack();
+     return source_geyser_draw_active;
+ }
+ static inline bool source_geyser_draw_visible(int c,unsigned j,const j3d_chunk *ch,
