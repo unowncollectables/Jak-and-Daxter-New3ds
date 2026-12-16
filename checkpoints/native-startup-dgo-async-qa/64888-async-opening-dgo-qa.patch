@@ -1,0 +1,251 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11615,6 +11615,8 @@
+ 		fflush(logFile);
+ 	uint32_t frames = 0;
+     JakFrameWindow native_perf={0};
++    uint64_t boot_profile_last=svcGetSystemTick();
++    unsigned boot_profile_budget=32;
+     logLine(gk_install_native_cpad()?"SOURCE verified pad service installed\n":
+                                     "SOURCE native pad service retained or unavailable\n");
+     const bool stock_joints=gk_install_native_world_joints();
+@@ -11629,9 +11631,11 @@
+ 	int font_done = 0;
+ 	int title_presented = 0;
+     bool native_card_installed=false;
++    gk_dgo_tail_set_core(aff_loader_core);
+     source_startup_read_request(0u,0u);
+ 	while (aptMainLoop())
+ 	{
++		const uint64_t boot_begin=svcGetSystemTick();
+ 		hidScanInput();
+ 		if (hud && !title_presented)
+ 			gk_call1((const void*)(gk_ee_base + hud), ee, 0, symtab, 0);
+@@ -11659,7 +11663,9 @@
+         }
+ 		gs_frame* f = gs_last_frame();
+         unsigned timing_scene=title_presented?5u:0u;
++        const uint64_t boot_picture=svcGetSystemTick();
+         const bool startup=source_render_startup_picture(atwait,ee,symtab,&timing_scene);
++        const uint64_t boot_after_picture=svcGetSystemTick();
+         const float film_time=(float)frames/60.f;
+         const bool authored_a=!startup&&mode==UINT32_MAX&&source_render_opening_a(film_time);
+         const bool authored_bc=!startup&&!authored_a&&mode==UINT32_MAX&&source_render_opening_bc(film_time);
+@@ -11681,6 +11687,17 @@
+             gfxScreenSwapBuffers(GFX_TOP, false);
+             gspWaitForVBlank();
+         }
++        const uint64_t boot_end=svcGetSystemTick();
++        if(boot_profile_budget&&timing_scene<=4&&boot_end-boot_profile_last>JAK_PERF_HZ/10){
++            --boot_profile_budget;
++            const double ms=1000.0/(double)JAK_PERF_HZ;
++            gk_logf("QA BOOT SPIKE f=%lu s=%u elapsed=%.2f gap=%.2f pre=%.2f dispatch=%.2f before_picture=%.2f picture=%.2f after=%.2f",
++                (unsigned long)frames,timing_scene,(boot_end-boot_profile_last)*ms,(boot_begin-boot_profile_last)*ms,
++                (native_start-boot_begin)*ms,training_dispatch_work*ms,
++                (boot_picture-native_start-training_dispatch_work)*ms,(boot_after_picture-boot_picture)*ms,
++                (boot_end-boot_after_picture)*ms);
++        }
++        boot_profile_last=boot_end;
+         if(logFile){
+             JakFrameStats timing;
+             if(jak_frame_sample(&native_perf,timing_scene,svcGetSystemTick(),&timing)){
+@@ -11740,6 +11757,7 @@
+ 			liveLoadFont(ee, symtab); /* Build 82: font only, no GAME.CGO reload */
+ 		}
+ 	}
++    gk_dgo_tail_drain();
+ 	snprintf(buf, sizeof(buf), "LIVE end frames=%lu\n", (unsigned long)frames);
+ 	logLine(buf);
+ 	if (logFile)
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -1091,6 +1091,7 @@
+ #define DGORPC_MAX_OBJS 64
+ static struct {
+ 	int active;
++	bool from_sd;
+ 	FILE* file;             /* Build 84 attempt 5: streamed, not a
+ 	                         * whole-file host copy -- VI1.DGO is
+ 	                         * 11 MB and the whole-file malloc failed
+@@ -1138,6 +1139,80 @@
+ 	        (unsigned long)dest, result == 0 ? "done" : "more");
+ }
+ 
++/* Test the stock asynchronous DGO receipt only for the measured final
++ * VI1 object. The worker owns a separate read handle and the guest staging span until join.
++ * Main alone owns port replies, object publication, and linking. */
++static struct {
++    Thread worker;
++    uint32_t dest, bytes, offset, msg, idx;
++    uint32_t got;
++    Result open_result, read_result;
++    uint64_t start;
++    int rc;
++} dgo_tail;
++static int dgo_tail_core=-1;
++
++void gk_dgo_tail_set_core(int core){dgo_tail_core=core;}
++
++static void dgo_tail_work(void *unused)
++{
++    (void)unused;
++    Handle h=0;
++    dgo_tail.open_result=FSUSER_OpenFileDirectly(&h,ARCHIVE_SDMC,fsMakePath(PATH_EMPTY,""),
++        fsMakePath(PATH_ASCII,"/jak3ds/VI1.DGO"),FS_OPEN_READ,0);
++    if(R_FAILED(dgo_tail.open_result))return;
++    dgo_tail.read_result=FSFILE_Read(h,&dgo_tail.got,dgo_tail.offset,
++        gk_ee_base+dgo_tail.dest,dgo_tail.bytes);
++    FSFILE_Close(h);
++    dgo_tail.rc=R_SUCCEEDED(dgo_tail.read_result)&&dgo_tail.got==dgo_tail.bytes?0:-1;
++}
++
++static uint32_t dgo_tail_finish(bool block)
++{
++    if(!dgo_tail.worker)return 0;
++    if(threadJoin(dgo_tail.worker,block?UINT64_MAX:0)!=0)return 1;
++    threadFree(dgo_tail.worker);
++    dgo_tail.worker=NULL;
++    const uint32_t us=(uint32_t)((svcGetSystemTick()-dgo_tail.start)*1000000u/268123480u);
++    gk_logf("QA DGO ASYNC end us=%lu rc=%d block=%u open=%08lx read=%08lx got=%lu",
++        (unsigned long)us,dgo_tail.rc,(unsigned)block,(unsigned long)dgo_tail.open_result,
++        (unsigned long)dgo_tail.read_result,(unsigned long)dgo_tail.got);
++    if(dgo_tail.rc!=0){
++        dgo_tail.rc=dgorpc_stage(dgo_tail.idx,dgo_tail.dest);
++        gk_logf("QA DGO ASYNC sync fallback rc=%d",dgo_tail.rc);
++    }
++    if(dgo_tail.rc!=0)dgorpc_stage_error(dgo_tail.msg);
++    else {
++        dgorpc_respond(dgo_tail.msg,dgo_tail.idx,dgo_tail.dest);
++        dgorpc.next++;
++    }
++    return 0;
++}
++
++void gk_dgo_tail_drain(void){(void)dgo_tail_finish(true);}
++
++static uint32_t bridge_rpc_busy(uint32_t port)
++{
++    return port==3u?dgo_tail_finish(false):0;
++}
++
++static bool dgo_tail_begin(uint32_t msg,uint32_t idx,uint32_t dest)
++{
++    const uint32_t bytes=64u+dgorpc.size[idx];
++    if(dgo_tail_core<0||dgo_tail.worker||!dgorpc.file||!dgorpc.from_sd||
++       strcasecmp(dgorpc.name,"vi1.DGO")||bytes!=7479472u||
++       dest>GK_EE_SIZE||bytes>GK_EE_SIZE-dest||
++       fseek(dgorpc.file,(long)dgorpc.off[idx],SEEK_SET)!=0)return false;
++    dgo_tail.offset=dgorpc.off[idx]; dgo_tail.bytes=bytes;
++    dgo_tail.got=0; dgo_tail.open_result=dgo_tail.read_result=-1;
++    dgo_tail.dest=dest; dgo_tail.msg=msg; dgo_tail.idx=idx;
++    dgo_tail.start=svcGetSystemTick(); dgo_tail.rc=-1;
++    dgo_tail.worker=threadCreate(dgo_tail_work,NULL,48u*1024u,0x31,dgo_tail_core,false);
++    if(!dgo_tail.worker)return false;
++    gk_logf("QA DGO ASYNC begin bytes=%lu dest=%08lx",(unsigned long)bytes,(unsigned long)dest);
++    return true;
++}
++
+ /* Build 84 attempt 5: helpers for the RPC-LOAD-STR server. */
+ 
+ /* Open a game data file the same way the DGO shim does: the
+@@ -1401,7 +1476,8 @@
+ 		 * Synchronous: rpc-busy? reports not-busy, so the
+ 		 * game's waiting-for-iop-to-ee path in update-vis!
+ 		 * completes on its next frame, as designed. */
+-		uint32_t msg = send_off ? send_off : recv_off;
++		if(dgo_tail.worker)gk_dgo_tail_drain();
++	uint32_t msg = send_off ? send_off : recv_off;
+ 		if (!msg || msg + 32 > GK_EE_SIZE)
+ 			return 0;
+ 		if (fno == 1)
+@@ -1808,6 +1884,7 @@
+ 			return 0;
+ 		}
+ 		FILE* f = fopen(path, "rb");
++		dgorpc.from_sd=(f!=NULL);
+ 		if (!f && strncmp(path, "sdmc:/jak3ds/", 13) == 0)
+ 		{
+ 			char alt[128];
+@@ -1895,6 +1972,7 @@
+ 		uint32_t idx = dgorpc.next;
+ 		int last = (idx + 1 >= dgorpc.nobj);
+ 		uint32_t dest = last ? dgorpc.bt : ((idx & 1) ? dgorpc.b2 : dgorpc.b1);
++		if(last&&async_&&dgo_tail_begin(msg,idx,dest))return 0;
+ 		if (dgorpc_stage(idx, dest) != 0)
+ 		{
+ 			dgorpc_stage_error(msg);
+@@ -1981,6 +2059,7 @@
+ 	 * directly, the C bridge read those from the stack. */
+ 	gk_set_sym_value("rpc-call",
+ 	                 (uint32_t)(uintptr_t)gk_rpc_call_wrap - base);
++	gk_set_sym_value("rpc-busy?",(uint32_t)(uintptr_t)bridge_rpc_busy-base);
+ 	gk_set_sym_value("cpad-open",
+ 	                 (uint32_t)(uintptr_t)bridge_cpad_open - base);
+ 	gk_set_sym_value("cpad-get-data",
+--- a/source/gklite_dgo.h
++++ b/source/gklite_dgo.h
+@@ -127,5 +127,7 @@
+ /* Register the dgo-load bridge symbol. Call once from gk_init
+  * after the other bridge registrations. */
+ void gk_dgo_register(void);
++void gk_dgo_tail_drain(void);
++void gk_dgo_tail_set_core(int core);
+ 
+ #endif
+--- a/source/native-startup-picture.inc
++++ b/source/native-startup-picture.inc
+@@ -169,39 +169,50 @@
+ static bool source_startup_picture_setup(unsigned s)
+ {
+     if(startup_disabled&(1u<<s))return false;
++    const u64 setup0=svcGetSystemTick();
++    u64 teardown=0, tex=0, geometry=0, effects=0, actors=0;
+     if(!source_startup_camera_load(s))goto fail;
++    const u64 camera=svcGetSystemTick()-setup0;
+     const bool same_stage=source_world_id==(int)startup_stage&&startup_picture.sequence>0&&s>0;
+     if(same_stage)gk_logf("START COAST reused seq=%u",s);
+     if(!same_stage){
++        u64 step=svcGetSystemTick();
+         if(source_world_id){C3D_FrameSync();source_title_sky_release();native_title_wave.mesh=NULL;unloadLevel();source_world_id=0;}
++        teardown=svcGetSystemTick()-step;step=svcGetSystemTick();
+         const char *asset=s?"village1-opening.j3dl":"title-original-set.j3dl";
+         if(s&&source_world_inline_textures("title-village1-water.j3dl",NULL))asset="title-village1-water.j3dl";
+         else if(!source_world_inline_textures(asset,NULL))goto fail;
+         source_world_id=(int)startup_stage;
+         snprintf(cfg_data,sizeof cfg_data,"%s",asset);
+         vstream_on=false;cfg_window_active=false;
++        tex=svcGetSystemTick()-step;step=svcGetSystemTick();
+         if(!loadRealData())goto fail;
++        geometry=svcGetSystemTick()-step;step=svcGetSystemTick();
+         if(!strcmp(asset,"title-village1-water.j3dl")){
+             if(!source_title_sky_prepare()||!source_title_wave_load())goto fail;
+             gk_logf("SOURCE original startup title coast and horizon recovered");
+         }
+         sceneInitFlight();
++        effects=svcGetSystemTick()-step;step=svcGetSystemTick();
+         unsigned n;
+-        const struct StartupActor *actors=source_startup_actors(s?1u:0u,&n);
++        const struct StartupActor *actors_cfg=source_startup_actors(s?1u:0u,&n);
+         num_chars=(int)n;
+         for(unsigned i=0;i<n;++i){
+             Char *ch=chars+i;
+             memset(ch,0,sizeof *ch);
+-            ch->name=actors[i].model;ch->apply_mtx=true;ch->t_override_on=true;ch->rate_div=1;ch->attach=-1;
++            ch->name=actors_cfg[i].model;ch->apply_mtx=true;ch->t_override_on=true;ch->rate_div=1;ch->attach=-1;
+             memcpy(ch->pos3,startup_picture.anchor,sizeof ch->pos3);
+             mIdent(ch->invmain);
+             char path[96];
+-            snprintf(path,sizeof path,"sdmc:/jak3ds/%s-startup.j3dm",actors[i].actor);
++            snprintf(path,sizeof path,"sdmc:/jak3ds/%s-startup.j3dm",actors_cfg[i].actor);
+             if(!loadMercFor(ch,path,ch->name))goto fail;
+-            snprintf(path,sizeof path,"%s-startup.j3dl",actors[i].actor);
++            snprintf(path,sizeof path,"%s-startup.j3dl",actors_cfg[i].actor);
+             if(!source_world_inline_textures(path,ch))goto fail;
+         }
++        actors=svcGetSystemTick()-step;
+     }
++    gk_logf("QA BOOT SETUP seq=%u reuse=%u camera=%.2f teardown=%.2f tex=%.2f geometry=%.2f effects=%.2f actors=%.2f",
++        s,same_stage,camera/268123.48,teardown/268123.48,tex/268123.48,geometry/268123.48,effects/268123.48,actors/268123.48);
+     startup_picture.sequence=(int)s;
+     startup_picture.loaded_part=-1;
+     startup_picture.frames=0;
