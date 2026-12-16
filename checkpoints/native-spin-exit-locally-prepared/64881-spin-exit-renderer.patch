@@ -1,0 +1,13 @@
+--- a/source/native-original-gameplay.inc
++++ b/source/native-original-gameplay.inc
+@@ -24,7 +24,9 @@
+ static const char*const source_hero_suffix[]={
+     "stance-loop","walk","run","jump","jump-loop","jump-forward","jump-land",
+     "jump-short-land","attack-from-stance","attack-punch","attack-punch-end",
+-    "attack-punch-alt-end","flop-down","flop-down-loop","flop-down-land"
++    "attack-punch-alt-end","flop-down","flop-down-loop","flop-down-land",
++    "attack-from-stance-end","attack-from-stance-alt-end",
++    "attack-from-stance-run-end","attack-from-stance-run-alt-end"
+ };
+ enum { SOURCE_HERO_BANKS=sizeof source_hero_suffix/sizeof *source_hero_suffix };
+ static AnimClip source_hero_clips[2][SOURCE_HERO_BANKS];
