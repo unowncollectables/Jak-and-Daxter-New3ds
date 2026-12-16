@@ -1,0 +1,80 @@
+--- a/source/native-original-gameplay.inc
++++ b/source/native-original-gameplay.inc
+@@ -48,13 +48,10 @@
+     source_hero_change_ticks=0;
+ }
+ 
+-static void source_hero_motion_prepare(unsigned i,const char* pack)
++static void source_hero_motion_prepare(unsigned i,const u8* bytes,size_t size)
+ {
+     Char* ch=&chars[i];
+-    if(!ch->anim_loaded||!ch->tq)return;
+-    size_t size=0;
+-    u8* bytes=readAnimBytes(pack,&size);
+-    if(!bytes)return;
++    if(!ch->anim_loaded||!ch->tq||!bytes||!size)return;
+     clipSnapshot(ch,&source_hero_clips[i][0]);
+     unsigned cached=1;
+     for(unsigned j=1;j<SOURCE_HERO_BANKS;++j){
+@@ -68,7 +65,6 @@
+             AnimClip rejected={0};clipSnapshot(ch,&rejected);clipFree(&rejected);
+         }
+     }
+-    free(bytes);
+     source_hero_walk_ready[i]=source_hero_clips[i][1].tq!=NULL;
+     clipCommit(ch,&source_hero_clips[i][0]);
+     gk_logf("SOURCE Training actor art %s cached=%u/%u",ch->name,cached,SOURCE_HERO_BANKS);
+@@ -212,6 +208,28 @@
+         ch->t_override=authored&&ch->fps>0.f?fminf(phase,ch->frames-.001f)/ch->fps:age;
+     }
+ }
++/* Use the same immutable pack bytes for the stance and the original
++ * bank. Each character's temporary buffer is released before the next. */
++static bool source_load_hero_assets(unsigned i,const char *mesh,const char *pack,
++                                    const char *idle,const char *textures)
++{
++    Char *ch=chars+i;
++    if(!loadMercFor(ch,mesh,ch->name))return false;
++    size_t size=0;
++    const u64 t0=svcGetSystemTick();
++    u8 *bytes=readAnimBytes(pack,&size);
++    if(!bytes)return false;
++    const u64 read_end=svcGetSystemTick();
++    const bool ok=loadAnimForBytes(ch,bytes,size,idle)&&
++                  source_world_inline_textures(textures,ch);
++    if(ok)source_hero_motion_prepare(i,bytes,size);
++    free(bytes);
++    if(ok)gk_logf("TRAIN ART hero=%u pack_reads=1 bytes=%lu read_ms=%.3f setup_ms=%.3f",
++                  i,(unsigned long)size,(read_end-t0)/268123.48,
++                  (svcGetSystemTick()-t0)/268123.48);
++    return ok;
++}
++
+ static void source_load_heroes(void)
+ {
+     source_hero_count=0;
+@@ -234,18 +252,14 @@
+     dax->name="sidekick-lod0";
+     dax->attach=0;dax->attach_bone=14;
+     mTrans(dax->attach_off,-0.108f,0.003f,0.026f);
+-    if(loadMercFor(jak,"sdmc:/jak3ds/eichar-opening-bc.j3dm",jak->name)&&
+-       loadAnimFor(jak,"sdmc:/jak3ds/eichar-training.j3da","eichar-stance-loop")&&
+-       source_world_inline_textures("eichar-opening-bc.j3dl",jak))
+-    {
++    if(source_load_hero_assets(0,"sdmc:/jak3ds/eichar-opening-bc.j3dm",
++                              "sdmc:/jak3ds/eichar-training.j3da","eichar-stance-loop",
++                              "eichar-opening-bc.j3dl")){
+         source_hero_count=1;
+-        if(loadMercFor(dax,"sdmc:/jak3ds/sidekick-opening-bc.j3dm",dax->name)&&
+-           loadAnimFor(dax,"sdmc:/jak3ds/sidekick-training.j3da","sidekick-stance-loop")&&
+-           source_world_inline_textures("sidekick-opening-bc.j3dl",dax))
+-            source_hero_count=2;
++        if(source_load_hero_assets(1,"sdmc:/jak3ds/sidekick-opening-bc.j3dm",
++                                  "sdmc:/jak3ds/sidekick-training.j3da","sidekick-stance-loop",
++                                  "sidekick-opening-bc.j3dl"))source_hero_count=2;
+     }
+-    if(source_hero_count>0)source_hero_motion_prepare(0,"sdmc:/jak3ds/eichar-training.j3da");
+-    if(source_hero_count>1)source_hero_motion_prepare(1,"sdmc:/jak3ds/sidekick-training.j3da");
+     if(logFile){fprintf(logFile,"SOURCE VIEW hero meshes=%u\n",source_hero_count);fflush(logFile);}
+ }
+ static unsigned source_hero_state(uint32_t actor)
