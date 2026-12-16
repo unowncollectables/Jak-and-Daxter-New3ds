@@ -26,7 +26,16 @@ return. Earlier [hardware measurements](phase0/hardware-verdict-build2.md)
 were for a terrain renderer prototype, not this playable build or a
 60 FPS claim.
 
-### Latest private test: 64888
+### Latest private test: 64896
+
+Build 64896 keeps the spin and audio fixes from 64888 and moves two large
+startup reads out of the time-sensitive part of the intro. The exact
+installer passed the original title and a separate Geyser Rock movement,
+jump, and punch replay in Azahar. All 616 SD files are unchanged from
+64888. This is a startup improvement, not a measured handheld FPS gain.
+See the [source, local builder, and test notes](checkpoints/native-recovery-64896/README.md).
+
+### Previous private test: 64888
 
 Build 64888 restores the original spin recovery poses, starts the intro
 sound with the first picture, and removes duplicate Training animation
