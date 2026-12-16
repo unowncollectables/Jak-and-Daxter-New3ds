@@ -12,6 +12,8 @@ from importlib import import_module
 
 SD='home/share/azahar-emu/sdmc'
 GUEST=SD+'/jak3ds/jakp0-s2-log.txt'
+WINDOWS_SD='user/sdmc'
+LAYOUTS={'xdg':SD,'windows':WINDOWS_SD}
 PRE='qa-stock-orb-preflight.json'
 REC=re.compile(r'^QA ORB ROUTE ([a-z0-9-]+) (.+)$',re.M)
 
@@ -51,14 +53,16 @@ def inventory(root):
         require(not p.is_symlink(),'profile has a symlink')
         if p.is_file():result[p.relative_to(root).as_posix()]=filehash(p)
     return result
-def preflight(root,cxi,identity):
+def preflight(root,cxi,identity,layout="xdg"):
     require(not cxi.is_symlink() and filehash(cxi)==identity['cxi_sha256'],'program differs from named CIA')
     require(not any((root/x).exists() for x in ('host.log','exit',PRE)),'prior replay receipts')
-    want={f'{SD}/{k}':v for k,v in identity['sd'].items()}
-    require(inventory(root/'home')=={k[5:]:v for k,v in want.items()},
+    sd=Path(LAYOUTS[layout])
+    start, *tail = sd.parts
+    want={(Path(*tail)/k).as_posix():v for k,v in identity['sd'].items()}
+    require(inventory(root/start)==want,
             'cold profile not exactly the bundled payload (including any prior save or restore)')
     with (root/PRE).open('x',encoding='utf-8') as f:
-        json.dump({'nonce':secrets.token_hex(16),'identity':identity},f,sort_keys=True)
+        json.dump({'nonce':secrets.token_hex(16),'identity':identity,'layout':layout},f,sort_keys=True)
 def fields(s):
     kv=[v.split('=',1) for v in s.split()]
     require(all(len(p)==2 and p[0] and p[1] for p in kv),'malformed route field')
@@ -99,12 +103,13 @@ def route(guest,host):
             'host log is not normal fresh New Game only')
     require(not re.search(r'Exception Type|data abort|prefetch abort|one diagnostic placement|QA ACTIVATION.*PLACE',guest+host,re.I),
             'abort or synthetic placement in replay logs')
-def check(root,cxi,identity):
+def check(root,cxi,identity,layout="xdg"):
     require(not cxi.is_symlink() and filehash(cxi)==identity['cxi_sha256'],'post-run program identity mismatch')
     pre=json.loads((root/PRE).read_text())
-    require(pre['identity']==identity,'cold profile and exact package do not match')
+    require(pre['identity']==identity and pre.get('layout','xdg')==layout,'cold profile and exact package do not match')
     host=(root/'host.log').read_text()
-    guest=(root/GUEST).read_text()
+    sd=LAYOUTS[layout]
+    guest=(root/sd/'jak3ds/jakp0-s2-log.txt').read_text()
     receipt=f"QA EXEC nonce={pre['nonce']} cxi_sha256={identity['cxi_sha256']}"
     require(host.splitlines().count(receipt)==1,'host replay launch identity missing')
     require((root/'exit').read_text().strip()=='0' and
@@ -112,7 +117,7 @@ def check(root,cxi,identity):
             guest.strip().endswith('EXIT clean'),'incomplete replay')
     require(re.findall(r'^Jak and Daxter 3DS private (?:preview|recovery) build (\d+)$',guest,re.M)==[str(identity['build'])],
             'missing/mixed/wrong guest build')
-    require(all(filehash(root/SD/k)==v for k,v in identity['sd'].items()),'staged SD payload changed')
+    require(all(filehash(root/sd/k)==v for k,v in identity['sd'].items()),'staged SD payload changed')
     route(guest,host)
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -120,11 +125,12 @@ def main():
     for n in ('zip','cxi','run','builder'):p.add_argument('--'+n,required=True,type=Path)
     p.add_argument('--member',required=True)
     p.add_argument('--build',required=True,type=int)
+    p.add_argument('--layout',choices=LAYOUTS,default='xdg')
     q=p.parse_args()
     try:
         sys.path.insert(0,str(q.builder.resolve()))
         identity=bundle(q.zip,q.member,q.build,import_module('pb.cia'))
-        (preflight if q.mode=='pre' else check)(q.run,q.cxi,identity)
+        (preflight if q.mode=='pre' else check)(q.run,q.cxi,identity,q.layout)
     except (OSError, ValueError, KeyError, TypeError, ImportError, zipfile.BadZipFile) as e:
         print('FAIL:',e,file=sys.stderr);return 1
     print('PASS',q.mode,q.build)

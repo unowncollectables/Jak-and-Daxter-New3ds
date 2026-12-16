@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import shutil
 
 def run(a):
     pre=a.receipt.resolve(strict=True)
@@ -18,7 +19,25 @@ def run(a):
     expected=data["identity"]["cxi_sha256"]
     if not (re.fullmatch(r"[0-9a-f]{32}",nonce) and re.fullmatch(r"[0-9a-f]{64}",expected)):
         raise ValueError("invalid preflight identity")
+    layout=data.get("layout","xdg")
+    if layout not in ("xdg","windows"):
+        raise ValueError("unknown clean profile layout")
     cxi=a.cxi.resolve(strict=True)
+    capture_base=root/("user" if layout=="windows" else "home")
+    if capture_base.is_symlink() or not capture_base.is_dir():
+        raise ValueError("missing isolated emulator profile")
+    # The nonce is not enough: repeat the assets-only check right
+    # before running, so a prior save, config or stale state fails.
+    relative="sdmc" if layout=="windows" else "share/azahar-emu/sdmc"
+    found={}
+    for path in capture_base.rglob("*"):
+        if path.is_symlink() or (hasattr(path,"is_junction") and path.is_junction()):
+            raise ValueError("linked entry in replay profile")
+        if path.is_file():
+            with path.open("rb") as f:
+                found[path.relative_to(capture_base).as_posix()]=file_digest(f,"sha256").hexdigest()
+    if found!={relative+"/"+name:digest for name,digest in data["identity"]["sd"].items()}:
+        raise ValueError("replay does not contain only the exact cold-profile ZIP assets")
     def digest():
         with cxi.open("rb") as f:
             return file_digest(f,"sha256").hexdigest()
@@ -31,9 +50,20 @@ def run(a):
         "QA_AUTOCLOSE":"1","QA_QUIET":"1"}
     for key in ("QA_STALL_LOG","QA_GL"):
         env.pop(key,None)
+    if a.gl:
+        env["QA_GL"]="1"
+    runner=a.runner.resolve(strict=True)
+    if layout=="windows":
+        if os.name!="nt":
+            raise ValueError("Windows profile requires the Windows runner")
+        # Azahar uses the 'user' directory next to the launcher.
+        portable=root/"qa-replay.exe"
+        with runner.open("rb") as origin,portable.open("xb") as copy:
+            shutil.copyfileobj(origin,copy)
+        runner=portable
     with (root/"host.log").open("xb") as log:
         try:
-            run=subprocess.run([str(a.runner.resolve(strict=True)),str(a.core.resolve(strict=True)),
+            run=subprocess.run([str(runner),str(a.core.resolve(strict=True)),
                  str(cxi),str(root),str(a.frames), str(a.keys.resolve(strict=True)),
                  str(a.capture_interval)],cwd=root,env=env,stdout=log,
                  stderr=subprocess.STDOUT,timeout=a.timeout)
@@ -53,6 +83,7 @@ def main():
     p.add_argument("--frames",type=int,required=True)
     p.add_argument("--timeout",type=int,default=500)
     p.add_argument("--capture-interval",type=int,default=999999)
+    p.add_argument("--gl",action="store_true",help="Use the optional accelerated emulator renderer, not a hardware FPS test")
     a=p.parse_args()
     if a.frames<=0 or a.timeout<=0 or a.capture_interval<=0:
         p.error("nonpositive launch bound")

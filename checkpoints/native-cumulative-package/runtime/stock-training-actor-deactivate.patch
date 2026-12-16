@@ -1,0 +1,88 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -596,6 +596,44 @@
+ 	return v;
+ }
+ 
++/* Geyser Rock teardown can find the linked hud-hidden STATE in the
++ * inherited deactivate slot. A GOAL state is data, not an ARM callback.
++ * This bridge is called only for that exact state-valued slot. Preserve
++ * the native owner check and resolve genuine deactivate code from the
++ * registered process hierarchy, not from the state table. */
++uint32_t gk_source_actor_deactivate(uint32_t proc,uint32_t ent)
++{
++	const uint32_t link=source_actor_word(ent+20u);
++	const uint32_t process=gk_type_offset("process"),type=gk_type_offset("type");
++	uint32_t kind=source_actor_word(proc-4u);
++	uint32_t result=0;
++	if(source_actor_span(ent,56u)&&source_actor_span(proc,52u)&&
++	   source_actor_span(link,64u)&&source_actor_word(link+8u)==ent&&
++	   source_actor_word(link+12u)==proc&&source_actor_word(proc+48u)==ent)
++	{
++		for(unsigned depth=0;depth<32u;++depth)
++		{
++			if(!process||!type||kind<GK_TYPE_OFF||
++			   kind>=GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ||
++			   (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ||
++			   source_actor_word(kind-4u)!=type||!type_is_a(kind,process))break;
++			const char *class_name=gk_type_names[(kind-GK_TYPE_OFF)/GK_TYPE_OBJSZ];
++			char name[128];
++			const int n=snprintf(name,sizeof name,"(method deactivate %s)",class_name);
++			if(n>0&&(size_t)n<sizeof name)result=gk_func_value(name);
++			if(result)break;
++			const uint32_t parent=type_obj(kind)->parent;
++			if(parent==kind)break;
++			kind=parent;
++		}
++	}
++	static unsigned reports;
++	if(reports++<8u)
++		gk_logf("SOURCE actor deactivate state-slot repair actor=%lu owner=%lx type=%lx handler=%lx",
++		        (unsigned long)source_actor_word(ent+44u),(unsigned long)proc,
++		        (unsigned long)source_actor_word(proc-4u),(unsigned long)result);
++	return result;
++}
+ uint32_t gk_source_training_valid_actor(uint32_t kind,uint32_t proc,uint32_t entity)
+ {
+ 	const uint32_t process=gk_type_offset("process"),type=gk_type_offset("type");
+--- a/source/gkslice.s
++++ b/source/gkslice.s
+@@ -529510,7 +529510,7 @@
+ 	.global gkfn__x28method_x20kill_bang_x20entity_actor_x29
+ 	.type gkfn__x28method_x20kill_bang_x20entity_actor_x29, %function
+ gkfn__x28method_x20kill_bang_x20entity_actor_x29:
+-	push {r4, r5, lr}
++	push {r4, r5, r6, lr}
+ .Lgk2431_0:
+ .Lgk2431_1:
+ 	mov r4, r0
+@@ -529532,6 +529532,20 @@
+ .Lgk2431_8:
+ 	add r12, r10, r3
+ 	ldr r3, [r12, #56]
++	ldr r12, =__gk_symoff_hud_hidden
++	add r12, r12, r11
++	ldr r12, [r10, r12]
++	cmp r3, r12
++	bne .Lgk2431_9
++	cmp r3, r11
++	beq .Lgk2431_9
++	mov r5, r0
++	mov r1, r4
++	bl gk_source_actor_deactivate
++	mov r3, r0
++	mov r0, r5
++	cmp r3, #0
++	beq .Lgk2431_15
+ .Lgk2431_9:
+ .Lgk2431_10:
+ .Lgk2431_11:
+@@ -529559,7 +529573,7 @@
+ 	mov r0, r4
+ .Lgk2431_24:
+ .Lgk2431_25:
+-	pop {r4, r5, pc}
++	pop {r4, r5, r6, pc}
+ 	.size gkfn__x28method_x20kill_bang_x20entity_actor_x29, .-gkfn__x28method_x20kill_bang_x20entity_actor_x29
+ 	.ltorg
+ 

@@ -1,0 +1,39 @@
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -16,6 +16,7 @@
+  */
+ #include "gklite_dgo.h"
+ #include "gk-cinema-voice.h"
++#include "gk-native-gameplay-audio.h"
+ #include "gkmanifest.h" /* GK_SYM_COUNT / GK_TYPE_COUNT (as gklite.c) */
+ 
+ #include <stdio.h>
+@@ -1171,6 +1172,7 @@
+ 	return fopen(file_name, "rb");
+ }
+ 
++#include "native-str-layout.inc"
+ #include "startup-str-prime.inc"
+ void gk_dgo_startup_str_prime(void)
+ {
+@@ -1570,7 +1572,7 @@
+         const uint64_t io_start=svcGetSystemTick();
+         uint32_t delivered=0;
+         const bool cached=chunk>=0&&gk_startup_str_read(file_name,chunk,addr,maxlen,&delivered);
+-        FILE* f=cached?NULL:str_open_file(file_name);
++        FILE* f=cached?NULL:str_open_chunk_file(file_name);
+         int ok=delivered!=0;
+ 		if (f && addr && addr < GK_EE_SIZE)
+ 		{
+@@ -1702,6 +1704,11 @@
+ 		}
+ 		return 0;
+ 	}
++    if ((port==0 || port==1) && fno==0 && send_off>=GK_SYMTAB_OFF &&
++        send_off<GK_EE_SIZE && send_size<=GK_EE_SIZE-send_off) {
++        if(port==0)gk_native_sfx_player(gk_ee_base+send_off,send_size);
++        else gk_native_sfx_loader(gk_ee_base+send_off,send_size);
++    }
+ 	if (port == 0 && playstr.active)
+ 	{
+ 		playstr.frames++;

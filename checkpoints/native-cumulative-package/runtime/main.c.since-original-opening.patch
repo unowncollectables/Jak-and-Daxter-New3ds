@@ -1,0 +1,47 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -380,7 +380,10 @@
+ // colour question (class 42, Jak cell) separates converter /
+ // upload / sampling from the log alone; the photo is a bonus
+ // now, not a dependency (four runs produced none).
+-#define BUILD_NUM 84 /* title hookup: (play #t #t) + OVERLORD shim; tree spike2-b84 */
++#ifndef JAK_PACKAGE_BUILD
++#define JAK_PACKAGE_BUILD 64907
++#endif
++#define BUILD_NUM JAK_PACKAGE_BUILD
+ #define TEXPROBE_ENABLE 0 /* B44 canary: backdrop-gap stayed clear; park overlay */
+ 
+ #define CLEAR_COLOR 0x203040FF
+@@ -11514,6 +11517,7 @@
+ }
+ 
+ #include "gk-cinema-voice.h"
++#include "gk-native-gameplay-audio.h"
+ #include "native-source-world.inc"
+ #include "native-source-bridge-birth.inc"
+ bool gk_source_opening_a_position(uint32_t *out);
+@@ -11596,6 +11600,7 @@
+             if(!gk_source_intro_owns_level_boundaries())source_boundary_rendered_eye_tick();
+         }
+         gk_cinema_voice_pump();
++        gk_native_sfx_pump();
+         if(title_presented)source_bridge_birth_tick();
+         if(title_presented)source_commit_native_level_event();
+         gs_frame* f = gs_last_frame();
+@@ -12721,7 +12726,7 @@
+ 		setvbuf(logFile, NULL, _IOFBF, 32768); // all log writes stay in RAM until exit (hitch fix)
+ 	{
+ 		char buf[320];
+-		snprintf(buf, sizeof(buf), "JakP0-Build %d (GAME ladder: EE layout v2 + kmalloc/malloc/mips2c bridges; heap pin + B36-matched libctru)\n", BUILD_NUM);
++		snprintf(buf, sizeof(buf), "Jak and Daxter 3DS private preview build %d\n", BUILD_NUM);
+ 		logLine(buf);
+ 		snprintf(buf, sizeof(buf),
+ 			"HEAPGRANT remaining=%lu heap=%lu linear=%lu (pinned to B36's split; libctru 2.7.0's unclamped auto split would have been heap=%lu linear=%lu)\n",
+@@ -12932,6 +12937,7 @@
+ 		logLine("TEARDOWN C3D_Fini done\n");
+ 		fflush(logFile);
+ 	}
++	gk_native_sfx_exit();
+ 	gk_cinema_voice_exit();
+ 	gfxExit();
+ 	if (logFile)
