@@ -1,0 +1,47 @@
+--- a/source/gk-native-background.c
++++ b/source/gk-native-background.c
+@@ -66,18 +66,12 @@
+     CacheWriter *writer;
+     unsigned budget, ok, bad, visited;
+ } Walk;
++#include "sphere-aabb-branch.h"
+ static bool sphere_hits(uint32_t p,const JakBackgroundQuery *q) {
+     float s[4];
+     if(!span(p+12,16))return false;
+     memcpy(s,gk_ee_base+p+12,sizeof(s));
+-    if(!isfinite(s[3])||s[3]<0)return false;
+-    float dist2=0;
+-    for(unsigned j=0;j<3;++j) {
+-        if(!isfinite(s[j]))return false;
+-        float d=fmaxf((float)q->lo[j]-s[j],s[j]-(float)q->hi[j]);
+-        if(d>0)dist2+=d*d;
+-    }
+-    return dist2<=s[3]*s[3];
++    return jak_bg_sphere_aabb(s,q->lo,q->hi);
+ }
+ static void accept_frag(uint32_t frag,uint32_t inst,Walk *w) {
+     ++w->visited;
+--- /dev/null
++++ b/source/sphere-aabb-branch.h
+@@ -0,0 +1,21 @@
++#ifndef JAK_BG_SPHERE_AABB_BRANCH_H
++#define JAK_BG_SPHERE_AABB_BRANCH_H
++/* Same squared distance and axis order as the max-based check.
++ * Query endpoints were ordered by background dispatch. */
++static inline bool jak_bg_sphere_aabb(const float s[4],const int32_t lo[3],const int32_t hi[3])
++{
++    if(!isfinite(s[3])||s[3]<0) return false;
++    float dist2=0;
++    for(unsigned j=0;j<3u;++j){
++        const float x=s[j];
++        if(!isfinite(x)) return false;
++        const float low=(float)lo[j], high=(float)hi[j];
++        float delta;
++        if(x<low) delta=low-x;
++        else if(x>high) delta=x-high;
++        else continue;
++        dist2+=delta*delta;
++    }
++    return dist2<=s[3]*s[3];
++}
++#endif
