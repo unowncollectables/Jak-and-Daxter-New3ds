@@ -1,0 +1,93 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -381,7 +381,7 @@
+ // upload / sampling from the log alone; the photo is a bonus
+ // now, not a dependency (four runs produced none).
+ #ifndef JAK_PACKAGE_BUILD
+-#define JAK_PACKAGE_BUILD 64931
++#define JAK_PACKAGE_BUILD 64932
+ #endif
+ #define BUILD_NUM JAK_PACKAGE_BUILD
+ #define TEXPROBE_ENABLE 0 /* B44 canary: backdrop-gap stayed clear; park overlay */
+@@ -8061,7 +8061,7 @@
+                         source_draw_skip,source_draw_tests,source_draw_skip_tris);
+         }
+ 		cmdbufGuard(); // Build 25: the cast draws behind the same guard
+-		drawAllChars(t);
++		if(!source_movie_power_only)drawAllChars(t);
+ 		source_money_draw(&modelView);
+ 		source_crates_draw(source_money_level,&modelView);
+ 		source_power_cell_draw(source_money_level,&modelView);
+--- a/source/native-source-training-power-cell.inc
++++ b/source/native-source-training-power-cell.inc
+@@ -42,7 +42,7 @@
+         memcpy(gk_ee_base+name+GK_STR_LEN,&n,4u);
+         memcpy(gk_ee_base+name+GK_STR_CHARS,key,sizeof(key));
+     }
+-    const uint32_t candidate=gk_call1(gk_ee_base+lookup,gk_ee_base,name,GK_SYMTAB_OFF,GK_SYMTAB_OFF);
++    const uint32_t candidate=gk_call1(gk_ee_base+lookup,gk_ee_base,0,GK_SYMTAB_OFF,name);
+     if(!source_vs_span(candidate,56u)||source_vs_word(candidate-4u)!=actor||
+        source_vs_word(candidate+52u)!=cell)return 0;
+     const uint32_t link=source_vs_word(candidate+20u),level=source_vs_word(link+16u);
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -230,9 +230,8 @@
+             source_world_bind_waves();
+             num_chars=0;
+             source_power_cell_load_mode(true);
+-            /* The original film is showing Beach, not Sage's village cast.
+-               Its named actor is drawn separately after the scenery. */
+-            num_chars=0;
++            /* The named actor owns its regular unload slot but is drawn
++               only from the native Beach entity, never as backdrop cast. */
+             gk_logf("SOURCE original D2 authored Beach at artist=%u waves=%u",artist,source_waves);
+         }else opening_bc_cast_ok=source_open_bc_cast_load(part);
+         source_world_id=stage;source_world_frames=0;
+@@ -271,9 +270,9 @@
+     if(original_reveal){chars[2].loaded=false;chars[3].loaded=false;}
+     if(original_hide_boat)chars[3].loaded=false;
+     source_open_bc_cull=part<2;
+-    source_beach_sky_active=beach_cut;
++    source_beach_sky_active=source_movie_power_only=beach_cut;
+     sceneRender(cfg_draws,t);
+-    source_beach_sky_active=false;
++    source_beach_sky_active=source_movie_power_only=false;
+     source_movie_power_entity=0;
+     source_open_bc_cull=false;
+     chars[2].loaded=prev2;chars[3].loaded=prev3;
+--- a/source/native-startup-coast.inc
++++ b/source/native-startup-coast.inc
+@@ -77,6 +77,7 @@
+  * Its tangent-space origin is the camera, not a position out in the map.
+  * Ocean/terrain remain at their original world coordinates. */
+ static bool source_beach_sky_active;
++static bool source_movie_power_only;
+ static bool source_draw_beach_sky(const C3D_Mtx *camera)
+ {
+     if(!source_beach_sky_active||num_chunks!=3||!textures_loaded||
+--- a/source/gk-native-gameplay-audio.c
++++ b/source/gk-native-gameplay-audio.c
+@@ -37,7 +37,13 @@
+ static unsigned cinema_reserved;
+ static GkSoundPacket listener;
+ static bool native_ear,common_checked;
+-static unsigned report_play,report_rx,report_unsupported,report_launched;
++static unsigned report_play,report_rx,report_unsupported,report_launched,report_route_cues;
++static bool report_route_cue(const char *name){
++    if(report_route_cues>=32u)return false;
++    if(strcmp(name,"training-amb")&&strcmp(name,"warpgate-loop")&&strcmp(name,"money-pickup"))return false;
++    ++report_route_cues;
++    return true;
++}
+ static void stop(Voice *v);
+ static void promote_pending(void);
+ 
+@@ -227,7 +233,7 @@
+                                 v->pcm,v->pcm+(v->repeat?v->loop_sample:0u),bytes)))return false;
+     }else return false;
+     v->playing=true;
+-    if(report_launched++<64u)
++    if(report_launched++<64u||report_route_cue(v->name))
+         gk_logf("SFX service accepted cue=%s id=%lu rate=%u frames=%u loop=%u start=%u channel=%u",
+                 v->name,(unsigned long)v->id,v->rate,v->count,v->repeat?1u:0u,v->loop_sample,v->channel);
+     v->end=now_ms()+250u+1000ull*v->count/v->rate; /* CSND DMA safety margin */
