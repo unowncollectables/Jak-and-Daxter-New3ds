@@ -26,7 +26,16 @@ return. Earlier [hardware measurements](phase0/hardware-verdict-build2.md)
 were for a terrain renderer prototype, not this playable build or a
 60 FPS claim.
 
-### Latest private test: 64869
+### Latest private test: 64881
+
+Build 64881 shortens several intro transitions, reconnects the original
+startup sound and Training sound effects, and fixes a ground-surface
+initialization bug that could leave Jak stuck in a spin. The exact
+installer passed a cold startup and a separate Training replay in
+Azahar. Physical New 3DS audio and FPS still need testing.
+See the [combined source and verification notes](checkpoints/native-recovery-64881/README.md).
+
+### Previous private test: 64869
 
 The exact private Builder package passed the opening through the first
 Sage scene, including the original Misty Island clouds, and a separate
