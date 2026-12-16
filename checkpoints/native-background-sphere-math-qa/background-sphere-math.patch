@@ -1,0 +1,47 @@
+--- a/source/gk-native-background.c
++++ b/source/gk-native-background.c
+@@ -67,10 +67,11 @@
+ }
+ typedef struct {
+     const JakBackgroundQuery *q;
++    float lo[3], hi[3];
+     CacheWriter *writer;
+     unsigned budget, ok, bad, visited;
+ } Walk;
+-static bool sphere_hits(uint32_t p,const JakBackgroundQuery *q) {
++static bool sphere_hits(uint32_t p,const Walk *w) {
+     float s[4];
+     if(!span(p+12,16))return false;
+     memcpy(s,gk_ee_base+p+12,sizeof(s));
+@@ -78,7 +79,10 @@
+     float dist2=0;
+     for(unsigned j=0;j<3;++j) {
+         if(!isfinite(s[j]))return false;
+-        float d=fmaxf((float)q->lo[j]-s[j],s[j]-(float)q->hi[j]);
++        /* Both bounds and the center are finite here. The sum only
++         * consumes positive distances, so max(-0,+0) is immaterial. */
++        const float a=w->lo[j]-s[j], b=s[j]-w->hi[j];
++        const float d=a>b?a:b;
+         if(d>0)dist2+=d*d;
+     }
+     return dist2<=s[3]*s[3];
+@@ -95,7 +99,7 @@
+     if(!span(item,stride*count))return;
+     for(unsigned i=0;i<count&&w->budget&&w->writer->n<FG_MAX_TRIS;++i,item+=stride) {
+         --w->budget;
+-        if(rd(item-4)!=first||!sphere_hits(item,w->q))continue;
++        if(rd(item-4)!=first||!sphere_hits(item,w))continue;
+         if(first==bg.node_type) {
+             visit_items(rd(item+4),gk_ee_base[item+2],depth+1,w);
+         } else if(first==bg.frag_type) {
+@@ -156,6 +160,10 @@
+     if(!bg.mesh_type)return 0;
+     CacheWriter w={cache,0};
+     Walk walk={.q=&query,.writer=&w,.budget=65536};
++    for(unsigned i=0;i<3;++i){
++        walk.lo[i]=(float)query.lo[i];
++        walk.hi[i]=(float)query.hi[i];
++    }
+     bg.entered=true;
+     for(unsigned i=0;i<length;++i) {
+         const uint32_t level=group+LEVEL_START+i*LEVEL_SIZE;
