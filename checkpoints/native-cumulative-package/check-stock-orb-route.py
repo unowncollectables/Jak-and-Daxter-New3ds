@@ -92,7 +92,7 @@ def route(guest,host):
         require(int(b[k])>=0 and int(c[k])==int(b[k])+1 and c[k]==s[k],k+' not a single persistent increment')
     require(c.get('native_event')=='1' and int(c['collect_events'])==1 and s['collect_events']=='1',
             'original collect event absent or duplicated')
-    require(j.get('visible')=='1' and j['orbs']==c['local'],'Journal did not draw updated native local total')
+    require(j.get('visible')=='1' and j['orbs']==c['lifetime'],'Journal did not draw updated native lifetime total')
     require(int(s['frame'])-int(c['frame'])>=120,'duplicate check not long enough')
     require(re.search(r'^QA New Game step=\d+$',host,re.M) and
             not re.search(r'^QA (Load Game|RESTORE|SAVE|warp|placement)\b',host,re.M|re.I),
