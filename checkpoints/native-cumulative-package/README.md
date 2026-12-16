@@ -24,27 +24,26 @@ not tamper-proof attestation of handwritten text.
 
 ## New native runtime evidence
 Print each `QA ORB ROUTE` stage exactly once, ordered, from actual committed
-native events/render submission. The shared strictly increasing frame is the
-original dispatcher frame (buffer evidence until the next real draw if the
-same simulation tick produced two milestones; retain observed state, don't
-increment fake frame numbers).
+native events/render submission. Use the nondecreasing original dispatcher frame and preserve event order when
+multiple milestones occur in one simulation step. The named Field Journal
+assets must also have one verified load receipt.
 1. `title frame=... original=1` only on actual original visible title.
 2. `new-game frame=... fresh=1` on original New Game transition, not Load Game.
-3–5. `opening-a`, `opening-b`, `opening-c`: `frame=... original=1 draws=N`
+3–7. `opening-a`, `opening-b`, `opening-c`, `opening-d1`, `opening-d2`: `frame=... original=1 draws=N`
 from original scene actor/camera state and actual draws.
-6. `opening-finish frame=... original=1`: genuine opening completion and
+8. `opening-finish frame=... original=1`: genuine opening completion and
 normal handoff (not skip or diagnostic routing).
-7. `training frame=... level=training control=native`: native target entry
+9. `training frame=... level=training control=native`: native target entry
 and actual original input/control.
-8. `orb-before frame=... aid=... wallet=... lifetime=... local=... perm=HEX`
+10. `orb-before frame=... aid=... wallet=... lifetime=... local=... perm=HEX`
 from native counters and the uncollected actor's authentic entity state.
-9. `orb-draw frame=... aid=... stock=1 draws=N`: original rendered Orb with
+11. `orb-draw frame=... aid=... stock=1 draws=N`: original rendered Orb with
 matching native actor ID, not a stand-in.
-10. `orb-collected frame=... aid=... wallet=... lifetime=... local=... perm=HEX native_event=1 collect_events=1`
+12. `orb-collected frame=... aid=... wallet=... lifetime=... local=... perm=HEX native_event=1 collect_events=1`
 after the stock collection event and actual native increment.
-11. `journal-draw frame=... visible=1 orbs=N` from the value **submitted to the
+13. `journal-draw frame=... visible=1 orbs=N` from the value **submitted to the
 visible Journal** (not reading the source counter again in a test shortcut).
-12. `orb-still-collected frame=... aid=... wallet=... lifetime=... local=... perm=HEX collect_events=1`
+14. `orb-still-collected frame=... aid=... wallet=... lifetime=... local=... perm=HEX collect_events=1`
 120 or more native dispatches after pickup, no second Orb collected. The
 collect event counter must be tracked at the actual event, not assumed.
 
