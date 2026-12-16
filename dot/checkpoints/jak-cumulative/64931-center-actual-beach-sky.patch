@@ -1,0 +1,43 @@
+--- a/source/native-startup-coast.inc
++++ b/source/native-startup-coast.inc
+@@ -88,15 +88,27 @@
+     const j3d_draw *dr=ch->draws;
+     if(dr->index_start||dr->index_count!=12u||dr->tex_id||dr->flags!=0x30000u)
+         return false;
++    /* The three-chunk owner bundle stores its five exact sky vertices
++       around the Beach world anchor (-186,-7,-286), not around zero.
++       Verify the actual five-point roof before centering only that draw. */
++    static const float center[3]={-186.f,-7.f,-286.f};
++    unsigned kinds=0;
+     for(unsigned n=0;n<12u;++n){
+         const unsigned i=ch->indices[n];
+         if(i>=ch->vcount)return false;
+         const float *p=ch->verts[i].position;
+-        if(!isfinite(p[0])||!isfinite(p[1])||!isfinite(p[2])||
+-           fabsf(p[0])>102.f||p[1]<-1.f||p[1]>26.f||fabsf(p[2])>102.f)return false;
++        const float x=p[0]-center[0],y=p[1]-center[1],z=p[2]-center[2];
++        if(x==0.f&&z==0.f&&y==142.5f)kinds|=1u;
++        else if(y==0.f&&x==570.f&&z==0.f)kinds|=2u;
++        else if(y==0.f&&x==-570.f&&z==0.f)kinds|=4u;
++        else if(y==0.f&&x==0.f&&z==570.f)kinds|=8u;
++        else if(y==0.f&&x==0.f&&z==-570.f)kinds|=16u;
++        else return false;
+     }
++    if(kinds!=31u)return false;
+     C3D_Mtx rot=*camera;
+     for(unsigned i=0;i<3u;++i)rot.r[i].w=0.f;
++    Mtx_Translate(&rot,-center[0],-center[1],-center[2],false);
+     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,&rot);
+     C3D_BufInfo *bi=C3D_GetBufInfo();
+     BufInfo_Init(bi);BufInfo_Add(bi,ch->verts,sizeof(vertex),3,0x210);
+--- a/source/main.c
++++ b/source/main.c
+@@ -381,7 +381,7 @@
+ // upload / sampling from the log alone; the photo is a bonus
+ // now, not a dependency (four runs produced none).
+ #ifndef JAK_PACKAGE_BUILD
+-#define JAK_PACKAGE_BUILD 64930
++#define JAK_PACKAGE_BUILD 64931
+ #endif
+ #define BUILD_NUM JAK_PACKAGE_BUILD
+ #define TEXPROBE_ENABLE 0 /* B44 canary: backdrop-gap stayed clear; park overlay */
