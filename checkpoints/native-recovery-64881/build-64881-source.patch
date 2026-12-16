@@ -1,0 +1,1366 @@
+--- a/Makefile
++++ b/Makefile
+@@ -58,7 +58,7 @@
+ # off so a future toolchain/FPU change cannot silently fuse a mul+add
+ # into one rounding (VFPv2 vmla is unfused today; the pin is defensive).
+ 
+-CFLAGS	+=	$(INCLUDE) -D__3DS__ -DJAK_WITNESS=0 -DJAK_WITNESS_NET=0
++CFLAGS	+=	$(INCLUDE) -D__3DS__ -DJAK_QA_TRAINING_FOOT_ROOT=1 -DJAK_WITNESS=0 -DJAK_WITNESS_NET=0
+ 
+ CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++11
+ 
+--- a/source/main.c
++++ b/source/main.c
+@@ -381,7 +381,7 @@
+ // colour question (class 42, Jak cell) separates converter /
+ // upload / sampling from the log alone; the photo is a bonus
+ // now, not a dependency (four runs produced none).
+-#define BUILD_NUM 64869
++#define BUILD_NUM 64881
+ #define TEXPROBE_ENABLE 0 /* B44 canary: backdrop-gap stayed clear; park overlay */
+ 
+ #define CLEAR_COLOR 0x203040FF
+@@ -7713,6 +7713,10 @@
+ #include "native-geyser-static-draw-cull.inc"
+ static void source_crates_draw(uint32_t level,const C3D_Mtx *camera);
+ static u32 source_active_training_draw_level;
++/* Disposable Training replay phase timing (one line per 120 frames). */
++static bool training_profile_armed;
++static uint64_t training_profile_cast_stamp;
++static uint64_t training_profile_draws,training_profile_tris;
+ static void sceneRender(int draws, float t)
+ {
+ 	C3D_Mtx modelView;
+@@ -8038,6 +8042,11 @@
+ 			}
+ 		}
+         source_sandover_draw_report();
++        if(training_profile_armed){
++            training_profile_cast_stamp=svcGetSystemTick();
++            training_profile_draws=cull_stat_draws;
++            training_profile_tris=cull_stat_tris;
++        }
+ 		cmdbufGuard(); // Build 25: the cast draws behind the same guard
+ 		drawAllChars(t);
+         if(source_active_training_draw_level)source_crates_draw(source_active_training_draw_level,&modelView);
+@@ -11493,6 +11502,7 @@
+ #include "gk-native-cpad.h"
+ #include "gk-native-card-reader.h"
+ #include "gk-cinema-voice.h"
++#include "gk-native-gameplay-audio.h"
+ 
+ /* Observe the genuine typed progress process; don't advance its state. */
+ static uint32_t source_title_progress_mode(void)
+@@ -11619,17 +11629,24 @@
+ 	int font_done = 0;
+ 	int title_presented = 0;
+     bool native_card_installed=false;
++    source_startup_read_request(0u,0u);
+ 	while (aptMainLoop())
+ 	{
+ 		hidScanInput();
+ 		if (hud && !title_presented)
+ 			gk_call1((const void*)(gk_ee_base + hud), ee, 0, symtab, 0);
+ 		gk_cinema_voice_pump();
++        gk_native_sfx_pump();
++        training_profile_touch=training_profile_actors=0;
++        memset(gk_training_collision_ticks,0,sizeof gk_training_collision_ticks);
++        memset(gk_training_collision_calls,0,sizeof gk_training_collision_calls);
++        gk_training_collision_probe_on=source_world_id==1&&source_world_frames>=30u;
+         const uint64_t native_start=svcGetSystemTick();
+         const uint32_t previous_training_draw_hook=source_training_begin_native_draw_tail();
+         gk_call1(kdisp, ee, 0, symtab, 0);
+         source_training_end_native_draw_tail(previous_training_draw_hook);
+         training_dispatch_work=svcGetSystemTick()-native_start;
++        gk_training_collision_probe_on=false;
+         if (!native_card_installed && gk_install_native_card_reader()) {
+             native_card_installed=true;
+             gk_logf("SOURCE native card bound on original slot screen\n");
+@@ -12774,7 +12791,7 @@
+ 		setvbuf(logFile, NULL, _IOFBF, 32768); // all log writes stay in RAM until exit (hitch fix)
+ 	{
+ 		char buf[320];
+-		snprintf(buf, sizeof(buf), "Jak and Daxter 3DS private preview build %d\n", BUILD_NUM);
++		snprintf(buf, sizeof(buf), "Jak and Daxter 3DS private recovery build %d\n", BUILD_NUM);
+ 		logLine(buf);
+ 		snprintf(buf, sizeof(buf),
+ 			"HEAPGRANT remaining=%lu heap=%lu linear=%lu (pinned to B36's split; libctru 2.7.0's unclamped auto split would have been heap=%lu linear=%lu)\n",
+@@ -12985,6 +13002,7 @@
+ 		logLine("TEARDOWN C3D_Fini done\n");
+ 		fflush(logFile);
+ 	}
++	gk_native_sfx_exit();
+ 	gk_cinema_voice_exit();
+ 	gfxExit();
+ 	if (logFile)
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -3420,6 +3420,23 @@
+ 	}
+ 	gk_call1((const void*)(gk_ee_base + fv), gk_ee_base, 0,
+ 	         GK_SYMTAB_OFF, 0);
++    /* The sliced top level omitted the stock symbol-to-symbol define:
++     * (define *standard-ground-surface* *stone-surface*).
++     * Restore the alias before normal target construction, only if missing.
++     * Do not synthesize a surface or override a stock material. */
++    if(!gk_sym_value("*standard-ground-surface*")){
++        const uint32_t stone=gk_sym_value("*stone-surface*");
++        const uint32_t surface=gk_type_offset("surface");
++        float align_speed=0.0f;
++        if(surface&&statics_bytes>=96u&&stone>=GK_STATIC_OFF+4u&&stone<=GK_STATIC_OFF+statics_bytes-92u&&
++           !(stone&3u)&&ee32(stone-4u)==surface){
++            memcpy(&align_speed,gk_ee_base+stone+88u,sizeof align_speed);
++            if(align_speed==1.0f){
++                gk_set_sym_value("*standard-ground-surface*",stone);
++                gk_logf("SOURCE restored original standard ground surface alias");
++            }
++        }
++    }
+ 	gk_logf("GK top-level ran fv=0x%lx", (unsigned long)fv);
+ }
+ 
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -16,6 +16,7 @@
+  */
+ #include "gklite_dgo.h"
+ #include "gk-cinema-voice.h"
++#include "gk-native-gameplay-audio.h"
+ #include "gkmanifest.h" /* GK_SYM_COUNT / GK_TYPE_COUNT (as gklite.c) */
+ 
+ #include <stdio.h>
+@@ -23,6 +24,9 @@
+ #include <string.h>
+ #include <strings.h>
+ #include <errno.h>
++#include <3ds.h>
++
++static double str_timing_ms(uint64_t begin){return (svcGetSystemTick()-begin)/268123.48;}
+ 
+ /* ---------------------------------------------------------------- */
+ /* EE accessors (all addressing is EE offsets, as everywhere here)  */
+@@ -1060,8 +1064,14 @@
+ 	gk_dgo_result res;
+ 	memset(&res, 0, sizeof(res));
+ 	uint32_t top = 0;
++    const uint64_t start=svcGetSystemTick();
+ 	int rc = load_object_mem(obj_off, len, obj_name, "STR-LINK", &heap,
+ 	                         0, name_off, &res, &top);
++    const double elapsed=str_timing_ms(start);
++    if(!strcmp(obj_name,"ndi-intro")||!strcmp(obj_name,"logo-intro")){
++        gk_logf("START QA link name=%s bytes=%lu ms=%.3f rc=%d",obj_name,(unsigned long)len,elapsed,rc);
++    }
++
+ 	if (rc == 0)
+ 	{
+ 		ee_wr32(heap_off + 8, heap.current);
+@@ -1571,6 +1581,7 @@
+ 		{
+ 			snprintf(file_name, sizeof(file_name), "%s", name);
+ 		}
++        const uint64_t read_start=svcGetSystemTick();
+         uint32_t delivered=0;
+         if(chunk>=0)
+             delivered=gk_str_read_chunk(file_name,chunk,addr,maxlen);
+@@ -1590,6 +1601,9 @@
+                 fclose(f);
+             }
+         }
++        const double read_ms=str_timing_ms(read_start);
++        if(!strcmp(file_name,"NDINTRO.STR")||!strcmp(file_name,"LOGOINTRO.STR"))
++            gk_logf("START QA read name=%s chunk=%ld bytes=%lu ms=%.3f",file_name,(long)chunk,(unsigned long)delivered,read_ms);
+         const int ok=delivered!=0;
+ 		*(uint16_t*)(gk_ee_base + msg + 2) = ok ? 0u : 1u;
+ 		ee_wr32(msg + 12, delivered);
+@@ -1618,7 +1632,7 @@
+ 	 * expects: anim frame = pos * 0.05859375 at 60 fps) into
+ 	 * *sound-iop-info*, exactly where retail's DMA puts them.
+ 	 * Opening A uses its original VAG sample clock when audio is available. */
+-	static struct { int active; uint32_t id; uint32_t frames; } playstr;
++	static struct { int active; uint32_t id; uint32_t frames; bool audio_open; } playstr;
+ 	if (port == 5)
+ 	{
+ 		uint32_t msg = send_off;
+@@ -1649,10 +1663,16 @@
+                     source_opening_part=SOURCE_VOICE_D2; voice="SAISD2.VAG"; stem="SAISD2";
+                 } else if(memcmp(nm,"sage-intro-sequence-e",sizeof("sage-intro-sequence-e"))==0){
+                     source_opening_part=SOURCE_VOICE_E; voice="SAISE.VAG"; stem="SAISE";
++                } else if(memcmp(nm,"ndi-intro",sizeof("ndi-intro"))==0){
++                    voice="NDINTRO.VAG"; stem="NDINTRO";
++                } else if(memcmp(nm,"logo-intro",sizeof("logo-intro"))==0){
++                    voice="LOINTRO.VAG"; stem="LOINTRO";
+                 }
+-                source_opening_voice=voice?playstr.id:0;
++                /* Startup audio is separate. Do not make startup clips a
++                 * cinematic scene, or alter the original startup clock. */
++                source_opening_voice=source_opening_part!=SOURCE_VOICE_NONE?playstr.id:0;
+                 source_opening_a_voice=source_opening_part==SOURCE_VOICE_A?playstr.id:0;
+-                if(source_opening_voice){
++                if(voice){
+                     FILE *f=str_open_file(voice);
+                     if(!f){
+                         char path[64];
+@@ -1660,8 +1680,12 @@
+                         f=fopen(path,"rb");
+                     }
+                     if(!f)gk_logf("CINE VOICE original %s missing; animation clock only",stem);
++                    playstr.audio_open=f!=NULL;
+                     gk_cinema_voice_start(f,stem);
+-                } else gk_cinema_voice_stop();
++                } else {
++                    playstr.audio_open=false;
++                    gk_cinema_voice_stop();
++                }
+ 				playstr.frames = 0;
+ 				gk_logf("PLAYSTR start id=0x%lx name=%s",
+ 				        (unsigned long)playstr.id, nm);
+@@ -1670,7 +1694,8 @@
+ 			{
+ 				playstr.active = 0;
+                 source_startup_note_stop();
+-                if(source_opening_voice)gk_cinema_voice_stop();
++                if(playstr.audio_open)gk_cinema_voice_stop();
++                playstr.audio_open=false;
+                 source_opening_a_voice=source_opening_voice=0;
+                 source_opening_part=SOURCE_VOICE_NONE;
+ 				gk_logf("PLAYSTR stop name=%s", nm);
+@@ -1678,6 +1703,11 @@
+ 		}
+ 		return 0;
+ 	}
++    if ((port==0 || port==1) && fno==0 && send_off>=GK_SYMTAB_OFF &&
++        send_off<GK_EE_SIZE && send_size<=GK_EE_SIZE-send_off) {
++        if(port==0)gk_native_sfx_player(gk_ee_base+send_off,send_size);
++        else gk_native_sfx_loader(gk_ee_base+send_off,send_size);
++    }
+ 	if (port == 0 && playstr.active)
+ 	{
+ 		playstr.frames++;
+--- a/source/gk-cinema-voice.c
++++ b/source/gk-cinema-voice.c
+@@ -4,9 +4,9 @@
+ #include <3ds.h>
+ #include <limits.h>
+ 
+-enum { VOICE_CHANNEL=0, VOICE_BUFFERS=6, BLOCKS=128, PCM_SAMPLES=28*BLOCKS,
++enum { VOICE_CHANNEL=0, VOICE_BUFFERS=16, BLOCKS=128, PCM_SAMPLES=28*BLOCKS,
+        CSND_RING=PCM_SAMPLES*64 };
+-enum { AUDIO_NONE, AUDIO_NDSP, AUDIO_CSND };
++enum { AUDIO_NONE=GK_CINE_AUDIO_NONE, AUDIO_NDSP=GK_CINE_AUDIO_NDSP, AUDIO_CSND=GK_CINE_AUDIO_CSND };
+ static struct {
+     FILE *file;
+     int16_t *samples;
+@@ -19,7 +19,7 @@
+     uint64_t cs_tick;
+     uint32_t cs_written, cs_total;
+     unsigned backend, cs_channel;
+-    bool active, failed, cs_playing;
++    bool active, failed, cs_playing, ndsp_underrun_reported;
+ } voice;
+ 
+ static void stop_ring(void)
+@@ -78,6 +78,13 @@
+     voice.failed=true;
+     gk_logf("CINE VOICE audio service unavailable; animation clock only");
+     return false;
++}
++
++int gk_cinema_voice_share_device(unsigned *exclusive_csnd)
++{
++    if(!exclusive_csnd||!voice_setup())return GK_CINE_AUDIO_NONE;
++    *exclusive_csnd=voice.cs_channel;
++    return (int)voice.backend;
+ }
+ 
+ /* A block may only be rewritten after the looping DMA cursor has passed it.
+@@ -156,6 +163,7 @@
+     voice.end_tick=0;
+     voice.rate=rate;
+     voice.active=true;
++    voice.ndsp_underrun_reported=false;
+     voice.cs_total=(bytes/16)*28;
+     voice.cs_written=0;
+     gk_logf("CINE VOICE original %s backend=%s rate=%lu samples=%lu",stem,
+@@ -197,6 +205,18 @@
+         }
+         return;
+     }
++    if(voice.file&&voice.bytes_left&&voice.queued&&!voice.ndsp_underrun_reported) {
++        bool drained=true;
++        for(unsigned i=0;i<VOICE_BUFFERS;++i) {
++            const unsigned status=voice.wave[i].status;
++            if(status!=NDSP_WBUF_FREE&&status!=NDSP_WBUF_DONE){drained=false;break;}
++        }
++        if(drained) {
++            voice.ndsp_underrun_reported=true;
++            gk_logf("CINE VOICE NDSP queue drained at sample=%lu; refilling",
++                    (unsigned long)voice.queued);
++        }
++    }
+     for(unsigned i=0;i<VOICE_BUFFERS;++i) {
+         ndspWaveBuf *buf=&voice.wave[i];
+         if(buf->status==NDSP_WBUF_DONE&&voice.tail[i]>voice.complete)
+--- a/source/gk-cinema-voice.h
++++ b/source/gk-cinema-voice.h
+@@ -10,4 +10,7 @@
+ void gk_cinema_voice_exit(void);
+ /* Actual speech clock, extended at the same rate through a silent authored tail. */
+ bool gk_cinema_voice_clock(uint32_t *position);
++enum { GK_CINE_AUDIO_NONE,GK_CINE_AUDIO_NDSP,GK_CINE_AUDIO_CSND };
++/* Borrow service ownership, not the exclusive cinematic channel. */
++int gk_cinema_voice_share_device(unsigned *exclusive_csnd);
+ #endif
+--- a/source/native-startup-picture.inc
++++ b/source/native-startup-picture.inc
+@@ -77,6 +77,86 @@
+     return startup_logo_visual;
+ }
+ 
++/* One bounded read-ahead job. The worker never accesses guest memory,
++ * renderer state, scene assets or decoded clips. Main consumes job data
++ * only after join; a late/failed job retains the original synchronous path. */
++enum { START_READ_ACTORS=3, START_READ_FILE_CAP=512*1024, START_READ_CAP=1024*1024 };
++static struct StartupReadAhead {
++    Thread worker;
++    unsigned seq, part, count;
++    u64 requested_tick;
++    bool ready;
++    char path[START_READ_ACTORS][96];
++    u8 *data[START_READ_ACTORS];
++    size_t size[START_READ_ACTORS];
++} startup_read_ahead;
++
++static void source_startup_read_worker(void *arg)
++{
++    struct StartupReadAhead *j=arg;
++    size_t room=START_READ_CAP;
++    for(unsigned i=0;i<j->count;i++){
++        FILE *f=fopen(j->path[i],"rb");
++        if(!f)return;
++        bool ok=false;
++        if(fseek(f,0,SEEK_END)==0){
++            const long n=ftell(f);
++            if(n>=20 && n<=START_READ_FILE_CAP && (size_t)n<=room && fseek(f,0,SEEK_SET)==0){
++                j->data[i]=malloc((size_t)n);
++                if(j->data[i] && fread(j->data[i],1,(size_t)n,f)==(size_t)n){
++                    j->size[i]=(size_t)n;
++                    room-=(size_t)n;
++                    ok=true;
++                }
++            }
++        }
++        fclose(f);
++        if(!ok)return;
++    }
++    j->ready=true;
++}
++
++static bool source_startup_read_done(void)
++{
++    struct StartupReadAhead *j=&startup_read_ahead;
++    if(!j->worker)return true;
++    if(threadJoin(j->worker,0)!=0)return false;
++    threadFree(j->worker);
++    j->worker=NULL;
++    return true;
++}
++
++static void source_startup_read_clear(void)
++{
++    struct StartupReadAhead *j=&startup_read_ahead;
++    for(unsigned i=0;i<START_READ_ACTORS;i++)free(j->data[i]);
++    memset(j,0,sizeof(*j));
++}
++
++static void source_startup_read_request(unsigned seq,unsigned part)
++{
++    struct StartupReadAhead *j=&startup_read_ahead;
++    if(seq>=sizeof(startup_scene_names)/sizeof(*startup_scene_names)||aff_loader_core<0)return;
++    if(j->count && j->seq==seq && j->part==part && (j->worker||j->ready))return;
++    if(!source_startup_read_done())return;
++    source_startup_read_clear();
++    j->seq=seq;
++    j->part=part;
++    j->requested_tick=svcGetSystemTick();
++    const struct StartupActor *actors=source_startup_actors(seq,&j->count);
++    for(unsigned i=0;i<j->count;i++)
++        snprintf(j->path[i],sizeof(j->path[i]),"sdmc:/jak3ds/%s-live-%s-%u.j3da",
++                 actors[i].actor,startup_scene_names[seq],part);
++    j->worker=threadCreate(source_startup_read_worker,j,48u*1024u,0x30,aff_loader_core,false);
++    if(!j->worker)source_startup_read_clear();
++}
++
++static void source_startup_read_next(unsigned seq,unsigned part)
++{
++    if(++part>=startup_part_count[seq]){seq++;part=0;}
++    source_startup_read_request(seq,part);
++}
++
+ static void source_startup_picture_release(void)
+ {
+     if(source_world_id==(int)startup_stage){
+@@ -90,6 +170,7 @@
+     if(startup_disabled&(1u<<s))return false;
+     if(!source_startup_camera_load(s))goto fail;
+     const bool same_stage=source_world_id==(int)startup_stage&&startup_picture.sequence>0&&s>0;
++    if(same_stage)gk_logf("START COAST reused seq=%u",s);
+     if(!same_stage){
+         if(source_world_id){C3D_FrameSync();source_title_sky_release();native_title_wave.mesh=NULL;unloadLevel();source_world_id=0;}
+         const char *asset=s?"village1-opening.j3dl":"title-original-set.j3dl";
+@@ -135,7 +216,13 @@
+     unsigned n;
+     const struct StartupActor *actors=source_startup_actors(seq,&n);
+     const bool new_clip=(int)part!=startup_picture.loaded_part;
+-    if(new_clip)C3D_FrameSync();
++    struct StartupReadAhead *r=&startup_read_ahead;
++    bool prefetched=false;
++    const u64 before=new_clip?svcGetSystemTick():0;
++    if(new_clip){
++        C3D_FrameSync();
++        prefetched=source_startup_read_done()&&r->ready&&r->seq==seq&&r->part==part&&r->count==n;
++    }
+     for(unsigned i=0;i<n;++i){
+         Char *ch=chars+i;
+         if(new_clip){
+@@ -145,12 +232,20 @@
+             char path[96],name[64];
+             snprintf(path,sizeof path,"sdmc:/jak3ds/%s-live-%s-%u.j3da",actors[i].actor,startup_scene_names[seq],part);
+             snprintf(name,sizeof name,"%s-%s",actors[i].actor,startup_scene_names[seq]);
+-            if(!loadAnimFor(ch,path,name)||strcmp(ch->clip,name)||
++            bool ok=prefetched&&loadAnimForBytes(ch,r->data[i],r->size[i],name);
++            if(!ok)ok=loadAnimFor(ch,path,name);
++            if(!ok||strcmp(ch->clip,name)||
+                ch->frames!=(int)startup_picture.part[part].count||ch->fps<14.f||ch->fps>31.f)
+                 return false;
+         }
+         ch->t_override=frame/ch->fps;
+     }
++    if(new_clip){
++        gk_logf("START CLIP seq=%u part=%u cached=%u ms=%.3f",seq,part,(unsigned)prefetched,
++                (svcGetSystemTick()-before)/268123.48);
++        if(source_startup_read_done())source_startup_read_clear();
++    }
++    source_startup_read_next(seq,part);
+     startup_picture.loaded_part=(int)part;
+     return true;
+ }
+@@ -206,14 +301,38 @@
+     return true;
+ }
+ 
++static uint32_t source_title_progress_mode(void);
+ static bool source_render_startup_picture(uint32_t atwait,const void *ee,uint32_t symtab,unsigned *timing_scene)
+ {
++    static u64 coast_gap_start;
+     unsigned seq;uint32_t tick;
+     if(!gk_source_startup_position(&seq,&tick)){
+-        /* Do not mask the stock save/pause/progress screen or ordinary gameplay. */
+-        if(startup_picture.ready)source_startup_picture_release();
++        /* A genuine STOP/START boundary briefly exposes no live STR.
++         * Keep the one already-bounded part across that gap, without
++         * carrying it into a menu or retaining it indefinitely. */
++        if(startup_read_ahead.count&&
++           (source_title_progress_mode()!=UINT32_MAX||
++            svcGetSystemTick()-startup_read_ahead.requested_tick>=UINT64_C(2681234800))&&
++           source_startup_read_done())source_startup_read_clear();
++        /* LOINTRO and LOI2 already share the original coastline and
++         * anchor. Preserve only that setup through their short empty
++         * boundary, but still return false so stock GS owns gap frames. */
++        if(startup_picture.ready){
++            const bool wait_loi2=source_world_id==(int)startup_stage&&
++                startup_picture.sequence==1&&startup_picture.loaded_part==(int)startup_part_count[1]-1&&
++                source_title_progress_mode()==UINT32_MAX;
++            const u64 now=svcGetSystemTick();
++            if(wait_loi2&&!coast_gap_start){coast_gap_start=now;gk_logf("START COAST retained across title gap");}
++            if(!wait_loi2||now-coast_gap_start>=UINT64_C(1072493920)){
++                if(coast_gap_start)gk_logf("START COAST released before LOI2 gap_ms=%.2f",
++                    (now-coast_gap_start)/268123.48);
++                coast_gap_start=0;
++                source_startup_picture_release();
++            }
++        }
+         return false;
+     }
++    coast_gap_start=0;
+     const uint32_t progress=gk_sym_value("*progress-process*");
+     if(progress&&progress!=GK_SYMTAB_OFF)return false;
+     const bool title_waiting=seq&&atwait&&
+--- a/source/native-original-gameplay.inc
++++ b/source/native-original-gameplay.inc
+@@ -103,8 +103,62 @@
+     return true;
+ }
+ 
++#ifdef JAK_QA_TRAINING_FOOT_ROOT
++static bool source_qa_hero_authored;
++static unsigned source_qa_last_sample,source_qa_probe_count;
++static char source_qa_last_clip[64];
++/* After the complete pose has been drawn, inspect the same world-space
++ * indexed vertices that just went to the GPU. The lowest visible vertex
++ * is only a sole proxy for upright stance/walk, not for punch/flop. */
++static void source_qa_foot_root(unsigned frame,unsigned shown,bool native_view,
++                                const float player[3])
++{
++    if(frame==1){
++        source_qa_last_sample=source_qa_probe_count=0;
++        source_qa_last_clip[0]='\0';
++    }
++    if(source_qa_probe_count>=24u)return;
++    const Char *ch=&chars[0];
++    bool transition=shown&&strcmp(ch->clip,source_qa_last_clip);
++    if(frame!=1&&frame%120u&&(!transition||frame-source_qa_last_sample<30u))return;
++    source_qa_last_sample=frame;
++    ++source_qa_probe_count;
++    snprintf(source_qa_last_clip,sizeof source_qa_last_clip,"%s",shown?ch->clip:"");
++    const char *pose=ch->anim_loaded&&ch->tq?
++        (source_qa_hero_authored?"native-channel":"fallback-clip"):"bind-pose";
++    float ymin=INFINITY,ymax=-INFINITY;
++    unsigned accepted=0;
++    if(shown&&ch->loaded&&ch->skinned_once&&ch->pos&&ch->draws&&ch->idx)
++        for(u32 d=0;d<ch->dcount;d++){
++            const merc_draw *draw=&ch->draws[d];
++            if(draw->index_start>ch->icount||draw->index_count>ch->icount-draw->index_start)continue;
++            for(u32 j=0;j<draw->index_count;j++){
++                unsigned i=ch->idx[draw->index_start+j];
++                if(i>=ch->vcount)continue;
++                float y=ch->pos[3u*i+1u]-player[1];
++                if(!isfinite(y))continue;
++                if(y<ymin)ymin=y;
++                if(y>ymax)ymax=y;
++                ++accepted;
++            }
++        }
++    const bool upright=shown&&(!strcmp(ch->clip,"eichar-stance-loop")||
++                                !strcmp(ch->clip,"eichar-walk"));
++    const float phase=ch->t_override_on?ch->t_override*ch->fps:-1.f;
++    if(accepted)
++        gk_logf("TRAIN FOOT frame=%u draw=%llu cam=%s clip=%.26s pose=%s phase=%.2f proxy=%s dyMin=%.4f dyMax=%.4f x=%.4f y=%.4f z=%.4f",
++            frame,(unsigned long long)skin_frame_no,native_view?"native":"fallback",ch->clip,
++            pose,phase,upright?"sole":"mesh",ymin,ymax,player[0],player[1],player[2]);
++    else
++        gk_logf("TRAIN FOOT frame=%u draw=%llu cam=%s no-mesh shown=%u pose=%s",
++            frame,(unsigned long long)skin_frame_no,native_view?"native":"fallback",shown,pose);
++}
++#endif
+ static void source_hero_motion_live(unsigned shown,const float pos[3],u32 actor)
+ {
++#ifdef JAK_QA_TRAINING_FOOT_ROOT
++    source_qa_hero_authored=false;
++#endif
+     const u64 now=svcGetSystemTick();
+     if(source_hero_last_valid){
+         const float dx=pos[0]-source_hero_last_x,dz=pos[2]-source_hero_last_z;
+@@ -152,6 +206,9 @@
+             ch->skinned_once=false;
+             if(i==0)gk_logf("SOURCE Training motion clip=%s",ch->clip);
+         }
++#ifdef JAK_QA_TRAINING_FOOT_ROOT
++        if(i==0)source_qa_hero_authored=authored;
++#endif
+         ch->t_override=authored&&ch->fps>0.f?fminf(phase,ch->frames-.001f)/ch->fps:age;
+     }
+ }
+@@ -212,6 +269,54 @@
+ }
+ #include "native-source-training-crates.inc"
+ static uint64_t training_dispatch_work,training_previous_work;
++static uint64_t training_profile_touch,training_profile_actors;
++bool gk_training_collision_probe_on;
++uint64_t gk_training_collision_ticks[4];
++unsigned gk_training_collision_calls[4];
++static struct {
++    uint64_t goal,prep,wait,terrain,cast,finish,draws,tris,touch,actors;
++    uint64_t coll[4],ncoll[4];
++    unsigned count,over16,over24,over33;
++} training_budget;
++
++static void training_budget_push(uint64_t dispatch,uint64_t prep,uint64_t wait,
++                                uint64_t terrain,uint64_t cast,uint64_t finish,
++                                uint64_t draws,uint64_t tris,unsigned frame)
++{
++    for(unsigned i=0;i<4u;++i){
++        training_budget.coll[i]+=gk_training_collision_ticks[i];
++        training_budget.ncoll[i]+=gk_training_collision_calls[i];
++    }
++    training_budget.goal+=dispatch;
++    training_budget.touch+=training_profile_touch;
++    training_budget.actors+=training_profile_actors;
++    training_budget.prep+=prep;
++    training_budget.wait+=wait;
++    training_budget.terrain+=terrain;
++    training_budget.cast+=cast;
++    training_budget.finish+=finish;
++    training_budget.draws+=draws;training_budget.tris+=tris;
++    const uint64_t work=dispatch+prep+terrain+cast+finish;
++    training_budget.over16+=(work>4477680u);
++    training_budget.over24+=(work>6434963u);
++    training_budget.over33+=(work>8955359u);
++    if(++training_budget.count!=60)return;
++    const double k=1.0/(268123.48*training_budget.count);
++    gk_logf("TRAIN PROFILE frame=%u n=%u goal=%.2f touch=%.2f actors=%.2f prep=%.2f acquire=%.2f terrain=%.2f cast=%.2f submit=%.2f drawavg=%.1f triavg=%.1f over16=%u over24=%u over33=%u",
++        frame,training_budget.count,training_budget.goal*k,training_budget.touch*k,
++        training_budget.actors*k,training_budget.prep*k,
++        training_budget.wait*k,training_budget.terrain*k,training_budget.cast*k,
++        training_budget.finish*k,training_budget.draws/(double)training_budget.count,
++        training_budget.tris/(double)training_budget.count,training_budget.over16,
++        training_budget.over24,training_budget.over33);
++    gk_logf("TRAIN COLL frame=%u bg=%.3f prim=%.3f sphere=%.3f fg=%.3f calls=%llu/%llu/%llu/%llu",
++        frame,training_budget.coll[0]*k,training_budget.coll[1]*k,training_budget.coll[2]*k,
++        training_budget.coll[3]*k,(unsigned long long)training_budget.ncoll[0],
++        (unsigned long long)training_budget.ncoll[1],(unsigned long long)training_budget.ncoll[2],
++        (unsigned long long)training_budget.ncoll[3]);
++    memset(&training_budget,0,sizeof training_budget);
++}
++
+ static bool source_render_world(float t)
+ {
+     if(!gk_ee_base||!boot_target)return false;
+@@ -236,6 +341,7 @@
+     {
+         if(source_world_rejected==(int)stage)return false;
+         training_previous_work=0;
++        memset(&training_budget,0,sizeof training_budget);
+         source_hero_motion_clear();
+         if(source_world_id){C3D_FrameSync();unloadLevel();}
+         source_world_id=0;
+@@ -268,6 +374,7 @@
+        a valid basis. Always take the target position from its walkable
+        native actor; a presentation-only orbit follows it until the
+        game's camera reports a valid pose in this level. */
++    const uint64_t prep_begin=svcGetSystemTick();
+     const uint32_t root=source_vs_word(actor+108u);
+     float player[3];
+     if(!source_vs_span(root,44)||!source_vs_vector(root+12u,player)){
+@@ -319,8 +426,12 @@
+     /* Ownership and lifetime stay in the native game. A sleeping/unloaded
+        Daxter is not animated as if he were present. */
+     walk_active=true;
++    const uint64_t acquire_begin=svcGetSystemTick();
+     if(!C3D_FrameBegin(C3D_FRAME_SYNCDRAW)){walk_active=false;return false;}
+     const uint64_t acquired=svcGetSystemTick();
++    const uint64_t before_draw=cull_stat_draws,before_tri=cull_stat_tris;
++    training_profile_cast_stamp=0;
++    training_profile_armed=source_world_frames>=30u;
+     C3D_RenderTargetClear(boot_target,C3D_CLEAR_ALL,CLEAR_COLOR,0);
+     C3D_FrameDrawOn(boot_target);
+     int loaded_chars=num_chars;
+@@ -331,15 +442,26 @@
+     C3D_CullFace(GPU_CULL_NONE); /* authored J3DL mixes winding across draw groups */
+     source_active_training_draw_level=level;
+     sceneRender(cfg_draws,t);
++    const uint64_t after_render=svcGetSystemTick();
++    training_profile_armed=false;
+     source_active_training_draw_level=0;
+     source_open_bc_cull=false;
+     source_white_draw=old_white;
+     num_chars=loaded_chars;
+     cmdbufFrameDone();
+     C3D_FrameEnd(0);
+-    training_previous_work=training_dispatch_work+svcGetSystemTick()-acquired;
++    const uint64_t submitted=svcGetSystemTick();
++    training_previous_work=training_dispatch_work+submitted-acquired;
++    if(training_profile_cast_stamp>=acquired&&training_profile_cast_stamp<=after_render)
++        training_budget_push(training_dispatch_work,acquire_begin-prep_begin,acquired-acquire_begin,
++            training_profile_cast_stamp-acquired,after_render-training_profile_cast_stamp,
++            submitted-after_render,training_profile_draws-before_draw,training_profile_tris-before_tri,
++            source_world_frames+1u);
+     walk_active=false;
+     ++source_world_frames;
++#ifdef JAK_QA_TRAINING_FOOT_ROOT
++    if(stage==TRAIN)source_qa_foot_root(source_world_frames,show,use_native,player);
++#endif
+     extern unsigned gk_training_gap_frame;
+     extern uint32_t gk_training_gap_target;
+     extern float gk_training_gap_position[3];
+--- a/source/native-source-training-draw-tail.inc
++++ b/source/native-source-training-draw-tail.inc
+@@ -74,8 +74,10 @@
+         gk_logf("SOURCE Training original draw context pp=%lx actors=%lx send=%lx free=%lx",
+                 (unsigned long)pp,(unsigned long)actors,(unsigned long)send,(unsigned long)release);
+     }
++    const uint64_t touch_begin=svcGetSystemTick();
+     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+send),gk_ee_base,pp,symtab,list);
+     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+release),gk_ee_base,pp,symtab,list);
++    training_profile_touch+=svcGetSystemTick()-touch_begin;
+     /* The stock debug switch skips optional compaction, while retaining
+      * real actor births, kills, budgets, authored visibility and touch
+      * dispatch. Do not let the PS2 relocation pass move ARM pinned
+@@ -84,7 +86,9 @@
+     if(compact&&compact!=GK_SYMTAB_OFF)gk_set_sym_value("*compact-actors*",GK_SYMTAB_OFF);
+     const uint32_t sample=jak_actor_work_sample(training_previous_work);
+     const uint32_t slot=source_training_begin_feedback(sample);
++    const uint64_t actor_begin=svcGetSystemTick();
+     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+actors),gk_ee_base,pp,symtab,group);
++    training_profile_actors+=svcGetSystemTick()-actor_begin;
+     source_training_end_feedback(slot,sample);
+     if(compact&&compact!=GK_SYMTAB_OFF)gk_set_sym_value("*compact-actors*",compact);
+     return GK_SYMTAB_OFF;
+--- a/source/gk-native-background.c
++++ b/source/gk-native-background.c
+@@ -1,3 +1,7 @@
++#include <3ds.h>
++extern bool gk_training_collision_probe_on;
++extern uint64_t gk_training_collision_ticks[4];
++extern unsigned gk_training_collision_calls[4];
+ #include "background-collision.h"
+ #include "foreground-cache.h"
+ #include "gklite.h"
+@@ -134,7 +138,7 @@
+ float gk_training_gap_position[3];
+ extern void gk_native_background_arm(void);
+ extern uint32_t gk_dgo_find_linked_type(const char *name);
+-uint32_t gk_native_background_dispatch(uint32_t cache,uint32_t finder,uint32_t importer,uint32_t pp) {
++static uint32_t prof_impl(uint32_t cache,uint32_t finder,uint32_t importer,uint32_t pp) {
+     (void)finder;(void)importer;(void)pp;
+     if(bg.ee!=gk_ee_base||bg.entered||!tagged(cache,FG_MIN_SIZE,bg.cache_type)||
+        rd(cache)!=0||rd(cache+4)!=0)return 0;
+@@ -176,6 +180,17 @@
+                  (unsigned long)bg.faces,(unsigned long)bg.empty);
+     bg.entered=false;
+     return 0;
++}
++uint32_t gk_native_background_dispatch(uint32_t cache,uint32_t finder,uint32_t importer,uint32_t pp)
++{
++    const bool on=gk_training_collision_probe_on;
++    const uint64_t begin=on?svcGetSystemTick():0;
++    const uint32_t out=prof_impl(cache,finder,importer,pp);
++    if(on){
++        gk_training_collision_ticks[0]+=svcGetSystemTick()-begin;
++        ++gk_training_collision_calls[0];
++    }
++    return out;
+ }
+ bool gk_install_native_background(void) {
+     if(!gk_ee_base)return false;
+--- a/source/gk-native-primitive-sweep.c
++++ b/source/gk-native-primitive-sweep.c
+@@ -1,3 +1,7 @@
++#include <3ds.h>
++extern bool gk_training_collision_probe_on;
++extern uint64_t gk_training_collision_ticks[4];
++extern unsigned gk_training_collision_calls[4];
+ #include "gklite.h"
+ #include "foreground-cache.h"
+ #include <stdbool.h>
+@@ -32,7 +36,7 @@
+ {
+     return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+ }
+-uint32_t gk_native_primitive_sweep(uint32_t prim,uint32_t out,uint32_t sphere,uint32_t direction,
++static uint32_t prof_impl(uint32_t prim,uint32_t out,uint32_t sphere,uint32_t direction,
+                                   uint32_t limit_bits,uint32_t action)
+ {
+     float answer=-100000000.f;uint32_t answer_bits;
+@@ -75,6 +79,17 @@
+     memcpy(&answer_bits,&answer,4);
+     return answer_bits;
+ }
++uint32_t gk_native_primitive_sweep(uint32_t prim,uint32_t out,uint32_t sphere,uint32_t direction,uint32_t limit_bits,uint32_t action)
++{
++    const bool on=gk_training_collision_probe_on;
++    const uint64_t begin=on?svcGetSystemTick():0;
++    const uint32_t result=prof_impl(prim,out,sphere,direction,limit_bits,action);
++    if(on){
++        gk_training_collision_ticks[1]+=svcGetSystemTick()-begin;
++        ++gk_training_collision_calls[1];
++    }
++    return result;
++}
+ bool gk_install_native_primitive_sweep(void)
+ {
+     const uint32_t t=gk_type_offset("collide-cache-prim"), meta=gk_type_offset("type");
+--- a/source/gk-native-moving-sphere.c
++++ b/source/gk-native-moving-sphere.c
+@@ -1,3 +1,7 @@
++#include <3ds.h>
++extern bool gk_training_collision_probe_on;
++extern uint64_t gk_training_collision_ticks[4];
++extern unsigned gk_training_collision_calls[4];
+ #include "gklite.h"
+ #include <stdbool.h>
+ #include <string.h>
+@@ -13,7 +17,7 @@
+     if(span(p,n)||(abs>=here&&abs-here<=32768u-n)) return (void *)abs;
+     return NULL;
+ }
+-uint32_t gk_native_moving_sphere(uint32_t a,uint32_t b,uint32_t radius_bits,uint32_t tri,
++static uint32_t prof_impl(uint32_t a,uint32_t b,uint32_t radius_bits,uint32_t tri,
+                                  uint32_t intersection,uint32_t normal) {
+     float fallback=-1, radius;
+     uint32_t bits;
+@@ -30,6 +34,17 @@
+     memcpy(&bits,&fallback,4);
+     return bits;
+ }
++uint32_t gk_native_moving_sphere(uint32_t a,uint32_t b,uint32_t radius_bits,uint32_t tri,uint32_t intersection,uint32_t normal)
++{
++    const bool on=gk_training_collision_probe_on;
++    const uint64_t begin=on?svcGetSystemTick():0;
++    const uint32_t out=prof_impl(a,b,radius_bits,tri,intersection,normal);
++    if(on){
++        gk_training_collision_ticks[2]+=svcGetSystemTick()-begin;
++        ++gk_training_collision_calls[2];
++    }
++    return out;
++}
+ bool gk_install_native_moving_sphere(void) {
+     const char *name="moving-sphere-triangle-intersect";
+     if(!gk_ee_base||gk_sym_index(name)<0||gk_func_value(name))return false;
+--- a/source/gk-stock-foreground-mesh.c
++++ b/source/gk-stock-foreground-mesh.c
+@@ -1,3 +1,7 @@
++#include <3ds.h>
++extern bool gk_training_collision_probe_on;
++extern uint64_t gk_training_collision_ticks[4];
++extern unsigned gk_training_collision_calls[4];
+ #include "gklite.h"
+ #include "foreground-mesh.h"
+ #include <string.h>
+@@ -21,7 +25,7 @@
+     return v;
+ }
+ uint32_t gk_native_add_stock_foreground_mesh(uint32_t prim,uint32_t cache,uint32_t local);
+-uint32_t gk_native_add_stock_foreground_mesh(uint32_t prim,uint32_t cache,uint32_t local)
++static uint32_t prof_impl(uint32_t prim,uint32_t cache,uint32_t local)
+ {
+     if(!span(prim,72)||word(prim-4)!=mesh_prim_type||
+        !span(cache,FG_MIN_SIZE)||word(cache-4)!=cache_type||
+@@ -71,6 +75,17 @@
+ #endif
+     return 0;
+ }
++uint32_t gk_native_add_stock_foreground_mesh(uint32_t prim,uint32_t cache,uint32_t local)
++{
++    const bool on=gk_training_collision_probe_on;
++    const uint64_t begin=on?svcGetSystemTick():0;
++    const uint32_t out=prof_impl(prim,cache,local);
++    if(on){
++        gk_training_collision_ticks[3]+=svcGetSystemTick()-begin;
++        ++gk_training_collision_calls[3];
++    }
++    return out;
++}
+ /* Generated GOAL reserves input/callee frames. Match other native leaf
+  * callbacks and enter through an ARM wrapper rather than a Thumb address. */
+ extern void gk_add_stock_foreground_mesh_arm(void);
+--- /dev/null
++++ b/source/gk-native-gameplay-audio.c
+@@ -0,0 +1,268 @@
++/* Bounded, original monaural gameplay effects. The cinematic ring owns
++ * channel zero / its selected CSND channel and never mixes with this code. */
++#include "gk-native-gameplay-audio.h"
++#include "gk-native-sound-packet.h"
++#include "gk-native-sbk-meta.h"
++#include "gk-cinema-vag.h"
++#include "gk-cinema-voice.h"
++#include "gklite.h"
++#include <3ds.h>
++#include <math.h>
++#include <stdlib.h>
++#include <string.h>
++#include <stdio.h>
++
++enum { N_BANK=5,N_VOICE=8,N_CACHE=32,MAX_SAMPLE=44100,MAX_BANK=4*1024*1024 };
++typedef struct { char name[17];void *alloc;GkSbk data;bool requested; } Bank;
++typedef struct { uint32_t id,count,rate; unsigned channel; int16_t *pcm; size_t alloc_sz;
++                 uint64_t due,end; float vol,pan; ndspWaveBuf wave; bool playing; } Voice;
++typedef struct { char name[17]; GkSbkTone tones[GK_SBK_MAX_TONES]; unsigned count; } Cue;
++static Bank banks[N_BANK];
++static Voice voices[N_VOICE];
++static Cue cached[N_CACHE];
++static size_t cursor;
++static int output; /* shared NDSP (=1) or CSND (=2), see gk-cinema-voice.h */
++static unsigned cinema_reserved;
++static GkSoundPacket listener;
++static bool native_ear,common_checked;
++static unsigned report_play,report_rx,report_unsupported;
++
++static uint16_t rd16(const uint8_t *v){return (uint16_t)((unsigned)v[0]|((unsigned)v[1]<<8));}
++static uint64_t now_ms(void){return osGetTime();}
++static float limit(float x,float low,float high){return fminf(fmaxf(x,low),high);}
++static int sbyte(uint8_t n){return n<128u?(int)n:(int)n-256;}
++static bool bank_name(char dst[17],const uint8_t *src){
++    size_t n=0;
++    for(;n<16 && src[n]&&src[n]!=' ';++n){
++        const int c=src[n];
++        if(c>='a'&&c<='z')dst[n]=(char)(c-32);
++        else if((c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='-')dst[n]=(char)c;
++        else return false;
++    }
++    if(!n)return false;
++    dst[n]=0;
++    return true;
++}
++static void clear_cache(void){memset(cached,0,sizeof cached);cursor=0;}
++static void bank_load(const char *name){
++    int free_slot=-1;
++    for(unsigned i=0;i<N_BANK;++i){
++        if(banks[i].requested&&!strcmp(banks[i].name,name))return;
++        if(!banks[i].requested&&free_slot<0)free_slot=(int)i;
++    }
++    if(free_slot<0)return;
++    Bank *b=banks+free_slot;
++    char path[48];
++    memcpy(b->name,name,strlen(name)+1);
++    b->requested=true;
++    snprintf(path,sizeof path,"sdmc:/jak3ds/%s.SBK",name);
++    FILE *f=fopen(path,"rb");
++    if(!f){
++        snprintf(path,sizeof path,"sdmc:/jak3ds/SBK/%s.SBK",name);
++        f=fopen(path,"rb");
++    }
++    if(!f){
++        snprintf(path,sizeof path,"romfs:/jak3ds/%s.SBK",name);
++        f=fopen(path,"rb");
++    }
++    if(!f){gk_logf("SFX original bank %s missing",name);return;}
++    if(fseek(f,0,SEEK_END)!=0){fclose(f);return;}
++    const long n=ftell(f);
++    if(n<48||n>MAX_BANK||fseek(f,0,SEEK_SET)!=0){fclose(f);return;}
++    void *p=malloc((size_t)n);
++    bool ok=p&&fread(p,1,(size_t)n,f)==(size_t)n&&gk_sbk_open(&b->data,p,(size_t)n);
++    fclose(f);
++    if(!ok){free(p);return;}
++    b->alloc=p;
++    clear_cache();
++    gk_logf("SFX original bank %s available: %u cues",name,b->data.cue_count);
++}
++void gk_native_sfx_loader(const void *bytes,size_t len){
++    if(!bytes||len!=GK_SFX_RPC_STRIDE)return;
++    const uint8_t *p=bytes;
++    const unsigned cmd=rd16(p+2);
++    char name[17];
++    if((cmd!=0&&cmd!=2)||!bank_name(name,p+16))return;
++    if(cmd==0){bank_load(name);return;}
++    for(unsigned i=0;i<N_BANK;++i)if(banks[i].requested&&!strcmp(banks[i].name,name)){
++        clear_cache();
++        free(banks[i].alloc);banks[i]=(Bank){0};return;
++    }
++}
++static const Cue *lookup(const char *name){
++    for(unsigned i=0;i<N_CACHE;++i)if(!strcmp(cached[i].name,name))return cached+i;
++    Cue *c=cached+cursor++%N_CACHE;
++    memcpy(c->name,name,strlen(name)+1);
++    c->count=0;
++    /* The original common bank loads first, followed by level-specific ones. */
++    for(unsigned i=0;i<N_BANK&&!c->count;++i)
++        if(banks[i].alloc)c->count=gk_sbk_find(&banks[i].data,name,c->tones);
++    return c;
++}
++static void stop(Voice *v){
++    if(v->playing&&output==GK_CINE_AUDIO_NDSP)ndspChnWaveBufClear((int)v->channel);
++    if(v->playing&&output==GK_CINE_AUDIO_CSND){
++        CSND_SetPlayStateR(v->channel,0);
++        csndExecCmds(true);
++    }
++    v->playing=false;v->id=0;v->due=v->end=0;
++}
++static int reserve_channel(unsigned slot){
++    if(output==GK_CINE_AUDIO_NDSP)return (int)slot+1;
++    if(output==GK_CINE_AUDIO_CSND){
++        for(unsigned k=0;k<CSND_NUM_CHANNELS;++k)
++            if(k!=cinema_reserved&&(csndChannels&(1u<<k))&&slot--==0)return (int)k;
++    }
++    return -1;
++}
++static uint32_t rate_of(const GkSoundPacket *p,const GkSbkTone *g){
++    const int note=sbyte(g->center_note),fine=sbyte(g->center_fine);
++    const int c=note<0?-note:note;
++    const double bend=p->bend<0?(double)p->bend*g->pitch_bend_low/32768.0
++                                :(double)p->bend*g->pitch_bend_high/32767.0;
++    /* Note 60 is the original block-sound initial key. A nonnegative
++       center note uses PS1 44.1kHz timing; negative is PS2 48kHz. */
++    double semis=60-c+(p->pitch+fine)/128.0+bend;
++    double hz=(note<0?48000.0:44100.0)*exp2(semis/12.0);
++    if(!isfinite(hz)||hz<4000.0||hz>96000.0)return 0;
++    return (uint32_t)lround(hz);
++}
++static void shape(const GkSoundPacket *p,const GkSbkTone *g,float *vol,float *pan){
++    float gain=limit((float)p->volume/1024.0f,0.0f,1.0f)*
++               limit(sbyte(g->tone_gain)/127.0f,0.0f,1.0f)*
++               limit(sbyte(g->cue_gain)/127.0f,0.0f,1.0f);
++    *pan=0.0f;
++    if(native_ear){
++        int curve=(p->mask&0x100u)?p->curve:(int)(g->falloff>>28);
++        double low=(p->mask&0x40u)?p->falloff_min:(int)(g->falloff&0x3fffu);
++        double high=(p->mask&0x80u)?p->falloff_max:(int)((g->falloff>>14)&0x3fffu);
++        if(curve&&high>low&&low>=0.0){
++            const double x=(double)listener.pos[0]-p->pos[0],y=(double)listener.pos[1]-p->pos[1],z=(double)listener.pos[2]-p->pos[2];
++            const double d=sqrt(x*x+y*y+z*z)/256.0;
++            if(d>=high)gain=0.f;
++            else if(d>low)gain*=(float)((high-d)/(high-low));
++        }
++        const double x=(double)listener.camera[0]-p->pos[0],z=(double)listener.camera[2]-p->pos[2];
++        if(x||z){
++            const double ang=atan2(x,z)+(g->tone_pan-listener.angle)*0.01745329251994329577;
++            *pan=(float)sin(ang)*0.8f;
++        }
++    }
++    *vol=gain;
++}
++static bool launch(Voice *v){
++    float vol=v->vol,pan=v->pan;
++    if(output==GK_CINE_AUDIO_NDSP){
++        ndspChnReset((int)v->channel);
++        ndspChnSetInterp((int)v->channel,NDSP_INTERP_LINEAR);
++        ndspChnSetRate((int)v->channel,(float)v->rate);
++        ndspChnSetFormat((int)v->channel,NDSP_FORMAT_MONO_PCM16);
++        float mix[12]={vol*(pan>0?1.f-pan:1.f),vol*(pan<0?1.f+pan:1.f)};
++        ndspChnSetMix((int)v->channel,mix);
++        memset(&v->wave,0,sizeof v->wave);
++        v->wave.data_vaddr=v->pcm;
++        v->wave.nsamples=v->count;
++        DSP_FlushDataCache(v->pcm,(uint32_t)(sizeof(*v->pcm)*v->count));
++        ndspChnWaveBufAdd((int)v->channel,&v->wave);
++    }else if(output==GK_CINE_AUDIO_CSND){
++        unsigned bytes=(unsigned)(sizeof(*v->pcm)*v->count);
++        CSND_FlushDataCache(v->pcm,bytes);
++        if(R_FAILED(csndPlaySound((int)v->channel,SOUND_FORMAT_16BIT|SOUND_ONE_SHOT|SOUND_LINEAR_INTERP,
++                                v->rate,vol,pan,v->pcm,v->pcm,bytes)))return false;
++    }else return false;
++    v->playing=true;
++    v->end=now_ms()+250u+1000ull*v->count/v->rate; /* CSND DMA safety margin */
++    return true;
++}
++void gk_native_sfx_pump(void){
++    if(!output)return;
++    const uint64_t now=now_ms();
++    for(unsigned i=0;i<N_VOICE;++i){
++        Voice *v=voices+i;
++        if(!v->id)continue;
++        if(!v->playing){if(now>=v->due&&!launch(v))stop(v);continue;}
++        if(output==GK_CINE_AUDIO_CSND&&now>=v->end){stop(v);continue;}
++        if(output==GK_CINE_AUDIO_NDSP&&v->wave.status==NDSP_WBUF_DONE){v->playing=false;stop(v);}
++    }
++}
++static bool enqueue(const GkSoundPacket *p,const GkSbkTone *g,uint64_t due){
++    if(g->repeat||!g->blocks||g->blocks>MAX_SAMPLE/28)return false;
++    float vol,pan;
++    shape(p,g,&vol,&pan);
++    if(vol<=0.f)return false;
++    const unsigned rate=rate_of(p,g);
++    if(!rate)return false;
++    if(!output)output=gk_cinema_voice_share_device(&cinema_reserved);
++    if(!output)return false;
++    const size_t sz=28u*g->blocks*sizeof(int16_t);
++    for(unsigned i=0;i<N_VOICE;++i){
++        Voice *v=voices+i;
++        if(v->id)continue;
++        const int channel=reserve_channel(i);
++        if(channel<0)return false;
++        if(sz>v->alloc_sz){
++            if(v->pcm)linearFree(v->pcm);
++            v->pcm=linearAlloc(sz);
++            v->alloc_sz=v->pcm?sz:0;
++            if(!v->pcm)return false;
++        }
++        struct cinema_vag_history h={0};
++        for(unsigned b=0;b<g->blocks;++b)
++            if(!cinema_vag_decode(&h,g->adpcm+16u*b,v->pcm+28u*b))return false;
++        v->id=p->id;v->channel=(unsigned)channel;v->count=g->blocks*28u;v->rate=rate;
++        v->due=due;v->vol=vol;v->pan=pan;
++        return true;
++    }
++    return false;
++}
++static void observe_ear(const GkSoundPacket *p,void *unused){
++    (void)unused;
++    if(p->action==GK_SFX_EAR){listener=*p;native_ear=true;}
++}
++static void submit(const GkSoundPacket *p,void *unused){
++    (void)unused;
++    if(p->action==GK_SFX_EAR)return;
++    if(p->action!=GK_SFX_PLAY){
++        for(unsigned i=0;i<N_VOICE;++i)if(voices[i].id==p->id){
++            Voice *v=voices+i;
++            if(p->action==GK_SFX_STOP)stop(v);
++            else if(v->playing&&output==GK_CINE_AUDIO_NDSP)
++                ndspChnSetPaused((int)v->channel,p->action==GK_SFX_PAUSE);
++        }
++        return;
++    }
++    if(report_rx++<16u)gk_logf("SFX native play name=%s id=%lu",p->name,(unsigned long)p->id);
++    for(unsigned i=0;i<N_VOICE;++i)if(voices[i].id==p->id)return;
++    if(!common_checked){common_checked=true;bank_load("COMMON");}
++    const Cue *c=lookup(p->name);
++    if(!c->count)return;
++    /* This path currently supports one-shot cue grains, never partial
++       substitute playback for a looping/scripted cue. */
++    for(unsigned j=0;j<c->count;++j)if(c->tones[j].repeat){
++        if(report_unsupported++<6u)gk_logf("SFX repeating cue not scheduled: %s",p->name);
++        return;
++    }
++    const uint64_t now=now_ms();
++    uint64_t delay=0;unsigned count=0;
++    for(unsigned j=0;j<c->count;++j){
++        delay+=c->tones[j].delay_ticks;
++        if(enqueue(p,c->tones+j,now+delay*1000u/240u))++count;
++    }
++    if(count&&report_play++<34u)gk_logf("SFX original %s id=%lu voices=%u backend=%s",p->name,
++                (unsigned long)p->id,count,output==GK_CINE_AUDIO_CSND?"CSND":"NDSP");
++}
++void gk_native_sfx_player(const void *bytes,size_t len){
++    if(!bytes||!len)return;
++    gk_visit_sound_packets(bytes,len,observe_ear,NULL);
++    gk_visit_sound_packets(bytes,len,submit,NULL);
++}
++void gk_native_sfx_exit(void){
++    for(unsigned i=0;i<N_VOICE;++i){
++        stop(voices+i);
++        if(voices[i].pcm)linearFree(voices[i].pcm);
++        voices[i]=(Voice){0};
++    }
++    for(unsigned i=0;i<N_BANK;++i){free(banks[i].alloc);banks[i]=(Bank){0};}
++    output=0;
++    clear_cache();
++}
+--- /dev/null
++++ b/source/gk-native-gameplay-audio.h
+@@ -0,0 +1,9 @@
++#ifndef GK_NATIVE_GAMEPLAY_AUDIO_H
++#define GK_NATIVE_GAMEPLAY_AUDIO_H
++#include <stddef.h>
++#include <stdint.h>
++void gk_native_sfx_player(const void *bytes,size_t len);
++void gk_native_sfx_loader(const void *bytes,size_t len);
++void gk_native_sfx_pump(void);
++void gk_native_sfx_exit(void);
++#endif
+--- /dev/null
++++ b/source/gk-native-sbk-meta.c
+@@ -0,0 +1,106 @@
++#include "gk-native-sbk-meta.h"
++#include <string.h>
++enum { CUE_CATALOG=24,CATALOG_ITEM=20,CUE_ITEM=12,TONE_ITEM=40,BLOCK=16 };
++
++static unsigned r16(const uint8_t *p) {
++    return (unsigned)p[0] | ((unsigned)p[1]<<8);
++}
++static size_t r32(const uint8_t *p) {
++    return (size_t)r16(p) | ((size_t)r16(p+2)<<16);
++}
++static int16_t s16(const uint8_t *p) {
++    const unsigned v=r16(p);
++    return (int16_t)(v<32768u?(int)v:(int)v-65536);
++}
++static int8_t s8(uint8_t v){return (int8_t)(v<128u?(int)v:(int)v-256);}
++static bool interval(size_t base,size_t len,size_t end) {
++    return base<=end && len<=end-base;
++}
++bool gk_sbk_open(GkSbk *out,const void *bytes,size_t size) {
++    if(!out)return false;
++    *out=(GkSbk){0};
++    if(!bytes||size<=48||size>=16u*1024u*1024u)return false;
++    const uint8_t *b=bytes;
++    const size_t n=r32(b+20);
++    if(!n||n>2048||!interval(CUE_CATALOG,CATALOG_ITEM*n,size))return false;
++    GkSbk found={0};
++    for(size_t at=2048;at<size-56;at+=2048){
++        if(at<CUE_CATALOG+CATALOG_ITEM*n||memcmp(b+at+24,"SBlk",4)||
++           r32(b+at)!=3||r32(b+at+4)!=2||r32(b+at+8)!=24)continue;
++        const size_t head_size=r32(b+at+12),data_off=r32(b+at+16),data_size=r32(b+at+20);
++        const size_t h=at+24;
++        if(data_off<24||head_size<52||head_size>data_off-24||
++           !interval(at,data_off,size)||!data_size||!interval(at+data_off,data_size,size)||
++           r32(b+h+4)!=1||r16(b+h+22)!=n)continue;
++        const unsigned nt=r16(b+h+24);
++        const size_t cue=r32(b+h+28),tone=r32(b+h+32);
++        if(!nt||cue<52||!interval(cue,CUE_ITEM*n,tone)||
++           !interval(tone,TONE_ITEM*nt,head_size))continue;
++        if(found.data)return false;
++        found=(GkSbk){b,size,at+data_off,data_size,h+tone,h+cue,nt,(unsigned)n};
++    }
++    if(!found.data)return false;
++    *out=found;
++    return true;
++}
++static bool tone_read(const GkSbk *p,const uint8_t *g,const uint8_t *cue,uint32_t falloff,GkSbkTone *out) {
++    const size_t off=r32(g+24), delay=r32(g+4);
++    if(r32(g)!=1||off%16||off>=p->sample_size||delay>2400)return false;
++    size_t end=p->sample_size;
++    const uint8_t *b=p->data;
++    for(unsigned i=0;i<p->tone_count;++i){
++        const uint8_t *ref=b+p->tone_table+i*TONE_ITEM;
++        const size_t here=r32(ref+24);
++        if(r32(ref)==1 && here>off && here<end && here%16==0)end=here;
++    }
++    const uint8_t *start=b+p->sample_base+off;
++    static const uint8_t empty[16]={0};
++    size_t count=0;
++    bool repeat=false,nonzero=false;
++    for(size_t i=off;interval(i,BLOCK,end);i+=BLOCK){
++        const uint8_t *s=b+p->sample_base+i;
++        if((s[0]>>4)>4u||(s[0]&15u)>12u)return false;
++        const bool zero=!memcmp(s,empty,BLOCK);
++        if(i!=off&&zero)break;
++        if(!zero)nonzero=true;
++        ++count;
++        repeat|=(s[1]&2u)!=0;
++        if(s[1]&1u)break;
++    }
++    if(!nonzero||count<2)return false;
++    *out=(GkSbkTone){start,(uint32_t)count,(uint32_t)delay,(uint32_t)off,g[10],g[11],g[9],cue[0],repeat,
++                   s8(g[16]),s8(g[17]),s16(g+12),s16(cue+2),falloff};
++    return true;
++}
++unsigned gk_sbk_find(const GkSbk *p,const char *name,GkSbkTone *out) {
++    if(!p||!p->data||!name||!out||!p->cue_count||p->cue_count>2048||!p->tone_count||
++       p->tone_count>UINT16_MAX||!p->sample_size||
++       !interval(CUE_CATALOG,CATALOG_ITEM*p->cue_count,p->length)||
++       !interval(p->cue_table,CUE_ITEM*p->cue_count,p->length)||
++       !interval(p->tone_table,TONE_ITEM*p->tone_count,p->length)||
++       !interval(p->sample_base,p->sample_size,p->length))return 0;
++    size_t n=0;
++    while(n<=16 && name[n])++n;
++    if(n<1||n>16)return 0;
++    const uint8_t *catalog=p->data+CUE_CATALOG;
++    unsigned key=p->cue_count;
++    for(unsigned k=0;k<p->cue_count;++k){
++        const uint8_t *row=catalog+k*CATALOG_ITEM;
++        if(memcmp(row,name,n)||(n<16&&row[n]))continue;
++        if(key!=p->cue_count)return 0;
++        key=k;
++    }
++    if(key==p->cue_count)return 0;
++    const uint8_t *cue=p->data+p->cue_table+CUE_ITEM*key;
++    const unsigned count=cue[4];
++    const size_t relative=r32(cue+8);
++    if(!count||count>GK_SBK_MAX_TONES||relative%TONE_ITEM||
++       !interval(relative,TONE_ITEM*count,TONE_ITEM*p->tone_count))return 0;
++    const uint8_t *tones=p->data+p->tone_table+relative;
++    const uint32_t falloff=(uint32_t)r32(catalog+key*CATALOG_ITEM+16);
++    GkSbkTone resolved[GK_SBK_MAX_TONES];
++    for(unsigned i=0;i<count;++i)
++        if(!tone_read(p,tones+i*TONE_ITEM,cue,falloff,resolved+i))return 0;
++    memcpy(out,resolved,count*sizeof(*out));
++    return count;
++}
+--- /dev/null
++++ b/source/gk-native-sbk-meta.h
+@@ -0,0 +1,26 @@
++#ifndef GK_NATIVE_SBK_H
++#define GK_NATIVE_SBK_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++enum { GK_SBK_MAX_TONES=16 };
++typedef struct {
++    const uint8_t *data;
++    size_t length, sample_base, sample_size, tone_table, cue_table;
++    unsigned tone_count,cue_count;
++} GkSbk;
++typedef struct {
++    const uint8_t *adpcm;
++    uint32_t blocks, delay_ticks, sample_offset;
++    uint8_t center_note,center_fine,tone_gain,cue_gain;
++    bool repeat;
++    int8_t pitch_bend_low,pitch_bend_high;
++    int16_t tone_pan,cue_pan;
++    uint32_t falloff;
++} GkSbkTone;
++/* The caller retains the immutable SBK bytes for the lifetime of this view. */
++bool gk_sbk_open(GkSbk *out,const void *bytes,size_t size);
++/* All accepted tones are genuine bounded type-one grains. Unsupported
++ * scripting or a missing name yields zero, never a fabricated sample. */
++unsigned gk_sbk_find(const GkSbk *bank,const char *name,GkSbkTone *out);
++#endif
+--- /dev/null
++++ b/source/gk-native-sound-packet.c
+@@ -0,0 +1,70 @@
++#include "gk-native-sound-packet.h"
++#include <limits.h>
++#include <string.h>
++
++static uint16_t u16(const uint8_t *p) {
++    return (uint16_t)p[0] | (uint16_t)((uint16_t)p[1]<<8);
++}
++static uint32_t u32(const uint8_t *p) {
++    return (uint32_t)u16(p) | ((uint32_t)u16(p+2)<<16);
++}
++static int32_t s32(const uint8_t *p) {
++    const uint32_t x=u32(p);
++    return x<=INT32_MAX?(int32_t)x:-1-(int32_t)(UINT32_MAX-x);
++}
++static int16_t s16(const uint8_t *p) {
++    const uint16_t x=u16(p);
++    return x<=INT16_MAX?(int16_t)x:(int16_t)(-1-(int)(UINT16_MAX-x));
++}
++static int8_t s8(uint8_t v) {
++    return v<=INT8_MAX?(int8_t)v:(int8_t)(-1-(int)(UINT8_MAX-v));
++}
++static bool read_name(char out[17],const uint8_t *p) {
++    unsigned n=0;
++    for(;n<16 && p[n];++n) {
++        if(p[n]<0x20 || p[n]>0x7e)return false;
++        out[n]=(char)p[n];
++    }
++    out[n]=0;
++    /* Streams continue to use the existing cinematic service. Do not
++       reinterpret a separate spooled file request as an effects cue. */
++    return n>0 && strncmp(out,"spool-",6)!=0;
++}
++size_t gk_visit_sound_packets(const void *src,size_t length,GkSoundPacketVisitor visit,void *ctx) {
++    if(!src || !visit || length%GK_SFX_RPC_STRIDE ||
++       length>GK_SFX_RPC_STRIDE*GK_SFX_RPC_MAX)return 0;
++    const uint8_t *p=src;
++    size_t handled=0;
++    for(size_t i=0;i<length;i+=GK_SFX_RPC_STRIDE,p+=GK_SFX_RPC_STRIDE) {
++        GkSoundPacket q={0};
++        const uint16_t cmd=u16(p+2);
++        switch(cmd) {
++          case GK_SFX_PLAY:
++            q.id=u32(p+4);
++            if(!q.id || !read_name(q.name,p+16))continue;
++            q.mask=u16(p+32);q.pitch=s16(p+34);q.bend=s16(p+36);
++            q.falloff_min=s16(p+38);q.falloff_max=s16(p+40);
++            q.curve=s8(p[42]);q.priority=s8(p[43]);q.volume=s32(p+44);
++            for(unsigned a=0;a<3;++a) q.pos[a]=s32(p+48+4*a);
++            q.group=p[60];
++            break;
++          case GK_SFX_PAUSE:case GK_SFX_STOP:case GK_SFX_CONTINUE:
++            q.id=u32(p+4);
++            if(!q.id)continue;
++            break;
++          case GK_SFX_EAR:
++            for(unsigned a=0;a<3;++a) {
++                q.pos[a]=s32(p+4+4*a);
++                q.camera[a]=s32(p+16+4*a);
++            }
++            q.angle=s32(p+28);
++            if(q.angle<0 || q.angle>359)continue;
++            break;
++          default:continue;
++        }
++        q.action=(GkSoundAction)cmd;
++        visit(&q,ctx);
++        ++handled;
++    }
++    return handled;
++}
+--- /dev/null
++++ b/source/gk-native-sound-packet.h
+@@ -0,0 +1,24 @@
++#ifndef GK_NATIVE_SOUND_PACKET_H
++#define GK_NATIVE_SOUND_PACKET_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++enum { GK_SFX_RPC_STRIDE=80, GK_SFX_RPC_MAX=128 };
++typedef enum { GK_SFX_PLAY=3, GK_SFX_PAUSE=4, GK_SFX_STOP=5,
++               GK_SFX_CONTINUE=6, GK_SFX_EAR=19 } GkSoundAction;
++typedef struct {
++    GkSoundAction action;
++    uint32_t id;
++    char name[17];
++    uint16_t mask;
++    int16_t pitch,bend,falloff_min,falloff_max;
++    int8_t curve,priority;
++    int32_t volume,pos[3],camera[3],angle;
++    uint8_t group;
++} GkSoundPacket;
++typedef void (*GkSoundPacketVisitor)(const GkSoundPacket *,void *);
++/* Decode the stock Jak 1 sound-player buffer. Unsupported commands are
++ * intentionally unhandled; no state or audio is changed here.
++ * A malformed envelope is rejected in full, and a malformed record is skipped. */
++size_t gk_visit_sound_packets(const void *src,size_t length,GkSoundPacketVisitor visit,void *ctx);
++#endif
