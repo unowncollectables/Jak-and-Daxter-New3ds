@@ -1,0 +1,235 @@
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -1097,14 +1097,25 @@
+ 	char name[24];
+ } dgorpc;
+ 
+-static void dgorpc_stage(uint32_t idx, uint32_t dest)
++#include "fast-dgo-stage.inc"
++
++static int dgorpc_stage(uint32_t idx, uint32_t dest)
+ {
+-	uint32_t entry_bytes = 64u + dgorpc.size[idx];
+-	if (!dgorpc.file)
+-		return;
+-	if (fseek(dgorpc.file, (long)dgorpc.off[idx], SEEK_SET) != 0)
+-		return;
+-	read_to_ee(dgorpc.file, dest, entry_bytes);
++    if (!dgorpc.file || dgorpc.size[idx] > UINT32_MAX - 64u ||
++        fseek(dgorpc.file, (long)dgorpc.off[idx], SEEK_SET) != 0)
++        return -1;
++    return dgo_read_stage(dgorpc.file, dest, 64u + dgorpc.size[idx]);
++}
++
++static void dgorpc_stage_error(uint32_t msg)
++{
++    dgorpc.active = 0;
++    if (dgorpc.file) {
++        fclose(dgorpc.file);
++        dgorpc.file = NULL;
++    }
++    *(uint16_t*)(gk_ee_base + msg + 2) = 1u;
++    ee_wr32(msg + 4, 0);
+ }
+ 
+ static void dgorpc_respond(uint32_t msg, uint32_t idx, uint32_t dest)
+@@ -1805,7 +1816,11 @@
+ 			ee_wr32(msg + 4, 0);
+ 			return 0;
+ 		}
+-		dgorpc_stage(0, dgorpc.b1);
++		if (dgorpc_stage(0, dgorpc.b1) != 0)
++		{
++			dgorpc_stage_error(msg);
++			return 0;
++		}
+ 		dgorpc_respond(msg, 0, dgorpc.b1);
+ 		dgorpc.next = 1;
+ 		return 0;
+@@ -1826,7 +1841,11 @@
+ 		uint32_t idx = dgorpc.next;
+ 		int last = (idx + 1 >= dgorpc.nobj);
+ 		uint32_t dest = last ? dgorpc.bt : ((idx & 1) ? dgorpc.b2 : dgorpc.b1);
+-		dgorpc_stage(idx, dest);
++		if (dgorpc_stage(idx, dest) != 0)
++		{
++			dgorpc_stage_error(msg);
++			return 0;
++		}
+ 		dgorpc_respond(msg, idx, dest);
+ 		dgorpc.next++;
+ 		return 0;
+--- /dev/null
++++ b/source/fast-dgo-stage.inc
+@@ -0,0 +1,16 @@
++/* Scoped experiment: read only DGO staging payloads straight into the
++ * validated guest staging span, in at most 256 KiB per libc transfer.
++ * Neither relocation nor STR/visibility reads use this entry point. */
++static int dgo_read_stage(FILE *f, uint32_t dest, uint32_t bytes)
++{
++    if (dest > GK_EE_SIZE || bytes > GK_EE_SIZE - dest)
++        return -1;
++    while (bytes) {
++        const uint32_t chunk = bytes > 262144u ? 262144u : bytes;
++        if (fread(gk_ee_base + dest, 1, chunk, f) != chunk)
++            return -1;
++        dest += chunk;
++        bytes -= chunk;
++    }
++    return 0;
++}
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -139,12 +139,31 @@
+ 	return GK_SYMTAB_OFF + (GK_SYM_RESERVED + (uint32_t)idx) * GK_SYM_SLOT;
+ }
+ 
++#include "gk-name-index.h"
++
++#define GK_NAME_CAP(N) (2u*(N)+1u)
++static uint16_t gk_name_syms[GK_NAME_CAP(GK_SYM_COUNT)];
++static uint16_t gk_name_funcs[GK_NAME_CAP(GK_FUNC_COUNT)];
++static uint16_t gk_name_funcs1[GK_NAME_CAP(GK_FUNC1_COUNT)];
++static uint16_t gk_name_types[GK_NAME_CAP(GK_TYPE_COUNT)];
++static int gk_names_ready;
++
++static void gk_init_name_indexes(void)
++{
++    /* Kernel boot runs on the engine thread before live calls. Prefetch
++     * workers do file reads only; they never read or rebuild these tables. */
++    if(gk_names_ready) return;
++    gk_names_ready =
++        gk_name_index_build(gk_sym_names,GK_SYM_COUNT,gk_name_syms,GK_NAME_CAP(GK_SYM_COUNT)) &&
++        gk_name_index_build(gk_func_names,GK_FUNC_COUNT,gk_name_funcs,GK_NAME_CAP(GK_FUNC_COUNT)) &&
++        gk_name_index_build(gk_func1_names,GK_FUNC1_COUNT,gk_name_funcs1,GK_NAME_CAP(GK_FUNC1_COUNT)) &&
++        gk_name_index_build(gk_type_names,GK_TYPE_COUNT,gk_name_types,GK_NAME_CAP(GK_TYPE_COUNT));
++}
++
+ int gk_sym_index(const char* name)
+ {
+-	for (int i = 0; i < GK_SYM_COUNT; i++)
+-		if (strcmp(gk_sym_names[i], name) == 0)
+-			return i;
+-	return -1;
++    return gk_name_index_lookup(gk_sym_names,GK_SYM_COUNT,gk_name_syms,
++                                GK_NAME_CAP(GK_SYM_COUNT),gk_names_ready,name);
+ }
+ 
+ /* Build 81: a GOAL string per symbol at cell + GK_SYMSTR_DELTA */
+@@ -184,13 +203,13 @@
+ {
+ 	/* the tables hold host addresses; a function VALUE is the
+ 	 * EE offset (host - EE base) */
+-	for (int i = 0; i < GK_FUNC_COUNT; i++)
+-		if (strcmp(gk_func_names[i], name) == 0)
+-			return gk_func_table[i] - (uint32_t)(uintptr_t)gk_ee_base;
+-	for (int i = 0; i < GK_FUNC1_COUNT; i++)
+-		if (strcmp(gk_func1_names[i], name) == 0)
+-			return gk_func_table1[i] - (uint32_t)(uintptr_t)gk_ee_base;
+-	return 0;
++    const uint32_t base=(uint32_t)(uintptr_t)gk_ee_base;
++    const int first=gk_name_index_lookup(gk_func_names,GK_FUNC_COUNT,gk_name_funcs,
++                                       GK_NAME_CAP(GK_FUNC_COUNT),gk_names_ready,name);
++    if(first>=0) return gk_func_table[first]-base;
++    const int second=gk_name_index_lookup(gk_func1_names,GK_FUNC1_COUNT,gk_name_funcs1,
++                                        GK_NAME_CAP(GK_FUNC1_COUNT),gk_names_ready,name);
++    return second>=0 ? gk_func_table1[second]-base : 0;
+ }
+ 
+ 
+@@ -435,10 +454,9 @@
+ 
+ uint32_t gk_type_offset(const char* name)
+ {
+-	for (int i = 0; i < GK_TYPE_COUNT; i++)
+-		if (strcmp(gk_type_names[i], name) == 0)
+-			return GK_TYPE_OFF + (uint32_t)i * GK_TYPE_OBJSZ;
+-	return 0;
++    const int index=gk_name_index_lookup(gk_type_names,GK_TYPE_COUNT,gk_name_types,
++                                       GK_NAME_CAP(GK_TYPE_COUNT),gk_names_ready,name);
++    return index>=0 ? GK_TYPE_OFF+(uint32_t)index*GK_TYPE_OBJSZ : 0;
+ }
+ 
+ /* Build 41 (G5): (new 'global X) dispatches through X's type object
+@@ -3264,6 +3282,7 @@
+ 
+ void gk_init(void)
+ {
++    gk_init_name_indexes();
+ 	if (!gk_ee_base)
+ 	{
+ 		gk_ee_base = (unsigned char*)memalign(4096, GK_EE_SIZE);
+--- /dev/null
++++ b/source/gk-name-index.h
+@@ -0,0 +1,49 @@
++#ifndef GK_NAME_INDEX_H_INCLUDED
++#define GK_NAME_INDEX_H_INCLUDED
++#include <stdint.h>
++#include <stddef.h>
++#include <string.h>
++
++/* Immutable after boot. A zero slot is empty; n+1 stores the manifest
++ * ordinal without changing any GOAL address or ABI. Full string compare
++ * preserves equality and ascending insertion preserves first duplicates. */
++static uint32_t gk_name_hash(const char *text)
++{
++    uint32_t h=2166136261u;
++    while (*text) h=(h^(uint8_t)*text++)*16777619u;
++    return h^(h>>16);
++}
++static int gk_name_linear(const char *const *names, size_t count, const char *name)
++{
++    for (size_t i=0; i<count; ++i)
++        if(strcmp(names[i],name)==0) return (int)i;
++    return -1;
++}
++static int gk_name_index_build(const char *const *names, size_t count,
++                               uint16_t *table, size_t cap)
++{
++    if (!cap || count>=cap || count>UINT16_MAX) return 0;
++    memset(table,0,cap*sizeof *table);
++    for(size_t i=0;i<count;++i){
++        size_t pos=gk_name_hash(names[i])%cap;
++        while(table[pos] && strcmp(names[table[pos]-1u],names[i])!=0)
++            if(++pos==cap) pos=0;
++        if(!table[pos]) table[pos]=(uint16_t)(i+1u);
++    }
++    return 1;
++}
++static int gk_name_index_lookup(const char *const *names, size_t count,
++                                const uint16_t *table, size_t cap,
++                                int ready, const char *name)
++{
++    if(!ready) return gk_name_linear(names,count,name);
++    size_t pos=gk_name_hash(name)%cap;
++    for(size_t n=0;n<cap;++n){
++        const unsigned entry=table[pos];
++        if(!entry) return -1;
++        if(entry<=count && strcmp(names[entry-1u],name)==0) return (int)(entry-1u);
++        if(++pos==cap) pos=0;
++    }
++    return -1;
++}
++#endif
+--- a/source/main.c
++++ b/source/main.c
+@@ -381,7 +381,7 @@
+ // colour question (class 42, Jak cell) separates converter /
+ // upload / sampling from the log alone; the photo is a bonus
+ // now, not a dependency (four runs produced none).
+-#define BUILD_NUM 64868
++#define BUILD_NUM 64869
+ #define TEXPROBE_ENABLE 0 /* B44 canary: backdrop-gap stayed clear; park overlay */
+ 
+ #define CLEAR_COLOR 0x203040FF
+--- a/Makefile
++++ b/Makefile
+@@ -35,7 +35,7 @@
+ BUILD		:=	build
+ ICON		:=	jak-icon.png
+ APP_TITLE	:=	Jak and Daxter 3DS
+-APP_DESCRIPTION := Private preview build 64868
++APP_DESCRIPTION := Private preview build 64869
+ APP_AUTHOR	:=	Ghost
+ SOURCES		:=	source
+ DATA		:=	data
