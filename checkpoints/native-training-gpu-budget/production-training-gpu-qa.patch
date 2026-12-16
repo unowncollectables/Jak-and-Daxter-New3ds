@@ -1,0 +1,63 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11674,6 +11674,7 @@
+         }
+         if(title_presented&&!startup&&!authored&&mode==UINT32_MAX)
+             (void)gk_resume_native_training_wait();
++        training_gpu_serial=frames;
+         const bool gameplay=!startup&&!authored&&mode==UINT32_MAX&&source_render_world(film_time);
+         if(gameplay)timing_scene=8u;
+         if(!startup&&!authored&&!gameplay) {
+--- a/source/native-original-gameplay.inc
++++ b/source/native-original-gameplay.inc
+@@ -285,6 +285,9 @@
+             source_vs_word(sidekick-4)==kind)?2:1;
+ }
+ #include "native-source-training-crates.inc"
++#include "gk-training-gpu-budget.h"
++static GkTrainingGpuBudget training_gpu_budget;
++static uint32_t training_gpu_serial;
+ static uint64_t training_dispatch_work,training_previous_work;
+ static uint64_t training_profile_touch,training_profile_actors;
+ bool gk_training_collision_probe_on;
+@@ -358,6 +361,7 @@
+     {
+         if(source_world_rejected==(int)stage)return false;
+         training_previous_work=0;
++        gk_training_gpu_clear(&training_gpu_budget);
+         memset(&training_budget,0,sizeof training_budget);
+         source_hero_motion_clear();
+         if(source_world_id){C3D_FrameSync();unloadLevel();}
+@@ -446,6 +450,12 @@
+     const uint64_t acquire_begin=svcGetSystemTick();
+     if(!C3D_FrameBegin(C3D_FRAME_SYNCDRAW)){walk_active=false;return false;}
+     const uint64_t acquired=svcGetSystemTick();
++    /* The library records queue completion asynchronously, including
++       framebuffer transfer. Acquire already waits; never add another sync. */
++    GkTrainingGpuReport gpu_report;
++    const bool gpu_ready=source_world_frames>=30u&&gk_training_gpu_take(
++        &training_gpu_budget,training_gpu_serial,acquired,acquired-acquire_begin,
++        C3D_GetDrawingTime(),C3D_GetProcessingTime(),268123.48,&gpu_report);
+     const uint64_t before_draw=cull_stat_draws,before_tri=cull_stat_tris;
+     training_profile_cast_stamp=0;
+     training_profile_armed=source_world_frames>=30u;
+@@ -468,6 +478,19 @@
+     cmdbufFrameDone();
+     C3D_FrameEnd(0);
+     const uint64_t submitted=svcGetSystemTick();
++    if(training_profile_cast_stamp>=acquired&&training_profile_cast_stamp<=after_render)
++        gk_training_gpu_submit(&training_gpu_budget,training_gpu_serial,submitted,
++            training_dispatch_work+acquire_begin-prep_begin+submitted-acquired,
++            training_profile_draws-before_draw,training_profile_tris-before_tri);
++    else gk_training_gpu_clear(&training_gpu_budget);
++    if(gpu_ready){
++        const double n=(double)gpu_report.samples;
++        gk_logf("TRAIN GPU frame=%u n=%u queue=%.2f queueMax=%.2f c3dCPU=%.2f workCPU=%.2f acquire=%.2f prevSubmitToAcquire=%.2f drawavg=%.1f triavg=%.1f queueOver33=%u workOver33=%u gapOver50=%u",
++            source_world_frames+1u,gpu_report.samples,gpu_report.queue_ms/n,
++            gpu_report.peak_queue_ms,gpu_report.scene_ms/n,gpu_report.work_ms/n,
++            gpu_report.acquire_ms/n,gpu_report.interval_ms/n,gpu_report.draws/n,gpu_report.triangles/n,
++            gpu_report.queue_over_33,gpu_report.work_over_33,gpu_report.interval_over_50);
++    }
+     training_previous_work=training_dispatch_work+submitted-acquired;
+     if(training_profile_cast_stamp>=acquired&&training_profile_cast_stamp<=after_render)
+         training_budget_push(training_dispatch_work,acquire_begin-prep_begin,acquired-acquire_begin,
