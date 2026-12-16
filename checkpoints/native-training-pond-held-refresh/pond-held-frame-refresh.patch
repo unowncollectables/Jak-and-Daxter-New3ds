@@ -1,0 +1,41 @@
+--- a/source/native-source-training-ripple.inc
++++ b/source/native-source-training-ripple.inc
+@@ -8,6 +8,8 @@
+ static uint32_t source_training_pond_gs_clock;
+ static uint32_t source_training_pond_paused_value;
+ static bool source_training_pond_active;
++static uint32_t source_training_pond_last_mesh_clock;
++static float source_training_pond_last_mesh_scale;
+ static void source_training_pond_release(void)
+ {
+     free(source_training_pond_basis);
+@@ -18,6 +20,8 @@
+     source_training_pond_paused_value=0;
+     memset(source_training_pond_phase,0,sizeof source_training_pond_phase);
+     source_training_pond_active=false;
++    source_training_pond_last_mesh_clock=0;
++    source_training_pond_last_mesh_scale=0.f;
+ }
+ static void source_training_pond_bind(void)
+ {
+@@ -82,6 +86,11 @@
+     const float dist=sqrtf(dx*dx+dy*dy+dz*dz);
+     const float scale=.75f*fmaxf(0.f,fminf(1.f,(60.f-dist)/20.f));
+     if(!(scale>0.f)&&!source_training_pond_active)return;
++    /* An identical animation clock and fade mean every vertex is
++     * already correct. Stay after the frame-sync boundary, and retain
++     * the periodic wave receipt exactly as before. */
++    if(source_training_pond_active && scale==source_training_pond_last_mesh_scale &&
++       frame==source_training_pond_last_mesh_clock && source_world_frames%120u!=0u)return;
+     float sinp[3],cosp[3];
+     for(unsigned j=0;j<3;++j){
+         const float angle=gkt_turn(source_training_pond_phase[j]);
+@@ -96,6 +105,8 @@
+         lo=fminf(lo,y);hi=fmaxf(hi,y);
+     }
+     GSPGPU_FlushDataCache(ch->verts,ch->vcount*sizeof(vertex));
++    source_training_pond_last_mesh_clock=frame;
++    source_training_pond_last_mesh_scale=scale;
+     const bool first=!source_training_pond_active;
+     source_training_pond_active=scale>0.f;
+     if(source_training_pond_active&&(first||source_world_frames%120==0))
