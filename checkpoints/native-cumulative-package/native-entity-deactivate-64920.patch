@@ -1,0 +1,43 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -661,6 +661,28 @@
+ 	return GK_SYMTAB_OFF;
+ }
+ 
++#include "gk-entity-deactivate.h"
++
++/* The stock kernel first sets this symbol to nothing, then the entity
++ * module replaces it. The ARM corpus omitted the latter definition:
++ * returning an actor to its pool left the level link permanently occupied. */
++static void gk_source_entity_deactivate_handler(uint32_t proc,uint32_t ent)
++{
++    const uint32_t kind=source_actor_word(ent-4u), actor=gk_type_offset("entity-actor");
++    const uint32_t link=source_actor_word(ent+20u);
++    if(!actor||!source_actor_span(ent,56u)||!source_actor_span(link,64u)||
++       kind<GK_TYPE_OFF||kind>=GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ||
++       (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ||!type_is_a(kind,actor))return;
++    if(gk_entity_unlink_process(gk_ee_base+link,64u,ent,proc,GK_SYMTAB_OFF)){
++        const uint32_t aid=source_actor_word(ent+44u);
++        static unsigned track_count;
++        if((aid==17601u||aid==17603u)&&track_count++<24u)
++            gk_logf("SOURCE original Orb cleanup aid=%lu proc=%lx cleared link=%lx perm=%lx",
++                    (unsigned long)aid,(unsigned long)proc,(unsigned long)link,
++                    (unsigned long)source_actor_word(link+56u));
++    }
++}
++
+ /* A level link must still own its native process before dispatch.
+  * Recycled slots and stale links are cleared by the original
+  * entity-deactivate-handler, never executed as callbacks. */
+@@ -3534,6 +3556,11 @@
+ /* deactivate's method id: find it from the compiled process method */
+ void gk_threads_late(void)
+ {
++	/* Kernel initialization has already installed its 'nothing' default.
++	 * Bind the entity module's original cleanup before gameplay dispatch. */
++	gk_set_sym_value("entity-deactivate-handler",
++	    (uint32_t)(uintptr_t)gk_source_entity_deactivate_handler-(uint32_t)(uintptr_t)gk_ee_base);
++	gk_logf("SOURCE original entity-deactivate-handler installed");
+ 
+ 	/* the C kernel (klisten.cpp) starts *listener-function* as #f; 0 is
+ 	 * true in GOAL, so kernel-dispatcher ran (reset-and-call ... 0). */
