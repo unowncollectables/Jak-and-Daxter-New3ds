@@ -1,0 +1,18 @@
+--- a/face.c
++++ b/face.c
+@@ -222,6 +222,7 @@
+    if(q>=450&&q<468)return 2u;
+    if(q>=650&&q<668)return 0x100u;
+    if(q>=850&&q<868)return 0x200u;
++   if(q>=1950&&q<1968)return 1u;
+    return 0;
+  }
+  if(started||wrong_menu)return 0;
+@@ -238,6 +239,7 @@
+  if(p)return 0;
+  if((d&255)==5u&&i==0u){
+   if(progress_file){
++   if(training&&step>=training+1660&&step<training+1750&&id==1u)return -24576;
+    return 0;
+   }
+   for(unsigned k=0;k<axis_count;k++){
