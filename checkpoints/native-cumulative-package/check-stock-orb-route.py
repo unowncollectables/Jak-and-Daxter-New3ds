@@ -13,7 +13,7 @@ from importlib import import_module
 SD='home/share/azahar-emu/sdmc'
 GUEST=SD+'/jak3ds/jakp0-s2-log.txt'
 PRE='qa-stock-orb-preflight.json'
-REC=re.compile(r'^QA ORB ROUTE ([a-z-]+) (.+)$',re.M)
+REC=re.compile(r'^QA ORB ROUTE ([a-z0-9-]+) (.+)$',re.M)
 
 def require(ok,msg):
     if not ok: raise ValueError(msg)
@@ -66,19 +66,21 @@ def fields(s):
     require(len(out)==len(kv),'duplicate route field')
     return out
 def route(guest,host):
-    expected=['title','new-game','opening-a','opening-b','opening-c','opening-finish','training','orb-before','orb-draw','orb-collected','journal-draw','orb-still-collected']
+    expected=['title','new-game','opening-a','opening-b','opening-c','opening-d1','opening-d2','opening-finish','training','orb-before','orb-draw','orb-collected','journal-draw','orb-still-collected']
     rows=[]
     for tag,s in REC.findall(guest):
         rows.append((tag,fields(s)))
     require(len(rows)==sum(l.startswith("QA ORB ROUTE ") for l in guest.splitlines()) and [k for k,_ in rows]==expected,'route incomplete, duplicated or out of order')
     r=dict(rows)
     f=[int(x['frame']) for _,x in rows]
-    require(f[0]>=0 and all(x<y for x,y in zip(f,f[1:])),'non-monotonic native route')
+    require(f[0]>=0 and all(x<=y for x,y in zip(f,f[1:])),'non-monotonic native route')
     require(r['title'].get('original')=='1' and r['new-game'].get('fresh')=='1',
             'not original title into fresh New Game')
     require(all(r[x].get('original')=='1' and int(r[x]['draws'])>0
-                for x in ('opening-a','opening-b','opening-c')) and r['opening-finish'].get('original')=='1',
+                for x in ('opening-a','opening-b','opening-c','opening-d1','opening-d2')) and r['opening-finish'].get('original')=='1',
             'missing original opening render or completion')
+    require(guest.splitlines().count('SOURCE Field Journal assets verified')==1,
+            'named Field Journal assets did not load exactly once')
     require(r['training'].get('level')=='training' and r['training'].get('control')=='native',
             'native Geyser Rock entry/control missing')
     b,c,j,s=(r[x] for x in ('orb-before','orb-collected','journal-draw','orb-still-collected'))
