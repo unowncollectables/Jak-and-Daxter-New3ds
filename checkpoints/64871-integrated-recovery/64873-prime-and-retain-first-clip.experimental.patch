@@ -1,0 +1,81 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -381,7 +381,7 @@
+ // colour question (class 42, Jak cell) separates converter /
+ // upload / sampling from the log alone; the photo is a bonus
+ // now, not a dependency (four runs produced none).
+-#define BUILD_NUM 64871
++#define BUILD_NUM 64873
+ #define TEXPROBE_ENABLE 0 /* B44 canary: backdrop-gap stayed clear; park overlay */
+ 
+ #define CLEAR_COLOR 0x203040FF
+@@ -11629,6 +11629,7 @@
+ 	int font_done = 0;
+ 	int title_presented = 0;
+     bool native_card_installed=false;
++    source_startup_read_request(0u,0u);
+ 	while (aptMainLoop())
+ 	{
+ 		hidScanInput();
+--- a/source/native-startup-picture.inc
++++ b/source/native-startup-picture.inc
+@@ -84,6 +84,7 @@
+ static struct StartupReadAhead {
+     Thread worker;
+     unsigned seq, part, count;
++    u64 requested_tick;
+     bool ready;
+     char path[START_READ_ACTORS][96];
+     u8 *data[START_READ_ACTORS];
+@@ -132,16 +133,16 @@
+     memset(j,0,sizeof(*j));
+ }
+ 
+-static void source_startup_read_next(unsigned seq,unsigned part)
++static void source_startup_read_request(unsigned seq,unsigned part)
+ {
+     struct StartupReadAhead *j=&startup_read_ahead;
+-    if(++part>=startup_part_count[seq]){seq++;part=0;}
+     if(seq>=sizeof(startup_scene_names)/sizeof(*startup_scene_names)||aff_loader_core<0)return;
+     if(j->count && j->seq==seq && j->part==part && (j->worker||j->ready))return;
+     if(!source_startup_read_done())return;
+     source_startup_read_clear();
+     j->seq=seq;
+     j->part=part;
++    j->requested_tick=svcGetSystemTick();
+     const struct StartupActor *actors=source_startup_actors(seq,&j->count);
+     for(unsigned i=0;i<j->count;i++)
+         snprintf(j->path[i],sizeof(j->path[i]),"sdmc:/jak3ds/%s-live-%s-%u.j3da",
+@@ -150,6 +151,12 @@
+     if(!j->worker)source_startup_read_clear();
+ }
+ 
++static void source_startup_read_next(unsigned seq,unsigned part)
++{
++    if(++part>=startup_part_count[seq]){seq++;part=0;}
++    source_startup_read_request(seq,part);
++}
++
+ static void source_startup_picture_release(void)
+ {
+     if(source_world_id==(int)startup_stage){
+@@ -293,11 +300,18 @@
+     return true;
+ }
+ 
++static uint32_t source_title_progress_mode(void);
+ static bool source_render_startup_picture(uint32_t atwait,const void *ee,uint32_t symtab,unsigned *timing_scene)
+ {
+     unsigned seq;uint32_t tick;
+     if(!gk_source_startup_position(&seq,&tick)){
+-        if(startup_read_ahead.count&&source_startup_read_done())source_startup_read_clear();
++        /* A genuine STOP/START boundary briefly exposes no live STR.
++         * Keep the one already-bounded part across that gap, without
++         * carrying it into a menu or retaining it indefinitely. */
++        if(startup_read_ahead.count&&
++           (source_title_progress_mode()!=UINT32_MAX||
++            svcGetSystemTick()-startup_read_ahead.requested_tick>=UINT64_C(2681234800))&&
++           source_startup_read_done())source_startup_read_clear();
+         /* Do not mask the stock save/pause/progress screen or ordinary gameplay. */
+         if(startup_picture.ready)source_startup_picture_release();
+         return false;
