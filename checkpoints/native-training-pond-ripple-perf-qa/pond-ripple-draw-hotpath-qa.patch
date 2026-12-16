@@ -1,0 +1,199 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -7298,6 +7298,7 @@
+ static bool checker_made = false;
+ 
+ #define SOURCE_ORIGINAL_RGB_X2 0x04000000u
++#define SOURCE_TRAINING_LAKE_DRAW 0x08000000u
+ static bool source_lake_color_active,source_original_rgb_active;
+ static void sceneInitFlight(void)
+ {
+@@ -7308,6 +7309,8 @@
+         source_white_ready=true;
+     }
+     source_original_rgb_active=false;
++    C3D_TexEnvInit(C3D_GetTexEnv(1));
++    source_lake_color_active=false;
+ 	if (!real_mode)
+ 	{
+ 		if (!vbo_data)
+@@ -7348,10 +7351,21 @@
+         C3D_TexEnvScale(C3D_GetTexEnv(0),C3D_RGB,rgb2?GPU_TEVSCALE_2:GPU_TEVSCALE_1);
+         source_original_rgb_active=rgb2;
+     }
+-    u32 key = flags & 0xFF07u; // blend, depth-write, atest on/off + aref
++    u32 key = flags & (0xFF07u|SOURCE_TRAINING_LAKE_DRAW); // blend, depth-write, atest on/off + aref
+ 	if (key == applied_state)
+ 		return;
+ 	applied_state = key;
++    const bool lake=(flags&SOURCE_TRAINING_LAKE_DRAW)!=0;
++    if(lake!=source_lake_color_active){
++        C3D_TexEnv *tint=C3D_GetTexEnv(1);
++        C3D_TexEnvInit(tint);
++        if(lake){
++            C3D_TexEnvSrc(tint,C3D_Both,GPU_PREVIOUS,GPU_CONSTANT,0);
++            C3D_TexEnvFunc(tint,C3D_Both,GPU_MODULATE);
++            C3D_TexEnvColor(tint,0xBF807303u);
++        }
++        source_lake_color_active=lake;
++    }
+ 	if (flags & 1)
+ 		C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD,
+ 			GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA,
+@@ -8488,8 +8502,10 @@
+ 	tex_service_bytes += served;
+ }
+ 
++static void source_training_pond_release(void);
+ static void unloadLevel(void)
+ {
++    source_training_pond_release();
+     source_geyser_draw_reset();
+     source_sandover_draw_reset();
+ 	// Build 31: vstream/LOD state dies first (its texture
+--- a/source/native-original-gameplay.inc
++++ b/source/native-original-gameplay.inc
+@@ -333,6 +333,8 @@
+         (unsigned long long)training_budget.ncoll[3]);
+     memset(&training_budget,0,sizeof training_budget);
+ }
++
++#include "native-source-training-ripple.inc"
+ 
+ static bool source_render_world(float t)
+ {
+@@ -368,6 +370,7 @@
+         vstream_on=false;cfg_window_active=false;
+         if(!loadRealData()){unloadLevel();source_world_rejected=(int)stage;return false;}
+         source_training_background_clear();
++        source_training_pond_bind();
+         const unsigned frustum_cells=stage==TRAIN?source_original_scene_bind_bounds(0,num_chunks):0;
+         gk_logf("SOURCE live Training conservative cull cells=%u",frustum_cells);
+         (void)source_geyser_draw_prepare();
+@@ -446,6 +449,7 @@
+     const uint64_t acquire_begin=svcGetSystemTick();
+     if(!C3D_FrameBegin(C3D_FRAME_SYNCDRAW)){walk_active=false;return false;}
+     const uint64_t acquired=svcGetSystemTick();
++    source_training_pond_tick(walk_eye);
+     const uint64_t before_draw=cull_stat_draws,before_tri=cull_stat_tris;
+     training_profile_cast_stamp=0;
+     training_profile_armed=source_world_frames>=30u;
+--- /dev/null
++++ b/source/native-source-training-ripple.inc
+@@ -0,0 +1,116 @@
++#include "gk-training-ripple.h"
++/* Descriptor verified against the owner's original TRA.DGO MERC extra info. */
++static const GktRippleGrid source_authored_pond_grid={-262144.f,-131072.f,8192.f,0.f};
++static GktRippleBasis *source_training_pond_basis;
++static uint16_t source_training_pond_phase[GKT_WAVE_COUNT];
++static uint32_t source_training_pond_clock;
++static uint32_t source_training_pond_native_clock;
++static uint32_t source_training_pond_gs_clock;
++static uint32_t source_training_pond_paused_value;
++static bool source_training_pond_active;
++static bool source_training_pond_submitted;
++static uint32_t source_training_pond_submitted_clock;
++static float source_training_pond_submitted_scale;
++static void source_training_pond_release(void)
++{
++    free(source_training_pond_basis);
++    source_training_pond_basis=NULL;
++    source_training_pond_clock=0;
++    source_training_pond_native_clock=0;
++    source_training_pond_gs_clock=0;
++    source_training_pond_paused_value=0;
++    memset(source_training_pond_phase,0,sizeof source_training_pond_phase);
++    source_training_pond_active=false;
++    source_training_pond_submitted=false;
++}
++static void source_training_pond_bind(void)
++{
++    if(num_chunks<3)return;
++    const j3d_chunk *c=chunks+(num_chunks-1);
++    if(!c->verts||c->vcount!=1271||c->icount!=4560||c->dcount!=1)return;
++    GktRippleBasis *b=calloc(c->vcount,sizeof(*b));
++    if(!b)return;
++    for(unsigned j=0;j<c->vcount;++j)
++    {
++        const float *p=c->verts[j].position;
++        if(p[1]!=16.f||!(p[0]>-1306.f&&p[0]<-1215.f&&p[2]>902.f&&p[2]<968.f)){
++            free(b);return;
++        }
++        b[j]=gkt_make_basis(source_authored_pond_grid,(p[0]+1240.f)*4096.f,(p[2]-936.f)*4096.f);
++    }
++    /* MERC original ripple + translucent mode. Set only on exact mesh. */
++    chunks[num_chunks-1].draws[0].flags|=SOURCE_TRAINING_LAKE_DRAW|3u;
++    source_training_pond_basis=b;
++    source_training_pond_paused_value=gk_func_value("paused?");
++}
++static void source_training_pond_tick(const float eye[3])
++{
++    if(!source_training_pond_basis)return;
++    const uint32_t disp=gk_sym_value("*display*");
++    const uint32_t display_t=gk_type_offset("display");
++    if(!display_t||!source_vs_span(disp,808)||source_vs_word(disp-4)!=display_t)return;
++    /* Original compiled get-integral-current-time loads payload +796.
++     * The 3DS draw path can bypass the PS2 display-frame counter update.
++     * If frozen, count exactly the new game submissions, not rendered repeats,
++     * and respect the original native paused? predicate. */
++    const uint32_t native=source_vs_word(disp+796);
++    const uint32_t gs=gs_frames_submitted();
++    if(!native||native>10000000u)return;
++    if(!source_training_pond_native_clock)
++    {
++        source_training_pond_native_clock=native;
++        source_training_pond_gs_clock=gs;
++        source_training_pond_clock=native;
++        for(unsigned j=0;j<GKT_WAVE_COUNT;++j){
++            source_training_pond_phase[j]=gkt_advance_phase(0,&gkt_training_pond[j],(float)native);
++        }
++    }
++    unsigned elapsed=0;
++    if(native>source_training_pond_native_clock)
++        elapsed=native-source_training_pond_native_clock;
++    else if(native==source_training_pond_native_clock&&gs>source_training_pond_gs_clock&&source_training_pond_paused_value)
++    {
++        const uintptr_t addr=(uint32_t)(uintptr_t)gk_ee_base+source_training_pond_paused_value;
++        const uint32_t r=(uint32_t)gk_call1((const void *)addr,gk_ee_base,0,GK_SYMTAB_OFF,0);
++        if(r==GK_SYMTAB_OFF)elapsed=gs-source_training_pond_gs_clock;
++    }
++    source_training_pond_native_clock=native;
++    source_training_pond_gs_clock=gs;
++    if(elapsed){
++        for(unsigned j=0;j<GKT_WAVE_COUNT;++j)
++            source_training_pond_phase[j]=gkt_advance_phase(source_training_pond_phase[j],&gkt_training_pond[j],(float)elapsed);
++        source_training_pond_clock+=elapsed;
++    }
++    const uint32_t frame=source_training_pond_clock;
++    const float dx=eye[0]+1240.f,dy=eye[1]-16.f,dz=eye[2]-936.f;
++    const float dist=sqrtf(dx*dx+dy*dy+dz*dz);
++    const float scale=.75f*fmaxf(0.f,fminf(1.f,(60.f-dist)/20.f));
++    if(!(scale>0.f)&&!source_training_pond_active)return;
++    if(source_training_pond_submitted&&frame==source_training_pond_submitted_clock&&
++       scale==source_training_pond_submitted_scale)return;
++    source_training_pond_submitted=true;
++    source_training_pond_submitted_clock=frame;
++    source_training_pond_submitted_scale=scale;
++    float sinp[3],cosp[3];
++    for(unsigned j=0;j<3;++j){
++        const float angle=gkt_turn(source_training_pond_phase[j]);
++        sinp[j]=sinf(angle);cosp[j]=cosf(angle);
++    }
++    j3d_chunk *ch=chunks+(num_chunks-1);
++    for(unsigned j=0;j<ch->vcount;++j)
++        ch->verts[j].position[1]=16.f+gkt_pond_height(source_training_pond_basis+j,sinp,cosp,scale);
++    GSPGPU_FlushDataCache(ch->verts,ch->vcount*sizeof(vertex));
++    const bool first=!source_training_pond_active;
++    source_training_pond_active=scale>0.f;
++    if(source_training_pond_active&&(first||source_world_frames%120==0)){
++        float lo=INFINITY,hi=-INFINITY;
++        for(unsigned j=0;j<ch->vcount;++j){
++            const float y=ch->verts[j].position[1];
++            if(y<lo)lo=y;
++            if(y>hi)hi=y;
++        }
++        gk_logf("SOURCE Training authored pond ripples frame=%lu phase=%u/%u/%u range=%.3f..%.3f",
++                (unsigned long)source_training_pond_clock,source_training_pond_phase[0],
++                source_training_pond_phase[1],source_training_pond_phase[2],lo,hi);
++    }
++}
