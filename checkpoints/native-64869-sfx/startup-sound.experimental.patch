@@ -1,0 +1,54 @@
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -1632,7 +1632,7 @@
+ 	 * expects: anim frame = pos * 0.05859375 at 60 fps) into
+ 	 * *sound-iop-info*, exactly where retail's DMA puts them.
+ 	 * Opening A uses its original VAG sample clock when audio is available. */
+-	static struct { int active; uint32_t id; uint32_t frames; } playstr;
++	static struct { int active; uint32_t id; uint32_t frames; bool audio_open; } playstr;
+ 	if (port == 5)
+ 	{
+ 		uint32_t msg = send_off;
+@@ -1663,10 +1663,16 @@
+                     source_opening_part=SOURCE_VOICE_D2; voice="SAISD2.VAG"; stem="SAISD2";
+                 } else if(memcmp(nm,"sage-intro-sequence-e",sizeof("sage-intro-sequence-e"))==0){
+                     source_opening_part=SOURCE_VOICE_E; voice="SAISE.VAG"; stem="SAISE";
++                } else if(memcmp(nm,"ndi-intro",sizeof("ndi-intro"))==0){
++                    voice="NDINTRO.VAG"; stem="NDINTRO";
++                } else if(memcmp(nm,"logo-intro",sizeof("logo-intro"))==0){
++                    voice="LOINTRO.VAG"; stem="LOINTRO";
+                 }
+-                source_opening_voice=voice?playstr.id:0;
++                /* Startup audio is separate. Do not make startup clips a
++                 * cinematic scene, or alter the original startup clock. */
++                source_opening_voice=source_opening_part!=SOURCE_VOICE_NONE?playstr.id:0;
+                 source_opening_a_voice=source_opening_part==SOURCE_VOICE_A?playstr.id:0;
+-                if(source_opening_voice){
++                if(voice){
+                     FILE *f=str_open_file(voice);
+                     if(!f){
+                         char path[64];
+@@ -1674,8 +1680,12 @@
+                         f=fopen(path,"rb");
+                     }
+                     if(!f)gk_logf("CINE VOICE original %s missing; animation clock only",stem);
++                    playstr.audio_open=f!=NULL;
+                     gk_cinema_voice_start(f,stem);
+-                } else gk_cinema_voice_stop();
++                } else {
++                    playstr.audio_open=false;
++                    gk_cinema_voice_stop();
++                }
+ 				playstr.frames = 0;
+ 				gk_logf("PLAYSTR start id=0x%lx name=%s",
+ 				        (unsigned long)playstr.id, nm);
+@@ -1684,7 +1694,8 @@
+ 			{
+ 				playstr.active = 0;
+                 source_startup_note_stop();
+-                if(source_opening_voice)gk_cinema_voice_stop();
++                if(playstr.audio_open)gk_cinema_voice_stop();
++                playstr.audio_open=false;
+                 source_opening_a_voice=source_opening_voice=0;
+                 source_opening_part=SOURCE_VOICE_NONE;
+ 				gk_logf("PLAYSTR stop name=%s", nm);
