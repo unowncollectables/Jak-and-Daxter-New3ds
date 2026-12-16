@@ -1,0 +1,75 @@
+--- a/source/native-startup-coast.inc
++++ b/source/native-startup-coast.inc
+@@ -132,3 +132,62 @@
+     if(!reported){gk_logf("SOURCE original Beach sky roof drawn centered");reported=true;}
+     return true;
+ }
++
++/* Only D2's authored Beach cutaway lacks the distant backdrop. Use the
++ * original sea height; depth=0 writes only where
++ * the earlier passes left the depth buffer at its clear value. Existing
++ * island, wave and actor samples win rather than being painted over. */
++static void source_draw_d2_ocean_backdrop(const float *eye,
++    const float *direction,const float *ref_up,float lens)
++{
++    if (eye[1]<=0.f) return;
++    /* Compute the original sea-plane intersection in screen space, so
++     * no behind-camera vertices enter PICA's clipper at Z == 0. */
++    const C3D_FVec f=FVec3_Normalize(FVec4_New(direction[0],direction[1],direction[2],0.f));
++    const C3D_FVec ref=FVec4_New(ref_up[0],ref_up[1],ref_up[2],0.f);
++    const C3D_FVec r=FVec3_Normalize(FVec3_Cross(f,ref));
++    const C3D_FVec u=FVec3_Cross(r,f);
++    const float slope=tanf(lens*.5f);
++    if(!isfinite(u.y) || u.y<.5f || !isfinite(slope) || slope<=0.f) return;
++    /* Use a finite distance within the original far-ocean fringe. */
++    const float y0=(-eye[1]/3000.f-f.y+r.y*slope*(400.f/240.f))/(u.y*slope);
++    const float y1=(-eye[1]/3000.f-f.y-r.y*slope*(400.f/240.f))/(u.y*slope);
++    if(!isfinite(y0)||!isfinite(y1)||(y0<=-1.f && y1<=-1.f))return;
++    const float edges[4][2]={{-1.f,fminf(1.f,fmaxf(-1.f,y0))},
++                            {1.f,fminf(1.f,fmaxf(-1.f,y1))},
++                            {-1.f,-1.f},{1.f,-1.f}};
++    static vertex *quad;
++    if(!quad)quad=linearAlloc(4u*sizeof *quad);
++    if(!quad)return;
++    for(unsigned j=0;j<4;++j) {
++        /* Match the original scene's perspective tilt: raw PICA clip
++         * X = logical Y, raw Y = -logical X. Match the adjacent Beach
++         * mid-water palette at the foreground and darken toward distance. */
++        const float g=j<2?67.f:74.f, b=j<2?78.f:83.f;
++        vertex v={{edges[j][1],-edges[j][0],0.f}, {0.f,0.f},
++                  {29.f/255.f,g/255.f,b/255.f}};
++        quad[j]=v;
++    }
++    GSPGPU_FlushDataCache(quad,4u*sizeof *quad);
++    C3D_Mtx identity;
++    Mtx_Identity(&identity);
++    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_projection,&identity);
++    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,&identity);
++    C3D_BufInfo *bi=C3D_GetBufInfo();
++    BufInfo_Init(bi);
++    BufInfo_Add(bi,quad,sizeof(vertex),3,0x210);
++    C3D_CullFace(GPU_CULL_NONE);
++    C3D_DepthTest(true,GPU_EQUAL,GPU_WRITE_COLOR);
++    C3D_AlphaTest(false,GPU_ALWAYS,0);
++    C3D_AlphaBlend(GPU_BLEND_ADD,GPU_BLEND_ADD,GPU_ONE,GPU_ZERO,GPU_ONE,GPU_ZERO);
++    C3D_TexEnv *env=C3D_GetTexEnv(0);
++    C3D_TexEnvInit(env);
++    C3D_TexEnvSrc(env,C3D_Both,GPU_PRIMARY_COLOR,0,0);
++    C3D_TexEnvFunc(env,C3D_Both,GPU_REPLACE);
++    C3D_TexEnvInit(C3D_GetTexEnv(1));
++    C3D_DrawArrays(GPU_TRIANGLE_STRIP,0,4);
++    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_projection,&projection);
++    applied_state=0xFFFFFFFFu;
++    source_lake_color_active=source_original_rgb_active=false;
++    bound_tex_id=-2;
++}
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -274,6 +274,7 @@
+     source_open_bc_cull=part<2;
+     source_beach_sky_active=source_movie_power_only=beach_cut;
+     sceneRender(cfg_draws,t);
++    if(beach_cut)source_draw_d2_ocean_backdrop(pose->eye,pose->direction,pose->up,lens);
+     source_beach_sky_active=source_movie_power_only=false;
+     source_movie_power_entity=0;
+     source_open_bc_cull=false;
