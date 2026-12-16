@@ -26,13 +26,14 @@ return. Earlier [hardware measurements](phase0/hardware-verdict-build2.md)
 were for a terrain renderer prototype, not this playable build or a
 60 FPS claim.
 
-### Latest private test: 64868
+### Latest private test: 64869
 
-The exact private Builder package passed the Misty Island opening through
-its coastline cue and first Sage scene in Azahar, with the original moving
-clouds and clip prefetch. A separate Geyser Rock replay verified walking,
-jumping, landing, and punching. Handheld performance is not yet verified.
-See the [combined source and test notes](checkpoints/native-combined-64868/README.md).
+The exact private Builder package passed the opening through the first
+Sage scene, including the original Misty Island clouds, and a separate
+Geyser Rock movement, jump, landing, and punch check in Azahar. This build
+cuts two different loading stalls without changing the game files.
+Physical New 3DS performance is still unverified.
+See the [combined source and test notes](checkpoints/native-combined-64869/README.md).
 
 ## Bring your own game files
 
