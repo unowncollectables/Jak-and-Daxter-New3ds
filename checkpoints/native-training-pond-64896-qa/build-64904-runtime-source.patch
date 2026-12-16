@@ -1,0 +1,287 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -3410,6 +3410,93 @@
+  * with exactly the values the fixup pass used to write
+  * (symbol value-cell offset, function value, type object
+  * offset), because the generated loads produce those values. */
++static uint32_t source_pond_existing_symbol(const char *name)
++{
++    for(int i=0;i<gk_dyn_sym_count;++i)
++        if(strcmp(gk_dyn_syms[i].name,name)==0)return gk_dyn_syms[i].cell;
++    return 0;
++}
++static int source_pond_native_handler(uint32_t fn)
++{
++    if(fn==GK_SYMTAB_OFF)return 1;
++    if(!fn)return 0;
++    const uintptr_t addr=(uintptr_t)gk_ee_base+fn;
++    for(int i=0;i<GK_FUNC_COUNT;++i)
++        if(gk_func_table[i]==addr)return 1;
++    for(int i=0;i<GK_FUNC1_COUNT;++i)
++        if(gk_func_table1[i]==addr)return 1;
++    return 0;
++}
++#include "link-stock-training-water-parent-states.inc"
++
++static bool source_training_pond_ready;
++#include "gk-training-water-logic-visible.h"
++uint32_t gk_source_training_water_logic_visible(uint32_t level, uint32_t link)
++{
++    /* Only a stock authored Training water link may bypass an invalid
++     * render visibility hint. Do not invoke birth here, alter its flags,
++     * or write water control/position: keep native birth and water logic. */
++    if (!source_training_pond_ready||!source_actor_span(link,64u)||!source_actor_span(level,284u)||
++        source_actor_word(link+60u)!=20816u||source_actor_word(link+16u)!=level)
++        return 0;
++    const int train=gk_sym_index("training"), active=gk_sym_index("active");
++    if(train<0||active<0||source_actor_word(level)!=sym_cell_off(train)||
++       source_actor_word(level+16u)!=sym_cell_off(active)||
++       source_actor_word(level-4u)!=gk_type_offset("level"))
++        return 0;
++    const uint32_t ent=source_actor_word(link+8u), target=gk_sym_value("*target*");
++    const uint32_t water=gk_type_offset("training-water");
++    if(!water||!type_is_a(water,gk_type_offset("water-vol"))||
++       !source_actor_span(ent,56u)||!source_actor_span(target,476u)||
++       source_actor_word(ent-4u)!=gk_type_offset("entity-actor")||
++       source_actor_word(ent+20u)!=link||source_actor_word(ent+44u)!=20816u||
++       source_actor_word(ent+52u)!=water||
++       source_actor_word(target-4u)!=gk_type_offset("target")||
++       source_actor_word(target+472u)!=level)
++        return 0;
++    const uint32_t root=source_actor_word(target+108u);
++    if(!source_actor_span(root,24u))return 0;
++    float player[3], origin[3];
++    memcpy(player,gk_ee_base+root+12u,sizeof(player));
++    memcpy(origin,gk_ee_base+link+32u,sizeof(origin));
++    const uint32_t eligible=gk_training_water_logic_near(player,origin);
++    if(eligible){
++        static bool noted;
++        if(!noted){
++            noted=true;
++            gk_logf("SOURCE original Training lake admitted past render-only visibility");
++        }
++    }
++    return eligible;
++}
++
++/* target2.gc inherits these exact jump callbacks. The compiled top-level
++ * copied them before the parents were installed. Repair only missing
++ * aliases with their original validated state and compiled handler. */
++static void source_link_training_swim_jump(void)
++{
++    static const struct { const char *child,*parent; unsigned field; } alias[]={
++        {"target-swim-jump","target-swim-stance",24u},
++        {"target-swim-jump-jump","target-jump",12u},
++        {"target-swim-jump-jump","target-jump",24u},
++        {"target-swim-jump-jump","target-jump",28u}
++    };
++    const uint32_t type=gk_type_offset("state");
++    if(!type)return;
++    for(unsigned i=0;i<sizeof alias/sizeof *alias;i++){
++        const uint32_t child=gk_sym_value(alias[i].child),parent=gk_sym_value(alias[i].parent);
++        const int ci=gk_sym_index(alias[i].child),pi=gk_sym_index(alias[i].parent);
++        if(ci<0||pi<0||!source_actor_span(child,32u)||!source_actor_span(parent,32u)||
++           source_actor_word(child-4u)!=type||source_actor_word(parent-4u)!=type||
++           source_actor_word(child)!=sym_cell_off(ci)||source_actor_word(parent)!=sym_cell_off(pi))continue;
++        const unsigned field=alias[i].field;
++        const uint32_t old=source_actor_word(child+field),src=source_actor_word(parent+field);
++        if((!old||old==GK_SYMTAB_OFF)&&src&&src!=GK_SYMTAB_OFF&&source_pond_native_handler(src)){
++            memcpy(gk_ee_base+child+field,&src,4);
++            gk_logf("SOURCE original swim jump callback relinked %s field=%u",alias[i].child,field);
++        }
++    }
++}
+ void gk_run_top_level(void)
+ {
+ 	uint32_t fv = gk_func_value("top-level");
+@@ -3437,6 +3524,27 @@
+             }
+         }
+     }
++    source_training_pond_ready=false;
++    const uint32_t pond_init=gk_func_value("training-water::top-level");
++    if(pond_init){
++        gk_call1((const void*)(gk_ee_base+pond_init),gk_ee_base,0,GK_SYMTAB_OFF,0);
++        const bool inheritance=source_link_training_water_parent_states();
++        source_link_training_swim_jump();
++        gk_logf("SOURCE original Training water parent states validated=%u",(unsigned)inheritance);
++        const uint32_t old=gk_sym_value("*swim-surface*"),stone=gk_sym_value("*stone-surface*");
++        const uint32_t kind=gk_type_offset("surface");
++        if(inheritance&&(!old||old==GK_SYMTAB_OFF)&&kind&&!(stone&3u)&&
++           statics_bytes>=156u&&stone>=GK_STATIC_OFF+4u&&stone<=GK_STATIC_OFF+statics_bytes-152u&&ee32(stone-4u)==kind){
++            gk_set_sym_value("*swim-surface*",stone);
++            gk_logf("SOURCE restored original swim surface alias");
++        }
++        const uint32_t sw=gk_sym_value("*swim-surface*");
++        source_training_pond_ready=inheritance&&kind&&sw&&!(sw&3u)&&
++            statics_bytes>=156u&&sw>=GK_STATIC_OFF+4u&&sw<=GK_STATIC_OFF+statics_bytes-152u&&ee32(sw-4u)==kind;
++        if(source_training_pond_ready)gk_logf("SOURCE original Training pond initialized");
++        else gk_logf("SOURCE original Training water bindings incomplete");
++
++    }
+ 	gk_logf("GK top-level ran fv=0x%lx", (unsigned long)fv);
+ }
+ 
+@@ -3479,9 +3587,34 @@
+ 
+ #include "native-training-crate-birth-guard.inc"
+ 
++/* The port's native initializer is a linked ARM address, not a retail
++ * GOAL heap function object. Accept only the original pond entity, with
++ * the exact original compiled water-volume initializer and ancestry. */
++static bool source_training_pond_init_is_native(uint32_t type,uint32_t proc,uint32_t entity)
++{
++    const uint32_t pond=gk_type_offset("training-water"), vol=gk_type_offset("water-vol");
++    const uint32_t init=gk_func_value("(method init-from-entity! water-vol)");
++    if(!source_training_pond_ready||!pond||type!=pond||!vol||!init||!source_actor_span(proc,76u)||!source_actor_span(entity,56u)||
++       source_actor_word(pond-4u)!=gk_type_offset("type")||source_actor_word(proc-4u)!=pond||
++       !type_is_a(pond,vol)||!type_is_a(pond,gk_type_offset("process"))||
++       source_actor_word(pond+60u)!=init||
++       source_actor_word(entity-4u)!=gk_type_offset("entity-actor")||
++       source_actor_word(entity+44u)!=20816u||source_actor_word(entity+52u)!=pond)return false;
++    const uint32_t link=source_actor_word(entity+20u), level=source_actor_word(link+16u);
++    const int tr=gk_sym_index("training"), active=gk_sym_index("active");
++    if(tr<0||active<0||!source_actor_span(link,64u)||!source_actor_span(level,48u)||
++       source_actor_word(link+8u)!=entity||source_actor_word(link+60u)!=20816u||
++       source_actor_word(level-4u)!=gk_type_offset("level")||
++       source_actor_word(level)!=sym_cell_off(tr)||source_actor_word(level+16u)!=sym_cell_off(active))return false;
++    static bool noted;
++    if(!noted){noted=true;gk_logf("SOURCE original Training pond accepted its compiled initializer");}
++    return true;
++}
++
+ uint32_t gk_source_sequence_init_is_native(uint32_t type,uint32_t proc,uint32_t entity)
+ {
+     if(source_training_crate_init_is_native(type,proc,entity))return 1;
++    if(source_training_pond_init_is_native(type,proc,entity))return 1;
+     const uint32_t b=gk_type_offset("sequenceB"),c=gk_type_offset("sequenceC"),sage=gk_type_offset("sage");
+     if(!type||(type!=b&&type!=c&&type!=sage)||!source_actor_span(proc,52))return 0;
+     const uint32_t stamp=source_actor_word(type-4u);
+--- a/source/main.c
++++ b/source/main.c
+@@ -381,7 +381,7 @@
+ // colour question (class 42, Jak cell) separates converter /
+ // upload / sampling from the log alone; the photo is a bonus
+ // now, not a dependency (four runs produced none).
+-#define BUILD_NUM 64896
++#define BUILD_NUM 64904
+ #define TEXPROBE_ENABLE 0 /* B44 canary: backdrop-gap stayed clear; park overlay */
+ 
+ #define CLEAR_COLOR 0x203040FF
+--- a/source/native-original-gameplay.inc
++++ b/source/native-original-gameplay.inc
+@@ -26,7 +26,8 @@
+     "jump-short-land","attack-from-stance","attack-punch","attack-punch-end",
+     "attack-punch-alt-end","flop-down","flop-down-loop","flop-down-land",
+     "attack-from-stance-end","attack-from-stance-alt-end",
+-    "attack-from-stance-run-end","attack-from-stance-run-alt-end"
++    "attack-from-stance-run-end","attack-from-stance-run-alt-end",
++    "swim-stance","swim-walk","swim-down","swim-up","swim-jump"
+ };
+ enum { SOURCE_HERO_BANKS=sizeof source_hero_suffix/sizeof *source_hero_suffix };
+ static AnimClip source_hero_clips[2][SOURCE_HERO_BANKS];
+--- a/source/gk-native-background.c
++++ b/source/gk-native-background.c
+@@ -67,10 +67,11 @@
+ }
+ typedef struct {
+     const JakBackgroundQuery *q;
++    float lo[3], hi[3];
+     CacheWriter *writer;
+     unsigned budget, ok, bad, visited;
+ } Walk;
+-static bool sphere_hits(uint32_t p,const JakBackgroundQuery *q) {
++static bool sphere_hits(uint32_t p,const Walk *w) {
+     float s[4];
+     if(!span(p+12,16))return false;
+     memcpy(s,gk_ee_base+p+12,sizeof(s));
+@@ -78,7 +79,10 @@
+     float dist2=0;
+     for(unsigned j=0;j<3;++j) {
+         if(!isfinite(s[j]))return false;
+-        float d=fmaxf((float)q->lo[j]-s[j],s[j]-(float)q->hi[j]);
++        /* Both bounds and the center are finite here. The sum only
++         * consumes positive distances, so max(-0,+0) is immaterial. */
++        const float a=w->lo[j]-s[j], b=s[j]-w->hi[j];
++        const float d=a>b?a:b;
+         if(d>0)dist2+=d*d;
+     }
+     return dist2<=s[3]*s[3];
+@@ -95,7 +99,7 @@
+     if(!span(item,stride*count))return;
+     for(unsigned i=0;i<count&&w->budget&&w->writer->n<FG_MAX_TRIS;++i,item+=stride) {
+         --w->budget;
+-        if(rd(item-4)!=first||!sphere_hits(item,w->q))continue;
++        if(rd(item-4)!=first||!sphere_hits(item,w))continue;
+         if(first==bg.node_type) {
+             visit_items(rd(item+4),gk_ee_base[item+2],depth+1,w);
+         } else if(first==bg.frag_type) {
+@@ -156,6 +160,10 @@
+     if(!bg.mesh_type)return 0;
+     CacheWriter w={cache,0};
+     Walk walk={.q=&query,.writer=&w,.budget=65536};
++    for(unsigned i=0;i<3;++i){
++        walk.lo[i]=(float)query.lo[i];
++        walk.hi[i]=(float)query.hi[i];
++    }
+     bg.entered=true;
+     for(unsigned i=0;i<length;++i) {
+         const uint32_t level=group+LEVEL_START+i*LEVEL_SIZE;
+--- /dev/null
++++ b/source/gk-training-water-logic-visible.h
+@@ -0,0 +1,15 @@
++#ifndef GK_TRAINING_WATER_LOGIC_VISIBLE_H
++#define GK_TRAINING_WATER_LOGIC_VISIBLE_H
++#include <stdint.h>
++
++/* This is an activation envelope, not a water surface or collision proxy.
++ * The original two positive plane volumes remain authoritative. The
++ * farthest authored XZ vertex is about 72.05 m from the link origin. */
++static int gk_training_water_logic_near(const float player[3], const float origin[3])
++{
++    const float x=player[0]-origin[0], y=player[1]-origin[1], z=player[2]-origin[2];
++    const float range=80.f*4096.f;
++    return y > -24.f*4096.f && y < 24.f*4096.f &&
++           x*x+z*z < range*range;
++}
++#endif
+--- /dev/null
++++ b/source/link-stock-training-water-parent-states.inc
+@@ -0,0 +1,37 @@
++/* water-anim inherits the virtual water-vol states before the parent
++ * installs its completed startup/idle definitions. The original
++ * training-water type overrides neither. Link only that leaf to the
++ * validated finished parent states after running its original top level. */
++static bool source_link_training_water_parent_states(void)
++{
++    const uint32_t vol=gk_type_offset("water-vol");
++    const uint32_t anim=gk_type_offset("water-anim");
++    const uint32_t pond=gk_type_offset("training-water");
++    const uint32_t state=gk_type_offset("state");
++    if(!vol||!anim||!pond||!state||vol==anim||anim==pond||
++       !type_is_a(anim,vol)||!type_is_a(pond,anim))return false;
++
++    const char *const names[]={"water-vol-idle","water-vol-startup"};
++    uint32_t complete[2];
++    for(unsigned i=0;i<2;++i){
++        const unsigned slot=20u+i;
++        const uint32_t p=type_obj(vol)->methods[slot];
++        const uint32_t t=type_obj(pond)->methods[slot];
++        const int id=gk_sym_index(names[i]);
++        const uint32_t name=id>=0?sym_cell_off(id):source_pond_existing_symbol(names[i]);
++        if(!name||!source_actor_span(p-4u,36u)||!source_actor_span(t-4u,36u)||
++           source_actor_word(p-4u)!=state||source_actor_word(t-4u)!=state||
++           source_actor_word(p)!=name||source_actor_word(t)!=name||
++           t!=type_obj(anim)->methods[slot]||
++           source_actor_word(p+12u)==GK_SYMTAB_OFF)return false;
++        for(unsigned k=0;k<6;++k)
++            if(!source_pond_native_handler(source_actor_word(p+8u+4u*k)))return false;
++        complete[i]=p;
++    }
++    /* Reject an incomplete idle definition even when the method slot exists. */
++    if(source_actor_word(complete[0]+16u)==GK_SYMTAB_OFF||
++       source_actor_word(complete[0]+28u)==GK_SYMTAB_OFF)return false;
++    type_obj(pond)->methods[20]=complete[0];
++    type_obj(pond)->methods[21]=complete[1];
++    return true;
++}
