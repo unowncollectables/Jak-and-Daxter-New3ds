@@ -1,0 +1,181 @@
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -23,6 +23,7 @@
+ #include <string.h>
+ #include <strings.h>
+ #include <errno.h>
++#include <3ds.h>
+ 
+ /* ---------------------------------------------------------------- */
+ /* EE accessors (all addressing is EE offsets, as everywhere here)  */
+@@ -1157,6 +1158,15 @@
+ 	return fopen(file_name, "rb");
+ }
+ 
++#include "startup-str-prime.inc"
++void gk_dgo_startup_str_prime(void)
++{
++    const uint64_t start=svcGetSystemTick();
++    const unsigned count=gk_startup_str_prime();
++    gk_logf("START QA prime archives=%u/2 ms=%.3f",count,(svcGetSystemTick()-start)/268123.48);
++}
++void gk_dgo_startup_str_clear(void){gk_startup_str_clear();}
++
+ /* file_util::ISONameFromAnimationName (jak1), transcribed: the
+  * 8-char ISO name for an animation name ("ndi-intro" -> "NDINTRO ",
+  * "logo-intro-2" -> "LOI2    "). dst must hold 16 bytes; the
+@@ -1544,9 +1554,11 @@
+ 		{
+ 			snprintf(file_name, sizeof(file_name), "%s", name);
+ 		}
+-		FILE* f = str_open_file(file_name);
+-		uint32_t delivered = 0;
+-		int ok = 0;
++        const uint64_t io_start=svcGetSystemTick();
++        uint32_t delivered=0;
++        const bool cached=chunk>=0&&gk_startup_str_read(file_name,chunk,addr,maxlen,&delivered);
++        FILE* f=cached?NULL:str_open_file(file_name);
++        int ok=delivered!=0;
+ 		if (f && addr && addr < GK_EE_SIZE)
+ 		{
+ 			if (chunk >= 0)
+@@ -1585,6 +1597,10 @@
+ 		}
+ 		if (f)
+ 			fclose(f);
++        if(!strcmp(file_name,"NDINTRO.STR")||!strcmp(file_name,"LOINTRO.STR"))
++            gk_logf("START QA read name=%s chunk=%ld bytes=%lu ms=%.3f source=%s",
++                    file_name,(long)chunk,(unsigned long)delivered,
++                    (svcGetSystemTick()-io_start)/268123.48,cached?"ram":"file");
+ 		*(uint16_t*)(gk_ee_base + msg + 2) = ok ? 0u : 1u;
+ 		ee_wr32(msg + 12, delivered);
+ 		gk_logf("STRRPC name=%s file=%s chunk=%ld addr=0x%lx maxlen=%lu -> %s len=%lu",
+@@ -1645,7 +1661,11 @@
+                     while(k&&stem[k-1]==' ')--k;
+                     stem[k]=0;
+                     snprintf(voice_name,sizeof voice_name,"%s.VAG",stem);
+-                    gk_cinema_voice_start(str_open_file(voice_name),stem);
++                    char voice_path[32];
++                    snprintf(voice_path,sizeof voice_path,"VAG/%s",voice_name);
++                    FILE *voice_file=str_open_file(voice_path);
++                    if(!voice_file)voice_file=str_open_file(voice_name);
++                    gk_cinema_voice_start(voice_file,stem);
+                 }
+ 				gk_logf("PLAYSTR start id=0x%lx name=%s",
+ 				        (unsigned long)playstr.id, nm);
+--- a/source/gklite_dgo.h
++++ b/source/gklite_dgo.h
+@@ -41,6 +41,9 @@
+ #include <stdint.h>
+ #include "gklite.h"
+ 
++void gk_dgo_startup_str_prime(void);
++void gk_dgo_startup_str_clear(void);
++
+ #define GK_DGO_LEVEL_OFF  0x2D00000u /* Build 77: above the 40 MiB global heap (arena stays 19 MiB) */
+ #define GK_DGO_LEVEL_SIZE (GK_SCRATCH_OFF - GK_DGO_LEVEL_OFF) /* 19 MiB - 128 KiB (Build 77: scratchpad + dram stack at the top) */
+ 
+--- a/source/main.c
++++ b/source/main.c
+@@ -11553,6 +11553,9 @@
+ 	int font_done = 0;
+ 	int title_presented = 0;
+ 	int menu_input = 0;
++    extern bool gk_source_journal_load_packaged_assets(void);
++    gk_dgo_startup_str_prime();
++    (void)gk_source_journal_load_packaged_assets();
+ 	while (aptMainLoop())
+ 	{
+ 		hidScanInput(); /* START stays game input; normal HOME/exit stays intact. */
+@@ -11592,10 +11595,16 @@
+         if(title_presented)source_bridge_birth_tick();
+         if(title_presented)source_commit_native_level_event();
+         gs_frame* f = gs_last_frame();
+-        if((frames&7u)==0)
+-            (void)gk_source_field_journal();
+-        if(!source_render_opening_a((float)frames/60.0f)&&
+-           !source_render_opening_bc((float)frames/60.0f)&&!source_render_world((float)frames/60.0f))
++        extern bool gk_source_journal_prompt_active(void);
++        const float film_time=(float)frames/60.0f;
++        const bool authored=source_render_opening_a(film_time)||source_render_opening_bc(film_time);
++        const bool gameplay=!authored&&source_render_world(film_time);
++        if(!authored&&(gameplay||title_presented)){
++            const bool prompt=gk_source_journal_prompt_active();
++            if(prompt||(gameplay&&(frames&7u)==0))
++                (void)gk_source_field_journal();
++        }
++        if(!authored&&!gameplay)
+         {
+           gs_raster_frame(f,img,0);
+           topBlitRgb(img);
+@@ -11655,6 +11664,7 @@
+ 			liveLoadFont(ee, symtab); /* Build 82: font only, no GAME.CGO reload */
+ 		}
+ 	}
++	gk_dgo_startup_str_clear();
+ 	snprintf(buf, sizeof(buf), "LIVE end frames=%lu\n", (unsigned long)frames);
+ 	logLine(buf);
+ 	if (logFile)
+--- a/source/native-source-journal.c
++++ b/source/native-source-journal.c
+@@ -3,12 +3,7 @@
+ #include <3ds.h>
+ #include <stdbool.h>
+ #include <string.h>
+-extern const uint8_t gk_source_journal_art[];
+-extern const uint8_t gk_source_journal_art_end[];
+-extern const uint8_t gk_original_autosave_notice_art[];
+-extern const uint8_t gk_original_autosave_notice_art_end[];
+-extern const uint8_t gk_original_autosave_wait_art[];
+-extern const uint8_t gk_original_autosave_wait_art_end[];
++#include "field-journal-package-art.inc"
+ enum { STRIDE=720 };
+ static uint32_t word(uint32_t p)
+ {
+@@ -65,6 +60,23 @@
+     /* Stock progress-screen auto-save is 29. display-state is +124. */
+     return type&&p>=0x10004u&&p<=GK_EE_SIZE-136u&&word(p-4)==type&&word(p+124)==29u;
+ }
++#include "native-source-progress-panel.inc"
++/* Short stock save states can complete between ordinary Journal ticks.
++ * While the native pause controller owns progress, mirror at frame
++ * cadence. Keep the idle path to one cached symbol-cell read. */
++bool gk_source_journal_prompt_active(void)
++{
++    static uint32_t mode_offset,progress_mode;
++    static bool last;
++    if(!gk_ee_base)return false;
++    if(!mode_offset){mode_offset=sym("*master-mode*");progress_mode=sym("progress");}
++    uint32_t mode=0;
++    if(mode_offset)memcpy(&mode,gk_ee_base+mode_offset,4);
++    const bool now=progress_mode&&mode==progress_mode,refresh=now||last;
++    last=now;
++    return refresh;
++}
++
+ /* Returns false for original title/cutscene or absent native state. */
+ static bool native_autosave_write_active(uint32_t gi)
+ {
+@@ -86,15 +98,16 @@
+     unsigned page=stage==sym("training")?1:stage==sym("village1")?2:stage==sym("beach")?3:0;
+     if(!page||word(level+16)!=sym("active")||word(info-4)!=gk_type_offset("game-info")||word(info)!=sym("play"))
+     {live=false;return false;}
+-    const size_t required=PAGE_BYTES+5*AREA_BYTES+LOCK_BYTES+10*DIGIT_W*DIGIT_H;
+-    if((size_t)(gk_source_journal_art_end-gk_source_journal_art)!=required)return false;
++    if(!journal_art_ready)return false;
+     int c=number_at(info+92),o=number_at(info+20),f=number_at(info+88);
+     if(c<0||o<0||f<0||c>255||f>255)return false;
++    static bool panel_live;
++    const uint32_t pause=np_owner();
++    if(pause&&np_draw_owner(pause,page,c,o,f,!panel_live)){panel_live=true;live=false;return true;}
++    panel_live=false;
+     const unsigned score=(unsigned)c|((unsigned)o<<8)|((unsigned)f<<21);
+-    const bool waiting=native_autosave_write_active(info)&&
+-        (size_t)(gk_original_autosave_wait_art_end-gk_original_autosave_wait_art)==272u*134u*3u;
+-    const bool confirm=native_autosave_notice_active()&&
+-        (size_t)(gk_original_autosave_notice_art_end-gk_original_autosave_notice_art)==272u*134u*3u;
++    const bool waiting=native_autosave_write_active(info);
++    const bool confirm=native_autosave_notice_active();
+     const unsigned notice=confirm?2u:waiting?1u:0u;
+     if(live&&lastscore==score&&lastpage==page&&lastnotice==notice)return true;
+     uint16_t w=0,h=0;
