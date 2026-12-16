@@ -1,0 +1,26 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -3420,6 +3420,23 @@
+ 	}
+ 	gk_call1((const void*)(gk_ee_base + fv), gk_ee_base, 0,
+ 	         GK_SYMTAB_OFF, 0);
++    /* The sliced top level omitted the stock symbol-to-symbol define:
++     * (define *standard-ground-surface* *stone-surface*).
++     * Restore the alias before normal target construction, only if missing.
++     * Do not synthesize a surface or override a stock material. */
++    if(!gk_sym_value("*standard-ground-surface*")){
++        const uint32_t stone=gk_sym_value("*stone-surface*");
++        const uint32_t surface=gk_type_offset("surface");
++        float align_speed=0.0f;
++        if(surface&&statics_bytes>=96u&&stone>=GK_STATIC_OFF+4u&&stone<=GK_STATIC_OFF+statics_bytes-92u&&
++           !(stone&3u)&&ee32(stone-4u)==surface){
++            memcpy(&align_speed,gk_ee_base+stone+88u,sizeof align_speed);
++            if(align_speed==1.0f){
++                gk_set_sym_value("*standard-ground-surface*",stone);
++                gk_logf("SOURCE restored original standard ground surface alias");
++            }
++        }
++    }
+ 	gk_logf("GK top-level ran fv=0x%lx", (unsigned long)fv);
+ }
+ 
