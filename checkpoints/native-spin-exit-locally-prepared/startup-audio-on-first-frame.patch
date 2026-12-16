@@ -1,0 +1,225 @@
+--- a/source/gk-cinema-voice.c
++++ b/source/gk-cinema-voice.c
+@@ -19,7 +19,7 @@
+     uint64_t cs_tick;
+     uint32_t cs_written, cs_total;
+     unsigned backend, cs_channel;
+-    bool active, failed, cs_playing, ndsp_underrun_reported;
++    bool active, failed, cs_playing, ndsp_underrun_reported, pending;
+ } voice;
+ 
+ static void stop_ring(void)
+@@ -37,6 +37,7 @@
+     if(voice.backend==AUDIO_NDSP&&voice.active)ndspChnWaveBufClear(VOICE_CHANNEL);
+     if(voice.backend==AUDIO_CSND)stop_ring();
+     voice.active=false;
++    voice.pending=false;
+     voice.bytes_left=0;
+ }
+ 
+@@ -132,7 +133,22 @@
+     return now>UINT32_MAX?UINT32_MAX:(uint32_t)now;
+ }
+ 
+-void gk_cinema_voice_start(FILE *file,const char *stem)
++static bool start_csnd_ring(void)
++{
++    const uint32_t flags=SOUND_FORMAT_16BIT|SOUND_REPEAT|SOUND_LINEAR_INTERP;
++    Result rc=csndPlaySound(voice.cs_channel,flags,voice.rate,0.78f,0.f,
++                           voice.samples,voice.samples,CSND_RING*sizeof(*voice.samples));
++    voice.cs_tick=svcGetSystemTick();
++    if(R_FAILED(rc)){
++        gk_logf("CINE VOICE CSND play failed rc=%lx",(unsigned long)(uint32_t)rc);
++        gk_cinema_voice_stop();
++        return false;
++    }
++    voice.cs_playing=true;
++    return true;
++}
++
++static void voice_start_impl(FILE *file,const char *stem,bool deferred)
+ {
+     gk_cinema_voice_stop();
+     if(!file)return;
+@@ -147,6 +163,7 @@
+     if(!voice_setup()){fclose(file);return;}
+     if(voice.backend==AUDIO_NDSP) {
+         ndspChnReset(VOICE_CHANNEL);
++        ndspChnSetPaused(VOICE_CHANNEL,deferred);
+         ndspChnSetInterp(VOICE_CHANNEL,NDSP_INTERP_POLYPHASE);
+         ndspChnSetRate(VOICE_CHANNEL,(float)rate);
+         ndspChnSetFormat(VOICE_CHANNEL,NDSP_FORMAT_MONO_PCM16);
+@@ -163,6 +180,7 @@
+     voice.end_tick=0;
+     voice.rate=rate;
+     voice.active=true;
++    voice.pending=deferred;
+     voice.ndsp_underrun_reported=false;
+     voice.cs_total=(bytes/16)*28;
+     voice.cs_written=0;
+@@ -171,17 +189,29 @@
+             (unsigned long)voice.cs_total);
+     if(voice.backend==AUDIO_CSND) {
+         while(voice.cs_written<CSND_RING)ring_write_one();
+-        const uint32_t flags=SOUND_FORMAT_16BIT|SOUND_REPEAT|SOUND_LINEAR_INTERP;
+-        Result rc=csndPlaySound(voice.cs_channel,flags,rate,0.78f,0.f,
+-                               voice.samples,voice.samples,CSND_RING*sizeof(*voice.samples));
+-        voice.cs_tick=svcGetSystemTick();
+-        if(R_FAILED(rc)){
+-            gk_logf("CINE VOICE CSND play failed rc=%lx",(unsigned long)(uint32_t)rc);
+-            gk_cinema_voice_stop();
+-        } else voice.cs_playing=true;
++        if(!deferred)(void)start_csnd_ring();
+     } else gk_cinema_voice_pump();
+ }
+ 
++void gk_cinema_voice_start(FILE *file,const char *stem)
++{
++    voice_start_impl(file,stem,false);
++}
++
++void gk_cinema_voice_prepare(FILE *file,const char *stem)
++{
++    voice_start_impl(file,stem,true);
++}
++
++bool gk_cinema_voice_play_prepared(void)
++{
++    if(!voice.active||!voice.pending)return false;
++    voice.pending=false;
++    if(voice.backend==AUDIO_CSND)return start_csnd_ring();
++    ndspChnSetPaused(VOICE_CHANNEL,false);
++    return true;
++}
++
+ void gk_cinema_voice_pump(void)
+ {
+     if(!voice.active)return;
+@@ -205,7 +235,7 @@
+         }
+         return;
+     }
+-    if(voice.file&&voice.bytes_left&&voice.queued&&!voice.ndsp_underrun_reported) {
++    if(!voice.pending&&voice.file&&voice.bytes_left&&voice.queued&&!voice.ndsp_underrun_reported) {
+         bool drained=true;
+         for(unsigned i=0;i<VOICE_BUFFERS;++i) {
+             const unsigned status=voice.wave[i].status;
+@@ -239,7 +269,7 @@
+ }
+ bool gk_cinema_voice_clock(uint32_t *position)
+ {
+-    if(!voice.active||!position)return false;
++    if(!voice.active||voice.pending||!position)return false;
+     if(voice.backend==AUDIO_CSND) {
+         const uint64_t now=((uint64_t)ring_cursor()*1024u)/voice.rate;
+         *position=now>INT32_MAX?INT32_MAX:(uint32_t)now;
+--- a/source/gk-cinema-voice.h
++++ b/source/gk-cinema-voice.h
+@@ -5,6 +5,8 @@
+ #include <stdio.h>
+ /* Takes ownership of the VAG file, if present. */
+ void gk_cinema_voice_start(FILE *file,const char *stem);
++void gk_cinema_voice_prepare(FILE *file,const char *stem);
++bool gk_cinema_voice_play_prepared(void);
+ void gk_cinema_voice_stop(void);
+ void gk_cinema_voice_pump(void);
+ void gk_cinema_voice_exit(void);
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -1149,6 +1149,21 @@
+ static enum source_opening_voice_part source_opening_part;
+ static uint32_t source_opening_a_voice;
+ 
++static unsigned source_startup_audio_pending;
++
++static void source_startup_audio_release(unsigned expected,const char *reason)
++{
++    if(!source_startup_audio_pending||source_startup_audio_pending!=expected)return;
++    source_startup_audio_pending=0;
++    if(gk_cinema_voice_play_prepared())
++        gk_logf("START AUDIO seq=%u trigger=%s",expected-1u,reason);
++}
++
++void gk_source_startup_audio_frame_submitted(unsigned seq)
++{
++    if(seq<=1u)source_startup_audio_release(seq+1u,"first-picture");
++}
++
+ bool gk_source_opening_bc_position(unsigned *part,uint32_t *out)
+ {
+     if(!part||!out||!source_opening_voice||
+@@ -1650,6 +1665,8 @@
+                 source_startup_note_play(nm,48u,playstr.id);
+                 const char* voice=NULL;
+                 const char* stem=NULL;
++                unsigned startup_audio=0;
++                source_startup_audio_pending=0;
+                 source_opening_part=SOURCE_VOICE_NONE;
+                 if(memcmp(nm,"sage-intro-sequence-a",sizeof("sage-intro-sequence-a"))==0){
+                     source_opening_part=SOURCE_VOICE_A; voice="SAISA.VAG"; stem="SAISA";
+@@ -1664,9 +1681,9 @@
+                 } else if(memcmp(nm,"sage-intro-sequence-e",sizeof("sage-intro-sequence-e"))==0){
+                     source_opening_part=SOURCE_VOICE_E; voice="SAISE.VAG"; stem="SAISE";
+                 } else if(memcmp(nm,"ndi-intro",sizeof("ndi-intro"))==0){
+-                    voice="NDINTRO.VAG"; stem="NDINTRO";
++                    voice="NDINTRO.VAG"; stem="NDINTRO"; startup_audio=1;
+                 } else if(memcmp(nm,"logo-intro",sizeof("logo-intro"))==0){
+-                    voice="LOINTRO.VAG"; stem="LOINTRO";
++                    voice="LOINTRO.VAG"; stem="LOINTRO"; startup_audio=2;
+                 }
+                 /* Startup audio is separate. Do not make startup clips a
+                  * cinematic scene, or alter the original startup clock. */
+@@ -1681,7 +1698,10 @@
+                     }
+                     if(!f)gk_logf("CINE VOICE original %s missing; animation clock only",stem);
+                     playstr.audio_open=f!=NULL;
+-                    gk_cinema_voice_start(f,stem);
++                    if(f&&startup_audio){
++                        source_startup_audio_pending=startup_audio;
++                        gk_cinema_voice_prepare(f,stem);
++                    } else gk_cinema_voice_start(f,stem);
+                 } else {
+                     playstr.audio_open=false;
+                     gk_cinema_voice_stop();
+@@ -1694,6 +1714,7 @@
+ 			{
+ 				playstr.active = 0;
+                 source_startup_note_stop();
++                source_startup_audio_pending=0;
+                 if(playstr.audio_open)gk_cinema_voice_stop();
+                 playstr.audio_open=false;
+                 source_opening_a_voice=source_opening_voice=0;
+@@ -1710,7 +1731,10 @@
+     }
+ 	if (port == 0 && playstr.active)
+ 	{
+-		playstr.frames++;
++		playstr.frames++; 
++        /* Preserve audible stock fallback when the picture path is unavailable. */
++        if(playstr.frames>=8u&&source_startup_audio_pending)
++            source_startup_audio_release(source_startup_audio_pending,"fallback");
+ 		uint32_t info = gk_sym_value("*sound-iop-info*");
+ 		if (info && info + 32 <= GK_EE_SIZE)
+ 		{
+--- a/source/native-startup-picture.inc
++++ b/source/native-startup-picture.inc
+@@ -3,6 +3,7 @@
+  * Asset preparation is owner-local. No encoded media ships in code. */
+ #include "native-title-prompt.inc"
+ extern bool gk_source_startup_position(unsigned *sequence,uint32_t *ticks);
++extern void gk_source_startup_audio_frame_submitted(unsigned seq);
+ typedef struct { float eye[3],forward[3],up[3],fov; } StartupPose;
+ typedef struct { uint32_t count; float start,per_tick; uint32_t joint; } StartupPart;
+ typedef struct { char magic[4]; uint32_t version,parts;float anchor[3]; } StartupHeader;
+@@ -296,8 +297,10 @@
+     if(seq&&title_waiting&&text&&text!=GK_SYMTAB_OFF)source_draw_title_prompt(gs_last_frame());
+     source_white_draw=old_white;source_opening_up_active=false;walk_active=false;
+     cmdbufFrameDone();C3D_FrameEnd(0);projection=before;
+-    if(++startup_picture.frames==1u)
++    if(++startup_picture.frames==1u){
++        gk_source_startup_audio_frame_submitted(seq);
+         gk_logf("SOURCE original startup picture seq=%u part=%u tick=%lu",seq,part,(unsigned long)tick);
++    }
+     return true;
+ }
+ 
