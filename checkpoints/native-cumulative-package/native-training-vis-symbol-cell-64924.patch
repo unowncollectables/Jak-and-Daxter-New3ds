@@ -1,0 +1,36 @@
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -220,8 +220,10 @@
+     if(!source_vs_span(pos,16u)||
+        (pos!=cam+844u&&(!source_vs_span(combine,124u)||pos!=combine+108u)))return;
+     const uint32_t vis_cell=source_lv_symbol("*vis-actors*");
+-    const uint32_t vis=source_vs_word(vis_cell);
+-    if(!vis_cell||!vis)return;
++    /* GOAL's low symbol table is not an object address. The object
++       reader rejects it; use the actual symbol value accessor. */
++    const uint32_t vis=gk_sym_value("*vis-actors*");
++    if(vis_cell<GK_SYMTAB_OFF||vis_cell>=GK_SYMTAB_END||!vis)return;
+     for(unsigned j=0;j<3u;++j)source_actor_camera_scope.follow[j]=eye[j]*4096.f;
+     const uint32_t addresses[2]={pos,cam+844u};
+     for(unsigned j=0;j<2u;++j){
+@@ -234,8 +236,7 @@
+     }
+     source_actor_camera_scope.vis_cell=vis_cell;
+     source_actor_camera_scope.vis_original=vis;
+-    const uint32_t false_sym=GK_SYMTAB_OFF;
+-    memcpy(gk_ee_base+vis_cell,&false_sym,sizeof false_sym);
++    gk_set_sym_value("*vis-actors*",GK_SYMTAB_OFF);
+     static unsigned reports;
+     if(reports++<3u)gk_logf("SOURCE Geyser actor pass uses displayed follow eye and original distance fallback eye=%.2f,%.2f,%.2f vis=%lx row=%lx",
+                             eye[0],eye[1],eye[2],(unsigned long)vis,
+@@ -246,8 +247,8 @@
+     if(!source_actor_camera_scope.depth||--source_actor_camera_scope.depth)return;
+     const uint32_t cell=source_actor_camera_scope.vis_cell;
+     if(!cell)return;
+-    if(source_vs_word(cell)==GK_SYMTAB_OFF)
+-        memcpy(gk_ee_base+cell,&source_actor_camera_scope.vis_original,4);
++    if(gk_sym_value("*vis-actors*")==GK_SYMTAB_OFF)
++        gk_set_sym_value("*vis-actors*",source_actor_camera_scope.vis_original);
+     for(unsigned j=0;j<source_actor_camera_scope.copies;++j){
+         uint8_t *at=gk_ee_base+source_actor_camera_scope.address[j];
+         if(!memcmp(at,source_actor_camera_scope.follow,sizeof(source_actor_camera_scope.follow)))
