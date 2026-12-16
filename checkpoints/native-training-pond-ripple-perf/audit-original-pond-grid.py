@@ -2,7 +2,7 @@
 """Read-only audit of the stock pond's packed 16 x 16 visual lookup.
 
 Run on a local TRA.DGO from the matching original Jak 1 build. Prints only
-structural statistics; never exports retail vertices, indices, or assets.
+structural statistics by default. Optional builder output stays owner-local.
 The visual byte lookup is not the separate ripple-find-height physics query.
 """
 import argparse
@@ -85,7 +85,7 @@ def read_packed_pond(data):
     return rows
 
 
-def audit(contents, effect, mesh=None):
+def audit(contents, effect, mesh=None, selectors=None):
     geo = u32(contents, effect, "geo")
     control = u32(contents, effect + 4, "controls")
     coords = u32(contents, effect + 8, "raw visual selectors")
@@ -95,6 +95,8 @@ def audit(contents, effect, mesh=None):
           "invalid original effect pointers or fragment count")
     scale = struct.unpack("<f", span(contents, effect - 80, 4, "model position scale"))[0]
     check(math.isfinite(scale) and scale > 0, "invalid model position scale")
+    check(selectors is None or mesh is not None, "output requires verified terrain")
+    stored = bytearray() if selectors is not None else None
     taken = 0
     max_error_m = 0.0
     cells, high_bits = collections.Counter(), collections.Counter()
@@ -132,7 +134,10 @@ def audit(contents, effect, mesh=None):
                       "packed vertex order or original position differs")
                 max_error_m = max(max_error_m, *component_error)
                 taken += 1
-            cells[((z & 15) << 4) | (x & 15)] += 1
+            cell = ((z & 15) << 4) | (x & 15)
+            cells[cell] += 1
+            if stored is not None:
+                stored.append(cell)
             high_bits[(bool(x & 0xF0), bool(z & 0xF0))] += 1
             raw_min = [min(raw_min[0], x), min(raw_min[1], z)]
             raw_max = [max(raw_max[0], x), max(raw_max[1], z)]
@@ -141,6 +146,8 @@ def audit(contents, effect, mesh=None):
         counts += 2
         coords += align16(2 * count)
     check(mesh is None or taken == len(mesh), "fewer original vertices than packed vertices")
+    if selectors is not None:
+        selectors.extend(stored)
     # The ignored high nibbles are informative but not render choices.
     return {
         "fragments": groups,
@@ -160,10 +167,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tra_dgo", type=Path)
     parser.add_argument("--terrain", type=Path, help="verify exact canonical local packed pond ordering")
+    parser.add_argument("--local-selector-output", type=Path,
+                        help="optional private builder output; requires matching --terrain")
     args = parser.parse_args()
+    if args.local_selector_output and not args.terrain:
+        parser.error("--local-selector-output requires --terrain")
     try:
         mesh = read_packed_pond(args.terrain.read_bytes()) if args.terrain else None
-        report = audit(*original_effect(args.tra_dgo.read_bytes()), mesh=mesh)
+        selectors = bytearray() if args.local_selector_output else None
+        report = audit(*original_effect(args.tra_dgo.read_bytes()), mesh=mesh, selectors=selectors)
+        if selectors is not None:
+            with args.local_selector_output.open("xb") as output:
+                tag = 0x811C9DC5
+                for x, _, z in mesh:
+                    for word in struct.unpack("<II", struct.pack("<ff", x, z)):
+                        tag = ((tag ^ word) * 0x01000193) & 0xFFFFFFFF
+                output.write(b"JRP1" + struct.pack("<HHI", 1, len(selectors), tag) + selectors)
     except (OSError, ValueError) as error:
         parser.exit(1, f"audit failed: {error}\n")
     print(json.dumps(report, indent=2))
