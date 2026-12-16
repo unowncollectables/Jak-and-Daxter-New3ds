@@ -1,0 +1,34 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -2734,6 +2734,23 @@
+  * gk-lite does not implement yet. Any still unbound after top-level gets
+  * a logging stub so the engine runs on instead of calling EE+0. A name
+  * ending in ? returns #f; the rest return 0. */
++#include "gk-guest-memmove.h"
++
++/* Native GOAL calls this after it updates the ppointer and entity link.
++ * A stub here leaves those links pointing at a block that was never moved. */
++static void gk_bridge_mem_move(uint32_t dst,uint32_t src,uint32_t count)
++{
++    if(!gk_guest_memmove(gk_ee_base,GK_EE_SIZE,dst,src,count)){
++        static unsigned rejected;
++        if(rejected++<8u)gk_logf("SOURCE rejected guest memmove dst=%lx src=%lx bytes=%lu",
++                                 (unsigned long)dst,(unsigned long)src,(unsigned long)count);
++    }else if(count>=2560u&&dst!=src){
++        static unsigned copied;
++        if(copied++<12u)gk_logf("SOURCE original GOAL memmove dst=%lx src=%lx bytes=%lu",
++                                (unsigned long)dst,(unsigned long)src,(unsigned long)count);
++    }
++}
++
+ static const char* const gk_cstub_names[] = {
+ 	"nothing",
+ 	"delete-basic",
+@@ -3579,6 +3596,7 @@
+ 	gk_threads_register();
+ 	/* Build 79: the game's draw commands and texture uploads go to the
+ 	 * GS model (gs_ps2.c) instead of C stubs */
++	gk_set_sym_value("__mem-move", (uint32_t)(uintptr_t)gk_bridge_mem_move - base);
+ 	gk_set_sym_value("__send-gfx-dma-chain", (uint32_t)(uintptr_t)bridge_send_gfx_dma_chain - base);
+ 	gk_set_sym_value("__pc-texture-relocate", (uint32_t)(uintptr_t)bridge_pc_texture_relocate - base);
+ 	gk_set_sym_value("put-draw-env", (uint32_t)(uintptr_t)bridge_put_draw_env - base);
