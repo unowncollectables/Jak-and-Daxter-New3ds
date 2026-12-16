@@ -1,0 +1,14 @@
+--- a/tools/title-replay-qa/play.c
++++ b/tools/title-replay-qa/play.c
+@@ -189,7 +189,11 @@
+  CB(retro_set_environment,env_cb);CB(retro_set_video_refresh,video);CB(retro_set_audio_sample,audio);CB(retro_set_audio_sample_batch,batch);CB(retro_set_input_poll,poll);CB(retro_set_input_state,input);
+  CALL(retro_init);
+  struct game_info g={.path=argv[2]};
++ const char *nonce=getenv("QA_EXEC_NONCE"), *digest=getenv("QA_EXEC_CXI_SHA256");
++ if((nonce||digest)&&(!nonce||!digest||strlen(nonce)!=32||strlen(digest)!=64||
++    strspn(nonce,"0123456789abcdef")!=32||strspn(digest,"0123456789abcdef")!=64))return 9;
+  GET(retro_load_game) if(!((bool(*)(const struct game_info*))retro_load_game)(&g))return 4;
++ if(nonce)fprintf(stderr,"QA EXEC nonce=%s cxi_sha256=%s\n",nonce,digest);
+  if(use_gl && !start_gl()){fputs("QA GL failed\n",stderr);return 7;}
+  if(getenv("QA_AUTOCLOSE")) {
+   GET(retro_run)
