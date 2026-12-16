@@ -1,0 +1,47 @@
+--- a/source/gk-cinema-voice.c
++++ b/source/gk-cinema-voice.c
+@@ -4,7 +4,7 @@
+ #include <3ds.h>
+ #include <limits.h>
+ 
+-enum { VOICE_CHANNEL=0, VOICE_BUFFERS=6, BLOCKS=128, PCM_SAMPLES=28*BLOCKS,
++enum { VOICE_CHANNEL=0, VOICE_BUFFERS=16, BLOCKS=128, PCM_SAMPLES=28*BLOCKS,
+        CSND_RING=PCM_SAMPLES*64 };
+ enum { AUDIO_NONE=GK_CINE_AUDIO_NONE, AUDIO_NDSP=GK_CINE_AUDIO_NDSP, AUDIO_CSND=GK_CINE_AUDIO_CSND };
+ static struct {
+@@ -19,7 +19,7 @@
+     uint64_t cs_tick;
+     uint32_t cs_written, cs_total;
+     unsigned backend, cs_channel;
+-    bool active, failed, cs_playing;
++    bool active, failed, cs_playing, ndsp_underrun_reported;
+ } voice;
+ 
+ static void stop_ring(void)
+@@ -163,6 +163,7 @@
+     voice.end_tick=0;
+     voice.rate=rate;
+     voice.active=true;
++    voice.ndsp_underrun_reported=false;
+     voice.cs_total=(bytes/16)*28;
+     voice.cs_written=0;
+     gk_logf("CINE VOICE original %s backend=%s rate=%lu samples=%lu",stem,
+@@ -204,6 +205,18 @@
+         }
+         return;
+     }
++    if(voice.file&&voice.bytes_left&&voice.queued&&!voice.ndsp_underrun_reported) {
++        bool drained=true;
++        for(unsigned i=0;i<VOICE_BUFFERS;++i) {
++            const unsigned status=voice.wave[i].status;
++            if(status!=NDSP_WBUF_FREE&&status!=NDSP_WBUF_DONE){drained=false;break;}
++        }
++        if(drained) {
++            voice.ndsp_underrun_reported=true;
++            gk_logf("CINE VOICE NDSP queue drained at sample=%lu; refilling",
++                    (unsigned long)voice.queued);
++        }
++    }
+     for(unsigned i=0;i<VOICE_BUFFERS;++i) {
+         ndspWaveBuf *buf=&voice.wave[i];
+         if(buf->status==NDSP_WBUF_DONE&&voice.tail[i]>voice.complete)
