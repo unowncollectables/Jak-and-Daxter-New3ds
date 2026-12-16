@@ -1,0 +1,111 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -381,7 +381,7 @@
+ // upload / sampling from the log alone; the photo is a bonus
+ // now, not a dependency (four runs produced none).
+ #ifndef JAK_PACKAGE_BUILD
+-#define JAK_PACKAGE_BUILD 64934
++#define JAK_PACKAGE_BUILD 64935
+ #endif
+ #define BUILD_NUM JAK_PACKAGE_BUILD
+ #define TEXPROBE_ENABLE 0 /* B44 canary: backdrop-gap stayed clear; park overlay */
+--- a/source/native-source-training-power-cell.inc
++++ b/source/native-source-training-power-cell.inc
+@@ -101,6 +101,42 @@
+     return candidate;
+ }
+ 
++/* A movie level can be absent from the interactive entity list even
++ * though its source DGO is on the SD. The exact owner-built USA Rev1
++ * archive contains the named actor, resource tag, and placement. Read
++ * just those bounded records; no packaged duplicate or hard-coded pose. */
++static int source_cell_file_result;
++static float source_cell_file_xyz[3],source_cell_file_quat[4];
++static bool source_cell_file_block(FILE *f,long offset,void *out,size_t len,uint32_t expected)
++{
++    if(fseek(f,offset,SEEK_SET)||fread(out,1,len,f)!=len)return false;
++    uint32_t h=2166136261u;
++    const uint8_t *b=out;
++    for(size_t i=0;i<len;++i)h=(h^b[i])*16777619u;
++    return h==expected;
++}
++static void source_power_cell_prime_file_pose(void)
++{
++    if(source_cell_file_result)return;
++    source_cell_file_result=-1;
++    FILE *f=fopen("sdmc:/jak3ds/BEA.DGO","rb");
++    if(!f)return;
++    uint8_t hdr[80],actor[80],tag[16],ref[4],name[24];
++    const bool ok=!fseek(f,0,SEEK_END)&&ftell(f)==10502432L&&
++        source_cell_file_block(f,4123392L,hdr,sizeof hdr,0xea4f33a0u)&&
++        source_cell_file_block(f,10300656L,actor,sizeof actor,0x89ea6f5bu)&&
++        source_cell_file_block(f,10300736L,tag,sizeof tag,0x8b481f41u)&&
++        source_cell_file_block(f,10300992L,ref,sizeof ref,0x465b872cu)&&
++        source_cell_file_block(f,10437424L,name,sizeof name,0x0aa112bdu);
++    fclose(f);
++    if(!ok||rd32(actor+48u)!=14516u||memcmp(name+8u,"fuel-cell-42",13u))return;
++    memcpy(source_cell_file_xyz,actor+32u,sizeof source_cell_file_xyz);
++    memcpy(source_cell_file_quat,actor+64u,sizeof source_cell_file_quat);
++    for(unsigned i=0;i<3;++i)if(!isfinite(source_cell_file_xyz[i]))return;
++    source_cell_file_result=1;
++    gk_logf("SOURCE original Beach movie actor placement read from verified owner DGO");
++}
++
+ /* Apply the same authored transform used by process-drawable-from-entity!
+  * if a native actor does not reach the renderer during the movie cut.
+  * It is a film-only draw at the stock alive window, never an entity spawn,
+@@ -108,12 +144,21 @@
+ static void source_power_cell_film_draw(uint32_t ent,const C3D_Mtx *camera)
+ {
+     if(!source_movie_power_only||source_movie_power_frame<1246u||source_movie_power_frame>=1369u||
+-       source_cell_char<0||!source_vs_span(ent,76u))return;
+-    const uint32_t link=source_vs_word(ent+20u);
+-    if(!source_vs_span(link,64u)||source_vs_word(link+8u)!=ent)return;
++       source_cell_char<0)return;
+     float xyz[3],q[4],local[16];
+-    if(!source_vs_vector(link+32u,xyz))return;
+-    memcpy(q,gk_ee_base+ent+60u,sizeof q);
++    uint32_t aid=14516u;
++    if(ent){
++        if(!source_vs_span(ent,76u))return;
++        const uint32_t link=source_vs_word(ent+20u);
++        if(!source_vs_span(link,64u)||source_vs_word(link+8u)!=ent||
++           !source_vs_vector(link+32u,xyz))return;
++        memcpy(q,gk_ee_base+ent+60u,sizeof q);
++        aid=source_vs_word(ent+44u);
++    }else{
++        if(source_cell_file_result!=1)return;
++        memcpy(xyz,source_cell_file_xyz,sizeof xyz);
++        memcpy(q,source_cell_file_quat,sizeof q);
++    }
+     const float norm=q[0]*q[0]+q[1]*q[1]+q[2]*q[2]+q[3]*q[3];
+     if(!(norm>.85f&&norm<1.15f))return;
+     const float inv=1.f/sqrtf(norm);
+@@ -130,14 +175,15 @@
+     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,camera);
+     if(!source_cell_seen){
+         source_cell_seen=true;
+-        gk_logf("SOURCE original Power Cell D2 Beach drew authored AID %lu",
+-                (unsigned long)source_vs_word(ent+44u));
++        gk_logf("SOURCE original Power Cell D2 Beach drew authored AID %lu source=%s",
++                (unsigned long)aid,ent?"live-BSP-placement":"owned-BEA.DGO");
+     }
+ }
+ 
+ static void source_power_cell_draw(uint32_t level,const C3D_Mtx *camera)
+ {
+     const uint32_t only=source_movie_power_entity;
++    if(source_movie_power_only&&!only){source_power_cell_film_draw(0,camera);return;}
+     if(only)level=source_vs_word(source_vs_word(only+20u)+16u);
+     if(source_cell_char<0||!source_vs_span(level,284)||
+        source_vs_word(level)!=source_lv_symbol(only?"beach":"training")||
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -230,6 +230,7 @@
+             source_world_bind_waves();
+             num_chars=0;
+             source_power_cell_load_mode(true);
++            source_power_cell_prime_file_pose();
+             /* The named actor owns its regular unload slot but is drawn
+                only from the native Beach entity, never as backdrop cast. */
+             gk_logf("SOURCE original D2 authored Beach at artist=%u waves=%u",artist,source_waves);
