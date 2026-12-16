@@ -1,0 +1,154 @@
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -15,9 +15,12 @@
+ {
+     source_waves=false;
+     source_wave_last=0xffffffffu;
+-    if(num_chunks!=1)return;
++    /* The authored ocean archive stays in chunk zero after static
++       cliff/Lod pieces were split out as two additional chunks. */
++    if(num_chunks<1||num_chunks>3)return;
+     j3d_chunk *c=chunks;
+-    if(c->dcount!=75||c->icount!=SOURCE_WAVE_END)return;
++    if(!c->draws||!c->indices||c->vcount!=42431u||
++       c->dcount!=75||c->icount!=SOURCE_WAVE_END)return;
+     j3d_draw *tail=c->draws+74,*near=c->draws+2;
+     if(tail->tex_id!=-1||tail->flags||tail->index_start>=SOURCE_WAVE_ARCHIVE||
+        tail->index_count!=SOURCE_WAVE_END-tail->index_start||
+@@ -31,10 +34,10 @@
+     real_total_tris-=tail->index_count/3;
+     source_waves=true;
+ }
+-static void source_world_wave_frame(void)
++static void source_world_wave_phase(unsigned authored_phase)
+ {
+     if(!source_waves)return;
+-    const unsigned phase=(source_world_frames/2u)%SOURCE_WAVE_PHASES;
++    const unsigned phase=authored_phase%SOURCE_WAVE_PHASES;
+     if(phase==source_wave_last)return;
+     source_wave_last=phase;
+     chunks[0].draws[2].index_start=SOURCE_WAVE_ARCHIVE+phase*SOURCE_WAVE_SLOT;
+@@ -45,6 +48,10 @@
+         fflush(logFile);
+     }
+ }
++static void source_world_wave_frame(void)
++{
++    source_world_wave_phase(source_world_frames/2u);
++}
+ static u32 source_lv_symbol(const char *name)
+ {
+     int s=gk_sym_index(name);
+@@ -348,7 +355,9 @@
+     C3D_CullFace(GPU_CULL_NONE); /* authored J3DL mixes winding across draw groups */
+     source_training_cull=stage==TRAIN;
+     source_money_level=stage==TRAIN?level:0;
++    source_beach_sky_active=stage==BEACH;
+     sceneRender(cfg_draws,t);
++    source_beach_sky_active=false;
+     source_money_level=0;
+     source_training_cull=false;
+     if(first)gk_logf("SOURCE render stage %lu: recorded draws",(unsigned long)stage);
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -256,7 +256,7 @@
+     C3D_FrameDrawOn(boot_target);
+     if(part<2)source_draw_misty_original_sky(pose);
+     if(beach_cut){
+-        source_world_wave_frame();
++        source_world_wave_phase(artist);
+         source_movie_power_entity=source_power_cell_movie_entity();
+     }
+     C3D_CullFace(GPU_CULL_NONE);source_white_draw=true;
+@@ -271,7 +271,9 @@
+     if(original_reveal){chars[2].loaded=false;chars[3].loaded=false;}
+     if(original_hide_boat)chars[3].loaded=false;
+     source_open_bc_cull=part<2;
++    source_beach_sky_active=beach_cut;
+     sceneRender(cfg_draws,t);
++    source_beach_sky_active=false;
+     source_movie_power_entity=0;
+     source_open_bc_cull=false;
+     chars[2].loaded=prev2;chars[3].loaded=prev3;
+--- a/source/native-startup-coast.inc
++++ b/source/native-startup-coast.inc
+@@ -72,3 +72,50 @@
+     bound_tex_id=-2;
+     return true;
+ }
++
++/* Recenter the exact authored sky roof from the embedded Beach draw.
++ * Its tangent-space origin is the camera, not a position out in the map.
++ * Ocean/terrain remain at their original world coordinates. */
++static bool source_beach_sky_active;
++static bool source_draw_beach_sky(const C3D_Mtx *camera)
++{
++    if(!source_beach_sky_active||num_chunks!=3||!textures_loaded||
++       !tex_count_loaded)return false;
++    const j3d_chunk *ch=chunks;
++    if(ch->vcount!=42431u||ch->icount!=270336u||
++       (ch->dcount!=74u&&ch->dcount!=75u)||!ch->draws||!ch->verts||!ch->indices)
++        return false;
++    const j3d_draw *dr=ch->draws;
++    if(dr->index_start||dr->index_count!=12u||dr->tex_id||dr->flags!=0x30000u)
++        return false;
++    for(unsigned n=0;n<12u;++n){
++        const unsigned i=ch->indices[n];
++        if(i>=ch->vcount)return false;
++        const float *p=ch->verts[i].position;
++        if(!isfinite(p[0])||!isfinite(p[1])||!isfinite(p[2])||
++           fabsf(p[0])>102.f||p[1]<-1.f||p[1]>26.f||fabsf(p[2])>102.f)return false;
++    }
++    C3D_Mtx rot=*camera;
++    for(unsigned i=0;i<3u;++i)rot.r[i].w=0.f;
++    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,&rot);
++    C3D_BufInfo *bi=C3D_GetBufInfo();
++    BufInfo_Init(bi);BufInfo_Add(bi,ch->verts,sizeof(vertex),3,0x210);
++    C3D_CullFace(GPU_CULL_NONE);
++    C3D_DepthTest(false,GPU_ALWAYS,GPU_WRITE_COLOR);
++    C3D_AlphaTest(false,GPU_ALWAYS,0);
++    C3D_AlphaBlend(GPU_BLEND_ADD,GPU_BLEND_ADD,GPU_ONE,GPU_ZERO,GPU_ONE,GPU_ZERO);
++    C3D_TexEnv *env=C3D_GetTexEnv(0);
++    C3D_TexEnvInit(env);
++    C3D_TexEnvSrc(env,C3D_Both,GPU_TEXTURE0,GPU_PRIMARY_COLOR,0);
++    C3D_TexEnvFunc(env,C3D_Both,GPU_MODULATE);
++    C3D_TexEnvInit(C3D_GetTexEnv(1));
++    sourceBindTrainingMaterialTexture(0,dr->flags,true);
++    C3D_DrawElements(GPU_TRIANGLES,12,C3D_UNSIGNED_SHORT,ch->indices);
++    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,camera);
++    applied_state=0xFFFFFFFFu;
++    source_lake_color_active=source_original_rgb_active=false;
++    bound_tex_id=-2;
++    static bool reported;
++    if(!reported){gk_logf("SOURCE original Beach sky roof drawn centered");reported=true;}
++    return true;
++}
+--- a/source/main.c
++++ b/source/main.c
+@@ -381,7 +381,7 @@
+ // upload / sampling from the log alone; the photo is a bonus
+ // now, not a dependency (four runs produced none).
+ #ifndef JAK_PACKAGE_BUILD
+-#define JAK_PACKAGE_BUILD 64927
++#define JAK_PACKAGE_BUILD 64928
+ #endif
+ #define BUILD_NUM JAK_PACKAGE_BUILD
+ #define TEXPROBE_ENABLE 0 /* B44 canary: backdrop-gap stayed clear; park overlay */
+@@ -7831,6 +7831,7 @@
+ 		// redraws the whole scene N times (submission-cost probe).
+ 		applied_state = 0xFFFFFFFFu; // state re-applied from draw 0 each frame
+         const bool title_sky_drawn=source_draw_title_sky(&modelView);
++        const bool beach_sky_drawn=source_draw_beach_sky(&modelView);
+ 		cull_stat_frames++;
+ 		// Build 18: cell-culled submission only when the level
+ 		// enabled culling, the partition exists and this frame's
+@@ -8030,7 +8031,8 @@
+ 				{
+ 					for (u32 d = 0; d < ch->dcount; d++)
+ 					{
+-						if(title_sky_drawn&&c==0&&d==0&&(ch->draws[d].flags&SOURCE_TITLE_HORIZON))continue;
++						if(c==0&&d==0&&(beach_sky_drawn||
++                            (title_sky_drawn&&(ch->draws[d].flags&SOURCE_TITLE_HORIZON))))continue;
+                         if(source_draw_cull&&authored_training_material&&d<source_training_draw_count[c]){
+                             const SourceTrainingSceneBox *db=source_training_draw_boxes[c]+d;
+                             if(db->ready){
