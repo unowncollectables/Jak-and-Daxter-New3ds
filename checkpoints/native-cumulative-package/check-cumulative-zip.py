@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""List and hash the exact candidate ZIP; no runtime/FPS inference."""
+import argparse
+from hashlib import file_digest, sha256
+import json
+from pathlib import Path, PurePosixPath
+import re
+from stat import S_IFLNK, S_IFMT
+from zipfile import BadZipFile, ZipFile
+
+FILES={
+    "jak3ds/money-lod0.j3dm": (8372, "dc6b6af7e9cfc99c83d48998805f15cbe0d9b81e5f9df784826b903614f4bfdc"),
+    "jak3ds/money-lod0.j3da": (557, "0e0df83042d27e70f05dab7ef20a9edf7442feec775ea84321b9e844f3d662a9"),
+    "jak3ds/money-lod0.j3dl": (38454, "326b5a062d491a3efa7a0b2622e5b1c4d19d930dad3603845e5f4967805f578c"),
+    "jak3ds/journal/field-journal.raw": (355970, "2e70c6776ae101f561baedc7056971d4059b985646c11e79b6143824551e97e9"),
+    "jak3ds/journal/autosave-notice.raw": (109344, "2ec717ca2b721a0c312c0c906db4f40bc96b734fe468a0bf0b473c4301f67a52"),
+    "jak3ds/journal/autosave-wait.raw": (109344, "f59ee2f92357299c271084a70345bb363d69e76140b0ab50056604efa9d3830c"),
+    "jak3ds/NDINTRO.STR": (460800, "b4875dbc4e4ebd9bf6834f5c13cf4d92dc7b1ae7274ad40693fd6fea8fdd05ff"),
+    "jak3ds/LOINTRO.STR": (278528, "4b3e99b9edbd8be8487abcac185ed53c952569d4f9a469b405dd1bef2edaea3f"),
+}
+AUDIO={"jak3ds/VAG/NDINTRO.VAG","jak3ds/VAG/LOINTRO.VAG",
+       "jak3ds/SBK/COMMON.SBK","jak3ds/SBK/TRAINING.SBK"}
+MAX_ASSET_BYTES=1024*1024*1024
+SAFE_NAME=re.compile(r'[A-Za-z0-9_. /()+-]+')
+
+def check(archive, expected_cia):
+    if not re.fullmatch(r"[0-9a-f]{64}",expected_cia):
+        raise ValueError("expected SHA-256 of the exact Builder-validated CIA")
+    with archive.open("rb") as raw:
+        zip_digest=file_digest(raw,"sha256").hexdigest()
+        raw.seek(0)
+        with ZipFile(raw) as z:
+            names=set()
+            rows={}
+            sd=0
+            for item in z.infolist():
+                name=item.filename
+                normalized=name.rstrip("/")
+                parts=normalized.split("/")
+                if (not SAFE_NAME.fullmatch(name) or not normalized or
+                        any(part in ("", ".", "..") or part.endswith((".", " ")) or
+                            re.fullmatch(r"(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?",part,re.I)
+                            for part in parts) or S_IFMT(item.external_attr>>16)==S_IFLNK):
+                    raise ValueError(f"unsafe ZIP entry: {name!r}")
+                key=normalized.casefold()
+                if key in names:
+                    raise ValueError(f"duplicate/case alias ZIP entry: {name}")
+                names.add(key)
+                if item.is_dir():
+                    if parts[0] not in ("jak3ds","cias"):
+                        raise ValueError(f"unexpected directory: {name}")
+                    continue
+                if (len(parts) < 2 or parts[0] not in ("jak3ds","cias") or
+                        any(part.casefold() in ("save","saves","romfs") for part in parts[1:]) or
+                        PurePosixPath(name).suffix.casefold() in (".sav",".bin1",".iso",".chd",".cso") or
+                        re.search(r"(?:witness|jakp0-s2-log|save[-_. ]?slot)",name,re.I)):
+                    raise ValueError(f"unexpected or non-deliverable ZIP entry: {name}")
+                sd+=item.file_size
+                if not item.file_size or sd>MAX_ASSET_BYTES:
+                    raise ValueError(f"empty entry or excessive ZIP size: {name}")
+                with z.open(item) as f:
+                    digest=file_digest(f,"sha256").hexdigest()
+                rows[name]={"bytes":item.file_size,"sha256":digest}
+    missing=sorted((set(FILES)|AUDIO)-set(rows))
+    if missing:
+        raise ValueError("missing named assets: "+", ".join(missing))
+    for name,(length,digest) in FILES.items():
+        if rows[name]!={"bytes":length,"sha256":digest}:
+            raise ValueError("wrong approved bytes: "+name)
+    cias=[n for n in rows if n.startswith("cias/") or n.casefold().endswith(".cia")]
+    if (len(cias)!=1 or not re.fullmatch(r"cias/[^/]+\.cia",cias[0]) or
+            rows[cias[0]]["sha256"]!=expected_cia):
+        raise ValueError("ZIP does not contain exactly the Builder-validated CIA")
+    return {"zip_sha256":zip_digest,"cia_path":cias[0],"cia_sha256":expected_cia,
+            "files":dict(sorted(rows.items()))}
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("zip",type=Path)
+    p.add_argument("--expect-cia-sha256",required=True)
+    a=p.parse_args()
+    try:
+        print(json.dumps(check(a.zip,a.expect_cia_sha256),indent=2))
+    except (ValueError, OSError, RuntimeError, BadZipFile) as exc:
+        p.exit(1,f"FAILED package gate: {exc}\n")
+
+if __name__=="__main__":
+    main()
