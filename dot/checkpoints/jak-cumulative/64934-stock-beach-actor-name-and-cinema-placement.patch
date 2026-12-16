@@ -1,0 +1,169 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -381,7 +381,7 @@
+ // upload / sampling from the log alone; the photo is a bonus
+ // now, not a dependency (four runs produced none).
+ #ifndef JAK_PACKAGE_BUILD
+-#define JAK_PACKAGE_BUILD 64933
++#define JAK_PACKAGE_BUILD 64934
+ #endif
+ #define BUILD_NUM JAK_PACKAGE_BUILD
+ #define TEXPROBE_ENABLE 0 /* B44 canary: backdrop-gap stayed clear; park overlay */
+--- a/source/native-source-training-power-cell.inc
++++ b/source/native-source-training-power-cell.inc
+@@ -4,6 +4,7 @@
+ static int source_cell_char=-1;
+ static bool source_cell_seen;
+ static uint32_t source_movie_power_entity;
++static unsigned source_movie_power_frame;
+ static void source_power_cell_load_mode(bool bare_scene)
+ {
+     source_cell_char=-1;
+@@ -30,6 +31,46 @@
+ }
+ static void source_power_cell_load(void){source_power_cell_load_mode(false);}
+ 
++/* The stock name API only sees active BSP actor tables. While a movie
++ * level is coming through its authored display transition, the exact
++ * entity can already be present in the typed level link array. Resolve
++ * the original res-lump 'name tag there, never an index or nearest actor. */
++static uint32_t source_power_cell_named_beach(uint32_t actor,uint32_t cell,uint32_t strtype)
++{
++    const uint32_t group=gk_sym_value("*level*"), n=source_vs_word(group);
++    const uint32_t lt=gk_type_offset("level"),beach=source_lv_symbol("beach"),name=source_lv_symbol("name");
++    static const char key[]="fuel-cell-42";
++    if(!lt||!beach||!name||!n||n>3||!source_vs_span(group,4))return 0;
++    uint32_t match=0;
++    for(uint32_t j=0;j<n;++j){
++        const uint32_t lv=group+0x60u+0xa30u*j;
++        if(!source_vs_span(lv,284u)||source_vs_word(lv-4u)!=lt||source_vs_word(lv)!=beach)continue;
++        const uint32_t list=source_vs_word(lv+280u),count=source_vs_word(list);
++        if(!count||count>2048u||!source_vs_span(list,12u+64u*count))continue;
++        for(uint32_t k=0;k<count;++k){
++            const uint32_t link=list+12u+64u*k,ent=source_vs_word(link+8u);
++            if(source_vs_word(link+16u)!=lv||!source_vs_span(ent,76u)||source_vs_word(ent-4u)!=actor||
++               source_vs_word(ent+20u)!=link||source_vs_word(ent+44u)!=source_vs_word(link+60u)||
++               source_vs_word(ent+52u)!=cell)continue;
++            const uint32_t len=source_vs_word(ent),cap=source_vs_word(ent+4u);
++            const uint32_t data=source_vs_word(ent+8u),size=source_vs_word(ent+16u),tags=source_vs_word(ent+24u);
++            if(!len||len>cap||cap>64u||size>65536u||!source_vs_span(data,size)||
++               !source_vs_span(tags,16u*len))continue;
++            for(uint32_t t=0;t<len;++t){
++                const uint32_t tag=tags+16u*t,packed=source_vs_word(tag+12u),offset=packed&0xffffu;
++                if(source_vs_word(tag)!=name||(packed>>16)!=1u||offset>size||size-offset<4u)continue;
++                const uint32_t ref=source_vs_word(data+offset);
++                if(!source_vs_span(ref,GK_STR_CHARS+sizeof key)||source_vs_word(ref-4u)!=strtype||
++                   source_vs_word(ref+GK_STR_LEN)<sizeof(key)-1u||
++                   memcmp(gk_ee_base+ref+GK_STR_CHARS,key,sizeof key))continue;
++                if(match&&match!=ent)return 0;
++                match=ent;
++            }
++        }
++    }
++    return match;
++}
++
+ static uint32_t source_power_cell_movie_entity(void)
+ {
+     static uint32_t name;
+@@ -46,11 +87,12 @@
+         memcpy(gk_ee_base+name+GK_STR_LEN,&n,4u);
+         memcpy(gk_ee_base+name+GK_STR_CHARS,key,sizeof(key));
+     }
+-    const uint32_t candidate=gk_call1(gk_ee_base+lookup,gk_ee_base,0,GK_SYMTAB_OFF,name);
+-    if(!source_vs_span(candidate,56u)||source_vs_word(candidate-4u)!=actor||
+-       source_vs_word(candidate+52u)!=cell){
++    uint32_t candidate=gk_call1(gk_ee_base+lookup,gk_ee_base,0,GK_SYMTAB_OFF,name);
++    if(!source_vs_span(candidate,76u)||source_vs_word(candidate-4u)!=actor||
++       source_vs_word(candidate+52u)!=cell)candidate=source_power_cell_named_beach(actor,cell,kind);
++    if(!candidate){
+         static bool reported_missing;
+-        if(!reported_missing){reported_missing=true;gk_logf("SOURCE original D2 Beach cell lookup unresolved=%lx",(unsigned long)candidate);}
++        if(!reported_missing){reported_missing=true;gk_logf("SOURCE original D2 Beach cell lookup unresolved");}
+         return 0;
+     }
+     const uint32_t link=source_vs_word(candidate+20u),level=source_vs_word(link+16u);
+@@ -59,13 +101,50 @@
+     return candidate;
+ }
+ 
++/* Apply the same authored transform used by process-drawable-from-entity!
++ * if a native actor does not reach the renderer during the movie cut.
++ * It is a film-only draw at the stock alive window, never an entity spawn,
++ * a collision proxy, or a fabricated pickup. */
++static void source_power_cell_film_draw(uint32_t ent,const C3D_Mtx *camera)
++{
++    if(!source_movie_power_only||source_movie_power_frame<1246u||source_movie_power_frame>=1369u||
++       source_cell_char<0||!source_vs_span(ent,76u))return;
++    const uint32_t link=source_vs_word(ent+20u);
++    if(!source_vs_span(link,64u)||source_vs_word(link+8u)!=ent)return;
++    float xyz[3],q[4],local[16];
++    if(!source_vs_vector(link+32u,xyz))return;
++    memcpy(q,gk_ee_base+ent+60u,sizeof q);
++    const float norm=q[0]*q[0]+q[1]*q[1]+q[2]*q[2]+q[3]*q[3];
++    if(!(norm>.85f&&norm<1.15f))return;
++    const float inv=1.f/sqrtf(norm);
++    C3D_Mtx model,view;
++    Mtx_FromQuat(&model,Quat_New(q[0]*inv,q[1]*inv,q[2]*inv,q[3]*inv));
++    Mtx_Translate(&model,xyz[0]/4096.f,xyz[1]/4096.f,xyz[2]/4096.f,false);
++    Mtx_Multiply(&view,camera,&model);
++    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,&view);
++    Char *c=chars+source_cell_char;
++    const float phase=c->fps>0.f?fmodf((source_movie_power_frame-1245u)/30.f,c->frames/c->fps):0.f;
++    c->t_override=phase;
++    mIdent(local);
++    drawChar(c,source_cell_char,0.f,local);
++    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,camera);
++    if(!source_cell_seen){
++        source_cell_seen=true;
++        gk_logf("SOURCE original Power Cell D2 Beach drew authored AID %lu",
++                (unsigned long)source_vs_word(ent+44u));
++    }
++}
++
+ static void source_power_cell_draw(uint32_t level,const C3D_Mtx *camera)
+ {
+     const uint32_t only=source_movie_power_entity;
+     if(only)level=source_vs_word(source_vs_word(only+20u)+16u);
+     if(source_cell_char<0||!source_vs_span(level,284)||
+        source_vs_word(level)!=source_lv_symbol(only?"beach":"training")||
+-       source_vs_word(level+16)!=source_lv_symbol("active"))return;
++       source_vs_word(level+16)!=source_lv_symbol("active")){
++        if(only)source_power_cell_film_draw(only,camera);
++        return;
++    }
+     const uint32_t list=source_vs_word(level+280);
+     if(!source_vs_span(list,12))return;
+     const uint32_t n=source_vs_word(list);
+@@ -76,6 +155,7 @@
+         return;
+     Char *c=chars+source_cell_char;
+     float local[16];mIdent(local);
++    bool drew=false;
+     for(uint32_t i=0;i<n;++i){
+         const uint32_t link=list+12+i*64;
+         if((source_vs_word(link+56)&4u)||source_vs_word(link+16)!=level)continue;
+@@ -107,11 +187,13 @@
+         cmdbufGuard();
+         C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,&view);
+         drawChar(c,source_cell_char,0.f,local);
++        drew=true;
+         if(!source_cell_seen){
+             source_cell_seen=true;
+             gk_logf("SOURCE original Power Cell %s drew live AID %lu",
+                     only?"D2 Beach":"base",(unsigned long)source_vs_word(link+60));
+         }
+     }
++    if(only&&!drew)source_power_cell_film_draw(only,camera);
+     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,camera);
+ }
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -256,6 +256,7 @@
+     if(part<2)source_draw_misty_original_sky(pose);
+     if(beach_cut){
+         source_world_wave_phase(artist);
++        source_movie_power_frame=artist;
+         source_movie_power_entity=source_power_cell_movie_entity();
+     }
+     C3D_CullFace(GPU_CULL_NONE);source_white_draw=true;
