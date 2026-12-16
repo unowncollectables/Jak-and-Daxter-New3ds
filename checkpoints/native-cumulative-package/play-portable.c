@@ -1,6 +1,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdarg.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -131,15 +132,21 @@ static unsigned step,pixfmt,mask,snapshot,forced,seen,quiet;
 static const struct opt_def *opts;
 static int axis_x,axis_y;
 static unsigned times[10000][3],windows;
-static unsigned unmapped_accesses;
-enum { MAX_UNMAPPED_ACCESS=128 };
+static atomic_uint unmapped_accesses,guest_exceptions;
+enum { MAX_UNMAPPED_ACCESS=128, MAX_GUEST_EXCEPTION=3 };
+static bool fault_budget_exceeded(void) {
+ return atomic_load(&unmapped_accesses)>=MAX_UNMAPPED_ACCESS||
+        atomic_load(&guest_exceptions)>=MAX_GUEST_EXCEPTION;
+}
 static void log_cb(int level,const char *fmt,...) {
  if(quiet && level<2) return;
  char line[4096];
  va_list ap; va_start(ap,fmt); vsnprintf(line,sizeof line,fmt,ap); va_end(ap);
  if(level>=3&&strstr(line,"HW.Memory")&&strstr(line,"UnmappedAccess")){
-  if(unmapped_accesses>=MAX_UNMAPPED_ACCESS)return;
-  unmapped_accesses++;
+  if(atomic_fetch_add(&unmapped_accesses,1u)>=MAX_UNMAPPED_ACCESS)return;
+ }
+ if(level>=3&&(strstr(line,"Exception Type:")||strstr(line,"exception_handler.cpp:LogException"))){
+  if(atomic_fetch_add(&guest_exceptions,1u)>=MAX_GUEST_EXCEPTION)return;
  }
  fputs(line,stderr);
 }
@@ -262,10 +269,10 @@ int main(int argc,char**argv) {
             step,guard.signature,guard.consecutive);
     stalled=true;break;
    }
-   if(unmapped_accesses>=MAX_UNMAPPED_ACCESS)break;
+   if(fault_budget_exceeded())break;
   }
-  if(unmapped_accesses>=MAX_UNMAPPED_ACCESS){
-   fprintf(stderr,"QA STOP repeated unmapped guest access at frame %u\n",step);
+  if(fault_budget_exceeded()){
+   fprintf(stderr,"QA STOP repeated guest fault at frame %u\n",step);
    return 13;
   }
   fprintf(stderr,"QA END frames displayed %u\n",seen);

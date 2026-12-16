@@ -1,0 +1,103 @@
+--- a/source/native-startup-coast.inc
++++ b/source/native-startup-coast.inc
+@@ -11,7 +11,10 @@
+ }
+ static bool source_title_sky_prepare(void)
+ {
+-    if((num_chunks!=5&&num_chunks!=6)||!textures_loaded)return false;
++    /* Older owner archives have five or six chunks; the current
++       owner-derived title adds separate shoreline and wave geometry.
++       The first draw still must be the exact authored horizon. */
++    if(num_chunks<5||num_chunks>7||!textures_loaded)return false;
+     const j3d_chunk *ch=chunks;
+     if(!ch->dcount||!ch->draws||!ch->verts||!ch->indices||ch->icount<12)return false;
+     const j3d_draw *dr=ch->draws;
+--- a/source/native-startup-picture.inc
++++ b/source/native-startup-picture.inc
+@@ -91,17 +91,21 @@
+ static bool source_startup_picture_setup(unsigned s)
+ {
+     if(startup_disabled&(1u<<s))return false;
++    const char *where="original camera";
+     if(!source_startup_camera_load(s))goto fail;
+     const bool same_stage=source_world_id==(int)startup_stage&&startup_picture.sequence>0&&s>0;
+     if(!same_stage){
+         if(source_world_id){C3D_FrameSync();source_title_sky_release();unloadLevel();source_world_id=0;}
++        where="title textures";
+         const char *asset=s?"village1-opening.j3dl":"title-original-set.j3dl";
+         if(s&&source_world_inline_textures("title-village1-water.j3dl",NULL))asset="title-village1-water.j3dl";
+         else if(!source_world_inline_textures(asset,NULL))goto fail;
+         source_world_id=(int)startup_stage;
+         snprintf(cfg_data,sizeof cfg_data,"%s",asset);
+         vstream_on=false;cfg_window_active=false;
++        where="title geometry";
+         if(!loadRealData())goto fail;
++        where="authored title horizon/material";
+         if(!strcmp(asset,"title-village1-water.j3dl")&&!source_title_sky_prepare())goto fail;
+         sceneInitFlight();
+         unsigned n;
+@@ -115,8 +119,10 @@
+             mIdent(ch->invmain);
+             char path[96];
+             snprintf(path,sizeof path,"sdmc:/jak3ds/%s-startup.j3dm",actors[i].actor);
++            where="actor mesh";
+             if(!loadMercFor(ch,path,ch->name))goto fail;
+             snprintf(path,sizeof path,"%s-startup.j3dl",actors[i].actor);
++            where="actor textures";
+             if(!source_world_inline_textures(path,ch))goto fail;
+         }
+     }
+@@ -125,6 +131,7 @@
+     startup_picture.frames=0;
+     return startup_picture.ready=true;
+ fail:
++    gk_logf("SOURCE original startup setup rejected seq=%u stage=%s chunks=%d",s,where,num_chunks);
+     source_startup_picture_release();
+     startup_disabled|=1u<<s;
+     return false;
+@@ -165,6 +172,7 @@
+     const StartupPart *p=startup_picture.part+part;
+     const float frame=fminf(fmaxf(0.f,((float)tick-p->start)*p->per_tick),p->count-1.f);
+     if(!source_startup_picture_transform(seq,part,frame)){
++        gk_logf("SOURCE original startup pose rejected seq=%u part=%u",seq,part);
+         startup_disabled|=1u<<seq;
+         source_startup_picture_release();
+         return false;
+--- a/source/gklite.h
++++ b/source/gklite.h
+@@ -42,7 +42,7 @@
+  * refused the image -> every static (PROPER rec/fmt) read empty.
+  * Types move above the statics; statics stay at 0xC000 (goalc bakes
+  * that base) and grow to 256 KiB (fixup word index is u16*4). */
+-#define GK_TYPE_OFF     0x100000u /* Build 77: was 0xB0000 (statics grew). type objects (Build 73: was 0xA0000, B67; 0x80000, B62; 0x8000 before) */
++#define GK_TYPE_OFF     0x119000u /* Build 77: was 0xB0000 (statics grew). type objects (Build 73: was 0xA0000, B67; 0x80000, B62; 0x8000 before) */
+ /* Build 58: KERNEL method-set! uses ids up to 26; table grows 16→32.
+  * objsz = header 16 + methods 32*4 = 144. Region takes the gap up to
+  * STATIC_OFF (was 0x1000; 32 types × 144 still fit in 0x4000). */
+@@ -52,7 +52,7 @@
+ #define GK_STATIC_OFF   0xC000u   /* statics image, fixups applied (Build 35) */
+ /* Build 57: KERNEL objects pushed the slice statics image to ~7 KiB
+  * (was 4 KiB). Region grows into the unused gap before GK_COMMON_OFF. */
+-#define GK_STATIC_REGION 0xF4000u /* Build 77: 0xC000..0x100000 (976 KiB; the base-object
++#define GK_STATIC_REGION 0x10D000u /* Build 77: 0xC000..0x100000 (976 KiB; the base-object
+                                    * init forms took the image to 683,540 B). Build 73: 0xC000..0xB0000 (656 KiB; B67 0x94000). Raised
+                                    * 64 KiB for the un-deny admission: the B72 image is
+                                    * 604,796 B (1,412 B headroom at B72's 0x94000); the
+@@ -60,7 +60,7 @@
+                                    * 604,796 B, so the raise is pure margin (66,948 B
+                                    * over the B72 image) for record variance. */
+ #define GK_SYMTAB_END   GK_STATIC_OFF /* Build 62: symtab may grow up to statics */
+-#define GK_COMMON_OFF   0x170000u /* Shared heap after the expanded types. */
++#define GK_COMMON_OFF   0x189000u /* Same shared heap, moved past the restored opening types. */
+ #define GK_COMMON_SIZE  0x20000u /* Unchanged shared allocator capacity. */
+ /* Build 81: symbol->string. The game's (symbol->string sym) macro reads the
+  * word at sym + SYM_TO_STRING_OFFSET. OpenGOAL's 0x20000 lands inside the
+@@ -69,7 +69,7 @@
+  * hostgate.sh rewrites the constant to GK_SYMSTR_DELTA for the slice, and
+  * gk-lite fills one string pointer per symbol cell at cell + DELTA. */
+ #define GK_SYMSTR_DELTA   0x1EF000u /* sym 0x1000..0xC000 -> table 0x1F0000..0x1FB000 */
+-#define GK_SYMSTR_STR_OFF 0x190000u /* Names moved; fixed symbol-to-string pointer table stays put. */
++#define GK_SYMSTR_STR_OFF 0x1A9000u /* Names moved; fixed symbol-to-string pointer table stays put. */
+ #define GK_SYMSTR_STR_END (GK_SYMTAB_OFF + GK_SYMSTR_DELTA) /* 0x1F0000 */
+ void gk_symstr_set(uint32_t cell_off, const char* name); /* Build 81 */
+ extern uint32_t gk_stack_news; /* Build 83 */
