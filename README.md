@@ -26,7 +26,16 @@ return. Earlier [hardware measurements](phase0/hardware-verdict-build2.md)
 were for a terrain renderer prototype, not this playable build or a
 60 FPS claim.
 
-### Latest private test: 64881
+### Latest private test: 64888
+
+Build 64888 restores the original spin recovery poses, starts the intro
+sound with the first picture, and removes duplicate Training animation
+reads. The exact private installer passed cold startup and a separate
+Geyser Rock replay in Azahar. The audio timing test used synthetic
+streams. Sound, FPS and playability on a physical New 3DS still need
+testing. See the [source and local Builder notes](checkpoints/native-recovery-64888/README.md).
+
+### Previous private test: 64881
 
 Build 64881 shortens several intro transitions, reconnects the original
 startup sound and Training sound effects, and fixes a ground-surface
