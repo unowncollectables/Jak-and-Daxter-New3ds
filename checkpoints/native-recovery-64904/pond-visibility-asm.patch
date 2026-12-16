@@ -1,0 +1,27 @@
+--- a/source/gkslice.s
++++ b/source/gkslice.s
+@@ -533544,4 +533544,23 @@
+ .Lgk2441_715:
+ .Lgk2441_716:
+-	mov r3, r0
++    @ A negative render hint must not strand the original Training water volume.
++    cmp r0,r11
++    bne .Lsource_training_pond_visibility_done
++    ldr r12,[sp,#32]
++    add r12,r10,r12
++    ldr r2,[r12,#60]
++    ldr r12,=20816
++    cmp r2,r12
++    bne .Lsource_training_pond_visibility_done
++    push {r0-r3,r12,lr}
++    vpush {d0-d7}
++    mov r0,r8
++    ldr r1,[sp,#120]
++    bl gk_source_training_water_logic_visible
++    cmp r0,#0
++    vpop {d0-d7}
++    pop {r0-r3,r12,lr}
++    addne r0,r11,#8
++.Lsource_training_pond_visibility_done:
++	mov r3,r0
+ .Lgk2441_717:
