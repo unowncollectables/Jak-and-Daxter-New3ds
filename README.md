@@ -26,7 +26,17 @@ return. Earlier [hardware measurements](phase0/hardware-verdict-build2.md)
 were for a terrain renderer prototype, not this playable build or a
 60 FPS claim.
 
-### Latest private test: 64896
+### Latest private test: 64904
+
+Build 64904 adds the original Geyser Rock pond actor, swimming and jump
+recovery, while keeping 64896's shorter startup stalls. A targeted Azahar
+replay swam and jumped onto the bank after one diagnostic placement. The
+exact private installer separately passed the original title, then normal
+Geyser Rock spin, punch, jump and landing checks without the diagnostic.
+The measured collision optimization is not a handheld FPS result.
+See the [source and test notes](checkpoints/native-recovery-64904/README.md).
+
+### Previous private test: 64896
 
 Build 64896 keeps the spin and audio fixes from 64888 and moves two large
 startup reads out of the time-sensitive part of the intro. The exact
