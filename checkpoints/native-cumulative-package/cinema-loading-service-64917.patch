@@ -1,0 +1,114 @@
+--- a/source/gk-cinema-voice.c
++++ b/source/gk-cinema-voice.c
+@@ -4,8 +4,11 @@
+ #include <3ds.h>
+ #include <limits.h>
+ 
+-enum { VOICE_CHANNEL=0, VOICE_BUFFERS=16, BLOCKS=128, PCM_SAMPLES=28*BLOCKS,
+-       CSND_RING=PCM_SAMPLES*64 };
++/* Loading can outlast a frame, especially during the original B scene.
++ * Keep 1.792 seconds queued on NDSP and 9.557 seconds in the fallback
++ * CSND ring at 48 kHz, compared with 1.195 and 4.779 seconds before. */
++enum { VOICE_CHANNEL=0, VOICE_BUFFERS=24, BLOCKS=128, PCM_SAMPLES=28*BLOCKS,
++       CSND_RING=PCM_SAMPLES*128 };
+ enum { AUDIO_NONE=GK_CINE_AUDIO_NONE, AUDIO_NDSP=GK_CINE_AUDIO_NDSP, AUDIO_CSND=GK_CINE_AUDIO_CSND };
+ static struct {
+     FILE *file;
+@@ -16,7 +19,7 @@
+     uint8_t compressed[16*BLOCKS];
+     uint32_t bytes_left, rate, queued, complete, pos;
+     uint64_t end_tick;
+-    uint64_t cs_tick;
++    uint64_t cs_tick, load_service_tick;
+     uint32_t cs_written, cs_total;
+     unsigned backend, cs_channel;
+     bool active, failed, cs_playing, ndsp_underrun_reported, pending;
+@@ -178,6 +181,7 @@
+     voice.bytes_left=bytes;
+     voice.queued=voice.complete=voice.pos=0;
+     voice.end_tick=0;
++    voice.load_service_tick=0;
+     voice.rate=rate;
+     voice.active=true;
+     voice.pending=deferred;
+@@ -267,6 +271,19 @@
+         }
+     }
+ }
++/* The original linker and renderer share the main thread with audio.
++ * Service the same stream at safe work boundaries, at most 16x/second;
++ * never advance a prepared stream before its first picture. */
++void gk_cinema_voice_loading_yield(void)
++{
++    if(!voice.active||voice.pending||
++       (voice.backend==AUDIO_CSND&&!voice.cs_playing))return;
++    const uint64_t now=svcGetSystemTick();
++    if(voice.load_service_tick&&now-voice.load_service_tick<SYSCLOCK_ARM11/16u)return;
++    voice.load_service_tick=now;
++    gk_cinema_voice_pump();
++}
++
+ bool gk_cinema_voice_clock(uint32_t *position)
+ {
+     if(!voice.active||voice.pending||!position)return false;
+--- a/source/gk-cinema-voice.h
++++ b/source/gk-cinema-voice.h
+@@ -9,6 +9,7 @@
+ bool gk_cinema_voice_play_prepared(void);
+ void gk_cinema_voice_stop(void);
+ void gk_cinema_voice_pump(void);
++void gk_cinema_voice_loading_yield(void);
+ void gk_cinema_voice_exit(void);
+ /* Actual speech clock, extended at the same rate through a silent authored tail. */
+ bool gk_cinema_voice_clock(uint32_t *position);
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -998,8 +998,10 @@
+ 	memcpy(obj_name, gk_ee_base + entry_off + 4, 59);
+ 	gk_dgo_result res;
+ 	memset(&res, 0, sizeof(res));
++	gk_cinema_voice_loading_yield();
+ 	int rc = load_object_mem(data_off, len, obj_name, "DGO-RPC", &heap,
+ 	                         flags, name_off, &res, NULL);
++	gk_cinema_voice_loading_yield();
+ 	if (rc == 0)
+ 	{
+ 		ee_wr32(heap_off + 8, heap.current); /* write cursor back (current at +8) */
+@@ -1098,7 +1100,9 @@
+ 		return;
+ 	if (fseek(dgorpc.file, (long)dgorpc.off[idx], SEEK_SET) != 0)
+ 		return;
++	gk_cinema_voice_loading_yield();
+ 	read_to_ee(dgorpc.file, dest, entry_bytes);
++	gk_cinema_voice_loading_yield();
+ }
+ 
+ static void dgorpc_respond(uint32_t msg, uint32_t idx, uint32_t dest)
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -104,6 +104,7 @@
+         mIdent(ch->invmain);mIdent(ch->attach_off);
+         char p[96];
+         snprintf(p,sizeof p,"sdmc:/jak3ds/%s.j3dm",a->asset);
++        gk_cinema_voice_loading_yield();
+         bool ok=loadMercFor(ch,p,a->rig);
+         if(ok){
+             if(!strcmp(a->asset,"game-merc")||!strcmp(a->asset,"sage-intro"))
+@@ -144,6 +145,7 @@
+                      part<2?"sidekick-human":"sage",opening_original_token[part]);
+             if(source_misty_eyes[i].known)
+                 (void)source_opening_eyes_segment(i,part,segment,a->master,span->start,span->value);
++            gk_cinema_voice_loading_yield();
+             if(!loadAnimFor(ch,p,clip)||ch->frames!=(int)span->value||ch->fps!=30.f
+                ||strcmp(ch->clip,clip)!=0)
+             {
+@@ -211,7 +213,9 @@
+         if(!source_world_inline_textures(file,NULL)){source_world_rejected=stage;return false;}
+         snprintf(cfg_data,sizeof cfg_data,"%s",file);
+         vstream_on=false;cfg_window_active=false;source_hot_scene_load=true;
++        gk_cinema_voice_loading_yield();
+         const bool loaded=loadRealData();
++        gk_cinema_voice_loading_yield();
+         source_hot_scene_load=false;
+         if(!loaded){unloadLevel();source_world_rejected=stage;return false;}
+         const unsigned cells=source_original_scene_bind_bounds(0,num_chunks);

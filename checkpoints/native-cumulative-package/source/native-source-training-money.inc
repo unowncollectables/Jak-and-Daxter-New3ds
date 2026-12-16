@@ -44,7 +44,8 @@ static void source_money_draw(const C3D_Mtx *camera)
     const bool sample=(++qa_frame%180u)==1u;
     float here[3]={0},closest[3]={0},anchor[3]={0},range=INFINITY,arange=INFINITY;
     uint32_t closest_aid=0,closest_state=0,closest_perm=0;
-    uint32_t anchor_aid=0;
+    uint32_t anchor_aid=0, anchor_link=0, anchor_ent=0, anchor_proc=0;
+    uint32_t anchor_status=0, anchor_perm=0, anchor_fin=0;
     const bool have_here=sample&&source_vs_vector(source_vs_word(gk_sym_value("*target*")+108u)+12u,here);
     Char *c=chars+source_money_slot;
     float local[16];
@@ -52,7 +53,7 @@ static void source_money_draw(const C3D_Mtx *camera)
     for(uint32_t i=0;i<n;++i)
     {
         const uint32_t link=list+12+i*64,ent=source_vs_word(link+8),p=source_vs_word(link+12);
-        if((source_vs_word(link+56)&4u)||source_vs_word(link+16)!=lev||
+        if(source_vs_word(link+16)!=lev||
            !source_vs_span(ent,56)||source_vs_word(ent-4)!=actor||
            source_vs_word(ent+20)!=link||source_vs_word(ent+44)!=source_vs_word(link+60)||
            source_vs_word(ent+52)!=kind)continue;
@@ -60,10 +61,17 @@ static void source_money_draw(const C3D_Mtx *camera)
             float q[3];
             if(source_vs_vector(link+32u,q)){
                 const float x=q[0]-here[0],y=q[1]-here[1],z=q[2]-here[2],d=x*x+y*y+z*z;
-                if(d<arange){arange=d;memcpy(anchor,q,sizeof anchor);anchor_aid=source_vs_word(link+60u);}
+                if(d<arange){
+                    arange=d;memcpy(anchor,q,sizeof anchor);
+                    anchor_link=link;anchor_ent=ent;anchor_proc=p;
+                    anchor_aid=source_vs_word(link+60u);
+                    anchor_perm=source_vs_word(link+56u);
+                    anchor_status=source_vs_word(link);
+                    anchor_fin=source_vs_word(link+4u);
+                }
             }
         }
-        if(!source_vs_span(p,124)||
+        if((source_vs_word(link+56)&4u)||!source_vs_span(p,124)||
            source_vs_word(p-4)!=kind||!source_vs_word(p+36)||source_vs_word(p+48)!=ent)
             continue;
         const uint32_t state=source_vs_word(p+52),root=source_vs_word(p+108);
@@ -106,6 +114,24 @@ static void source_money_draw(const C3D_Mtx *camera)
             gk_logf("SOURCE original money base material drew live AID %lu",
                     (unsigned long)source_vs_word(link+60));
         }
+    }
+    if(have_here&&anchor_aid){
+        const uint32_t p=anchor_proc;
+        const bool live=source_vs_span(p,124);
+        const uint32_t owner=live?source_vs_word(p+20u):0u;
+        const uint32_t root=live?source_vs_word(p+108u):0u;
+        const uint32_t draw=live?source_vs_word(p+116u):0u;
+        const uint32_t st=live?source_vs_word(p+52u):0u;
+        const uint32_t nx=live?source_vs_word(p+56u):0u;
+        const uint32_t gen=live?source_vs_word(p+36u):0u;
+        gk_logf("QA Orb anchor aid=%lu d=%.2f link=%lx ent=%lx p=%lx perm=%lx link0=%lx link4=%lx tag=%lx pid=%lx owner=%lx/%lx back=%lx state=%lx next=%lx wait=%lx notice=%lx root=%lx/%lx draw=%lx/%lx/%lx",
+            (unsigned long)anchor_aid,sqrtf(arange)/4096.f,(unsigned long)anchor_link,(unsigned long)anchor_ent,
+            (unsigned long)p,(unsigned long)anchor_perm,(unsigned long)anchor_status,(unsigned long)anchor_fin,
+            (unsigned long)(live?source_vs_word(p-4u):0u),(unsigned long)gen,
+            (unsigned long)owner,(unsigned long)source_vs_word(owner),(unsigned long)(live?source_vs_word(p+48u):0u),
+            (unsigned long)st,(unsigned long)nx,(unsigned long)wait,(unsigned long)notice,
+            (unsigned long)root,(unsigned long)(root>=4u?source_vs_word(root-4u):0u),
+            (unsigned long)draw,(unsigned long)(draw>=4u?source_vs_word(draw-4u):0u),(unsigned long)source_vs_word(draw));
     }
     if(have_here)
         gk_logf("QA stock Orb nearest aid=%lu hero=%.2f,%.2f,%.2f orb=%.2f,%.2f,%.2f d=%.2f state=%lx perm=%lx authored=%lu:%.2f,%.2f,%.2f",
