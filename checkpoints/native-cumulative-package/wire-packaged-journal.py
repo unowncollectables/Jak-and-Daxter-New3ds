@@ -25,7 +25,7 @@ def one(text, old, new):
         raise ValueError(f"expected one anchor: {old.splitlines()[0]}")
     return text.replace(old,new,1)
 
-def wire(src, sdroot):
+def wire(src, sdroot, recovered_boot=False):
     # Both input and output are the isolated candidate, not the user's SD.
     folder=sdroot/"jak3ds/journal"
     main=src/"main.c"
@@ -38,7 +38,8 @@ def wire(src, sdroot):
     c=one(c,SIZE,'    if(!journal_art_ready)return false;')
     for ident in ("gk_original_autosave_wait_art","gk_original_autosave_notice_art"):
         c=one(c,f'    const bool {"waiting" if "_wait_" in ident else "confirm"}=native_autosave_{"write_active(info)" if "_wait_" in ident else "notice_active()"}&&\n        (size_t)({ident}_end-{ident})==272u*134u*3u;',f'    const bool {"waiting" if "_wait_" in ident else "confirm"}=native_autosave_{"write_active(info)" if "_wait_" in ident else "notice_active()"};')
-    m=one(main.read_text(),BOOT,BOOT+'''
+    boot='	int menu_input = 0;' if recovered_boot else BOOT
+    m=one(main.read_text(),boot,boot+'''
     extern bool gk_source_journal_load_packaged_assets(void);
     (void)gk_source_journal_load_packaged_assets();''')
     for n,(_,h) in ASSETS.items():
@@ -61,9 +62,10 @@ def main():
     p=ArgumentParser(description=__doc__)
     p.add_argument("disposable_source",type=Path)
     p.add_argument("disposable_sd_staging",type=Path)
+    p.add_argument("--recovered-overlay-boot",action="store_true",help="Use the earlier recovered native boot anchor, not the 64904-style loader anchor")
     a=p.parse_args()
     try:
-        wire(a.disposable_source, a.disposable_sd_staging)
+        wire(a.disposable_source, a.disposable_sd_staging, a.recovered_overlay_boot)
     except (OSError, ValueError) as exc:
         p.error(str(exc))
 
