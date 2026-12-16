@@ -1,0 +1,127 @@
+--- a/source/native-startup-picture.inc
++++ b/source/native-startup-picture.inc
+@@ -77,6 +77,79 @@
+     return startup_logo_visual;
+ }
+ 
++/* One bounded read-ahead job. The worker never accesses guest memory,
++ * renderer state, scene assets or decoded clips. Main consumes job data
++ * only after join; a late/failed job retains the original synchronous path. */
++enum { START_READ_ACTORS=3, START_READ_FILE_CAP=512*1024, START_READ_CAP=1024*1024 };
++static struct StartupReadAhead {
++    Thread worker;
++    unsigned seq, part, count;
++    bool ready;
++    char path[START_READ_ACTORS][96];
++    u8 *data[START_READ_ACTORS];
++    size_t size[START_READ_ACTORS];
++} startup_read_ahead;
++
++static void source_startup_read_worker(void *arg)
++{
++    struct StartupReadAhead *j=arg;
++    size_t room=START_READ_CAP;
++    for(unsigned i=0;i<j->count;i++){
++        FILE *f=fopen(j->path[i],"rb");
++        if(!f)return;
++        bool ok=false;
++        if(fseek(f,0,SEEK_END)==0){
++            const long n=ftell(f);
++            if(n>=20 && n<=START_READ_FILE_CAP && (size_t)n<=room && fseek(f,0,SEEK_SET)==0){
++                j->data[i]=malloc((size_t)n);
++                if(j->data[i] && fread(j->data[i],1,(size_t)n,f)==(size_t)n){
++                    j->size[i]=(size_t)n;
++                    room-=(size_t)n;
++                    ok=true;
++                }
++            }
++        }
++        fclose(f);
++        if(!ok)return;
++    }
++    j->ready=true;
++}
++
++static bool source_startup_read_done(void)
++{
++    struct StartupReadAhead *j=&startup_read_ahead;
++    if(!j->worker)return true;
++    if(threadJoin(j->worker,0)!=0)return false;
++    threadFree(j->worker);
++    j->worker=NULL;
++    return true;
++}
++
++static void source_startup_read_clear(void)
++{
++    struct StartupReadAhead *j=&startup_read_ahead;
++    for(unsigned i=0;i<START_READ_ACTORS;i++)free(j->data[i]);
++    memset(j,0,sizeof(*j));
++}
++
++static void source_startup_read_next(unsigned seq,unsigned part)
++{
++    struct StartupReadAhead *j=&startup_read_ahead;
++    if(++part>=startup_part_count[seq]){seq++;part=0;}
++    if(seq>=sizeof(startup_scene_names)/sizeof(*startup_scene_names)||aff_loader_core<0)return;
++    if(j->count && j->seq==seq && j->part==part && (j->worker||j->ready))return;
++    if(!source_startup_read_done())return;
++    source_startup_read_clear();
++    j->seq=seq;
++    j->part=part;
++    const struct StartupActor *actors=source_startup_actors(seq,&j->count);
++    for(unsigned i=0;i<j->count;i++)
++        snprintf(j->path[i],sizeof(j->path[i]),"sdmc:/jak3ds/%s-live-%s-%u.j3da",
++                 actors[i].actor,startup_scene_names[seq],part);
++    j->worker=threadCreate(source_startup_read_worker,j,48u*1024u,0x30,aff_loader_core,false);
++    if(!j->worker)source_startup_read_clear();
++}
++
+ static void source_startup_picture_release(void)
+ {
+     if(source_world_id==(int)startup_stage){
+@@ -135,7 +208,13 @@
+     unsigned n;
+     const struct StartupActor *actors=source_startup_actors(seq,&n);
+     const bool new_clip=(int)part!=startup_picture.loaded_part;
+-    if(new_clip)C3D_FrameSync();
++    struct StartupReadAhead *r=&startup_read_ahead;
++    bool prefetched=false;
++    const u64 before=new_clip?svcGetSystemTick():0;
++    if(new_clip){
++        C3D_FrameSync();
++        prefetched=source_startup_read_done()&&r->ready&&r->seq==seq&&r->part==part&&r->count==n;
++    }
+     for(unsigned i=0;i<n;++i){
+         Char *ch=chars+i;
+         if(new_clip){
+@@ -145,12 +224,20 @@
+             char path[96],name[64];
+             snprintf(path,sizeof path,"sdmc:/jak3ds/%s-live-%s-%u.j3da",actors[i].actor,startup_scene_names[seq],part);
+             snprintf(name,sizeof name,"%s-%s",actors[i].actor,startup_scene_names[seq]);
+-            if(!loadAnimFor(ch,path,name)||strcmp(ch->clip,name)||
++            bool ok=prefetched&&loadAnimForBytes(ch,r->data[i],r->size[i],name);
++            if(!ok)ok=loadAnimFor(ch,path,name);
++            if(!ok||strcmp(ch->clip,name)||
+                ch->frames!=(int)startup_picture.part[part].count||ch->fps<14.f||ch->fps>31.f)
+                 return false;
+         }
+         ch->t_override=frame/ch->fps;
+     }
++    if(new_clip){
++        gk_logf("START CLIP seq=%u part=%u cached=%u ms=%.3f",seq,part,(unsigned)prefetched,
++                (svcGetSystemTick()-before)/268123.48);
++        if(source_startup_read_done())source_startup_read_clear();
++    }
++    source_startup_read_next(seq,part);
+     startup_picture.loaded_part=(int)part;
+     return true;
+ }
+@@ -210,6 +297,7 @@
+ {
+     unsigned seq;uint32_t tick;
+     if(!gk_source_startup_position(&seq,&tick)){
++        if(startup_read_ahead.count&&source_startup_read_done())source_startup_read_clear();
+         /* Do not mask the stock save/pause/progress screen or ordinary gameplay. */
+         if(startup_picture.ready)source_startup_picture_release();
+         return false;
