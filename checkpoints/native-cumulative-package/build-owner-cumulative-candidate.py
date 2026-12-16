@@ -16,8 +16,8 @@ def filehash(path):
     with path.open("rb") as f:
         return file_digest(f,"sha256").hexdigest()
 
-def spec(base, required):
-    if filehash(base)!=BASE_SHA:
+def spec(base, required, approved_sha=BASE_SHA):
+    if filehash(base)!=approved_sha:
         raise ValueError("baseline Builder asset inventory was changed")
     data=json.loads(base.read_text())
     if data["dest_root"]!="jak3ds" or set(data["anchor_files"])!={"TRA.DGO","VI1.DGO"}:
@@ -49,7 +49,7 @@ def run(a):
     from pb import cia, output, validate
     gate=runpy.run_path(str(Path(__file__).with_name("check-cumulative-zip.py")))
     base=a.baseline.resolve(strict=True)
-    wanted=spec(base,gate["FILES"])
+    wanted=spec(base,gate["FILES"],a.baseline_sha256)
     assets=a.assets.resolve(strict=True)
     f=a.cia.resolve(strict=True)
     if filehash(f)!=a.cia_sha256:
@@ -105,6 +105,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for k in ("baseline","assets","cia","zip","builder"):
         p.add_argument("--"+k,type=Path,required=True)
+    p.add_argument("--baseline-sha256",default=BASE_SHA)
     p.add_argument("--build",type=int,required=True)
     p.add_argument("--cia-sha256",required=True)
     a=p.parse_args();sys.path.insert(0,str(a.builder.resolve(strict=True)))

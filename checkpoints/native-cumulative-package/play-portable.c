@@ -184,7 +184,30 @@ static char dir[1024],shots[1100];
 static unsigned step,pixfmt,mask,snapshot,forced,seen,quiet;
 static const struct opt_def *opts;
 static int axis_x,axis_y;
-static unsigned times[10000][3],windows;
+typedef struct {unsigned first,last,bits;int x,y;bool analog;} PadWindow;
+static PadWindow times[10000];
+static unsigned windows;
+static bool qa_read_keys(const char *path)
+{
+ FILE *f=fopen(path,"r");char buf[128],tail;
+ if(!f)return false;
+ bool ok=true;
+ while(fgets(buf,sizeof(buf),f)){
+  PadWindow w={0};
+  int at=0;
+  const int n=sscanf(buf,"%u %u %x %n",&w.first,&w.last,&w.bits,&at);
+  if(n==3&&buf[at]){
+   if(sscanf(buf+at,"%d %d %c",&w.x,&w.y,&tail)!=2){ok=false;break;}
+   w.analog=true;
+  }
+  if(n!=3||w.first>w.last||w.bits>0xffffu||windows>=10000u||
+     w.x< -32767||w.x>32767||w.y< -32767||w.y>32767){ok=false;break;}
+  times[windows++]=w;
+ }
+ if(ferror(f))ok=false;
+ fclose(f);
+ return ok;
+}
 static bool live_inputs;
 static unsigned live_id,live_end;
 
@@ -347,10 +370,15 @@ static void audio_finish(void)
 static void poll(void){}
 static int16_t input(unsigned p,unsigned d,unsigned i,unsigned id) {
  if(p)return 0;
- if((d&255)==5u&&i==0u)return id==0u?axis_x:(id==1u?axis_y:0);
+ if((d&255)==5u&&i==0u){
+  int x=axis_x,y=axis_y;
+  if(!live_end)for(unsigned k=0;k<windows;k++)
+   if(times[k].analog&&step>=times[k].first&&step<=times[k].last){x=times[k].x;y=times[k].y;}
+  return id==0u?x:(id==1u?y:0);
+ }
  if((d&255)!=1)return 0;
  unsigned m=mask;
- for(unsigned k=0;k<windows;k++)if(step>=times[k][0]&&step<=times[k][1])m|=times[k][2];
+ for(unsigned k=0;k<windows;k++)if(step>=times[k].first&&step<=times[k].last)m|=times[k].bits;
  return id==256?m:(id<16&&((m>>id)&1));
 }
 #define GET(N) void*N=qa_fn(lib,#N);if(!N){qa_core_error(#N);return 3;}
@@ -373,8 +401,7 @@ int main(int argc,char**argv) {
 #endif
  snprintf(dir,sizeof dir,"%s",argv[3]);snprintf(shots,sizeof shots,"%s/shots",dir);qa_mkdir(shots);
  use_gl=getenv("QA_GL")!=NULL;snapshot=atoi(argv[6]);quiet=getenv("QA_QUIET")!=NULL;live_inputs=getenv("QA_LIVE_INPUT")!=NULL;
- FILE*k=fopen(argv[5],"r");
- if(k){while(windows<10000&&fscanf(k,"%u %u %x",&times[windows][0],&times[windows][1],&times[windows][2])==3)windows++;fclose(k);}
+ if(!qa_read_keys(argv[5])){fputs("QA invalid controller fixture\n",stderr);return 15;}
  void*lib=qa_open_core(argv[1]);if(!lib){qa_core_error(argv[1]);return 3;}
  CB(retro_set_environment,env_cb);CB(retro_set_video_refresh,video);CB(retro_set_audio_sample,audio);CB(retro_set_audio_sample_batch,batch);CB(retro_set_input_poll,poll);CB(retro_set_input_state,input);
  CALL(retro_init);
