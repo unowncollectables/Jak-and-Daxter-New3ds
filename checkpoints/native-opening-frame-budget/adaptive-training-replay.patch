@@ -1,0 +1,91 @@
+--- a/play.c
++++ b/play.c
+@@ -188,9 +188,60 @@
+  }
+  int ok=!ferror(f);fclose(f);return ok;
+ }
++/* Bounded, read-only controller replay tied to the game's ordinary
++   menu receipts, not a game-state/save patch. */
++static const char *progress_file;
++static long progress_off;
++static bool title_ready;
++static unsigned menu27,menu16,started,training,wrong_menu;
++static void observe_progress(void)
++{
++ if(!progress_file)return;
++ FILE *f=fopen(progress_file,"r");
++ if(!f)return;
++ if(fseek(f,progress_off,SEEK_SET)!=0){fclose(f);return;}
++ char line[1024];
++ while(fgets(line,sizeof line,f)){
++   if(!strchr(line,'\n')&&feof(f))break;
++   progress_off=ftell(f);
++   if(strstr(line,"LIVE title presented"))title_ready=true;
++   if(strstr(line,"SOURCE original progress mode=27")&&!menu27){menu27=step+1;fprintf(stderr,"QA menu=27 step=%u\n",step);}
++   if(strstr(line,"SOURCE original progress mode=16")&&!menu16){menu16=step+1;fprintf(stderr,"QA Load Game step=%u\n",step);}
++   if(strstr(line,"SOURCE original progress mode=18"))wrong_menu=1;
++   if(strstr(line,"SOURCE original progress mode=12"))started=1;
++   if(strstr(line,"SOURCE VIEW first camera")&&!training){training=step+1;fprintf(stderr,"QA Training step=%u\n",step);}
++ }
++ fclose(f);
++}
++static unsigned progress_keys(void)
++{
++ if(!progress_file)return 0;
++ if(training&&step>=training){
++   const unsigned q=step-training;
++   return ((q>=295&&q<318)||(q>=605&&q<629)||(q>=1115&&q<1140)||(q>=1810&&q<1830))?0x100u:
++          ((q>=822&&q<848)||(q>=1333&&q<1360)||(q>=1600&&q<1619))?0x2u:0u;
++ }
++ if(started||wrong_menu)return 0;
++ if(menu16 && step>=menu16+180u)return (step-menu16-180u)%120u<18u?1u:0u;
++ if(menu27 && step>=menu27+180u){
++   const unsigned t=step-menu27;
++   if (t>=180u&&t<201u)return 0x20u;
++   if (t>=260u&&(t-260u)%120u<18u)return 1u;
++   return 0;
++ }
++ return title_ready&&!menu27&&step%240u<18u?8u:0u;
++}
+ static int16_t input(unsigned p,unsigned d,unsigned i,unsigned id) {
+  if(p)return 0;
+  if((d&255)==5u&&i==0u){
++  if(progress_file){
++   if(training&&step>=training){
++    const unsigned q=step-training;
++    if(q>=350u&&q<450u)return id==1u ? -24576 : 0;
++    if(q>=900u&&q<985u)return id==0u ? 20000 : 0;
++   }
++   return 0;
++  }
+   for(unsigned k=0;k<axis_count;k++){
+    struct axis_window a=axis_windows[k];
+    if(step>=a.first&&step<=a.last)return id==0u?a.x:(id==1u?a.y:0);
+@@ -198,7 +249,7 @@
+   return id==0u?axis_x:(id==1u?axis_y:0);
+  }
+  if((d&255)!=1)return 0;
+- unsigned m=mask;
++ unsigned m=mask|progress_keys();
+  for(unsigned k=0;k<windows;k++)if(step>=times[k][0]&&step<=times[k][1])m|=times[k][2];
+  return id==256?m:(id<16&&((m>>id)&1));
+ }
+@@ -226,13 +277,17 @@
+  GET(retro_load_game) if(!((bool(*)(const struct game_info*))retro_load_game)(&g))return 4;
+  if(use_gl && !start_gl()){fputs("QA GL failed\n",stderr);return 7;}
+  if(getenv("QA_AUTOCLOSE")) {
++  progress_file=getenv("QA_PROGRESS_FILE");
+   GET(retro_run)
+   const char *stall_path=getenv("QA_STALL_LOG");
+   TitleStallGuard guard={.enabled=stall_path!=NULL};
+   long stall_offset=0;bool stalled=false;
+   for(step=0;step<(unsigned)atoi(argv[4]);step++){
+-   if(step+1==(unsigned)atoi(argv[4]))forced=1;
++   if(progress_file&&step%15u==0u)observe_progress();
++   if(wrong_menu){fprintf(stderr,"QA unexpectedly selected New Game\n");break;}
++   if(step+1==(unsigned)atoi(argv[4]) || (training&&step>=training+2400u))forced=1;
+    ((void(*)(void))retro_run)();
++   if(training&&step>=training+2400u)break;
+    if(stall_path && (step%100u)==0u && title_stall_poll(&guard,stall_path,&stall_offset)){
+     fprintf(stderr,"QA STOP known repeated title stall at frame %u: %s (%u receipts)\n",
+             step,guard.signature,guard.consecutive);
