@@ -1,0 +1,89 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -381,7 +381,7 @@
+ // colour question (class 42, Jak cell) separates converter /
+ // upload / sampling from the log alone; the photo is a bonus
+ // now, not a dependency (four runs produced none).
+-#define BUILD_NUM 64871
++#define BUILD_NUM 64876
+ #define TEXPROBE_ENABLE 0 /* B44 canary: backdrop-gap stayed clear; park overlay */
+ 
+ #define CLEAR_COLOR 0x203040FF
+@@ -11590,6 +11590,18 @@
+     }
+ }
+ 
++extern void gk_qa_set_pad(bool on,unsigned frame);
++static void qa_native_pad_receipt(void){
++    const unsigned n=source_world_frames;
++    if(source_world_id!=1||n>245u||(!n)||(n%5u))return;
++    const uint32_t actor=gk_sym_value("*target*");
++    if(!source_vs_span(actor,112u))return;
++    const uint32_t root=source_vs_word(actor+108u);
++    float pos[3];
++    if(!source_vs_span(root,44)||!source_vs_vector(root+12u,pos))return;
++    gk_logf("QA STEP PAD n=%u x=%.5f y=%.5f z=%.5f",n,
++        pos[0]/4096.f,pos[1]/4096.f,pos[2]/4096.f);
++}
+ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
+ {
+ 	static uint8_t img[GS_RASTER_W * GS_RASTER_H * 3];
+@@ -11629,6 +11641,9 @@
+ 	int font_done = 0;
+ 	int title_presented = 0;
+     bool native_card_installed=false;
++    FILE *qa_mode=fopen("sdmc:/jak3ds/qa-slow-pad.marker","rb");
++    const bool qa_slow=qa_mode!=NULL;
++    if(qa_mode)fclose(qa_mode);
+ 	while (aptMainLoop())
+ 	{
+ 		hidScanInput();
+@@ -11642,7 +11657,9 @@
+         gk_training_collision_probe_on=source_world_id==1&&source_world_frames>=30u;
+         const uint64_t native_start=svcGetSystemTick();
+         const uint32_t previous_training_draw_hook=source_training_begin_native_draw_tail();
++        gk_qa_set_pad(source_world_id==1,source_world_frames);
+         gk_call1(kdisp, ee, 0, symtab, 0);
++        gk_qa_set_pad(false,0u);
+         source_training_end_native_draw_tail(previous_training_draw_hook);
+         training_dispatch_work=svcGetSystemTick()-native_start;
+         gk_training_collision_probe_on=false;
+@@ -11672,7 +11689,11 @@
+         if(title_presented&&!startup&&!authored&&mode==UINT32_MAX)
+             (void)gk_resume_native_training_wait();
+         const bool gameplay=!startup&&!authored&&mode==UINT32_MAX&&source_render_world(film_time);
+-        if(gameplay)timing_scene=8u;
++        if(gameplay){
++            timing_scene=8u;
++            qa_native_pad_receipt();
++            if(qa_slow)svcSleepThread(125000000LL);
++        }
+         if(!startup&&!authored&&!gameplay) {
+             gs_raster_frame(f, img, 0x000000);
+             topBlitRgb(img);
+--- a/source/gk-native-cpad.c
++++ b/source/gk-native-cpad.c
+@@ -36,6 +36,10 @@
+     if (x<-128)x=-128;
+     return (uint8_t)(128+x);
+ }
++/* Disposable synthetic route; excluded from recovery packages. */
++static struct { bool on; unsigned frame; } qa_pad;
++void gk_qa_set_pad(bool on,unsigned frame){qa_pad.on=on;qa_pad.frame=frame;}
++
+ static uint32_t native_service(void) {
+     uint32_t l=gk_sym_value("*cpad-list*"), hs=gk_sym_value("*cpad-history-list*");
+     if(!object(l,20,list_type)||read32(l)>4)return GK_SYMTAB_OFF;
+@@ -43,6 +47,12 @@
+     u32 held=hidKeysHeld();
+     circlePosition pos;
+     hidCircleRead(&pos);
++    if(qa_pad.on){
++        const unsigned n=qa_pad.frame;
++        held=(n>=150u&&n<156u)?KEY_B:((n>=217u&&n<222u)?KEY_Y:0u);
++        pos.dx=0;
++        pos.dy=(n>=85u&&n<123u)||(n>=150u&&n<171u)?120:0;
++    }
+     const uint16_t down=translate(held);
+     const uint8_t ax=axis((int)pos.dx*128/156), ay=axis(-(int)pos.dy*128/156);
+     static const unsigned pressure_map[]={5,7,4,6,12,13,14,15,10,11,8,9};
