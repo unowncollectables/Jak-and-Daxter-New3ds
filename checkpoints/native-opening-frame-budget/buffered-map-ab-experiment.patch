@@ -1,0 +1,248 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -4157,6 +4157,8 @@
+ 
+ static void source_sandover_draw_prepare(void);
+ static void source_sandover_draw_reset(void);
++static bool loadRealGeometryStream(FILE* f,const char* path,u32 ntex);
++
+ static bool loadRealData(void)
+ {
+     source_sandover_draw_reset();
+@@ -4170,7 +4172,7 @@
+ 	if (!f)
+ 		return loadFail("legacy-open", path);
+ 	char magic[4];
+-	u32 version = 0, ntex = 0, nch = 0;
++	u32 version = 0, ntex = 0;
+ 	if (fread(magic, 1, 4, f) != 4 || memcmp(magic, "J3DL", 4) != 0 ||
+ 	    fread(&version, 4, 1, f) != 1 || version != 3 ||
+ 	    fread(&ntex, 4, 1, f) != 1)
+@@ -4178,7 +4180,6 @@
+ 		fclose(f);
+ 		return loadFail("legacy-header", path);
+ 	}
+-	bundle_textures = ntex;
+ 	for (u32 t = 0; t < ntex; t++)
+ 	{
+ 		u16 w, h;
+@@ -4192,6 +4193,15 @@
+ 			return loadFail("legacy-texrec", path);
+ 		}
+ 	}
++    return loadRealGeometryStream(f,path,ntex);
++}
++
++/* Takes ownership of the stream at the chunk-count word, immediately after
++   the inline textures. The original file stays open and geometry is identical. */
++static bool loadRealGeometryStream(FILE* f,const char* path,u32 ntex)
++{
++    u32 nch=0;
++    bundle_textures=ntex;
+ 	if (fread(&nch, 4, 1, f) != 1 || nch == 0 || nch > MAX_CHUNKS)
+ 	{
+ 		fclose(f);
+@@ -8478,7 +8488,7 @@
+ 	tex_service_bytes += served;
+ }
+ 
+-static void unloadLevel(void)
++static void unload_level_resources(bool keep_chars)
+ {
+     source_geyser_draw_reset();
+     source_sandover_draw_reset();
+@@ -8559,6 +8569,7 @@
+ 	num_chunks = 0;
+ 	real_total_draws = 0; real_total_tris = 0; real_total_verts = 0;
+ 	real_mode = false;
++	if (keep_chars) return; /* Coastline retains only live actor allocations. */
+ 	for (int i = 0; i < num_chars; i++)
+ 	{
+ 		Char* ch = &chars[i];
+@@ -8608,6 +8619,8 @@
+ 	num_chars = 0;
+ }
+ 
++static void unloadLevel(void) { unload_level_resources(false); }
++
+ // Build 22 (F-1) preload reserve: during a level's texture
+ // preload, texcache stops installing once linearSpaceFree() falls
+ // below this many bytes, so the cast always attempts against a
+--- a/source/probe-inline-textures.inc
++++ b/source/probe-inline-textures.inc
+@@ -1,10 +1,15 @@
+ static bool source_vs_side(unsigned v){return v>=8&&v<=1024&&!(v&(v-1u));}
+-static bool source_world_inline_textures(const char *name,Char *model)
++static bool source_world_inline_tex_stream(const char *name,Char *model,
++                                           FILE **next,u32 *next_texture_count,int mode,bool *buffer_ok)
+ {
+     char path[96];
+     snprintf(path,sizeof(path),"sdmc:/jak3ds/%s",name);
+     FILE *f=fopen(path,"rb");
+     if(!f)return false;
++    if(buffer_ok){
++        *buffer_ok=false;
++        if(next&&mode==2)*buffer_ok=setvbuf(f,NULL,_IOFBF,256u*1024u)==0;
++    }
+     char magic[4];
+     u32 vers,count;
+     bool ok=fread(magic,1,4,f)==4&&!memcmp(magic,"J3DL",4)&&
+@@ -47,12 +52,23 @@
+             model->draws[j].tex_id=(int)(base+(u32)d.tex_id);
+         }
+     }
+-    fclose(f);
+     if(!ok)
+     {
++        fclose(f);
+         while(tex_count_loaded>base)C3D_TexDelete(&bundle_tex[--tex_count_loaded]);
+         return false;
+     }
+     textures_loaded=true;
++    if(next&&next_texture_count&&!model)
++    {
++        *next=f;
++        *next_texture_count=count;
++    }
++    else fclose(f);
+     return true;
+ }
++static bool source_world_inline_textures(const char *name,Char *model)
++{
++    return source_world_inline_tex_stream(name,model,NULL,NULL,0,NULL);
++}
++
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -82,6 +82,30 @@
+     }
+     return opening_bc_camera_ok=true;
+ }
++/* Textures belong to the map's texture table even when the cast's
++ * geometry does not. Always validate and rebind every authored draw. */
++static bool source_open_bc_actor_atlas(const struct SourceOpenCast *a,Char *ch)
++{
++    char path[96];
++    if(!strcmp(a->asset,"game-merc")||!strcmp(a->asset,"sage-intro"))
++        snprintf(path,sizeof path,"%s.j3dl",a->master);
++    else snprintf(path,sizeof path,"%s.j3dl",a->asset);
++    return source_world_inline_textures(path,ch);
++}
++
++static bool source_open_bc_cast_rebind(unsigned part)
++{
++    if(num_chars!=(int)opening_count[part])return false;
++    for(unsigned i=0;i<opening_count[part];++i)
++        if(!chars[i].loaded||
++           !source_open_bc_actor_atlas(opening_bc_models[part]+i,chars+i))
++            return false;
++    /* At a hard camera cut, don't let half-rate background actors
++     * carry their previous skin pose into the first newly framed shot. */
++    for(unsigned i=0;i<opening_count[part];++i)chars[i].skinned_once=false;
++    return true;
++}
++
+ static bool source_open_bc_cast_load(unsigned part)
+ {
+     num_chars=(int)opening_count[part];skin_rate_init=false;opening_bc_pose_index=-1;
+@@ -97,11 +121,7 @@
+         char p[96];
+         snprintf(p,sizeof p,"sdmc:/jak3ds/%s.j3dm",a->asset);
+         bool ok=loadMercFor(ch,p,a->rig);
+-        if(ok){
+-            if(!strcmp(a->asset,"game-merc")||!strcmp(a->asset,"sage-intro"))snprintf(p,sizeof p,"%s.j3dl",a->master);
+-            else snprintf(p,sizeof p,"%s.j3dl",a->asset);
+-            ok=source_world_inline_textures(p,ch);
+-        }
++        if(ok)ok=source_open_bc_actor_atlas(a,ch);
+         if(!ok)gk_logf("SOURCE opening %s missing original cast: %s",opening_labels[part],a->master);
+         if(!ok)all=false;
+     }
+@@ -152,6 +172,16 @@
+     if(changed&&all)gk_logf("SOURCE original opening %s %u: rendered-authored cast ready (%d) prefetch=%u",opening_labels[part],segment,num_chars,(unsigned)cached);
+     return all;
+ }
++/* Disposable emulator profiles only; never enabled in a release. */
++static int source_opening_map_experiment(void)
++{
++    static int mode=-1;
++    if(mode>=0)return mode;
++    mode=0;
++    FILE *f=fopen("sdmc:/jak3ds/qa-opening-map-mode.txt","rb");
++    if(f){const int c=fgetc(f);fclose(f);if(c=='1'||c=='2')mode=c-'0';}
++    return mode;
++}
+ bool gk_source_opening_bc_position(unsigned *part,uint32_t *out);
+ static bool source_render_opening_bc(float t)
+ {
+@@ -183,23 +213,58 @@
+     if(source_world_id!=stage)
+     {
+         if(source_world_rejected==stage)return false;
++        /* Only the last C camera cue changes the map without changing
++         * the authored cast. Other routes still release the entire scene. */
++        const int mode=part<2u?source_opening_map_experiment():0;
++        const uint64_t began=svcGetSystemTick();
++        uint64_t textures=0,geometry=0,cast=0;
++        bool buffer_ok=false;
++        bool retain=coast&&source_world_id==7&&opening_bc_cast_ok&&opening_bc_pose_index>=0;
+         if(source_world_id){
+             C3D_FrameSync();
+-            unloadLevel();
++            unload_level_resources(retain);
+         }
+-        source_training_background_clear();
+-        source_world_id=0;
+         const char *file=coast?"misty-c-closing.j3dl":
+             part==0u?"misty-intro-bc.j3dl":part==1u?"misty-intro-c-memory-fit.j3dl":"village1-opening.j3dl";
+-        if(!source_world_inline_textures(file,NULL)){source_world_rejected=stage;return false;}
+-        snprintf(cfg_data,sizeof cfg_data,"%s",file);
+-        vstream_on=false;cfg_window_active=false;
+-        const bool loaded=loadRealData();
+-        if(!loaded){unloadLevel();source_world_rejected=stage;return false;}
+-        const unsigned cells=source_original_scene_bind_bounds(0,num_chunks);
+-        if(part<2u&&cells!=(unsigned)num_chunks){unloadLevel();source_world_rejected=stage;return false;}
+-        sceneInitFlight();
+-        opening_bc_cast_ok=source_open_bc_cast_load(part);
++        unsigned cells=0;
++        for(;;){
++            source_training_background_clear();
++            source_world_id=0;
++            FILE *stream=NULL;
++            u32 tex_count=0;
++            uint64_t start=svcGetSystemTick();
++            bool loaded=mode
++                ?source_world_inline_tex_stream(file,NULL,&stream,&tex_count,mode,&buffer_ok)
++                :source_world_inline_textures(file,NULL);
++            textures+=svcGetSystemTick()-start;
++            if(loaded){
++                snprintf(cfg_data,sizeof cfg_data,"%s",file);
++                vstream_on=false;cfg_window_active=false;
++                start=svcGetSystemTick();
++                if(stream){
++                    source_sandover_draw_reset();
++                    loaded=loadRealGeometryStream(stream,file,tex_count);
++                }else loaded=loadRealData();
++                geometry+=svcGetSystemTick()-start;
++            }
++            if(loaded){
++                cells=source_original_scene_bind_bounds(0,num_chunks);
++                loaded=part>=2u||cells==(unsigned)num_chunks;
++            }
++            if(loaded){
++                sceneInitFlight();
++                start=svcGetSystemTick();
++                opening_bc_cast_ok=retain?source_open_bc_cast_rebind(part):source_open_bc_cast_load(part);
++                cast+=svcGetSystemTick()-start;
++                if(!retain||opening_bc_cast_ok)break;
++            }
++            unloadLevel();
++            if(!retain){source_world_rejected=stage;return false;}
++            retain=false; /* Allocation/rebind failure retries the stock path. */
++        }
++        gk_logf("OPEN MAP stage=%d mode=%d buffer=%u ms=%.2f textures=%.2f geometry=%.2f cast=%.2f",
++                stage,mode,(unsigned)buffer_ok,(svcGetSystemTick()-began)/268123.48,
++                textures/268123.48,geometry/268123.48,cast/268123.48);
+         source_world_id=stage;source_world_frames=0;
+         gk_logf("SOURCE original opening %s map cells=%u complete-geometry=%u artist=%u",opening_labels[part],cells,opening_bc_cast_ok,artist);
+     }
