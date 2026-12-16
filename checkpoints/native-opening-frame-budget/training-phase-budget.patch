@@ -1,0 +1,117 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -7713,6 +7713,10 @@
+ #include "native-geyser-static-draw-cull.inc"
+ static void source_crates_draw(uint32_t level,const C3D_Mtx *camera);
+ static u32 source_active_training_draw_level;
++/* Disposable Training replay phase timing (one line per 120 frames). */
++static bool training_profile_armed;
++static uint64_t training_profile_cast_stamp;
++static uint64_t training_profile_draws,training_profile_tris;
+ static void sceneRender(int draws, float t)
+ {
+ 	C3D_Mtx modelView;
+@@ -8038,6 +8042,11 @@
+ 			}
+ 		}
+         source_sandover_draw_report();
++        if(training_profile_armed){
++            training_profile_cast_stamp=svcGetSystemTick();
++            training_profile_draws=cull_stat_draws;
++            training_profile_tris=cull_stat_tris;
++        }
+ 		cmdbufGuard(); // Build 25: the cast draws behind the same guard
+ 		drawAllChars(t);
+         if(source_active_training_draw_level)source_crates_draw(source_active_training_draw_level,&modelView);
+--- a/source/native-original-gameplay.inc
++++ b/source/native-original-gameplay.inc
+@@ -212,6 +212,37 @@
+ }
+ #include "native-source-training-crates.inc"
+ static uint64_t training_dispatch_work,training_previous_work;
++static struct {
++    uint64_t goal,prep,wait,terrain,cast,finish,draws,tris;
++    unsigned count,over16,over24,over33;
++} training_budget;
++
++static void training_budget_push(uint64_t dispatch,uint64_t prep,uint64_t wait,
++                                uint64_t terrain,uint64_t cast,uint64_t finish,
++                                uint64_t draws,uint64_t tris,unsigned frame)
++{
++    training_budget.goal+=dispatch;
++    training_budget.prep+=prep;
++    training_budget.wait+=wait;
++    training_budget.terrain+=terrain;
++    training_budget.cast+=cast;
++    training_budget.finish+=finish;
++    training_budget.draws+=draws;training_budget.tris+=tris;
++    const uint64_t work=dispatch+prep+terrain+cast+finish;
++    training_budget.over16+=(work>4477680u);
++    training_budget.over24+=(work>6434963u);
++    training_budget.over33+=(work>8955359u);
++    if(++training_budget.count!=120)return;
++    const double k=1.0/(268123.48*training_budget.count);
++    gk_logf("TRAIN PROFILE frame=%u n=%u goal=%.2f prep=%.2f acquire=%.2f terrain=%.2f cast=%.2f submit=%.2f drawavg=%.1f triavg=%.1f over16=%u over24=%u over33=%u",
++        frame,training_budget.count,training_budget.goal*k,training_budget.prep*k,
++        training_budget.wait*k,training_budget.terrain*k,training_budget.cast*k,
++        training_budget.finish*k,training_budget.draws/(double)training_budget.count,
++        training_budget.tris/(double)training_budget.count,training_budget.over16,
++        training_budget.over24,training_budget.over33);
++    memset(&training_budget,0,sizeof training_budget);
++}
++
+ static bool source_render_world(float t)
+ {
+     if(!gk_ee_base||!boot_target)return false;
+@@ -236,6 +267,7 @@
+     {
+         if(source_world_rejected==(int)stage)return false;
+         training_previous_work=0;
++        memset(&training_budget,0,sizeof training_budget);
+         source_hero_motion_clear();
+         if(source_world_id){C3D_FrameSync();unloadLevel();}
+         source_world_id=0;
+@@ -268,6 +300,7 @@
+        a valid basis. Always take the target position from its walkable
+        native actor; a presentation-only orbit follows it until the
+        game's camera reports a valid pose in this level. */
++    const uint64_t prep_begin=svcGetSystemTick();
+     const uint32_t root=source_vs_word(actor+108u);
+     float player[3];
+     if(!source_vs_span(root,44)||!source_vs_vector(root+12u,player)){
+@@ -319,8 +352,12 @@
+     /* Ownership and lifetime stay in the native game. A sleeping/unloaded
+        Daxter is not animated as if he were present. */
+     walk_active=true;
++    const uint64_t acquire_begin=svcGetSystemTick();
+     if(!C3D_FrameBegin(C3D_FRAME_SYNCDRAW)){walk_active=false;return false;}
+     const uint64_t acquired=svcGetSystemTick();
++    const uint64_t before_draw=cull_stat_draws,before_tri=cull_stat_tris;
++    training_profile_cast_stamp=0;
++    training_profile_armed=source_world_frames>=30u;
+     C3D_RenderTargetClear(boot_target,C3D_CLEAR_ALL,CLEAR_COLOR,0);
+     C3D_FrameDrawOn(boot_target);
+     int loaded_chars=num_chars;
+@@ -331,13 +368,21 @@
+     C3D_CullFace(GPU_CULL_NONE); /* authored J3DL mixes winding across draw groups */
+     source_active_training_draw_level=level;
+     sceneRender(cfg_draws,t);
++    const uint64_t after_render=svcGetSystemTick();
++    training_profile_armed=false;
+     source_active_training_draw_level=0;
+     source_open_bc_cull=false;
+     source_white_draw=old_white;
+     num_chars=loaded_chars;
+     cmdbufFrameDone();
+     C3D_FrameEnd(0);
+-    training_previous_work=training_dispatch_work+svcGetSystemTick()-acquired;
++    const uint64_t submitted=svcGetSystemTick();
++    training_previous_work=training_dispatch_work+submitted-acquired;
++    if(training_profile_cast_stamp>=acquired&&training_profile_cast_stamp<=after_render)
++        training_budget_push(training_dispatch_work,acquire_begin-prep_begin,acquired-acquire_begin,
++            training_profile_cast_stamp-acquired,after_render-training_profile_cast_stamp,
++            submitted-after_render,training_profile_draws-before_draw,training_profile_tris-before_tri,
++            source_world_frames+1u);
+     walk_active=false;
+     ++source_world_frames;
+     extern unsigned gk_training_gap_frame;
