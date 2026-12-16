@@ -1,0 +1,80 @@
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -1097,14 +1097,25 @@
+ 	char name[24];
+ } dgorpc;
+ 
+-static void dgorpc_stage(uint32_t idx, uint32_t dest)
++#include "fast-dgo-stage.inc"
++
++static int dgorpc_stage(uint32_t idx, uint32_t dest)
+ {
+-	uint32_t entry_bytes = 64u + dgorpc.size[idx];
+-	if (!dgorpc.file)
+-		return;
+-	if (fseek(dgorpc.file, (long)dgorpc.off[idx], SEEK_SET) != 0)
+-		return;
+-	read_to_ee(dgorpc.file, dest, entry_bytes);
++    if (!dgorpc.file || dgorpc.size[idx] > UINT32_MAX - 64u ||
++        fseek(dgorpc.file, (long)dgorpc.off[idx], SEEK_SET) != 0)
++        return -1;
++    return dgo_read_stage(dgorpc.file, dest, 64u + dgorpc.size[idx]);
++}
++
++static void dgorpc_stage_error(uint32_t msg)
++{
++    dgorpc.active = 0;
++    if (dgorpc.file) {
++        fclose(dgorpc.file);
++        dgorpc.file = NULL;
++    }
++    *(uint16_t*)(gk_ee_base + msg + 2) = 1u;
++    ee_wr32(msg + 4, 0);
+ }
+ 
+ static void dgorpc_respond(uint32_t msg, uint32_t idx, uint32_t dest)
+@@ -1805,7 +1816,11 @@
+ 			ee_wr32(msg + 4, 0);
+ 			return 0;
+ 		}
+-		dgorpc_stage(0, dgorpc.b1);
++		if (dgorpc_stage(0, dgorpc.b1) != 0)
++		{
++			dgorpc_stage_error(msg);
++			return 0;
++		}
+ 		dgorpc_respond(msg, 0, dgorpc.b1);
+ 		dgorpc.next = 1;
+ 		return 0;
+@@ -1826,7 +1841,11 @@
+ 		uint32_t idx = dgorpc.next;
+ 		int last = (idx + 1 >= dgorpc.nobj);
+ 		uint32_t dest = last ? dgorpc.bt : ((idx & 1) ? dgorpc.b2 : dgorpc.b1);
+-		dgorpc_stage(idx, dest);
++		if (dgorpc_stage(idx, dest) != 0)
++		{
++			dgorpc_stage_error(msg);
++			return 0;
++		}
+ 		dgorpc_respond(msg, idx, dest);
+ 		dgorpc.next++;
+ 		return 0;
+--- /dev/null
++++ b/source/fast-dgo-stage.inc
+@@ -0,0 +1,16 @@
++/* Scoped experiment: read only DGO staging payloads straight into the
++ * validated guest staging span, in at most 256 KiB per libc transfer.
++ * Neither relocation nor STR/visibility reads use this entry point. */
++static int dgo_read_stage(FILE *f, uint32_t dest, uint32_t bytes)
++{
++    if (dest > GK_EE_SIZE || bytes > GK_EE_SIZE - dest)
++        return -1;
++    while (bytes) {
++        const uint32_t chunk = bytes > 262144u ? 262144u : bytes;
++        if (fread(gk_ee_base + dest, 1, chunk, f) != chunk)
++            return -1;
++        dest += chunk;
++        bytes -= chunk;
++    }
++    return 0;
++}
