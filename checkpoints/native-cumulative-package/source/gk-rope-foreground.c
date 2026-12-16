@@ -5,6 +5,7 @@
 #include "gklite.h"
 #include "foreground-cache.h"
 #include <string.h>
+#include <math.h>
 
 enum {
     MESH_METHOD_BOX=12, MESH_METHOD_LINE=13, MESH_METHOD_Y=14,
@@ -76,35 +77,61 @@ static bool derives(uint32_t kind,uint32_t parent)
     }
     return false;
 }
+static bool reject_layout(unsigned stage,uint32_t a,uint32_t observed,uint32_t expected)
+{
+    static unsigned seen[12];
+    if(stage<12u&&seen[stage]++<4u)
+        gk_logf("QA foreground layout stage=%u obj=%lx observed=%lx expected=%lx",
+            stage,(unsigned long)a,(unsigned long)observed,(unsigned long)expected);
+    return false;
+}
 /* Use the same authored collide-mesh and joint transform as the
  * original push-away and rider collision. The foreground list also
  * needs these faces in its own cache for sweep, line and y queries. */
 static bool indexed_mesh(uint32_t a,uint32_t c,unsigned *appended)
 {
     *appended=0;
-    if(!typed(a,PRIM_MESH_ID+4u,rf.prim)||!typed(c,FG_MIN_SIZE,rf.cache))return false;
+    if(!typed(a,PRIM_MESH_ID+4u,rf.prim)||!typed(c,FG_MIN_SIZE,rf.cache))
+        return reject_layout(1u,a,span(c,4u)?get(c-4u):0u,rf.cache);
     const uint32_t mesh=get(a+PRIM_MESH);
     if(mesh==0u||mesh==GK_SYMTAB_OFF)return true; /* inactive collision mesh */
-    if(!typed(mesh,28u,rf.mesh))return false;
+    if(!typed(mesh,28u,rf.mesh))return reject_layout(2u,a,span(mesh,4u)?get(mesh-4u):mesh,rf.mesh);
     const uint32_t nf=get(mesh+MESH_NUM_TRIS),nv=get(mesh+MESH_NUM_VERTICES);
     const uint32_t vertices=get(mesh+MESH_VERTICES_PTR);
     if(!nf||!nv)return true;
-    if(nf>2048u||nv>256u||!span(mesh,28u+nf*8u)||!span(vertices,nv*16u))return false;
+    if(nf>2048u||nv>256u||!span(mesh,28u+nf*8u)||!span(vertices,nv*16u))
+        return reject_layout(3u,a,nf,nv);
     const uint32_t s=get(a+PRIM_SHAPE);
-    if(!span(s,COL_SHAPE_ROOT_PRIM+4u)||!derives(get(s-4u),rf.shape))return false;
+    if(!span(s,COL_SHAPE_ROOT_PRIM+4u)||!derives(get(s-4u),rf.shape))
+        return reject_layout(4u,a,span(s,4u)?get(s-4u):s,rf.shape);
     const uint32_t actor=get(s+COL_SHAPE_ACTOR);
-    if(!span(actor,ACTOR_NODES+4u)||!derives(get(actor-4u),rf.drawable)||get(actor+ACTOR_ROOT)!=s)
-        return false;
+    if(!span(actor,ACTOR_NODES+4u)||!derives(get(actor-4u),rf.drawable))
+        return reject_layout(5u,a,span(actor,4u)?get(actor-4u):actor,rf.drawable);
+    if(get(actor+ACTOR_ROOT)!=s)return reject_layout(6u,a,get(actor+ACTOR_ROOT),s);
     const uint32_t nodes=get(actor+ACTOR_NODES),joint=rf.ee[a+PRIM_JOINT];
-    if(joint>=128u||!typed(nodes,12u,rf.nodes)||joint>=get(nodes)||joint>=get(nodes+4u))return false;
+    if(!typed(nodes,12u,rf.nodes))return reject_layout(7u,a,span(nodes,4u)?get(nodes-4u):nodes,rf.nodes);
+    if(joint>=128u||joint>=get(nodes)||joint>=get(nodes+4u))return reject_layout(8u,a,joint,get(nodes));
     const uint32_t row=NODE_MATRIX_BASE+NODE_STRIDE*joint;
-    if(!span(nodes,row+4u))return false;
+    if(!span(nodes,row+4u))return reject_layout(9u,a,nodes,row);
     const uint32_t mat=get(nodes+row);
-    if(!span(mat,64u)||get(mat+60u)!=0x3f800000u)return false;
+    if(!span(mat,64u))return reject_layout(10u,a,mat,64u);
     float m[16];int32_t lo[3],hi[3];
     memcpy(m,rf.ee+mat,sizeof m);memcpy(lo,rf.ee+c+60u,sizeof lo);memcpy(hi,rf.ee+c+76u,sizeof hi);
-    return fg_append_indexed_faces(rf.ee+c,GK_EE_SIZE-c,c,a,rf.ee+a+PRIM_CORE,
-        rf.ee+vertices,nv,rf.ee+mesh+28u,nf,m,lo,hi,get(c+8u),appended);
+    /* The stock transform reads XYZ and does not use a homogeneous
+       bottom-right sentinel. Do reject a missing/singular XYZ basis. */
+    const float det=m[0]*(m[5]*m[10]-m[9]*m[6])-
+                    m[4]*(m[1]*m[10]-m[9]*m[2])+m[8]*(m[1]*m[6]-m[5]*m[2]);
+    if(!isfinite(det)||fabsf(det)<1e-6f){
+        static unsigned absent_matrix;
+        if(absent_matrix++<6u)gk_logf("QA foreground joint matrix obj=%lx joint=%u meshjoint=%lx owner=%lx basis=%lx/%lx/%lx origin=%lx/%lx/%lx",
+            (unsigned long)a,joint,(unsigned long)get(mesh),(unsigned long)actor,
+            (unsigned long)get(mat),(unsigned long)get(mat+20u),(unsigned long)get(mat+40u),
+            (unsigned long)get(mat+48u),(unsigned long)get(mat+52u),(unsigned long)get(mat+56u));
+        return reject_layout(10u,a,get(mat+60u),0x3f800000u);
+    }
+    if(fg_append_indexed_faces(rf.ee+c,GK_EE_SIZE-c,c,a,rf.ee+a+PRIM_CORE,
+        rf.ee+vertices,nv,rf.ee+mesh+28u,nf,m,lo,hi,get(c+8u),appended))return true;
+    return reject_layout(11u,a,get(c),get(c+4u));
 }
 static uint32_t dispatch(unsigned which,uint32_t a,uint32_t c) {
     uint32_t m,x,pp=gk_read_pp();
