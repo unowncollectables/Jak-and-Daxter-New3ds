@@ -1,0 +1,12 @@
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -100,6 +100,9 @@
+         if(!chars[i].loaded||
+            !source_open_bc_actor_atlas(opening_bc_models[part]+i,chars+i))
+             return false;
++    /* At a hard camera cut, don't let half-rate background actors
++     * carry their previous skin pose into the first newly framed shot. */
++    for(unsigned i=0;i<opening_count[part];++i)chars[i].skinned_once=false;
+     return true;
+ }
+ 
