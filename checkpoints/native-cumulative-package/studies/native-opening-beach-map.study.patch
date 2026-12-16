@@ -1,0 +1,61 @@
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -192,13 +192,12 @@
+     const bool c_closing_shot=part==1&&artist>=2536u;
+     if(part==1&&((c_closing_shot&&(pose->eye[2]<300.f||pose->eye[2]>400.f))||
+                  (!c_closing_shot&&pose->eye[2]<687.f)))return false;
+-    /* These release the Sage cast only where the actual source map is
+-       loaded. D2's original cameraB leaves Village for the real Beach at
+-       1246; E does likewise at 940. A separate authored Beach pass is
+-       required rather than painting Village geometry into those shots. */
+-    if((part==3&&artist>=1246u&&artist<1369u)||
+-       (part==4&&artist>=940u&&artist<1160u))return false;
+-    const int stage=c_closing_shot?11:6+(int)part;
++    /* Keep the stock camera cut and only switch the map while it points
++       out at the original Sentinel Beach. Sage and his indoor cast stay
++       in Village while that separate shoreline camera is active. */
++    const bool beach_cut=(part==3&&artist>=1246u&&artist<1369u)||
++                         (part==4&&artist>=940u&&artist<1160u);
++    const int stage=c_closing_shot?11:beach_cut?12+(int)part:6+(int)part;
+     if(source_world_id!=stage)
+     {
+         if(source_world_rejected==stage)return false;
+@@ -209,7 +208,8 @@
+         source_opening_eyes_clear();
+         source_training_background_clear();
+         source_world_id=0;
+-        const char *file=c_closing_shot?"misty-c-original-village-shore.j3dl":opening_original_stage[part];
++        const char *file=c_closing_shot?"misty-c-original-village-shore.j3dl":
++                         beach_cut?"sentinel-beach-live.j3dl":opening_original_stage[part];
+         if(!source_world_inline_textures(file,NULL)){source_world_rejected=stage;return false;}
+         snprintf(cfg_data,sizeof cfg_data,"%s",file);
+         vstream_on=false;cfg_window_active=false;source_hot_scene_load=true;
+@@ -221,14 +221,18 @@
+         const unsigned cells=source_original_scene_bind_bounds(0,num_chunks);
+         if(part<2&&cells!=(unsigned)num_chunks){unloadLevel();source_world_rejected=stage;return false;}
+         source_waves=false;
++        if(beach_cut)source_world_bind_waves();
+         sceneInitFlight();
+-        opening_bc_cast_ok=source_open_bc_cast_load(part);
++        if(beach_cut){
++            num_chars=0;
++            gk_logf("SOURCE original %s Beach map at artist=%u",opening_original_label[part],artist);
++        }else opening_bc_cast_ok=source_open_bc_cast_load(part);
+         source_world_id=stage;source_world_frames=0;
+         if(c_closing_shot)
+             gk_logf("SOURCE original C swapped to Village and Misty shore at artist=%u",artist);
+         gk_logf("SOURCE original opening %s map cells=%u complete-geometry=%u artist=%u",opening_original_label[part],cells,opening_bc_cast_ok,artist);
+     }
+-    if(!source_open_bc_cast_pose(part,artist,ticks))return false;
++    if(!beach_cut&&!source_open_bc_cast_pose(part,artist,ticks))return false;
+     for(unsigned i=0;i<3;++i){
+         walk_eye[i]=pose->eye[i];
+         walk_tgt[i]=pose->eye[i]+5.f*pose->direction[i];
+@@ -243,6 +247,7 @@
+     C3D_RenderTargetClear(boot_target,C3D_CLEAR_ALL,CLEAR_COLOR,0);
+     C3D_FrameDrawOn(boot_target);
+     if(part<2)source_draw_misty_original_sky(pose);
++    if(beach_cut)source_world_wave_frame();
+     C3D_CullFace(GPU_CULL_NONE);source_white_draw=true;
+     /* The original B command reveals both siblings together at frame 385. */
+     const bool original_reveal=part==0&&artist<385;

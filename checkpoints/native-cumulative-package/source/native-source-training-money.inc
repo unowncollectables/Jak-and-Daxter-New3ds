@@ -124,6 +124,15 @@ static void source_money_draw(const C3D_Mtx *camera)
         const uint32_t st=live?source_vs_word(p+52u):0u;
         const uint32_t nx=live?source_vs_word(p+56u):0u;
         const uint32_t gen=live?source_vs_word(p+36u):0u;
+        extern uint32_t gk_qa_orb_holder(uint32_t aid);
+        const uint32_t original_owner=gk_qa_orb_holder(anchor_aid);
+        const uint32_t original_actor=source_vs_word(original_owner);
+        if(original_owner)
+            gk_logf("QA Orb retained aid=%lu slot=%lx ptr=%lx tag=%lx back=%lx pid=%lx link-p=%lx",
+                    (unsigned long)anchor_aid,(unsigned long)original_owner,(unsigned long)original_actor,
+                    (unsigned long)(original_actor>=4u?source_vs_word(original_actor-4u):0u),
+                    (unsigned long)source_vs_word(original_actor+48u),
+                    (unsigned long)source_vs_word(original_actor+36u),(unsigned long)p);
         gk_logf("QA Orb anchor aid=%lu d=%.2f link=%lx ent=%lx p=%lx perm=%lx link0=%lx link4=%lx tag=%lx pid=%lx owner=%lx/%lx back=%lx state=%lx next=%lx wait=%lx notice=%lx root=%lx/%lx draw=%lx/%lx/%lx",
             (unsigned long)anchor_aid,sqrtf(arange)/4096.f,(unsigned long)anchor_link,(unsigned long)anchor_ent,
             (unsigned long)p,(unsigned long)anchor_perm,(unsigned long)anchor_status,(unsigned long)anchor_fin,

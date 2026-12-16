@@ -1,0 +1,78 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -723,6 +723,59 @@
+ 	        (unsigned long)source_actor_word(proc+84u),(unsigned long)source_actor_word(proc+80u),
+ 	        (unsigned long)source_actor_word(proc+220u));
+ }
++/* Watch the original two Orb process records across native compaction.
++ * These hooks only observe copies and owner identity. */
++static struct {uint32_t aid,home,holder,ent;} gk_qa_orb_slots[2];
++static void gk_qa_orb_watch(uint32_t proc,uint32_t ent)
++{
++    const uint32_t aid=source_actor_word(ent+44u);
++    if(aid!=17601u&&aid!=17603u)return;
++    const unsigned i=aid==17603u;
++    gk_qa_orb_slots[i].aid=aid;
++    gk_qa_orb_slots[i].home=proc;
++    gk_qa_orb_slots[i].holder=source_actor_word(proc+20u);
++    gk_qa_orb_slots[i].ent=ent;
++}
++uint32_t gk_qa_orb_holder(uint32_t aid)
++{
++    if(aid!=17601u&&aid!=17603u)return 0;
++    return gk_qa_orb_slots[aid==17603u].holder;
++}
++void gk_qa_orb_relocate(uint32_t proc,int32_t delta,uint32_t lr)
++{
++    static unsigned reports;
++    if(reports>=32u)return;
++    for(unsigned i=0;i<2u;++i){
++        const uint32_t home=gk_qa_orb_slots[i].home;
++        const uint32_t current=source_actor_word(gk_qa_orb_slots[i].holder);
++        if(!home||(proc!=home&&proc!=current))continue;
++        ++reports;
++        gk_logf("QA Orb relocate aid=%lu proc=%lx before-owner=%lx delta=%ld rec=%lx link-p=%lx kind=%lx lr=%lx",
++            (unsigned long)gk_qa_orb_slots[i].aid,(unsigned long)proc,(unsigned long)current,(long)delta,
++            (unsigned long)gk_qa_orb_slots[i].holder,
++            (unsigned long)source_actor_word(source_actor_word(gk_qa_orb_slots[i].ent+20u)+12u),
++            (unsigned long)source_actor_word(proc-4u),(unsigned long)lr);
++    }
++}
++void gk_qa_orb_copy(uint32_t dst,uint32_t src,uint32_t size,uint32_t lr)
++{
++    static unsigned reports;
++    if(!size||reports>=48u)return;
++    for(unsigned i=0;i<2u;++i){
++        const uint32_t home=gk_qa_orb_slots[i].home;
++        const uint32_t current=source_actor_word(gk_qa_orb_slots[i].holder);
++        if(!home)continue;
++        /* Qword copies round to the next 16 bytes. Observe conservatively. */
++        const uint64_t end=(uint64_t)dst+size+15u;
++        const bool writes_home=(uint64_t)dst<=home+52u&&end>home-4u;
++        const bool writes_current=current>=0x10000u&&(uint64_t)dst<=current+52u&&end>current-4u;
++        if(!writes_home&&!writes_current)continue;
++        ++reports;
++        gk_logf("QA Orb copy aid=%lu dst=%lx src=%lx size=%lu home=%lx rec-current=%lx lr=%lx",
++            (unsigned long)gk_qa_orb_slots[i].aid,(unsigned long)dst,(unsigned long)src,(unsigned long)size,
++            (unsigned long)home,(unsigned long)current,(unsigned long)lr);
++    }
++}
+ uint32_t gk_source_training_valid_actor(uint32_t kind,uint32_t proc,uint32_t entity)
+ {
+ 	const uint32_t process=gk_type_offset("process"),type=gk_type_offset("type");
+@@ -748,6 +801,7 @@
+ 	for(int i=0;i<GK_FUNC_COUNT;++i)
+ 	  if(gk_func_table[i]==addr&&!strncmp(gk_func_names[i],prefix,sizeof(prefix)-1u))
+ 	  {
++	    gk_qa_orb_watch(proc,entity);
+ 	    static unsigned reports;
+ 	    if(reports++<64u)gk_logf("SOURCE original Training actor admitted: AID=%lu %s proc=%lx alloc=%lu end=%lx",
+ 	                             (unsigned long)source_actor_word(entity+44),gk_func_names[i],
+@@ -2745,6 +2799,7 @@
+         if(rejected++<8u)gk_logf("SOURCE rejected guest memmove dst=%lx src=%lx bytes=%lu",
+                                  (unsigned long)dst,(unsigned long)src,(unsigned long)count);
+     }else if(count>=2560u&&dst!=src){
++        gk_qa_orb_copy(dst,src,count,0u);
+         static unsigned copied;
+         if(copied++<12u)gk_logf("SOURCE original GOAL memmove dst=%lx src=%lx bytes=%lu",
+                                 (unsigned long)dst,(unsigned long)src,(unsigned long)count);
