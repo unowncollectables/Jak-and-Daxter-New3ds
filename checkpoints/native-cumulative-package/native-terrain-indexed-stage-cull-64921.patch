@@ -1,0 +1,111 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -381,7 +381,7 @@
+ // upload / sampling from the log alone; the photo is a bonus
+ // now, not a dependency (four runs produced none).
+ #ifndef JAK_PACKAGE_BUILD
+-#define JAK_PACKAGE_BUILD 64920
++#define JAK_PACKAGE_BUILD 64921
+ #endif
+ #define BUILD_NUM JAK_PACKAGE_BUILD
+ #define TEXPROBE_ENABLE 0 /* B44 canary: backdrop-gap stayed clear; park overlay */
+@@ -7837,7 +7837,9 @@
+ 		// camera armed the frustum; otherwise the original loop.
+ 		bool use_cull = cfg_cull_active && frustum_valid;
+         C3D_Mtx source_clip;
+-        if(source_open_bc_cull)Mtx_Multiply(&source_clip,&projection,&modelView);
++        const bool source_draw_cull=JAK_SAFE_TRAINING_DRAW_CULL&&source_training_cull&&frustum_valid;
++        unsigned source_draw_tests=0,source_draw_skip=0,source_draw_skip_tris=0;
++        if(source_open_bc_cull||source_draw_cull)Mtx_Multiply(&source_clip,&projection,&modelView);
+ 		// Build 27 (VIS): group gating is live only when the
+ 		// knob resolved on AND this level's bundle carried a
+ 		// valid trailer AND the frustum is armed.
+@@ -8029,6 +8031,17 @@
+ 					for (u32 d = 0; d < ch->dcount; d++)
+ 					{
+ 						if(title_sky_drawn&&c==0&&d==0&&(ch->draws[d].flags&SOURCE_TITLE_HORIZON))continue;
++                        if(source_draw_cull&&authored_training_material&&d<source_training_draw_count[c]){
++                            const SourceTrainingSceneBox *db=source_training_draw_boxes[c]+d;
++                            if(db->ready){
++                                ++source_draw_tests;
++                                if(!source_original_cell_visible(db,&source_clip)){
++                                    ++source_draw_skip;
++                                    source_draw_skip_tris+=ch->draws[d].index_count/3u;
++                                    continue;
++                                }
++                            }
++                        }
+                         sourceBindTrainingMaterialTexture(ch->draws[d].tex_id,ch->draws[d].flags,authored_training_material);
+ 						applyDrawState(ch->draws[d].flags);
+ 						C3D_DrawElements(GPU_TRIANGLES, ch->draws[d].index_count,
+@@ -8039,6 +8052,12 @@
+ 				}
+ 			}
+ 		}
++        if(source_draw_cull){
++            static unsigned cull_report_clock;
++            if((++cull_report_clock%120u)==1u)
++                gk_logf("SOURCE Geyser terrain range reject count=%u/%u triangles=%u",
++                        source_draw_skip,source_draw_tests,source_draw_skip_tris);
++        }
+ 		cmdbufGuard(); // Build 25: the cast draws behind the same guard
+ 		drawAllChars(t);
+ 		source_money_draw(&modelView);
+--- a/source/native-source-training-background.inc
++++ b/source/native-source-training-background.inc
+@@ -4,11 +4,22 @@
+ #define SOURCE_TRAINING_SPATIAL 0x20000000u
+ #define SOURCE_TRAINING_BLOCKER 0x10000000u
+ typedef struct {float lo[3],hi[3]; bool ready;} SourceTrainingSceneBox;
++#include "gk-terrain-range-bounds.h"
++#ifndef JAK_SAFE_TRAINING_DRAW_CULL
++#define JAK_SAFE_TRAINING_DRAW_CULL 1
++#endif
+ static SourceTrainingSceneBox source_training_boxes[MAX_CHUNKS];
++static SourceTrainingSceneBox *source_training_draw_boxes[MAX_CHUNKS];
++static unsigned source_training_draw_count[MAX_CHUNKS];
+ static bool source_training_cull,source_open_bc_cull;
+ static void source_training_background_clear(void)
+ {
+     memset(source_training_boxes,0,sizeof(source_training_boxes));
++    for(unsigned i=0;i<MAX_CHUNKS;++i){
++        free(source_training_draw_boxes[i]);
++        source_training_draw_boxes[i]=NULL;
++        source_training_draw_count[i]=0;
++    }
+ }
+ static unsigned source_original_scene_bind_bounds(int start,int finish)
+ {
+@@ -39,11 +50,30 @@
+ 
+ static unsigned source_training_background_bind(void)
+ {
+-    unsigned populated=0;
+     if(num_chunks<3||chunks[0].vcount!=84||chunks[0].icount!=120||chunks[0].dcount!=3||
+        chunks[num_chunks-1].vcount!=1271||chunks[num_chunks-1].icount!=4560||
+        chunks[num_chunks-1].dcount!=1)return 0;
+-    return source_original_scene_bind_bounds(1,num_chunks-1);
++    const unsigned cells=source_original_scene_bind_bounds(1,num_chunks-1);
++    if(JAK_SAFE_TRAINING_DRAW_CULL){
++        unsigned ranges=0;
++        for(int j=1;j<num_chunks-1;++j){
++            const j3d_chunk *ch=chunks+j;
++            if(!source_training_boxes[j].ready||!ch->dcount||ch->dcount>2048u)continue;
++            SourceTrainingSceneBox *boxes=calloc(ch->dcount,sizeof(*boxes));
++            if(!boxes)continue;
++            source_training_draw_boxes[j]=boxes;
++            source_training_draw_count[j]=ch->dcount;
++            for(unsigned d=0;d<ch->dcount;++d){
++                const j3d_draw *rd=ch->draws+d;
++                SourceTrainingSceneBox *box=boxes+d;
++                box->ready=gk_terrain_range_bounds(ch->verts,ch->vcount,sizeof(vertex),
++                    ch->indices,ch->icount,rd->index_start,rd->index_count,box->lo,box->hi);
++                ranges+=(unsigned)box->ready;
++            }
++        }
++        gk_logf("SOURCE Geyser indexed terrain range bounds=%u",ranges);
++    }
++    return cells;
+ }
+ /* Same homogeneous X/Y planes as PICA, using the actual matrix chosen by
+  * the original camera. Never reject on near/far given PICA depth conventions. */
