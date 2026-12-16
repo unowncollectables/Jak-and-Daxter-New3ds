@@ -26,7 +26,18 @@ return. Earlier [hardware measurements](phase0/hardware-verdict-build2.md)
 were for a terrain renderer prototype, not this playable build or a
 60 FPS claim.
 
-### Latest private test: 64904
+### Latest private test: 64935
+
+One owner-local ZIP passed the original title → New Game → opening → Geyser
+Rock → native Orb pickup → Field Journal update in a clean Azahar profile.
+This build brings the cutscenes, first-picture intro audio, restored ambience,
+original Orb assets and pickup sound, Field Journal, and terrain culling into
+one tested package. The Beach cutaway's Power Cell is restored; distant water
+still has a visible seam. New 3DS hardware performance and audio sync remain
+unverified for 64935. See the
+[exact package checks and source checkpoints](checkpoints/native-cumulative-64935/README.md).
+
+### Previous private test: 64904
 
 Build 64904 adds the original Geyser Rock pond actor, swimming and jump
 recovery, while keeping 64896's shorter startup stalls. A targeted Azahar
