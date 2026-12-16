@@ -9,6 +9,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <direct.h>
+#include <GL/gl.h>
 static void *qa_open_core(const char *path) {
  return (void*)LoadLibraryExA(path,NULL,LOAD_WITH_ALTERED_SEARCH_PATH);
 }
@@ -37,6 +38,10 @@ struct opt_val { const char *value,*label; };
 struct opt_def { const char *key,*desc,*desc_cat,*info,*info_cat,*category_key; struct opt_val values[128]; const char *default_value; };
 struct options { const void *categories; const struct opt_def *definitions; };
 struct opts_intl { const struct options *us,*local; };
+struct av_info {
+ struct { unsigned base_width,base_height,max_width,max_height; float aspect; } geometry;
+ struct { double fps,sample_rate; } timing;
+};
 
 /* Optional headless GL capture for a second emulator render comparison. */
 typedef void *EGLHandle;
@@ -63,19 +68,65 @@ static struct hw_cb hw;
 static unsigned width=400,height=480;
 #ifndef _WIN32
 static EGLHandle display, surface, context;
-static unsigned tex, ds;
 #endif
-static unsigned fbo;
-static void (*glBindFramebuffer)(unsigned,unsigned);
-static void (*glReadPixels)(int,int,int,int,unsigned,unsigned,void*);
-static void (*glGetIntegerv)(unsigned,int*);
+static unsigned fbo,tex,ds;
+static void (*qa_glBindFramebuffer)(unsigned,unsigned);
+static void (*qa_glReadPixels)(int,int,int,int,unsigned,unsigned,void*);
+static void (*qa_glGetIntegerv)(unsigned,int*);
 static unsigned char *pixels;
 
-#ifndef _WIN32
 static uintptr_t current_fbo(void){return fbo;}
-
-static bool start_gl(void){
- if(!hw.context_reset || hw.context_type!=3) return false;
+#ifdef _WIN32
+static HWND gl_window;
+static HDC gl_dc;
+static HGLRC gl_context;
+static void (*qa_gl_proc(const char *name))(void)
+{
+ PROC p=wglGetProcAddress(name);
+ const uintptr_t n=(uintptr_t)p;
+ if(n==0||n==1||n==2||n==3||n==UINTPTR_MAX){
+  const HMODULE gl=GetModuleHandleW(L"opengl32.dll");
+  p=gl?GetProcAddress(gl,name):NULL;
+ }
+ return (void(*)(void))p;
+}
+static bool qa_start_platform_gl(void)
+{
+ const wchar_t *cls=L"JakAzaharHeadlessQA";
+ HINSTANCE inst=GetModuleHandleW(NULL);
+ WNDCLASSW wc={0};wc.style=CS_OWNDC;wc.lpfnWndProc=DefWindowProcW;
+ wc.hInstance=inst;wc.lpszClassName=cls;
+ if(!RegisterClassW(&wc))return false;
+ gl_window=CreateWindowExW(0,cls,cls,WS_POPUP,0,0,(int)width,(int)height,
+                          NULL,NULL,inst,NULL);
+ if(!gl_window)return false; // no WS_VISIBLE and never shown
+ gl_dc=GetDC(gl_window);
+ if(!gl_dc)return false;
+ PIXELFORMATDESCRIPTOR pfd={.nSize=sizeof pfd,.nVersion=1,
+                           .dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL,
+                           .iPixelType=PFD_TYPE_RGBA,.cColorBits=32,.cDepthBits=24,
+                           .cStencilBits=8,.iLayerType=PFD_MAIN_PLANE};
+ const int pf=ChoosePixelFormat(gl_dc,&pfd);
+ if(!pf||!SetPixelFormat(gl_dc,pf,&pfd))return false;
+ const HGLRC bootstrap=wglCreateContext(gl_dc);
+ if(!bootstrap||!wglMakeCurrent(gl_dc,bootstrap))return false;
+ typedef HGLRC(WINAPI *MakeCore)(HDC,HGLRC,const int*);
+ const MakeCore make=(MakeCore)qa_gl_proc("wglCreateContextAttribsARB");
+ if(!make){wglMakeCurrent(NULL,NULL);wglDeleteContext(bootstrap);return false;}
+ const int attrs[]={0x2091,(int)hw.version_major,0x2092,(int)hw.version_minor,
+                    0x9126,1,0}; // WGL_CONTEXT_CORE_PROFILE_BIT_ARB
+ gl_context=make(gl_dc,NULL,attrs);
+ wglMakeCurrent(NULL,NULL);wglDeleteContext(bootstrap);
+ if(!gl_context||!wglMakeCurrent(gl_dc,gl_context))return false;
+ const char *renderer=(const char*)glGetString(GL_RENDERER);
+ if(!renderer||strstr(renderer,"GDI Generic")||strstr(renderer,"llvmpipe"))return false;
+ fprintf(stderr,"QA renderer OpenGL: %.180s\n",renderer);
+ return true;
+}
+#else
+#define qa_gl_proc eglGetProcAddress
+static bool qa_start_platform_gl(void)
+{
  display=eglGetDisplay(NULL);
  if(!display||!eglInitialize(display,NULL,NULL)||!eglBindAPI(0x30a2)) return false;
  const int attrs[]={0x3033,1,0x3040,8,0x3024,8,0x3023,8,0x3022,8,0x3038};
@@ -86,7 +137,12 @@ static bool start_gl(void){
  const int ctxattrs[]={0x3098,(int)hw.version_major,0x30fb,(int)hw.version_minor,0x30fd,1,0x3038};
  context=eglCreateContext(display,cfg,NULL,ctxattrs);
  if(!surface||!context||!eglMakeCurrent(display,surface,surface,context))return false;
- #define GL_GET(name,ret,...) ret (*name)(__VA_ARGS__)=(void*)eglGetProcAddress(#name); if(!name)return false
+ return true;
+}
+#endif
+static bool start_gl(void){
+ if(!hw.context_reset || hw.context_type!=3||!qa_start_platform_gl())return false;
+ #define GL_GET(name,ret,...) ret (*name)(__VA_ARGS__)=(void*)qa_gl_proc(#name); if(!name)return false
  GL_GET(glGenFramebuffers,void,int,unsigned*);
  GL_GET(glGenTextures,void,int,unsigned*);
  GL_GET(glBindTexture,void,unsigned,unsigned);
@@ -99,12 +155,12 @@ static bool start_gl(void){
  GL_GET(glFramebufferRenderbuffer,void,unsigned,unsigned,unsigned,unsigned);
  GL_GET(glCheckFramebufferStatus,unsigned,unsigned);
  #undef GL_GET
- glBindFramebuffer=(void*)eglGetProcAddress("glBindFramebuffer");
- glReadPixels=(void*)eglGetProcAddress("glReadPixels");
- glGetIntegerv=(void*)eglGetProcAddress("glGetIntegerv");
- if(!glBindFramebuffer||!glReadPixels||!glGetIntegerv)return false;
+ qa_glBindFramebuffer=(void*)qa_gl_proc("glBindFramebuffer");
+ qa_glReadPixels=(void*)qa_gl_proc("glReadPixels");
+ qa_glGetIntegerv=(void*)qa_gl_proc("glGetIntegerv");
+ if(!qa_glBindFramebuffer||!qa_glReadPixels||!qa_glGetIntegerv)return false;
  glGenFramebuffers(1,&fbo);
- glBindFramebuffer(0x8d40,fbo);
+ qa_glBindFramebuffer(0x8d40,fbo);
  glGenTextures(1,&tex);
  glBindTexture(0x0de1,tex);
  glTexParameteri(0x0de1,0x2801,0x2600);glTexParameteri(0x0de1,0x2800,0x2600);
@@ -116,7 +172,7 @@ static bool start_gl(void){
   glFramebufferRenderbuffer(0x8d40,0x821a,0x8d41,ds);
  }
  if(glCheckFramebufferStatus(0x8d40)!=0x8cd5)return false;
- glBindFramebuffer(0x8d40,0);
+ qa_glBindFramebuffer(0x8d40,0);
  pixels=malloc((size_t)width*height*4);
  if(!pixels)return false;
  hw.context_reset();
@@ -124,14 +180,39 @@ static bool start_gl(void){
  return true;
 }
 
-#else
-static bool start_gl(void){return false;}
-#endif
 static char dir[1024],shots[1100];
 static unsigned step,pixfmt,mask,snapshot,forced,seen,quiet;
 static const struct opt_def *opts;
 static int axis_x,axis_y;
 static unsigned times[10000][3],windows;
+static bool live_inputs;
+static unsigned live_id,live_end;
+
+/* A normal controller mailbox in the new replay profile. No memory,
+   scene flags, saves or frame skipping can be controlled through it. */
+static void qa_live_input(void)
+{
+ if(!live_inputs)return;
+ if(live_end&&step>=live_end){
+  mask=0;axis_x=axis_y=0;live_end=0;forced=1;
+ }
+ if(live_end||(step&15u))return;
+ char path[1120],line[128],extra;
+ const int bytes=snprintf(path,sizeof path,"%s/qa-controller.txt",dir);
+ if(bytes<=0||(size_t)bytes>=sizeof path)return;
+ FILE *f=fopen(path,"rb");
+ if(!f)return;
+ const bool read=fgets(line,sizeof line,f)!=NULL;
+ fclose(f);
+ if(!read||!strchr(line,'\n'))return;
+ unsigned id,bits,ticks;int x,y;
+ if(sscanf(line,"%u %x %u %d %d %c",&id,&bits,&ticks,&x,&y,&extra)!=5||
+    id<=live_id||id>1000u||bits>0xffffu||!ticks||ticks>600u||
+    x< -32767||x>32767||y< -32767||y>32767||step>UINT32_MAX-ticks)return;
+ live_id=id;live_end=step+ticks;mask=bits;axis_x=x;axis_y=y;
+ fprintf(stderr,"QA PAD id=%u step=%u mask=%x frames=%u x=%d y=%d\n",id,step,bits,ticks,x,y);
+}
+
 static atomic_uint unmapped_accesses,guest_exceptions;
 enum { MAX_UNMAPPED_ACCESS=128, MAX_GUEST_EXCEPTION=3 };
 static bool fault_budget_exceeded(void) {
@@ -156,13 +237,9 @@ static bool env_cb(unsigned cmd,void*p) {
  case 10: pixfmt=*(unsigned*)p;return true;
  
  case 14: {
-#ifdef _WIN32
-  return false; // This runner deliberately tests only the software renderer.
-#else
   if(!use_gl)return false;
   struct hw_cb*c=p;if(c->context_type!=3)return false;
-  c->get_current_framebuffer=current_fbo;c->get_proc_address=eglGetProcAddress;hw=*c;return true;
-#endif
+  c->get_current_framebuffer=current_fbo;c->get_proc_address=qa_gl_proc;hw=*c;return true;
  }
  case 56: *(unsigned*)p=3;return true;
  case 11: case 18: case 37: case 51: case 55:return true;
@@ -194,9 +271,9 @@ static void video(const void*d,unsigned w,unsigned h,size_t pitch) {
  if(!forced&&(!snapshot||step%snapshot))return;
  forced=0;
  if(gl_frame){
-  int old=0;glGetIntegerv(0x8caa,&old);glBindFramebuffer(0x8ca8,fbo);
-  glReadPixels(0,0,w,h,0x1908,0x1401,pixels);
-  glBindFramebuffer(0x8ca8,(unsigned)old);d=pixels;pitch=w*4;
+  int old=0;qa_glGetIntegerv(0x8caa,&old);qa_glBindFramebuffer(0x8ca8,fbo);
+  qa_glReadPixels(0,0,w,h,0x1908,0x1401,pixels);
+  qa_glBindFramebuffer(0x8ca8,(unsigned)old);d=pixels;pitch=w*4;
  }
  char p[1200];snprintf(p,sizeof p,"%s/f%06u.ppm",shots,step);FILE*f=fopen(p,"wb");if(!f)return;
  fprintf(f,"P6\n%u %u\n255\n",w,h);
@@ -213,8 +290,60 @@ static void video(const void*d,unsigned w,unsigned h,size_t pitch) {
  }
  fclose(f);
 }
-static void audio(int16_t l,int16_t r){}
-static size_t batch(const int16_t*d,size_t n){return n;}
+/* Optional owner-local PCM capture, paired to emulator frames. This
+ * measures actual callback output rather than assuming that a voice
+ * queue receipt implies audible, synchronized sound. */
+static FILE *audio_pcm,*audio_steps;
+static uint64_t audio_frames,audio_previous;
+static unsigned audio_peak;
+static const uint64_t audio_limit=UINT64_C(100000000);
+static size_t batch(const int16_t *d,size_t n)
+{
+ if(!audio_pcm||!d||n>audio_limit-audio_frames)return n;
+ const size_t wrote=fwrite(d,sizeof(*d)*2u,n,audio_pcm);
+ for(size_t i=0;i<wrote*2u;i++){
+  const int32_t v=d[i];
+  const unsigned a=(unsigned)(v<0?-v:v);
+  if(a>audio_peak)audio_peak=a;
+ }
+ audio_frames+=wrote;
+ return n;
+}
+static void audio(int16_t l,int16_t r){const int16_t lr[]={l,r};(void)batch(lr,1);}
+static int audio_begin(void *lib)
+{
+ const char *want=getenv("QA_AUDIO_CAPTURE");
+ if(!want||strcmp(want,"1"))return 0;
+ void (*get_av)(struct av_info *)=(void(*)(struct av_info*))qa_fn(lib,"retro_get_system_av_info");
+ struct av_info av={0};
+ if(!get_av)return 1;
+ get_av(&av);
+ if(!(av.timing.sample_rate>=8000.0&&av.timing.sample_rate<=192000.0))return 1;
+ char p[1200];
+ snprintf(p,sizeof p,"%s/azahar-audio.s16le",dir);
+ audio_pcm=fopen(p,"wbx");
+ snprintf(p,sizeof p,"%s/azahar-audio-steps.csv",dir);
+ audio_steps=fopen(p,"wx");
+ if(!audio_pcm||!audio_steps)return 1;
+ fprintf(audio_steps,"sample_rate=%.9g,channels=2\nstep,first_sample,end_sample,peak\n",av.timing.sample_rate);
+ fprintf(stderr,"QA CAPTURE audio rate %.9g channels 2\n",av.timing.sample_rate);
+ return 0;
+}
+static void audio_end_step(void)
+{
+ if(!audio_steps)return;
+ fprintf(audio_steps,"%u,%llu,%llu,%u\n",step,(unsigned long long)audio_previous,
+         (unsigned long long)audio_frames,audio_peak);
+ audio_previous=audio_frames;
+ audio_peak=0;
+ if(!(step%240u)){fflush(audio_pcm);fflush(audio_steps);}
+}
+static void audio_finish(void)
+{
+ if(audio_pcm)fclose(audio_pcm);
+ if(audio_steps)fclose(audio_steps);
+ audio_pcm=audio_steps=NULL;
+}
 static void poll(void){}
 static int16_t input(unsigned p,unsigned d,unsigned i,unsigned id) {
  if(p)return 0;
@@ -243,7 +372,7 @@ int main(int argc,char**argv) {
  }
 #endif
  snprintf(dir,sizeof dir,"%s",argv[3]);snprintf(shots,sizeof shots,"%s/shots",dir);qa_mkdir(shots);
- use_gl=getenv("QA_GL")!=NULL;snapshot=atoi(argv[6]);quiet=getenv("QA_QUIET")!=NULL;
+ use_gl=getenv("QA_GL")!=NULL;snapshot=atoi(argv[6]);quiet=getenv("QA_QUIET")!=NULL;live_inputs=getenv("QA_LIVE_INPUT")!=NULL;
  FILE*k=fopen(argv[5],"r");
  if(k){while(windows<10000&&fscanf(k,"%u %u %x",&times[windows][0],&times[windows][1],&times[windows][2])==3)windows++;fclose(k);}
  void*lib=qa_open_core(argv[1]);if(!lib){qa_core_error(argv[1]);return 3;}
@@ -257,13 +386,16 @@ int main(int argc,char**argv) {
  if(nonce)fprintf(stderr,"QA EXEC nonce=%s cxi_sha256=%s\n",nonce,digest);
  if(use_gl && !start_gl()){fputs("QA GL failed\n",stderr);return 7;}
  if(getenv("QA_AUTOCLOSE")) {
+  if(audio_begin(lib)){fputs("QA cannot start audio capture\n",stderr);audio_finish();return 14;}
   GET(retro_run)
   const char *stall_path=getenv("QA_STALL_LOG");
   TitleStallGuard guard={.enabled=stall_path!=NULL};
   long stall_offset=0;bool stalled=false;
   for(step=0;step<(unsigned)atoi(argv[4]);step++){
+   qa_live_input();
    if(step+1==(unsigned)atoi(argv[4]))forced=1;
    ((void(*)(void))retro_run)();
+   audio_end_step();
    if(stall_path && (step%100u)==0u && title_stall_poll(&guard,stall_path,&stall_offset)){
     fprintf(stderr,"QA STOP known repeated title stall at frame %u: %s (%u receipts)\n",
             step,guard.signature,guard.consecutive);
@@ -273,8 +405,10 @@ int main(int argc,char**argv) {
   }
   if(fault_budget_exceeded()){
    fprintf(stderr,"QA STOP repeated guest fault at frame %u\n",step);
+   audio_finish();
    return 13;
   }
+  audio_finish();
   fprintf(stderr,"QA END frames displayed %u\n",seen);
   CALL(retro_unload_game);CALL(retro_deinit);return stalled?12:(seen?0:8);
  }

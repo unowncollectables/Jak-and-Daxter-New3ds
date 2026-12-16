@@ -1,0 +1,156 @@
+
+gkfn__x28method_x20kill_bang_x20entity_actor_x29:
+	push {r4, r5, r6, lr}
+.Lgk2431_0:
+.Lgk2431_1:
+	mov r4, r0
+.Lgk2431_2:
+	add r12, r10, r4
+	ldr r3, [r12, #20]
+.Lgk2431_3:
+	add r12, r10, r3
+	ldr r0, [r12, #12]
+.Lgk2431_4:
+.Lgk2431_5:
+	mov r3, r11
+.Lgk2431_6:
+	cmp r0, r3
+	beq .Lgk2431_15
+.Lgk2431_7:
+.Lgk2431_8:
+	mov r5, r0
+	mov r1, r4
+	bl gk_source_actor_deactivate
+	mov r3, r0
+	mov r0, r5
+	cmp r3, #0
+	beq .Lgk2431_15
+.Lgk2431_9:
+.Lgk2431_10:
+.Lgk2431_11:
+	add r12, r10, r3
+	blx r12
+.Lgk2431_12:
+.Lgk2431_13:
+.Lgk2431_14:
+	b .Lgk2431_22
+.Lgk2431_15:
+	ldr r12, =__gk_symoff_entity_deactivate_handler
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk2431_16:
+.Lgk2431_17:
+	mov r1, r4
+.Lgk2431_18:
+.Lgk2431_19:
+	add r12, r10, r3
+	blx r12
+.Lgk2431_20:
+.Lgk2431_21:
+.Lgk2431_22:
+.Lgk2431_23:
+	mov r0, r4
+.Lgk2431_24:
+.Lgk2431_25:
+	pop {r4, r5, r6, pc}
+
+
+.Lgk2740_215:
+	push {r0-r3}
+	mov r0, r7
+	add r12, r10, r7
+	ldr r1, [r12, #48]
+	mov r2, #0
+	bl gk_source_crate_layout_probe
+	pop {r0-r3}
+	add r12, r10, r7
+	str r3, [r12, #220]
+.Lgk2740_216:
+.Lgk2740_217:
+	add r12, r10, r7
+	str r0, [r12, #224]
+.Lgk2740_218:
+.Lgk2740_219:
+	add r12, r10, r7
+	ldr r3, [r12, #140]
+.Lgk2740_220:
+	add r12, r10, r3
+	ldr r3, [r12, #4]
+.Lgk2740_221:
+.Lgk2740_222:
+	ldr r2, =0x8
+.Lgk2740_223:
+	cmp r3, r2
+	bne .Lgk2740_238
+.Lgk2740_224:
+	ldr r12, =__gk_symoff_crate_buzzer
+	add r12, r12, r11
+	ldr r3, [r10, r12]
+.Lgk2740_225:
+	add r12, r10, r7
+	str r3, [r12, #-4]
+.Lgk2740_226:
+	add r12, r10, r7
+	ldr r3, [r12, #220]
+.Lgk2740_227:
+	ldr r12, =__gk_symoff_wood
+	add r2, r12, r11
+.Lgk2740_228:
+	cmp r3, r2
+	bne .Lgk2740_235
+.Lgk2740_229:
+	ldr r12, =__gk_symoff_iron
+	add r3, r12, r11
+.Lgk2740_230:
+	add r12, r10, r7
+	str r3, [r12, #220]
+.Lgk2740_231:
+	ldr r12, =__gk_symoff_iron
+	add r3, r12, r11
+.Lgk2740_232:
+	add r12, r10, r7
+	str r3, [r12, #224]
+.Lgk2740_233:
+.Lgk2740_234:
+	b .Lgk2740_236
+.Lgk2740_235:
+	mov r3, r11
+.Lgk2740_236:
+.Lgk2740_237:
+	b .Lgk2740_249
+.Lgk2740_238:
+	add r12, r10, r7
+	ldr r3, [r12, #220]
+.Lgk2740_239:
+	ldr r12, =__gk_symoff_iron
+	add r2, r12, r11
+.Lgk2740_240:
+	cmp r3, r2
+	bne .Lgk2740_247
+.Lgk2740_241:
+	ldr r12, =__gk_symoff_wood
+	add r3, r12, r11
+.Lgk2740_242:
+	add r12, r10, r7
+	str r3, [r12, #220]
+.Lgk2740_243:
+	ldr r12, =__gk_symoff_wood
+	add r3, r12, r11
+.Lgk2740_244:
+	add r12, r10, r7
+	str r3, [r12, #224]
+.Lgk2740_245:
+.Lgk2740_246:
+	b .Lgk2740_248
+.Lgk2740_247:
+	mov r3, r11
+.Lgk2740_248:
+.Lgk2740_249:
+	push {r0-r3}
+	mov r0, r7
+	add r12, r10, r7
+	ldr r1, [r12, #48]
+	mov r2, #1
+	bl gk_source_crate_layout_probe
+	pop {r0-r3}
+.Lgk2740_250:

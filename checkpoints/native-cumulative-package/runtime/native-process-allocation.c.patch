@@ -1,0 +1,360 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -457,10 +457,13 @@
+  * shift is self-consistent; the allocation grows by the same 4 so
+  * the last field stays in bounds. */
+ uint32_t gk_stack_news; /* Build 83: (new 'stack ...) calls served from the frame */
+-static uint32_t new_object_sized(uint32_t type_off, uint32_t req, uint32_t allocation);
+-static uint32_t bridge_new_method(uint32_t allocation, uint32_t type_off)
++static uint32_t new_object_sized(uint32_t type_off, uint32_t req, uint32_t allocation, uint32_t owner);
++extern uint32_t bridge_new_method(uint32_t allocation,uint32_t type_off);
++extern uint32_t bridge_object_new(uint32_t allocation,uint32_t type_off,uint32_t size);
++extern uint32_t bridge_basic_copy(uint32_t obj,uint32_t heap);
++uint32_t gk_new_method_owned(uint32_t allocation,uint32_t type_off,uint32_t owner)
+ {
+-	return new_object_sized(type_off, 0u, allocation);
++	return new_object_sized(type_off,0u,allocation,owner);
+ }
+ 
+ /* Build 76: `object`'s new method is the GOAL kernel's alloc_heap_object
+@@ -470,13 +473,25 @@
+  * array ran past its block and cut the global free list into a cycle
+  * (play then hung in gk_heap_alloc). basic/structure keep the 2-arg
+  * bridge (new_basic ignores its size arg, as in the GOAL kernel). */
+-static uint32_t bridge_object_new(uint32_t allocation, uint32_t type_off, uint32_t size)
++uint32_t gk_object_new_owned(uint32_t allocation,uint32_t type_off,uint32_t size,uint32_t owner)
+ {
+-	return new_object_sized(type_off, size, allocation);
++	return new_object_sized(type_off,size,allocation,owner);
+ }
+ 
+ static int type_is_a(uint32_t child_off, uint32_t parent_off);
+-static uint32_t new_object_sized(uint32_t type_off, uint32_t req, uint32_t allocation)
++static uint32_t process_heap_cell(void)
++{
++	static uint32_t cell;
++	if(!cell){
++		const int i=gk_sym_index("process");
++		if(i>=0)cell=sym_cell_off(i);
++	}
++	return cell;
++}
++/* The original relocate assumes that 'process shapes, particles and
++ * skeletons are inline in this owner. Global allocations appeared to
++ * work until that relocation added the same offset to their pointers. */
++static uint32_t new_object_sized(uint32_t type_off,uint32_t req,uint32_t allocation,uint32_t owner)
+ {
+ 	if (type_off < GK_TYPE_OFF ||
+ 	    type_off >= GK_TYPE_OFF + GK_TYPE_REGION ||
+@@ -487,6 +502,37 @@
+ 	}
+ 	gk_type_obj* t = type_obj(type_off);
+ 	uint32_t size = (req > t->size) ? req : t->size;
++	if(allocation==process_heap_cell()&&allocation!=0u&&
++	   owner>=GK_STATIC_OFF+4u&&owner<=GK_EE_SIZE-88u&&!(owner&3u))
++	{
++		uint32_t kind,base,top,cur;
++		memcpy(&kind,gk_ee_base+owner-4u,4);
++		memcpy(&base,gk_ee_base+owner+76u,4);
++		memcpy(&top,gk_ee_base+owner+80u,4);
++		memcpy(&cur,gk_ee_base+owner+84u,4);
++		static uint32_t process;
++		if(!process)process=gk_type_offset("process");
++		if(process&&kind>=GK_TYPE_OFF&&kind<GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ&&
++		   !( (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ )&&type_is_a(kind,process)&&
++		   base>=owner+88u&&base<=cur&&cur<=top&&top<=GK_EE_SIZE)
++		{
++			const uint32_t span=size<=GK_EE_SIZE-15u?(size+15u)&~15u:0u;
++			if(size<4u||!span||span>=top-cur){
++				static unsigned refused;
++				if(refused++<16u)gk_logf("SOURCE process heap full owner=%lx size=%lu remain=%lu",
++				    (unsigned long)owner,(unsigned long)size,(unsigned long)(top-cur));
++				return 0;
++			}
++			const uint32_t end=cur+span;
++			memset(gk_ee_base+cur,0,span);
++			memcpy(gk_ee_base+cur,&type_off,4);
++			memcpy(gk_ee_base+owner+84u,&end,4);
++			static unsigned reported;
++			if(reported++<30u)gk_logf("SOURCE original process heap owner=%lx obj=%lx size=%lu",
++			    (unsigned long)owner,(unsigned long)(cur+4u),(unsigned long)span);
++			return cur+4u;
++		}
++	}
+ 	/* Build 83: (new 'stack ...) passes the address of a frame variable as
+ 	 * the allocation, not a heap symbol (goalc compile_stack_new; the
+ 	 * kernel's alloc_from_heap falls through to "treat it as a stack
+@@ -595,6 +641,69 @@
+ 	if(source_actor_span(p,4))memcpy(&v,gk_ee_base+p,4);
+ 	return v;
+ }
++
++/* A level link must still own its native process before dispatch.
++ * Recycled slots and stale links are cleared by the original
++ * entity-deactivate-handler, never executed as callbacks. */
++uint32_t gk_source_actor_deactivate(uint32_t proc,uint32_t ent)
++{
++	const uint32_t link=source_actor_word(ent+20u);
++	const uint32_t process=gk_type_offset("process"),type=gk_type_offset("type");
++	uint32_t kind=source_actor_word(proc-4u);
++	const uint32_t holder=source_actor_word(proc+20u),back=source_actor_word(proc+48u);
++	const uint32_t first=kind;
++	uint32_t result=0;
++	if(source_actor_span(ent,56u)&&source_actor_span(proc,52u)&&
++	   source_actor_span(link,64u)&&source_actor_word(link+8u)==ent&&
++	   source_actor_word(link+12u)==proc&&back==ent&&source_actor_word(holder)==proc)
++	{
++		for(unsigned depth=0;depth<32u;++depth)
++		{
++			if(!process||!type||kind<GK_TYPE_OFF||
++			   kind>=GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ||
++			   (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ||
++			   source_actor_word(kind-4u)!=type||!type_is_a(kind,process))break;
++			const char *class_name=gk_type_names[(kind-GK_TYPE_OFF)/GK_TYPE_OBJSZ];
++			char name[128];
++			const int n=snprintf(name,sizeof name,"(method deactivate %s)",class_name);
++			if(n>0&&(size_t)n<sizeof name)result=gk_func_value(name);
++			if(result)break;
++			const uint32_t parent=type_obj(kind)->parent;
++			if(parent==kind)break;
++			kind=parent;
++		}
++	}
++	static unsigned reports;
++	if(!result&&reports++<24u)
++		gk_logf("SOURCE stale native actor link aid=%lu owner=%lx type=%lx holder=%lx back=%lx ent=%lx",
++		        (unsigned long)source_actor_word(ent+44u),(unsigned long)proc,
++		        (unsigned long)first,(unsigned long)holder,(unsigned long)back,(unsigned long)ent);
++	return result;
++}
++
++/* Narrow replay provenance for the material tag that replaced a
++ * neighboring process header. Never write to the process or its pool. */
++void gk_source_crate_layout_probe(uint32_t proc,uint32_t ent,unsigned phase)
++{
++	static unsigned reports;
++	const uint32_t crate=gk_type_offset("crate");
++	const uint32_t kind=source_actor_word(proc-4u);
++	if(reports>=48u||!crate||!source_actor_span(proc,256u)||
++	   !source_actor_span(ent,56u)||source_actor_word(proc+48u)!=ent||
++	   kind<GK_TYPE_OFF||kind>=GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ||
++	   (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ||!type_is_a(kind,crate))return;
++	const uint32_t holder=source_actor_word(proc+20u);
++	if(!source_actor_span(holder,12u)||source_actor_word(holder)!=proc)return;
++	const uint32_t next=source_actor_word(source_actor_word(holder+8u));
++	const uint32_t prev=source_actor_word(source_actor_word(holder+4u));
++	++reports;
++	gk_logf("TRACE native crate aid=%lu phase=%u self=%lx prev=%lx next=%lx next-tag=%lx bytes=%lu base=%lx cur=%lx end=%lx material=%lx",
++	        (unsigned long)source_actor_word(ent+44u),phase,(unsigned long)proc,
++	        (unsigned long)prev,(unsigned long)next,(unsigned long)source_actor_word(next-4u),
++	        (unsigned long)source_actor_word(proc+68u),(unsigned long)source_actor_word(proc+76u),
++	        (unsigned long)source_actor_word(proc+84u),(unsigned long)source_actor_word(proc+80u),
++	        (unsigned long)source_actor_word(proc+220u));
++}
+ uint32_t gk_source_training_valid_actor(uint32_t kind,uint32_t proc,uint32_t entity)
+ {
+ 	const uint32_t process=gk_type_offset("process"),type=gk_type_offset("type");
+@@ -621,8 +730,10 @@
+ 	  if(gk_func_table[i]==addr&&!strncmp(gk_func_names[i],prefix,sizeof(prefix)-1u))
+ 	  {
+ 	    static unsigned reports;
+-	    if(reports++<24u)gk_logf("SOURCE original Training actor admitted: AID=%lu %s",
+-	                             (unsigned long)source_actor_word(entity+44),gk_func_names[i]);
++	    if(reports++<64u)gk_logf("SOURCE original Training actor admitted: AID=%lu %s proc=%lx alloc=%lu end=%lx",
++	                             (unsigned long)source_actor_word(entity+44),gk_func_names[i],
++	                             (unsigned long)proc,(unsigned long)source_actor_word(proc+68u),
++	                             (unsigned long)source_actor_word(proc+80u));
+ 	    return 1;
+ 	  }
+ 	return 0;
+@@ -645,6 +756,173 @@
+ 	return p;
+ }
+ 
++/* The native ABI now transports the original collector's low and
++ * high handle words separately. Validate the existing process rather
++ * than extracting a new PID from whatever reused the same slot. The
++ * stock game-info method below this bridge still owns both counts. */
++uint32_t gk_source_money_process_handle(uint32_t slot,uint32_t pid)
++{
++    if(!pid||!source_actor_span(slot,4))return GK_SYMTAB_OFF;
++    const uint32_t p=source_actor_word(slot);
++    if(!source_actor_span(p,52)||source_actor_word(p+20u)!=slot||
++       source_actor_word(p+36u)!=pid)return GK_SYMTAB_OFF;
++    const uint32_t kind=source_actor_word(p-4u);
++    const uint32_t type=gk_type_offset("type"),process=gk_type_offset("process");
++    if(!type||!process||kind<GK_TYPE_OFF||kind>=GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ||
++       (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ||source_actor_word(kind-4u)!=type||
++       !type_is_a(kind,process))return GK_SYMTAB_OFF;
++    return p;
++}
++
++
++/* A shipped logo transition can leave the active previous part ahead of
++ * the now-needed adjacent part at equal playback priority. We repair
++ * only that proven stale queue ordering and let the stock buffer update
++ * do the eviction, unlock, and art link. No chunk is skipped or forged. */
++
++/* The real early-START trace exposed all three stock records: rendered
++ * part, previous locked part, then the newly demanded part. Preserve
++ * the active slot and move only the demanded request ahead of stale data. */
++static bool source_logo_expose_demanded_part(uint32_t ctl,uint32_t nm)
++{
++    const uint32_t r0=ctl+12u,r1=ctl+60u,r2=ctl+108u;
++    const uint32_t record=gk_type_offset("spool-anim");
++    const uint32_t bc=gk_type_offset("external-art-control");
++    const uint32_t bt=gk_type_offset("external-art-buffer");
++    const int act=gk_sym_index("active"),locked=gk_sym_index("locked");
++    if(!record||!bc||!bt||act<0||locked<0||source_actor_word(ctl-4u)!=bc)return false;
++    const uint32_t current=source_actor_word(r0+24u);
++    if(current<1u||current>=14u||source_actor_word(r1+24u)!=current-1u||
++       source_actor_word(r2+24u)!=current+1u)return false;
++    const uint32_t slot=source_actor_word(ctl+156u),pid=source_actor_word(ctl+160u);
++    if(gk_source_money_process_handle(slot,pid)==GK_SYMTAB_OFF)return false;
++    for(unsigned i=0;i<3u;++i){
++        const uint32_t r=ctl+12u+48u*i;
++        if(source_actor_word(r)!=record||source_actor_word(r+16u)!=nm||
++           source_actor_word(r+28u)!=0xc1a00000u||
++           source_actor_word(r+32u)!=slot||source_actor_word(r+36u)!=pid)return false;
++    }
++    uint32_t active_buffer=0,stale_buffer=0;
++    for(unsigned i=0;i<2u;++i){
++        const uint32_t b=source_actor_word(ctl+4u*i);
++        if(!source_actor_span(b,104u)||source_actor_word(b-4u)!=bt||
++           source_actor_word(b+44u)!=nm||source_actor_word(b+64u)!=nm||
++           source_actor_word(b+52u)!=slot||source_actor_word(b+56u)!=pid||
++           source_actor_word(b+76u)!=slot||source_actor_word(b+80u)!=pid)continue;
++        const uint32_t part=source_actor_word(b+68u),state=source_actor_word(b+8u);
++        if(part!=source_actor_word(b+48u)||!source_actor_span(source_actor_word(b+96u),32))continue;
++        if(part==current&&state==sym_cell_off(act)&&
++           source_actor_word(b+12u)==GK_SYMTAB_OFF)active_buffer=b;
++        if(part==current-1u&&state==sym_cell_off(locked)&&
++           source_actor_word(b+12u)==GK_SYMTAB_OFF+8u)stale_buffer=b;
++    }
++    if(!active_buffer||!stale_buffer||source_actor_word(active_buffer+4u)!=stale_buffer||
++       source_actor_word(stale_buffer+4u)!=active_buffer)return false;
++    uint8_t old[48];
++    memcpy(old,gk_ee_base+r1,sizeof old);
++    memcpy(gk_ee_base+r1,gk_ee_base+r2,sizeof old);
++    memcpy(gk_ee_base+r2,old,sizeof old);
++    gk_logf("SOURCE original logo demand exposed: active=%lu stale=%lu needed=%lu",
++            (unsigned long)current,(unsigned long)(current-1u),(unsigned long)(current+1u));
++    return true;
++}
++
++void gk_source_logo_playback_queue(uint32_t ctl)
++{
++    if(!source_actor_span(ctl,192)||source_actor_word(ctl+168u))return;
++    const uint32_t nm=source_actor_word(ctl+172u);
++    if(!source_actor_span(nm,17)||source_actor_word(nm)!=12u||
++       memcmp(gk_ee_base+nm+4u,"logo-intro-2",12)!=0)return;
++    if(source_logo_expose_demanded_part(ctl,nm))return;
++    const uint32_t rec0=ctl+12u, rec1=ctl+60u;
++    const uint32_t old_part=source_actor_word(rec0+24u);
++    const uint32_t next_part=source_actor_word(rec1+24u);
++    /* The original logo-intro-2 has 15 parts, numbered 0..14.
++     * After repairing 1->2 the same live obstruction recurred at 2->3.
++     * Accept only in-range sequential parts of this exact stream.
++     * The full typed owner, reservation, status and priority checks below still apply. */
++    if(old_part>=14u||next_part!=old_part+1u)return;
++    if(source_actor_word(rec0+16u)!=nm||source_actor_word(rec1+16u)!=nm||
++       source_actor_word(rec0+28u)!=0xc1a00000u||source_actor_word(rec1+28u)!=0xc1a00000u)return;
++    const uint32_t slot=source_actor_word(ctl+156u), pid=source_actor_word(ctl+160u);
++    if(source_actor_word(rec0+32u)!=slot||source_actor_word(rec1+32u)!=slot||
++       source_actor_word(rec0+36u)!=pid||source_actor_word(rec1+36u)!=pid||
++       gk_source_money_process_handle(slot,pid)==GK_SYMTAB_OFF)return;
++    const uint32_t bc=gk_type_offset("external-art-control"), bt=gk_type_offset("external-art-buffer");
++    const uint32_t record=gk_type_offset("spool-anim");
++    const int active=gk_sym_index("active"), locked=gk_sym_index("locked");
++    if(!bc||!bt||!record||active<0||locked<0||source_actor_word(ctl-4u)!=bc||
++       source_actor_word(rec0)!=record||source_actor_word(rec1)!=record)return;
++    uint32_t prev=0, next=0;
++    for(unsigned i=0;i<2;++i){
++        const uint32_t bf=source_actor_word(ctl+4u*i);
++        if(!source_actor_span(bf,104)||source_actor_word(bf-4u)!=bt||
++           source_actor_word(bf+44u)!=nm||source_actor_word(bf+64u)!=nm||
++           source_actor_word(bf+52u)!=slot||source_actor_word(bf+56u)!=pid||
++           source_actor_word(bf+76u)!=slot||source_actor_word(bf+80u)!=pid)continue;
++        const uint32_t part=source_actor_word(bf+68u), status=source_actor_word(bf+8u);
++        if(part!=source_actor_word(bf+48u)||!source_actor_span(source_actor_word(bf+96u),32))continue;
++        if(part==old_part&&status==sym_cell_off(active)&&source_actor_word(bf+12u)==GK_SYMTAB_OFF)prev=bf;
++        if(part==next_part&&status==sym_cell_off(locked)&&source_actor_word(bf+12u)==GK_SYMTAB_OFF+8u)next=bf;
++    }
++    if(!prev||!next||source_actor_word(prev+4u)!=next||source_actor_word(next+4u)!=prev)return;
++    uint8_t old[48];
++    memcpy(old,gk_ee_base+rec0,sizeof old);
++    memcpy(gk_ee_base+rec0,gk_ee_base+rec1,sizeof old);
++    memcpy(gk_ee_base+rec1,old,sizeof old);
++    gk_logf("SOURCE original logo chunk %lu promoted ahead of its stale older playback part",
++            (unsigned long)next_part);
++}
++
++/* Let a genuine stock next-part request replace an older, no
++ * longer buffered record when the original three-slot queue is full
++ * of equal-priority prior parts. The stock spool-push still inserts it. */
++void gk_source_logo_make_request_space(uint32_t ctl,uint32_t name,uint32_t next,
++                                      uint32_t proc,uint32_t priority)
++{
++    if(priority!=0xc1a00000u||next<3u||next>=15u||
++       !source_actor_span(ctl,192u)||!source_actor_span(name,17u)||
++       source_actor_word(name)!=12u||memcmp(gk_ee_base+name+4u,"logo-intro-2",13u)||
++       source_actor_word(ctl+172u)!=name||source_actor_word(ctl+168u))return;
++    const uint32_t owner=source_actor_word(ctl+156u),pid=source_actor_word(ctl+160u);
++    if(!source_actor_span(proc,52)||gk_source_money_process_handle(owner,pid)!=proc)return;
++    const uint32_t kind=gk_type_offset("external-art-control"),
++                   record=gk_type_offset("spool-anim"),buffer=gk_type_offset("external-art-buffer");
++    const int active=gk_sym_index("active"),locked=gk_sym_index("locked");
++    if(!kind||!record||!buffer||active<0||locked<0||
++       source_actor_word(ctl-4u)!=kind)return;
++    for(unsigned i=0;i<3u;++i){
++        const uint32_t q=ctl+12u+48u*i;
++        if(source_actor_word(q)!=record||source_actor_word(q+16u)!=name||
++           source_actor_word(q+24u)!=next-1u-i||source_actor_word(q+28u)!=priority||
++           source_actor_word(q+32u)!=owner||source_actor_word(q+36u)!=pid)return;
++    }
++    uint32_t current=0,previous=0;
++    for(unsigned i=0;i<2u;++i){
++        const uint32_t buf=source_actor_word(ctl+i*4u);
++        if(!source_actor_span(buf,104u)||source_actor_word(buf-4u)!=buffer||
++           source_actor_word(buf+44u)!=name||source_actor_word(buf+64u)!=name||
++           source_actor_word(buf+52u)!=owner||source_actor_word(buf+56u)!=pid||
++           source_actor_word(buf+76u)!=owner||source_actor_word(buf+80u)!=pid||
++           !source_actor_span(source_actor_word(buf+96u),32u))return;
++        const uint32_t part=source_actor_word(buf+68u);
++        if(part!=source_actor_word(buf+48u))return;
++        if(part==next-1u&&source_actor_word(buf+8u)==sym_cell_off(active)&&
++           source_actor_word(buf+12u)==GK_SYMTAB_OFF)current=buf;
++        if(part==next-2u&&source_actor_word(buf+8u)==sym_cell_off(locked)&&
++           source_actor_word(buf+12u)==GK_SYMTAB_OFF+8u)previous=buf;
++    }
++    if(!current||!previous||source_actor_word(current+4u)!=previous||
++       source_actor_word(previous+4u)!=current)return;
++    const uint32_t r2=ctl+108u;
++    const uint32_t faux=GK_SYMTAB_OFF,lowest=0x4cbebc20u,zero=0;
++    memcpy(gk_ee_base+r2+16u,&faux,4);
++    memcpy(gk_ee_base+r2+28u,&lowest,4);
++    memcpy(gk_ee_base+r2+32u,&faux,4);
++    memcpy(gk_ee_base+r2+36u,&zero,4);
++    gk_logf("SOURCE title art slot freed for original requested part %lu",(unsigned long)next);
++}
++
+ static void types_build(void)
+ {
+ 	uint32_t type_of_type = gk_type_offset("type");
+@@ -2396,13 +2674,13 @@
+  * B77 left it unset, so (copy *walk-mods* 'global) got #f back and the
+  * following field stores landed in the symbol table (harmless under
+  * header addressing, but in the PS2 layout they zeroed gk-catch-begin). */
+-static uint32_t bridge_basic_copy(uint32_t obj, uint32_t heap)
++uint32_t gk_basic_copy_owned(uint32_t obj,uint32_t heap,uint32_t owner)
+ {
+-	(void)heap;
+ 	if (obj < 8u || obj >= GK_EE_SIZE)
+ 		return GK_SYMTAB_OFF;
+ 	uint32_t type_off = ee32(obj - 4u);
+-	uint32_t n = new_object_sized(type_off, 0u, GK_SYMTAB_OFF + 2u * GK_SYM_SLOT);
++	const uint32_t allocation=heap==process_heap_cell()?heap:GK_SYMTAB_OFF+2u*GK_SYM_SLOT;
++	uint32_t n = new_object_sized(type_off,0u,allocation,owner);
+ 	if (!n)
+ 		return GK_SYMTAB_OFF;
+ 	uint32_t size = type_obj(type_off)->size;
