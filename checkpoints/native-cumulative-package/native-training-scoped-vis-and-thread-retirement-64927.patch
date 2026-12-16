@@ -1,0 +1,177 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -666,6 +666,8 @@
+ /* The stock kernel first sets this symbol to nothing, then the entity
+  * module replaces it. The ARM corpus omitted the latter definition:
+  * returning an actor to its pool left the level link permanently occupied. */
++static void gt_entity_process_retiring(uint32_t proc);
++
+ static void gk_source_entity_deactivate_handler(uint32_t proc,uint32_t ent)
+ {
+     const uint32_t kind=source_actor_word(ent-4u), actor=gk_type_offset("entity-actor");
+@@ -674,6 +676,10 @@
+        kind<GK_TYPE_OFF||kind>=GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ||
+        (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ||!type_is_a(kind,actor))return;
+     if(gk_entity_unlink_process(gk_ee_base+link,64u,ent,proc,GK_SYMTAB_OFF)){
++        /* A repaired stale entity link may point at a healthy process
++         * recycled for a different entity. Never retire that owner. */
++        if(source_actor_span(proc,52u)&&source_actor_word(proc+48u)==ent)
++            gt_entity_process_retiring(proc);
+         const uint32_t aid=source_actor_word(ent+44u);
+         static unsigned track_count;
+         if((aid==17601u||aid==17603u)&&track_count++<24u)
+@@ -2187,7 +2193,7 @@
+ /* Actor resumes are now driven by the original visibility list. Geyser Rock
+  * has 152 authored objects before kernel/player/ambient threads. Slots are
+  * metadata only; each 64 KiB ARM stack is still allocated on its first use. */
+-#define GT_MAX        192
++#define GT_MAX        256
+ #define GT_STACK      (64u * 1024u)
+ #define TH_PROCESS    GKF(8u)   /* thread fields (type-relative, Build 78: GKF) */
+ #define TH_PC         GKF(24u)
+@@ -2209,7 +2215,7 @@
+ 	int live;             /* ctx holds a suspended thread */
+ 	int running;
+ 	uint32_t retval;
+-	uint32_t fn, pp, dead_on_return, owner_pid;
++	uint32_t fn, pp, dead_on_return, owner_pid, owner_slot;
+ 	uint32_t args[8];
+ } gt_rec;
+ 
+@@ -2248,6 +2254,16 @@
+     if(r->running||!r->live||!r->thread||!r->pp||
+        !gt_valid_word(r->thread+TH_PROCESS)||r->thread>=GK_EE_SIZE||
+        !gt_valid_word(r->pp+PR_PID)||r->pp>=GK_EE_SIZE)return false;
++    if(r->owner_pid&&gt_valid_word(r->owner_slot)){
++        const uint32_t current=ee32(r->owner_slot);
++        if(source_actor_span(current,40u)){
++            const uint32_t pid=ee32(current+PR_PID);
++            const uint32_t status=ee32(current+PR_STATUS);
++            if((!pid&&status==gk_symoff("dead"))||
++               (pid&&source_actor_word(current+20u)==r->owner_slot&&pid!=r->owner_pid))
++                return true;
++        }
++    }
+     const uint32_t actual=ee32(r->thread+TH_PROCESS);
+     if(actual!=r->pp)return false;  /* Do not guess about a repurposed pointer. */
+     const uint32_t pid=ee32(r->pp+PR_PID);
+@@ -2255,6 +2271,26 @@
+            (pid&&r->owner_pid&&pid!=r->owner_pid);
+ }
+ 
++/* A native entity is retiring through its real handler, not just leaving
++ * camera view while suspended. Only discard non-running host contexts
++ * owned by this exact still-valid PID. Running/stacked contexts unwind
++ * normally; other native actors and their stacks stay untouched. */
++static void gt_entity_process_retiring(uint32_t proc)
++{
++    if(!source_actor_span(proc,40u))return;
++    const uint32_t pid=ee32(proc+PR_PID),slot=source_actor_word(proc+20u);
++    if(!pid||!gt_valid_word(slot)||ee32(slot)!=proc)return;
++    static unsigned reports;
++    for(unsigned i=0;i<GT_MAX;++i){
++        gt_rec *r=gt_recs+i;
++        if(r->live&&!r->running&&r->owner_pid==pid&&(r->pp==proc||r->owner_slot==slot)){
++            r->live=0;
++            if(reports++<12u)
++                gk_logf("GK thread released retired native entity pid=%lu",(unsigned long)pid);
++        }
++    }
++}
++
+ static void gt_abandon_to_depth(int depth)
+ {
+     if(depth<0||depth>gt_depth)return;
+@@ -2303,8 +2339,9 @@
+             gk_logf("GK thread capacity thread=0x%lx active=%u running=%u depth=%d",
+                     (unsigned long)thread,live,running,gt_depth);
+         }
+-		gk_logf("GK thread TABLE-FULL thread=0x%lx", (unsigned long)thread);
+-		return NULL;
++        if(full<=8u||!(full&255u))
++            gk_logf("GK thread TABLE-FULL thread=0x%lx", (unsigned long)thread);
++        return NULL;
+ 	}
+ 	if (!free_r->stack)
+ 	{
+@@ -2334,6 +2371,11 @@
+ 	r->ctx.pc = (uint32_t)(uintptr_t)gt_entry;
+ 	r->ctx.lr = 0;
+     r->owner_pid=r->pp<GK_EE_SIZE&&gt_valid_word(r->pp+PR_PID)?ee32(r->pp+PR_PID):0u;
++    r->owner_slot=0;
++    if(r->owner_pid&&source_actor_span(r->pp,40u)){
++        const uint32_t slot=source_actor_word(r->pp+20u);
++        if(gt_valid_word(slot)&&ee32(slot)==r->pp)r->owner_slot=slot;
++    }
+ 	r->live = 1;
+ 	unsigned live=0;
+ 	for(int i=0;i<GT_MAX;++i)live+=(unsigned)(gt_recs[i].live!=0);
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -193,13 +193,13 @@
+  * entity flags, birth budget, radii, kill behavior, and pickup events. */
+ static struct {
+     unsigned depth, copies;
+-    uint32_t vis_cell, vis_original, address[2];
++    uint32_t training_level, address[2];
+     float original[2][3], follow[3];
+ } source_actor_camera_scope;
+ void gk_source_training_actor_camera_begin(void)
+ {
+     if(source_actor_camera_scope.depth++)return;
+-    source_actor_camera_scope.vis_cell=0;
++    source_actor_camera_scope.training_level=0;
+     source_actor_camera_scope.copies=0;
+     const uint32_t actor=gk_sym_value("*target*"),info=gk_sym_value("*game-info*");
+     const uint32_t level=source_vs_word(actor+472u),cam=gk_sym_value("*math-camera*");
+@@ -219,11 +219,8 @@
+     const uint32_t combine=gk_sym_value("*camera-combiner*");
+     if(!source_vs_span(pos,16u)||
+        (pos!=cam+844u&&(!source_vs_span(combine,124u)||pos!=combine+108u)))return;
+-    const uint32_t vis_cell=source_lv_symbol("*vis-actors*");
+-    /* GOAL's low symbol table is not an object address. The object
+-       reader rejects it; use the actual symbol value accessor. */
+     const uint32_t vis=gk_sym_value("*vis-actors*");
+-    if(vis_cell<GK_SYMTAB_OFF||vis_cell>=GK_SYMTAB_END||!vis)return;
++    if(!vis)return;
+     for(unsigned j=0;j<3u;++j)source_actor_camera_scope.follow[j]=eye[j]*4096.f;
+     const uint32_t addresses[2]={pos,cam+844u};
+     for(unsigned j=0;j<2u;++j){
+@@ -234,27 +231,29 @@
+         memcpy(source_actor_camera_scope.original[i],gk_ee_base+at,sizeof eye);
+         memcpy(gk_ee_base+at,source_actor_camera_scope.follow,sizeof eye);
+     }
+-    source_actor_camera_scope.vis_cell=vis_cell;
+-    source_actor_camera_scope.vis_original=vis;
+-    gk_set_sym_value("*vis-actors*",GK_SYMTAB_OFF);
++    source_actor_camera_scope.training_level=level;
+     static unsigned reports;
+     if(reports++<3u)gk_logf("SOURCE Geyser actor pass uses displayed follow eye and original distance fallback eye=%.2f,%.2f,%.2f vis=%lx row=%lx",
+                             eye[0],eye[1],eye[2],(unsigned long)vis,
+                             (unsigned long)source_vs_word(level+388u));
+ }
++/* Use distance mode for this one Training entry only. The same actor
++ * pass can visit simultaneous Village/Beach levels, which keep stock VIS. */
++uint32_t gk_source_actor_native_visibility_flag(uint32_t level)
++{
++    if(level&&level==source_actor_camera_scope.training_level)return GK_SYMTAB_OFF;
++    return gk_sym_value("*vis-actors*");
++}
+ void gk_source_training_actor_camera_end(void)
+ {
+     if(!source_actor_camera_scope.depth||--source_actor_camera_scope.depth)return;
+-    const uint32_t cell=source_actor_camera_scope.vis_cell;
+-    if(!cell)return;
+-    if(gk_sym_value("*vis-actors*")==GK_SYMTAB_OFF)
+-        gk_set_sym_value("*vis-actors*",source_actor_camera_scope.vis_original);
++    if(!source_actor_camera_scope.training_level)return;
+     for(unsigned j=0;j<source_actor_camera_scope.copies;++j){
+         uint8_t *at=gk_ee_base+source_actor_camera_scope.address[j];
+         if(!memcmp(at,source_actor_camera_scope.follow,sizeof(source_actor_camera_scope.follow)))
+             memcpy(at,source_actor_camera_scope.original[j],sizeof(source_actor_camera_scope.follow));
+     }
+-    source_actor_camera_scope.vis_cell=0;
++    source_actor_camera_scope.training_level=0;
+ }
+ 
+ static bool source_render_world(float t)
