@@ -1,0 +1,604 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11493,6 +11493,7 @@
+ #include "gk-native-cpad.h"
+ #include "gk-native-card-reader.h"
+ #include "gk-cinema-voice.h"
++#include "gk-native-gameplay-audio.h"
+ 
+ /* Observe the genuine typed progress process; don't advance its state. */
+ static uint32_t source_title_progress_mode(void)
+@@ -11625,6 +11626,7 @@
+ 		if (hud && !title_presented)
+ 			gk_call1((const void*)(gk_ee_base + hud), ee, 0, symtab, 0);
+ 		gk_cinema_voice_pump();
++        gk_native_sfx_pump();
+         const uint64_t native_start=svcGetSystemTick();
+         const uint32_t previous_training_draw_hook=source_training_begin_native_draw_tail();
+         gk_call1(kdisp, ee, 0, symtab, 0);
+@@ -12985,6 +12987,7 @@
+ 		logLine("TEARDOWN C3D_Fini done\n");
+ 		fflush(logFile);
+ 	}
++	gk_native_sfx_exit();
+ 	gk_cinema_voice_exit();
+ 	gfxExit();
+ 	if (logFile)
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -16,6 +16,7 @@
+  */
+ #include "gklite_dgo.h"
+ #include "gk-cinema-voice.h"
++#include "gk-native-gameplay-audio.h"
+ #include "gkmanifest.h" /* GK_SYM_COUNT / GK_TYPE_COUNT (as gklite.c) */
+ 
+ #include <stdio.h>
+@@ -1678,6 +1679,11 @@
+ 		}
+ 		return 0;
+ 	}
++    if ((port==0 || port==1) && fno==0 && send_off>=GK_SYMTAB_OFF &&
++        send_off<GK_EE_SIZE && send_size<=GK_EE_SIZE-send_off) {
++        if(port==0)gk_native_sfx_player(gk_ee_base+send_off,send_size);
++        else gk_native_sfx_loader(gk_ee_base+send_off,send_size);
++    }
+ 	if (port == 0 && playstr.active)
+ 	{
+ 		playstr.frames++;
+--- a/source/gk-cinema-voice.c
++++ b/source/gk-cinema-voice.c
+@@ -6,7 +6,7 @@
+ 
+ enum { VOICE_CHANNEL=0, VOICE_BUFFERS=6, BLOCKS=128, PCM_SAMPLES=28*BLOCKS,
+        CSND_RING=PCM_SAMPLES*64 };
+-enum { AUDIO_NONE, AUDIO_NDSP, AUDIO_CSND };
++enum { AUDIO_NONE=GK_CINE_AUDIO_NONE, AUDIO_NDSP=GK_CINE_AUDIO_NDSP, AUDIO_CSND=GK_CINE_AUDIO_CSND };
+ static struct {
+     FILE *file;
+     int16_t *samples;
+@@ -80,6 +80,13 @@
+     return false;
+ }
+ 
++int gk_cinema_voice_share_device(unsigned *exclusive_csnd)
++{
++    if(!exclusive_csnd||!voice_setup())return GK_CINE_AUDIO_NONE;
++    *exclusive_csnd=voice.cs_channel;
++    return (int)voice.backend;
++}
++
+ /* A block may only be rewritten after the looping DMA cursor has passed it.
+  * The spare block leaves one hardware update of slack on the trailing edge. */
+ static unsigned fill_pcm(int16_t *dst)
+--- a/source/gk-cinema-voice.h
++++ b/source/gk-cinema-voice.h
+@@ -10,4 +10,7 @@
+ void gk_cinema_voice_exit(void);
+ /* Actual speech clock, extended at the same rate through a silent authored tail. */
+ bool gk_cinema_voice_clock(uint32_t *position);
++enum { GK_CINE_AUDIO_NONE,GK_CINE_AUDIO_NDSP,GK_CINE_AUDIO_CSND };
++/* Borrow service ownership, not the exclusive cinematic channel. */
++int gk_cinema_voice_share_device(unsigned *exclusive_csnd);
+ #endif
+--- /dev/null
++++ b/source/gk-native-gameplay-audio.c
+@@ -0,0 +1,268 @@
++/* Bounded, original monaural gameplay effects. The cinematic ring owns
++ * channel zero / its selected CSND channel and never mixes with this code. */
++#include "gk-native-gameplay-audio.h"
++#include "gk-native-sound-packet.h"
++#include "gk-native-sbk-meta.h"
++#include "gk-cinema-vag.h"
++#include "gk-cinema-voice.h"
++#include "gklite.h"
++#include <3ds.h>
++#include <math.h>
++#include <stdlib.h>
++#include <string.h>
++#include <stdio.h>
++
++enum { N_BANK=5,N_VOICE=8,N_CACHE=32,MAX_SAMPLE=44100,MAX_BANK=4*1024*1024 };
++typedef struct { char name[17];void *alloc;GkSbk data;bool requested; } Bank;
++typedef struct { uint32_t id,count,rate; unsigned channel; int16_t *pcm; size_t alloc_sz;
++                 uint64_t due,end; float vol,pan; ndspWaveBuf wave; bool playing; } Voice;
++typedef struct { char name[17]; GkSbkTone tones[GK_SBK_MAX_TONES]; unsigned count; } Cue;
++static Bank banks[N_BANK];
++static Voice voices[N_VOICE];
++static Cue cached[N_CACHE];
++static size_t cursor;
++static int output; /* shared NDSP (=1) or CSND (=2), see gk-cinema-voice.h */
++static unsigned cinema_reserved;
++static GkSoundPacket listener;
++static bool native_ear,common_checked;
++static unsigned report_play,report_rx,report_unsupported;
++
++static uint16_t rd16(const uint8_t *v){return (uint16_t)((unsigned)v[0]|((unsigned)v[1]<<8));}
++static uint64_t now_ms(void){return osGetTime();}
++static float limit(float x,float low,float high){return fminf(fmaxf(x,low),high);}
++static int sbyte(uint8_t n){return n<128u?(int)n:(int)n-256;}
++static bool bank_name(char dst[17],const uint8_t *src){
++    size_t n=0;
++    for(;n<16 && src[n]&&src[n]!=' ';++n){
++        const int c=src[n];
++        if(c>='a'&&c<='z')dst[n]=(char)(c-32);
++        else if((c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='-')dst[n]=(char)c;
++        else return false;
++    }
++    if(!n)return false;
++    dst[n]=0;
++    return true;
++}
++static void clear_cache(void){memset(cached,0,sizeof cached);cursor=0;}
++static void bank_load(const char *name){
++    int free_slot=-1;
++    for(unsigned i=0;i<N_BANK;++i){
++        if(banks[i].requested&&!strcmp(banks[i].name,name))return;
++        if(!banks[i].requested&&free_slot<0)free_slot=(int)i;
++    }
++    if(free_slot<0)return;
++    Bank *b=banks+free_slot;
++    char path[48];
++    memcpy(b->name,name,strlen(name)+1);
++    b->requested=true;
++    snprintf(path,sizeof path,"sdmc:/jak3ds/%s.SBK",name);
++    FILE *f=fopen(path,"rb");
++    if(!f){
++        snprintf(path,sizeof path,"sdmc:/jak3ds/SBK/%s.SBK",name);
++        f=fopen(path,"rb");
++    }
++    if(!f){
++        snprintf(path,sizeof path,"romfs:/jak3ds/%s.SBK",name);
++        f=fopen(path,"rb");
++    }
++    if(!f){gk_logf("SFX original bank %s missing",name);return;}
++    if(fseek(f,0,SEEK_END)!=0){fclose(f);return;}
++    const long n=ftell(f);
++    if(n<48||n>MAX_BANK||fseek(f,0,SEEK_SET)!=0){fclose(f);return;}
++    void *p=malloc((size_t)n);
++    bool ok=p&&fread(p,1,(size_t)n,f)==(size_t)n&&gk_sbk_open(&b->data,p,(size_t)n);
++    fclose(f);
++    if(!ok){free(p);return;}
++    b->alloc=p;
++    clear_cache();
++    gk_logf("SFX original bank %s available: %u cues",name,b->data.cue_count);
++}
++void gk_native_sfx_loader(const void *bytes,size_t len){
++    if(!bytes||len!=GK_SFX_RPC_STRIDE)return;
++    const uint8_t *p=bytes;
++    const unsigned cmd=rd16(p+2);
++    char name[17];
++    if((cmd!=0&&cmd!=2)||!bank_name(name,p+16))return;
++    if(cmd==0){bank_load(name);return;}
++    for(unsigned i=0;i<N_BANK;++i)if(banks[i].requested&&!strcmp(banks[i].name,name)){
++        clear_cache();
++        free(banks[i].alloc);banks[i]=(Bank){0};return;
++    }
++}
++static const Cue *lookup(const char *name){
++    for(unsigned i=0;i<N_CACHE;++i)if(!strcmp(cached[i].name,name))return cached+i;
++    Cue *c=cached+cursor++%N_CACHE;
++    memcpy(c->name,name,strlen(name)+1);
++    c->count=0;
++    /* The original common bank loads first, followed by level-specific ones. */
++    for(unsigned i=0;i<N_BANK&&!c->count;++i)
++        if(banks[i].alloc)c->count=gk_sbk_find(&banks[i].data,name,c->tones);
++    return c;
++}
++static void stop(Voice *v){
++    if(v->playing&&output==GK_CINE_AUDIO_NDSP)ndspChnWaveBufClear((int)v->channel);
++    if(v->playing&&output==GK_CINE_AUDIO_CSND){
++        CSND_SetPlayStateR(v->channel,0);
++        csndExecCmds(true);
++    }
++    v->playing=false;v->id=0;v->due=v->end=0;
++}
++static int reserve_channel(unsigned slot){
++    if(output==GK_CINE_AUDIO_NDSP)return (int)slot+1;
++    if(output==GK_CINE_AUDIO_CSND){
++        for(unsigned k=0;k<CSND_NUM_CHANNELS;++k)
++            if(k!=cinema_reserved&&(csndChannels&(1u<<k))&&slot--==0)return (int)k;
++    }
++    return -1;
++}
++static uint32_t rate_of(const GkSoundPacket *p,const GkSbkTone *g){
++    const int note=sbyte(g->center_note),fine=sbyte(g->center_fine);
++    const int c=note<0?-note:note;
++    const double bend=p->bend<0?(double)p->bend*g->pitch_bend_low/32768.0
++                                :(double)p->bend*g->pitch_bend_high/32767.0;
++    /* Note 60 is the original block-sound initial key. A nonnegative
++       center note uses PS1 44.1kHz timing; negative is PS2 48kHz. */
++    double semis=60-c+(p->pitch+fine)/128.0+bend;
++    double hz=(note<0?48000.0:44100.0)*exp2(semis/12.0);
++    if(!isfinite(hz)||hz<4000.0||hz>96000.0)return 0;
++    return (uint32_t)lround(hz);
++}
++static void shape(const GkSoundPacket *p,const GkSbkTone *g,float *vol,float *pan){
++    float gain=limit((float)p->volume/1024.0f,0.0f,1.0f)*
++               limit(sbyte(g->tone_gain)/127.0f,0.0f,1.0f)*
++               limit(sbyte(g->cue_gain)/127.0f,0.0f,1.0f);
++    *pan=0.0f;
++    if(native_ear){
++        int curve=(p->mask&0x100u)?p->curve:(int)(g->falloff>>28);
++        double low=(p->mask&0x40u)?p->falloff_min:(int)(g->falloff&0x3fffu);
++        double high=(p->mask&0x80u)?p->falloff_max:(int)((g->falloff>>14)&0x3fffu);
++        if(curve&&high>low&&low>=0.0){
++            const double x=(double)listener.pos[0]-p->pos[0],y=(double)listener.pos[1]-p->pos[1],z=(double)listener.pos[2]-p->pos[2];
++            const double d=sqrt(x*x+y*y+z*z)/256.0;
++            if(d>=high)gain=0.f;
++            else if(d>low)gain*=(float)((high-d)/(high-low));
++        }
++        const double x=(double)listener.camera[0]-p->pos[0],z=(double)listener.camera[2]-p->pos[2];
++        if(x||z){
++            const double ang=atan2(x,z)+(g->tone_pan-listener.angle)*0.01745329251994329577;
++            *pan=(float)sin(ang)*0.8f;
++        }
++    }
++    *vol=gain;
++}
++static bool launch(Voice *v){
++    float vol=v->vol,pan=v->pan;
++    if(output==GK_CINE_AUDIO_NDSP){
++        ndspChnReset((int)v->channel);
++        ndspChnSetInterp((int)v->channel,NDSP_INTERP_LINEAR);
++        ndspChnSetRate((int)v->channel,(float)v->rate);
++        ndspChnSetFormat((int)v->channel,NDSP_FORMAT_MONO_PCM16);
++        float mix[12]={vol*(pan>0?1.f-pan:1.f),vol*(pan<0?1.f+pan:1.f)};
++        ndspChnSetMix((int)v->channel,mix);
++        memset(&v->wave,0,sizeof v->wave);
++        v->wave.data_vaddr=v->pcm;
++        v->wave.nsamples=v->count;
++        DSP_FlushDataCache(v->pcm,(uint32_t)(sizeof(*v->pcm)*v->count));
++        ndspChnWaveBufAdd((int)v->channel,&v->wave);
++    }else if(output==GK_CINE_AUDIO_CSND){
++        unsigned bytes=(unsigned)(sizeof(*v->pcm)*v->count);
++        CSND_FlushDataCache(v->pcm,bytes);
++        if(R_FAILED(csndPlaySound((int)v->channel,SOUND_FORMAT_16BIT|SOUND_ONE_SHOT|SOUND_LINEAR_INTERP,
++                                v->rate,vol,pan,v->pcm,v->pcm,bytes)))return false;
++    }else return false;
++    v->playing=true;
++    v->end=now_ms()+250u+1000ull*v->count/v->rate; /* CSND DMA safety margin */
++    return true;
++}
++void gk_native_sfx_pump(void){
++    if(!output)return;
++    const uint64_t now=now_ms();
++    for(unsigned i=0;i<N_VOICE;++i){
++        Voice *v=voices+i;
++        if(!v->id)continue;
++        if(!v->playing){if(now>=v->due&&!launch(v))stop(v);continue;}
++        if(output==GK_CINE_AUDIO_CSND&&now>=v->end){stop(v);continue;}
++        if(output==GK_CINE_AUDIO_NDSP&&v->wave.status==NDSP_WBUF_DONE){v->playing=false;stop(v);}
++    }
++}
++static bool enqueue(const GkSoundPacket *p,const GkSbkTone *g,uint64_t due){
++    if(g->repeat||!g->blocks||g->blocks>MAX_SAMPLE/28)return false;
++    float vol,pan;
++    shape(p,g,&vol,&pan);
++    if(vol<=0.f)return false;
++    const unsigned rate=rate_of(p,g);
++    if(!rate)return false;
++    if(!output)output=gk_cinema_voice_share_device(&cinema_reserved);
++    if(!output)return false;
++    const size_t sz=28u*g->blocks*sizeof(int16_t);
++    for(unsigned i=0;i<N_VOICE;++i){
++        Voice *v=voices+i;
++        if(v->id)continue;
++        const int channel=reserve_channel(i);
++        if(channel<0)return false;
++        if(sz>v->alloc_sz){
++            if(v->pcm)linearFree(v->pcm);
++            v->pcm=linearAlloc(sz);
++            v->alloc_sz=v->pcm?sz:0;
++            if(!v->pcm)return false;
++        }
++        struct cinema_vag_history h={0};
++        for(unsigned b=0;b<g->blocks;++b)
++            if(!cinema_vag_decode(&h,g->adpcm+16u*b,v->pcm+28u*b))return false;
++        v->id=p->id;v->channel=(unsigned)channel;v->count=g->blocks*28u;v->rate=rate;
++        v->due=due;v->vol=vol;v->pan=pan;
++        return true;
++    }
++    return false;
++}
++static void observe_ear(const GkSoundPacket *p,void *unused){
++    (void)unused;
++    if(p->action==GK_SFX_EAR){listener=*p;native_ear=true;}
++}
++static void submit(const GkSoundPacket *p,void *unused){
++    (void)unused;
++    if(p->action==GK_SFX_EAR)return;
++    if(p->action!=GK_SFX_PLAY){
++        for(unsigned i=0;i<N_VOICE;++i)if(voices[i].id==p->id){
++            Voice *v=voices+i;
++            if(p->action==GK_SFX_STOP)stop(v);
++            else if(v->playing&&output==GK_CINE_AUDIO_NDSP)
++                ndspChnSetPaused((int)v->channel,p->action==GK_SFX_PAUSE);
++        }
++        return;
++    }
++    if(report_rx++<16u)gk_logf("SFX native play name=%s id=%lu",p->name,(unsigned long)p->id);
++    for(unsigned i=0;i<N_VOICE;++i)if(voices[i].id==p->id)return;
++    if(!common_checked){common_checked=true;bank_load("COMMON");}
++    const Cue *c=lookup(p->name);
++    if(!c->count)return;
++    /* This path currently supports one-shot cue grains, never partial
++       substitute playback for a looping/scripted cue. */
++    for(unsigned j=0;j<c->count;++j)if(c->tones[j].repeat){
++        if(report_unsupported++<6u)gk_logf("SFX repeating cue not scheduled: %s",p->name);
++        return;
++    }
++    const uint64_t now=now_ms();
++    uint64_t delay=0;unsigned count=0;
++    for(unsigned j=0;j<c->count;++j){
++        delay+=c->tones[j].delay_ticks;
++        if(enqueue(p,c->tones+j,now+delay*1000u/240u))++count;
++    }
++    if(count&&report_play++<34u)gk_logf("SFX original %s id=%lu voices=%u backend=%s",p->name,
++                (unsigned long)p->id,count,output==GK_CINE_AUDIO_CSND?"CSND":"NDSP");
++}
++void gk_native_sfx_player(const void *bytes,size_t len){
++    if(!bytes||!len)return;
++    gk_visit_sound_packets(bytes,len,observe_ear,NULL);
++    gk_visit_sound_packets(bytes,len,submit,NULL);
++}
++void gk_native_sfx_exit(void){
++    for(unsigned i=0;i<N_VOICE;++i){
++        stop(voices+i);
++        if(voices[i].pcm)linearFree(voices[i].pcm);
++        voices[i]=(Voice){0};
++    }
++    for(unsigned i=0;i<N_BANK;++i){free(banks[i].alloc);banks[i]=(Bank){0};}
++    output=0;
++    clear_cache();
++}
+--- /dev/null
++++ b/source/gk-native-gameplay-audio.h
+@@ -0,0 +1,9 @@
++#ifndef GK_NATIVE_GAMEPLAY_AUDIO_H
++#define GK_NATIVE_GAMEPLAY_AUDIO_H
++#include <stddef.h>
++#include <stdint.h>
++void gk_native_sfx_player(const void *bytes,size_t len);
++void gk_native_sfx_loader(const void *bytes,size_t len);
++void gk_native_sfx_pump(void);
++void gk_native_sfx_exit(void);
++#endif
+--- /dev/null
++++ b/source/gk-native-sbk-meta.c
+@@ -0,0 +1,106 @@
++#include "gk-native-sbk-meta.h"
++#include <string.h>
++enum { CUE_CATALOG=24,CATALOG_ITEM=20,CUE_ITEM=12,TONE_ITEM=40,BLOCK=16 };
++
++static unsigned r16(const uint8_t *p) {
++    return (unsigned)p[0] | ((unsigned)p[1]<<8);
++}
++static size_t r32(const uint8_t *p) {
++    return (size_t)r16(p) | ((size_t)r16(p+2)<<16);
++}
++static int16_t s16(const uint8_t *p) {
++    const unsigned v=r16(p);
++    return (int16_t)(v<32768u?(int)v:(int)v-65536);
++}
++static int8_t s8(uint8_t v){return (int8_t)(v<128u?(int)v:(int)v-256);}
++static bool interval(size_t base,size_t len,size_t end) {
++    return base<=end && len<=end-base;
++}
++bool gk_sbk_open(GkSbk *out,const void *bytes,size_t size) {
++    if(!out)return false;
++    *out=(GkSbk){0};
++    if(!bytes||size<=48||size>=16u*1024u*1024u)return false;
++    const uint8_t *b=bytes;
++    const size_t n=r32(b+20);
++    if(!n||n>2048||!interval(CUE_CATALOG,CATALOG_ITEM*n,size))return false;
++    GkSbk found={0};
++    for(size_t at=2048;at<size-56;at+=2048){
++        if(at<CUE_CATALOG+CATALOG_ITEM*n||memcmp(b+at+24,"SBlk",4)||
++           r32(b+at)!=3||r32(b+at+4)!=2||r32(b+at+8)!=24)continue;
++        const size_t head_size=r32(b+at+12),data_off=r32(b+at+16),data_size=r32(b+at+20);
++        const size_t h=at+24;
++        if(data_off<24||head_size<52||head_size>data_off-24||
++           !interval(at,data_off,size)||!data_size||!interval(at+data_off,data_size,size)||
++           r32(b+h+4)!=1||r16(b+h+22)!=n)continue;
++        const unsigned nt=r16(b+h+24);
++        const size_t cue=r32(b+h+28),tone=r32(b+h+32);
++        if(!nt||cue<52||!interval(cue,CUE_ITEM*n,tone)||
++           !interval(tone,TONE_ITEM*nt,head_size))continue;
++        if(found.data)return false;
++        found=(GkSbk){b,size,at+data_off,data_size,h+tone,h+cue,nt,(unsigned)n};
++    }
++    if(!found.data)return false;
++    *out=found;
++    return true;
++}
++static bool tone_read(const GkSbk *p,const uint8_t *g,const uint8_t *cue,uint32_t falloff,GkSbkTone *out) {
++    const size_t off=r32(g+24), delay=r32(g+4);
++    if(r32(g)!=1||off%16||off>=p->sample_size||delay>2400)return false;
++    size_t end=p->sample_size;
++    const uint8_t *b=p->data;
++    for(unsigned i=0;i<p->tone_count;++i){
++        const uint8_t *ref=b+p->tone_table+i*TONE_ITEM;
++        const size_t here=r32(ref+24);
++        if(r32(ref)==1 && here>off && here<end && here%16==0)end=here;
++    }
++    const uint8_t *start=b+p->sample_base+off;
++    static const uint8_t empty[16]={0};
++    size_t count=0;
++    bool repeat=false,nonzero=false;
++    for(size_t i=off;interval(i,BLOCK,end);i+=BLOCK){
++        const uint8_t *s=b+p->sample_base+i;
++        if((s[0]>>4)>4u||(s[0]&15u)>12u)return false;
++        const bool zero=!memcmp(s,empty,BLOCK);
++        if(i!=off&&zero)break;
++        if(!zero)nonzero=true;
++        ++count;
++        repeat|=(s[1]&2u)!=0;
++        if(s[1]&1u)break;
++    }
++    if(!nonzero||count<2)return false;
++    *out=(GkSbkTone){start,(uint32_t)count,(uint32_t)delay,(uint32_t)off,g[10],g[11],g[9],cue[0],repeat,
++                   s8(g[16]),s8(g[17]),s16(g+12),s16(cue+2),falloff};
++    return true;
++}
++unsigned gk_sbk_find(const GkSbk *p,const char *name,GkSbkTone *out) {
++    if(!p||!p->data||!name||!out||!p->cue_count||p->cue_count>2048||!p->tone_count||
++       p->tone_count>UINT16_MAX||!p->sample_size||
++       !interval(CUE_CATALOG,CATALOG_ITEM*p->cue_count,p->length)||
++       !interval(p->cue_table,CUE_ITEM*p->cue_count,p->length)||
++       !interval(p->tone_table,TONE_ITEM*p->tone_count,p->length)||
++       !interval(p->sample_base,p->sample_size,p->length))return 0;
++    size_t n=0;
++    while(n<=16 && name[n])++n;
++    if(n<1||n>16)return 0;
++    const uint8_t *catalog=p->data+CUE_CATALOG;
++    unsigned key=p->cue_count;
++    for(unsigned k=0;k<p->cue_count;++k){
++        const uint8_t *row=catalog+k*CATALOG_ITEM;
++        if(memcmp(row,name,n)||(n<16&&row[n]))continue;
++        if(key!=p->cue_count)return 0;
++        key=k;
++    }
++    if(key==p->cue_count)return 0;
++    const uint8_t *cue=p->data+p->cue_table+CUE_ITEM*key;
++    const unsigned count=cue[4];
++    const size_t relative=r32(cue+8);
++    if(!count||count>GK_SBK_MAX_TONES||relative%TONE_ITEM||
++       !interval(relative,TONE_ITEM*count,TONE_ITEM*p->tone_count))return 0;
++    const uint8_t *tones=p->data+p->tone_table+relative;
++    const uint32_t falloff=(uint32_t)r32(catalog+key*CATALOG_ITEM+16);
++    GkSbkTone resolved[GK_SBK_MAX_TONES];
++    for(unsigned i=0;i<count;++i)
++        if(!tone_read(p,tones+i*TONE_ITEM,cue,falloff,resolved+i))return 0;
++    memcpy(out,resolved,count*sizeof(*out));
++    return count;
++}
+--- /dev/null
++++ b/source/gk-native-sbk-meta.h
+@@ -0,0 +1,26 @@
++#ifndef GK_NATIVE_SBK_H
++#define GK_NATIVE_SBK_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++enum { GK_SBK_MAX_TONES=16 };
++typedef struct {
++    const uint8_t *data;
++    size_t length, sample_base, sample_size, tone_table, cue_table;
++    unsigned tone_count,cue_count;
++} GkSbk;
++typedef struct {
++    const uint8_t *adpcm;
++    uint32_t blocks, delay_ticks, sample_offset;
++    uint8_t center_note,center_fine,tone_gain,cue_gain;
++    bool repeat;
++    int8_t pitch_bend_low,pitch_bend_high;
++    int16_t tone_pan,cue_pan;
++    uint32_t falloff;
++} GkSbkTone;
++/* The caller retains the immutable SBK bytes for the lifetime of this view. */
++bool gk_sbk_open(GkSbk *out,const void *bytes,size_t size);
++/* All accepted tones are genuine bounded type-one grains. Unsupported
++ * scripting or a missing name yields zero, never a fabricated sample. */
++unsigned gk_sbk_find(const GkSbk *bank,const char *name,GkSbkTone *out);
++#endif
+--- /dev/null
++++ b/source/gk-native-sound-packet.c
+@@ -0,0 +1,70 @@
++#include "gk-native-sound-packet.h"
++#include <limits.h>
++#include <string.h>
++
++static uint16_t u16(const uint8_t *p) {
++    return (uint16_t)p[0] | (uint16_t)((uint16_t)p[1]<<8);
++}
++static uint32_t u32(const uint8_t *p) {
++    return (uint32_t)u16(p) | ((uint32_t)u16(p+2)<<16);
++}
++static int32_t s32(const uint8_t *p) {
++    const uint32_t x=u32(p);
++    return x<=INT32_MAX?(int32_t)x:-1-(int32_t)(UINT32_MAX-x);
++}
++static int16_t s16(const uint8_t *p) {
++    const uint16_t x=u16(p);
++    return x<=INT16_MAX?(int16_t)x:(int16_t)(-1-(int)(UINT16_MAX-x));
++}
++static int8_t s8(uint8_t v) {
++    return v<=INT8_MAX?(int8_t)v:(int8_t)(-1-(int)(UINT8_MAX-v));
++}
++static bool read_name(char out[17],const uint8_t *p) {
++    unsigned n=0;
++    for(;n<16 && p[n];++n) {
++        if(p[n]<0x20 || p[n]>0x7e)return false;
++        out[n]=(char)p[n];
++    }
++    out[n]=0;
++    /* Streams continue to use the existing cinematic service. Do not
++       reinterpret a separate spooled file request as an effects cue. */
++    return n>0 && strncmp(out,"spool-",6)!=0;
++}
++size_t gk_visit_sound_packets(const void *src,size_t length,GkSoundPacketVisitor visit,void *ctx) {
++    if(!src || !visit || length%GK_SFX_RPC_STRIDE ||
++       length>GK_SFX_RPC_STRIDE*GK_SFX_RPC_MAX)return 0;
++    const uint8_t *p=src;
++    size_t handled=0;
++    for(size_t i=0;i<length;i+=GK_SFX_RPC_STRIDE,p+=GK_SFX_RPC_STRIDE) {
++        GkSoundPacket q={0};
++        const uint16_t cmd=u16(p+2);
++        switch(cmd) {
++          case GK_SFX_PLAY:
++            q.id=u32(p+4);
++            if(!q.id || !read_name(q.name,p+16))continue;
++            q.mask=u16(p+32);q.pitch=s16(p+34);q.bend=s16(p+36);
++            q.falloff_min=s16(p+38);q.falloff_max=s16(p+40);
++            q.curve=s8(p[42]);q.priority=s8(p[43]);q.volume=s32(p+44);
++            for(unsigned a=0;a<3;++a) q.pos[a]=s32(p+48+4*a);
++            q.group=p[60];
++            break;
++          case GK_SFX_PAUSE:case GK_SFX_STOP:case GK_SFX_CONTINUE:
++            q.id=u32(p+4);
++            if(!q.id)continue;
++            break;
++          case GK_SFX_EAR:
++            for(unsigned a=0;a<3;++a) {
++                q.pos[a]=s32(p+4+4*a);
++                q.camera[a]=s32(p+16+4*a);
++            }
++            q.angle=s32(p+28);
++            if(q.angle<0 || q.angle>359)continue;
++            break;
++          default:continue;
++        }
++        q.action=(GkSoundAction)cmd;
++        visit(&q,ctx);
++        ++handled;
++    }
++    return handled;
++}
+--- /dev/null
++++ b/source/gk-native-sound-packet.h
+@@ -0,0 +1,24 @@
++#ifndef GK_NATIVE_SOUND_PACKET_H
++#define GK_NATIVE_SOUND_PACKET_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++enum { GK_SFX_RPC_STRIDE=80, GK_SFX_RPC_MAX=128 };
++typedef enum { GK_SFX_PLAY=3, GK_SFX_PAUSE=4, GK_SFX_STOP=5,
++               GK_SFX_CONTINUE=6, GK_SFX_EAR=19 } GkSoundAction;
++typedef struct {
++    GkSoundAction action;
++    uint32_t id;
++    char name[17];
++    uint16_t mask;
++    int16_t pitch,bend,falloff_min,falloff_max;
++    int8_t curve,priority;
++    int32_t volume,pos[3],camera[3],angle;
++    uint8_t group;
++} GkSoundPacket;
++typedef void (*GkSoundPacketVisitor)(const GkSoundPacket *,void *);
++/* Decode the stock Jak 1 sound-player buffer. Unsupported commands are
++ * intentionally unhandled; no state or audio is changed here.
++ * A malformed envelope is rejected in full, and a malformed record is skipped. */
++size_t gk_visit_sound_packets(const void *src,size_t length,GkSoundPacketVisitor visit,void *ctx);
++#endif
