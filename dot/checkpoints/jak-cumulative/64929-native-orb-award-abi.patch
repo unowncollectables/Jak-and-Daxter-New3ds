@@ -1,0 +1,204 @@
+--- a/source/gkslice.s
++++ b/source/gkslice.s
+@@ -936686,6 +936686,18 @@
+ 	str r12, [sp, #100]
+ .Lgk3845_18:
+ 	vmov s16, r3
++	cmp r6, #5
++	bne .Lnative_orb_event_inspected
++	push {r0-r3, r4, lr}
++	mov r4, sp
++	bic sp, sp, #7
++	mov r0, r5
++	mov r1, r6
++	vmov r2, s16
++	bl gk_qa_original_orb_award
++	mov sp, r4
++	pop {r0-r3, r4, lr}
++.Lnative_orb_event_inspected:
+ .Lgk3845_19:
+ 	add r12, r10, r9
+ 	ldr r0, [r12, #140]
+@@ -936726,6 +936738,18 @@
+ 	ldr r12, [sp, #100]
+ 	str r12, [sp, #112]
+ .Lgk3845_36:
++	cmp r6, #5
++	bne .Lgk3845_37
++	mov r3, r11
++	mov r2, #0
++	cmp r5, r11
++	beq .Lnative_orb_handle_ready
++	add r12, r10, r5
++	ldr r3, [r12, #20]
++	ldr r2, [r12, #36]
++.Lnative_orb_handle_ready:
++	str r2, [sp, #612]
++	b .Lgk3845_56
+ .Lgk3845_37:
+ 	mov r3, r11
+ .Lgk3845_38:
+@@ -936798,8 +936822,10 @@
+ .Lgk3845_61:
+ 	vmov r2, s16
+ .Lgk3845_62:
+-	ldr r12, [sp, #116]
+-	str r12, [sp, #132]
++	cmp r1, #5
++	ldreq r6, [sp, #612]
++	ldrne r12, [sp, #116]
++	strne r12, [sp, #132]
+ .Lgk3845_63:
+ .Lgk3845_64:
+ 	add r12, r10, r8
+@@ -1271925,6 +1271951,7 @@
+ 	vpush {d8, d9}
+ 	sub sp, sp, #96
+ .Lgk4313_0:
++	str r6, [sp, #92]
+ .Lgk4313_1:
+ 	mov r5, r0
+ .Lgk4313_2:
+@@ -1272118,67 +1272145,14 @@
+ 	vmrs apsr_nzcv, fpscr
+ 	bge .Lgk4313_194
+ .Lgk4313_85:
+-.Lgk4313_86:
+-.Lgk4313_87:
+-	mov r3, r7
+-	mov r12, #0
+-	str r12, [sp, #0]
+-.Lgk4313_88:
+-	mov r12, r3
+-	mov r3, #0
+-	str r12, [sp, #0]
+-.Lgk4313_89:
+-	ldr r12, [sp, #0]
+-	mov r3, r12
+-	mov r12, #0
+-	str r12, [sp, #0]
+-.Lgk4313_90:
+-	mov r2, r11
+-.Lgk4313_91:
+-	ldr r12, [sp, #0]
+-	mov lr, #0
+-	cmp r3, r2
+-	it eq
+-	cmpeq r12, lr
+-	beq .Lgk4313_107
+-.Lgk4313_92:
+-	mov r3, r7
+-	mov r12, #0
+-	str r12, [sp, #4]
+-.Lgk4313_93:
+-	mov r12, r3
+-	mov r3, #0
+-	str r12, [sp, #4]
+-.Lgk4313_94:
+-	ldr r12, [sp, #4]
+-	mov r3, r12
+-	mov r12, #0
+-	str r12, [sp, #4]
+-.Lgk4313_95:
+-	ldr r3, [r10, r3]
+-.Lgk4313_96:
+-.Lgk4313_97:
+-.Lgk4313_98:
+-	asr r12, r7, #31
+-	mov r7, r12
+-.Lgk4313_99:
+-	add r12, r10, r3
+-	ldr r2, [r12, #36]
+-.Lgk4313_100:
+-	cmp r7, r2
+-	bne .Lgk4313_103
+-.Lgk4313_101:
+-.Lgk4313_102:
+-	b .Lgk4313_104
+-.Lgk4313_103:
+-	mov r3, r11
+-.Lgk4313_104:
+-.Lgk4313_105:
+-.Lgk4313_106:
+-	b .Lgk4313_108
+-.Lgk4313_107:
+-	mov r3, r11
+-.Lgk4313_108:
++	@ Resolve the original process handle with both words. C checks the live PID.
++	mov r0, r7
++	ldr r1, [sp, #92]
++	mov r4, sp
++	bic sp, sp, #7
++	bl gk_source_money_process_handle
++	mov sp, r4
++	mov r3, r0
+ .Lgk4313_109:
+ .Lgk4313_110:
+ 	mov r2, r3
+@@ -1273296,6 +1273270,7 @@
+ 	vpush {d10, d11}
+ 	sub sp, sp, #448
+ .Lgk4317_0:
++	str r6, [sp, #444]
+ .Lgk4317_1:
+ 	str r0, [sp, #80]
+ .Lgk4317_2:
+@@ -1274650,6 +1274625,7 @@
+ 	ldr r2, [sp, #112]
+ .Lgk4317_486:
+ 	mov r3, r8
++	ldr r6, [sp, #444]
+ .Lgk4317_487:
+ .Lgk4317_488:
+ 	add r12, r10, r4
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -682,10 +682,13 @@
+             gt_entity_process_retiring(proc);
+         const uint32_t aid=source_actor_word(ent+44u);
+         static unsigned track_count;
+-        if((aid==17601u||aid==17603u)&&track_count++<24u)
+-            gk_logf("SOURCE original Orb cleanup aid=%lu proc=%lx cleared link=%lx perm=%lx",
++        if(aid>=17601u&&aid<=17610u&&track_count++<24u){
++            const uint32_t info=gk_sym_value("*game-info*");
++            gk_logf("SOURCE original Orb cleanup aid=%lu proc=%lx cleared link=%lx perm=%lx wallet=%08lx total=%08lx",
+                     (unsigned long)aid,(unsigned long)proc,(unsigned long)link,
+-                    (unsigned long)source_actor_word(link+56u));
++                    (unsigned long)source_actor_word(link+56u),(unsigned long)source_actor_word(info+16u),
++                    (unsigned long)source_actor_word(info+20u));
++        }
+     }
+ }
+ 
+@@ -876,6 +879,20 @@
+ }
+ 
+ 
++/* A bounded receipt for the original gameplay event, not an event injector. */
++void gk_qa_original_orb_award(uint32_t proc,uint32_t kind,uint32_t amount)
++{
++    static unsigned n;
++    const uint32_t money=gk_type_offset("money");
++    if(n>=24u||!money||!source_actor_span(proc,52u)||source_actor_word(proc-4u)!=money)return;
++    const uint32_t entity=source_actor_word(proc+48u),info=gk_sym_value("*game-info*");
++    if(!source_actor_span(entity,48u))return;
++    ++n;
++    gk_logf("QA Orb native award aid=%lu kind=%lu amount=%08lx wallet=%08lx total=%08lx",
++            (unsigned long)source_actor_word(entity+44u),(unsigned long)kind,(unsigned long)amount,
++            (unsigned long)source_actor_word(info+16u),(unsigned long)source_actor_word(info+20u));
++}
++
+ /* A shipped logo transition can leave the active previous part ahead of
+  * the now-needed adjacent part at equal playback priority. We repair
+  * only that proven stale queue ordering and let the stock buffer update
+--- a/source/main.c
++++ b/source/main.c
+@@ -381,7 +381,7 @@
+ // upload / sampling from the log alone; the photo is a bonus
+ // now, not a dependency (four runs produced none).
+ #ifndef JAK_PACKAGE_BUILD
+-#define JAK_PACKAGE_BUILD 64928
++#define JAK_PACKAGE_BUILD 64929
+ #endif
+ #define BUILD_NUM JAK_PACKAGE_BUILD
+ #define TEXPROBE_ENABLE 0 /* B44 canary: backdrop-gap stayed clear; park overlay */
