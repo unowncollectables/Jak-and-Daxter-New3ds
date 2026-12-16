@@ -1,0 +1,85 @@
+--- a/source/native-original-gameplay.inc
++++ b/source/native-original-gameplay.inc
+@@ -103,8 +103,62 @@
+     return true;
+ }
+ 
++#ifdef JAK_QA_TRAINING_FOOT_ROOT
++static bool source_qa_hero_authored;
++static unsigned source_qa_last_sample,source_qa_probe_count;
++static char source_qa_last_clip[64];
++/* After the complete pose has been drawn, inspect the same world-space
++ * indexed vertices that just went to the GPU. The lowest visible vertex
++ * is only a sole proxy for upright stance/walk, not for punch/flop. */
++static void source_qa_foot_root(unsigned frame,unsigned shown,bool native_view,
++                                const float player[3])
++{
++    if(frame==1){
++        source_qa_last_sample=source_qa_probe_count=0;
++        source_qa_last_clip[0]='\0';
++    }
++    if(source_qa_probe_count>=24u)return;
++    const Char *ch=&chars[0];
++    bool transition=shown&&strcmp(ch->clip,source_qa_last_clip);
++    if(frame!=1&&frame%120u&&(!transition||frame-source_qa_last_sample<30u))return;
++    source_qa_last_sample=frame;
++    ++source_qa_probe_count;
++    snprintf(source_qa_last_clip,sizeof source_qa_last_clip,"%s",shown?ch->clip:"");
++    const char *pose=ch->anim_loaded&&ch->tq?
++        (source_qa_hero_authored?"native-channel":"fallback-clip"):"bind-pose";
++    float ymin=INFINITY,ymax=-INFINITY;
++    unsigned accepted=0;
++    if(shown&&ch->loaded&&ch->skinned_once&&ch->pos&&ch->draws&&ch->idx)
++        for(u32 d=0;d<ch->dcount;d++){
++            const merc_draw *draw=&ch->draws[d];
++            if(draw->index_start>ch->icount||draw->index_count>ch->icount-draw->index_start)continue;
++            for(u32 j=0;j<draw->index_count;j++){
++                unsigned i=ch->idx[draw->index_start+j];
++                if(i>=ch->vcount)continue;
++                float y=ch->pos[3u*i+1u]-player[1];
++                if(!isfinite(y))continue;
++                if(y<ymin)ymin=y;
++                if(y>ymax)ymax=y;
++                ++accepted;
++            }
++        }
++    const bool upright=shown&&(!strcmp(ch->clip,"eichar-stance-loop")||
++                                !strcmp(ch->clip,"eichar-walk"));
++    const float phase=ch->t_override_on?ch->t_override*ch->fps:-1.f;
++    if(accepted)
++        gk_logf("TRAIN FOOT frame=%u draw=%llu cam=%s clip=%.26s pose=%s phase=%.2f proxy=%s dyMin=%.4f dyMax=%.4f x=%.4f y=%.4f z=%.4f",
++            frame,(unsigned long long)skin_frame_no,native_view?"native":"fallback",ch->clip,
++            pose,phase,upright?"sole":"mesh",ymin,ymax,player[0],player[1],player[2]);
++    else
++        gk_logf("TRAIN FOOT frame=%u draw=%llu cam=%s no-mesh shown=%u pose=%s",
++            frame,(unsigned long long)skin_frame_no,native_view?"native":"fallback",shown,pose);
++}
++#endif
+ static void source_hero_motion_live(unsigned shown,const float pos[3],u32 actor)
+ {
++#ifdef JAK_QA_TRAINING_FOOT_ROOT
++    source_qa_hero_authored=false;
++#endif
+     const u64 now=svcGetSystemTick();
+     if(source_hero_last_valid){
+         const float dx=pos[0]-source_hero_last_x,dz=pos[2]-source_hero_last_z;
+@@ -152,6 +206,9 @@
+             ch->skinned_once=false;
+             if(i==0)gk_logf("SOURCE Training motion clip=%s",ch->clip);
+         }
++#ifdef JAK_QA_TRAINING_FOOT_ROOT
++        if(i==0)source_qa_hero_authored=authored;
++#endif
+         ch->t_override=authored&&ch->fps>0.f?fminf(phase,ch->frames-.001f)/ch->fps:age;
+     }
+ }
+@@ -340,6 +397,9 @@
+     training_previous_work=training_dispatch_work+svcGetSystemTick()-acquired;
+     walk_active=false;
+     ++source_world_frames;
++#ifdef JAK_QA_TRAINING_FOOT_ROOT
++    if(stage==TRAIN)source_qa_foot_root(source_world_frames,show,use_native,player);
++#endif
+     extern unsigned gk_training_gap_frame;
+     extern uint32_t gk_training_gap_target;
+     extern float gk_training_gap_position[3];
