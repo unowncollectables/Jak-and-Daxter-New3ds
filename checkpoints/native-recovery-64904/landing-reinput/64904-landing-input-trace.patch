@@ -1,0 +1,45 @@
+--- a/source/native-original-gameplay.inc
++++ b/source/native-original-gameplay.inc
+@@ -408,6 +408,42 @@
+         return false;
+     }
+     for(unsigned j=0;j<3;++j)player[j]/=4096.f;
++#ifdef JAK_QA_TRAINING_LAND_TRACE
++    /* Observation only. Preserve real input and every native state transition. */
++    {
++        const unsigned sample=source_world_frames;
++        const u32 list=gk_sym_value("*cpad-list*");
++        const u32 pad=source_vs_word(list+4u);
++        const bool valid_pad=source_hero_channel_typed(list,20u,"cpad-list")&&
++                             source_hero_channel_typed(pad,76u,"cpad-info");
++        const u32 abs=valid_pad?source_vs_word(pad+40u):0;
++        const u32 rel=valid_pad?source_vs_word(pad+56u):0;
++        const u32 speed_bits=valid_pad?source_vs_word(pad+72u):0;
++        float speed;
++        memcpy(&speed,&speed_bits,sizeof speed);
++        const u32 state=source_vs_word(actor+52u), next=source_vs_word(actor+72u);
++        const u32 name=source_vs_word(state), pending=source_vs_word(next);
++        static unsigned last_sample, receipts;
++        static u32 last_name,last_abs,last_speed;
++        if(sample==0)receipts=last_sample=0;
++        if(receipts<160u&&(sample==0||sample%60u==0||name!=last_name||
++                abs!=last_abs||(speed_bits!=last_speed&&(sample-last_sample>=6u)))){
++            char clip[64]="n/a";float phase=0.f;
++            if(!source_hero_channel(actor,clip,&phase))strcpy(clip,"n/a");
++            circlePosition hid;
++            hidCircleRead(&hid);
++            gk_logf("QA LAND frame=%u actorStatus=%08lx state=%08lx name=%08lx next=%08lx hit=%08lx stance=%08lx walk=%08lx jump=%08lx clip=%s phase=%.3f padValid=%u hid=%lx/%d/%d pad=%lx/%lx speed=%.3f x=%.3f y=%.3f z=%.3f",
++                sample,(unsigned long)source_vs_word(actor+32u),(unsigned long)state,(unsigned long)name,
++                (unsigned long)pending,(unsigned long)source_lv_symbol("target-hit-ground"),
++                (unsigned long)source_lv_symbol("target-stance"),(unsigned long)source_lv_symbol("target-walk"),
++                (unsigned long)source_lv_symbol("target-jump"),clip,phase,(unsigned)valid_pad,
++                (unsigned long)hidKeysHeld(),(int)hid.dx,(int)hid.dy,(unsigned long)abs,(unsigned long)rel,
++                isfinite(speed)?speed:-1.f,player[0],player[1],player[2]);
++            ++receipts;last_sample=sample;
++        }
++        last_name=name;last_abs=abs;last_speed=speed_bits;
++    }
++#endif
+     const u32 c=gk_sym_value("*math-camera*");
+     float e[3]={0.f,0.f,0.f},f[3]={0.f,0.f,0.f};
+     const bool vectors=source_vs_span(c,924)&&source_vs_vector(c+844,e)&&source_vs_vector(c+0x20c,f);
