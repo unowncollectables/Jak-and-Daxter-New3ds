@@ -17,9 +17,16 @@ FILES={
     "jak3ds/journal/autosave-wait.raw": (109344, "f59ee2f92357299c271084a70345bb363d69e76140b0ab50056604efa9d3830c"),
     "jak3ds/NDINTRO.STR": (460800, "b4875dbc4e4ebd9bf6834f5c13cf4d92dc7b1ae7274ad40693fd6fea8fdd05ff"),
     "jak3ds/LOINTRO.STR": (278528, "4b3e99b9edbd8be8487abcac185ed53c952569d4f9a469b405dd1bef2edaea3f"),
+    "jak3ds/VAG/NDINTRO.VAG": (419744, "a07d8457cd40f0c32a3bb33a0eafed0d4c3a0213f296023432f72fb600274994"),
+    "jak3ds/VAG/LOINTRO.VAG": (183088, "7d88e3c40af22b4de8a836f123f56f84d48971121f5f8610041271f96a96e0da"),
+    "jak3ds/SBK/COMMON.SBK": (831360, "0cf9864758c0c64b9c7cd2fe9379accdcabe93c2830151acb1ab0de8a22bc541"),
+    "jak3ds/SBK/TRAINING.SBK": (118016, "90a1d5900f35ded1e7512566b30c3b7e77a41d029fa01209e4dc61b14a7f8d49"),
+    "jak3ds/TIT.DGO": (1325888, "3bacb6a080e966503a7cc3145fa835cac57adbb70cd3e299a9f16d6c71c2f98f"),
+    "jak3ds/ndi-intro-startup-camera.j3tc": (18568, "b5fa54c7133daa7de312fd48d01fec8f3ee70100f7c3a4a2a3894e42c6f9eab3"),
+    "jak3ds/logo-intro-startup-camera.j3tc": (8152, "df7f7d4dc98a1abc204050d1b809c1cf36e21a9e32d1c37ce109db75875dbb55"),
+    "jak3ds/logo-intro-2-startup-camera.j3tc": (35664, "d254e7e5eb5b4e482b62bd354402bab6c2ed1673b2d798655034477e7c87d017"),
+    "jak3ds/logo-loop-startup-camera.j3tc": (39776, "21e7d3315e76309afdd7a31f6866792e2345046a216d632de00dfa3a8a314f8b"),
 }
-AUDIO={"jak3ds/VAG/NDINTRO.VAG","jak3ds/VAG/LOINTRO.VAG",
-       "jak3ds/SBK/COMMON.SBK","jak3ds/SBK/TRAINING.SBK"}
 MAX_ASSET_BYTES=1024*1024*1024
 SAFE_NAME=re.compile(r'[A-Za-z0-9_. /()+-]+')
 
@@ -61,7 +68,7 @@ def check(archive, expected_cia):
                 with z.open(item) as f:
                     digest=file_digest(f,"sha256").hexdigest()
                 rows[name]={"bytes":item.file_size,"sha256":digest}
-    missing=sorted((set(FILES)|AUDIO)-set(rows))
+    missing=sorted(set(FILES)-set(rows))
     if missing:
         raise ValueError("missing named assets: "+", ".join(missing))
     for name,(length,digest) in FILES.items():

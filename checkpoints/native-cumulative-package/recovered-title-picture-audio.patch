@@ -1,0 +1,960 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -7712,6 +7712,7 @@
+     C3D_TexBind(0,&authored_sampler_view);
+     bound_tex_id=-2; /* Subsequent repeat/cast materials must bind afresh. */
+ }
++#include "native-startup-coast.inc"
+ static void source_money_draw(const C3D_Mtx *camera);
+ static void source_crates_draw(uint32_t level,const C3D_Mtx *camera);
+ static void source_power_cell_draw(uint32_t level,const C3D_Mtx *camera);
+@@ -7826,6 +7827,7 @@
+ 		// texture (wiring point) and DrawMode state applied. repeat=N
+ 		// redraws the whole scene N times (submission-cost probe).
+ 		applied_state = 0xFFFFFFFFu; // state re-applied from draw 0 each frame
++        const bool title_sky_drawn=source_draw_title_sky(&modelView);
+ 		cull_stat_frames++;
+ 		// Build 18: cell-culled submission only when the level
+ 		// enabled culling, the partition exists and this frame's
+@@ -8023,7 +8025,8 @@
+ 				{
+ 					for (u32 d = 0; d < ch->dcount; d++)
+ 					{
+-						sourceBindTrainingMaterialTexture(ch->draws[d].tex_id,ch->draws[d].flags,authored_training_material);
++						if(title_sky_drawn&&c==0&&d==0&&(ch->draws[d].flags&SOURCE_TITLE_HORIZON))continue;
++                        sourceBindTrainingMaterialTexture(ch->draws[d].tex_id,ch->draws[d].flags,authored_training_material);
+ 						applyDrawState(ch->draws[d].flags);
+ 						C3D_DrawElements(GPU_TRIANGLES, ch->draws[d].index_count,
+ 							C3D_UNSIGNED_SHORT, ch->indices + ch->draws[d].index_start);
+@@ -11522,6 +11525,7 @@
+ #include "native-source-opening-misty-sky.inc"
+ #include "native-source-training-draw-tail.inc"
+ #include "native-source-opening-bc-camera.inc"
++#include "native-startup-picture.inc"
+ #include "native-source-opening-b-admission.inc"
+ #include "native-beach-vis-binding.inc"
+ extern bool gk_resume_native_training_wait(void);
+@@ -11597,7 +11601,7 @@
+         gs_frame* f = gs_last_frame();
+         extern bool gk_source_journal_prompt_active(void);
+         const float film_time=(float)frames/60.0f;
+-        const bool authored=source_render_opening_a(film_time)||source_render_opening_bc(film_time);
++        const bool authored=source_render_startup_picture(atwait,ee,symtab)||source_render_opening_a(film_time)||source_render_opening_bc(film_time);
+         const bool gameplay=!authored&&source_render_world(film_time);
+         if(!authored&&(gameplay||title_presented)){
+             const bool prompt=gk_source_journal_prompt_active();
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -1144,6 +1144,19 @@
+     return true;
+ }
+ 
++#include "native-startup-clock.inc"
++
++static unsigned source_startup_audio_pending;
++
++void gk_source_startup_audio_frame_submitted(unsigned seq)
++{
++    if(seq>1u||source_startup_audio_pending!=seq+1u)return;
++    source_startup_audio_pending=0;
++    if(gk_cinema_voice_play_prepared())
++        gk_logf("START AUDIO seq=%u trigger=first-picture",seq);
++}
++
++
+ static FILE* str_open_file(const char* file_name)
+ {
+ 	char path[128];
+@@ -1644,6 +1657,9 @@
+ 			{
+ 				playstr.active = 1;
+ 				playstr.id = ee_rd32(msg + 4);
++                source_startup_note_play(nm,48u,playstr.id);
++                source_startup_audio_pending=0;
++                const unsigned startup_audio=!strcmp(nm,"ndi-intro")?1u:!strcmp(nm,"logo-intro")?2u:0u;
+                 source_opening_a_voice=!strcmp(nm,"sage-intro-sequence-a")?playstr.id:0;
+                 const bool opening_b=!strcmp(nm,"sidekick-human-intro-sequence-b");
+                 const bool opening_c=!strcmp(nm,"sidekick-human-intro-sequence-c");
+@@ -1665,7 +1681,10 @@
+                     snprintf(voice_path,sizeof voice_path,"VAG/%s",voice_name);
+                     FILE *voice_file=str_open_file(voice_path);
+                     if(!voice_file)voice_file=str_open_file(voice_name);
+-                    gk_cinema_voice_start(voice_file,stem);
++                    if(voice_file&&startup_audio){
++                        source_startup_audio_pending=startup_audio;
++                        gk_cinema_voice_prepare(voice_file,stem);
++                    }else gk_cinema_voice_start(voice_file,stem);
+                 }
+ 				gk_logf("PLAYSTR start id=0x%lx name=%s",
+ 				        (unsigned long)playstr.id, nm);
+@@ -1673,6 +1692,8 @@
+ 			else if (result == 1 && nm[0] && nm[0] != '$')
+ 			{
+ 				playstr.active = 0;
++                source_startup_note_stop();
++                source_startup_audio_pending=0;
+                 source_opening_a_voice=0;
+                 source_opening_bc_voice=0;
+                 gk_cinema_voice_stop();
+--- a/source/gk-cinema-voice.c
++++ b/source/gk-cinema-voice.c
+@@ -4,9 +4,9 @@
+ #include <3ds.h>
+ #include <limits.h>
+ 
+-enum { VOICE_CHANNEL=0, VOICE_BUFFERS=6, BLOCKS=128, PCM_SAMPLES=28*BLOCKS,
++enum { VOICE_CHANNEL=0, VOICE_BUFFERS=16, BLOCKS=128, PCM_SAMPLES=28*BLOCKS,
+        CSND_RING=PCM_SAMPLES*64 };
+-enum { AUDIO_NONE, AUDIO_NDSP, AUDIO_CSND };
++enum { AUDIO_NONE=GK_CINE_AUDIO_NONE, AUDIO_NDSP=GK_CINE_AUDIO_NDSP, AUDIO_CSND=GK_CINE_AUDIO_CSND };
+ static struct {
+     FILE *file;
+     int16_t *samples;
+@@ -19,7 +19,7 @@
+     uint64_t cs_tick;
+     uint32_t cs_written, cs_total;
+     unsigned backend, cs_channel;
+-    bool active, failed, cs_playing;
++    bool active, failed, cs_playing, ndsp_underrun_reported, pending;
+ } voice;
+ 
+ static void stop_ring(void)
+@@ -37,6 +37,7 @@
+     if(voice.backend==AUDIO_NDSP&&voice.active)ndspChnWaveBufClear(VOICE_CHANNEL);
+     if(voice.backend==AUDIO_CSND)stop_ring();
+     voice.active=false;
++    voice.pending=false;
+     voice.bytes_left=0;
+ }
+ 
+@@ -80,6 +81,13 @@
+     return false;
+ }
+ 
++int gk_cinema_voice_share_device(unsigned *exclusive_csnd)
++{
++    if(!exclusive_csnd||!voice_setup())return GK_CINE_AUDIO_NONE;
++    *exclusive_csnd=voice.cs_channel;
++    return (int)voice.backend;
++}
++
+ /* A block may only be rewritten after the looping DMA cursor has passed it.
+  * The spare block leaves one hardware update of slack on the trailing edge. */
+ static unsigned fill_pcm(int16_t *dst)
+@@ -125,7 +133,22 @@
+     return now>UINT32_MAX?UINT32_MAX:(uint32_t)now;
+ }
+ 
+-void gk_cinema_voice_start(FILE *file,const char *stem)
++static bool start_csnd_ring(void)
++{
++    const uint32_t flags=SOUND_FORMAT_16BIT|SOUND_REPEAT|SOUND_LINEAR_INTERP;
++    Result rc=csndPlaySound(voice.cs_channel,flags,voice.rate,0.78f,0.f,
++                           voice.samples,voice.samples,CSND_RING*sizeof(*voice.samples));
++    voice.cs_tick=svcGetSystemTick();
++    if(R_FAILED(rc)){
++        gk_logf("CINE VOICE CSND play failed rc=%lx",(unsigned long)(uint32_t)rc);
++        gk_cinema_voice_stop();
++        return false;
++    }
++    voice.cs_playing=true;
++    return true;
++}
++
++static void voice_start_impl(FILE *file,const char *stem,bool deferred)
+ {
+     gk_cinema_voice_stop();
+     if(!file)return;
+@@ -140,6 +163,7 @@
+     if(!voice_setup()){fclose(file);return;}
+     if(voice.backend==AUDIO_NDSP) {
+         ndspChnReset(VOICE_CHANNEL);
++        ndspChnSetPaused(VOICE_CHANNEL,deferred);
+         ndspChnSetInterp(VOICE_CHANNEL,NDSP_INTERP_POLYPHASE);
+         ndspChnSetRate(VOICE_CHANNEL,(float)rate);
+         ndspChnSetFormat(VOICE_CHANNEL,NDSP_FORMAT_MONO_PCM16);
+@@ -156,6 +180,8 @@
+     voice.end_tick=0;
+     voice.rate=rate;
+     voice.active=true;
++    voice.pending=deferred;
++    voice.ndsp_underrun_reported=false;
+     voice.cs_total=(bytes/16)*28;
+     voice.cs_written=0;
+     gk_logf("CINE VOICE original %s backend=%s rate=%lu samples=%lu",stem,
+@@ -163,17 +189,29 @@
+             (unsigned long)voice.cs_total);
+     if(voice.backend==AUDIO_CSND) {
+         while(voice.cs_written<CSND_RING)ring_write_one();
+-        const uint32_t flags=SOUND_FORMAT_16BIT|SOUND_REPEAT|SOUND_LINEAR_INTERP;
+-        Result rc=csndPlaySound(voice.cs_channel,flags,rate,0.78f,0.f,
+-                               voice.samples,voice.samples,CSND_RING*sizeof(*voice.samples));
+-        voice.cs_tick=svcGetSystemTick();
+-        if(R_FAILED(rc)){
+-            gk_logf("CINE VOICE CSND play failed rc=%lx",(unsigned long)(uint32_t)rc);
+-            gk_cinema_voice_stop();
+-        } else voice.cs_playing=true;
++        if(!deferred)(void)start_csnd_ring();
+     } else gk_cinema_voice_pump();
+ }
+ 
++void gk_cinema_voice_start(FILE *file,const char *stem)
++{
++    voice_start_impl(file,stem,false);
++}
++
++void gk_cinema_voice_prepare(FILE *file,const char *stem)
++{
++    voice_start_impl(file,stem,true);
++}
++
++bool gk_cinema_voice_play_prepared(void)
++{
++    if(!voice.active||!voice.pending)return false;
++    voice.pending=false;
++    if(voice.backend==AUDIO_CSND)return start_csnd_ring();
++    ndspChnSetPaused(VOICE_CHANNEL,false);
++    return true;
++}
++
+ void gk_cinema_voice_pump(void)
+ {
+     if(!voice.active)return;
+@@ -197,6 +235,18 @@
+         }
+         return;
+     }
++    if(!voice.pending&&voice.file&&voice.bytes_left&&voice.queued&&!voice.ndsp_underrun_reported) {
++        bool drained=true;
++        for(unsigned i=0;i<VOICE_BUFFERS;++i) {
++            const unsigned status=voice.wave[i].status;
++            if(status!=NDSP_WBUF_FREE&&status!=NDSP_WBUF_DONE){drained=false;break;}
++        }
++        if(drained) {
++            voice.ndsp_underrun_reported=true;
++            gk_logf("CINE VOICE NDSP queue drained at sample=%lu; refilling",
++                    (unsigned long)voice.queued);
++        }
++    }
+     for(unsigned i=0;i<VOICE_BUFFERS;++i) {
+         ndspWaveBuf *buf=&voice.wave[i];
+         if(buf->status==NDSP_WBUF_DONE&&voice.tail[i]>voice.complete)
+@@ -219,7 +269,7 @@
+ }
+ bool gk_cinema_voice_clock(uint32_t *position)
+ {
+-    if(!voice.active||!position)return false;
++    if(!voice.active||voice.pending||!position)return false;
+     if(voice.backend==AUDIO_CSND) {
+         const uint64_t now=((uint64_t)ring_cursor()*1024u)/voice.rate;
+         *position=now>INT32_MAX?INT32_MAX:(uint32_t)now;
+--- a/source/gk-cinema-voice.h
++++ b/source/gk-cinema-voice.h
+@@ -5,9 +5,14 @@
+ #include <stdio.h>
+ /* Takes ownership of the VAG file, if present. */
+ void gk_cinema_voice_start(FILE *file,const char *stem);
++void gk_cinema_voice_prepare(FILE *file,const char *stem);
++bool gk_cinema_voice_play_prepared(void);
+ void gk_cinema_voice_stop(void);
+ void gk_cinema_voice_pump(void);
+ void gk_cinema_voice_exit(void);
+ /* Actual speech clock, extended at the same rate through a silent authored tail. */
+ bool gk_cinema_voice_clock(uint32_t *position);
++enum { GK_CINE_AUDIO_NONE,GK_CINE_AUDIO_NDSP,GK_CINE_AUDIO_CSND };
++/* Borrow service ownership, not the exclusive cinematic channel. */
++int gk_cinema_voice_share_device(unsigned *exclusive_csnd);
+ #endif
+--- a/source/gs_raster.c
++++ b/source/gs_raster.c
+@@ -13,6 +13,8 @@
+  */
+ #include <stdlib.h>
+ #include <string.h>
++#include <math.h>
++#include <stdbool.h>
+ #include "gs_ps2.h"
+ #include "gs_raster.h"
+ 
+@@ -77,23 +79,27 @@
+ 
+ static inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+ 
+-void gs_raster_frame(const gs_frame* f, uint8_t* rgb, uint32_t clear_rgb)
++static void render(const gs_frame* f, uint8_t* rgb, uint32_t clear_rgb, int title_overlay)
+ {
+ 	/* clear */
+-	for (int i = 0; i < GS_RASTER_W * GS_RASTER_H; i++)
++	if(title_overlay)memset(rgb,0,GS_RASTER_W*GS_TITLE_TEXT_H*4u);
++	else for (int i = 0; i < GS_RASTER_W * GS_RASTER_H; i++)
+ 	{
+ 		rgb[i * 3 + 0] = (uint8_t)(clear_rgb >> 16);
+ 		rgb[i * 3 + 1] = (uint8_t)(clear_rgb >> 8);
+ 		rgb[i * 3 + 2] = (uint8_t)clear_rgb;
+ 	}
+-	if (!f)
++	if (!f||f->draws>GS_MAX_DRAWS||f->verts>GS_MAX_VERTS)
+ 		return;
+ 	const float sx = (float)GS_VIEW_W / (float)(f->frame_w ? f->frame_w : 512);
+ 	const float sy = (float)GS_VIEW_H / (float)(f->frame_h ? f->frame_h : 224);
+ 	for (uint32_t d = 0; d < f->draws; d++)
+ 	{
+ 		const gs_draw* dr = &f->draws_buf[d];
++        if(title_overlay&&!gs_title_font_draw(dr))continue;
++        if(dr->first>f->verts||dr->count>f->verts-dr->first)continue;
+ 		const tex_ent* te = dr->tme ? tex_get(dr->tex0) : NULL;
++        if(title_overlay&&!te)continue;
+ 		uint32_t tfx = (uint32_t)((dr->tex0 >> 35) & 3u);
+ 		uint32_t tcc = (uint32_t)((dr->tex0 >> 34) & 1u);
+ 		for (uint32_t t = 0; t + 3 <= dr->count; t += 3)
+@@ -104,15 +110,21 @@
+ 			for (int k = 0; k < 3; k++)
+ 			{
+ 				X[k] = GS_VIEW_X + v[k]->x * sx;
+-				Y[k] = v[k]->y * sy;
++				Y[k] = v[k]->y * sy - (title_overlay?GS_TITLE_TEXT_Y:0);
+ 			}
++            if(title_overlay){
++                bool safe=true;
++                for(unsigned k=0;k<3;++k)
++                    if(!(fabsf(X[k])<8192.f&&fabsf(Y[k])<8192.f))safe=false;
++                if(!safe)continue;
++            }
+ 			float area = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]);
+ 			if (area == 0.0f)
+ 				continue;
+ 			int x0 = clampi((int)(X[0] < X[1] ? (X[0] < X[2] ? X[0] : X[2]) : (X[1] < X[2] ? X[1] : X[2])), 0, GS_RASTER_W - 1);
+ 			int x1 = clampi((int)(X[0] > X[1] ? (X[0] > X[2] ? X[0] : X[2]) : (X[1] > X[2] ? X[1] : X[2])) + 1, 0, GS_RASTER_W - 1);
+-			int y0 = clampi((int)(Y[0] < Y[1] ? (Y[0] < Y[2] ? Y[0] : Y[2]) : (Y[1] < Y[2] ? Y[1] : Y[2])), 0, GS_RASTER_H - 1);
+-			int y1 = clampi((int)(Y[0] > Y[1] ? (Y[0] > Y[2] ? Y[0] : Y[2]) : (Y[1] > Y[2] ? Y[1] : Y[2])) + 1, 0, GS_RASTER_H - 1);
++			int y0 = clampi((int)(Y[0] < Y[1] ? (Y[0] < Y[2] ? Y[0] : Y[2]) : (Y[1] < Y[2] ? Y[1] : Y[2])), 0, (title_overlay?GS_TITLE_TEXT_H:GS_RASTER_H) - 1);
++			int y1 = clampi((int)(Y[0] > Y[1] ? (Y[0] > Y[2] ? Y[0] : Y[2]) : (Y[1] > Y[2] ? Y[1] : Y[2])) + 1, 0, (title_overlay?GS_TITLE_TEXT_H:GS_RASTER_H) - 1);
+ 			float inv = 1.0f / area;
+ 			for (int py = y0; py <= y1; py++)
+ 				for (int px = x0; px <= x1; px++)
+@@ -151,8 +163,16 @@
+ 					float af = dr->abe ? (a >= 128.0f ? 1.0f : a / 128.0f) : 1.0f;
+ 					if (af <= 0.0f)
+ 						continue;
+-					uint8_t* o = &rgb[((uint32_t)py * GS_RASTER_W + (uint32_t)px) * 3u];
++					uint8_t* o = &rgb[((uint32_t)py * GS_RASTER_W + (uint32_t)px) * (title_overlay?4u:3u)];
+ 					float R = r > 255.0f ? 255.0f : r, G = g > 255.0f ? 255.0f : g, B = b > 255.0f ? 255.0f : b;
++                    if(title_overlay){
++                        const float back=o[3]*(1.0f-af)/255.0f, sum=af+back;
++                        o[0]=(uint8_t)((R*af+o[0]*back)/sum);
++                        o[1]=(uint8_t)((G*af+o[1]*back)/sum);
++                        o[2]=(uint8_t)((B*af+o[2]*back)/sum);
++                        o[3]=(uint8_t)(sum*255.f+.5f);
++                        continue;
++                    }
+ 					o[0] = (uint8_t)(R * af + o[0] * (1.0f - af));
+ 					o[1] = (uint8_t)(G * af + o[1] * (1.0f - af));
+ 					o[2] = (uint8_t)(B * af + o[2] * (1.0f - af));
+@@ -160,3 +180,23 @@
+ 		}
+ 	}
+ }
++
++
++/* The original title font is relocated to the high 4-bit GS formats.
++   Never substitute the old untextured bars for missing glyph art. */
++int gs_title_font_draw(const gs_draw *d)
++{
++    const unsigned psm=(unsigned)((d->tex0>>20)&63u);
++    return d->tme&&d->abe&&(psm==0x24u||psm==0x2cu)&&
++           d->count&&gs_tex0_available(d->tex0);
++}
++
++void gs_raster_frame(const gs_frame* f, uint8_t* rgb, uint32_t clear_rgb)
++{
++    render(f,rgb,clear_rgb,0);
++}
++
++void gs_raster_title_overlay(const gs_frame* f,uint8_t* rgba)
++{
++    render(f,rgba,0,1);
++}
+--- a/source/gs_raster.h
++++ b/source/gs_raster.h
+@@ -1,6 +1,6 @@
+ /* gs_raster.h -- draw a gs_frame into an RGB image (Build 79). */
+-#ifndef GS_RASTER_H
+-#define GS_RASTER_H
++#ifndef GS_RASTER_API_H
++#define GS_RASTER_API_H
+ #include <stdint.h>
+ #include "gs_ps2.h"
+ 
+@@ -12,6 +12,11 @@
+ 
+ /* rgb: GS_RASTER_W * GS_RASTER_H * 3 bytes, row-major, R G B. */
+ void gs_raster_frame(const gs_frame* f, uint8_t* rgb, uint32_t clear_rgb);
++/* Lower half of the original 4:3 field, 400x128 row-major RGBA. */
++#define GS_TITLE_TEXT_Y 112
++#define GS_TITLE_TEXT_H 128
++int gs_title_font_draw(const gs_draw *d);
++void gs_raster_title_overlay(const gs_frame *f,uint8_t *rgba);
+ /* Forget decoded textures (call after VRAM changes). */
+ void gs_raster_invalidate_textures(void);
+ 
+--- a/source/native-source-journal.c
++++ b/source/native-source-journal.c
+@@ -61,6 +61,24 @@
+     return type&&p>=0x10004u&&p<=GK_EE_SIZE-136u&&word(p-4)==type&&word(p+124)==29u;
+ }
+ #include "native-source-progress-panel.inc"
++
++/* The original progress process is authoritative; this only mirrors it. */
++bool gk_source_title_progress_panel(void)
++{
++    static unsigned last=~0u;
++    const uint32_t proc=np_owner(), mode=proc?word(proc+124u):~0u;
++    bool visible=false;
++    switch(mode){
++    case 27u:case 28u:case 4u:case 5u:case 6u:
++    case 16u:case 18u:case 11u:case 12u:case 13u:case 15u:case 20u:case 21u:
++        if(journal_art_ready)visible=np_draw_owner(proc,0u,0,0,0,last!=mode);
++        break;
++    default:break;
++    }
++    last=visible?mode:~0u;
++    return visible;
++}
++
+ /* Short stock save states can complete between ordinary Journal ticks.
+  * While the native pause controller owns progress, mirror at frame
+  * cadence. Keep the idle path to one cached symbol-cell read. */
+--- a/source/gk-native-background.c
++++ b/source/gk-native-background.c
+@@ -63,10 +63,11 @@
+ }
+ typedef struct {
+     const JakBackgroundQuery *q;
++    float lo[3], hi[3];
+     CacheWriter *writer;
+     unsigned budget, ok, bad, visited;
+ } Walk;
+-static bool sphere_hits(uint32_t p,const JakBackgroundQuery *q) {
++static bool sphere_hits(uint32_t p,const Walk *w) {
+     float s[4];
+     if(!span(p+12,16))return false;
+     memcpy(s,gk_ee_base+p+12,sizeof(s));
+@@ -74,7 +75,10 @@
+     float dist2=0;
+     for(unsigned j=0;j<3;++j) {
+         if(!isfinite(s[j]))return false;
+-        float d=fmaxf((float)q->lo[j]-s[j],s[j]-(float)q->hi[j]);
++        /* Both bounds and the center are finite here. The sum only
++         * consumes positive distances, so max(-0,+0) is immaterial. */
++        const float a=w->lo[j]-s[j], b=s[j]-w->hi[j];
++        const float d=a>b?a:b;
+         if(d>0)dist2+=d*d;
+     }
+     return dist2<=s[3]*s[3];
+@@ -91,7 +95,7 @@
+     if(!span(item,stride*count))return;
+     for(unsigned i=0;i<count&&w->budget&&w->writer->n<FG_MAX_TRIS;++i,item+=stride) {
+         --w->budget;
+-        if(rd(item-4)!=first||!sphere_hits(item,w->q))continue;
++        if(rd(item-4)!=first||!sphere_hits(item,w))continue;
+         if(first==bg.node_type) {
+             visit_items(rd(item+4),gk_ee_base[item+2],depth+1,w);
+         } else if(first==bg.frag_type) {
+@@ -149,6 +153,10 @@
+     if(!bg.mesh_type)return 0;
+     CacheWriter w={cache,0};
+     Walk walk={.q=&query,.writer=&w,.budget=65536};
++    for(unsigned i=0;i<3;++i){
++        walk.lo[i]=(float)query.lo[i];
++        walk.hi[i]=(float)query.hi[i];
++    }
+     bg.entered=true;
+     for(unsigned i=0;i<length;++i) {
+         const uint32_t level=group+LEVEL_START+i*LEVEL_SIZE;
+--- /dev/null
++++ b/source/native-startup-clock.inc
+@@ -0,0 +1,59 @@
++/* Read the original pre-menu animation clock. Include in gklite_dgo.c.
++ * This does not load a frame, change the game state, or take over input.
++ * Call source_startup_note_play from the real PLAYSTR dispatch and
++ * source_startup_note_stop from its STOP dispatch. Use the unchanged
++ * game's published STR clock rather than counting 3DS screen refreshes. */
++#include <stdbool.h>
++
++static const char *const source_startup_names[] = {
++    "ndi-intro", "logo-intro", "logo-intro-2", "logo-loop"
++};
++static uint32_t source_startup_voice;
++static unsigned source_startup_sequence;
++
++static void source_startup_note_stop(void)
++{
++    source_startup_voice=0;
++}
++
++static void source_startup_note_play(const char *name,size_t capacity,uint32_t id)
++{
++    source_startup_note_stop();
++    if(!name||!id)return;
++    for(unsigned i=0;i<sizeof source_startup_names/sizeof source_startup_names[0];++i){
++        const size_t len=strlen(source_startup_names[i]);
++        if(len>=capacity||memcmp(name,source_startup_names[i],len+1u)!=0)continue;
++        source_startup_sequence=i;
++        source_startup_voice=id;
++        return;
++    }
++}
++
++static bool source_startup_clock_span(uint32_t off,uint32_t width)
++{
++    return off>=0x10000u&&off<GK_EE_SIZE&&width<=GK_EE_SIZE-off;
++}
++
++bool gk_source_startup_position(unsigned *sequence,uint32_t *ticks)
++{
++    if(!gk_ee_base||!sequence||!ticks||!source_startup_voice)return false;
++    const uint32_t info=gk_sym_value("*sound-iop-info*");
++    if(!source_startup_clock_span(info,24u)||(info&3u)||
++       ee_rd32(info+20u)!=source_startup_voice)return false;
++    const uint32_t art=gk_sym_value("*art-control*");
++    const uint32_t kind=gk_type_offset("external-art-control");
++    if(!kind||!source_startup_clock_span(art,176u)||(art&3u)||ee_rd32(art-4u)!=kind)
++        return false;
++    /* Same live active-stream field as the original logo queue repair. */
++    const uint32_t label=ee_rd32(art+172u);
++    const char *name=source_startup_names[source_startup_sequence];
++    const uint32_t len=(uint32_t)strlen(name);
++    if(!source_startup_clock_span(label,5u+len)||(label&3u)||
++       ee_rd32(label)!=len||memcmp(gk_ee_base+label+4u,name,len+1u)!=0)
++        return false;
++    const uint32_t position=ee_rd32(info+16u);
++    if(position>100u*1024u)return false;
++    *sequence=source_startup_sequence;
++    *ticks=position;
++    return true;
++}
+--- /dev/null
++++ b/source/native-startup-picture.inc
+@@ -0,0 +1,228 @@
++/* Render only camera/actors from the original active pre-menu STR.
++ * The stock title still owns START, the progress menu, STOP, and all state.
++ * Asset preparation is owner-local. No encoded media ships in code. */
++#include "native-title-prompt.inc"
++extern bool gk_source_title_progress_panel(void);
++extern bool gk_source_startup_position(unsigned *sequence,uint32_t *ticks);
++extern void gk_source_startup_audio_frame_submitted(unsigned seq);
++typedef struct { float eye[3],forward[3],up[3],fov; } StartupPose;
++typedef struct { uint32_t count; float start,per_tick; uint32_t joint; } StartupPart;
++typedef struct { char magic[4]; uint32_t version,parts;float anchor[3]; } StartupHeader;
++_Static_assert(sizeof(StartupPose)==40&&sizeof(StartupPart)==16&&sizeof(StartupHeader)==24,"title archive layout");
++
++static const char *const startup_scene_names[]={"ndi-intro","logo-intro","logo-intro-2","logo-loop"};
++static const unsigned startup_part_count[]={4,3,15,17};
++static struct {
++    StartupPart part[17];
++    unsigned offset[17];
++    StartupPose pose[1100]; /* largest original sequence holds 987 poses */
++    float anchor[3];
++    int sequence,loaded_part;
++    unsigned frames;
++    uint32_t last_tick;
++    bool ready;
++} startup_picture={.sequence=-1,.loaded_part=-1};
++static const unsigned startup_stage=29u;
++static uint32_t startup_disabled;
++
++struct StartupActor { const char *actor,*model; };
++static const struct StartupActor startup_ndi_visual[]={
++    {"ndi","ndi-lod0"},{"eichar","eichar-lod0"},{"sidekick","sidekick-lod0"}
++};
++static const struct StartupActor startup_logo_visual[]={
++    {"logo","logo-english-lod0"},{"logo-black","logo-black-lod0"}
++};
++
++static bool source_startup_camera_load(unsigned s)
++{
++    char path[96];
++    snprintf(path,sizeof path,"sdmc:/jak3ds/%s-startup-camera.j3tc",startup_scene_names[s]);
++    FILE *f=fopen(path,"rb");
++    if(!f)return false;
++    StartupHeader h;
++    bool ok=fread(&h,sizeof h,1,f)==1&&!memcmp(h.magic,"J3TC",4)&&h.version==1&&
++            h.parts==startup_part_count[s];
++    if(ok)for(unsigned a=0;a<3u;++a)if(!isfinite(h.anchor[a])||fabsf(h.anchor[a])>2000.f)ok=false;
++    unsigned n=0;
++    for(unsigned i=0;ok&&i<h.parts;++i){
++        StartupPart m;
++        ok=fread(&m,sizeof m,1,f)==1&&m.count>=2u&&m.count<=250u&&m.count<=1100u-n&&
++          isfinite(m.start)&&isfinite(m.per_tick)&&m.start>=-18.f&&m.start<102400.f&&
++          m.per_tick>=.01f&&m.per_tick<=.04f&&m.joint==(s==0u?3u:4u);
++        if(ok&&i){
++            const StartupPart *old=startup_picture.part+i-1u;
++            ok=fabsf(m.start-(old->start+(old->count-1u)/old->per_tick))<.08f;
++        }
++        if(!ok)break;
++        startup_picture.part[i]=m;startup_picture.offset[i]=n;
++        ok=fread(startup_picture.pose+n,sizeof(StartupPose),m.count,f)==m.count;
++        if(ok)for(unsigned j=0;j<m.count;++j){
++            const StartupPose *p=startup_picture.pose+n+j;
++            if(!isfinite(p->fov)||p->fov<.12f||p->fov>2.7f){ok=false;break;}
++            for(unsigned a=0;a<3u;++a)
++                if(!isfinite(p->eye[a])||fabsf(p->eye[a])>2000.f||
++                   !isfinite(p->forward[a])||fabsf(p->forward[a])>1.02f||
++                   !isfinite(p->up[a])||fabsf(p->up[a])>1.02f)ok=false;
++        }
++        n+=m.count;
++    }
++    ok=ok&&fgetc(f)==EOF&&!ferror(f);
++    fclose(f);
++    if(ok)memcpy(startup_picture.anchor,h.anchor,sizeof h.anchor);
++    return ok;
++}
++
++static const struct StartupActor *source_startup_actors(unsigned seq,unsigned *n)
++{
++    if(!seq){*n=sizeof startup_ndi_visual/sizeof startup_ndi_visual[0];return startup_ndi_visual;}
++    *n=seq==1u?2u:1u;
++    /* The original title actor deactivates its black slave before LOI2. */
++    return startup_logo_visual;
++}
++
++static void source_startup_picture_release(void)
++{
++    if(source_world_id==(int)startup_stage){
++        C3D_FrameSync();source_title_sky_release();unloadLevel();source_world_id=0;
++        startup_picture.ready=false;startup_picture.sequence=-1;
++    }
++}
++
++static bool source_startup_picture_setup(unsigned s)
++{
++    if(startup_disabled&(1u<<s))return false;
++    if(!source_startup_camera_load(s))goto fail;
++    const bool same_stage=source_world_id==(int)startup_stage&&startup_picture.sequence>0&&s>0;
++    if(!same_stage){
++        if(source_world_id){C3D_FrameSync();source_title_sky_release();unloadLevel();source_world_id=0;}
++        const char *asset=s?"village1-opening.j3dl":"title-original-set.j3dl";
++        if(s&&source_world_inline_textures("title-village1-water.j3dl",NULL))asset="title-village1-water.j3dl";
++        else if(!source_world_inline_textures(asset,NULL))goto fail;
++        source_world_id=(int)startup_stage;
++        snprintf(cfg_data,sizeof cfg_data,"%s",asset);
++        vstream_on=false;cfg_window_active=false;
++        if(!loadRealData())goto fail;
++        if(!strcmp(asset,"title-village1-water.j3dl")&&!source_title_sky_prepare())goto fail;
++        sceneInitFlight();
++        unsigned n;
++        const struct StartupActor *actors=source_startup_actors(s?1u:0u,&n);
++        num_chars=(int)n;
++        for(unsigned i=0;i<n;++i){
++            Char *ch=chars+i;
++            memset(ch,0,sizeof *ch);
++            ch->name=actors[i].model;ch->apply_mtx=true;ch->t_override_on=true;ch->rate_div=1;ch->attach=-1;
++            memcpy(ch->pos3,startup_picture.anchor,sizeof ch->pos3);
++            mIdent(ch->invmain);
++            char path[96];
++            snprintf(path,sizeof path,"sdmc:/jak3ds/%s-startup.j3dm",actors[i].actor);
++            if(!loadMercFor(ch,path,ch->name))goto fail;
++            snprintf(path,sizeof path,"%s-startup.j3dl",actors[i].actor);
++            if(!source_world_inline_textures(path,ch))goto fail;
++        }
++    }
++    startup_picture.sequence=(int)s;
++    startup_picture.loaded_part=-1;
++    startup_picture.frames=0;
++    return startup_picture.ready=true;
++fail:
++    source_startup_picture_release();
++    startup_disabled|=1u<<s;
++    return false;
++}
++
++static bool source_startup_picture_transform(unsigned seq,unsigned part,float frame)
++{
++    unsigned n;
++    const struct StartupActor *actors=source_startup_actors(seq,&n);
++    const bool new_clip=(int)part!=startup_picture.loaded_part;
++    if(new_clip)C3D_FrameSync();
++    for(unsigned i=0;i<n;++i){
++        Char *ch=chars+i;
++        if(new_clip){
++            AnimClip old={0};
++            if(ch->anim_loaded){clipSnapshot(ch,&old);clipFree(&old);}
++            ch->anim_loaded=false;ch->skinned_once=false;
++            char path[96],name[64];
++            snprintf(path,sizeof path,"sdmc:/jak3ds/%s-live-%s-%u.j3da",actors[i].actor,startup_scene_names[seq],part);
++            snprintf(name,sizeof name,"%s-%s",actors[i].actor,startup_scene_names[seq]);
++            if(!loadAnimFor(ch,path,name)||strcmp(ch->clip,name)||
++               ch->frames!=(int)startup_picture.part[part].count||ch->fps<14.f||ch->fps>31.f)
++                return false;
++        }
++        ch->t_override=frame/ch->fps;
++    }
++    startup_picture.loaded_part=(int)part;
++    return true;
++}
++
++static bool source_render_startup_pose(unsigned seq,uint32_t tick,bool title_waiting)
++{
++    if(!boot_target||seq>=4u||tick>102400u)return false;
++    if(!startup_picture.ready||startup_picture.sequence!=(int)seq)
++        if(!source_startup_picture_setup(seq))return false;
++    unsigned part=0;
++    while(part+1<startup_part_count[seq]&&startup_picture.part[part+1].start<=(float)tick)part++;
++    const StartupPart *p=startup_picture.part+part;
++    const float frame=fminf(fmaxf(0.f,((float)tick-p->start)*p->per_tick),p->count-1.f);
++    if(!source_startup_picture_transform(seq,part,frame)){
++        startup_disabled|=1u<<seq;
++        source_startup_picture_release();
++        return false;
++    }
++    const unsigned sample=(unsigned)frame;
++    const float weight=frame-(float)sample;
++    const StartupPose *a=startup_picture.pose+startup_picture.offset[part]+sample;
++    const StartupPose *b=weight>0.f?a+1:a;
++    for(unsigned i=0;i<3u;++i){
++        walk_eye[i]=a->eye[i]+(b->eye[i]-a->eye[i])*weight;
++        walk_tgt[i]=walk_eye[i]+a->forward[i]+(b->forward[i]-a->forward[i])*weight;
++        source_opening_up[i]=a->up[i]+(b->up[i]-a->up[i])*weight;
++    }
++    const C3D_Mtx before=projection;
++    const bool title_coast=seq&&source_title_sky;
++    Mtx_PerspTilt(&projection,a->fov+(b->fov-a->fov)*weight,C3D_AspectRatioTop,.15f,title_coast?4096.f:1000.f,false);
++    if(!C3D_FrameBegin(C3D_FRAME_SYNCDRAW)){projection=before;return false;}
++    C3D_RenderTargetClear(boot_target,C3D_CLEAR_ALL,0x000000ffu,0);
++    C3D_FrameDrawOn(boot_target);
++    walk_active=true;source_opening_up_active=true;
++    const bool old_white=source_white_draw;
++    source_white_draw=true;
++    C3D_CullFace(GPU_CULL_NONE);
++    unsigned visible_actors;
++    (void)source_startup_actors(seq,&visible_actors);
++    const int allocated_actors=num_chars;
++    num_chars=(int)visible_actors;
++    source_title_sky_active=title_coast;
++    sceneRender(cfg_draws,0.f);
++    source_title_sky_active=false;
++    num_chars=allocated_actors;
++    const uint32_t text=gk_sym_value("*common-text*");
++    if(seq&&title_waiting&&text&&text!=GK_SYMTAB_OFF)source_draw_title_prompt(gs_last_frame());
++    source_white_draw=old_white;source_opening_up_active=false;walk_active=false;
++    cmdbufFrameDone();C3D_FrameEnd(0);projection=before;
++    startup_picture.last_tick=tick;
++    gk_source_startup_audio_frame_submitted(seq);
++    if(++startup_picture.frames==1u)
++        gk_logf("SOURCE original startup picture seq=%u part=%u tick=%lu",seq,part,(unsigned long)tick);
++    return true;
++}
++
++static bool source_render_startup_picture(uint32_t atwait,const void *ee,uint32_t symtab)
++{
++    if(gk_source_intro_owns_level_boundaries()){
++        if(startup_picture.ready)source_startup_picture_release();
++        return false;
++    }
++    unsigned seq;uint32_t tick;
++    const bool clock=gk_source_startup_position(&seq,&tick);
++    const bool is_title=clock?seq>0u:startup_picture.ready&&startup_picture.sequence>0;
++    const bool native_wait=is_title&&atwait&&
++        gk_call1((const void*)(gk_ee_base+atwait),ee,0,symtab,0);
++    const uint32_t progress=gk_sym_value("*progress-process*");
++    if(progress&&progress!=GK_SYMTAB_OFF){
++        if(!native_wait||!gk_source_title_progress_panel())return false;
++        return startup_picture.ready&&startup_picture.sequence>0&&
++            source_render_startup_pose((unsigned)startup_picture.sequence,startup_picture.last_tick,false);
++    }
++    return clock&&source_render_startup_pose(seq,tick,native_wait);
++}
+--- /dev/null
++++ b/source/native-startup-coast.inc
+@@ -0,0 +1,71 @@
++/* Only the title flyover has a wide enough authored camera to expose the
++ * baked opening sky polygon's edges. Use the exact same roof vertices and
++ * texture, centered in the title camera; the lower cap closes the horizon.
++ * No terrain, logo, gameplay camera or authored timing is modified. */
++#define SOURCE_TITLE_HORIZON 0x20000000u
++static bool source_title_sky_active;
++static vertex *source_title_sky;
++static void source_title_sky_release(void)
++{
++    if(source_title_sky){linearFree(source_title_sky);source_title_sky=NULL;}
++}
++static bool source_title_sky_prepare(void)
++{
++    if((num_chunks!=5&&num_chunks!=6)||!textures_loaded)return false;
++    const j3d_chunk *ch=chunks;
++    if(!ch->dcount||!ch->draws||!ch->verts||!ch->indices||ch->icount<12)return false;
++    const j3d_draw *dr=ch->draws;
++    if(dr->index_start!=0||dr->index_count!=12||
++       dr->flags!=(SOURCE_TITLE_HORIZON|0x30000u)||dr->tex_id!=58||
++       tex_count_loaded<=58u)return false;
++    if(!source_title_sky)source_title_sky=linearAlloc(sizeof(vertex)*24u);
++    if(!source_title_sky)return false;
++    static const float center[3]={-145.f,37.f,205.f};
++    for(unsigned i=0;i<12u;++i){
++        const unsigned ix=ch->indices[i];
++        if(ix>=ch->vcount)goto bad;
++        vertex v=ch->verts[ix];
++        for(unsigned a=0;a<3u;++a){
++            v.position[a]=(v.position[a]-center[a])*5.f;
++            if(!isfinite(v.position[a])||fabsf(v.position[a])>800.f)goto bad;
++        }
++        if(v.position[1]!=(i%3u==2u?200.f:0.f))goto bad;
++        source_title_sky[i]=source_title_sky[12u+i]=v;
++        if(i%3u==2u){
++            vertex *bottom=&source_title_sky[12u+i];
++            bottom->position[1]=-800.f;
++            /* Stretch only the background underneath the authored horizon.
++               The upper edge uses the roof's exact UVs and vertex colours. */
++        }
++    }
++    GSPGPU_FlushDataCache(source_title_sky,24u*sizeof(vertex));
++    return true;
++bad:
++    source_title_sky_release();
++    return false;
++}
++static bool source_draw_title_sky(const C3D_Mtx *camera)
++{
++    if(!source_title_sky_active||!source_title_sky)return false;
++    C3D_Mtx rot=*camera;
++    for(unsigned i=0;i<3u;++i)rot.r[i].w=0.f;
++    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,&rot);
++    C3D_BufInfo *bi=C3D_GetBufInfo();
++    BufInfo_Init(bi);BufInfo_Add(bi,source_title_sky,sizeof(vertex),3,0x210);
++    C3D_CullFace(GPU_CULL_NONE);
++    C3D_DepthTest(false,GPU_ALWAYS,GPU_WRITE_COLOR);
++    C3D_AlphaTest(false,GPU_ALWAYS,0);
++    C3D_AlphaBlend(GPU_BLEND_ADD,GPU_BLEND_ADD,GPU_ONE,GPU_ZERO,GPU_ONE,GPU_ZERO);
++    C3D_TexEnv *env=C3D_GetTexEnv(0);
++    C3D_TexEnvInit(env);
++    C3D_TexEnvSrc(env,C3D_Both,GPU_TEXTURE0,GPU_PRIMARY_COLOR,0);
++    C3D_TexEnvFunc(env,C3D_Both,GPU_MODULATE);
++    C3D_TexEnvInit(C3D_GetTexEnv(1));
++    sourceBindTrainingMaterialTexture(58,0x30000u,true);
++    C3D_DrawArrays(GPU_TRIANGLES,0,24);
++    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,camera);
++    applied_state=0xFFFFFFFFu;
++    source_lake_color_active=source_original_rgb_active=false;
++    bound_tex_id=-2;
++    return true;
++}
+--- /dev/null
++++ b/source/native-title-prompt.inc
+@@ -0,0 +1,117 @@
++/* Composite only the game's own title-font quads over its native 3D scene.
++   Active title wait and blinking remain original GOAL commands. */
++static C3D_Tex native_title_glyphs;
++static vertex *native_title_quad;
++static bool native_title_has_texture;
++static uint32_t native_title_last_glyph_key;
++static bool native_title_last_visible;
++static uint8_t native_title_rgba[GS_RASTER_W*GS_TITLE_TEXT_H*4u];
++
++static uint32_t native_title_hash(uint32_t h,const void *p,size_t size)
++{
++    const uint8_t *const bytes=p;
++    for(size_t i=0;i<size;++i)h=(h^bytes[i])*16777619u;
++    return h;
++}
++
++static unsigned native_title_morton(unsigned x,unsigned y)
++{
++    unsigned n=0;
++    for(unsigned i=0;i<3;++i)n|=(((x>>i)&1u)<<(2u*i))|(((y>>i)&1u)<<(2u*i+1u));
++    return n;
++}
++static bool source_title_prompt_texture(void)
++{
++    if(native_title_has_texture)return true;
++    if(!C3D_TexInit(&native_title_glyphs,512,128,GPU_RGBA8))return false;
++    C3D_TexSetFilter(&native_title_glyphs,GPU_NEAREST,GPU_NEAREST);
++    C3D_TexSetWrap(&native_title_glyphs,GPU_CLAMP_TO_EDGE,GPU_CLAMP_TO_EDGE);
++    native_title_quad=linearAlloc(6u*sizeof *native_title_quad);
++    if(!native_title_quad){C3D_TexDelete(&native_title_glyphs);return false;}
++    const float bottom=1.f-(GS_TITLE_TEXT_Y+GS_TITLE_TEXT_H)/120.f;
++    const float top=1.f-GS_TITLE_TEXT_Y/120.f;
++    const float u=(float)GS_RASTER_W/512.f;
++    const float xyuv[6][4]={
++        {-1,top,0,1},{1,top,u,1},{-1,bottom,0,0},
++        {1,top,u,1},{1,bottom,u,0},{-1,bottom,0,0}
++    };
++    for(unsigned i=0;i<6u;++i){
++        vertex *v=native_title_quad+i;
++        v->position[0]=xyuv[i][0];v->position[1]=xyuv[i][1];v->position[2]=0.f;
++        v->texcoord[0]=xyuv[i][2];v->texcoord[1]=xyuv[i][3];
++        v->color[0]=v->color[1]=v->color[2]=1.f;
++    }
++    GSPGPU_FlushDataCache(native_title_quad,6u*sizeof *native_title_quad);
++    return native_title_has_texture=true;
++}
++
++static bool source_upload_title_prompt(const gs_frame *f)
++{
++    if(!f||f->draws>GS_MAX_DRAWS||f->verts>GS_MAX_VERTS)return false;
++    uint32_t key=native_title_hash(2166136261u,&gs_vram_gen,sizeof gs_vram_gen);
++    key=native_title_hash(key,&f->frame_w,sizeof f->frame_w);
++    key=native_title_hash(key,&f->frame_h,sizeof f->frame_h);
++    unsigned count=0;
++    for(unsigned i=0;i<f->draws;++i){
++        const gs_draw *d=f->draws_buf+i;
++        if(!gs_title_font_draw(d)||d->first>f->verts||d->count>f->verts-d->first)continue;
++        key=native_title_hash(key,d,sizeof *d);
++        key=native_title_hash(key,f->verts_buf+d->first,d->count*sizeof(gs_vert));
++        count+=d->count;
++    }
++    if(!count)return false;
++    if(native_title_has_texture&&key==native_title_last_glyph_key)
++        return native_title_last_visible;
++    if(!source_title_prompt_texture())return false;
++    gs_raster_title_overlay(f,native_title_rgba);
++    bool any=false;
++    memset(native_title_glyphs.data,0,512u*128u*4u);
++    uint8_t *const dst=native_title_glyphs.data;
++    for(unsigned y=0;y<GS_TITLE_TEXT_H;++y)for(unsigned x=0;x<GS_RASTER_W;++x){
++        const uint8_t *src=native_title_rgba+4u*(y*GS_RASTER_W+x);
++        if(!src[3])continue;
++        any=true;
++        unsigned tile=(y>>3)*64u+(x>>3);
++        uint8_t *p=dst+4u*(tile*64u+native_title_morton(x,y));
++        p[0]=src[3];p[1]=src[2];p[2]=src[1];p[3]=src[0];
++    }
++    C3D_TexFlush(&native_title_glyphs);
++    native_title_last_glyph_key=key;
++    native_title_last_visible=any;
++    return any;
++}
++
++static void source_draw_title_prompt(const gs_frame *f)
++{
++    if(!source_upload_title_prompt(f))return;
++    C3D_Mtx identity,ortho;
++    Mtx_Identity(&identity);
++    /* The top-screen framebuffer is rotated; keep the stock GS overlay upright. */
++    Mtx_OrthoTilt(&ortho,-1.f,1.f,-1.f,1.f,-1.f,1.f,false);
++    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_projection,&ortho);
++    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,&identity);
++    C3D_DepthTest(false,GPU_ALWAYS,GPU_WRITE_COLOR);
++    C3D_AlphaTest(false,GPU_ALWAYS,0);
++    C3D_AlphaBlend(GPU_BLEND_ADD,GPU_BLEND_ADD,
++        GPU_SRC_ALPHA,GPU_ONE_MINUS_SRC_ALPHA,GPU_ONE,GPU_ONE_MINUS_SRC_ALPHA);
++    C3D_CullFace(GPU_CULL_NONE);
++    C3D_TexBind(0,&native_title_glyphs);
++    C3D_TexEnv *env=C3D_GetTexEnv(0);
++    C3D_TexEnvInit(env);C3D_TexEnvSrc(env,C3D_Both,GPU_TEXTURE0,0,0);
++    C3D_TexEnvFunc(env,C3D_Both,GPU_REPLACE);
++    C3D_TexEnvInit(C3D_GetTexEnv(1));
++    C3D_BufInfo *v=C3D_GetBufInfo();
++    BufInfo_Init(v);
++    BufInfo_Add(v,native_title_quad,sizeof(vertex),3,0x210);
++    C3D_DrawArrays(GPU_TRIANGLES,0,6);
++    /* Reacquire the combiner after submitting the overlay: the accessor marks it dirty. */
++    env=C3D_GetTexEnv(0);
++    C3D_TexEnvSrc(env,C3D_Both,GPU_TEXTURE0,GPU_PRIMARY_COLOR,0);
++    C3D_TexEnvFunc(env,C3D_Both,GPU_MODULATE);
++    bound_tex_id=-2;
++    applied_state=0xFFFFFFFFu;
++    source_original_rgb_active=false;
++    source_lake_color_active=false;
++    static bool shown;
++    if(!shown){gk_logf("SOURCE original live title glyphs composited");shown=true;}
++}

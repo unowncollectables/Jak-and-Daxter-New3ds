@@ -11,7 +11,7 @@ spec.loader.exec_module(gate)
 def main():
     with tempfile.TemporaryDirectory() as temp:
         root=Path(temp)
-        payload={n:("fixture: "+n).encode() for n in set(gate.FILES)|gate.AUDIO}
+        payload={n:("fixture: "+n).encode() for n in gate.FILES}
         for name in gate.FILES:
             gate.FILES[name]=(len(payload[name]),sha256(payload[name]).hexdigest())
         cia="cias/Jak-Cumulative.cia"
