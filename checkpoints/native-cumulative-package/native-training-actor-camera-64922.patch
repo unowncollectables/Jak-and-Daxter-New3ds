@@ -1,0 +1,78 @@
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -187,6 +187,75 @@
+ #include "native-source-training-crates.inc"
+ #include "native-source-training-pontoon.inc"
+ #include "native-source-training-power-cell.inc"
++/* Gameplay already uses a validated displayed follow camera when native
++ * camera is not usable. Run the original level actor activation pass against
++ * that same viewpoint. Retail's distance-based VIS fallback retains authored
++ * entity flags, birth budget, radii, kill behavior, and pickup events. */
++static struct {
++    unsigned depth, copies;
++    uint32_t vis_cell, vis_original, address[2];
++    float original[2][3], follow[3];
++} source_actor_camera_scope;
++void gk_source_training_actor_camera_begin(void)
++{
++    if(source_actor_camera_scope.depth++)return;
++    source_actor_camera_scope.vis_cell=0;
++    source_actor_camera_scope.copies=0;
++    const uint32_t actor=gk_sym_value("*target*"),info=gk_sym_value("*game-info*");
++    const uint32_t level=source_vs_word(actor+472u),cam=gk_sym_value("*math-camera*");
++    if(!source_vs_span(actor,476u)||!source_vs_span(level,400u)||
++       source_vs_word(info)!=source_lv_symbol("play")||
++       source_vs_word(level)!=source_lv_symbol("training")||
++       source_vs_word(level+16u)!=source_lv_symbol("active"))return;
++    float eye[3],player[3];
++    if(source_visible_camera(actor,cam,eye,player)!=GK_EYE_FOLLOW)return;
++    float look[3]={player[0],player[1]+1.25f,player[2]};
++    source_training_camera_clip(eye,look);
++    const uint32_t selector=gk_sym_value("camera-pos");
++    const uint32_t base=(uint32_t)(uintptr_t)gk_ee_base;
++    if(!selector)return;
++    const uint32_t pos=gk_call1((const void *)(uintptr_t)(base+selector),
++                                   gk_ee_base,actor,GK_SYMTAB_OFF,GK_SYMTAB_OFF);
++    const uint32_t combine=gk_sym_value("*camera-combiner*");
++    if(!source_vs_span(pos,16u)||
++       (pos!=cam+844u&&(!source_vs_span(combine,124u)||pos!=combine+108u)))return;
++    const uint32_t vis_cell=source_lv_symbol("*vis-actors*");
++    const uint32_t vis=source_vs_word(vis_cell);
++    if(!vis_cell||!vis)return;
++    for(unsigned j=0;j<3u;++j)source_actor_camera_scope.follow[j]=eye[j]*4096.f;
++    const uint32_t addresses[2]={pos,cam+844u};
++    for(unsigned j=0;j<2u;++j){
++        const uint32_t at=addresses[j];
++        if(!source_vs_span(at,16u)||(j&&at==addresses[0]))continue;
++        const unsigned i=source_actor_camera_scope.copies++;
++        source_actor_camera_scope.address[i]=at;
++        memcpy(source_actor_camera_scope.original[i],gk_ee_base+at,sizeof eye);
++        memcpy(gk_ee_base+at,source_actor_camera_scope.follow,sizeof eye);
++    }
++    source_actor_camera_scope.vis_cell=vis_cell;
++    source_actor_camera_scope.vis_original=vis;
++    const uint32_t false_sym=GK_SYMTAB_OFF;
++    memcpy(gk_ee_base+vis_cell,&false_sym,sizeof false_sym);
++    static unsigned reports;
++    if(reports++<3u)gk_logf("SOURCE Geyser actor pass uses displayed follow eye and original distance fallback eye=%.2f,%.2f,%.2f vis=%lx row=%lx",
++                            eye[0],eye[1],eye[2],(unsigned long)vis,
++                            (unsigned long)source_vs_word(level+388u));
++}
++void gk_source_training_actor_camera_end(void)
++{
++    if(!source_actor_camera_scope.depth||--source_actor_camera_scope.depth)return;
++    const uint32_t cell=source_actor_camera_scope.vis_cell;
++    if(!cell)return;
++    if(source_vs_word(cell)==GK_SYMTAB_OFF)
++        memcpy(gk_ee_base+cell,&source_actor_camera_scope.vis_original,4);
++    for(unsigned j=0;j<source_actor_camera_scope.copies;++j){
++        uint8_t *at=gk_ee_base+source_actor_camera_scope.address[j];
++        if(!memcmp(at,source_actor_camera_scope.follow,sizeof(source_actor_camera_scope.follow)))
++            memcpy(at,source_actor_camera_scope.original[j],sizeof(source_actor_camera_scope.follow));
++    }
++    source_actor_camera_scope.vis_cell=0;
++}
++
+ static bool source_render_world(float t)
+ {
+     if(!gk_ee_base||!boot_target)return false;
