@@ -1,0 +1,9 @@
+# Geyser Rock ripple renderer follow-up (QA only)
+
+Current private package 64904 is unchanged. Its original pond interaction, swimming and bank exit were verified in a separate controlled Azahar replay. This follow-up is an experimental renderer-side integration using the existing original Training mesh (the last chunk, 1,271 vertices and 4,560 indices) and the already-existing `gk-training-ripple.h` authored basis. No game asset, executable, emulator state or private sample coordinates are distributed here.
+
+- Guard the known original mesh and update its heights after synchronized frame acquisition. The fade is scoped to the pond and all non-pond draw state is restored. No collider or water volume changes.
+- Avoid recomputing identical submitted clock/scale values. Move the diagnostic min/max scan off ordinary frames. The normal near-pond Azahar terrain interval was 2.78 ms without the wave effect, 3.54 ms with the initial wave implementation, and 3.11 ms with this revision at the same draw/triangle counts (frame 210). This is not a New 3DS FPS measurement.
+- Six matching phase/min/max receipts agreed between the wave implementations and both used normal controller input to reach the dry bank after one diagnostic placement. All runs finished 4,251 displayed frames. These are geometry/timing checks, not pixel-exact PS2 or hardware proof.
+- The host arithmetic fixture takes a local little-endian sequence of 1,271 `(x,z)` float pairs from the private known pond mesh. It checks 76,260 values against direct interpolation. Worst observed difference was about one micrometer. Fourteen vertices are outside the nominal grid; two samples slightly exceed the in-grid amplitude bound. Do not silently change their extrapolation until the original boundary behavior is compared.
+- The original particle launcher still falls back to a stub in the current port, and a matching visible splash path remains unverified.
