@@ -1,0 +1,47 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -7716,6 +7716,8 @@
+ /* Disposable Training replay phase timing (one line per 120 frames). */
+ static bool training_profile_armed;
+ static uint64_t training_profile_cast_stamp;
++static float training_camera_rows[12];
++static bool training_camera_ready;
+ static uint64_t training_profile_draws,training_profile_tris;
+ static void sceneRender(int draws, float t)
+ {
+@@ -7836,6 +7838,12 @@
+             const float y[4]={clip.r[1].x,clip.r[1].y,clip.r[1].z,clip.r[1].w};
+             const float w[4]={clip.r[3].x,clip.r[3].y,clip.r[3].z,clip.r[3].w};
+             jak_static_frustum_build(&source_frustum,x,y,w);
++            if(training_profile_armed&&geyser_cull&&source_frustum.ready){
++                memcpy(training_camera_rows,x,sizeof x);
++                memcpy(training_camera_rows+4,y,sizeof y);
++                memcpy(training_camera_rows+8,w,sizeof w);
++                training_camera_ready=true;
++            }
+         }
+ 		cull_stat_frames++;
+ 		// Build 18: cell-culled submission only when the level
+--- a/source/native-original-gameplay.inc
++++ b/source/native-original-gameplay.inc
+@@ -374,6 +374,7 @@
+     const uint64_t acquired=svcGetSystemTick();
+     const uint64_t before_draw=cull_stat_draws,before_tri=cull_stat_tris;
+     training_profile_cast_stamp=0;
++    training_camera_ready=false;
+     training_profile_armed=source_world_frames>=30u;
+     C3D_RenderTargetClear(boot_target,C3D_CLEAR_ALL,CLEAR_COLOR,0);
+     C3D_FrameDrawOn(boot_target);
+@@ -395,6 +396,12 @@
+     C3D_FrameEnd(0);
+     const uint64_t submitted=svcGetSystemTick();
+     training_previous_work=training_dispatch_work+submitted-acquired;
++    if(training_camera_ready&&source_world_frames%30u==0){
++        const float *r=training_camera_rows;
++        gk_logf("TRAIN CAM frame=%u draws=%llu tris=%llu rows=%.9g,%.9g,%.9g,%.9g;%.9g,%.9g,%.9g,%.9g;%.9g,%.9g,%.9g,%.9g",
++            source_world_frames+1u,(unsigned long long)(training_profile_draws-before_draw),
++            (unsigned long long)(training_profile_tris-before_tri),r[0],r[1],r[2],r[3],r[4],r[5],r[6],r[7],r[8],r[9],r[10],r[11]);
++    }
+     if(training_profile_cast_stamp>=acquired&&training_profile_cast_stamp<=after_render)
+         training_budget_push(training_dispatch_work,acquire_begin-prep_begin,acquired-acquire_begin,
+             training_profile_cast_stamp-acquired,after_render-training_profile_cast_stamp,
