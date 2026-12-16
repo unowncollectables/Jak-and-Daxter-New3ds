@@ -1,0 +1,125 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -8478,7 +8478,7 @@
+ 	tex_service_bytes += served;
+ }
+ 
+-static void unloadLevel(void)
++static void unload_level_resources(bool keep_chars)
+ {
+     source_geyser_draw_reset();
+     source_sandover_draw_reset();
+@@ -8559,6 +8559,7 @@
+ 	num_chunks = 0;
+ 	real_total_draws = 0; real_total_tris = 0; real_total_verts = 0;
+ 	real_mode = false;
++	if (keep_chars) return; /* Coastline retains only live actor allocations. */
+ 	for (int i = 0; i < num_chars; i++)
+ 	{
+ 		Char* ch = &chars[i];
+@@ -8608,6 +8609,8 @@
+ 	num_chars = 0;
+ }
+ 
++static void unloadLevel(void) { unload_level_resources(false); }
++
+ // Build 22 (F-1) preload reserve: during a level's texture
+ // preload, texcache stops installing once linearSpaceFree() falls
+ // below this many bytes, so the cast always attempts against a
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -82,6 +82,30 @@
+     }
+     return opening_bc_camera_ok=true;
+ }
++/* Textures belong to the map's texture table even when the cast's
++ * geometry does not. Always validate and rebind every authored draw. */
++static bool source_open_bc_actor_atlas(const struct SourceOpenCast *a,Char *ch)
++{
++    char path[96];
++    if(!strcmp(a->asset,"game-merc")||!strcmp(a->asset,"sage-intro"))
++        snprintf(path,sizeof path,"%s.j3dl",a->master);
++    else snprintf(path,sizeof path,"%s.j3dl",a->asset);
++    return source_world_inline_textures(path,ch);
++}
++
++static bool source_open_bc_cast_rebind(unsigned part)
++{
++    if(num_chars!=(int)opening_count[part])return false;
++    for(unsigned i=0;i<opening_count[part];++i)
++        if(!chars[i].loaded||
++           !source_open_bc_actor_atlas(opening_bc_models[part]+i,chars+i))
++            return false;
++    /* At a hard camera cut, don't let half-rate background actors
++     * carry their previous skin pose into the first newly framed shot. */
++    for(unsigned i=0;i<opening_count[part];++i)chars[i].skinned_once=false;
++    return true;
++}
++
+ static bool source_open_bc_cast_load(unsigned part)
+ {
+     num_chars=(int)opening_count[part];skin_rate_init=false;opening_bc_pose_index=-1;
+@@ -97,11 +121,7 @@
+         char p[96];
+         snprintf(p,sizeof p,"sdmc:/jak3ds/%s.j3dm",a->asset);
+         bool ok=loadMercFor(ch,p,a->rig);
+-        if(ok){
+-            if(!strcmp(a->asset,"game-merc")||!strcmp(a->asset,"sage-intro"))snprintf(p,sizeof p,"%s.j3dl",a->master);
+-            else snprintf(p,sizeof p,"%s.j3dl",a->asset);
+-            ok=source_world_inline_textures(p,ch);
+-        }
++        if(ok)ok=source_open_bc_actor_atlas(a,ch);
+         if(!ok)gk_logf("SOURCE opening %s missing original cast: %s",opening_labels[part],a->master);
+         if(!ok)all=false;
+     }
+@@ -183,23 +203,38 @@
+     if(source_world_id!=stage)
+     {
+         if(source_world_rejected==stage)return false;
++        /* Only the last C camera cue changes the map without changing
++         * the authored cast. Other routes still release the entire scene. */
++        bool retain=coast&&source_world_id==7&&opening_bc_cast_ok&&opening_bc_pose_index>=0;
+         if(source_world_id){
+             C3D_FrameSync();
+-            unloadLevel();
++            unload_level_resources(retain);
+         }
+-        source_training_background_clear();
+-        source_world_id=0;
+         const char *file=coast?"misty-c-closing.j3dl":
+             part==0u?"misty-intro-bc.j3dl":part==1u?"misty-intro-c-memory-fit.j3dl":"village1-opening.j3dl";
+-        if(!source_world_inline_textures(file,NULL)){source_world_rejected=stage;return false;}
+-        snprintf(cfg_data,sizeof cfg_data,"%s",file);
+-        vstream_on=false;cfg_window_active=false;
+-        const bool loaded=loadRealData();
+-        if(!loaded){unloadLevel();source_world_rejected=stage;return false;}
+-        const unsigned cells=source_original_scene_bind_bounds(0,num_chunks);
+-        if(part<2u&&cells!=(unsigned)num_chunks){unloadLevel();source_world_rejected=stage;return false;}
+-        sceneInitFlight();
+-        opening_bc_cast_ok=source_open_bc_cast_load(part);
++        unsigned cells=0;
++        for(;;){
++            source_training_background_clear();
++            source_world_id=0;
++            bool loaded=source_world_inline_textures(file,NULL);
++            if(loaded){
++                snprintf(cfg_data,sizeof cfg_data,"%s",file);
++                vstream_on=false;cfg_window_active=false;
++                loaded=loadRealData();
++            }
++            if(loaded){
++                cells=source_original_scene_bind_bounds(0,num_chunks);
++                loaded=part>=2u||cells==(unsigned)num_chunks;
++            }
++            if(loaded){
++                sceneInitFlight();
++                opening_bc_cast_ok=retain?source_open_bc_cast_rebind(part):source_open_bc_cast_load(part);
++                if(!retain||opening_bc_cast_ok)break;
++            }
++            unloadLevel();
++            if(!retain){source_world_rejected=stage;return false;}
++            retain=false; /* Allocation/rebind failure retries the stock path. */
++        }
+         source_world_id=stage;source_world_frames=0;
+         gk_logf("SOURCE original opening %s map cells=%u complete-geometry=%u artist=%u",opening_labels[part],cells,opening_bc_cast_ok,artist);
+     }
