@@ -1,0 +1,40 @@
+--- a/source/background-collision.c
++++ b/source/background-collision.c
+@@ -50,9 +50,10 @@
+     FaceCode codes[512];
+     if(!parse(f,codes))return false;
+     float points[255][3];
+-    int32_t icoord[255][3];
++    uint8_t clip[255];
+     for(unsigned i=0;i<f->vertex_count;++i) {
+         float world[3];
++        unsigned bits=0;
+         for(unsigned j=0;j<3;++j) {
+             /* ULP at the PS2 float bias 0x4d000000 is 16. Keep float
+                subtract order to match the original packed vertex path. */
+@@ -68,21 +69,16 @@
+             }
+             if(!isfinite(v)||v<-2147483648.0f||v>=2147483648.0f)return false;
+             points[i][j]=v;
+-            icoord[i][j]=(int32_t)v;
++            const int32_t iv=(int32_t)v;
++            bits|=((unsigned)(iv<q->lo[j])|((unsigned)(iv>q->hi[j])<<1))<<(2*j);
+         }
++        clip[i]=(uint8_t)bits;
+     }
+     for(unsigned i=0;i<f->face_count;++i) {
+         const FaceCode *c=codes+i;
+         const uint32_t surface=le32(f->surface_lut+4u*c->pat);
+         if(surface&q->ignore)continue;
+-        bool outside=false;
+-        for(unsigned j=0;j<3;++j) {
+-            int32_t a=icoord[c->i[0]][j],b=icoord[c->i[1]][j],d=icoord[c->i[2]][j];
+-            if((a>q->hi[j]&&b>q->hi[j]&&d>q->hi[j])||(a<q->lo[j]&&b<q->lo[j]&&d<q->lo[j])){
+-                outside=true;break;
+-            }
+-        }
+-        if(outside)continue;
++        if(clip[c->i[0]] & clip[c->i[1]] & clip[c->i[2]])continue;
+         JakBackgroundFace face={.surface=surface};
+         for(unsigned j=0;j<3;++j) {
+             memcpy(face.v[j],points[c->i[j]],3*sizeof(float));
