@@ -1,0 +1,32 @@
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -482,6 +482,28 @@
+     const u32 c=gk_sym_value("*math-camera*");
+     float player[3];
+     const GkEyeResult path=source_visible_camera(actor,c,walk_eye,player);
++#if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
++    if(stage==TRAIN&&source_world_frames<608u&&
++       (source_world_frames%120u==2u)){
++        float math_pos[3],com_pos[3],heading[3],root_pos[3];
++        const u32 com=gk_sym_value("*camera-combiner*");
++        const u32 root=source_vs_word(actor+108u);
++        bool math_ok=source_vs_span(c,924u)&&source_vs_vector(c+844u,math_pos)&&
++                     source_vs_vector(c+0x20cu,heading);
++        bool comb_ok=source_vs_span(com,124u)&&source_vs_vector(com+108u,com_pos);
++        bool root_ok=source_vs_span(root,44u)&&source_vs_vector(root+12u,root_pos);
++        u32 b[12]={0};
++        if(math_ok){memcpy(b,math_pos,12);memcpy(b+3,heading,12);}
++        if(comb_ok)memcpy(b+6,com_pos,12);
++        if(root_ok)memcpy(b+9,root_pos,12);
++        gk_logf("CAMCHECK f=%u path=%u ok=%u/%u/%u math=%08lx/%08lx/%08lx head=%08lx/%08lx/%08lx com=%08lx/%08lx/%08lx root=%08lx/%08lx/%08lx",
++              source_world_frames,(unsigned)path,(unsigned)math_ok,(unsigned)comb_ok,(unsigned)root_ok,
++              (unsigned long)b[0],(unsigned long)b[1],(unsigned long)b[2],
++              (unsigned long)b[3],(unsigned long)b[4],(unsigned long)b[5],
++              (unsigned long)b[6],(unsigned long)b[7],(unsigned long)b[8],
++              (unsigned long)b[9],(unsigned long)b[10],(unsigned long)b[11]);
++    }
++#endif
+     if(path==GK_EYE_BAD)return false;
+     const bool use_native=path==GK_EYE_NATIVE;
+     float distance=0.f;
+
