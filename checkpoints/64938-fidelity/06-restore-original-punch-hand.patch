@@ -1,0 +1,118 @@
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -213,6 +213,99 @@
+     if(!isfinite(*frame)||*frame<0.f||*frame>=10000.f)return false;
+     memcpy(name,gk_ee_base+str+4u,len+1u);
+     return true;
++}
++
++/* Restore only the original right-hand punch sphere's missing cspace.
++ * Owner-local Eichar art supplies the same animation clip and phase as
++ * the active native channel. No terrain, velocity, or live joint writes. */
++uint32_t gk_source_punch_hand_matrix(uint32_t primitive,uint32_t stock)
++{
++    if(!source_hero_count||!source_hero_channel_typed(primitive,64u,"collide-shape-prim-sphere")||
++       !source_vs_span(stock,64u))return 0;
++    for(unsigned i=0;i<16;++i)
++        if(source_vs_word(stock+4u*i)&0x7fffffffu)return 0; /* Valid or partially populated stock always wins. */
++    const u32 t=gk_sym_value("*target*"),c=source_vs_word(primitive);
++    if(!source_hero_channel_typed(t,476u,"target")||source_vs_word(t+108u)!=c||
++       !source_hero_channel_typed(c,160u,"control-info")||source_vs_word(c+136u)!=t||
++       gk_ee_base[primitive+8u]!=22u)return 0;
++    const u32 grp=source_vs_word(c+156u),nodes=source_vs_word(t+112u);
++    if(!source_hero_channel_typed(grp,100u,"collide-shape-prim-group")||source_vs_word(grp+68u)!=6u||
++       source_vs_word(grp+92u)!=primitive||!source_hero_channel_typed(nodes,736u,"cspace-array")||
++       source_vs_word(nodes)<=22u||source_vs_word(nodes+4u)<=22u||
++       source_vs_word(nodes+28u+22u*32u)!=stock)return 0;
++    for(unsigned i=0;i<3;++i)
++        if(source_vs_word(primitive+44u+4u*i)&0x7fffffffu)return 0;
++    if(source_vs_word(primitive+56u)!=0x45a66666u)return 0; /* Original punch radius. */
++    char name[64];float phase=0.f;
++    if(!source_hero_channel(t,name,&phase)||
++       (strcmp(name,"eichar-attack-punch")&&strcmp(name,"eichar-attack-punch-end")&&
++        strcmp(name,"eichar-attack-punch-alt-end")))return 0;
++    const Char *ch=chars;
++    unsigned idx=0;
++    for(;idx<SOURCE_HERO_BANKS;++idx)if(!strcmp(name+7,source_hero_suffix[idx]))break;
++    if(idx>=SOURCE_HERO_BANKS||ch->joints<23||!ch->apply_mtx||ch->fold_invmain)return 0;
++    const bool active=(source_hero_clip_active[0]==idx);
++    const AnimClip *clip=&source_hero_clips[0][idx];
++    const float *tq=active?ch->tq:clip->tq;
++    const int K=active?ch->K:clip->K, frames=active?ch->frames:clip->frames;
++    if(strcmp(active?ch->clip:clip->clip,name)||!tq||K<21||K>ch->joints||frames<1||phase>=(float)frames+1.f)return 0;
++    phase=fminf(phase,(float)frames-.001f);
++    const unsigned a=(unsigned)phase,b=(a+1u)%(unsigned)frames;
++    const float f=frames==1?0.f:phase-(float)a;
++    unsigned path[16],n=0,j=23u;
++    while(j>2u&&n<16u){
++        path[n++]=j;
++        const unsigned p=(unsigned)ch->parent[j-1u];
++        if(p>=j||j-3u>=(unsigned)K)return 0;
++        j=p;
++    }
++    if(j>2u)return 0;
++    float accum[16];mIdent(accum);
++    if(j){
++        const unsigned k=j-1u;
++        const float *m=active?ch->fm_frame[k]:clip->fm_frame[k];
++        const bool hasfixed=active?ch->fm_have_fixed[k]:clip->fm_have_fixed[k];
++        if(m){
++            for(unsigned i=0;i<16u;++i)
++                accum[i]=(f==0.f||a+1u>=(unsigned)frames)?m[a*16u+i]:
++                      m[a*16u+i]*(1.f-f)+m[b*16u+i]*f;
++        }else if(hasfixed)memcpy(accum,active?ch->fm_fixed[k]:clip->fm_fixed[k],sizeof accum);
++        else return 0;
++    }
++    while(n){
++        const unsigned k=path[--n]-3u;
++        const float *A=tq+((size_t)a*K+k)*10u,*B=tq+((size_t)b*K+k)*10u;
++        const float sign=(A[3]*B[3]+A[4]*B[4]+A[5]*B[5]+A[6]*B[6])<0.f?-1.f:1.f;
++        float v[10],L[16],next[16];
++        for(unsigned i=0;i<10u;++i)v[i]=A[i]*(1.f-f)+(i>=3u&&i<7u?sign*B[i]:B[i])*f;
++        const float qn=sqrtf(v[3]*v[3]+v[4]*v[4]+v[5]*v[5]+v[6]*v[6]);
++        if(!(qn>.000001f)||!isfinite(qn))return 0;
++        for(unsigned i=3u;i<7u;++i)v[i]/=qn;
++        tqLocal(L,v);mMul(next,accum,L);memcpy(accum,next,sizeof accum);
++    }
++    /* Clip bind/animation translations are metres, stock shape transform is GOAL units. */
++    float root[10],W[16];
++    memcpy(root,gk_ee_base+c+12u,12u);
++    memcpy(root+3,gk_ee_base+c+28u,16u);
++    memcpy(root+7,gk_ee_base+c+44u,12u);
++    const float qn=sqrtf(root[3]*root[3]+root[4]*root[4]+root[5]*root[5]+root[6]*root[6]);
++    if(!(qn>.95f&&qn<1.05f))return 0;
++    for(unsigned i=3u;i<7u;++i)root[i]/=qn;
++    for(unsigned i=0;i<3u;++i)
++        if(!isfinite(root[i])||fabsf(root[i])>1.e8f||!(root[7u+i]>.9f&&root[7u+i]<1.1f))return 0;
++    tqLocal(W,root);
++    const float tx=accum[3]*4096.f,ty=accum[7]*4096.f,tz=accum[11]*4096.f;
++    if(!isfinite(tx)||!isfinite(ty)||!isfinite(tz)||tx*tx+ty*ty+tz*tz>16384.f*16384.f)return 0;
++    static float matrix[16] __attribute__((aligned(16)));
++    matrix[0]=matrix[5]=matrix[10]=matrix[15]=1.f;
++    for(unsigned i=0;i<3u;++i)
++        matrix[12u+i]=W[4u*i]*tx+W[4u*i+1u]*ty+W[4u*i+2u]*tz+W[4u*i+3u];
++#ifdef JAK_QA_PUNCH_FLOOR
++    static unsigned hits;
++    if(hits++<12u)gk_logf("QA HAND recovered i=22 phase=%u m=%d/%d/%d stock=EMPTY",
++        (unsigned)(phase*1000.f),(int)(matrix[12]/4.096f),(int)(matrix[13]/4.096f),(int)(matrix[14]/4.096f));
++#endif
++    return (uint32_t)((uintptr_t)matrix-(uintptr_t)gk_ee_base);
+ }
+ 
+ static void source_hero_motion_live(unsigned shown,const float pos[3],u32 actor)
+--- a/source/gk-rope-foreground.c
++++ b/source/gk-rope-foreground.c
+@@ -117,7 +117,11 @@
+ uint32_t gk_foreground_pose(uint32_t a,uint32_t mat)
+ {
+     static float pose[16] __attribute__((aligned(16)));
+-    if(!rigid_pose(a,mat,pose))return mat;
++    if(!rigid_pose(a,mat,pose)){
++        extern uint32_t gk_source_punch_hand_matrix(uint32_t,uint32_t);
++        const uint32_t hand=gk_source_punch_hand_matrix(a,mat);
++        return hand?hand:mat;
++    }
+     static unsigned repairs;
+     if(++repairs==1u||!(repairs&32767u))
+         gk_logf("FG rigid bounds count=%u",repairs);
+
