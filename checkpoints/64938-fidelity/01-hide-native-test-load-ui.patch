@@ -1,0 +1,73 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11554,6 +11554,16 @@
+ 
+ #include "gk-cinema-voice.h"
+ #include "gk-native-gameplay-audio.h"
++/* Internal geometry loading must not replace authored PS2 visuals or
++   the Field Journal with the old bring-up progress displays. */
++static bool source_load_original_scene_data(void)
++{
++    const bool prev=source_hot_scene_load;
++    source_hot_scene_load=true;
++    const bool loaded=loadRealData();
++    source_hot_scene_load=prev;
++    return loaded;
++}
+ #include "native-source-world.inc"
+ #include "native-source-bridge-birth.inc"
+ bool gk_source_opening_a_position(uint32_t *out);
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -450,9 +450,7 @@
+         if(!source_world_inline_textures(file,NULL)){source_world_rejected=(int)stage;return false;}
+         snprintf(cfg_data,sizeof(cfg_data),"%s",file);
+         vstream_on=false;cfg_window_active=false;
+-        source_hot_scene_load=changing;
+-        const bool loaded=loadRealData();
+-        source_hot_scene_load=false;
++        const bool loaded=source_load_original_scene_data();
+         if(!loaded){unloadLevel();source_world_rejected=(int)stage;return false;}
+         source_waves=false;
+         if(stage==BEACH)source_world_bind_waves();
+--- a/source/native-source-opening-camera.inc
++++ b/source/native-source-opening-camera.inc
+@@ -114,7 +114,7 @@
+         if(!source_world_inline_textures(file,NULL)){source_world_rejected=stage;return false;}
+         snprintf(cfg_data,sizeof cfg_data,"%s",file);
+         vstream_on=false;cfg_window_active=false;
+-        if(!loadRealData()){unloadLevel();source_world_rejected=stage;return false;}
++        if(!source_load_original_scene_data()){unloadLevel();source_world_rejected=stage;return false;}
+         source_waves=false;
+         source_opening_sage_start();
+         source_world_id=stage;source_world_frames=0;
+--- a/source/native-startup-picture.inc
++++ b/source/native-startup-picture.inc
+@@ -104,7 +104,7 @@
+         snprintf(cfg_data,sizeof cfg_data,"%s",asset);
+         vstream_on=false;cfg_window_active=false;
+         where="title geometry";
+-        if(!loadRealData())goto fail;
++        if(!source_load_original_scene_data())goto fail;
+         where="authored title horizon/material";
+         if(!strcmp(asset,"title-village1-water.j3dl")&&!source_title_sky_prepare())goto fail;
+         sceneInitFlight();
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -216,12 +216,11 @@
+                          beach_cut?"sentinel-beach-live.j3dl":opening_original_stage[part];
+         if(!source_world_inline_textures(file,NULL)){source_world_rejected=stage;return false;}
+         snprintf(cfg_data,sizeof cfg_data,"%s",file);
+-        vstream_on=false;cfg_window_active=false;source_hot_scene_load=true;
++        vstream_on=false;cfg_window_active=false;
+         gk_cinema_voice_loading_yield();
+-        const bool loaded=loadRealData();
++        const bool loaded=source_load_original_scene_data();
+         gk_cinema_voice_loading_yield();
+-        source_hot_scene_load=false;
+-        if(!loaded){unloadLevel();source_world_rejected=stage;return false;}
++            if(!loaded){unloadLevel();source_world_rejected=stage;return false;}
+         const unsigned cells=source_original_scene_bind_bounds(0,num_chunks);
+         if(part<2&&cells!=(unsigned)num_chunks){unloadLevel();source_world_rejected=stage;return false;}
+         source_waves=false;
+
