@@ -1,0 +1,40 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11613,7 +11613,9 @@
+ 	uint32_t frames = 0;
+ 	int font_done = 0;
+ 	int title_presented = 0;
++#if defined(JAK_SHOW_BOOT_DIAGNOSTICS) && JAK_SHOW_BOOT_DIAGNOSTICS
+ 	int menu_input = 0;
++#endif
+     extern bool gk_source_journal_load_packaged_assets(void);
+     gk_dgo_startup_str_prime();
+     (void)gk_source_journal_load_packaged_assets();
+@@ -11629,12 +11631,14 @@
+         source_frame_acquire_ticks=0;
+ #endif
+ 		hidScanInput(); /* START stays game input; normal HOME/exit stays intact. */
++#if defined(JAK_SHOW_BOOT_DIAGNOSTICS) && JAK_SHOW_BOOT_DIAGNOSTICS
+ 		if (title_presented && !menu_input && hidKeysDown())
+ 		{
+ 			menu_input = 1;
+ 			bottomUiSetStatus("Main menu");
+ 			bottomUiPresent();
+ 		}
++#endif
+ 		if (hud && !title_presented)
+ 			gk_call1((const void*)(gk_ee_base + hud), ee, 0, symtab, 0);
+ #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+@@ -11744,9 +11748,11 @@
+ 			{
+ 				title_presented = 1;
+ 				logLine("LIVE title presented (target in target-title-wait)\n");
++#if defined(JAK_SHOW_BOOT_DIAGNOSTICS) && JAK_SHOW_BOOT_DIAGNOSTICS
+ 				bottomUiSetState(BUI_TITLE);
+ 				bottomUiSetStatus("Title");
+ 				bottomUiPresent();
++#endif
+ 				if (titlechk)
+ 					gk_call1((const void*)(gk_ee_base + titlechk), ee, 0, symtab, 0);
+ 				if (logFile)
+
