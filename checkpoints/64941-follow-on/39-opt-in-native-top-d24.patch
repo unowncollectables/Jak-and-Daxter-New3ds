@@ -1,0 +1,39 @@
+--- a/Makefile
++++ b/Makefile
+@@ -72,6 +72,9 @@
+ ifeq ($(JAK_TRAINING_RGB8),1)
+ CFLAGS += -DJAK_TRAINING_RGB8=1
+ endif
++ifeq ($(JAK_NATIVE_D24),1)
++CFLAGS += -DJAK_NATIVE_D24=1
++endif
+ ifeq ($(JAK_FRAME_TRACE),1)
+ CFLAGS += -DJAK_FRAME_TRACE=1
+ endif
+--- a/source/main.c
++++ b/source/main.c
+@@ -1048,7 +1048,12 @@
+ 	Mtx_PerspTilt(&projection, C3D_AngleFromDegrees(60.0f), C3D_AspectRatioTop, 0.5f,
+ 		far900 ? 900.0f : 200.0f, false);
+ 
+-	boot_target = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
++#if JAK_NATIVE_D24
++	/* Same 24 depth bits and same RGBA target; Jak does not enable stencil. */
++	boot_target=C3D_RenderTargetCreate(240,400,GPU_RB_RGBA8,GPU_RB_DEPTH24);
++	if(!boot_target)
++#endif
++		boot_target = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8);
+ 	C3D_RenderTargetSetOutput(boot_target, GFX_TOP, GFX_LEFT, DISPLAY_TRANSFER_FLAGS);
+ 
+ 	ui_vbo = (vertex*)linearAlloc(sizeof(vertex) * UI_MAX_VERTS);
+@@ -13019,6 +13024,10 @@
+ 			(unsigned long)(pin_remaining - (32u << 20)),
+ 			(unsigned long)(32u << 20));
+ 		logLine(buf);
++#if JAK_NATIVE_D24
++		logLine(boot_target&&boot_target->frameBuf.depthFmt==GPU_RB_DEPTH24 ?
++		    "PICA top target D24 (no stencil)\n" : "PICA top target stock depth fallback\n");
++#endif
+ 		snprintf(buf, sizeof(buf), "selector levels found=%d (", n_avail);
+ 		logLine(buf);
+ 		for (int i = 0; i < NUM_LEVELS; i++)
