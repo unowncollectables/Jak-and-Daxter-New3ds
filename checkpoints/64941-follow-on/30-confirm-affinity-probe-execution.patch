@@ -1,0 +1,93 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -1559,25 +1559,27 @@
+ 	svcExitThread(); // exits as soon as it is scheduled once
+ }
+ 
+-// One raw create attempt on `core`: success means the kernel
+-// accepted a thread there. The probe thread exits immediately;
+-// the wait is bounded so a granted-but-never-scheduled thread
+-// cannot hang the boot.
+-static Result affinityTryCreate(int core)
+-{
+-	void* stack = malloc(8192);
+-	if (!stack)
+-		return (Result)0xFFFFFFFF; // sentinel: no stack, no attempt
++// This runs once at boot. Each core gets its own process-lifetime stack:
++// a timed-out thread might still start later, even after closing its handle.
++static u32 aff_probe_stacks[2][8192 / sizeof(u32)] __attribute__((aligned(8)));
++
++typedef struct {
++	Result create_res;
++	Result wait_res;
++} AffinityProbeResult;
++
++static AffinityProbeResult affinityTryCreate(int core)
++{
++	AffinityProbeResult result = { 0, 0 };
+ 	Handle h = 0;
+-	Result res = svcCreateThread(&h, affinityProbeThreadFn, 0,
+-		(u32*)((u8*)stack + 8192), 0x30, core);
+-	if (R_SUCCEEDED(res))
+-	{
+-		svcWaitSynchronization(h, 200000000LL); // 200 ms bound
++	result.create_res = svcCreateThread(&h, affinityProbeThreadFn, 0,
++		aff_probe_stacks[core - 1] + 8192 / sizeof(u32), 0x30, core);
++	if (R_SUCCEEDED(result.create_res))
++	{
++		result.wait_res = svcWaitSynchronization(h, 200000000LL);
+ 		svcCloseHandle(h);
+ 	}
+-	free(stack);
+-	return res;
++	return result;
+ }
+ 
+ static void affinityProbe(void)
+@@ -1601,22 +1603,35 @@
+ 		(int)aff_granted[2], (int)aff_granted[3],
+ 		(unsigned long)rideal, (long)aff_ideal);
+ 	logLine(buf);
++	unsigned ran_mask = 0;
+ 	for (int core = 1; core <= 2; core++)
+ 	{
+-		Result rc = affinityTryCreate(core);
+-		snprintf(buf, sizeof(buf),
+-			"AFFINITY create core=%d res=0x%08lx %s\n",
+-			core, (unsigned long)rc,
+-			R_SUCCEEDED(rc) ? "GRANTED" : "REFUSED");
++		AffinityProbeResult result = affinityTryCreate(core);
++		const bool created = R_SUCCEEDED(result.create_res);
++		// A signaled thread handle proves that the entry ran and exited.
++		// Use exact success; do not treat a nonzero wait status as completion.
++		const bool ran = created && result.wait_res == 0;
++		if (created)
++			snprintf(buf, sizeof(buf),
++				"AFFINITY create core=%d res=0x%08lx wait=0x%08lx %s\n", core,
++				(unsigned long)result.create_res, (unsigned long)result.wait_res,
++				ran ? "RAN" : "UNCONFIRMED");
++		else
++			snprintf(buf, sizeof(buf),
++				"AFFINITY create core=%d res=0x%08lx REFUSED\n",
++				core, (unsigned long)result.create_res);
+ 		logLine(buf);
+-		if (R_SUCCEEDED(rc) && aff_loader_core < 0)
+-			aff_loader_core = core;
++		if (ran)
++		{
++			ran_mask |= 1u << core;
++			if (aff_loader_core < 0)
++				aff_loader_core = core;
++		}
+ 	}
+ 	snprintf(buf, sizeof(buf),
+-		"AFFINITY verdict loader_core=%d (%s)\n", aff_loader_core,
+-		aff_loader_core >= 0 ?
+-			"loader gets a core of its own" :
+-			"no non-zero core grantable: shared-core sliced-read design");
++		"AFFINITY verdict loader_core=%d ran_mask=0x%x (%s)\n", aff_loader_core,
++		ran_mask, aff_loader_core >= 0 ?
++			"loader core confirmed" : "no non-zero core confirmed");
+ 	logLine(buf);
+ 	if (logFile)
+ 		fflush(logFile);
