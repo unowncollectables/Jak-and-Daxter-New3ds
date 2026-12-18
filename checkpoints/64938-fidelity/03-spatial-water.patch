@@ -1,0 +1,143 @@
+diff --git a/source/gk-native-gameplay-audio.c b/source/gk-native-gameplay-audio.c
+index c416efc..e762fd8 100644
+--- a/source/gk-native-gameplay-audio.c
++++ b/source/gk-native-gameplay-audio.c
+@@ -12,7 +12,7 @@
+ #include <string.h>
+ #include <stdio.h>
+ 
+-enum { N_BANK=5,N_ONESHOT=8,N_VOICE=14,N_CACHE=32,N_PENDING_LOOP=16,MAX_SAMPLE=44100,MAX_LOOP_SAMPLE=100800,MAX_BANK=4*1024*1024 };
++enum { N_BANK=5,N_ONESHOT=8,N_VOICE=14,N_CACHE=32,N_PENDING_LOOP=16,N_PENDING=30,N_WATER_VOICE=2,MAX_SAMPLE=44100,MAX_LOOP_SAMPLE=100800,MAX_BANK=4*1024*1024 };
+ typedef struct { char name[17];void *alloc;GkSbk data;bool requested; } Bank;
+ typedef struct { uint32_t id,count,rate,loop_sample; unsigned channel,bank; int16_t *pcm; size_t alloc_sz;
+                  uint8_t group; uint64_t due,end; float vol,pan; ndspWaveBuf wave[2];
+@@ -30,7 +30,7 @@ typedef struct {
+ static Bank banks[N_BANK];
+ static Voice voices[N_VOICE];
+ static Cue cached[N_CACHE];
+-static PendingLoop pending_loops[N_PENDING_LOOP];
++static PendingLoop pending_loops[N_PENDING];
+ static bool pending_dirty;
+ static size_t cursor;
+ static int output; /* shared NDSP (=1) or CSND (=2), see gk-cinema-voice.h */
+@@ -107,7 +107,7 @@ void gk_native_sfx_loader(const void *bytes,size_t len){
+     for(unsigned i=0;i<N_BANK;++i)if(banks[i].requested&&!strcmp(banks[i].name,name)){
+         clear_cache();
+         for(unsigned j=0;j<N_VOICE;++j)if(voices[j].id&&voices[j].bank==i)stop(voices+j);
+-        for(unsigned j=0;j<N_PENDING_LOOP;++j)
++        for(unsigned j=0;j<N_PENDING;++j)
+             if(pending_loops[j].source.id&&pending_loops[j].bank==i)pending_loops[j]=(PendingLoop){0};
+         free(banks[i].alloc);banks[i]=(Bank){0};return;
+     }
+@@ -151,12 +151,16 @@ static uint32_t rate_of(const GkSoundPacket *p,const GkSbkTone *g){
+     if(!isfinite(hz)||hz<4000.0||hz>96000.0)return 0;
+     return (uint32_t)lround(hz);
+ }
++static bool water_cue(const char *name){return !strcmp(name,"water-lap-cls");}
++static bool world_cue(const GkSoundPacket *p,const GkSbkTone *g){
++    return ((p->mask&0x100u)?p->curve:(int)(g->falloff>>28))!=0;
++}
+ static void shape(const GkSoundPacket *p,const GkSbkTone *g,float *vol,float *pan){
+     float gain=limit((float)p->volume/1024.0f,0.0f,1.0f)*
+                limit(sbyte(g->tone_gain)/127.0f,0.0f,1.0f)*
+                limit(sbyte(g->cue_gain)/127.0f,0.0f,1.0f);
+     *pan=0.0f;
+-    if(native_ear){
++    if(native_ear&&world_cue(p,g)){
+         int curve=(p->mask&0x100u)?p->curve:(int)(g->falloff>>28);
+         double low=(p->mask&0x40u)?p->falloff_min:(int)(g->falloff&0x3fffu);
+         double high=(p->mask&0x80u)?p->falloff_max:(int)((g->falloff>>14)&0x3fffu);
+@@ -262,7 +266,7 @@ static bool enqueue(const GkSoundPacket *p,const GkSbkTone *g,uint64_t due,unsig
+     if(!output)output=gk_cinema_voice_share_device(&cinema_reserved);
+     if(!output)return false;
+     const size_t sz=28u*g->blocks*sizeof(int16_t);
+-    for(unsigned i=g->repeat?N_ONESHOT:0;i<(g->repeat?N_VOICE:N_ONESHOT);++i){
++    for(unsigned i=g->repeat?N_ONESHOT:0;i<(g->repeat?N_VOICE:(water_cue(p->name)?N_WATER_VOICE:N_ONESHOT));++i){
+         Voice *v=voices+i;
+         if(v->id)continue;
+         const int channel=reserve_channel(i);
+@@ -297,12 +301,15 @@ static bool defer_inaudible_loop(const GkSoundPacket *p,const GkSbkTone *g,uint6
+     return false;
+ }
+ static void promote_pending(void){
+-    if(!pending_dirty)return;
++    const bool refresh=pending_dirty;
+     pending_dirty=false;
+-    for(unsigned i=0;i<N_PENDING_LOOP;++i){
++    const uint64_t now=now_ms();
++    for(unsigned i=0;i<N_PENDING;++i){
+         PendingLoop *p=pending_loops+i;
+         if(!p->source.id||p->paused)continue;
+-        if(enqueue(&p->source,&p->tone,p->due,p->bank))*p=(PendingLoop){0};
++        if(p->tone.repeat&&!refresh)continue;
++        if(!p->tone.repeat&&now<p->due)continue;
++        if((!p->tone.repeat&&now-p->due>180u)||enqueue(&p->source,&p->tone,p->due,p->bank))*p=(PendingLoop){0};
+     }
+ }
+ static void update_source(GkSoundPacket *dest,const GkSoundPacket *p,bool pos,bool volume){
+@@ -311,7 +318,10 @@ static void update_source(GkSoundPacket *dest,const GkSoundPacket *p,bool pos,bo
+ }
+ static void observe_ear(const GkSoundPacket *p,void *unused){
+     (void)unused;
+-    if(p->action==GK_SFX_EAR){listener=*p;native_ear=true;}
++    if(p->action==GK_SFX_EAR){
++        if(!native_ear)gk_logf("SFX listener first angle=%ld ear=(%ld,%ld,%ld)",(long)p->angle,(long)p->pos[0],(long)p->pos[1],(long)p->pos[2]);
++        listener=*p;native_ear=true;
++    }
+ }
+ static void submit(const GkSoundPacket *p,void *unused){
+     (void)unused;
+@@ -328,7 +338,7 @@ static void submit(const GkSoundPacket *p,void *unused){
+             update_source(&v->source,p,pos,volume);
+             refresh_gain(v);
+         }
+-        for(unsigned i=0;i<N_PENDING_LOOP;++i)if(pending_loops[i].source.id==p->id){
++        for(unsigned i=0;i<N_PENDING;++i)if(pending_loops[i].source.id==p->id){
+             update_source(&pending_loops[i].source,p,pos,volume);
+             pending_dirty=true;
+         }
+@@ -342,7 +352,7 @@ static void submit(const GkSoundPacket *p,void *unused){
+             if(p->action==GK_SFX_STOP||p->action==GK_SFX_GROUP_STOP)stop(v);
+             else pause_voice(v,p->action==GK_SFX_PAUSE||p->action==GK_SFX_GROUP_PAUSE);
+         }
+-        for(unsigned i=0;i<N_PENDING_LOOP;++i){
++        for(unsigned i=0;i<N_PENDING;++i){
+             PendingLoop *v=pending_loops+i;
+             if(!v->source.id||(group?!(v->source.group&p->group):v->source.id!=p->id))continue;
+             if(p->action==GK_SFX_STOP||p->action==GK_SFX_GROUP_STOP)*v=(PendingLoop){0};
+@@ -361,7 +371,7 @@ static void submit(const GkSoundPacket *p,void *unused){
+         refresh_gain(v);
+         found=true;
+     }
+-    for(unsigned i=0;i<N_PENDING_LOOP;++i)if(pending_loops[i].source.id==p->id){
++    for(unsigned i=0;i<N_PENDING;++i)if(pending_loops[i].source.id==p->id){
+         pending_loops[i].source=*p;
+         pending_dirty=true;
+         found=true;
+@@ -380,6 +390,14 @@ static void submit(const GkSoundPacket *p,void *unused){
+     for(unsigned j=0;j<c->count;++j){
+         delay+=c->tones[j].delay_ticks;
+         const uint64_t due=now+delay*1000u/240u;
++        if(water_cue(p->name)&&!c->tones[j].repeat&&due>now){
++            for(unsigned k=N_PENDING_LOOP;k<N_PENDING;++k)if(!pending_loops[k].source.id){
++                pending_loops[k]=(PendingLoop){.source=*p,.tone=c->tones[j],.due=due,.bank=c->bank};
++                ++count;
++                break;
++            }
++            continue;
++        }
+         if(defer_inaudible_loop(p,c->tones+j,due,c->bank))continue;
+         if(enqueue(p,c->tones+j,due,c->bank))++count;
+     }
+@@ -396,8 +414,8 @@ void gk_native_sfx_player(const void *bytes,size_t len){
+        memcmp(old.pos,listener.pos,sizeof old.pos)||
+        memcmp(old.camera,listener.camera,sizeof old.camera))){
+         /* Existing loops follow Jak/the camera even without another PLAY.
+-           Do not sweep short one-shots for every listener update. */
+-        for(unsigned i=N_ONESHOT;i<N_VOICE;++i)if(voices[i].id)refresh_gain(voices+i);
++           Positional one-shots must follow the same listener updates. */
++        for(unsigned i=0;i<N_VOICE;++i)if(voices[i].id&&world_cue(&voices[i].source,&voices[i].model))refresh_gain(voices+i);
+         pending_dirty=true;
+     }
+ }
+
