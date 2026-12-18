@@ -1,0 +1,70 @@
+--- a/source/native-original-misty-eyes.inc
++++ b/source/native-original-misty-eyes.inc
+@@ -80,7 +80,8 @@
+     e->first=base;e->count=span;e->tile_count=h[3];e->last[0]=e->last[1]=0xffffu;
+     return true;
+ }
+-static bool source_opening_eyes_frame(unsigned i,Char *ch,unsigned artist,bool *synced)
++/* Caller has acquired the C3D frame with C3D_FRAME_SYNCDRAW. */
++static bool source_opening_eyes_frame(unsigned i,Char *ch,unsigned artist)
+ {
+     SourceMistEye *e=source_misty_eyes+i;
+     if(!e->tiles||artist<e->first||artist-e->first>=e->count)return false;
+@@ -110,7 +111,6 @@
+     for(unsigned j=0;j<2;++j){
+         const unsigned t=e->frame_to_tile[(artist-e->first)*2u+j];
+         if(t==e->last[j])continue;
+-        if(!*synced){C3D_FrameSync();*synced=true;}
+         C3D_Tex *tex=&bundle_tex[e->gpu[j]];
+         memcpy(tex->data,e->tiles+t*4096u,4096);
+         C3D_TexFlush(tex);
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -169,8 +169,7 @@
+     const struct opening_cue *span=opening_bc.spans+segment;
+     const float phase=fminf(fmaxf(0.f,(float)ticks/1024.f-(float)span->start/30.f),(span->value-1.f)/30.f);
+     const bool changed=opening_bc_pose_index!=(int)segment;
+-    bool all=true,synced=false;
+-    unsigned eyes=0;
++    bool all=true;
+     struct SourceOpeningPackedSlice slices[10]={{0}};
+     if(changed)for(unsigned i=0;i<opening_bc_count[part];++i){
+         Char *ch=chars+i;
+@@ -204,11 +203,8 @@
+             }
+         }
+         if(!ch->anim_loaded)all=false;
+-        if(source_opening_eyes_frame(i,ch,artist,&synced))++eyes;
+     }
+     if(packed)linearFree(packed);
+-    if(changed&&eyes)gk_logf("SOURCE original cinematic eye layers part=%u segment=%u actors=%u artist=%u",
+-                              part,segment,eyes,artist);
+     opening_bc_pose_index=(int)segment;
+     if(changed&&all)gk_logf("SOURCE original opening %s %u: rendered-authored cast ready (%d)",opening_original_label[part],segment,num_chars);
+     return all;
+@@ -288,6 +284,7 @@
+             gk_logf("SOURCE original C swapped to Village and Misty shore at artist=%u",artist);
+         gk_logf("SOURCE original opening %s map cells=%u complete-geometry=%u artist=%u",opening_original_label[part],cells,opening_bc_cast_ok,artist);
+     }
++    const int prior_pose=opening_bc_pose_index;
+     if(!beach_cut&&!source_open_bc_cast_pose(part,artist,ticks))return false;
+     for(unsigned i=0;i<3;++i){
+         walk_eye[i]=pose->eye[i];
+@@ -299,6 +296,16 @@
+     walk_active=true;source_opening_up_active=true;
+     if(!C3D_FrameBegin(C3D_FRAME_SYNCDRAW)){
+         walk_active=source_opening_up_active=false;projection=projection_before;return false;
++    }
++    /* This fence already serializes the previous draw before we update
++     * the same textures. Never wait a second time for changing eye tiles. */
++    if(!beach_cut){
++        unsigned eyes=0;
++        for(unsigned i=0;i<opening_bc_count[part];++i)
++            if(source_opening_eyes_frame(i,chars+i,artist))++eyes;
++        if(prior_pose!=opening_bc_pose_index&&eyes)
++            gk_logf("SOURCE original cinematic eye layers part=%u segment=%u actors=%u artist=%u",
++                    part,(unsigned)opening_bc_pose_index,eyes,artist);
+     }
+     C3D_RenderTargetClear(boot_target,C3D_CLEAR_ALL,CLEAR_COLOR,0);
+     C3D_FrameDrawOn(boot_target);
+
