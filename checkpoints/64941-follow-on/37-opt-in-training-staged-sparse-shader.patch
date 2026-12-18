@@ -1,0 +1,158 @@
+--- a/Makefile
++++ b/Makefile
+@@ -75,6 +75,9 @@
+ ifeq ($(JAK_FRAME_TRACE),1)
+ CFLAGS += -DJAK_FRAME_TRACE=1
+ endif
++ifeq ($(JAK_TERRAIN_SPARSE),1)
++CFLAGS += -DJAK_TERRAIN_SPARSE=1
++endif
+ ifeq ($(JAK_GPU_HEROES),1)
+ CFLAGS += -DJAK_GPU_HEROES=1
+ endif
+--- a/source/main.c
++++ b/source/main.c
+@@ -192,6 +192,9 @@
+ #include <stdlib.h>
+ #include <math.h>
+ #include "vshader_shbin.h"
++#if JAK_TERRAIN_SPARSE
++#include "terrain_sparse_shbin.h"
++#endif
+ #include "skin_opt.h" // Build 10: optimised merc skinning (phase1/merc/skin/)
+ #include "texcache.h" // Build 15: streaming texture cache (phase1/streaming/)
+ #include <malloc.h>
+@@ -538,6 +541,23 @@
+ static int uLoc_projection, uLoc_modelView;
+ static C3D_Mtx projection;
+ static C3D_RenderTarget* boot_target = NULL;
++#if JAK_TERRAIN_SPARSE
++static DVLB_s *terrain_sparse_dvlb;
++static shaderProgram_s terrain_sparse_program;
++static int terrain_sparse_projection=-1, terrain_sparse_view=-1, terrain_sparse_scale=-1;
++static bool terrain_sparse_ready;
++static bool terrain_sparse_matrices(const C3D_Mtx *p,const C3D_Mtx *m)
++{
++    for(unsigned i=0;i<4;i++)
++        for(unsigned j=0;j<4;j++)
++            if(!isfinite(p->r[i].c[j])||!isfinite(m->r[i].c[j]))return false;
++    return m->r[3].x==0.f&&m->r[3].y==0.f&&m->r[3].z==0.f&&m->r[3].w==1.f&&
++        p->r[0].x==0.f&&p->r[0].z==0.f&&p->r[0].w==0.f&&p->r[0].y!=0.f&&
++        p->r[1].y==0.f&&p->r[1].z==0.f&&p->r[1].w==0.f&&p->r[1].x!=0.f&&
++        p->r[2].x==0.f&&p->r[2].y==0.f&&
++        p->r[3].x==0.f&&p->r[3].y==0.f&&p->r[3].z==-1.f&&p->r[3].w==0.f;
++}
++#endif
+ 
+ static FILE* logFile = NULL;
+ 
+@@ -995,6 +1015,20 @@
+ // per-flight state on top of this.
+ static void bootGfxInit(bool far900)
+ {
++#if JAK_TERRAIN_SPARSE
++    terrain_sparse_dvlb=DVLB_ParseFile((u32*)terrain_sparse_shbin,terrain_sparse_shbin_size);
++    if(terrain_sparse_dvlb){
++        shaderProgramInit(&terrain_sparse_program);
++        shaderProgramSetVsh(&terrain_sparse_program,&terrain_sparse_dvlb->DVLE[0]);
++        shaderInstance_s *vs=terrain_sparse_program.vertexShader;
++        if(vs){
++            terrain_sparse_projection=shaderInstanceGetUniformLocation(vs,"projection");
++            terrain_sparse_view=shaderInstanceGetUniformLocation(vs,"modelView");
++            terrain_sparse_scale=shaderInstanceGetUniformLocation(vs,"sparseScale");
++            terrain_sparse_ready=terrain_sparse_projection>=0&&terrain_sparse_view>=0&&terrain_sparse_scale>=0;
++        }
++    }
++#endif
+ 	vshader_dvlb = DVLB_ParseFile((u32*)vshader_shbin, vshader_shbin_size);
+ 	shaderProgramInit(&program);
+ 	shaderProgramSetVsh(&program, &vshader_dvlb->DVLE[0]);
+@@ -7911,6 +7945,11 @@
+ 							cellVisible(ch->cells[ci].bmin, ch->cells[ci].bmax) ? 1 : 0;
+ 				}
+ 		}
++#if JAK_TERRAIN_SPARSE
++        const bool sparse_eligible=source_training_cull&&terrain_sparse_ready&&
++            terrain_sparse_matrices(&projection,&modelView);
++        bool sparse_bound=false;
++#endif
+         const int c_begin=source_d2_layer==2?6:0;
+         const int c_end=source_d2_layer==1?6:
+             (source_d2_layer==2&&!source_d2_ground_active?9:num_chunks);
+@@ -7936,7 +7975,19 @@
+ 					          // swaps leave a tree's chunks
+ 					          // non-resident for a few frames;
+ 					          // a hole beats a NULL-verts draw
+-				cmdbufGuard(); // Build 25: split before this chunk's
++	#if JAK_TERRAIN_SPARSE
++                const bool use_sparse=sparse_eligible&&authored_training_material;
++                if(use_sparse!=sparse_bound){
++                    C3D_BindProgram(use_sparse?&terrain_sparse_program:&program);
++                    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,use_sparse?terrain_sparse_projection:uLoc_projection,&projection);
++                    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,use_sparse?terrain_sparse_view:uLoc_modelView,&modelView);
++                    if(use_sparse)
++                        C3D_FVUnifSet(GPU_VERTEX_SHADER,terrain_sparse_scale,
++                            projection.r[0].y,projection.r[1].x,0.f,projection.r[3].z);
++                    sparse_bound=use_sparse;
++                }
++#endif
++			cmdbufGuard(); // Build 25: split before this chunk's
+ 				               // draws can fill the command buffer
+ 				C3D_BufInfo* bufInfo = C3D_GetBufInfo();
+ 				BufInfo_Init(bufInfo);
+@@ -8158,6 +8209,13 @@
+                         source_draw_skip,source_draw_tests,source_draw_skip_tris);
+             }
+         }
++#if JAK_TERRAIN_SPARSE
++        if(sparse_bound){
++            C3D_BindProgram(&program);
++            C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_projection,&projection);
++            C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,&modelView);
++        }
++#endif
+ 		cmdbufGuard(); // Build 25: the cast draws behind the same guard
+ #if defined(JAK_GPU_HEROES) && JAK_GPU_HEROES
+         if(source_training_cull)hero_skin_view=&modelView;
+@@ -10417,6 +10475,12 @@
+ 	linearFree(vbo_data);
+ 	linearFree(ui_vbo);
+ 	C3D_RenderTargetDelete(boot_target);
++#if JAK_TERRAIN_SPARSE
++    if(terrain_sparse_dvlb){
++        shaderProgramFree(&terrain_sparse_program);
++        DVLB_Free(terrain_sparse_dvlb);
++    }
++#endif
+ 	shaderProgramFree(&program);
+ 	DVLB_Free(vshader_dvlb);
+ }
+--- /dev/null
++++ b/source/terrain_sparse.v.pica
+@@ -0,0 +1,26 @@
++; Prototype exact staged sparse perspective for finite Training terrain.
++.fvec projection[4], modelView[4], sparseScale
++.constf myconst(0.0, 1.0, 0.0, 0.0)
++.alias ones myconst.yyyy
++.out outpos position
++.out outtc0 texcoord0
++.out outclr color
++.alias inpos v0
++.alias intex v1
++.alias inclr v2
++.proc main
++    mov r0.xyz, inpos
++    mov r0.w, ones
++    dp4 r1.x, modelView[0], r0
++    dp4 r1.y, modelView[1], r0
++    dp4 r1.z, modelView[2], r0
++    dp4 r1.w, modelView[3], r0
++    ; Keep the original ordered dot for projection Z.
++    dp4 outpos.z, projection[2], r1
++    ; Perspective X = Py*Y, Y = Px*X, W = -Z. One lane-masked multiply.
++    mul outpos.xyw, sparseScale, r1.yxxz
++    mov outtc0, intex
++    mov outclr.xyz, inclr
++    mov outclr.w, ones
++    end
++.end
