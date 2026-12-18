@@ -1,0 +1,46 @@
+--- a/source/gkslice.s
++++ b/source/gkslice.s
+@@ -472390,6 +472390,42 @@
+ .Lgk2184_251:
+ 	add r1, r1, r2
+ .Lgk2184_252:
++	/* Training's native camera needs a finite target. The port-owned
++	 * gameplay draw may leave node zero without a homogeneous transform.
++	 * Route only that invalid standard target write to the retail
++	 * hidden/no-animation branch; valid joint and special modes stay stock. */
++	add r12, r10, r1
++	ldr r2, [r12, #16]
++	add r12, r10, r2
++	ldr r2, [r12, #60]
++	lsls r2, r2, #1
++	bne .Lgk2184_253
++	add r12, r10, r9
++	ldr r2, [r12, #472]
++	cmp r2, #0x10000
++	blo .Lgk2184_253
++	cmp r2, #0x04000000
++	bhs .Lgk2184_253
++	add r12, r10, r2
++	ldr r2, [r12]
++	ldr r4, =__gk_symoff_training
++	add r4, r4, r11
++	cmp r2, r4
++	bne .Lgk2184_253
++	ldr r2, [r12, #16]
++	ldr r4, =__gk_symoff_active
++	add r4, r4, r11
++	cmp r2, r4
++	bne .Lgk2184_253
++	ldr r12, =__gk_symoff__stargame_info_star
++	add r12, r12, r11
++	ldr r2, [r10, r12]
++	add r12, r10, r2
++	ldr r2, [r12]
++	ldr r4, =__gk_symoff_play
++	add r4, r4, r11
++	cmp r2, r4
++	beq .Lgk2184_238
+ .Lgk2184_253:
+ .Lgk2184_254:
+ .Lgk2184_255:
+
