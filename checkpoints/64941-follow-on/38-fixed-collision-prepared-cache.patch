@@ -1,0 +1,133 @@
+--- a/source/background-collision.c
++++ b/source/background-collision.c
+@@ -41,16 +41,28 @@
+     return false;
+ }
+ 
+-bool jak_background_query(const JakBackgroundFragment *f,const JakBackgroundQuery *q,
+-                          JakBackgroundSink sink,void *context) {
++typedef struct {
++    FaceCode codes[512];
++    float points[255][3];
++    int32_t icoord[255][3];
++} PreparedBackground;
++
++static bool valid_background(const JakBackgroundFragment *f,const JakBackgroundQuery *q,
++                             JakBackgroundSink sink)
++{
+     if(!f||!q||!sink||!f->bytes||!f->surface_lut||!f->surface_count||
+        !f->vertex_count||f->vertex_count>255||!f->face_count||f->face_count>512||
+        6u*f->vertex_count>f->vertex_bytes||
+        (size_t)f->vertex_bytes+f->strip_bytes+f->face_count>f->size)return false;
+-    FaceCode codes[512];
++    return true;
++}
++
++static bool prepare_background(const JakBackgroundFragment *f,PreparedBackground *p)
++{
++    FaceCode *codes=p->codes;
++    float (*points)[3]=p->points;
++    int32_t (*icoord)[3]=p->icoord;
+     if(!parse(f,codes))return false;
+-    float points[255][3];
+-    int32_t icoord[255][3];
+     for(unsigned i=0;i<f->vertex_count;++i) {
+         float world[3];
+         for(unsigned j=0;j<3;++j) {
+@@ -71,6 +83,15 @@
+             icoord[i][j]=(int32_t)v;
+         }
+     }
++    return true;
++}
++
++static bool emit_background(const JakBackgroundFragment *f,const JakBackgroundQuery *q,
++                            JakBackgroundSink sink,void *context,const PreparedBackground *p)
++{
++    const FaceCode *codes=p->codes;
++    const float (*points)[3]=p->points;
++    const int32_t (*icoord)[3]=p->icoord;
+     for(unsigned i=0;i<f->face_count;++i) {
+         const FaceCode *c=codes+i;
+         const uint32_t surface=le32(f->surface_lut+4u*c->pat);
+@@ -92,3 +113,59 @@
+     }
+     return true;
+ }
++
++bool jak_background_query(const JakBackgroundFragment *f,const JakBackgroundQuery *q,
++                          JakBackgroundSink sink,void *context)
++{
++    if(!valid_background(f,q,sink))return false;
++    PreparedBackground p;
++    return prepare_background(f,&p)&&emit_background(f,q,sink,context,&p);
++}
++
++/* Fixed fragments only. Store the input bytes rather than assuming a guest
++ * address cannot be overwritten by a level reload. Query, surface LUT and
++ * collision consumer remain live; the packed tie transform is never cached. */
++enum { BG_PREP_SLOTS=8, BG_PACKED_LIMIT=4080 };
++typedef struct {
++    const uint8_t *address;
++    size_t size;
++    unsigned vertex_count, vertex_bytes, strip_bytes, face_count; size_t surface_count;
++    int32_t base[3];
++    uint8_t packed[BG_PACKED_LIMIT];
++    PreparedBackground prepared;
++} CachedBackground;
++static CachedBackground bg_prepared[BG_PREP_SLOTS];
++static unsigned bg_prepared_next;
++static bool bg_prepared_active;
++
++bool jak_background_query_fixed(const JakBackgroundFragment *f,const JakBackgroundQuery *q,
++                                JakBackgroundSink sink,void *context)
++{
++    if(!valid_background(f,q,sink))return false;
++    if(f->instance_matrix||f->size>BG_PACKED_LIMIT||bg_prepared_active)
++        return jak_background_query(f,q,sink,context);
++    CachedBackground *p=NULL;
++    for(unsigned i=0;i<BG_PREP_SLOTS;++i){
++        CachedBackground *c=&bg_prepared[i];
++        if(c->address==f->bytes&&c->size==f->size&&c->vertex_count==f->vertex_count&&
++           c->vertex_bytes==f->vertex_bytes&&c->strip_bytes==f->strip_bytes&&
++           c->face_count==f->face_count&&c->surface_count==f->surface_count&&
++           !memcmp(c->base,f->base,sizeof(c->base))&&!memcmp(c->packed,f->bytes,f->size)){
++            p=c;break;
++        }
++    }
++    if(!p){
++        p=&bg_prepared[bg_prepared_next];
++        bg_prepared_next=(bg_prepared_next+1u)%BG_PREP_SLOTS;
++        p->address=NULL; /* Invalid data must not leave a partially replaced entry. */
++        if(!prepare_background(f,&p->prepared))return false;
++        p->size=f->size;p->vertex_count=f->vertex_count;p->vertex_bytes=f->vertex_bytes;
++        p->strip_bytes=f->strip_bytes;p->face_count=f->face_count;p->surface_count=f->surface_count;
++        memcpy(p->base,f->base,sizeof(p->base));memcpy(p->packed,f->bytes,f->size);
++        p->address=f->bytes;
++    }
++    bg_prepared_active=true;
++    const bool ok=emit_background(f,q,sink,context,&p->prepared);
++    bg_prepared_active=false;
++    return ok;
++}
+--- a/source/background-collision.h
++++ b/source/background-collision.h
+@@ -22,4 +22,7 @@
+ /* Validate the complete fragment before making any output visible. */
+ bool jak_background_query(const JakBackgroundFragment *f, const JakBackgroundQuery *q,
+                           JakBackgroundSink sink, void *context);
++/* Validated prepared reuse for fixed fragments; one cooperative owner. */
++bool jak_background_query_fixed(const JakBackgroundFragment *f,const JakBackgroundQuery *q,
++                                JakBackgroundSink sink,void *context);
+ #endif
+--- a/source/gk-native-background.c
++++ b/source/gk-native-background.c
+@@ -59,7 +59,7 @@
+         memcpy(f.instance_center,gk_ee_base+inst+INSTANCE_SPHERE,sizeof(f.instance_center));
+         f.instance_matrix=packed_matrix;
+     }
+-    return jak_background_query(&f,q,append_face,w);
++    return jak_background_query_fixed(&f,q,append_face,w);
+ }
+ typedef struct {
+     const JakBackgroundQuery *q;
