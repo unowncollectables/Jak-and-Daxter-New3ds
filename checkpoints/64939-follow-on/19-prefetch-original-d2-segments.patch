@@ -1,0 +1,241 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11691,7 +11691,8 @@
+         gs_frame* f = gs_last_frame();
+         extern bool gk_source_journal_prompt_active(void);
+         const float film_time=(float)frames/60.0f;
+-        const bool authored=source_render_startup_picture(atwait,ee,symtab)||source_render_opening_a(film_time)||source_render_opening_bc(film_time);
++        source_d2_async_reap(false);
++    const bool authored=source_render_startup_picture(atwait,ee,symtab)||source_render_opening_a(film_time)||source_render_opening_bc(film_time);
+ #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+         const u64 render_tick=svcGetSystemTick();
+ #endif
+@@ -11789,6 +11790,7 @@
+ 			liveLoadFont(ee, symtab); /* Build 82: font only, no GAME.CGO reload */
+ 		}
+ 	}
++	source_d2_async_reap(true); /* no active buffer is freed on cancellation */
+ 	gk_dgo_startup_str_clear();
+ 	snprintf(buf, sizeof(buf), "LIVE end frames=%lu\n", (unsigned long)frames);
+ 	logLine(buf);
+@@ -12918,6 +12920,7 @@
+ 	while (aptMainLoop())
+ 	{
+ 		int sel;
++		source_d2_async_reap(true); /* retire a cancelled opening job if it has closed */
+ 		/* Build 54: first launch tries the real game boot, not Walk. */
+ 		if (!boot_done && !cfg_autoproper && !cfg_autowalk)
+ 		{
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -123,6 +123,27 @@
+ struct SourceOpeningPackedSlice {const uint8_t *data;size_t bytes;};
+ /* 1 open / 1 contiguous read instead of up to 9 SD open/read sequences
+  * at each authored cast segment. A missing pack keeps the old SD layout. */
++static uint8_t *source_open_bc_parse_pack(uint8_t *raw,size_t count,unsigned part,unsigned segment,
++    struct SourceOpeningPackedSlice slices[10])
++{
++    if(memcmp(raw,"J3OP",4)||rd32(raw+4)!=1u||rd32(raw+8)!=part||rd32(raw+12)!=segment){
++        return NULL;
++    }
++    size_t at=56u;
++    for(unsigned i=0;i<10;++i){
++        const size_t n=rd32(raw+16u+4u*i);
++        const unsigned actor=i%5u;
++        if(n>(size_t)count-at||(actor>=opening_bc_count[part]&&n)||
++           (i<5&&actor<opening_bc_count[part]&&(n<20u||memcmp(raw+at,"J3DA",4)||rd32(raw+at+4)!=1u))||
++           (i>=5&&n&&(n<28u||memcmp(raw+at,"J3EY",4)||rd32(raw+at+4)!=2u))){
++            return NULL;
++        }
++        slices[i]=(struct SourceOpeningPackedSlice){n?raw+at:NULL,n};
++        at+=n;
++    }
++    if(at!=(size_t)count){return NULL;}
++    return raw;
++}
+ static uint8_t *source_open_bc_read_pack(unsigned part,unsigned segment,
+                                           struct SourceOpeningPackedSlice slices[10])
+ {
+@@ -142,23 +163,115 @@
+         linearFree(raw);fclose(f);return NULL;
+     }
+     fclose(f);
+-    if(memcmp(raw,"J3OP",4)||rd32(raw+4)!=1u||rd32(raw+8)!=part||rd32(raw+12)!=segment){
++    if(!source_open_bc_parse_pack(raw,(size_t)count,part,segment,slices)){
+         linearFree(raw);return NULL;
+     }
+-    size_t at=56u;
+-    for(unsigned i=0;i<10;++i){
+-        const size_t n=rd32(raw+16u+4u*i);
+-        const unsigned actor=i%5u;
+-        if(n>(size_t)count-at||(actor>=opening_bc_count[part]&&n)||
+-           (i<5&&actor<opening_bc_count[part]&&(n<20u||memcmp(raw+at,"J3DA",4)||rd32(raw+at+4)!=1u))||
+-           (i>=5&&n&&(n<28u||memcmp(raw+at,"J3EY",4)||rd32(raw+at+4)!=2u))){
+-            linearFree(raw);return NULL;
+-        }
+-        slices[i]=(struct SourceOpeningPackedSlice){n?raw+at:NULL,n};
+-        at+=n;
+-    }
+-    if(at!=(size_t)count){linearFree(raw);return NULL;}
+     return raw;
++}
++enum { D2_IDLE,D2_READING,D2_READY,D2_FAILED };
++static struct {
++    int state,cancel;
++    uint8_t *raw;
++    size_t count;
++    unsigned segment,reads;
++    u64 elapsed;
++    bool sliced;
++} d2_async;
++/* Worker reads raw bytes into a pre-owned buffer; never calls linearAlloc,
++ * decoder, GSP, texture or log paths. READY/FAILED is its final job access. */
++static void source_d2_async_read(void *unused)
++{
++    (void)unused;
++    const u64 start=svcGetSystemTick();
++    char path[96];
++    snprintf(path,sizeof path,"sdmc:/jak3ds/opening-d2-%u.j3op",d2_async.segment);
++    FILE *f=fopen(path,"rb");
++    /* Do not let stdio read ahead beyond the one admitted 64 KiB request. */
++    if(f&&setvbuf(f,NULL,_IONBF,0)!=0){fclose(f);f=NULL;}
++    size_t at=0;
++    unsigned reads=0;
++    long size=-1;
++    if(f&&fseek(f,0,SEEK_END)==0)size=ftell(f);
++    const bool good=size>=56&&size<=2L*1024L*1024L&&fseek(f,0,SEEK_SET)==0;
++    while(good&&at<(size_t)size&&!__atomic_load_n(&d2_async.cancel,__ATOMIC_ACQUIRE)){
++        size_t take=(size_t)size-at;
++        if(take>65536u)take=65536u;
++        /* The loop checked cancellation before admitting this bounded read.
++         * If cancellation races it, at most this one request can complete. */
++        ++reads;
++        if(fread(d2_async.raw+at,1,take,f)!=take)break;
++        at+=take;
++        if(d2_async.sliced)svcSleepThread(0);
++    }
++    if(f)fclose(f);
++    d2_async.count=at;
++    d2_async.reads=reads;
++    d2_async.elapsed=svcGetSystemTick()-start;
++    const bool ok=good&&at==(size_t)size&&!__atomic_load_n(&d2_async.cancel,__ATOMIC_ACQUIRE);
++    __atomic_store_n(&d2_async.state,ok?D2_READY:D2_FAILED,__ATOMIC_RELEASE);
++}
++static void source_d2_async_reap(bool cancel)
++{
++    if(cancel)__atomic_store_n(&d2_async.cancel,1,__ATOMIC_RELEASE);
++    const int state=__atomic_load_n(&d2_async.state,__ATOMIC_ACQUIRE);
++    if(state==D2_FAILED||(state==D2_READY&&__atomic_load_n(&d2_async.cancel,__ATOMIC_ACQUIRE))){
++        linearFree(d2_async.raw);
++        d2_async.raw=NULL;
++        gk_logf("D2ASYNC reaped segment=%u cancel=%d reads=%u",d2_async.segment,
++            __atomic_load_n(&d2_async.cancel,__ATOMIC_RELAXED),d2_async.reads);
++        __atomic_store_n(&d2_async.state,D2_IDLE,__ATOMIC_RELAXED);
++    }
++}
++static void source_d2_async_start(unsigned segment,unsigned artist)
++{
++    if(__atomic_load_n(&d2_async.state,__ATOMIC_ACQUIRE)!=D2_IDLE||
++       linearSpaceFree()<8u*1024u*1024u)return;
++    uint8_t *raw=linearAlloc(2u*1024u*1024u);
++    if(!raw)return;
++    d2_async.raw=raw;d2_async.segment=segment;
++    __atomic_store_n(&d2_async.cancel,0,__ATOMIC_RELAXED);
++    __atomic_store_n(&d2_async.state,D2_READING,__ATOMIC_RELAXED);
++    Thread t=NULL;
++    if(aff_loader_core>=0){
++        d2_async.sliced=false;
++        t=threadCreate(source_d2_async_read,NULL,64u*1024u,0x30,aff_loader_core,true);
++    }
++    if(!t){
++        d2_async.sliced=true;
++        t=threadCreate(source_d2_async_read,NULL,64u*1024u,0x30,-2,true);
++    }
++    if(!t){
++        linearFree(raw);d2_async.raw=NULL;
++        __atomic_store_n(&d2_async.state,D2_IDLE,__ATOMIC_RELAXED);
++        return;
++    }
++    gk_logf("D2ASYNC launch segment=%u artist=%u sliced=%u free=%lu",
++        segment,artist,d2_async.sliced,(unsigned long)linearSpaceFree());
++}
++static uint8_t *source_d2_async_take(unsigned segment,unsigned artist,
++                                     struct SourceOpeningPackedSlice slices[10])
++{
++    const int state=__atomic_load_n(&d2_async.state,__ATOMIC_ACQUIRE);
++    if(state==D2_IDLE||d2_async.segment!=segment)return NULL;
++
++    if(state==D2_READY){
++        uint8_t *raw=d2_async.raw;
++        if(source_open_bc_parse_pack(raw,d2_async.count,3u,segment,slices)){
++            gk_logf("D2ASYNC consume segment=%u artist=%u bytes=%lu reads=%u us=%lu",segment,artist,
++                 (unsigned long)d2_async.count,d2_async.reads,
++                 (unsigned long)(d2_async.elapsed*1000000ull/SYSCLOCK_ARM11));
++            d2_async.raw=NULL;
++            __atomic_store_n(&d2_async.state,D2_IDLE,__ATOMIC_RELAXED);
++            return raw;
++        }
++    }
++    source_d2_async_reap(true);
++    /* The worker retains its own FILE and memory until it closes. The
++     * main decoder never joins or sees partially published bytes; it opens
++     * the original stock FILE into its own buffer on any prefetch miss. */
++    if(__atomic_load_n(&d2_async.state,__ATOMIC_ACQUIRE)==D2_READING)
++        gk_logf("D2ASYNC pending-packed-fallback segment=%u artist=%u",segment,artist);
++    return NULL;
+ }
+ static bool source_open_bc_cast_pose(unsigned part,unsigned artist,uint32_t ticks)
+ {
+@@ -177,7 +290,13 @@
+         ch->anim_loaded=false;ch->skinned_once=false;
+         free(source_misty_eyes[i].tiles);source_misty_eyes[i].tiles=NULL;
+     }
+-    uint8_t *packed=changed?source_open_bc_read_pack(part,segment,slices):NULL;
++    uint8_t *packed=(changed&&part==3&&(segment==8u||segment==9u))?
++        source_d2_async_take(segment,artist,slices):NULL;
++    if(changed&&!packed){
++        if(part==3&&(segment==8u||segment==9u))
++            gk_logf("D2ASYNC ordinary-packed-fallback segment=%u artist=%u",segment,artist);
++        packed=source_open_bc_read_pack(part,segment,slices);
++    }
+     for(unsigned i=0;i<opening_bc_count[part];++i)
+     {
+         Char *ch=chars+i;
+@@ -215,9 +334,11 @@
+     unsigned part;
+     uint32_t ticks;
+     if(!boot_target||!gk_source_opening_bc_position(&part,&ticks)){
++        source_d2_async_reap(!gk_source_intro_owns_level_boundaries());
+         if(!gk_source_intro_owns_level_boundaries())source_opening_eyes_clear();
+         return false;
+     }
++    source_d2_async_reap(part!=3);
+     if(part>=5||!source_open_bc_begin(part))return false;
+     const unsigned artist=(unsigned)((uint64_t)ticks*30u/1024u);
+     if(artist>=opening_bc.h.count)return false;
+@@ -336,6 +457,24 @@
+     source_white_draw=false;source_opening_up_active=false;walk_active=false;
+     cmdbufFrameDone();C3D_FrameEnd(0);projection=projection_before;
+     gk_source_opening_picture_submitted(part+1u,artist);
++    if(part==3){
++        static bool launched8,launched9;
++        if(artist<10u)launched8=launched9=false;
++        if(!launched8&&artist>=720u&&artist<948u){
++            launched8=true;source_d2_async_start(8u,artist);
++        }
++        if(!launched9&&artist>=960u&&artist<1068u&&
++           __atomic_load_n(&d2_async.state,__ATOMIC_ACQUIRE)==D2_IDLE){
++            launched9=true;source_d2_async_start(9u,artist);
++        }
++        const unsigned deadline=d2_async.segment==8u?920u:1040u;
++        if(artist>=deadline&&__atomic_load_n(&d2_async.state,__ATOMIC_ACQUIRE)==D2_READING&&
++           !__atomic_load_n(&d2_async.cancel,__ATOMIC_ACQUIRE)){
++            gk_logf("D2ASYNC deadline-cancel segment=%u artist=%u",d2_async.segment,artist);
++            source_d2_async_reap(true);
++        }
++        if(artist>=1100u)source_d2_async_reap(true);
++    }
+     if(++source_world_frames==1)
+         gk_logf("SOURCE opening %s first authored picture artist=%u cam=%u eye=%.3f %.3f %.3f",opening_original_label[part],artist,channel,
+                 pose->eye[0],pose->eye[1],pose->eye[2]);
+
