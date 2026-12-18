@@ -1,0 +1,124 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11166,6 +11166,18 @@
+  * this tree's own gameStartAndShow, which carries the B84
+  * (play #t #t) path. */
+ static void gameStartAndShow(void);
++/* Keep the boot ladder in logs. The regular path waits for the
++ * authored startup display instead of presenting loader internals. */
++static void bootProgressDebug(float progress)
++{
++#if defined(JAK_SHOW_BOOT_DIAGNOSTICS) && JAK_SHOW_BOOT_DIAGNOSTICS
++    bottomUiPresent();
++    uiPresent(progress, 0.0f);
++#else
++    (void)progress;
++#endif
++}
++
+ static void gameBoot(void)
+ {
+ 	char buf[320];
+@@ -11179,8 +11191,7 @@
+ 	bottomUiSetHeadline("BOOT", "Starting game", "OpenGOAL DiskBoot");
+ 	bottomUiSetLoad(0.05f, "STEP", "probe", "", "", "", "");
+ 	bottomUiSetStatus("Looking for GAME.CGO");
+-	bottomUiPresent();
+-	uiPresent(0.05f, 0.0f);
++	bootProgressDebug(0.05f);
+ 
+ 	/* Build 61: the B60 log showed the ladder twice in one launch. The
+ 	 * first run is automatic at launch; any later run is the menu's
+@@ -11218,8 +11229,7 @@
+ 	bottomUiSetLoad(0.25f, "KERNEL", have_k ? "ok" : "missing",
+ 		"GAME", have_g ? "ok" : "missing",
+ 		"TITLE", have_t ? "ok" : "missing");
+-	bottomUiPresent();
+-	uiPresent(0.25f, 0.0f);
++	bootProgressDebug(0.25f);
+ 
+ 	if (!have_k || !have_g)
+ 	{
+@@ -11238,8 +11248,7 @@
+ 	bottomUiSetHeadline("BOOT", "Walking CGO", "Object inventory");
+ 	bottomUiSetLoad(0.40f, "STEP", "walk", "", "", "", "");
+ 	bottomUiSetStatus("BOOTWALK");
+-	bottomUiPresent();
+-	uiPresent(0.40f, 0.0f);
++	bootProgressDebug(0.40f);
+ 
+ 	JakWitnessLoadBegin(JAK_LOAD_KERNEL_CGO); // Build 69 (Witness): CGO brackets
+ 	JakWitnessLoadStage(JAK_LOAD_KERNEL_CGO, "walk");
+@@ -11258,8 +11267,7 @@
+ 	bottomUiSetHeadline("BOOT", "Kernel online", "gk_init");
+ 	bottomUiSetLoad(0.60f, "STEP", "gk_init", "", "", "", "");
+ 	bottomUiSetStatus("gk_init");
+-	bottomUiPresent();
+-	uiPresent(0.60f, 0.0f);
++	bootProgressDebug(0.60f);
+ 
+ 	gk_log_sink = logLine;
+ 	gk_init();
+@@ -11283,8 +11291,7 @@
+ 	bottomUiSetHeadline("BOOT", "ARM KERNEL", "goalc objects linked");
+ 	bottomUiSetLoad(0.75f, "STEP", "arm-syms", "", "", "", "");
+ 	bottomUiSetStatus("ARM-KERNEL");
+-	bottomUiPresent();
+-	uiPresent(0.75f, 0.0f);
++	bootProgressDebug(0.75f);
+ 
+ 	static const char* boot_syms[] = {
+ 		"identity", "true-func", "false-func",
+@@ -11387,8 +11394,7 @@
+ 	bottomUiSetHeadline("BOOT", "Loading TITLE.DGO", "dgo-load + link");
+ 	bottomUiSetLoad(0.95f, "STEP", "dgo", "", "", "", "");
+ 	bottomUiSetStatus("DGO-LOAD");
+-	bottomUiPresent();
+-	uiPresent(0.95f, 0.0f);
++	bootProgressDebug(0.95f);
+ 	gk_dgo_arena_init();
+ 	gk_dgo_result dgo_res;
+ 	int dgo_rc = gk_dgo_load_c("TITLE.DGO",
+@@ -11474,8 +11480,7 @@
+ 	bottomUiSetHeadline("LOADING", "Loading title", "TITLE.DGO");
+ 	bottomUiSetStatus("Loading title");
+ 	bottomUiSetLoad(0.95f, "STEP", "title", "PLAY", "ok", "KDISP", "ok");
+-	bottomUiPresent();
+-	uiPresent(0.95f, 0.0f);
++	bootProgressDebug(0.95f);
+ 	/* Build 80: the boot path now starts the game and shows it. B79's
+ 	 * live loop sat in the PROPER entry only, which the boot never
+ 	 * reaches, so the hardware run drew nothing. */
+@@ -11598,9 +11603,11 @@
+ 	 * polls this at 1 Hz"). Attempt 11's r9 fix and the (play #t #t)
+ 	 * flow are untouched. */
+ 	logLine("LIVE begin (normal START controls and HOME handling)\n");
+-	bottomUiSetHeadline("LOADING", "Loading title", "TITLE.DGO");
+-	bottomUiSetStatus("Loading title");
+-	bottomUiPresent();
++#if defined(JAK_SHOW_BOOT_DIAGNOSTICS) && JAK_SHOW_BOOT_DIAGNOSTICS
++    bottomUiSetHeadline("LOADING", "Loading title", "TITLE.DGO");
++    bottomUiSetStatus("Loading title");
++    bottomUiPresent();
++#endif
+ 	if (logFile)
+ 		fflush(logFile);
+ 	uint32_t frames = 0;
+@@ -12756,10 +12763,12 @@
+ 	// series brackets gfxInitDefault itself.
+ 	u32 initstep_pre = linearSpaceFree();
+ 	gfxInitDefault();
+-	bottomUiInit(BUILD_NUM);
+-	bottomUiSetState(BUI_BOOT);
+-	bottomUiSetStatus("Starting...");
+-	bottomUiPresent();
++    bottomUiInit(BUILD_NUM);
++#if defined(JAK_SHOW_BOOT_DIAGNOSTICS) && JAK_SHOW_BOOT_DIAGNOSTICS
++    bottomUiSetState(BUI_BOOT);
++    bottomUiSetStatus("Starting...");
++    bottomUiPresent();
++#endif
+ 	// Build 22 (Fix C): init-step linear-free captures -- the values
+ 	// are taken HERE, at the actual steps; they are written to the
+ 	// log after the header block (the banner stays line 1). The
+
