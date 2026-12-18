@@ -1,0 +1,85 @@
+--- a/source/gs-hero-eyes.inc
++++ b/source/gs-hero-eyes.inc
+@@ -106,14 +106,69 @@
+         if(v>=16){eye_invalid|=1u<<row;return;}
+         vs[y-sy]=(uint8_t)v;
+     }
++    /* In the PS2 0x80 color scale, 128 is exactly identity. Wider
++     * sprites reuse a 16x16 texel several times, so do its byte-saturating
++     * color modulation once. Smaller, nonidentity sprites retain the
++     * original direct loop. The destination test, blend and mask still
++     * run for every pixel in the original order. */
++    const bool identity=b->r==128u&&b->g==128u&&b->b==128u&&b->a==128u;
++    if(!identity&&(maxx-minx)*(maxy-miny)<512*256){
++        for(int y=sy;y<=ey;++y){
++            const unsigned v=vs[y-sy];
++            if(v==255u)continue;
++            for(int x=sx;x<=ex;++x){
++                const unsigned u=us[x];
++                if(u==255u)continue;
++                uint32_t *dest=&eye_scratch[row][x>>5][32*(y-sy)+(x&31)], old=*dest, src=image[v*16+u];
++                unsigned sa=eye_byte((src>>24)*b->a>>7);
++                bool preserve_alpha=false;
++                if((test&1u)&&!eye_alpha_test(sa,(test>>1)&7u,(test>>4)&255u)){
++                    unsigned fail=(test>>12)&3u;
++                    if(fail==0||fail==2)continue;
++                    preserve_alpha=fail==3;
++                }
++                if((test&(1u<<14))&&(old>>31)!=((test>>15)&1u))continue;
++                uint32_t val=(preserve_alpha?old>>24:sa)<<24;
++                const unsigned mod[3]={b->r,b->g,b->b};
++                for(unsigned k=0;k<3;++k){
++                    const int rgb=eye_byte(((src>>(8*k))&255u)*mod[k]>>7);
++                    const int prev=(old>>(8*k))&255u;
++                    int result=rgb;
++                    if(p&64u){
++                        int xrgb[4]={rgb,prev,0,0};
++                        unsigned fa=(al>>4)&3u;
++                        int factor=fa==0?(int)sa:fa==1?(int)(old>>24):(int)((al>>32)&255u);
++                        result=eye_byte(((xrgb[al&3u]-xrgb[(al>>2)&3u])*factor>>7)+xrgb[(al>>6)&3u]);
++                    }
++                    val|=(uint32_t)result<<(8*k);
++                }
++                const uint32_t mask=gs.frame>>32;
++                *dest=(val&~mask)|(old&mask);
++            }
++        }
++        return;
++    }
++    const uint32_t *modulated_image=image;
++    uint32_t prepared[256];
++    if(!identity){
++        for(unsigned i=0;i<256;++i){
++            const uint32_t src=image[i];
++            const unsigned a=eye_byte((src>>24)*b->a>>7),
++                r=eye_byte((src&255u)*b->r>>7),
++                g=eye_byte(((src>>8)&255u)*b->g>>7),
++                d=eye_byte(((src>>16)&255u)*b->b>>7);
++            prepared[i]=(a<<24)|(d<<16)|(g<<8)|r;
++        }
++        modulated_image=prepared;
++    }
+     for(int y=sy;y<=ey;++y){
+         const unsigned v=vs[y-sy];
+         if(v==255u)continue;
+         for(int x=sx;x<=ex;++x){
+             const unsigned u=us[x];
+             if(u==255u)continue;
+-            uint32_t *dest=&eye_scratch[row][x>>5][32*(y-sy)+(x&31)], old=*dest, src=image[v*16+u];
+-            unsigned sa=eye_byte((src>>24)*b->a>>7);
++            uint32_t *dest=&eye_scratch[row][x>>5][32*(y-sy)+(x&31)], old=*dest, src=modulated_image[v*16+u];
++            unsigned sa=src>>24;
+             bool preserve_alpha=false;
+             if((test&1u)&&!eye_alpha_test(sa,(test>>1)&7u,(test>>4)&255u)){
+                 unsigned fail=(test>>12)&3u;
+@@ -122,9 +177,8 @@
+             }
+             if((test&(1u<<14))&&(old>>31)!=((test>>15)&1u))continue;
+             uint32_t val=(preserve_alpha?old>>24:sa)<<24;
+-            const unsigned mod[3]={b->r,b->g,b->b};
+             for(unsigned k=0;k<3;++k){
+-                const int rgb=eye_byte(((src>>(8*k))&255u)*mod[k]>>7);
++                const int rgb=(src>>(8*k))&255u;
+                 const int prev=(old>>(8*k))&255u;
+                 int result=rgb;
+                 if(p&64u){
