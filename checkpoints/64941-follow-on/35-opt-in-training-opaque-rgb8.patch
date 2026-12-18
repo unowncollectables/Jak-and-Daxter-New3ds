@@ -1,0 +1,86 @@
+--- a/Makefile
++++ b/Makefile
+@@ -69,6 +69,9 @@
+ ifeq ($(JAK_TRAINING_RANGE_PLANES),1)
+ CFLAGS += -DJAK_TRAINING_RANGE_PLANES=1
+ endif
++ifeq ($(JAK_TRAINING_RGB8),1)
++CFLAGS += -DJAK_TRAINING_RGB8=1
++endif
+ ifeq ($(JAK_FRAME_TRACE),1)
+ CFLAGS += -DJAK_FRAME_TRACE=1
+ endif
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -80,6 +80,31 @@
+     return isfinite(out[0])&&isfinite(out[1])&&isfinite(out[2]);
+ }
+ static bool source_vs_side(unsigned v){return v>=8&&v<=1024&&!(v&(v-1u));}
++#if JAK_TRAINING_RGB8
++/* PICA's tiled formats address texels in the same Morton order;
++   RGBA8 is A,B,G,R and RGB8 is B,G,R with implicit opaque alpha. */
++static bool source_training_make_rgb8(const C3D_Tex *original, C3D_Tex *rgb,
++                                      u16 w,u16 h,unsigned n)
++{
++    if(!source_vs_side(w)||!source_vs_side(h))return false;
++    const unsigned texels=(unsigned)w*h;
++    if(n!=4u*texels||original->size!=n||original->fmt!=GPU_RGBA8||
++       original->maxLevel||!original->data)return false;
++    const u8 *rgba=original->data;
++    for(unsigned j=0;j<n;j+=4u)
++        if(rgba[j]!=255u)return false;
++    if(!C3D_TexInit(rgb,w,h,GPU_RGB8))return false;
++    if(rgb->size!=3u*texels||rgb->fmt!=GPU_RGB8||rgb->maxLevel||!rgb->data){
++        C3D_TexDelete(rgb);
++        return false;
++    }
++    u8 *bgr=rgb->data;
++    for(unsigned i=0,j=0;j<n;i+=3u,j+=4u){
++        bgr[i]=rgba[j+1u];bgr[i+1u]=rgba[j+2u];bgr[i+2u]=rgba[j+3u];
++    }
++    return true;
++}
++#endif
+ static bool source_world_atlas_load(const char *name,Char *model,FILE *view)
+ {
+     char path[96];
+@@ -92,6 +117,10 @@
+             fread(&vers,4,1,f)==1&&vers==3&&fread(&count,4,1,f)==1&&count>0&&count<=MAX_TEXTURES;
+     const unsigned base=tex_count_loaded;
+     if(ok&&count>MAX_TEXTURES-base)ok=false;
++#if JAK_TRAINING_RGB8
++    const bool rgb_atlas=base==0&&!view&&!model&&!strcmp(name,"training-full-tfrag.j3dl");
++    unsigned rgb_count=0,rgb_saved=0;
++#endif
+     unsigned bytes=0;
+     if(ok)for(unsigned i=0;i<count;++i)
+     {
+@@ -105,6 +134,18 @@
+         ++tex_count_loaded;
+         bytes+=n;
+         if(fread(t->data,1,n,f)!=n){ok=false;break;}
++#if JAK_TRAINING_RGB8
++        if(rgb_atlas){
++            C3D_Tex rgb={0};
++            if(source_training_make_rgb8(t,&rgb,w,h,n)){
++                /* If allocation fails, keep the fully loaded RGBA texture. */
++                C3D_TexDelete(t);
++                *t=rgb;
++                ++rgb_count;
++                rgb_saved+=n/4u;
++            }
++        }
++#endif
+         C3D_TexSetWrap(t,GPU_REPEAT,GPU_REPEAT);
+         C3D_TexSetFilter(t,GPU_LINEAR,GPU_LINEAR);
+         C3D_TexFlush(t);
+@@ -134,6 +175,9 @@
+         while(tex_count_loaded>base)C3D_TexDelete(&bundle_tex[--tex_count_loaded]);
+         return false;
+     }
++#if JAK_TRAINING_RGB8
++    if(rgb_atlas)gk_logf("SOURCE Training RGB8 opaque textures=%u bytes_saved=%u",rgb_count,rgb_saved);
++#endif
+     textures_loaded=true;
+     return true;
+ }
