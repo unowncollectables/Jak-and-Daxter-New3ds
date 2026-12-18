@@ -1,0 +1,127 @@
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -119,6 +119,47 @@
+     }
+     return all;
+ }
++
++struct SourceOpeningPackedSlice {const uint8_t *data;size_t bytes;};
++/* 1 open / 1 contiguous read instead of up to 9 SD open/read sequences
++ * at each authored cast segment. A missing pack keeps the old SD layout. */
++static uint8_t *source_open_bc_read_pack(unsigned part,unsigned segment,
++                                          struct SourceOpeningPackedSlice slices[10])
++{
++    char path[96];
++    snprintf(path,sizeof path,"sdmc:/jak3ds/opening-%s-%u.j3op",opening_original_token[part],segment);
++    FILE *f=fopen(path,"rb");
++    if(!f)return NULL;
++    if(fseek(f,0,SEEK_END)!=0){fclose(f);return NULL;}
++    const long count=ftell(f);
++    if(count<56||count>8L*1024L*1024L||fseek(f,0,SEEK_SET)!=0){fclose(f);return NULL;}
++    uint8_t *raw=linearAlloc((size_t)count);
++    if(!raw){
++        fclose(f);return NULL;
++    }
++    const size_t count_read=fread(raw,1,(size_t)count,f);
++    if(count_read!=(size_t)count){
++        linearFree(raw);fclose(f);return NULL;
++    }
++    fclose(f);
++    if(memcmp(raw,"J3OP",4)||rd32(raw+4)!=1u||rd32(raw+8)!=part||rd32(raw+12)!=segment){
++        linearFree(raw);return NULL;
++    }
++    size_t at=56u;
++    for(unsigned i=0;i<10;++i){
++        const size_t n=rd32(raw+16u+4u*i);
++        const unsigned actor=i%5u;
++        if(n>(size_t)count-at||(actor>=opening_bc_count[part]&&n)||
++           (i<5&&actor<opening_bc_count[part]&&(n<20u||memcmp(raw+at,"J3DA",4)||rd32(raw+at+4)!=1u))||
++           (i>=5&&n&&(n<28u||memcmp(raw+at,"J3EY",4)||rd32(raw+at+4)!=2u))){
++            linearFree(raw);return NULL;
++        }
++        slices[i]=(struct SourceOpeningPackedSlice){n?raw+at:NULL,n};
++        at+=n;
++    }
++    if(at!=(size_t)count){linearFree(raw);return NULL;}
++    return raw;
++}
+ static bool source_open_bc_cast_pose(unsigned part,unsigned artist,uint32_t ticks)
+ {
+     if(!opening_bc_cast_ok)return false;
+@@ -130,23 +171,31 @@
+     const bool changed=opening_bc_pose_index!=(int)segment;
+     bool all=true,synced=false;
+     unsigned eyes=0;
++    struct SourceOpeningPackedSlice slices[10]={{0}};
++    if(changed)for(unsigned i=0;i<opening_bc_count[part];++i){
++        Char *ch=chars+i;
++        if(ch->anim_loaded){AnimClip old={0};clipSnapshot(ch,&old);clipFree(&old);}
++        ch->anim_loaded=false;ch->skinned_once=false;
++        free(source_misty_eyes[i].tiles);source_misty_eyes[i].tiles=NULL;
++    }
++    uint8_t *packed=changed?source_open_bc_read_pack(part,segment,slices):NULL;
+     for(unsigned i=0;i<opening_bc_count[part];++i)
+     {
+         Char *ch=chars+i;
+         ch->t_override=phase;
+         if(changed)
+         {
+-            if(ch->anim_loaded){AnimClip old={0};clipSnapshot(ch,&old);clipFree(&old);}
+-            ch->anim_loaded=false;ch->skinned_once=false;
+             char p[96],clip[88];
+             const struct SourceOpenCast *a=opening_bc_models[part]+i;
+             snprintf(p,sizeof p,"sdmc:/jak3ds/%s-live-%s-%u.j3da",a->master,opening_original_token[part],segment);
+             snprintf(clip,sizeof clip,"%s-%s-intro-sequence-%s",a->master,
+                      part<2?"sidekick-human":"sage",opening_original_token[part]);
+-            if(source_misty_eyes[i].known)
++            if(source_misty_eyes[i].known&&
++               !(packed&&source_opening_eyes_memory(i,span->start,span->value,slices[5u+i].data,slices[5u+i].bytes)))
+                 (void)source_opening_eyes_segment(i,part,segment,a->master,span->start,span->value);
+             gk_cinema_voice_loading_yield();
+-            if(!loadAnimFor(ch,p,clip)||ch->frames!=(int)span->value||ch->fps!=30.f
++            const bool clip_ok=packed?loadAnimForBytes(ch,slices[i].data,slices[i].bytes,clip):loadAnimFor(ch,p,clip);
++            if(!clip_ok||ch->frames!=(int)span->value||ch->fps!=30.f
+                ||strcmp(ch->clip,clip)!=0)
+             {
+                 if(ch->anim_loaded){AnimClip bad={0};clipSnapshot(ch,&bad);clipFree(&bad);}
+@@ -157,6 +206,7 @@
+         if(!ch->anim_loaded)all=false;
+         if(source_opening_eyes_frame(i,ch,artist,&synced))++eyes;
+     }
++    if(packed)linearFree(packed);
+     if(changed&&eyes)gk_logf("SOURCE original cinematic eye layers part=%u segment=%u actors=%u artist=%u",
+                               part,segment,eyes,artist);
+     opening_bc_pose_index=(int)segment;
+--- a/source/native-original-misty-eyes.inc
++++ b/source/native-original-misty-eyes.inc
+@@ -57,6 +57,29 @@
+     e->first=base;e->count=span;e->tile_count=h[3];e->last[0]=e->last[1]=0xffffu;
+     return true;
+ }
++
++/* Same verified tile format, sourced from a single contiguous scene pack. */
++static bool source_opening_eyes_memory(unsigned i,unsigned base,unsigned span,
++                                       const uint8_t *data,size_t bytes)
++{
++    SourceMistEye *e=source_misty_eyes+i;
++    if(!e->known||!data||bytes<28u||memcmp(data,"J3EY",4))return false;
++    uint32_t h[5];uint16_t sides[2];
++    memcpy(h,data+4,sizeof h);memcpy(sides,data+24,sizeof sides);
++    if(h[0]!=2||h[1]!=base||h[2]!=span||!span||span>250||!h[3]||h[3]>512||
++       h[4]!=4096||sides[0]!=e->left||sides[1]!=e->right||
++       bytes!=28u+span*4u+h[3]*4096u)return false;
++    uint16_t map[500];
++    memcpy(map,data+28,span*4u);
++    for(unsigned j=0;j<span*2u;++j)if(map[j]>=h[3])return false;
++    uint8_t *tiles=malloc(h[3]*4096u);
++    if(!tiles)return false;
++    memcpy(tiles,data+28u+span*4u,h[3]*4096u);
++    free(e->tiles);e->tiles=tiles;
++    memcpy(e->frame_to_tile,map,span*4u);
++    e->first=base;e->count=span;e->tile_count=h[3];e->last[0]=e->last[1]=0xffffu;
++    return true;
++}
+ static bool source_opening_eyes_frame(unsigned i,Char *ch,unsigned artist,bool *synced)
+ {
+     SourceMistEye *e=source_misty_eyes+i;
+
