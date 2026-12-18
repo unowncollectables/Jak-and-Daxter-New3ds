@@ -1,0 +1,105 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11661,6 +11661,7 @@
+     (void)gk_source_journal_load_packaged_assets();
+ #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+     u64 previous=0, cadence=0, worst=0, cpu=0, audio=0, render=0, wait=0;
++    u64 blank=0, queue=0, tris=0, draws=0, words=0;
+     unsigned n=0, over=0;
+     bool was_training=false;
+ #endif
+@@ -11668,7 +11669,8 @@
+ 	{
+ #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+         const u64 begin_tick=svcGetSystemTick();
+-        source_frame_acquire_ticks=0;
++        source_frame_acquire_ticks=source_frame_vblank_ticks=0;
++        source_frame_queue_us=source_frame_cmd_words=0;
+ #endif
+ 		hidScanInput(); /* START stays game input; normal HOME/exit stays intact. */
+ #if defined(JAK_SHOW_BOOT_DIAGNOSTICS) && JAK_SHOW_BOOT_DIAGNOSTICS
+@@ -11728,6 +11730,7 @@
+     const bool authored=source_render_startup_picture(atwait,ee,symtab)||source_render_opening_a(film_time)||source_render_opening_bc(film_time);
+ #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+         const u64 render_tick=svcGetSystemTick();
++        const u64 terrain_tris_before=cull_stat_tris, terrain_draws_before=cull_stat_draws;
+ #endif
+         const bool gameplay=!authored&&source_render_world(film_time);
+ #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+@@ -11738,7 +11741,9 @@
+             cadence+=period; if(period>worst)worst=period;
+             over+=(period>8937449ULL); /* 1/30 s at 268123480 ticks/s */
+             cpu+=dispatch_elapsed;audio+=audio_elapsed;render+=render_elapsed;
+-            wait+=source_frame_acquire_ticks;
++            wait+=source_frame_acquire_ticks;blank+=source_frame_vblank_ticks;
++            queue+=source_frame_queue_us;tris+=cull_stat_tris-terrain_tris_before;
++            draws+=cull_stat_draws-terrain_draws_before;words+=source_frame_cmd_words;
+             if(++n==120){
+                 /* Integer-only reporting to avoid ARM variadic floating point issues. */
+                 gk_logf("TRAINPERF frame=%lu n=%u over33=%u cadence_us=%llu worst_us=%llu goal_us=%llu audio_us=%llu world_us=%llu acquire_us=%llu",
+@@ -11749,10 +11754,16 @@
+                     (unsigned long long)(audio*1000000ULL/268123480ULL/n),
+                     (unsigned long long)(render*1000000ULL/268123480ULL/n),
+                     (unsigned long long)(wait*1000000ULL/268123480ULL/n));
+-                n=over=0;cadence=worst=cpu=audio=render=wait=0;
++                gk_logf("TRAINQUEUE frame=%lu n=%u vblank_us=%llu fence_us=%llu prev_queue_us=%llu terrain_tris=%llu terrain_draws=%llu cmd_words=%llu",
++                    (unsigned long)frames,n,
++                    (unsigned long long)(blank*1000000ULL/268123480ULL/n),
++                    (unsigned long long)((wait-blank)*1000000ULL/268123480ULL/n),
++                    (unsigned long long)(queue/n),(unsigned long long)(tris/n),
++                    (unsigned long long)(draws/n),(unsigned long long)(words/n));
++                n=over=0;cadence=worst=cpu=audio=render=wait=blank=queue=tris=draws=words=0;
+             }
+         }else{
+-            n=over=0;cadence=worst=cpu=audio=render=wait=0;
++            n=over=0;cadence=worst=cpu=audio=render=wait=blank=queue=tris=draws=words=0;
+         }
+         previous=begin_tick;was_training=training;
+ #endif
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -525,7 +525,8 @@
+ }
+ 
+ #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+-static u64 source_frame_acquire_ticks;
++static u64 source_frame_acquire_ticks, source_frame_vblank_ticks;
++static u32 source_frame_queue_us, source_frame_cmd_words;
+ #endif
+ /* update-camera renders the raw inverse camera rotation (not the
+  * controller smoothing basis), and update-math-camera stores the active
+@@ -660,10 +661,23 @@
+     if(first)gk_logf("SOURCE render stage %lu: try to acquire frame",(unsigned long)stage);
+ #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+     const u64 acquire_start=svcGetSystemTick();
++    if(stage==TRAIN){
++        /* Trace the two waits in SYNCDRAW separately, in their original order. */
++        C3D_FrameSync();
++        source_frame_vblank_ticks=svcGetSystemTick()-acquire_start;
++    }
++    const u8 begin_flags=stage==TRAIN ? 0 : C3D_FRAME_SYNCDRAW;
++#else
++    const u8 begin_flags=C3D_FRAME_SYNCDRAW;
+ #endif
+-    if(!C3D_FrameBegin(C3D_FRAME_SYNCDRAW)){walk_active=false;return false;}
++    if(!C3D_FrameBegin(begin_flags)){walk_active=false;return false;}
+ #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+     source_frame_acquire_ticks=svcGetSystemTick()-acquire_start;
++    if(stage==TRAIN){
++        /* Previous command queue, including its display transfer. */
++        const float ms=C3D_GetDrawingTime();
++        source_frame_queue_us=ms>=0.f && ms<10000.f ? (u32)(ms*1000.f) : 0;
++    }
+ #endif
+     if(first)gk_logf("SOURCE render stage %lu: acquired frame",(unsigned long)stage);
+     C3D_RenderTargetClear(boot_target,C3D_CLEAR_ALL,CLEAR_COLOR,0);
+@@ -703,6 +717,9 @@
+     source_white_draw=false;
+     num_chars=loaded_chars;
+     chars[1].loaded=dax_loaded;
++#if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
++    source_frame_cmd_words=cmdbuf_frame_words+gpuCmdBufOffset;
++#endif
+     cmdbufFrameDone();
+     C3D_FrameEnd(0);
+     walk_active=false;
