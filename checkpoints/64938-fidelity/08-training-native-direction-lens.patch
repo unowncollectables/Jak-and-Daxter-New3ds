@@ -1,0 +1,73 @@
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -513,6 +513,23 @@
+ #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+ static u64 source_frame_acquire_ticks;
+ #endif
++/* update-camera renders the raw inverse camera rotation (not the
++ * controller smoothing basis), and update-math-camera stores the active
++ * vertical half-frustum slope. Preserve retail vertical framing on the
++ * wider top screen, without changing the Training collision ray. */
++static bool source_training_native_view(u32 cam,float fwd[3],float up[3],float *fovy)
++{
++    float half_y;
++    if(!source_vs_span(cam,0x1d8u)||
++       !source_vs_vector(cam+0x1ccu,fwd)||!source_vs_vector(cam+0x1bcu,up))return false;
++    memcpy(&half_y,gk_ee_base+cam+16u,sizeof half_y);
++    if(!isfinite(half_y)||half_y<=0.05f||half_y>=4.f)return false;
++    float nf=0.f,nu=0.f,fu=0.f;
++    for(unsigned i=0;i<3u;++i){nf+=fwd[i]*fwd[i];nu+=up[i]*up[i];fu+=fwd[i]*up[i];}
++    if(nf<.98f||nf>1.02f||nu<.98f||nu>1.02f||fabsf(fu)>.02f)return false;
++    *fovy=2.f*atanf(half_y);
++    return true;
++}
+ static bool source_render_world(float t)
+ {
+     if(!gk_ee_base||!boot_target)return false;
+@@ -603,6 +620,19 @@
+     for(unsigned j=0;j<3;++j){const float d=player[j]-walk_eye[j];distance+=d*d;}
+     walk_tgt[0]=player[0];walk_tgt[1]=player[1]+1.25f;walk_tgt[2]=player[2];
+     if(stage==TRAIN)source_training_camera_clip(walk_eye,walk_tgt);
++    float native_fwd[3],native_up[3],native_fovy;
++    const bool native_training_view=stage==TRAIN&&use_native&&
++         source_training_native_view(c,native_fwd,native_up,&native_fovy);
++#if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
++    if(stage==TRAIN&&source_world_frames<608u&&source_world_frames%120u==2u)
++        gk_logf("CAMLENS f=%u native=%u fov-h=%08lx x-slope=%08lx y-slope=%08lx fov-v-deg=%.3f fwd=%.4f/%.4f/%.4f up=%.4f/%.4f/%.4f",
++            source_world_frames,(unsigned)native_training_view,(unsigned long)source_vs_word(c+8u),
++            (unsigned long)source_vs_word(c+12u),(unsigned long)source_vs_word(c+16u),
++            native_training_view?native_fovy*57.295779513f:0.f,
++            native_training_view?native_fwd[0]:0.f,native_training_view?native_fwd[1]:0.f,
++            native_training_view?native_fwd[2]:0.f,native_training_view?native_up[0]:0.f,
++            native_training_view?native_up[1]:0.f,native_training_view?native_up[2]:0.f);
++#endif
+     unsigned show=source_hero_state(actor);
+     source_hero_motion_live(show,player,actor);
+     if(source_world_frames==0&&logFile){fprintf(logFile,"SOURCE VIEW visible heroes=%u camera-native=%u distance2=%.3f sidekick-pptr=%lx sidekick=%lx\n",show,use_native,distance,(unsigned long)source_vs_word(actor+204),(unsigned long)source_vs_word(source_vs_word(actor+204)));fflush(logFile);}
+@@ -621,6 +651,15 @@
+     if(first)gk_logf("SOURCE render stage %lu: acquired frame",(unsigned long)stage);
+     C3D_RenderTargetClear(boot_target,C3D_CLEAR_ALL,CLEAR_COLOR,0);
+     C3D_FrameDrawOn(boot_target);
++    const C3D_Mtx old_projection=projection;
++    if(native_training_view){
++        for(unsigned i=0;i<3u;++i){
++            walk_tgt[i]=walk_eye[i]+native_fwd[i];
++            source_opening_up[i]=native_up[i];
++        }
++        source_opening_up_active=true;
++        Mtx_PerspTilt(&projection,native_fovy,C3D_AspectRatioTop,0.5f,900.0f,false);
++    }
+     source_world_wave_frame();
+     if(stage==TRAIN){source_training_cloud_tick();source_training_pond_tick(walk_eye);}
+     int loaded_chars=num_chars;
+@@ -634,6 +673,10 @@
+     source_money_level=stage==TRAIN?level:0;
+     source_beach_sky_active=stage==BEACH;
+     sceneRender(cfg_draws,t);
++    if(native_training_view){
++        source_opening_up_active=false;
++        projection=old_projection;
++    }
+     source_beach_sky_active=false;
+     source_money_level=0;
+     source_training_cull=false;
