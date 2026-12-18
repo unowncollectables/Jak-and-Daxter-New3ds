@@ -1,0 +1,23 @@
+diff --git a/source/native-source-opening-camera.inc b/source/native-source-opening-camera.inc
+index 81f4a71..a58daa2 100644
+--- a/source/native-source-opening-camera.inc
++++ b/source/native-source-opening-camera.inc
+@@ -91,6 +91,7 @@ static void source_opening_sage_pose(unsigned artist,uint32_t ticks)
+     const float phase=(float)ticks/1024.f-(float)span->start/30.f;
+     sage->t_override=fminf(fmaxf(0.f,phase),(span->value-1.f)/30.f);
+ }
++static void source_draw_misty_original_sky(const struct opening_pose *pose);
+ static bool source_render_opening_a(float t)
+ {
+     uint32_t ticks;
+@@ -136,6 +137,9 @@ static bool source_render_opening_a(float t)
+     }
+     C3D_RenderTargetClear(boot_target,C3D_CLEAR_ALL,CLEAR_COLOR,0);
+     C3D_FrameDrawOn(boot_target);
++    /* The stock frame-1210 command displays Misty. Keep its own live
++       mood sky behind the authored A geometry, as in the adjacent B/C shots. */
++    if(stage==5)source_draw_misty_original_sky(p);
+     source_white_draw=true;C3D_CullFace(GPU_CULL_NONE);
+     const int keep=num_chars;
+     if(!opening_sage_loaded||!chars[0].anim_loaded)num_chars=0;
+
