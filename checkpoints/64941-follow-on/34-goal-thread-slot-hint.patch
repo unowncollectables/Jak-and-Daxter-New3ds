@@ -1,0 +1,41 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -2460,12 +2460,29 @@
+     gt_depth=depth;
+ }
+ 
++/* A hint only: the slot key is re-read on every hit. The canonical scan
++ * still decides free/stale/overflow placement. Invariant: nonzero keys are
++ * unique, because the only assignment is after a full exact-key scan. */
++enum { GT_HINT_SLOTS=512 };
++static uint16_t gt_find_hint[GT_HINT_SLOTS];
++_Static_assert(GT_MAX < UINT16_MAX, "thread slot encoding");
++
+ static gt_rec* gt_find(uint32_t thread)
+ {
+-	gt_rec* free_r = NULL;
++	const unsigned hash=((thread>>4)^(thread>>12)^(thread>>20))&(GT_HINT_SLOTS-1u);
++    if(thread){
++        const unsigned slot=gt_find_hint[hash];
++        if(slot && gt_recs[slot-1u].thread==thread){
++            gt_rec *const hit=gt_recs+slot-1u;
++            if(gt_stale_record(hit))hit->live=0;
++            return hit;
++        }
++    }
++    gt_rec* free_r = NULL;
+ 	for (int i = 0; i < GT_MAX; i++)
+ 	{
+         if(gt_recs[i].thread==thread){
++            if(thread)gt_find_hint[hash]=(uint16_t)(i+1u);
+             if(gt_stale_record(&gt_recs[i]))gt_recs[i].live=0;
+             return &gt_recs[i];
+         }
+@@ -2509,6 +2526,7 @@
+     *(uint32_t*)free_r->stack=0xa5a5a5a5u;
+ #endif
+ 	free_r->thread = thread;
++    if(thread)gt_find_hint[hash]=(uint16_t)(free_r-gt_recs+1);
+ 	free_r->live = 0;
+ 	return free_r;
+ }
