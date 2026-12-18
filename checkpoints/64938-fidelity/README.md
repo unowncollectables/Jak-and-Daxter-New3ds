@@ -6,7 +6,7 @@ Use the exact 64936 source baseline. Apply `00-64937-cumulative-source.patch`, t
 - Eye animation: use `stage-original-cinematic-eyes.py OLD_OWNER_LOCAL_ZIP CURRENT_OWNER_LOCAL_ZIP NEW_STAGING_DIR` to validate and stage the 280 eye strips against the current cameras and materials. This is opening cutscene data; gameplay eyes and in-game playback still need separate checks. Do not commit the outputs.
 - Camera: normal ARM build and native host/UBSan cache fixture passed. The test verifies exact duplicate input, changed query, new geometry, and no geometry; it does not measure New 3DS FPS or restore the original Training camera path.
 - Audio: normal ARM build and extracted scheduling tests passed. The pending-water cap leaves slots for gameplay cues; actual directional output and balance on hardware remain unverified.
-- Punch: a scoped Azahar reproduction near the reported Training location confirmed a loss of ground support. The authored hand transform keeps the native hitbox and floor solver; scoped Azahar also exercised a stock crate attack event and heard its game cue.
+- Punch: a scoped Azahar reproduction near the reported Training location confirmed a loss of ground support. The authored hand transform keeps the native hitbox and floor solver; scoped Azahar also exercised a stock crate attack event and logged acceptance of its original sound cue.
 
 Training leaves startup framing unchanged until the original camera is valid; then original lens, up and forward are used. The 30 FPS trace is opt-in (`JAK_FRAME_TRACE=1`), and emits one summary per 120 gameplay frames. Captured game audio in Azahar contains distinct stereo channels, but hardware balance and directional fidelity still need measurement.
 
