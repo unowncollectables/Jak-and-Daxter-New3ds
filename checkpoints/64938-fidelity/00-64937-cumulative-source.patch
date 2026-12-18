@@ -1,0 +1,946 @@
+--- a/Makefile
++++ b/Makefile
+@@ -58,7 +58,10 @@ CFLAGS	:=	-g -Wall -O2 -mword-relocations \
+ # off so a future toolchain/FPU change cannot silently fuse a mul+add
+ # into one rounding (VFPv2 vmla is unfused today; the pin is defensive).
+ 
+-CFLAGS	+=	$(INCLUDE) -D__3DS__ -DJAK_WITNESS=0 -DJAK_WITNESS_NET=0
++CFLAGS	+=	$(INCLUDE) -D__3DS__ -DJAK_WITNESS=0 -DJAK_WITNESS_NET=0 -DJAK_ORB_VISIBILITY=1
++ifeq ($(JAK_QA_SMALL_HEAP),1)
++CFLAGS += -DJAK_QA_SMALL_HEAP=1
++endif
+ 
+ CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++11
+ 
+--- a/source/gk-rope-foreground.c
++++ b/source/gk-rope-foreground.c
+@@ -16,10 +16,11 @@ enum {
+     MESH_MAX_TMP=24*FG_MESH_FACE_BYTES
+ };
+ 
++extern uint32_t gk_training_platform_art(void);
+ static struct rope_fg {
+     unsigned char *ee;
+     uint32_t rope, cache, prim, shape, mesh, pop, scratch, fallback[3], absent[3];
+-    uint32_t meta, drawable, nodes;
++    uint32_t meta, drawable, nodes, crate, buzzer, switch_kind, plat, platform, training;
+     uint32_t box_queries, faces, misses;
+     int active, entering;
+ } rf;
+@@ -77,6 +78,52 @@ static bool derives(uint32_t kind,uint32_t parent)
+     }
+     return false;
+ }
++/* For these Geyser Rock actors an empty cspace transform can reach
++ * update-transforms! before a skeletal matrix has been published. Use
++ * the live rigid pose for the original mesh, without writing to the joint.
++ * Both broad-phase bounds and cache faces must use the same basis. */
++static bool rigid_pose(uint32_t a,uint32_t mat,float m[16])
++{
++    if(!rf.active||rf.ee!=gk_ee_base||!typed(a,76u,rf.prim)||!span(mat,64u))return false;
++    uint32_t s=get(a),mesh=get(a+PRIM_MESH);
++    if(!span(s,160u)||!typed(mesh,28u,rf.mesh))return false;
++    uint32_t actor=get(s+COL_SHAPE_ACTOR);
++    if(!span(actor,116u)||get(actor+ACTOR_ROOT)!=s)return false;
++    const uint32_t type=get(actor-4u),joint=rf.ee[a+PRIM_JOINT];
++    if(!((type==rf.crate||type==rf.buzzer)?joint==3u:
++         type==rf.switch_kind?joint==4u:(type==rf.plat||(type==rf.platform&&mesh==gk_training_platform_art()+0x2c0u&&get(s+156u)==a))&&joint==0u))return false;
++    const uint32_t target=gk_sym_value("*target*");
++    if(!span(target,476u))return false;
++    const uint32_t level=get(target+472u);
++    if(!rf.training||!span(level,20u)||get(level)!=rf.training)return false;
++    const uint32_t nodes=get(actor+ACTOR_NODES),row=NODE_MATRIX_BASE+NODE_STRIDE*joint;
++    if(!typed(nodes,row+4u,rf.nodes)||joint>=get(nodes)||joint>=get(nodes+4u)||
++       get(nodes+row)!=mat)return false;
++    for(unsigned i=0;i<16u;++i)if(get(mat+i*4u)&0x7fffffffu)return false;
++    float p[12];memcpy(p,rf.ee+s+12,sizeof p);
++    for(unsigned i=0;i<3;i++)
++        if(!isfinite(p[i])||fabsf(p[i])>1e9f||!(p[8+i]>.015f&&p[8+i]<8.f))return false;
++    const float x=p[4],y=p[5],z=p[6],w=p[7],n=x*x+y*y+z*z+w*w;
++    if(!(n>.85f&&n<1.15f))return false;
++    const float k=2.f/n;
++    m[0]=(1.f-k*(y*y+z*z))*p[8];m[1]=k*(x*y+z*w)*p[8];m[2]=k*(x*z-y*w)*p[8];m[3]=0;
++    m[4]=k*(x*y-z*w)*p[9];m[5]=(1.f-k*(x*x+z*z))*p[9];m[6]=k*(y*z+x*w)*p[9];m[7]=0;
++    m[8]=k*(x*z+y*w)*p[10];m[9]=k*(y*z-x*w)*p[10];m[10]=(1.f-k*(x*x+y*y))*p[10];m[11]=0;
++    m[12]=p[0];m[13]=p[1];m[14]=p[2];m[15]=1.f;
++    return true;
++}
++
++/* Consumed immediately by the stock transform or mesh cache method. */
++uint32_t gk_foreground_pose(uint32_t a,uint32_t mat)
++{
++    static float pose[16] __attribute__((aligned(16)));
++    if(!rigid_pose(a,mat,pose))return mat;
++    static unsigned repairs;
++    if(++repairs==1u||!(repairs&32767u))
++        gk_logf("FG rigid bounds count=%u",repairs);
++    return offset(pose);
++}
++
+ static bool reject_layout(unsigned stage,uint32_t a,uint32_t observed,uint32_t expected)
+ {
+     static unsigned seen[12];
+@@ -121,7 +168,7 @@ static bool indexed_mesh(uint32_t a,uint32_t c,unsigned *appended)
+        bottom-right sentinel. Do reject a missing/singular XYZ basis. */
+     const float det=m[0]*(m[5]*m[10]-m[9]*m[6])-
+                     m[4]*(m[1]*m[10]-m[9]*m[2])+m[8]*(m[1]*m[6]-m[5]*m[2]);
+-    if(!isfinite(det)||fabsf(det)<1e-6f){
++    if((!isfinite(det)||fabsf(det)<1e-6f)&&!rigid_pose(a,mat,m)){
+         static unsigned absent_matrix;
+         if(absent_matrix++<6u)gk_logf("QA foreground joint matrix obj=%lx joint=%u meshjoint=%lx owner=%lx basis=%lx/%lx/%lx origin=%lx/%lx/%lx",
+             (unsigned long)a,joint,(unsigned long)get(mesh),(unsigned long)actor,
+@@ -151,6 +198,12 @@ static uint32_t dispatch(unsigned which,uint32_t a,uint32_t c) {
+             unsigned count;
+             if(indexed_mesh(a,c,&count)){
+                 rf.faces+=count;
++                if(which==2u){
++                    static unsigned queries,faces;
++                    faces+=count;
++                    if(++queries<=2u||!(queries%128u)||(count&&faces==count))
++                        gk_logf("FG Y cache queries=%u faces=%u",queries,faces);
++                }
+                 if(++rf.box_queries<=3u||!(rf.box_queries&0xfffu))
+                     gk_logf("SOURCE foreground mesh cache requests=%lu faces=%lu last=%u mode=%u",
+                         (unsigned long)rf.box_queries,(unsigned long)rf.faces,count,which);
+@@ -189,6 +242,13 @@ bool gk_bind_rope_foreground_cache(void) {
+     rf.meta=type;
+     rf.drawable=gk_type_offset("process-drawable");
+     rf.nodes=gk_type_offset("cspace-array");
++    rf.crate=gk_type_offset("crate");
++    rf.buzzer=gk_type_offset("crate-buzzer");
++    rf.switch_kind=gk_type_offset("warp-gate-switch");
++    rf.plat=gk_type_offset("plat-eco");
++    rf.platform=gk_type_offset("rigid-body-platform");
++    int training=gk_sym_index("training");
++    if(training>=0)rf.training=GK_SYMTAB_OFF+(GK_SYM_RESERVED+(unsigned)training)*GK_SYM_SLOT;
+     rf.absent[0]=gk_func_value("(method add-fg-prim-using-box collide-shape-prim)");
+     rf.absent[1]=gk_func_value("(method add-fg-prim-using-line-sphere collide-shape-prim)");
+     rf.absent[2]=gk_func_value("(method add-fg-prim-using-y-probe collide-shape-prim)");
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -139,12 +139,53 @@ static uint32_t sym_cell_off(int idx)
+ 	return GK_SYMTAB_OFF + (GK_SYM_RESERVED + (uint32_t)idx) * GK_SYM_SLOT;
+ }
+ 
++/* Index the immutable name lists once. Store only the first manifest
++ * index, never a mutable symbol value or an arena-relative address. */
++enum { SYM_SLOTS=8192, FUNC_SLOTS=8192, TYPE_SLOTS=1024 };
++_Static_assert(GK_SYM_COUNT<SYM_SLOTS && GK_FUNC_COUNT<FUNC_SLOTS &&
++               GK_TYPE_COUNT<TYPE_SLOTS,"increase name index capacity");
++static uint16_t sym_slots[SYM_SLOTS],func_slots[FUNC_SLOTS],type_slots[TYPE_SLOTS];
++static bool names_ready;
++static unsigned name_hash(const char *s)
++{
++    unsigned h=2166136261u;
++    while(*s)h=(h^(unsigned char)*s++)*16777619u;
++    return h;
++}
++static void index_names(const char *const *names,unsigned count,uint16_t *slots,unsigned mask)
++{
++    for(unsigned i=0;i<count;i++){
++        unsigned j=name_hash(names[i])&mask;
++        while(slots[j] && strcmp(names[slots[j]-1u],names[i]))j=(j+1u)&mask;
++        if(!slots[j])slots[j]=(uint16_t)(i+1u);
++    }
++}
++static void prepare_name_indexes(void)
++{
++    if(names_ready)return;
++    index_names(gk_sym_names,GK_SYM_COUNT,sym_slots,SYM_SLOTS-1);
++    index_names(gk_func_names,GK_FUNC_COUNT,func_slots,FUNC_SLOTS-1);
++    index_names(gk_type_names,GK_TYPE_COUNT,type_slots,TYPE_SLOTS-1);
++    names_ready=true;
++}
++static int name_index(const char *name,const char *const *names,unsigned count,
++                      const uint16_t *slots,unsigned mask)
++{
++    if(!names_ready){
++        for(unsigned i=0;i<count;i++)if(!strcmp(name,names[i]))return (int)i;
++        return -1;
++    }
++    unsigned j=name_hash(name)&mask;
++    while(slots[j]){
++        const int i=(int)slots[j]-1;
++        if(!strcmp(names[i],name))return i;
++        j=(j+1u)&mask;
++    }
++    return -1;
++}
+ int gk_sym_index(const char* name)
+ {
+-	for (int i = 0; i < GK_SYM_COUNT; i++)
+-		if (strcmp(gk_sym_names[i], name) == 0)
+-			return i;
+-	return -1;
++    return name_index(name,gk_sym_names,GK_SYM_COUNT,sym_slots,SYM_SLOTS-1);
+ }
+ 
+ /* Build 81: a GOAL string per symbol at cell + GK_SYMSTR_DELTA */
+@@ -184,9 +225,8 @@ uint32_t gk_func_value(const char* name)
+ {
+ 	/* the tables hold host addresses; a function VALUE is the
+ 	 * EE offset (host - EE base) */
+-	for (int i = 0; i < GK_FUNC_COUNT; i++)
+-		if (strcmp(gk_func_names[i], name) == 0)
+-			return gk_func_table[i] - (uint32_t)(uintptr_t)gk_ee_base;
++    int idx=name_index(name,gk_func_names,GK_FUNC_COUNT,func_slots,FUNC_SLOTS-1);
++    if(idx>=0)return gk_func_table[idx]-(uint32_t)(uintptr_t)gk_ee_base;
+ 	for (int i = 0; i < GK_FUNC1_COUNT; i++)
+ 		if (strcmp(gk_func1_names[i], name) == 0)
+ 			return gk_func_table1[i] - (uint32_t)(uintptr_t)gk_ee_base;
+@@ -435,10 +475,8 @@ static gk_type_obj* type_obj(uint32_t off)
+ 
+ uint32_t gk_type_offset(const char* name)
+ {
+-	for (int i = 0; i < GK_TYPE_COUNT; i++)
+-		if (strcmp(gk_type_names[i], name) == 0)
+-			return GK_TYPE_OFF + (uint32_t)i * GK_TYPE_OBJSZ;
+-	return 0;
++    int i=name_index(name,gk_type_names,GK_TYPE_COUNT,type_slots,TYPE_SLOTS-1);
++    return i<0?0:GK_TYPE_OFF+(uint32_t)i*GK_TYPE_OBJSZ;
+ }
+ 
+ /* Build 41 (G5): (new 'global X) dispatches through X's type object
+@@ -807,6 +845,47 @@ void gk_qa_orb_copy(uint32_t dst,uint32_t src,uint32_t size,uint32_t lr)
+             (unsigned long)home,(unsigned long)current,(unsigned long)lr);
+     }
+ }
++extern uint32_t gk_dgo_find_linked_type(const char *);
++extern uint32_t gk_training_platform_art(void);
++uint32_t gk_platform_geo(uint32_t actor)
++{
++    if(!source_actor_span(actor,120))return 0;
++    const uint32_t ent=source_actor_word(actor+48),rt=source_actor_word(actor+108);
++    if(!source_actor_span(rt,160))return 0;
++    const uint32_t prim=source_actor_word(rt+156),a=gk_training_platform_art();
++    if(!a||source_actor_word(actor-4)!=gk_type_offset("rigid-body-platform")||
++       !source_actor_span(ent,56)||source_actor_word(ent+52)!=gk_dgo_find_linked_type("tra-pontoon")||
++       source_actor_word(ent+44)<20721u||source_actor_word(ent+44)>20723u||
++       !source_actor_span(prim,88)||source_actor_word(prim-4)!=gk_type_offset("collide-shape-prim-mesh")||
++       source_actor_word(prim)!=rt||source_actor_word(rt+136)!=actor||
++       source_actor_word(actor+112)||source_actor_word(actor+116)||
++       source_actor_word(prim+68)!=GK_SYMTAB_OFF)return 0;
++    /* Fresh process, before the first broad-phase pass. Do not replace a
++       native mesh, an existing draw control or a previously cached pose. */
++    uint32_t mesh=a+0x2c0;
++    memcpy(gk_ee_base+prim+68,&mesh,4);
++    gk_logf("SOURCE Training platform mesh bound aid=%lu",(unsigned long)source_actor_word(ent+44));
++    return a+0x100;
++}
++uint32_t gk_training_platform_kind(uint32_t entity,uint32_t kind)
++{
++    /* Keep the level entity intact. Resolve only the missing linked
++       subtype before allocation so the parent gets its full process size. */
++    if(!source_actor_span(entity,56)||source_actor_word(entity+52)!=kind)return kind;
++    const uint32_t aid=source_actor_word(entity+44);
++    if(aid<20721u||aid>20723u)return kind;
++    const uint32_t link=source_actor_word(entity+20),lv=source_actor_word(link+16);
++    const int train=gk_sym_index("training"),active=gk_sym_index("active");
++    const uint32_t platform=gk_type_offset("rigid-body-platform");
++    if(!gk_training_platform_art()||!platform||train<0||active<0||source_actor_word(entity-4)!=gk_type_offset("entity-actor")||
++       !source_actor_span(link,64)||source_actor_word(link+8)!=entity||source_actor_word(link+60)!=aid||
++       !source_actor_span(lv,48)||source_actor_word(lv-4)!=gk_type_offset("level")||
++       source_actor_word(lv)!=sym_cell_off(train)||source_actor_word(lv+16)!=sym_cell_off(active)||
++       !kind||kind!=gk_dgo_find_linked_type("tra-pontoon")||source_actor_word(kind+60)||
++       !source_actor_word(platform+60))return kind;
++    return platform;
++}
++
+ uint32_t gk_source_training_valid_actor(uint32_t kind,uint32_t proc,uint32_t entity)
+ {
+ 	const uint32_t process=gk_type_offset("process"),type=gk_type_offset("type");
+@@ -817,7 +896,8 @@ uint32_t gk_source_training_valid_actor(uint32_t kind,uint32_t proc,uint32_t ent
+ 	   (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ||source_actor_word(kind-4)!=type||
+ 	   !type_is_a(kind,process)||!source_actor_span(proc,112)||
+ 	   source_actor_word(proc-4)!=kind||!source_actor_span(entity,56)||
+-	   source_actor_word(entity-4)!=et||source_actor_word(entity+52)!=kind)
++	   source_actor_word(entity-4)!=et||
++       (source_actor_word(entity+52)!=kind&&gk_training_platform_kind(entity,source_actor_word(entity+52))!=kind))
+ 	  return 0;
+ 	const uint32_t link=source_actor_word(entity+20),level=source_actor_word(link+16);
+ 	if(!source_actor_span(link,64)||source_actor_word(link+8)!=entity||
+@@ -1794,6 +1874,30 @@ static int fmt_is_string_obj(uint32_t off)
+ 	        memchr(gk_ee_base + off + GK_STR_CHARS, 0, len) != NULL);
+ }
+ 
++/* The native file selector passes packed BCD bytes in territory order.
++ * A missing RTC has no month/day. Keep that row empty. The caller clears
++ * the temp string before each field and never uses the return value. */
++static int slot_preview_date(char *out,uint32_t id,const uint32_t *a)
++{
++    const unsigned year_first=id==0x3ba84u;
++    unsigned m=id==0x3ba64u?a[0]:a[1];
++    unsigned d=year_first?a[2]:(id==0x3ba64u?a[1]:a[0]);
++    for(unsigned i=0;i<5;++i)
++        if(a[i]>0x99u||(a[i]&15u)>9u)return 0;
++    if(!m||m>0x12u||!d||d>0x31u||a[3]>0x23u||a[4]>0x59u)return 0;
++    /* Preserve original separators, padding and month/day order. */
++    unsigned n=0;
++    for(unsigned i=0;i<5;++i){
++        int year=i==(year_first?0u:2u);
++        if(i==3){out[n++]=' ';out[n++]=' ';out[n++]=' ';}
++        else if(i)out[n++]=i==4?':':'/';
++        if(year){out[n++]='2';out[n++]='0';}
++        if(year||i>=3||a[i]>=16)out[n++]=(char)('0'+(a[i]>>4));
++        out[n++]=(char)('0'+(a[i]&15u));
++    }
++    return (int)n;
++}
++
+ uint32_t bridge_format_real(uint32_t dest, uint32_t fmt_off,
+                                    uint32_t a0, uint32_t a1, uint32_t a2,
+                                    uint32_t a3, uint32_t a4, uint32_t a5)
+@@ -1823,6 +1927,18 @@ uint32_t bridge_format_real(uint32_t dest, uint32_t fmt_off,
+ 	int ai = 0;
+ 	char out[256];
+ 	size_t o = 0;
++    /* Only these six templates belong to draw-memcard-file-select in
++     * this slice. Check contents too, so other format calls are unchanged. */
++    if((fmt_off==0x3ba34u||fmt_off==0x3ba44u||fmt_off==0x3ba54u)&&
++       fmt_len==3u&&!memcmp(fmt,"/~D",3u)&&(a0==0u||a0>9999u)){
++        /* Unavailable or corrupt denominator. Keep the actual numerator. */
++        fmt_len=0;
++    }else if((fmt_off==0x3ba64u||fmt_off==0x3ba84u||fmt_off==0x3baa4u)&&
++             fmt_len==21u&&!memcmp(fmt,fmt_off==0x3ba84u?
++                 "20~2X/~X/~X   ~2X:~2X":"~X/~X/20~2X   ~2X:~2X",21u)){
++        o=(size_t)slot_preview_date(out,fmt_off,args);
++        fmt_len=0;
++    }
+ 	for (uint32_t i = 0; i < fmt_len && fmt[i] && o < 240; i++)
+ 	{
+ 		if (fmt[i] != '~')
+@@ -2225,7 +2341,13 @@ const char* gk_state_name(gk_proc_state s)
+  * has 152 authored objects before kernel/player/ambient threads. Slots are
+  * metadata only; each 64 KiB ARM stack is still allocated on its first use. */
+ #define GT_MAX        256
++/* Only the isolated 3DSX needs the smaller per-thread budget.
++ * Preserve the title stack size and allocator by default. */
++#if defined(JAK_QA_SMALL_HEAP) && JAK_QA_SMALL_HEAP
++#define GT_STACK      (40u * 1024u)
++#else
+ #define GT_STACK      (64u * 1024u)
++#endif
+ #define TH_PROCESS    GKF(8u)   /* thread fields (type-relative, Build 78: GKF) */
+ #define TH_PC         GKF(24u)
+ #define TH_SP         GKF(28u)
+@@ -2383,6 +2505,9 @@ static gt_rec* gt_find(uint32_t thread)
+ 			return NULL;
+ 		}
+ 	}
++#if defined(JAK_QA_SMALL_HEAP) && JAK_QA_SMALL_HEAP
++    *(uint32_t*)free_r->stack=0xa5a5a5a5u;
++#endif
+ 	free_r->thread = thread;
+ 	free_r->live = 0;
+ 	return free_r;
+@@ -2437,6 +2562,12 @@ static uint32_t gt_run(gt_rec* r)
+ 	r->running = 1;
+ 	gk_switch(&r->caller, &r->ctx);
+ 	/* back here when the thread suspends, returns or dies */
++#if defined(JAK_QA_SMALL_HEAP) && JAK_QA_SMALL_HEAP
++    if(*(const uint32_t*)r->stack!=0xa5a5a5a5u){
++        gk_logf("QA STACK GUARD failed pid=%lu",(unsigned long)r->owner_pid);
++        __builtin_trap();
++    }
++#endif
+ 	r->running = 0;
+ 	gt_depth--;
+ 	return r->retval;
+@@ -3656,6 +3787,7 @@ void gk_threads_late(void)
+ 
+ void gk_init(void)
+ {
++    prepare_name_indexes();
+ 	if (!gk_ee_base)
+ 	{
+ 		gk_ee_base = (unsigned char*)memalign(4096, GK_EE_SIZE);
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -29,6 +29,7 @@
+ /* ---------------------------------------------------------------- */
+ /* EE accessors (all addressing is EE offsets, as everywhere here)  */
+ 
++static uint32_t training_platform_art;
+ static uint32_t ee_rd32(uint32_t off)
+ {
+ 	return *(const uint32_t*)(gk_ee_base + off);
+@@ -106,6 +107,18 @@ static uint32_t sym_cell_intern(const char* name, int* created)
+ }
+ 
+ /* Look up a DGO-linked data type, without allocating a new record. */
++/* Only the known, linked Training art layout. Revalidate the tags and
++ * vertex range on each birth because level storage is reusable. */
++uint32_t gk_training_platform_art(void)
++{
++    const uint32_t a=training_platform_art,geo=a+0x100,mesh=a+0x2c0;
++    if(!a||a>=GK_EE_SIZE-21600u||ee_rd32(a-4)!=gk_type_offset("art-group")||
++       ee_rd32(geo-4)!=gk_type_offset("art-joint-geo")||
++       ee_rd32(mesh-4)!=gk_type_offset("collide-mesh")||
++       ee_rd32(mesh)!=0xfffffffdu||ee_rd32(mesh+4)!=52||ee_rd32(mesh+8)!=32||
++       ee_rd32(mesh+12)!=a+0x47cu)return 0;
++    return a;
++}
+ uint32_t gk_dgo_find_linked_type(const char *name)
+ {
+     uint32_t t=gk_type_offset(name);
+@@ -158,6 +171,7 @@ static gk_dgo_heap arena;
+ 
+ void gk_dgo_arena_init(void)
+ {
++    training_platform_art=0;
+ 	arena.base = GK_DGO_LEVEL_OFF;
+ 	arena.current = GK_DGO_LEVEL_OFF;
+ 	arena.top_base = GK_DGO_LEVEL_OFF + GK_DGO_LEVEL_SIZE;
+@@ -927,7 +941,9 @@ static int load_object_mem(uint32_t payload, uint32_t size,
+ 				res->relocated++;
+ 			}
+ 		}
+-		gk_logf("DGOOBJ %s name=%s class=%s place=0x%lx obj=0x%lx top=%s size=%lu fixups=%lu sym=%lu typ=%lu verdict=%s (link path)",
++        if(!strcmp(obj_name,"pontoonfive"))
++            training_platform_art=top_ok&&!partial&&data_size==21600u&&top==placed+4u?top:0;
++        gk_logf("DGOOBJ %s name=%s class=%s place=0x%lx obj=0x%lx top=%s size=%lu fixups=%lu sym=%lu typ=%lu verdict=%s (link path)",
+ 		        dgo_name, obj_name,
+ 		        head[2] == 4 ? "V4-DATA" : "V2-DATA",
+ 		        (unsigned long)placed, (unsigned long)top,
+--- a/source/gkslice.s
++++ b/source/gkslice.s
+@@ -332692,6 +332692,13 @@ gkfn__x28method_x20should_push_away_test_x20collide_shape_prim_mesh_x29:
+ 	add r12, r10, r3
+ 	ldr r2, [r12, #16]
+ .Lgk1759_134:
++    @ Match the bounds pose for push-away, overlap and rider tests.
++    ldr r0, [sp, #104]
++    push {r0,r1,r3,lr}
++    mov r1, r2
++    bl gk_foreground_pose
++    mov r2, r0
++    pop {r0,r1,r3,lr}
+ .Lgk1759_135:
+ 	add r12, r10, r4
+ 	ldr r3, [r12, #-4]
+@@ -343492,6 +343499,21 @@ gkfn__x28method_x20update_transforms_bang_x20collide_shape_prim_x29:
+ 	add r12, r10, r1
+ 	ldr r3, [r12, #16]
+ .Lgk1793_21:
++    @ Empty cspace: avoid dividing the world center by a zero homogeneous W.
++    @ Preserve the stock constants across the C call and use the returned
++    @ matrix only for this primitive. Valid joint paths continue unchanged.
++    add r12, r10, r3
++    ldr r12, [r12, #60]
++    cmp r12, #0
++    bne .Lgk1793_22
++    push {r0,r1,r2,lr}
++    vpush {d4,d5}
++    mov r0, r4
++    mov r1, r3
++    bl gk_foreground_pose
++    mov r3, r0
++    vpop {d4,d5}
++    pop {r0,r1,r2,lr}
+ .Lgk1793_22:
+ .Lgk1793_23:
+ 	add r12, r10, r3
+@@ -351523,6 +351545,13 @@ gkfn__x28method_x20overlaps_others_test_x20collide_shape_prim_mesh_x29:
+ 	add r12, r10, r3
+ 	ldr r2, [r12, #16]
+ .Lgk1822_134:
++    @ Match the bounds pose for push-away, overlap and rider tests.
++    ldr r0, [sp, #8]
++    push {r0,r1,r3,lr}
++    mov r1, r2
++    bl gk_foreground_pose
++    mov r2, r0
++    pop {r0,r1,r3,lr}
+ .Lgk1822_135:
+ 	add r12, r10, r4
+ 	ldr r3, [r12, #-4]
+@@ -353761,6 +353790,13 @@ gkfn__x28method_x20on_platform_test_x20collide_shape_prim_mesh_x29:
+ 	add r12, r10, r2
+ 	ldr r2, [r12, #16]
+ .Lgk1833_137:
++    @ Match the bounds pose for push-away, overlap and rider tests.
++    ldr r0, [sp, #112]
++    push {r0,r1,r3,lr}
++    mov r1, r2
++    bl gk_foreground_pose
++    mov r2, r0
++    pop {r0,r1,r3,lr}
+ .Lgk1833_138:
+ 	add r12, r10, r4
+ 	ldr r3, [r12, #-4]
+@@ -529272,6 +529308,12 @@ gkfn__x28method_x20birth_bang_x20entity_actor_x29:
+ 	add r12, r10, r5
+ 	ldr r6, [r12, #52]
+ .Lgk2430_3:
++    push {r0-r3,r12,lr}
++    mov r0,r5
++    mov r1,r6
++    bl gk_training_platform_kind
++    mov r6,r0
++    pop {r0-r3,r12,lr}
+ .Lgk2430_4:
+ 	ldr r12, =__gk_symoff_entity_info_lookup
+ 	add r12, r12, r11
+@@ -578615,7 +578657,11 @@ gkfn__x28method_x20run_logic_q_x20money_x29:
+ 	add r12, r10, r3
+ 	blx r12
+ .Lgk2599_49:
+-	mov r1, r0
++    @ Only the money range check samples the submitted gameplay view.
++    @ r0 = native camera offset, r4 = process. d8 holds native radius.
++    mov r1, r4
++    bl gk_money_range_eye
++    mov r1, r0
+ .Lgk2599_50:
+ 	mov r0, r6
+ .Lgk2599_51:
+@@ -783833,6 +783879,29 @@ gkfn__x28method_x20init_from_entity_bang_x20rigid_body_platform_x29:
+ 	add r12, r10, r3
+ 	blx r12
+ .Lgk3314_25:
++    @ Supply the original platform's joint geometry before entering its state.
++    mov r0,r4
++    bl gk_platform_geo
++    cmp r0,#0
++    beq .Lgk3314_26
++    mov r6,r0
++    ldr r12,=__gk_symoff_process
++    add r0,r12,r11
++    ldr r12,=__gk_symoff_draw_control
++    add r12,r12,r11
++    ldr r1,[r10,r12]
++    mov r2,r4
++    mov r3,r6
++    bl gkfn__x28method_x20new_x20draw_control_x29
++    add r12,r10,r4
++    str r0,[r12,#116]
++    mov r0,r6
++    mov r1,r11
++    ldr r12,=__gk_symoff_process
++    add r2,r12,r11
++    bl gkfn_make_nodes_from_jg
++    add r12,r10,r4
++    str r0,[r12,#112]
+ .Lgk3314_26:
+ 	add r12, r10, r4
+ 	ldr r3, [r12, #-4]
+--- a/source/native-source-progress-panel.inc
++++ b/source/native-source-progress-panel.inc
+@@ -143,9 +143,9 @@ static bool np_draw_owner(uint32_t p,unsigned page,int cells,int orbs,int flies,
+         if(v>=0x10000u&&v<=GK_EE_SIZE-4u){option_values[i]=v;display_sig=33u*display_sig+word(v);}
+     }
+     static bool cached;
+-    static uint32_t last_p,last_screen,last_index,last_card,last_score,last_sig;
++    static uint32_t last_p,last_page,last_screen,last_index,last_card,last_score,last_sig;
+     const uint32_t score=(unsigned)cells|((unsigned)orbs<<8u)|((unsigned)flies<<21u);
+-    if(!full&&cached&&last_p==p&&last_screen==raw&&last_index==index&&
++    if(!full&&cached&&last_p==p&&last_page==page&&last_screen==raw&&last_index==index&&
+        last_card==card_flags&&last_score==score&&last_sig==display_sig)return true;
+     uint16_t w=0,h=0;
+     uint8_t *screen=gfxGetFramebuffer(GFX_BOTTOM,GFX_LEFT,&w,&h);
+@@ -184,10 +184,12 @@ static bool np_draw_owner(uint32_t p,unsigned page,int cells,int orbs,int flies,
+     }else if(raw==16u||raw==17u||raw==18u){
+         static const char *file[]={"File 1","File 2","File 3","File 4","Back"};
+         np_plate(screen,raw==16u?"Load game":"Save game",NULL,"A Select       Y Back");
+-        for(unsigned i=0;i<5u;++i){
++        const bool title_save=raw==18u;
++        const unsigned count=title_save?6u:5u;
++        for(unsigned i=0;i<count;++i){
+             const char *detail=i>=4u||!known?NULL:(card_flags&(1u<<i))?"Saved game":"Empty";
+-            const char *label=raw==18u&&i==3u?"Continue without saving":file[i];
+-            np_row(screen,105+(int)i*22,label,detail,i==index);
++            const char *label=i<4u?file[i]:(title_save&&i==4u?"Continue without saving":"Back");
++            np_row(screen,105+(int)i*(title_save?19:22),label,detail,i==index);
+         }
+     }else if(raw==12u||raw==13u||raw==15u){
+         np_plate(screen,raw==12u?"Loading":"Saving",NULL,"Please wait");
+@@ -212,6 +214,6 @@ static bool np_draw_owner(uint32_t p,unsigned page,int cells,int orbs,int flies,
+     }
+     gfxFlushBuffers();
+     gfxScreenSwapBuffers(GFX_BOTTOM,false);
+-    cached=true;last_p=p;last_screen=raw;last_index=index;last_card=card_flags;last_score=score;last_sig=display_sig;
++    cached=true;last_p=p;last_page=page;last_screen=raw;last_index=index;last_card=card_flags;last_score=score;last_sig=display_sig;
+     return true;
+ }
+--- a/source/native-source-training-draw-tail.inc
++++ b/source/native-source-training-draw-tail.inc
+@@ -26,15 +26,29 @@ static uint32_t source_training_draw_hook_pointer(void)
+     return (uint32_t)(uintptr_t)gk_source_training_native_draw_hook-
+            (uint32_t)(uintptr_t)gk_ee_base;
+ }
++#if defined(JAK_ORB_VISIBILITY) && JAK_ORB_VISIBILITY
++static void money_feedback_begin(uint32_t level);
++static void money_feedback_end(void);
++#endif
+ static uint32_t source_training_begin_native_draw_tail(void)
+ {
+     const uint32_t noop=gk_sym_value("nothing");
++#if defined(JAK_ORB_VISIBILITY) && JAK_ORB_VISIBILITY
++    const uint32_t owned_level=noop&&gk_sym_value("*draw-hook*")==noop?
++        source_training_draw_hook_level():0;
++    money_feedback_begin(owned_level);
++    if(!owned_level)return 0;
++#else
+     if(!noop||gk_sym_value("*draw-hook*")!=noop||!source_training_draw_hook_level())return 0;
++#endif
+     gk_set_sym_value("*draw-hook*",source_training_draw_hook_pointer());
+     return noop;
+ }
+ static void source_training_end_native_draw_tail(uint32_t previous)
+ {
++#if defined(JAK_ORB_VISIBILITY) && JAK_ORB_VISIBILITY
++    if(previous)money_feedback_end();
++#endif
+     if(previous&&gk_sym_value("*draw-hook*")==source_training_draw_hook_pointer())
+         gk_set_sym_value("*draw-hook*",previous);
+ }
+--- a/source/native-source-training-effects.inc
++++ b/source/native-source-training-effects.inc
+@@ -21,6 +21,17 @@ static void source_training_effects_clear(void)
+     source_training_cloud_ready=false;
+ }
+ 
++/* The warp arch is visible static scenery but its posts and inner ring
++ * lack the blocker bit. Include only validated, nearby indexed draws
++ * for this landmark. Keep tests against exact triangles, never the box. */
++static bool source_training_gate_draw(int c,unsigned d)
++{
++    if(d>=source_training_draw_count[c]||!source_training_draw_boxes[c])return false;
++    const SourceTrainingSceneBox *b=source_training_draw_boxes[c]+d;
++    return b->ready&&b->lo[0]<-1314.f&&b->hi[0]>-1323.f&&
++        b->lo[2]<1073.f&&b->hi[2]>1064.f&&b->lo[1]<14.f&&b->hi[1]>8.f;
++}
++
+ static void source_training_effects_bind(void)
+ {
+     if(num_chunks<3||chunks[0].vcount!=84||chunks[0].icount!=120||chunks[0].dcount!=3||
+@@ -68,7 +79,7 @@ static void source_training_effects_bind(void)
+         for(unsigned d=0;d<g->dcount;++d)
+         {
+             const j3d_draw *run=g->draws+d;
+-            if(!legacy&&!(run->flags&SOURCE_TRAINING_BLOCKER))continue;
++            if(!legacy&&!(run->flags&SOURCE_TRAINING_BLOCKER)&&!source_training_gate_draw(c,d))continue;
+             if(run->index_count%3||run->index_start>g->icount||run->index_count>g->icount-run->index_start)return;
+             max+=(run->index_count+3*TRAIN_CAMERA_TRI_PER_BATCH-1)/(3*TRAIN_CAMERA_TRI_PER_BATCH);
+         }
+@@ -83,7 +94,7 @@ static void source_training_effects_bind(void)
+         for(unsigned d=0;d<g->dcount;++d)
+         {
+             const j3d_draw *run=g->draws+d;
+-            if(!legacy&&!(run->flags&SOURCE_TRAINING_BLOCKER))continue;
++            if(!legacy&&!(run->flags&SOURCE_TRAINING_BLOCKER)&&!source_training_gate_draw(c,d))continue;
+             for(unsigned off=0;off<run->index_count;off+=3*TRAIN_CAMERA_TRI_PER_BATCH)
+             {
+                 const unsigned i=run->index_start+off,left=run->index_count-off;
+@@ -112,7 +123,7 @@ static void source_training_effects_bind(void)
+     gk_logf("SOURCE Training camera geometry: %u authored batches, cloud layers=%u",j,source_training_cloud_ready);
+ }
+ 
+-static void source_training_camera_clip(float eye[3],const float focus[3])
++static void source_training_camera_clip_once(float eye[3],const float focus[3])
+ {
+     if(!source_training_view_batches)return;
+     float d[3],lo[3],hi[3];
+@@ -150,6 +161,26 @@ static void source_training_camera_clip(float eye[3],const float focus[3])
+     }
+ }
+ 
++static void source_training_camera_clip(float eye[3],const float focus[3])
++{
++    float high[3]={eye[0],eye[1]+2.5f,eye[2]};
++    source_training_camera_clip_once(eye,focus);
++    /* Keep Jak in frame as the camera passes the arch. A higher view
++       must also clear the geometry and preserve the horizontal heading. */
++    if(focus[0]<-1325.f||focus[0]>-1308.f||focus[2]<1058.f||focus[2]>1077.f)return;
++    const float x=eye[0]-focus[0],y=eye[1]-focus[1],z=eye[2]-focus[2];
++    const float dist=x*x+y*y+z*z;
++    if(dist>=10.24f)return;
++    source_training_camera_clip_once(high,focus);
++    const float a=high[0]-focus[0],b=high[1]-focus[1],c=high[2]-focus[2];
++    const float d2=a*a+b*b+c*c;
++    if(d2>dist&&dist>.25f){
++        const float ratio=sqrtf(dist/d2);
++        const float scale=fminf(1.f,1.3f*ratio);
++        for(unsigned i=0;i<3;i++)eye[i]=focus[i]+scale*(high[i]-focus[i]);
++    }
++}
++
+ static void source_training_cloud_tick(void)
+ {
+     if(!source_training_cloud_ready)return;
+--- a/source/native-source-training-money.inc
++++ b/source/native-source-training-money.inc
+@@ -1,14 +1,162 @@
+ /* Original MERC base material and pose. A single immutable local-space
+  * skin is shared between the original live process instances; translation,
+  * bob, spin and scale come from each process, never a renderer clock. */
++/* The custom draw path has no stock foreground visibility writer. Supply
++ * the latest accepted submissions only during the next owned dispatch.
++ * Never retain a host pointer into the guest heap across a dispatch. */
++#if defined(JAK_ORB_VISIBILITY) && JAK_ORB_VISIBILITY
++enum { MONEY_WAS_DRAWN=8, MONEY_BLOCKED=2|4|16, MONEY_MAX_VISIBLE=128 };
++typedef struct {
++    uint32_t level,list,link,entity,aid,proc,pid,root,draw,state;
++} MoneySubmission;
++static MoneySubmission money_visible[MONEY_MAX_VISIBLE];
++static unsigned money_ready,money_owned;
++/* Type offsets are stable across this draw/dispatch pair. Capture the two
++ * validated IDs once, not two linear type-table scans per actor per pass. */
++static uint32_t money_process_type,money_draw_type;
++static bool money_in_dispatch;
++
++static bool money_same_instance(const MoneySubmission *s)
++{
++    /* These offsets were span-checked during submission. A slot can be
++     * recycled by the actor pass, even at the same process address. */
++    return source_vs_word(s->proc-4)==money_process_type&&
++           source_vs_word(s->proc+36)==s->pid&&
++           source_vs_word(s->proc+116)==s->draw&&
++           source_vs_word(s->draw-4)==money_draw_type;
++}
++
++static void money_feedback_begin(uint32_t level)
++{
++    if(money_in_dispatch)return;
++    const unsigned count=money_ready;
++    money_ready=0;
++    if(!count||!level||!source_vs_span(level,284)||
++       source_vs_word(level)!=source_lv_symbol("training")||
++       source_vs_word(level+16)!=source_lv_symbol("active"))return;
++    const uint32_t list=source_vs_word(level+280);
++    if(!source_vs_span(list,12))return;
++    const uint32_t n=source_vs_word(list);
++    if(!n||n>2048||!source_vs_span(list,12+64*n))return;
++    money_in_dispatch=true;
++    for(unsigned i=0;i<count;i++){
++        const MoneySubmission s=money_visible[i];
++        if(s.level!=level||s.list!=list||s.link<list+12||s.link>=list+12+64*n||
++           source_vs_word(s.link+8)!=s.entity||source_vs_word(s.link+12)!=s.proc||
++           source_vs_word(s.link+16)!=level||(source_vs_word(s.link+56)&4u)||
++           source_vs_word(s.link+60)!=s.aid||source_vs_word(s.entity+20)!=s.link||
++           source_vs_word(s.entity+44)!=s.aid||!money_same_instance(&s)||
++           source_vs_word(s.proc+48)!=s.entity||source_vs_word(s.proc+52)!=s.state||
++           source_vs_word(s.proc+108)!=s.root)continue;
++        /* Do not claim or clear a flag already supplied by another path. */
++        if(gk_ee_base[s.draw]&(MONEY_WAS_DRAWN|MONEY_BLOCKED))continue;
++        gk_ee_base[s.draw]|=MONEY_WAS_DRAWN;
++        money_visible[money_owned++]=s;
++#if defined(JAK_QA_ORB_AID) && JAK_QA_ORB_AID > 0
++        static unsigned grants;
++        if(s.aid==JAK_QA_ORB_AID&&++grants%30u==1u)
++            gk_logf("QA Orb dispatch aid=%lu pid=%lx grants=%u",
++                    (unsigned long)s.aid,(unsigned long)s.pid,grants);
++#endif
++    }
++}
++
++/* The normal actor-camera override is scoped to actors-update.
++ * run-logic? money runs separately. Supply a read-only vector to just
++ * that distance call. Never mutate either GOAL camera or its radius. */
++uint32_t gk_money_range_eye(uint32_t native_eye,uint32_t proc)
++{
++    if(!money_in_dispatch || !cam_eye_valid ||
++       !isfinite(cam_eye_x)||!isfinite(cam_eye_y)||!isfinite(cam_eye_z))
++        return native_eye;
++    for(unsigned i=0;i<money_owned;++i){
++        const MoneySubmission *s=money_visible+i;
++        if(s->proc!=proc)continue;
++        if(!money_same_instance(s)||source_vs_word(proc+108)!=s->root||
++           source_vs_word(proc+48)!=s->entity||source_vs_word(proc+52)!=s->state||
++           !(gk_ee_base[s->draw]&MONEY_WAS_DRAWN))return native_eye;
++        static float eye[4] __attribute__((aligned(16)));
++        eye[0]=4096.f*cam_eye_x;eye[1]=4096.f*cam_eye_y;
++        eye[2]=4096.f*cam_eye_z;eye[3]=1.f;
++        return (uint32_t)(uintptr_t)eye-(uint32_t)(uintptr_t)gk_ee_base;
++    }
++    return native_eye;
++}
++
++static void money_feedback_end(void)
++{
++    while(money_owned){
++        const MoneySubmission *s=&money_visible[--money_owned];
++        if(money_same_instance(s))
++            gk_ee_base[s->draw]&=(uint8_t)~MONEY_WAS_DRAWN;
++    }
++    money_in_dispatch=false;
++}
++#endif
++#if defined(JAK_QA_ORB_AID) && JAK_QA_ORB_AID > 0
++/* Read-only. Count only calls that reach drawChar for one live instance.
++ * This is renderer submission, not a GPU visibility query or a scheduler read. */
++static struct {
++    uint32_t proc,gen,root,draw,state;
++    unsigned n,before,after;
++    float prev[4],spin,lo,hi;
++    bool active;
++} money_qa;
++
++static void money_qa_submit(uint32_t p,uint32_t gen,uint32_t root,uint32_t draw,
++                            uint32_t state,unsigned pre,unsigned post,
++                            const float q[4],float inv,float y)
++{
++    float a[4];
++    for(unsigned i=0;i<4;++i)a[i]=q[i]*inv;
++    const bool start=!money_qa.active||p!=money_qa.proc||gen!=money_qa.gen||
++        root!=money_qa.root||draw!=money_qa.draw||state!=money_qa.state;
++    if(start){
++        money_qa.proc=p;money_qa.gen=gen;money_qa.root=root;money_qa.draw=draw;
++        money_qa.state=state;money_qa.active=true;
++        money_qa.n=money_qa.before=money_qa.after=0;
++        money_qa.spin=0.f;money_qa.lo=money_qa.hi=y;
++    }else{
++        /* Absolute Y component of current * conjugate(previous).
++         * q and -q represent the same rotation. Accumulate between samples. */
++        const float *b=money_qa.prev;
++        money_qa.spin+=fabsf(a[1]*b[3]-a[3]*b[1]+a[0]*b[2]-a[2]*b[0]);
++        if(y<money_qa.lo)money_qa.lo=y;
++        if(y>money_qa.hi)money_qa.hi=y;
++    }
++    memcpy(money_qa.prev,a,sizeof a);
++    ++money_qa.n;
++    money_qa.before+=(pre&8u)!=0;
++    money_qa.after+=(post&8u)!=0;
++    if(start||money_qa.n==30){
++        gk_logf("QA Orb submit aid=%lu pid=%lx state=%lx n=%u was_pre=%u was_post=%u spin_y=%.6f y_span=%.5f",
++                (unsigned long)JAK_QA_ORB_AID,(unsigned long)gen,(unsigned long)state,
++                money_qa.n,money_qa.before,money_qa.after,money_qa.spin,money_qa.hi-money_qa.lo);
++        if(!start){
++            money_qa.n=money_qa.before=money_qa.after=0;
++            money_qa.spin=0.f;money_qa.lo=money_qa.hi=y;
++        }
++    }
++}
++#endif
+ static uint32_t source_money_level;
+ static int source_money_slot=-1;
+ static bool source_money_reported;
+ static void source_money_load(void)
+ {
++#if defined(JAK_ORB_VISIBILITY) && JAK_ORB_VISIBILITY
++    money_ready=0;
++#endif
++#if defined(JAK_QA_ORB_AID) && JAK_QA_ORB_AID > 0
++    money_qa.active=false;
++#endif
+     source_money_level=0;
+     source_money_slot=-1;
+     source_money_reported=false;
++#if defined(JAK_QA_ORB_AID) && JAK_QA_ORB_AID > 0
++    gk_logf("QA isolated 64936 orb_feedback=%u track=%lu",
++            (unsigned)JAK_ORB_VISIBILITY,(unsigned long)JAK_QA_ORB_AID);
++#endif
+     if(num_chars<2||num_chars>=MAX_CHARS)return;
+     const int slot=num_chars++;
+     Char *c=chars+slot;
+@@ -28,6 +176,15 @@ static void source_money_load(void)
+ }
+ static void source_money_draw(const C3D_Mtx *camera)
+ {
++#if defined(JAK_ORB_VISIBILITY) && JAK_ORB_VISIBILITY
++    money_ready=0; /* Empty, invalid and fully culled passes invalidate old submissions. */
++#endif
++#if defined(JAK_QA_ORB_AID) && JAK_QA_ORB_AID > 0
++    /* Any skipped pass (including early returns) breaks continuity. */
++    const bool qa_previous=money_qa.active;
++    money_qa.active=false;
++    bool qa_culled=false;
++#endif
+     const uint32_t lev=source_money_level;
+     if(source_money_slot<0||!source_vs_span(lev,284)||
+        source_vs_word(lev)!=source_lv_symbol("training")||
+@@ -38,6 +195,9 @@ static void source_money_draw(const C3D_Mtx *camera)
+     const uint32_t draw_type=gk_type_offset("draw-control");
+     if(!actor||!kind||!root_type||!draw_type||!n||n>2048||
+        !source_vs_span(list,12+n*64))return;
++#if defined(JAK_ORB_VISIBILITY) && JAK_ORB_VISIBILITY
++    if(!money_in_dispatch){money_process_type=kind;money_draw_type=draw_type;}
++#endif
+     const uint32_t wait=source_vs_word(kind+104),notice=source_vs_word(kind+108);
+     if(!source_vs_span(wait,32)||!source_vs_span(notice,32))return;
+     static unsigned qa_frame;
+@@ -98,7 +258,12 @@ static void source_money_draw(const C3D_Mtx *camera)
+             continue;
+         const float maxs=fmaxf(scale[0],fmaxf(scale[1], scale[2]));
+         j3d_sphere sphere={{trans[0]/4096.f,trans[1]/4096.f,trans[2]/4096.f},2.f*maxs};
+-        if(frustum_valid&&!sphereVisible(&sphere))continue;
++        if(frustum_valid&&!sphereVisible(&sphere)){
++#if defined(JAK_QA_ORB_AID) && JAK_QA_ORB_AID > 0
++            if(source_vs_word(link+60u)==JAK_QA_ORB_AID)qa_culled=true;
++#endif
++            continue;
++        }
+         const float inv=1.f/sqrtf(norm);
+         C3D_Mtx model,view;
+         Mtx_FromQuat(&model,Quat_New(q[0]*inv,q[1]*inv,q[2]*inv,q[3]*inv));
+@@ -107,7 +272,26 @@ static void source_money_draw(const C3D_Mtx *camera)
+         Mtx_Multiply(&view,camera,&model);
+         cmdbufGuard();
+         C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,&view);
++#if defined(JAK_QA_ORB_AID) && JAK_QA_ORB_AID > 0
++        const bool qa_watch=source_vs_word(link+60u)==JAK_QA_ORB_AID;
++        const unsigned qa_pre=qa_watch?source_vs_word(draw):0;
++#endif
+         drawChar(c,source_money_slot,0.f,local);
++#if defined(JAK_ORB_VISIBILITY) && JAK_ORB_VISIBILITY
++        if(!money_in_dispatch&&frustum_valid&&money_ready<MONEY_MAX_VISIBLE&&
++           !(gk_ee_base[draw]&MONEY_BLOCKED)){
++            money_visible[money_ready++]=(MoneySubmission){
++                lev,list,link,ent,source_vs_word(link+60u),p,source_vs_word(p+36u),root,draw,state
++            };
++        }
++#endif
++#if defined(JAK_QA_ORB_AID) && JAK_QA_ORB_AID > 0
++        if(qa_watch){
++            money_qa.active=qa_previous;
++            money_qa_submit(p,source_vs_word(p+36u),root,draw,state,qa_pre,
++                            source_vs_word(draw),q,inv,sphere.c[1]);
++        }
++#endif
+         if(!source_money_reported)
+         {
+             source_money_reported=true;
+@@ -115,6 +299,10 @@ static void source_money_draw(const C3D_Mtx *camera)
+                     (unsigned long)source_vs_word(link+60));
+         }
+     }
++#if defined(JAK_QA_ORB_AID) && JAK_QA_ORB_AID > 0
++    if(qa_previous&&!money_qa.active)
++        gk_logf("QA Orb absent aid=%lu frustum_reject=%u",(unsigned long)JAK_QA_ORB_AID,(unsigned)qa_culled);
++#endif
+     if(have_here&&anchor_aid){
+         const uint32_t p=anchor_proc;
+         const bool live=source_vs_span(p,124);
+--- a/source/native-source-training-pontoon.inc
++++ b/source/native-source-training-pontoon.inc
+@@ -31,7 +31,8 @@ static void source_pontoon_draw(uint32_t level,const C3D_Mtx *camera)
+     const uint32_t list=source_vs_word(level+280);
+     if(!source_vs_span(list,12))return;
+     const uint32_t n=source_vs_word(list),actor=gk_type_offset("entity-actor");
+-    const uint32_t type=gk_type_offset("tra-pontoon"),root_type=gk_type_offset("collide-shape-moving");
++    extern uint32_t gk_dgo_find_linked_type(const char *);
++    const uint32_t type=gk_dgo_find_linked_type("tra-pontoon"),root_type=gk_type_offset("collide-shape-moving");
+     const uint32_t draw_type=gk_type_offset("draw-control"),dead=source_lv_symbol("dead");
+     if(!n||n>2048u||!source_vs_span(list,12+64u*n)||!type||!actor||!root_type||!draw_type||!dead)return;
+     float local[16];mIdent(local);
+@@ -41,7 +42,7 @@ static void source_pontoon_draw(uint32_t level,const C3D_Mtx *camera)
+         const uint32_t ent=source_vs_word(link+8),p=source_vs_word(link+12);
+         if(!source_vs_span(ent,56)||source_vs_word(ent-4)!=actor||
+            source_vs_word(ent+20)!=link||source_vs_word(ent+44)!=aid||source_vs_word(ent+52)!=type||
+-           !source_vs_span(p,124)||source_vs_word(p-4)!=type||source_vs_word(p+48)!=ent||
++           !source_vs_span(p,124)||(source_vs_word(p-4)!=type&&source_vs_word(p-4)!=gk_type_offset("rigid-body-platform"))||source_vs_word(p+48)!=ent||
+            !source_vs_word(p+36)||source_vs_word(p+32)==dead)continue;
+         const uint32_t root=source_vs_word(p+108),draw=source_vs_word(p+116);
+         if(!source_vs_span(root,60)||source_vs_word(root-4)!=root_type||
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -173,7 +173,8 @@ static void source_hero_motion_prepare(unsigned i,const u8* bytes,size_t size)
+         char name[64];
+         snprintf(name,sizeof name,"%s-%s",i?"sidekick":"eichar",source_hero_suffix[j]);
+         ch->anim_loaded=false;
+-        if(loadAnimForBytes(ch,bytes,size,name)&&!strcmp(ch->clip,name)&&ch->frames>1&&ch->tq){
++        if(loadAnimForBytes(ch,bytes,size,name)&&!strcmp(ch->clip,name)&&ch->frames>1&&ch->tq&&
++           ch->anim_loaded&&isfinite(ch->fps)&&ch->fps>0.f){
+             clipSnapshot(ch,&source_hero_clips[i][j]);
+             ++cached;
+         } else if(ch->tq){
