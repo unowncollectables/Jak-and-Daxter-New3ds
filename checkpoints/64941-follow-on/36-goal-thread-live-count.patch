@@ -1,0 +1,88 @@
+--- a/source/gklite.c
++++ b/source/gklite.c
+@@ -2376,6 +2376,19 @@
+ static gt_rec* gt_stack[32];
+ static int gt_depth;
+ static unsigned gt_live_peak;
++static unsigned gt_live_now; /* Cooperative kernel dispatch owns live transitions. */
++
++static inline void gt_set_live(gt_rec *r, int live)
++{
++    if (r->live == live)
++        return;
++    if (live)
++        ++gt_live_now;
++    else
++        --gt_live_now;
++    r->live = live;
++}
++
+ uint32_t gk_thread_starts, gk_thread_suspends, gk_thread_resumes;
+ static uint32_t gt_bootstrap_val, gt_deactivate_id = 10u;
+ 
+@@ -2437,7 +2450,7 @@
+     for(unsigned i=0;i<GT_MAX;++i){
+         gt_rec *r=gt_recs+i;
+         if(r->live&&!r->running&&r->owner_pid==pid&&(r->pp==proc||r->owner_slot==slot)){
+-            r->live=0;
++            gt_set_live(r,0);
+             if(reports++<12u)
+                 gk_logf("GK thread released retired native entity pid=%lu",(unsigned long)pid);
+         }
+@@ -2452,7 +2465,7 @@
+         gt_rec *r=gt_stack[i];
+         if(r){
+             r->running=0;
+-            r->live=0;
++            gt_set_live(r,0);
+         }
+         gt_stack[i]=NULL;
+         if(recovers++<12u)gk_logf("GK thread released an unwound host context");
+@@ -2474,7 +2487,7 @@
+         const unsigned slot=gt_find_hint[hash];
+         if(slot && gt_recs[slot-1u].thread==thread){
+             gt_rec *const hit=gt_recs+slot-1u;
+-            if(gt_stale_record(hit))hit->live=0;
++            if(gt_stale_record(hit))gt_set_live(hit,0);
+             return hit;
+         }
+     }
+@@ -2483,7 +2496,7 @@
+ 	{
+         if(gt_recs[i].thread==thread){
+             if(thread)gt_find_hint[hash]=(uint16_t)(i+1u);
+-            if(gt_stale_record(&gt_recs[i]))gt_recs[i].live=0;
++            if(gt_stale_record(&gt_recs[i]))gt_set_live(&gt_recs[i],0);
+             return &gt_recs[i];
+         }
+ 		if (!free_r && !gt_recs[i].running &&
+@@ -2527,7 +2540,7 @@
+ #endif
+ 	free_r->thread = thread;
+     if(thread)gt_find_hint[hash]=(uint16_t)(free_r-gt_recs+1);
+-	free_r->live = 0;
++	gt_set_live(free_r,0);
+ 	return free_r;
+ }
+ 
+@@ -2550,9 +2563,8 @@
+         const uint32_t slot=source_actor_word(r->pp+20u);
+         if(gt_valid_word(slot)&&ee32(slot)==r->pp)r->owner_slot=slot;
+     }
+-	r->live = 1;
+-	unsigned live=0;
+-	for(int i=0;i<GT_MAX;++i)live+=(unsigned)(gt_recs[i].live!=0);
++	gt_set_live(r,1);
++	const unsigned live=gt_live_now;
+ 	if(live>gt_live_peak)
+ 	{
+ 		gt_live_peak=live;
+@@ -2600,7 +2612,7 @@
+ 		gk_switch(&r->ctx, &r->caller);
+ 		return; /* resumed */
+ 	}
+-	r->live = 0;
++	gt_set_live(r,0);
+ 	gk_switch(NULL, &r->caller);
+ 	__builtin_unreachable();
+ }
