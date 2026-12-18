@@ -1,0 +1,15 @@
+--- a/source/native-startup-coast.inc
++++ b/source/native-startup-coast.inc
+@@ -109,7 +109,10 @@
+     if(kinds!=31u)return false;
+     C3D_Mtx rot=*camera;
+     for(unsigned i=0;i<3u;++i)rot.r[i].w=0.f;
+-    Mtx_Translate(&rot,-center[0],-center[1],-center[2],false);
++    /* The anchor is in world space. Postmultiplication implements
++       R * (world - anchor); pretranslation moves the roof in eye space.
++       Keep native Beach gameplay unchanged until independently compared. */
++    Mtx_Translate(&rot,-center[0],-center[1],-center[2],source_movie_power_only);
+     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,&rot);
+     C3D_BufInfo *bi=C3D_GetBufInfo();
+     BufInfo_Init(bi);BufInfo_Add(bi,ch->verts,sizeof(vertex),3,0x210);
+
