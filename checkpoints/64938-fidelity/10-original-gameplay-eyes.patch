@@ -1,0 +1,502 @@
+diff --git a/source/gkslice.s b/source/gkslice.s
+index 23a205e..a65d26e 100644
+--- a/source/gkslice.s
++++ b/source/gkslice.s
+@@ -715546,6 +715546,7 @@ gkfn_merc_eye_anim:
+ .Lgk3011_165:
+ .Lgk3011_166:
+ 	add r12, r10, r2
++	ldr r2, [sp, #132]
+ 	blx r12
+ .Lgk3011_167:
+ .Lgk3011_168:
+@@ -715599,6 +715600,7 @@ gkfn_merc_eye_anim:
+ .Lgk3011_181:
+ .Lgk3011_182:
+ 	add r12, r10, r3
++	ldr r2, [sp, #152]
+ 	blx r12
+ .Lgk3011_183:
+ .Lgk3011_184:
+@@ -715757,6 +715759,7 @@ gkfn_merc_eye_anim:
+ .Lgk3011_246:
+ .Lgk3011_247:
+ 	add r12, r10, r2
++	ldr r2, [sp, #176]
+ 	blx r12
+ .Lgk3011_248:
+ .Lgk3011_249:
+@@ -715820,6 +715823,7 @@ gkfn_merc_eye_anim:
+ .Lgk3011_265:
+ .Lgk3011_266:
+ 	add r12, r10, r3
++	ldr r2, [sp, #200]
+ 	blx r12
+ .Lgk3011_267:
+ .Lgk3011_268:
+@@ -1319810,7 +1319814,7 @@ gkfn_convert_eye_data:
+ .Lgk4370_3:
+ 	vmov s12, r1
+ 	mov r12, #0
+-	vmov s13, r12
++	vmov s13, r2
+ 	vmov s14, r12
+ 	vmov s15, r12
+ .Lgk4370_4:
+@@ -1319965,7 +1319969,7 @@ gkfn_convert_eye_data:
+ .Lgk4370_11:
+ 	vmov s12, r1
+ 	mov r12, #0
+-	vmov s13, r12
++	vmov s13, r2
+ 	vmov s14, r12
+ 	vmov s15, r12
+ .Lgk4370_12:
+diff --git a/source/main.c b/source/main.c
+index 1a8e9e9..ed0432e 100644
+--- a/source/main.c
++++ b/source/main.c
+@@ -7390,6 +7390,8 @@ static void applyDrawState(u32 flags)
+ // price is visible either way).
+ static u64 skin_frame_no = 0; // frames since boot (half-rate phase)
+ 
++#include "gs_ps2.h"
++#include "source-hero-eyes.inc"
+ static void drawChar(Char* ch, int idx, float t, const float* Wf)
+ {
+ 	// Lane C half-rate evaluation for background cast (rate_div=2,
+@@ -7442,10 +7444,14 @@ static void drawChar(Char* ch, int idx, float t, const float* Wf)
+ 	BufInfo_Add(bufInfo, ch->sbuf, sizeof(merc_static_vert), 2, 0x21);
+ 	for (u32 d = 0; d < ch->dcount; d++)
+ 	{
+-		bindDrawTexture(ch->draws[d].tex_id);
++		const int eye=source_hero_eye_material(ch,ch->draws[d].eye_id);
++        if(eye>=0&&(source_hero_eye_valid&(1u<<eye))){
++            C3D_TexBind(0,&source_hero_eye_tex[eye]);bound_tex_id=-2;
++        }else bindDrawTexture(ch->draws[d].tex_id);
+ 		applyDrawState(ch->draws[d].flags);
+ 		C3D_DrawElements(GPU_TRIANGLES, ch->draws[d].index_count,
+ 			C3D_UNSIGNED_SHORT, ch->idx + ch->draws[d].index_start);
++        if(eye>=0)source_hero_eye_draws|=1u<<eye;
+ 	}
+ }
+ 
+diff --git a/source/gs_ps2.c b/source/gs_ps2.c
+index 030e8df..7cef732 100644
+--- a/source/gs_ps2.c
++++ b/source/gs_ps2.c
+@@ -3,6 +3,7 @@
+  * chain tags, VIF1 command set, GIF tag/packing formats, GS register
+  * map); no disc data and no upstream renderer code. */
+ #include <stdlib.h>
++#include <stdbool.h>
+ #include <string.h>
+ #include "gs_ps2.h"
+ #include "texview_gs.h"
+@@ -156,8 +157,15 @@ static void emit_tri(const gs_rawv* a, const gs_rawv* b, const gs_rawv* c)
+ 	emit_vert(c, c);
+ }
+ 
++#ifndef GS_NO_GKLITE
++static int eye_decode(uint64_t,uint32_t*,uint32_t*,uint32_t*,int);
++#include "gs-hero-eyes.inc"
++#endif
+ static void emit_sprite(const gs_rawv* a, const gs_rawv* b)
+ {
++#ifndef GS_NO_GKLITE
++    eye_sprite(a,b);
++#endif
+ 	gs_rawv c0 = *b, c1 = *b, c2 = *b, c3 = *b; /* colour/z from the 2nd vertex */
+ 	c0.x = a->x; c0.y = a->y; c0.u = a->u; c0.v = a->v; c0.s = a->s; c0.t = a->t; c0.q = a->q;
+ 	c1.x = b->x; c1.y = a->y; c1.u = b->u; c1.v = a->v; c1.s = b->s; c1.t = a->t;
+@@ -811,7 +819,7 @@ int gs_tex0_available(uint64_t tex0)
+ 	return gs_vram_page_written(tbp * 256u);
+ }
+ 
+-int gs_decode_tex0(uint64_t tex0, uint32_t* dst, uint32_t* w_out, uint32_t* h_out)
++static int eye_decode(uint64_t tex0,uint32_t* dst,uint32_t* w_out,uint32_t* h_out,int raw_alpha)
+ {
+ 	uint8_t* m = gs_vram();
+ 	if (!m) return 0;
+@@ -833,7 +841,7 @@ int gs_decode_tex0(uint64_t tex0, uint32_t* dst, uint32_t* w_out, uint32_t* h_ou
+ 				uint64_t t2 = (uint64_t)r->dest | ((uint64_t)r->width << 14) | ((uint64_t)r->psm << 20) |
+ 				              (tex0 & (0xFull << 26)) | (tex0 & (0xFull << 30)) | (tex0 & (3ull << 34)) |
+ 				              ((uint64_t)r->clutdest << 37) | ((uint64_t)(r->clutpsm & 0xF) << 51);
+-				return gs_decode_tex0(t2, dst, w_out, h_out);
++				return eye_decode(t2,dst,w_out,h_out,raw_alpha);
+ 			}
+ 		return 0;
+ 	}
+@@ -872,13 +880,14 @@ int gs_decode_tex0(uint64_t tex0, uint32_t* dst, uint32_t* w_out, uint32_t* h_ou
+ 			else
+ 				return 0;
+ 			uint32_t a8 = (c >> 24) & 0xFF;
+-			a8 = a8 >= 0x80 ? 255u : a8 * 2u;
++			if(!raw_alpha)a8 = a8 >= 0x80 ? 255u : a8 * 2u;
+ 			dst[y * tw + x] = (c & 0x00FFFFFFu) | (a8 << 24);
+ 		}
+ 	return 1;
+ }
+ 
+ /* ------------------------------------------------------------------ */
++int gs_decode_tex0(uint64_t t,uint32_t* d,uint32_t* w,uint32_t* h){return eye_decode(t,d,w,h,0);}
+ /* GOAL bridges                                                         */
+ 
+ #ifndef GS_NO_GKLITE
+@@ -895,7 +904,9 @@ uint32_t bridge_send_gfx_dma_chain(uint32_t bank, uint32_t chain)
+ 			        (unsigned long)q[0], (unsigned long)q[1], (unsigned long)q[2], (unsigned long)q[3]);
+ 		}
+ #endif
++	eye_chain_begin();
+ 	gs_frame_submit(gk_ee_base, GK_EE_SIZE, chain, f);
++	eye_chain_end();
+ 	frame_count++;
+ 	b84_close_batch();
+ 	b84_frame_rollup(); /* Build 84 lane 2: BATCHSTAT receipts (sampled) */
+diff --git a/source/gs_ps2.h b/source/gs_ps2.h
+index 4a589c4..28eddcd 100644
+--- a/source/gs_ps2.h
++++ b/source/gs_ps2.h
+@@ -75,6 +75,8 @@ uint32_t gs_texture_page_upload(const uint8_t* ee, uint32_t ee_size, uint32_t pa
+ int gs_decode_tex0(uint64_t tex0, uint32_t* dst, uint32_t* w, uint32_t* h);
+ 
+ /* The latest frame the game submitted, and how many it has submitted. */
++void gs_hero_eye_request(unsigned mask,uint32_t frame_page);
++const uint32_t *gs_hero_eye_pixels(unsigned actor,unsigned side,uint32_t *seq);
+ gs_frame* gs_last_frame(void);
+ uint32_t gs_frames_submitted(void);
+ 
+diff --git a/source/native-source-training-draw-tail.inc b/source/native-source-training-draw-tail.inc
+index c140c33..ef20366 100644
+--- a/source/native-source-training-draw-tail.inc
++++ b/source/native-source-training-draw-tail.inc
+@@ -52,6 +52,93 @@ static void source_training_end_native_draw_tail(uint32_t previous)
+     if(previous&&gk_sym_value("*draw-hook*")==source_training_draw_hook_pointer())
+         gk_set_sym_value("*draw-hook*",previous);
+ }
++static void source_training_eye_dma(uint32_t pp,uint32_t symtab)
++{
++    const unsigned demand=source_hero_eye_demand();
++    gs_hero_eye_request(0,0);
++    if(!demand)return;
++    const uint32_t disp=gk_sym_value("*display*"),dt=gk_type_offset("display");
++    const uint32_t work=gk_sym_value("*eye-work*"),array=gk_sym_value("*eye-control-array*");
++    const uint32_t eyepage=gk_sym_value("*eyes-base-page*");
++    const uint32_t fn=gk_sym_value("update-eyes");
++    if(!source_vs_span(disp-4,636)||!dt||source_vs_word(disp-4)!=dt||
++       !fn||fn==GK_SYMTAB_OFF||fn!=gk_func_value("update-eyes")||
++       !source_vs_span(work,256)||!source_vs_span(array-4,16+11*96)||
++       source_vs_word(array-4)!=gk_type_offset("eye-control-array")||!eyepage||eyepage>=512)
++        return;
++    const uint32_t fi=source_vs_word(disp+556);
++    if(fi>=2)return;
++    const uint32_t frame=source_vs_word(disp+0x244+32*fi);
++    if(!source_vs_span(frame,44))return;
++    const uint32_t buf=source_vs_word(frame+36),bucket=source_vs_word(frame+40);
++    const uint32_t bt=gk_type_offset("dma-buffer");
++    if(!bt||!source_vs_span(buf-4,16)||source_vs_word(buf-4)!=bt||
++       (bucket&15u)||!source_vs_span(bucket,0x800))return;
++    const uint32_t base=source_vs_word(buf+4),end=source_vs_word(buf+8);
++    if((base&15u)||end<base||end-base<16384||!source_vs_span(base,16384))return;
++    const uint32_t actor=gk_sym_value("*target*"),side=source_vs_word(source_vs_word(actor+204));
++    uint32_t draw_state[2]={0,0}, layer_array[2]={0,0};
++    unsigned owners=0;
++    for(unsigned i=0;i<11;++i){
++        const uint32_t slot=array+12+i*96, owner=source_vs_word(source_vs_word(slot));
++        if(!source_vs_span(owner,40)||owner==GK_SYMTAB_OFF||
++           !source_vs_word(slot+4)||source_vs_word(slot+4)!=source_vs_word(owner+36))continue;
++        const uint32_t shaders=source_vs_word(slot+16);
++        if(!source_vs_span(shaders,320)||shaders==GK_SYMTAB_OFF)continue;
++        if(i==0&&(demand&1u)&&owner==actor){owners|=1u;draw_state[0]=source_vs_word(owner+116);layer_array[0]=shaders;}
++        if(i==1&&(demand&2u)&&owner==side){owners|=2u;draw_state[1]=source_vs_word(owner+116);layer_array[1]=shaders;}
++    }
++    if(!owners)return;
++    uint8_t saved_shader[2][240];
++    const uint32_t encode=gk_sym_value("adgif-shader<-texture!");
++    const uint32_t remap=gk_sym_value("level-remap-texture");
++    const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
++    uint32_t tex[2][3]={0};
++    bool patch=encode&&encode==gk_func_value("adgif-shader<-texture!")&&remap&&
++        remap==gk_func_value("level-remap-texture")&&(!layer_array[0]||!layer_array[1]||layer_array[0]!=layer_array[1]);
++    static const uint32_t expected[2][3]={{0x03e00614,0x1cf06a14,0x1cf06114},
++                                          {0x03e00614,0x1cf06a14,0x5fc00914}};
++    for(unsigned i=0;i<2&&patch;++i)if(owners&(1u<<i))for(unsigned k=0;k<3&&patch;++k){
++        const uint32_t sh=layer_array[i]+80u*k,id=source_vs_word(sh+24);
++        if(id!=expected[i][k]){patch=false;break;}
++        const uint32_t resolved=gk_call1((const void *)(uintptr_t)(uint32_t)(ee+remap),gk_ee_base,pp,symtab,id);
++        const uint32_t pageid=resolved>>20,idx=(resolved>>8)&4095u;
++        const uint32_t dir=gk_sym_value("*texture-page-dir*");
++        const bool okdir=source_vs_span(dir-4,8)&&source_vs_word(dir-4)==gk_type_offset("texture-page-dir")&&
++            pageid<source_vs_word(dir)&&source_vs_span(dir+8+12u*pageid,4);
++        const uint32_t page=okdir?source_vs_word(dir+8+12u*pageid):0;
++        const bool valid=source_vs_span(page-4,128)&&source_vs_word(page-4)==gk_type_offset("texture-page")&&
++                     source_vs_word(page+8)==(resolved>>20)&&idx<source_vs_word(page+12)&&
++                     source_vs_span(page+124+4u*idx,4);
++        const uint32_t t=valid?source_vs_word(page+124+4u*idx):0;
++        if(resolved!=id||!source_vs_span(t,32)||source_vs_word(t)!=0x00100010||
++           ((source_vs_word(t+4)>>16)&255u)!=0x13){patch=false;break;}
++        tex[i][k]=t;
++    }
++    if(!patch)return;
++    for(unsigned i=0;i<2;++i)if(owners&(1u<<i)){
++        if(!source_vs_span(draw_state[i],1))return;
++    }
++    for(unsigned i=0;i<2;++i)if(owners&(1u<<i)){
++        memcpy(saved_shader[i],gk_ee_base+layer_array[i],240);
++        for(unsigned k=0;k<3;++k)
++            (void)gk_call2((const void *)(uintptr_t)(uint32_t)(ee+encode),gk_ee_base,pp,symtab,
++                           layer_array[i]+80u*k,tex[i][k]);
++    }
++    uint8_t prior[2]={0,0};
++    for(unsigned i=0;i<2;++i)if(owners&(1u<<i)){
++        prior[i]=gk_ee_base[draw_state[i]];
++        gk_ee_base[draw_state[i]]=prior[i]|8u;
++    }
++    gs_hero_eye_request(owners,eyepage);
++    (void)gk_call1((const void *)(uintptr_t)((uint32_t)(uintptr_t)gk_ee_base+fn),
++                   gk_ee_base,pp,symtab,0);
++    for(unsigned i=0;i<2;++i)if(owners&(1u<<i)){
++        gk_ee_base[draw_state[i]]=prior[i];
++        memcpy(gk_ee_base+layer_array[i],saved_shader[i],240);
++    }
++}
++
+ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
+ {
+     const uint32_t level=source_training_draw_hook_level();
+@@ -86,5 +173,6 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
+     if(compact&&compact!=GK_SYMTAB_OFF)gk_set_sym_value("*compact-actors*",GK_SYMTAB_OFF);
+     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+actors),gk_ee_base,pp,symtab,group);
+     if(compact&&compact!=GK_SYMTAB_OFF)gk_set_sym_value("*compact-actors*",compact);
++    source_training_eye_dma(pp,symtab);
+     return GK_SYMTAB_OFF;
+ }
+diff --git a/source/native-source-world.inc b/source/native-source-world.inc
+index feb28cb..0ebe227 100644
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -672,7 +672,9 @@ static bool source_render_world(float t)
+     source_training_cull=stage==TRAIN;
+     source_money_level=stage==TRAIN?level:0;
+     source_beach_sky_active=stage==BEACH;
++    source_hero_eye_begin(stage==TRAIN);
+     sceneRender(cfg_draws,t);
++    source_hero_eye_end();
+     if(native_training_view){
+         source_opening_up_active=false;
+         projection=old_projection;
+diff --git a/source/gs-hero-eyes.inc b/source/gs-hero-eyes.inc
+new file mode 100644
+index 0000000..224bb0d
+--- /dev/null
++++ b/source/gs-hero-eyes.inc
+@@ -0,0 +1,142 @@
++/* Composite only sprite layers addressed to the original Jak1 eye framebuffer.
++ * One in-flight guest chain writes this CPU buffer. Native rendering consumes it
++ * after the frame begins and never aliases GS VRAM or shader draw records. */
++static uint32_t eye_scratch[2][2][1024], eye_ready[2][2][1024];
++static unsigned eye_pending, eye_active, eye_done, eye_layers[2], eye_invalid;
++static uint32_t eye_page, eye_seq, eye_tile_seq[2][2];
++void gs_hero_eye_request(unsigned mask,uint32_t page)
++{
++    if(mask==0){eye_pending=0;eye_done=0;return;}
++    eye_pending=mask&3u;eye_page=page;
++}
++const uint32_t *gs_hero_eye_pixels(unsigned actor,unsigned side,uint32_t *seq)
++{
++    if(actor>=2||side>=2||!(eye_done&(1u<<actor)))return NULL;
++    *seq=eye_tile_seq[actor][side];return eye_ready[actor][side];
++}
++static void eye_chain_begin(void)
++{
++    eye_active=eye_pending;eye_pending=0;
++    if(!eye_active)return;
++    memset(eye_scratch,0,sizeof eye_scratch);
++    eye_layers[0]=eye_layers[1]=eye_invalid=0;
++}
++static void eye_chain_end(void)
++{
++    if(!eye_active)return;
++    unsigned ready=0;
++    for(unsigned i=0;i<2;++i){
++        if(!(eye_active&(1u<<i))||(eye_invalid&(1u<<i))||eye_layers[i]!=7)continue;
++        for(unsigned j=0;j<2;++j)if(!eye_tile_seq[i][j]||
++           memcmp(eye_ready[i][j],eye_scratch[i][j],sizeof eye_ready[i][j])){
++            memcpy(eye_ready[i][j],eye_scratch[i][j],sizeof eye_ready[i][j]);
++            eye_tile_seq[i][j]=++eye_seq;
++        }
++        ready|=1u<<i;
++    }
++    eye_done=ready;eye_active=0;
++}
++static int eye_clamp(int v,unsigned n,unsigned mode,unsigned lo,unsigned hi)
++{
++    if(mode==0)return v&(n-1u);
++    if(mode==1)return v<0?0:v>=(int)n?(int)n-1:v;
++    if(mode==2)return v<(int)lo?(int)lo:v>(int)hi?(int)hi:v;
++    return (v&lo)|hi;
++}
++static int eye_byte(int v){return v<0?0:v>255?255:v;}
++static bool eye_alpha_test(unsigned a,unsigned mode,unsigned ref)
++{
++    switch(mode){
++    case 0:return false;case 1:return true;case 2:return a<ref;case 3:return a<=ref;
++    case 4:return a==ref;case 5:return a>=ref;case 6:return a>ref;default:return a!=ref;
++    }
++}
++static void eye_sprite(const gs_rawv* a,const gs_rawv* b)
++{
++    if(!eye_active||(gs.frame&511u)!=eye_page||((gs.frame>>24)&63u))return;
++    const int sx=gs.scissor&2047, ex=(gs.scissor>>16)&2047;
++    const int sy=(gs.scissor>>32)&2047,ey=(gs.scissor>>48)&2047;
++    const unsigned row=sy/32;
++    if(row>=2||!(eye_active&(1u<<row)))return;
++    const uint64_t p=prim_bits(), t=gs.tex0, al=gs.alpha, test=gs.test,c=gs.clamp;
++    if((sy&31)||ey!=sy+31||(sx!=0&&sx!=32)||(ex!=31&&ex!=63)||sx>ex||
++       (p&0x110u)!=0x110u||((t>>20)&63u)!=0x13u||
++       ((t>>26)&255u)!=0x44u||!((t>>34)&1u)||((t>>35)&3u)||
++       ((test>>16)&1u&&((test>>17)&3u)!=1u)){
++        eye_invalid|=1u<<row;return;
++    }
++    const int offx=gs.xyoffset&65535u,offy=(gs.xyoffset>>32)&65535u;
++    const int x0=(int)a->x-offx,y0=(int)a->y-offy,x1=(int)b->x-offx,y1=(int)b->y-offy;
++    const int minx=x0<x1?x0:x1,maxx=x0>x1?x0:x1;
++    const int miny=y0<y1?y0:y1,maxy=y0>y1?y0:y1;
++    if(++eye_layers[row]>7||minx< -8192||maxx>8192||miny< -8192||maxy>8192||
++       a->u>256||a->v>256||b->u>256||b->v>256){eye_invalid|=1u<<row;return;}
++    if(minx==maxx||miny==maxy)return;
++    /* Eyes use four immutable 16x16 indexed layers. VRAM generation changes
++     * on upload/relocate, so out-of-level copies cannot linger in the cache. */
++    static struct {uint64_t key;uint32_t generation,px[256];} cache[4];
++    static unsigned ring;
++    unsigned slot=0;
++    for(;slot<4;++slot)
++        if(cache[slot].key==t&&cache[slot].generation==gs_vram_gen)break;
++    if(slot==4){
++        slot=ring++&3u;uint32_t w=0,h=0;
++        if(!gs_tex0_available(t)||!eye_decode(t,cache[slot].px,&w,&h,1)||w!=16||h!=16){
++            eye_invalid|=1u<<row;return;
++        }
++        cache[slot].key=t;cache[slot].generation=gs_vram_gen;
++    }
++    const uint32_t *image=cache[slot].px;
++    /* A sprite's sampling axes are separable. Keep the original signed
++     * fixed-point truncation, but divide only once per clipped row/column. */
++    uint8_t us[64],vs[32];
++    for(int x=sx;x<=ex;++x){
++        us[x]=255;
++        if(16*x<minx||16*x>=maxx)continue;
++        const int fu=((int)a->u*(x1-x0)+(16*x-x0)*((int)b->u-(int)a->u))/(x1-x0);
++        const unsigned u=eye_clamp(fu>>4,16,c&3u,(c>>4)&1023u,(c>>14)&1023u);
++        if(u>=16){eye_invalid|=1u<<row;return;}
++        us[x]=(uint8_t)u;
++    }
++    for(int y=sy;y<=ey;++y){
++        vs[y-sy]=255;
++        if(16*y<miny||16*y>=maxy)continue;
++        const int fv=((int)a->v*(y1-y0)+(16*y-y0)*((int)b->v-(int)a->v))/(y1-y0);
++        const unsigned v=eye_clamp(fv>>4,16,(c>>2)&3u,(c>>24)&1023u,(c>>34)&1023u);
++        if(v>=16){eye_invalid|=1u<<row;return;}
++        vs[y-sy]=(uint8_t)v;
++    }
++    for(int y=sy;y<=ey;++y){
++        const unsigned v=vs[y-sy];
++        if(v==255u)continue;
++        for(int x=sx;x<=ex;++x){
++            const unsigned u=us[x];
++            if(u==255u)continue;
++            uint32_t *dest=&eye_scratch[row][x>>5][32*(y-sy)+(x&31)], old=*dest, src=image[v*16+u];
++            unsigned sa=eye_byte((src>>24)*b->a>>7);
++            bool preserve_alpha=false;
++            if((test&1u)&&!eye_alpha_test(sa,(test>>1)&7u,(test>>4)&255u)){
++                unsigned fail=(test>>12)&3u;
++                if(fail==0||fail==2)continue;
++                preserve_alpha=fail==3;
++            }
++            if((test&(1u<<14))&&(old>>31)!=((test>>15)&1u))continue;
++            uint32_t val=(preserve_alpha?old>>24:sa)<<24;
++            const unsigned mod[3]={b->r,b->g,b->b};
++            for(unsigned k=0;k<3;++k){
++                const int rgb=eye_byte(((src>>(8*k))&255u)*mod[k]>>7);
++                const int prev=(old>>(8*k))&255u;
++                int result=rgb;
++                if(p&64u){
++                    int xrgb[4]={rgb,prev,0,0};
++                    unsigned fa=(al>>4)&3u;
++                    int factor=fa==0?(int)sa:fa==1?(int)(old>>24):(int)((al>>32)&255u);
++                    result=eye_byte(((xrgb[al&3u]-xrgb[(al>>2)&3u])*factor>>7)+xrgb[(al>>6)&3u]);
++                }
++                val|=(uint32_t)result<<(8*k);
++            }
++            const uint32_t mask=gs.frame>>32;
++            *dest=(val&~mask)|(old&mask);
++        }
++    }
++}
+diff --git a/source/source-hero-eyes.inc b/source/source-hero-eyes.inc
+new file mode 100644
+index 0000000..bf47923
+--- /dev/null
++++ b/source/source-hero-eyes.inc
+@@ -0,0 +1,61 @@
++/* The previous native submission selects which original hero pairs need
++ * generation. This is not process-presence gating: only actual eye material
++ * draw calls set the mask. One existing FrameBegin fence orders texture writes. */
++static bool source_hero_eye_active, source_hero_eye_allocated;
++static unsigned source_hero_eye_draws,source_hero_eye_previous,source_hero_eye_valid;
++static C3D_Tex source_hero_eye_tex[4];
++static uint32_t source_hero_eye_uploaded[4];
++static unsigned source_hero_eye_demand(void)
++{
++    return ((source_hero_eye_previous&3u)==3u?1u:0u)|
++           ((source_hero_eye_previous&12u)==12u?2u:0u);
++}
++static unsigned source_hero_eye_morton(unsigned x,unsigned y)
++{
++    x&=7u;y&=7u;
++    return (x&1u)|((y&1u)<<1)|((x&2u)<<1)|((y&2u)<<2)|((x&4u)<<2)|((y&4u)<<3);
++}
++static void source_hero_eye_begin(bool active)
++{
++    source_hero_eye_active=active;source_hero_eye_draws=0;source_hero_eye_valid=0;
++    if(!active){source_hero_eye_previous=0;gs_hero_eye_request(0,0);return;}
++    for(unsigned i=0;i<4;++i){
++        uint32_t seq=0;
++        const uint32_t *p=gs_hero_eye_pixels(i>>1,i&1,&seq);
++        if(!p)continue;
++        if(!source_hero_eye_allocated){
++            for(unsigned j=0;j<4;++j){
++                if(!C3D_TexInit(&source_hero_eye_tex[j],32,32,GPU_RGBA8)){
++                    while(j)C3D_TexDelete(&source_hero_eye_tex[--j]);
++                    return;
++                }
++                C3D_TexSetWrap(&source_hero_eye_tex[j],GPU_CLAMP_TO_EDGE,GPU_CLAMP_TO_EDGE);
++                C3D_TexSetFilter(&source_hero_eye_tex[j],GPU_LINEAR,GPU_LINEAR);
++            }
++            source_hero_eye_allocated=true;
++        }
++        if(source_hero_eye_uploaded[i]!=seq){
++            uint8_t *d=source_hero_eye_tex[i].data;
++            for(unsigned y=0;y<32;++y)for(unsigned x=0;x<32;++x){
++                const uint32_t v=p[32*y+x]; unsigned a=v>>24;
++                const unsigned at=4u*(64u*((y>>3)*4u+(x>>3))+source_hero_eye_morton(x,y));
++                d[at]=(uint8_t)(a>=128?255:2*a);d[at+1]=v>>16;d[at+2]=v>>8;d[at+3]=v;
++            }
++            C3D_TexFlush(&source_hero_eye_tex[i]);
++            source_hero_eye_uploaded[i]=seq;
++        }
++        source_hero_eye_valid|=1u<<i;
++    }
++}
++static int source_hero_eye_material(const Char* ch,int eye)
++{
++    if(!source_hero_eye_active||eye<0||eye>1)return -1;
++    const unsigned actor=ch==&chars[0]?0u:ch==&chars[1]?1u:2u;
++    if(actor>=2u||strcmp(ch->name,actor?"sidekick-lod0":"eichar-lod0"))return -1;
++    return (int)(2u*actor+(unsigned)eye);
++}
++static void source_hero_eye_end(void)
++{
++    source_hero_eye_previous=source_hero_eye_draws;
++    source_hero_eye_active=false;
++}
