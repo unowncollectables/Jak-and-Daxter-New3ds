@@ -1,0 +1,131 @@
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -1168,21 +1168,25 @@
+ #include "native-startup-clock.inc"
+ 
+ static unsigned source_startup_audio_pending;
+-static uint32_t source_d2_audio_pending;
+-
+-static void source_d2_audio_release(const char *trigger)
+-{
+-    if(!source_d2_audio_pending)return;
+-    const uint32_t id=source_d2_audio_pending;
+-    source_d2_audio_pending=0;
++static uint32_t source_opening_audio_pending;
++static unsigned source_opening_audio_part;
++static const char *const source_opening_audio_names[]={"A","B","C","D1","D2","E"};
++
++static void source_opening_audio_release(const char *trigger)
++{
++    if(!source_opening_audio_pending)return;
++    const uint32_t id=source_opening_audio_pending;
++    source_opening_audio_pending=0;
+     const bool played=gk_cinema_voice_play_prepared();
+-    gk_logf("CINE D2 audio trigger=%s id=%lx started=%u",trigger,(unsigned long)id,
+-            (unsigned)played);
+-}
+-
+-void gk_source_d2_picture_submitted(unsigned part,unsigned artist)
+-{
+-    if(part==3u&&artist==0u)source_d2_audio_release("first-picture");
++    gk_logf("CINE %s audio trigger=%s id=%lx started=%u",
++            source_opening_audio_names[source_opening_audio_part],trigger,
++            (unsigned long)id,(unsigned)played);
++}
++
++void gk_source_opening_picture_submitted(unsigned part,unsigned artist)
++{
++    if(part==source_opening_audio_part&&artist==0u)
++        source_opening_audio_release("first-picture");
+ }
+ 
+ void gk_source_startup_audio_frame_submitted(unsigned seq)
+@@ -1699,7 +1703,7 @@
+ 				playstr.id = ee_rd32(msg + 4);
+                 source_startup_note_play(nm,48u,playstr.id);
+                 source_startup_audio_pending=0;
+-                source_d2_audio_pending=0;
++                source_opening_audio_pending=0;
+                 const unsigned startup_audio=!strcmp(nm,"ndi-intro")?1u:!strcmp(nm,"logo-intro")?2u:0u;
+                 source_opening_a_voice=!strcmp(nm,"sage-intro-sequence-a")?playstr.id:0;
+                 const bool opening_b=!strcmp(nm,"sidekick-human-intro-sequence-b");
+@@ -1725,8 +1729,9 @@
+                     if(voice_file&&startup_audio){
+                         source_startup_audio_pending=startup_audio;
+                         gk_cinema_voice_prepare(voice_file,stem);
+-                    }else if(voice_file&&opening_d2&&playstr.id){
+-                        source_d2_audio_pending=playstr.id;
++                    }else if(voice_file&&(source_opening_a_voice||source_opening_bc_voice)){
++                        source_opening_audio_pending=playstr.id;
++                        source_opening_audio_part=source_opening_a_voice?0u:1u+source_opening_bc_voice_part;
+                         gk_cinema_voice_prepare(voice_file,stem);
+                     }else gk_cinema_voice_start(voice_file,stem);
+                 }
+@@ -1738,7 +1743,7 @@
+ 				playstr.active = 0;
+                 source_startup_note_stop();
+                 source_startup_audio_pending=0;
+-                source_d2_audio_pending=0;
++                source_opening_audio_pending=0;
+                 source_opening_a_voice=0;
+                 source_opening_bc_voice=0;
+                 gk_cinema_voice_stop();
+@@ -1763,12 +1768,12 @@
+ 			 * boot-time -1 sitting in strpos). */
+ 			ee_wr32(info + 20, playstr.id);
+             uint32_t position=0;
+-            /* D2's exact original talk/camera clock starts when the first
+-             * authored picture submits, not while the new map streams in.
+-             * The timeout is a diagnosable fallback, never a scene pass. */
+-            if(source_d2_audio_pending==playstr.id&&source_d2_audio_pending&&playstr.frames>=180u)
+-                source_d2_audio_release("picture-timeout");
+-            if(!source_d2_audio_pending||source_d2_audio_pending!=playstr.id)
++            /* An authored shot starts speech only after its first picture
++             * submits. Resolve missing art without deadlocking native GOAL:
++             * timeout still starts speech and is not a visual pass. */
++            if(source_opening_audio_pending==playstr.id&&source_opening_audio_pending&&playstr.frames>=180u)
++                source_opening_audio_release("picture-timeout");
++            if(!source_opening_audio_pending||source_opening_audio_pending!=playstr.id)
+                 if(!gk_cinema_voice_clock(&position))position=(playstr.frames*1024u)/60u;
+             ee_wr32(info+16,position);
+ 		}
+--- a/source/main.c
++++ b/source/main.c
+@@ -11578,6 +11578,7 @@
+ #include "native-source-world.inc"
+ #include "native-source-bridge-birth.inc"
+ bool gk_source_opening_a_position(uint32_t *out);
++void gk_source_opening_picture_submitted(unsigned part,unsigned artist);
+ bool gk_source_opening_bc_position(unsigned *part,uint32_t *out);
+ bool gk_source_intro_owns_level_boundaries(void);
+ #include "native-source-opening-target-post.inc"
+--- a/source/native-source-opening-camera.inc
++++ b/source/native-source-opening-camera.inc
+@@ -143,6 +143,7 @@
+     num_chars=keep;
+     source_white_draw=false;source_opening_up_active=false;walk_active=false;
+     cmdbufFrameDone();C3D_FrameEnd(0);projection=old_projection;
++    gk_source_opening_picture_submitted(0u,(unsigned)artist);
+     if(++source_world_frames==1)gk_logf("SOURCE OPENING A camera eye %.3f %.3f %.3f first artist %lu",
+                p->eye[0],p->eye[1],p->eye[2],(unsigned long)artist);
+     return true;
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -164,7 +164,6 @@
+     return all;
+ }
+ bool gk_source_opening_bc_position(unsigned *part,uint32_t *out);
+-void gk_source_d2_picture_submitted(unsigned part,unsigned artist);
+ static bool source_render_opening_bc(float t)
+ {
+     unsigned part;
+@@ -279,7 +278,7 @@
+     chars[2].loaded=prev2;chars[3].loaded=prev3;
+     source_white_draw=false;source_opening_up_active=false;walk_active=false;
+     cmdbufFrameDone();C3D_FrameEnd(0);projection=projection_before;
+-    gk_source_d2_picture_submitted(part,artist);
++    gk_source_opening_picture_submitted(part+1u,artist);
+     if(++source_world_frames==1)
+         gk_logf("SOURCE opening %s first authored picture artist=%u cam=%u eye=%.3f %.3f %.3f",opening_original_label[part],artist,channel,
+                 pose->eye[0],pose->eye[1],pose->eye[2]);
+
