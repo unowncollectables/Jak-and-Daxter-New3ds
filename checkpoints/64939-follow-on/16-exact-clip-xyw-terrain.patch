@@ -1,0 +1,41 @@
+diff --git a/source/native-source-training-background.inc b/source/native-source-training-background.inc
+index c6a301b..22caf98 100644
+--- a/source/native-source-training-background.inc
++++ b/source/native-source-training-background.inc
+@@ -77,17 +77,29 @@ static unsigned source_training_background_bind(void)
+ }
+ /* Same homogeneous X/Y planes as PICA, using the actual matrix chosen by
+  * the original camera. Never reject on near/far given PICA depth conventions. */
++/* Same accumulation order as Citro3D FVec4_Dot: PICA stores w,z,y,x.
++ * Compute only the three rows the homogeneous X/Y tests can observe. */
++static inline float source_clip_xyw_dot(C3D_FVec row,float x,float y,float z)
++{
++    return ((y*row.y+x*row.x)+z*row.z)+row.w;
++}
++
+ static bool source_original_cell_visible(const SourceTrainingSceneBox *box,const C3D_Mtx *clip)
+ {
+     unsigned outside=15u;
+     for(unsigned j=0;j<8;++j)
+     {
+-        const C3D_FVec c=Mtx_MultiplyFVec4(clip,FVec4_New(j&1?box->hi[0]:box->lo[0],
+-                     j&2?box->hi[1]:box->lo[1],j&4?box->hi[2]:box->lo[2],1.f));
+-        if(!(isfinite(c.x)&&isfinite(c.y)&&isfinite(c.w)))return true;
+-        const float e=fmaxf(1.f,fabsf(c.w))*.002f;
+-        outside&=(unsigned)(c.x< -c.w-e)|((unsigned)(c.x>c.w+e)<<1)|
+-                 ((unsigned)(c.y< -c.w-e)<<2)|((unsigned)(c.y>c.w+e)<<3);
++        const float x=j&1?box->hi[0]:box->lo[0];
++        const float y=j&2?box->hi[1]:box->lo[1];
++        const float z=j&4?box->hi[2]:box->lo[2];
++        const float cx=source_clip_xyw_dot(clip->r[0],x,y,z);
++        const float cy=source_clip_xyw_dot(clip->r[1],x,y,z);
++        const float cw=source_clip_xyw_dot(clip->r[3],x,y,z);
++        if(!(isfinite(cx)&&isfinite(cy)&&isfinite(cw)))return true;
++        const float aw=fabsf(cw);
++        const float e=(aw>1.f?aw:1.f)*.002f;
++        outside&=(unsigned)(cx< -cw-e)|((unsigned)(cx>cw+e)<<1)|
++                 ((unsigned)(cy< -cw-e)<<2)|((unsigned)(cy>cw+e)<<3);
+         if(!outside)return true;
+     }
+     return false;
+
