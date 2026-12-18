@@ -1,0 +1,166 @@
+--- a/source/native-source-training-background.inc
++++ b/source/native-source-training-background.inc
+@@ -12,10 +12,37 @@
+ static SourceTrainingSceneBox *source_training_draw_boxes[MAX_CHUNKS];
+ static unsigned source_training_draw_count[MAX_CHUNKS];
+ static bool source_training_cull,source_open_bc_cull;
++#ifndef JAK_TRAINING_RANGE_CULL
++#define JAK_TRAINING_RANGE_CULL 0
++#endif
++#if JAK_TRAINING_RANGE_CULL
++/* At most eight contiguous runs per draw; all are original index slices.
++   Leave blended, color-only, effect and blocker draws on the old path. */
++#define SOURCE_TRAINING_SUBRUNS_MAX 8u
++typedef struct {unsigned count; SourceTrainingSceneBox box[SOURCE_TRAINING_SUBRUNS_MAX];} SourceTrainingSubruns;
++static SourceTrainingSubruns *source_training_subruns[MAX_CHUNKS];
++
++static unsigned source_training_subrun_step(const j3d_draw *rd)
++{
++    /* 96 triangles minimum, starts still aligned as in the authored draw. */
++    const unsigned n=rd->index_count;
++    unsigned step=288u;
++    if(n>step*SOURCE_TRAINING_SUBRUNS_MAX){
++        const unsigned group_align=24u;
++        const unsigned div=group_align*SOURCE_TRAINING_SUBRUNS_MAX;
++        step=(n/div+(n%div!=0))*group_align;
++    }
++    return step;
++}
++#endif
+ static void source_training_background_clear(void)
+ {
+     memset(source_training_boxes,0,sizeof(source_training_boxes));
+     for(unsigned i=0;i<MAX_CHUNKS;++i){
++#if JAK_TRAINING_RANGE_CULL
++        free(source_training_subruns[i]);
++        source_training_subruns[i]=NULL;
++#endif
+         free(source_training_draw_boxes[i]);
+         source_training_draw_boxes[i]=NULL;
+         source_training_draw_count[i]=0;
+@@ -63,12 +90,38 @@
+             if(!boxes)continue;
+             source_training_draw_boxes[j]=boxes;
+             source_training_draw_count[j]=ch->dcount;
++#if JAK_TRAINING_RANGE_CULL
++            source_training_subruns[j]=calloc(ch->dcount,sizeof(SourceTrainingSubruns));
++#endif
+             for(unsigned d=0;d<ch->dcount;++d){
+                 const j3d_draw *rd=ch->draws+d;
+                 SourceTrainingSceneBox *box=boxes+d;
+                 box->ready=gk_terrain_range_bounds(ch->verts,ch->vcount,sizeof(vertex),
+                     ch->indices,ch->icount,rd->index_start,rd->index_count,box->lo,box->hi);
+                 ranges+=(unsigned)box->ready;
++#if JAK_TRAINING_RANGE_CULL
++                /* Allow alpha test on opaque depth-writing terrain; no blending. */
++                if(!box->ready||!source_training_subruns[j]||
++                   rd->index_count%3u||rd->index_count<576u||
++                   (rd->flags&(3u|SOURCE_TRAINING_BLOCKER|0x48000000u)))continue;
++                SourceTrainingSubruns *sub=source_training_subruns[j]+d;
++                const unsigned step=source_training_subrun_step(rd);
++                for(unsigned off=0;off<rd->index_count;){
++                    const unsigned left=rd->index_count-off;
++                    const unsigned count=left<step?left:step;
++                    if(sub->count>=SOURCE_TRAINING_SUBRUNS_MAX){sub->count=0;break;}
++                    SourceTrainingSceneBox *b=sub->box+sub->count;
++                    b->ready=gk_terrain_range_bounds(ch->verts,ch->vcount,sizeof(vertex),
++                        ch->indices,ch->icount,rd->index_start+off,count,b->lo,b->hi);
++                    if(!b->ready){sub->count=0;break;}
++                    /* Extra world-space pad on top of the stock clip epsilon
++                       for PICA's separate model-view and projection steps. */
++                    for(unsigned axis=0;axis<3;++axis){
++                        b->lo[axis]-=.125f;b->hi[axis]+=.125f;
++                    }
++                    ++sub->count;off+=count;
++                }
++#endif
+             }
+         }
+         gk_logf("SOURCE Geyser indexed terrain range bounds=%u",ranges);
+--- a/Makefile
++++ b/Makefile
+@@ -63,6 +63,9 @@
+ CFLAGS += -DJAK_QA_SMALL_HEAP=1
+ endif
+ 
++ifeq ($(JAK_TRAINING_RANGE_CULL),1)
++CFLAGS += -DJAK_TRAINING_RANGE_CULL=1
++endif
+ ifeq ($(JAK_FRAME_TRACE),1)
+ CFLAGS += -DJAK_FRAME_TRACE=1
+ endif
+--- a/source/main.c
++++ b/source/main.c
+@@ -7879,6 +7879,9 @@
+         C3D_Mtx source_clip;
+         const bool source_draw_cull=JAK_SAFE_TRAINING_DRAW_CULL&&source_training_cull&&frustum_valid;
+         unsigned source_draw_tests=0,source_draw_skip=0,source_draw_skip_tris=0;
++#if JAK_TRAINING_RANGE_CULL
++        unsigned subrun_tests=0,subrun_skip_tris=0,subrun_draws=0,subrun_stock_draws=0;
++#endif
+         if(source_open_bc_cull||source_draw_cull)Mtx_Multiply(&source_clip,&projection,&modelView);
+ 		// Build 27 (VIS): group gating is live only when the
+ 		// knob resolved on AND this level's bundle carried a
+@@ -8086,6 +8089,46 @@
+                                 }
+                             }
+                         }
++#if JAK_TRAINING_RANGE_CULL
++                        if(source_draw_cull&&authored_training_material&&
++                           source_training_subruns[c]&&d<source_training_draw_count[c]){
++                            const SourceTrainingSubruns *sub=source_training_subruns[c]+d;
++                            if(sub->count>1u){
++                                const j3d_draw *rd=ch->draws+d;
++                                const unsigned step=source_training_subrun_step(rd);
++                                unsigned offset=0,run_start=0,run_count=0;
++                                bool bound=false;
++                                ++subrun_stock_draws;
++                                for(unsigned k=0;k<=sub->count;++k){
++                                    const unsigned left=rd->index_count-offset;
++                                    const unsigned count=left<step?left:step;
++                                    if(k<sub->count)++subrun_tests;
++                                    if(k<sub->count&&source_original_cell_visible(sub->box+k,&source_clip)){
++                                        if(!run_count)run_start=offset;
++                                        run_count+=count;
++                                    }else{
++                                        subrun_skip_tris+=count/3u;
++                                        if(run_count){
++                                            if(!bound){
++                                                sourceBindTrainingMaterialTexture(rd->tex_id,rd->flags,authored_training_material);
++                                                applyDrawState(rd->flags);
++                                                bound=true;
++                                            }
++                                            /* Bound command-buffer pressure even with multiple runs. */
++                                            cmdbufGuard();
++                                            C3D_DrawElements(GPU_TRIANGLES,run_count,C3D_UNSIGNED_SHORT,
++                                                ch->indices+rd->index_start+run_start);
++                                            cull_stat_tris+=run_count/3u;
++                                            ++cull_stat_draws;++subrun_draws;
++                                            run_count=0;
++                                        }
++                                    }
++                                    offset+=count;
++                                }
++                                continue;
++                            }
++                        }
++#endif
+                         sourceBindTrainingMaterialTexture(ch->draws[d].tex_id,ch->draws[d].flags,authored_training_material);
+ 						applyDrawState(ch->draws[d].flags);
+ 						C3D_DrawElements(GPU_TRIANGLES, ch->draws[d].index_count,
+@@ -8098,9 +8141,14 @@
+ 		}
+         if(source_draw_cull){
+             static unsigned cull_report_clock;
+-            if((++cull_report_clock%120u)==1u)
++            if((++cull_report_clock%120u)==1u){
++#if JAK_TRAINING_RANGE_CULL
++                gk_logf("SOURCE Geyser subruns tests=%u skip_tris=%u stock_draws=%u draws=%u",
++                        subrun_tests,subrun_skip_tris,subrun_stock_draws,subrun_draws);
++#endif
+                 gk_logf("SOURCE Geyser terrain range reject count=%u/%u triangles=%u",
+                         source_draw_skip,source_draw_tests,source_draw_skip_tris);
++            }
+         }
+ 		cmdbufGuard(); // Build 25: the cast draws behind the same guard
+ #if defined(JAK_GPU_HEROES) && JAK_GPU_HEROES
