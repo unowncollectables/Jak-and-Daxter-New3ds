@@ -1,0 +1,216 @@
+--- a/source/native-source-opening-bc-camera.inc
++++ b/source/native-source-opening-bc-camera.inc
+@@ -58,6 +58,123 @@
+     linearFree(guard);
+     return true;
+ }
++/* Optional original tfrag draw38 sector for D2 CameraB only. The private
++ * owner builder extracts 11 stock visibility groups; the already-loaded
++ * resident texture 35 is byte-identical, including tiling and alpha. Read
++ * and validate before the D2 first picture, never at a camera boundary. */
++static uint32_t source_d2_ground_fnv(const void *bytes,size_t n)
++{
++    const uint8_t *p=bytes;
++    uint32_t v=2166136261u;
++    while(n--)v=(v^*p++)*16777619u;
++    return v;
++}
++enum { D2G_IDLE,D2G_READING,D2G_READY,D2G_FAILED,D2G_BYTES=47412 };
++static struct {
++    int state,cancel;
++    uint8_t *raw;
++    uint64_t elapsed;
++} source_d2_ground_job;
++/* Scoped separate core only. No fallback worker on the game's scheduler
++ * core, and no GSP, allocator or store writes from this worker. */
++static void source_d2_ground_read(void *unused)
++{
++    (void)unused;
++    const uint64_t start=svcGetSystemTick();
++    bool ok=false;
++    if(!__atomic_load_n(&source_d2_ground_job.cancel,__ATOMIC_ACQUIRE)){
++        FILE *f=fopen("sdmc:/jak3ds/d2-beach-ground-38.j3dl","rb");
++        if(f){
++            if(!__atomic_load_n(&source_d2_ground_job.cancel,__ATOMIC_ACQUIRE))
++                ok=fread(source_d2_ground_job.raw,1,D2G_BYTES,f)==D2G_BYTES&&fgetc(f)==EOF&&!ferror(f);
++            fclose(f);
++        }
++    }
++    source_d2_ground_job.elapsed=svcGetSystemTick()-start;
++    ok=ok&&!__atomic_load_n(&source_d2_ground_job.cancel,__ATOMIC_ACQUIRE);
++    __atomic_store_n(&source_d2_ground_job.state,ok?D2G_READY:D2G_FAILED,__ATOMIC_RELEASE);
++}
++static void source_d2_ground_reap(bool cancel)
++{
++    if(cancel)__atomic_store_n(&source_d2_ground_job.cancel,1,__ATOMIC_RELEASE);
++    const int state=__atomic_load_n(&source_d2_ground_job.state,__ATOMIC_ACQUIRE);
++    if(state==D2G_FAILED||(state==D2G_READY&&
++       __atomic_load_n(&source_d2_ground_job.cancel,__ATOMIC_ACQUIRE))){
++        free(source_d2_ground_job.raw);
++        source_d2_ground_job.raw=NULL;
++        __atomic_store_n(&source_d2_ground_job.state,D2G_IDLE,__ATOMIC_RELAXED);
++    }
++}
++static void source_d2_ground_start(unsigned artist)
++{
++    if(aff_loader_core<0||__atomic_load_n(&source_d2_ground_job.state,__ATOMIC_ACQUIRE)!=D2G_IDLE)return;
++    uint8_t *raw=malloc(D2G_BYTES);
++    if(!raw)return;
++    source_d2_ground_job.raw=raw;
++    __atomic_store_n(&source_d2_ground_job.cancel,0,__ATOMIC_RELAXED);
++    __atomic_store_n(&source_d2_ground_job.state,D2G_READING,__ATOMIC_RELAXED);
++    if(!threadCreate(source_d2_ground_read,NULL,64u*1024u,0x30,aff_loader_core,true)){
++        free(raw);
++        source_d2_ground_job.raw=NULL;
++        __atomic_store_n(&source_d2_ground_job.state,D2G_IDLE,__ATOMIC_RELAXED);
++        return;
++    }
++    gk_logf("GROUND38 async launch D1 artist=%u core=%d",artist,aff_loader_core);
++}
++static uint8_t *source_d2_ground_take(void)
++{
++    if(__atomic_load_n(&source_d2_ground_job.state,__ATOMIC_ACQUIRE)!=D2G_READY){
++        source_d2_ground_reap(true);
++        return NULL;
++    }
++    uint8_t *raw=source_d2_ground_job.raw;
++    source_d2_ground_job.raw=NULL;
++    gk_logf("GROUND38 async consume before D2 first picture ticks=%llu",
++           (unsigned long long)source_d2_ground_job.elapsed);
++    __atomic_store_n(&source_d2_ground_job.state,D2G_IDLE,__ATOMIC_RELAXED);
++    return raw;
++}
++static bool source_d2_load_original_ground(void)
++{
++    enum { nv=1292, ni=3012, slot=35, raw_bytes=47412 };
++    if(num_chunks!=9||tex_count_loaded<=slot||!textures_loaded||
++       bundle_tex[slot].width!=128||bundle_tex[slot].height!=128||
++       bundle_tex[slot].fmt!=GPU_RGBA8||bundle_tex[slot].size!=128u*128u*4u||
++       !bundle_tex[slot].data)return false;
++    uint8_t *raw=source_d2_ground_take();
++    if(!raw)return false;
++    const size_t vb=nv*sizeof(vertex),ib=ni*sizeof(u16);
++    const bool identity=28u+vb+ib+sizeof(j3d_draw)==raw_bytes&&
++        !memcmp(raw,"J3DL",4)&&rd32(raw+4)==3&&rd32(raw+8)==0&&rd32(raw+12)==1&&
++        rd32(raw+16)==nv&&rd32(raw+20)==ni&&rd32(raw+24)==1&&
++        source_d2_ground_fnv(raw,raw_bytes)==0x4d3c85a1u&&
++        source_d2_ground_fnv(bundle_tex[slot].data,128u*128u*4u)==0xfe814799u;
++    if(!identity){free(raw);return false;}
++    j3d_draw exact;
++    memcpy(&exact,raw+28u+vb+ib,sizeof exact);
++    if(exact.index_start||exact.index_count!=ni||exact.tex_id!=slot||exact.flags!=0x2605u){
++        free(raw);return false;
++    }
++    for(unsigned j=0;j<ni;++j){
++        u16 i;memcpy(&i,raw+28u+vb+j*sizeof i,sizeof i);
++        if(i>=nv){free(raw);return false;}
++    }
++    vertex *v=linearAlloc(vb);
++    u16 *index=v?linearAlloc(ib):NULL;
++    j3d_draw *draw=index?malloc(sizeof exact):NULL;
++    if(!v||!index||!draw||!source_d2_resident_reserve()){
++        if(v)linearFree(v);
++        if(index)linearFree(index);
++        free(draw);free(raw);return false;
++    }
++    memcpy(v,raw+28u,vb);memcpy(index,raw+28u+vb,ib);*draw=exact;free(raw);
++    GSPGPU_FlushDataCache(v,vb);GSPGPU_FlushDataCache(index,ib);
++    chunks[9]=(j3d_chunk){.vcount=nv,.icount=ni,.dcount=1,
++        .verts=v,.indices=index,.draws=draw,.resident=true};
++    ++num_chunks;
++    real_total_draws++;real_total_tris+=ni/3u;real_total_verts+=nv;
++    return true;
++}
+ static const unsigned opening_bc_frames[5]={1286,2601,2031,2371,1531};
+ static const unsigned opening_bc_cuts[5]={11,31,17,25,7},opening_bc_spans[5]={11,22,17,20,13};
+ static const unsigned opening_bc_count[5]={5,5,4,5,4};
+@@ -347,10 +464,12 @@
+     uint32_t ticks;
+     if(!boot_target||!gk_source_opening_bc_position(&part,&ticks)){
+         source_d2_async_reap(!gk_source_intro_owns_level_boundaries());
++        source_d2_ground_reap(!gk_source_intro_owns_level_boundaries());
+         if(!gk_source_intro_owns_level_boundaries())source_opening_eyes_clear();
+         return false;
+     }
+     source_d2_async_reap(part!=3);
++    source_d2_ground_reap(part!=2&&part!=3);
+     if(part>=5||!source_open_bc_begin(part))return false;
+     const unsigned artist=(unsigned)((uint64_t)ticks*30u/1024u);
+     if(artist>=opening_bc.h.count)return false;
+@@ -446,9 +565,13 @@
+             source_power_cell_prime_file_pose();
+             opening_d2_late_ready=source_cell_char==slot&&source_cell_file_result==1&&
+                                   source_d2_resident_reserve();
+-            gk_logf("SOURCE D2 resident native Beach geometry armed before picture artist=%u lateCell=%u",
+-                    artist,opening_d2_late_ready);
+-        }
++            if(opening_d2_late_ready)
++                (void)source_d2_load_original_ground();
++            source_d2_ground_reap(true);
++            gk_logf("SOURCE D2 resident native Beach geometry armed before picture artist=%u lateCell=%u ground38=%u",
++                    artist,opening_d2_late_ready,num_chunks==10);
++        }
++        if(part==3&&!opening_d2_resident)source_d2_ground_reap(true);
+         source_world_id=stage;source_world_frames=0;
+         if(c_closing_shot)
+             gk_logf("SOURCE original C swapped to Village and Misty shore at artist=%u",artist);
+@@ -501,6 +624,7 @@
+     const bool resident_beach=early_beach||resident_late;
+     source_d2_layer=opening_d2_resident?(resident_beach?2:1):0;
+     source_beach_sky_chunk=resident_beach?6:0;
++    source_d2_ground_active=resident_late&&channel==1&&num_chunks==10;
+     source_beach_sky_active=source_beach_movie_sky=beach_cut||early_beach;
+     source_movie_power_only=beach_cut;
+     /* The sixth slot is owned by the usual unload, but never belongs to
+@@ -511,6 +635,7 @@
+     sceneRender(cfg_draws,t);
+     if(cell_slot>=0&&!beach_cut){chars[cell_slot].loaded=cell_loaded;source_cell_char=saved_cell;}
+     source_d2_layer=source_beach_sky_chunk=0;
++    source_d2_ground_active=false;
+     source_beach_sky_active=source_beach_movie_sky=source_movie_power_only=false;
+     source_movie_power_entity=0;
+     source_open_bc_cull=false;
+@@ -518,6 +643,13 @@
+     source_white_draw=false;source_opening_up_active=false;walk_active=false;
+     cmdbufFrameDone();C3D_FrameEnd(0);projection=projection_before;
+     gk_source_opening_picture_submitted(part+1u,artist);
++    if(part==2){
++        static bool ground_started;
++        if(artist<10u)ground_started=false;
++        if(!ground_started&&artist>=1600u&&artist<1860u){
++            ground_started=true;source_d2_ground_start(artist);
++        }
++    }
+     if(part==3){
+         static bool launched8,launched9,launched11;
+         if(artist<10u)launched8=launched9=launched11=false;
+--- a/source/native-startup-coast.inc
++++ b/source/native-startup-coast.inc
+@@ -78,13 +78,14 @@
+  * Ocean/terrain remain at their original world coordinates. */
+ static bool source_beach_sky_active;
+ static bool source_movie_power_only;
++static bool source_d2_ground_active;
+ static bool source_beach_movie_sky;
+ static int source_d2_layer; /* 0 normal, 1 resident Village, 2 resident Beach */
+ static int source_beach_sky_chunk;
+ static bool source_draw_beach_sky(const C3D_Mtx *camera)
+ {
+     if(!source_beach_sky_active||
+-       num_chunks!=(source_beach_sky_chunk==6?9:3)||!textures_loaded||
++       (source_beach_sky_chunk==6?(num_chunks!=9&&num_chunks!=10):num_chunks!=3)||!textures_loaded||
+        !tex_count_loaded)return false;
+     const j3d_chunk *ch=chunks+source_beach_sky_chunk;
+     if(ch->vcount!=42431u||ch->icount!=270336u||
+--- a/source/main.c
++++ b/source/main.c
+@@ -7884,7 +7884,8 @@
+ 				}
+ 		}
+         const int c_begin=source_d2_layer==2?6:0;
+-        const int c_end=source_d2_layer==1?6:num_chunks;
++        const int c_end=source_d2_layer==1?6:
++            (source_d2_layer==2&&!source_d2_ground_active?9:num_chunks);
+ 		for (int rep = 0; rep < cfg_repeat; rep++)
+ 		{
+ 			for (int c = c_begin; c < c_end; c++)
