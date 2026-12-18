@@ -1,0 +1,15 @@
+--- a/source/native-hero-gpu.inc
++++ b/source/native-hero-gpu.inc
+@@ -150,6 +150,11 @@
+         if(eye>=0)source_hero_eye_draws|=1u<<eye;
+     }
+     C3D_BindProgram(&program);
++    static unsigned issued_hero_mask;
++    if(!(issued_hero_mask&(1u<<id))){
++        issued_hero_mask|=1u<<id;
++        gk_logf("SOURCE Training native GPU hero draw actor=%u groups=%u ranges=%u",id,m->ng,m->nr);
++    }
+     *C3D_GetAttrInfo()=old;
+     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_projection,&projection);
+     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,hero_skin_view);
+
