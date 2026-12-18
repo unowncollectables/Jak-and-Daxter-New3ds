@@ -1,0 +1,84 @@
+--- a/source/native-source-training-power-cell.inc
++++ b/source/native-source-training-power-cell.inc
+@@ -243,3 +243,66 @@
+     if(only&&!drew)source_power_cell_film_draw(only,camera);
+     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_modelView,camera);
+ }
++
++/* Recover only an empty native Training Cell joint from the original idle clip. */
++uint32_t gk_source_cell_joint_matrix(uint32_t prim,uint32_t stock)
++{
++    if(source_cell_char<0||!source_vs_span(stock,64u)||
++       !source_hero_channel_typed(prim,72u,"collide-shape-prim-sphere")||gk_ee_base[prim+8u]!=3u||
++       source_vs_word(prim+28u)!=0x40u||source_vs_word(prim+60u)!=0x10u)return 0;
++    for(unsigned i=0;i<16u;++i)if(source_vs_word(stock+4u*i)&0x7fffffffu)return 0;
++    if((source_vs_word(prim+44u)|source_vs_word(prim+48u)|source_vs_word(prim+52u))&0x7fffffffu||
++       source_vs_word(prim+56u)!=0x4599999au)return 0;
++    const uint32_t shape=source_vs_word(prim),owner=source_vs_word(shape+136u);
++    if(!source_hero_channel_typed(shape,160u,"collide-shape-moving")||
++       source_vs_word(shape+156u)!=prim||
++       !source_hero_channel_typed(owner,124u,"fuel-cell")||source_vs_word(owner+108u)!=shape)return 0;
++    const uint32_t ent=source_vs_word(owner+48u),link=source_vs_word(ent+20u),level=source_vs_word(link+16u);
++    if(!source_hero_channel_typed(ent,56u,"entity-actor")||
++       !source_vs_span(link,64u)||source_vs_word(link+8u)!=ent||source_vs_word(link+12u)!=owner||
++       source_vs_word(ent+44u)!=source_vs_word(link+60u)||source_vs_word(ent+44u)!=18827u||
++       !source_hero_channel_typed(level,284u,"level")||
++       source_vs_word(level)!=source_lv_symbol("training")||source_vs_word(level+16u)!=source_lv_symbol("active"))return 0;
++    const uint32_t nodes=source_vs_word(owner+112u);
++    if(!source_hero_channel_typed(nodes,128u,"cspace-array")||source_vs_word(nodes)<=3u||
++       source_vs_word(nodes+4u)<=3u||source_vs_word(nodes+28u+3u*32u)!=stock)return 0;
++    char clip[64]=""; float phase=0.f;
++    const bool have=source_hero_channel(owner,clip,&phase);
++    if(!have||strcmp(clip,"fuel-cell-idle"))return 0;
++    const Char *ch=chars+source_cell_char;
++    if(strcmp(ch->clip,clip)||ch->joints!=10||ch->frames!=31||ch->K!=8||!ch->tq||
++       ch->parent[2]!=2||ch->parent[3]!=3||!ch->fm_have_fixed[0]||!ch->fm_have_fixed[1]||
++       ch->fm_frame[0]||ch->fm_frame[1]||phase>=32.f)return 0;
++    for(unsigned i=0;i<16u;++i)
++        if(ch->fm_fixed[1][i]!=(i%5u==0u?1.f:0.f))return 0;
++    phase=fminf(phase,30.999f);
++    const unsigned a=(unsigned)phase,b=(a+1u)%31u;
++    const float f=phase-a;
++    float accum[16];mIdent(accum);
++    for(unsigned k=0;k<2u;++k){
++        const float *A=ch->tq+((size_t)a*8u+k)*10u,*B=ch->tq+((size_t)b*8u+k)*10u;
++        const float sign=(A[3]*B[3]+A[4]*B[4]+A[5]*B[5]+A[6]*B[6])<0.f?-1.f:1.f;
++        float v[10],L[16],next[16];
++        for(unsigned i=0;i<10u;++i)v[i]=A[i]*(1.f-f)+(i>=3u&&i<7u?sign*B[i]:B[i])*f;
++        const float norm=sqrtf(v[3]*v[3]+v[4]*v[4]+v[5]*v[5]+v[6]*v[6]);
++        if(!(norm>.000001f)||!isfinite(norm))return 0;
++        for(unsigned i=3u;i<7u;++i)v[i]/=norm;
++        tqLocal(L,v);mMul(next,accum,L);memcpy(accum,next,sizeof accum);
++    }
++    float root[10],W[16];
++    memcpy(root,gk_ee_base+shape+12u,12u);memcpy(root+3,gk_ee_base+shape+28u,16u);
++    memcpy(root+7,gk_ee_base+shape+44u,12u);
++    const float norm=sqrtf(root[3]*root[3]+root[4]*root[4]+root[5]*root[5]+root[6]*root[6]);
++    if(!(norm>.85f&&norm<1.15f))return 0;
++    for(unsigned i=3u;i<7u;++i)root[i]/=norm;
++    for(unsigned i=0;i<3u;++i)if(!isfinite(root[i])||fabsf(root[i])>1.e8f||
++        !(root[7u+i]>.015f&&root[7u+i]<8.f))return 0;
++    if(root[0]==0.f&&root[1]==0.f&&root[2]==0.f)return 0;
++    tqLocal(W,root);
++    const float x=accum[3]*4096.f,y=accum[7]*4096.f,z=accum[11]*4096.f;
++    if(!isfinite(x)||!isfinite(y)||!isfinite(z)||x*x+y*y+z*z>4096.f*4096.f)return 0;
++    static float mat[16] __attribute__((aligned(16)));
++    mat[0]=mat[5]=mat[10]=mat[15]=1.f;
++    for(unsigned i=0;i<3u;++i)mat[12u+i]=W[4u*i]*x+W[4u*i+1u]*y+W[4u*i+2u]*z+W[4u*i+3u];
++    return (uint32_t)((uintptr_t)mat-(uintptr_t)gk_ee_base);
++}
+--- a/source/gk-rope-foreground.c
++++ b/source/gk-rope-foreground.c
+@@ -120,7 +120,11 @@
+     if(!rigid_pose(a,mat,pose)){
+         extern uint32_t gk_source_punch_hand_matrix(uint32_t,uint32_t);
+         const uint32_t hand=gk_source_punch_hand_matrix(a,mat);
+-        return hand?hand:mat;
++        if(hand)return hand;
++        /* Only the verified Training Cell's missing joint has this recovery. */
++        extern uint32_t gk_source_cell_joint_matrix(uint32_t,uint32_t);
++        const uint32_t cell=gk_source_cell_joint_matrix(a,mat);
++        return cell?cell:mat;
+     }
+     static unsigned repairs;
+     if(++repairs==1u||!(repairs&32767u))
