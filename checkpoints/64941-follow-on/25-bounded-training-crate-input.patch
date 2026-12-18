@@ -1,0 +1,200 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -5457,25 +5457,10 @@
+ 	return false;
+ }
+ 
+-static bool loadMercFor(Char* ch, const char* path, const char* modelname)
+-{
+-	FILE* f = fopen(path, "rb");
+-	if (!f)
+-		return mercLoadFail(modelname, "open", 0, 0, 0);
+-	fseek(f, 0, SEEK_END);
+-	long fsize = ftell(f);
+-	fseek(f, 0, SEEK_SET);
+-	u8* buf = (u8*)malloc((size_t)fsize);
+-	if (!buf || fread(buf, 1, (size_t)fsize, f) != (size_t)fsize)
+-	{
+-		free(buf);
+-		fclose(f);
+-		return mercLoadFail(modelname, "filebuf", 0, 0, 0);
+-	}
+-	fclose(f);
++static bool loadMercForBytes(Char* ch,const u8* buf,size_t fsize,const char* modelname)
++{
+ 	if (fsize < 12 || memcmp(buf, "J3DM", 4) != 0 || rd32(buf + 4) != 1)
+ 	{
+-		free(buf);
+ 		return mercLoadFail(modelname, "header", 0, 0, 0);
+ 	}
+ 	u32 nmodels = rd32(buf + 8);
+@@ -5510,7 +5495,6 @@
+ 				ch->idx = NULL;
+ 				free(ch->draws);
+ 				ch->draws = NULL;
+-				free(buf);
+ 				return mercLoadFail(modelname, "alloc-src-idx-draws",
+ 					vc, ic, dc);
+ 			}
+@@ -5539,7 +5523,6 @@
+ 				ch->idx = NULL;
+ 				free(ch->draws);
+ 				ch->draws = NULL;
+-				free(buf);
+ 				return mercLoadFail(modelname, "layout", vc, ic, dc);
+ 			}
+ 			// Build 24 (skinning round 3, BUCKET stage): bone-sort
+@@ -5577,7 +5560,6 @@
+ 				free(ch->draws);
+ 				ch->draws = NULL;
+ 				skinopt_layout_free(&ch->layout);
+-				free(buf);
+ 				return mercLoadFail(modelname, "alloc-pos",
+ 					vc, ic, dc);
+ 			}
+@@ -5592,7 +5574,6 @@
+ 				free(ch->draws);
+ 				ch->draws = NULL;
+ 				skinopt_layout_free(&ch->layout);
+-				free(buf);
+ 				return mercLoadFail(modelname, "alloc-sbuf",
+ 					vc, ic, dc);
+ 			}
+@@ -5609,7 +5590,6 @@
+ 				free(ch->draws);
+ 				ch->draws = NULL;
+ 				skinopt_layout_free(&ch->layout);
+-				free(buf);
+ 				return mercLoadFail(modelname, "alloc-newslot",
+ 					vc, ic, dc);
+ 			}
+@@ -5633,11 +5613,30 @@
+ 		}
+ 		off += sizeof(merc_vert) * vc + sizeof(u16) * ic + sizeof(merc_draw) * dc;
+ 	}
+-	free(buf);
+ 	ch->loaded = found;
+ 	if (!found)
+ 		return mercLoadFail(modelname, "notfound", 0, 0, 0);
+ 	return found;
++}
++static bool loadMercFor(Char* ch, const char* path, const char* modelname)
++{
++	FILE* f = fopen(path, "rb");
++	if (!f)
++		return mercLoadFail(modelname, "open", 0, 0, 0);
++	fseek(f, 0, SEEK_END);
++	long fsize = ftell(f);
++	fseek(f, 0, SEEK_SET);
++	u8* buf = fsize>0 ? (u8*)malloc((size_t)fsize) : NULL;
++	if (!buf || fread(buf, 1, (size_t)fsize, f) != (size_t)fsize)
++	{
++		free(buf);
++		fclose(f);
++		return mercLoadFail(modelname, "filebuf", 0, 0, 0);
++	}
++	fclose(f);
++    const bool ok=loadMercForBytes(ch,buf,(size_t)fsize,modelname);
++    free(buf);
++    return ok;
+ }
+ // ---- Small mat4 helpers (row-major, v' = M v, column vectors) --------------
+ static void mIdent(float* m)
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -80,11 +80,11 @@
+     return isfinite(out[0])&&isfinite(out[1])&&isfinite(out[2]);
+ }
+ static bool source_vs_side(unsigned v){return v>=8&&v<=1024&&!(v&(v-1u));}
+-static bool source_world_inline_textures(const char *name,Char *model)
++static bool source_world_atlas_load(const char *name,Char *model,FILE *view)
+ {
+     char path[96];
+     snprintf(path,sizeof(path),"sdmc:/jak3ds/%s",name);
+-    FILE *f=fopen(path,"rb");
++    FILE *f=view ? view : fopen(path,"rb");
+     if(!f)return false;
+     char magic[4];
+     u32 vers,count;
+@@ -136,6 +136,15 @@
+     }
+     textures_loaded=true;
+     return true;
++}
++static bool source_world_inline_textures(const char *name,Char *model)
++{
++    return source_world_atlas_load(name,model,NULL);
++}
++static bool crate_atlas_stream(const u8 *bytes,size_t size,const char *name,Char *model)
++{
++    FILE *view=fmemopen((void *)bytes,size,"rb");
++    return view && source_world_atlas_load(name,model,view);
+ }
+ static unsigned source_hero_count;
+ static const char*const source_hero_suffix[]={
+--- a/source/native-source-training-crates.inc
++++ b/source/native-source-training-crates.inc
+@@ -16,6 +16,37 @@
+         {"sdmc:/jak3ds/crate-iron-lod0.j3dm","sdmc:/jak3ds/crate-iron-lod0.j3da",
+          "crate-iron-lod0.j3dl","crate-iron-lod0",492,278*3,6},
+     };
++    static const size_t expected[6]={22625u,646u,27417u,646u,112900u,36028u};
++    static const u32 pinned[6]={0x22160f99u, 0xd9d0d242u, 0xa5441bdcu, 0x93e18bc7u, 0x827018dcu, 0x2f115e94u};
++    /* Optional owner-local stock inputs, validated completely before use.
++       Legacy packages keep the same individual-file path. */
++    size_t packed_size=0;
++    u8 *packet=NULL;
++    FILE *file=fopen("sdmc:/jak3ds/training-crates.cpq","rb");
++    if(file) {
++        if(!fseek(file,0,SEEK_END)&&ftell(file)==200314L&&!fseek(file,0,SEEK_SET)) {
++            packet=malloc(200314u);
++            if(packet)packed_size=fread(packet,1,200314u,file);
++        }
++        fclose(file);
++    }
++    const u8 *chunk[6]={0};
++    bool accepted_pack=packet&&packed_size==200314u&&!memcmp(packet,"CPQ2",4);
++    for(unsigned i=0,off=52;accepted_pack&&i<6;++i){
++        const size_t len=expected[i];
++        if(rd32(packet+4u+8u*i)!=len||rd32(packet+8u+8u*i)!=pinned[i]||len>packed_size-off){
++            accepted_pack=false;break;
++        }
++        // Verify the exact asset before any code trusts its existing loader formats.
++        u32 crc=0xffffffffu;
++        for(size_t j=0;j<len;++j){
++            crc^=packet[off+j];
++            for(unsigned k=0;k<8;++k)crc=(crc>>1)^((0u-(crc&1u))&0xedb88320u);
++        }
++        if((crc^0xffffffffu)!=pinned[i]){accepted_pack=false;break;}
++        chunk[i]=packet+off;
++        off+=(unsigned)len;
++    }
+     for(unsigned i=0;i<SOURCE_CRATE_TYPES;++i) {
+         source_crate_slots[i]=-1;
+         source_crate_draw_seen[i]=false;
+@@ -29,13 +60,18 @@
+         c->t_override_on=true;
+         mIdent(c->invmain);
+         mIdent(c->attach_off);
+-        if(loadMercFor(c,content[i].mesh,content[i].name)&&
+-           loadAnimFor(c,content[i].animation,"crate-idle")&&c->frames==1&&
+-           c->joints==3&&c->bones==4&&!strcmp(c->clip,"crate-idle")&&
+-           c->vcount==content[i].vertices&&c->icount==content[i].indices&&
+-           c->dcount==content[i].draw_groups&&source_world_inline_textures(content[i].atlas,c))
+-            source_crate_slots[i]=slot;
+-    }
++        const bool mesh=accepted_pack
++            ? loadMercForBytes(c,chunk[2u*i],expected[2u*i],content[i].name)
++            : loadMercFor(c,content[i].mesh,content[i].name);
++        const bool anim=mesh&&(accepted_pack
++            ? loadAnimForBytes(c,chunk[2u*i+1u],expected[2u*i+1u],"crate-idle")
++            : loadAnimFor(c,content[i].animation,"crate-idle"));
++        if(anim&&c->frames==1&&c->joints==3&&c->bones==4&&!strcmp(c->clip,"crate-idle")&&
++           c->vcount==content[i].vertices&&c->icount==content[i].indices&&c->dcount==content[i].draw_groups&&
++           ((accepted_pack&&crate_atlas_stream(chunk[4u+i],expected[4u+i],content[i].atlas,c))||
++            source_world_inline_textures(content[i].atlas,c)))source_crate_slots[i]=slot;
++    }
++    free(packet);
+ }
+ 
+ /* Original Geyser Rock Scout Flies are children of their own iron crates
