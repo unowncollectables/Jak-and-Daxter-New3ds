@@ -1,0 +1,41 @@
+--- a/source/gklite_dgo.c
++++ b/source/gklite_dgo.c
+@@ -212,6 +212,20 @@
+ 		n -= chunk;
+ 	}
+ 	return 0;
++}
++
++/* Use the same stock guest-write frontier if a single large request
++ * reaches EOF: the last incomplete 32 KiB bounce was never committed. */
++static int read_d2_str_chunk_to_ee(FILE *f,uint32_t addr,uint32_t size)
++{
++    if(size>256u*1024u)return read_to_ee(f,addr,size);
++    uint8_t *copy=malloc(size);
++    if(!copy)return read_to_ee(f,addr,size);
++    const size_t got=fread(copy,1,size,f);
++    const size_t committed=(got==size)?got:(got/DGO_BOUNCE)*DGO_BOUNCE;
++    if(committed)memcpy(gk_ee_base+addr,copy,committed);
++    free(copy);
++    return got==size?0:-1;
+ }
+ 
+ static int read_to_host(FILE* f, uint8_t* dst, uint32_t n)
+@@ -1616,6 +1630,7 @@
+         const bool cached=chunk>=0&&gk_startup_str_read(file_name,chunk,addr,maxlen,&delivered);
+         FILE* f=cached?NULL:str_open_chunk_file(file_name);
+         int ok=delivered!=0;
++        const bool d2_contiguous=(chunk==9||chunk==10)&&!strcmp(file_name,"SAISD2.STR");
+ 		if (f && addr && addr < GK_EE_SIZE)
+ 		{
+ 			if (chunk >= 0)
+@@ -1629,7 +1644,8 @@
+ 					if (size && size <= maxlen &&
+ 					    addr + size <= GK_EE_SIZE &&
+ 					    fseek(f, (long)sector * 2048L, SEEK_SET) == 0 &&
+-					    read_to_ee(f, addr, size) == 0)
++					    (d2_contiguous?read_d2_str_chunk_to_ee(f,addr,size):
++					                   read_to_ee(f,addr,size))==0)
+ 					{
+ 						delivered = size;
+ 						ok = 1;
