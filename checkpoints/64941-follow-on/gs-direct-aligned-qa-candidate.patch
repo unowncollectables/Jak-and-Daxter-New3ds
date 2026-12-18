@@ -1,0 +1,35 @@
+--- a/source/gs_ps2.c
++++ b/source/gs_ps2.c
+@@ -563,11 +563,28 @@
+ {
+ 	gs_frame* f = gs.out;
+ 	if ((uint64_t)a + (uint64_t)qwc * 16u > ee_size) { f->dma_bad++; return 0; }
+-	for (uint32_t i = 0; i < qwc * 4u; i++)
+-	{
+-		uint32_t w = ee_word(ee, ee_size, a + i * 4u);
+-		b84_seg_hash = b84_fnv_word(b84_seg_hash, w); /* payload words only */
++	const uint32_t words = qwc * 4u;
++	for (uint32_t i = 0; i < words;)
++	{
++		/* Payload was checked as one span.  With an empty, aligned
++		 * DIRECT buffer, these are exactly the next four VIF words.
++		 * Retain the original rolling hash and GIF callback ordering. */
++		if (vif.direct_qw && !vif.skip_words && !vif.qn && !vif.wpos && words-i>=4u)
++		{
++			memcpy(vif.qbuf, ee+a+i*4u, sizeof(vif.qbuf));
++			for (unsigned j=0; j<4; ++j)
++				b84_seg_hash = b84_fnv_word(b84_seg_hash, vif.qbuf[j]);
++			gif_qword(vif.qbuf);
++			++f->vif_direct_qw;
++			--vif.direct_qw;
++			i += 4;
++			continue;
++		}
++		uint32_t w;
++		memcpy(&w, ee+a+i*4u, sizeof(w));
++		b84_seg_hash = b84_fnv_word(b84_seg_hash, w);
+ 		vif_word(w);
++		++i;
+ 	}
+ 	b84_seg_bytes += (uint64_t)qwc * 16u;
+ 	f->dma_qw += qwc;
