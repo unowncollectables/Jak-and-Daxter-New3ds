@@ -1,0 +1,128 @@
+--- a/Makefile
++++ b/Makefile
+@@ -66,6 +66,9 @@
+ ifeq ($(JAK_TRAINING_RANGE_CULL),1)
+ CFLAGS += -DJAK_TRAINING_RANGE_CULL=1
+ endif
++ifeq ($(JAK_TRAINING_RANGE_PLANES),1)
++CFLAGS += -DJAK_TRAINING_RANGE_PLANES=1
++endif
+ ifeq ($(JAK_FRAME_TRACE),1)
+ CFLAGS += -DJAK_FRAME_TRACE=1
+ endif
+--- a/source/native-source-training-background.inc
++++ b/source/native-source-training-background.inc
+@@ -157,3 +157,88 @@
+     }
+     return false;
+ }
++
++#ifndef JAK_TRAINING_RANGE_PLANES
++#define JAK_TRAINING_RANGE_PLANES 0
++#endif
++#if JAK_TRAINING_RANGE_CULL && JAK_TRAINING_RANGE_PLANES
++/* Support corners are witnesses for visibility. An opposite conclusion uses
++ * either an outward arithmetic bound or the original eight-corner loop. */
++typedef struct {
++    C3D_FVec rows[4];
++    float guard[4];
++    unsigned min_corner[4], w_min, w_max;
++    bool ready;
++} SourceRangePlanes;
++static inline unsigned source_range_plane_min_corner(C3D_FVec p)
++{
++    return (unsigned)(p.x<0.f)|((unsigned)(p.y<0.f)<<1)|((unsigned)(p.z<0.f)<<2);
++}
++static inline float source_range_plane_l1(C3D_FVec p)
++{
++    return 4096.f*(fabsf(p.x)+fabsf(p.y)+fabsf(p.z))+fabsf(p.w);
++}
++static void source_range_planes_bind(SourceRangePlanes *out,const C3D_Mtx *clip)
++{
++    out->ready=true;
++    const C3D_FVec w=clip->r[3];
++    out->w_min=source_range_plane_min_corner(w); out->w_max=7u^out->w_min;
++    for(unsigned k=0;k<4;++k){
++        const C3D_FVec a=clip->r[k>>1]; const float m=(k&1u)?1.f:-1.f;
++        /* CPU float32 forward error for both dot-product forms plus the
++           plane coefficients, stock epsilon and one final add/compare. */
++        out->guard[k]=(1.f+source_range_plane_l1(a)+source_range_plane_l1(w))*
++                      (32.f*0x1p-23f);
++        C3D_FVec p=FVec4_New(m*a.x-w.x,m*a.y-w.y,m*a.z-w.z,m*a.w-w.w);
++        out->rows[k]=p; out->min_corner[k]=source_range_plane_min_corner(p);
++        if(!isfinite(out->guard[k])||!isfinite(source_range_plane_l1(p)))out->ready=false;
++    }
++}
++static inline float source_range_corner_dot(C3D_FVec row,const SourceTrainingSceneBox *box,unsigned j)
++{
++    return source_clip_xyw_dot(row,j&1?box->hi[0]:box->lo[0],
++        j&2?box->hi[1]:box->lo[1],j&4?box->hi[2]:box->lo[2]);
++}
++static inline unsigned source_range_corner_mask(const SourceTrainingSceneBox *box,const C3D_Mtx *clip,unsigned j)
++{
++    const float cx=source_range_corner_dot(clip->r[0],box,j),
++                cy=source_range_corner_dot(clip->r[1],box,j),
++                cw=source_range_corner_dot(clip->r[3],box,j);
++    if(!(isfinite(cx)&&isfinite(cy)&&isfinite(cw)))return 0;
++    const float aw=fabsf(cw);
++    const float e=(aw>1.f?aw:1.f)*.002f;
++    return (unsigned)(cx< -cw-e)|((unsigned)(cx>cw+e)<<1)|
++           ((unsigned)(cy< -cw-e)<<2)|((unsigned)(cy>cw+e)<<3);
++}
++static bool source_range_plane_visible(const SourceTrainingSceneBox *box,const C3D_Mtx *clip,
++                                       const SourceRangePlanes *p)
++{
++    unsigned outside=source_range_corner_mask(box,clip,0);
++    if(!outside)return true; /* Exact original corner witness. */
++    if(!p->ready)return source_original_cell_visible(box,clip);
++    unsigned todo=outside, evaluated=1u;
++    while(todo&outside){
++        const unsigned k=(unsigned)__builtin_ctz(todo&outside);
++        todo &= ~(1u<<k);
++        const unsigned corner=p->min_corner[k];
++        if(!(evaluated&(1u<<corner))){
++            outside &= source_range_corner_mask(box,clip,corner);
++            if(!outside)return true; /* Exact corner witnesses. */
++            evaluated |= 1u<<corner;
++        }
++    }
++    /* For known finite Geyser extents only. Otherwise no analytic rejection. */
++    for(unsigned q=0;q<3;++q)
++        if(!(box->lo[q]>=-4096.f&&box->hi[q]<=4096.f))
++            return source_original_cell_visible(box,clip);
++    const float w0=source_range_corner_dot(clip->r[3],box,p->w_min),
++                w1=source_range_corner_dot(clip->r[3],box,p->w_max);
++    const float e=fmaxf(1.f,fmaxf(fabsf(w0),fabsf(w1)))*.002f;
++    while(outside){
++        unsigned k=(unsigned)__builtin_ctz(outside); outside&=outside-1;
++        const float margin=source_range_corner_dot(p->rows[k],box,p->min_corner[k]);
++        if(margin>e+p->guard[k])return false; /* Every original corner rejects. */
++    }
++    return source_original_cell_visible(box,clip);
++}
++#endif
+--- a/source/main.c
++++ b/source/main.c
+@@ -7883,6 +7883,10 @@
+         unsigned subrun_tests=0,subrun_skip_tris=0,subrun_draws=0,subrun_stock_draws=0;
+ #endif
+         if(source_open_bc_cull||source_draw_cull)Mtx_Multiply(&source_clip,&projection,&modelView);
++#if JAK_TRAINING_RANGE_CULL && JAK_TRAINING_RANGE_PLANES
++        SourceRangePlanes range_planes;
++        if(source_draw_cull)source_range_planes_bind(&range_planes,&source_clip);
++#endif
+ 		// Build 27 (VIS): group gating is live only when the
+ 		// knob resolved on AND this level's bundle carried a
+ 		// valid trailer AND the frustum is armed.
+@@ -8103,7 +8107,11 @@
+                                     const unsigned left=rd->index_count-offset;
+                                     const unsigned count=left<step?left:step;
+                                     if(k<sub->count)++subrun_tests;
++#if JAK_TRAINING_RANGE_PLANES
++                                    if(k<sub->count&&source_range_plane_visible(sub->box+k,&source_clip,&range_planes)){
++#else
+                                     if(k<sub->count&&source_original_cell_visible(sub->box+k,&source_clip)){
++#endif
+                                         if(!run_count)run_start=offset;
+                                         run_count+=count;
+                                     }else{
