@@ -1,0 +1,11 @@
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -766,5 +766,8 @@
+ #endif
+     cmdbufFrameDone();
+     C3D_FrameEnd(0);
++    if(first && stage==TRAIN)
++        gk_logf("TRAINHEAP first-world-submit linear_free_bytes=%lu",
++                (unsigned long)linearSpaceFree());
+     walk_active=false;
+     ++source_world_frames;
