@@ -1,0 +1,12 @@
+TRAINPERF frame=1606 n=120 over33=120 cadence_us=166854 worst_us=200741 goal_us=12354 audio_us=147 world_us=155147 acquire_us=148503
+TRAINQUEUE frame=1606 n=120 vblank_us=8482 fence_us=140020 prev_queue_us=161662 terrain_tris=321277 terrain_draws=537 cmd_words=37072
+TRAINPERF frame=1726 n=120 over33=120 cadence_us=190241 worst_us=202128 goal_us=11671 audio_us=115 world_us=178584 acquire_us=171984
+TRAINQUEUE frame=1726 n=120 vblank_us=8717 fence_us=163266 prev_queue_us=184752 terrain_tris=328584 terrain_draws=533 cmd_words=36697
+TRAINPERF frame=1846 n=120 over33=120 cadence_us=202166 worst_us=202972 goal_us=12245 audio_us=15 world_us=189789 acquire_us=183474
+TRAINQUEUE frame=1846 n=120 vblank_us=8327 fence_us=175146 prev_queue_us=196451 terrain_tris=310052 terrain_draws=503 cmd_words=36745
+TRAINPERF frame=1966 n=120 over33=120 cadence_us=202112 worst_us=207184 goal_us=12519 audio_us=17 world_us=189488 acquire_us=183026
+TRAINQUEUE frame=1966 n=120 vblank_us=7965 fence_us=175060 prev_queue_us=196377 terrain_tris=310113 terrain_draws=511 cmd_words=37104
+TRAINPERF frame=2086 n=120 over33=120 cadence_us=198088 worst_us=211566 goal_us=14729 audio_us=27 world_us=183258 acquire_us=176707
+TRAINQUEUE frame=2086 n=120 vblank_us=7729 fence_us=168978 prev_queue_us=191969 terrain_tris=299250 terrain_draws=488 cmd_words=36266
+TRAINPERF frame=2206 n=120 over33=120 cadence_us=210265 worst_us=213100 goal_us=11823 audio_us=17 world_us=198263 acquire_us=192026
+TRAINQUEUE frame=2206 n=120 vblank_us=8249 fence_us=183777 prev_queue_us=204862 terrain_tris=273973 terrain_draws=416 cmd_words=32576

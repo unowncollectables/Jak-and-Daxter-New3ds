@@ -1,0 +1,26 @@
+; Prototype exact staged sparse perspective for finite Training terrain.
+.fvec projection[4], modelView[4], sparseScale
+.constf myconst(0.0, 1.0, 0.0, 0.0)
+.alias ones myconst.yyyy
+.out outpos position
+.out outtc0 texcoord0
+.out outclr color
+.alias inpos v0
+.alias intex v1
+.alias inclr v2
+.proc main
+    mov r0.xyz, inpos
+    mov r0.w, ones
+    dp4 r1.x, modelView[0], r0
+    dp4 r1.y, modelView[1], r0
+    dp4 r1.z, modelView[2], r0
+    dp4 r1.w, modelView[3], r0
+    ; Keep the original ordered dot for projection Z.
+    dp4 outpos.z, projection[2], r1
+    ; Perspective X = Py*Y, Y = Px*X, W = -Z. One lane-masked multiply.
+    mul outpos.xyw, sparseScale, r1.yxxz
+    mov outtc0, intex
+    mov outclr.xyz, inclr
+    mov outclr.w, ones
+    end
+.end
