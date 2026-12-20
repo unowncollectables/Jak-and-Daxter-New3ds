@@ -30,7 +30,7 @@ Rock frames) and the meaning of the trace fields in patch 31:
 | cadence | 194.954 ms | one loop iteration (5.129 FPS) |
 | `vblank_us` | 8.245 ms | `C3D_FrameSync()` before the queue wait |
 | `fence_us` ("residual Begin") | 167.708 ms | `C3D_FrameBegin(0)` = `C3Di_WaitAndClearQueue(-1)`: the CPU idles until the previous frame's P3D and display transfer finish |
-| `prev_queue_us` | 189.346 ms | `C3D_GetDrawingTime()`: GPU time of the previous queue |
+| `prev_queue_us` | 189.346 ms | `C3D_GetDrawingTime()`: completion time of the previous queue |
 | remainder | ~19 ms | everything the CPU does per frame |
 
 `fence_us` is the CPU waiting on the GPU queue. The queue's completion time
@@ -89,7 +89,7 @@ of the mip build.
 ## Astra's prototypes
 
 - **Graphics-queue lifecycle / display owner, hot-pending, cold publication:**
-  reorganise who submits and when. With the GPU busy 189 ms and the CPU
+  reorganise who submits and when. With the GPU queue taking ~189 ms and the CPU
   ~19 ms, the CPU is already fully hidden, so these cannot raise FPS now.
   Keep off.
 - **Fetch locality / vertex remap:** models 44% fewer vertex cache touches,
