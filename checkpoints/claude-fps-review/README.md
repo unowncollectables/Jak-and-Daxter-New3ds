@@ -8,8 +8,9 @@ patches, the Phase 0 hardware verdicts and citro3d at the pinned commit
 
 ## Bottom line
 
-Geyser Rock is GPU-bound, not CPU-bound. The GPU spends about 189 ms on
-each frame. The CPU (GOAL threads, audio, world prep, command building)
+Geyser Rock is GPU-bound, not CPU-bound. Each frame's GPU queue takes
+about 189 ms to complete (drawing, display transfer and relay together; the
+log can't separate them). The CPU (GOAL threads, audio, world prep, command building)
 needs only about 20 ms and already overlaps the GPU. Shaving CPU work,
 reordering the queue or pipelining submission cannot raise the frame rate
 until the GPU's own work per frame falls.
@@ -32,8 +33,9 @@ Rock frames) and the meaning of the trace fields in patch 31:
 | `prev_queue_us` | 189.346 ms | `C3D_GetDrawingTime()`: GPU time of the previous queue |
 | remainder | ~19 ms | everything the CPU does per frame |
 
-`fence_us` is the CPU waiting on the GPU. The GPU queue time (189 ms) is
-almost the whole cadence; the CPU's ~19 ms hides inside it.
+`fence_us` is the CPU waiting on the GPU queue. The queue's completion time
+(189 ms, which overlaps the next frame's CPU work, so it doesn't add to the
+cadence) is almost the whole frame; the CPU's ~19 ms hides inside it.
 
 ## Why geometry alone does not explain it
 
@@ -46,7 +48,7 @@ texture was a 64x64 RGBA8 checker (16 KiB, always in the texture cache).
 |---|---:|---:|---:|
 | Phase 0 repeat=3 | 193,212 | 306 | 22.85 ms |
 | Phase 0 repeat=6 | 386,424 | 612 | 44.48 ms |
-| 64945 Geyser Rock | ~317,000 terrain + heroes, water, sky | ~630 | 189 ms GPU |
+| 64945 Geyser Rock | ~300,000-330,000 terrain + heroes, water, sky | ~420-540 terrain | ~189 ms queue |
 
 Repeat=6 also drew every triangle six times over the same pixels, so it
 already carried heavy overdraw and rasterization. Scaled from that ladder,
@@ -55,25 +57,26 @@ Something else costs about 140-150 ms.
 
 ## What differs: the textures
 
-`source_world_atlas_load` (Training atlas `training-full-tfrag.j3dl`):
-
-- requires `mip==0` and loads each texture with `C3D_TexInit` (one level,
-  `linearAlloc`, so FCRAM, not VRAM);
-- accepts sizes up to 1024x1024 and up to 10 MiB in total, RGBA8 (4 bytes
-  per texel) or RGB8 after patch 35 (3 bytes);
-- sets `GPU_LINEAR` min and mag filter and `GPU_REPEAT`.
+Dot's 64945 baseline (`checkpoints/64945-claude-baseline/`) lists all 69
+Training atlas textures: 8x8 up to 512x256, about 2.6 MB in all, every one
+RGBA8 without mips in the file; 33 become RGB8 at load. They live in FCRAM
+(`C3D_TexInit`) and sample with `GPU_LINEAR` and `GPU_REPEAT`.
 
 Astra's frame-120 coverage model counts 665,985 terrain pixel samples on a
 96,000-pixel screen (about 7x overdraw), 318,785 of them from texture 12
-alone (73 draws). Distant, tiled ground is heavily minified. Without mip
-levels, each minified bilinear sample reads texels far apart in a large
-texture, so nearly every sample misses the PICA texture cache and goes to
-FCRAM. Hundreds of thousands of uncached reads per frame at FCRAM latency
-lands in the observed range. The PS2 original draws tfrag with mip levels;
-the extracted J3DL dropped them.
+alone (512x256, 73 draws). Distant tiled ground is heavily minified, and
+without mip levels each minified bilinear sample reads texels far apart, so
+the PICA texture cache misses far more often.
 
-This is the leading hypothesis, not a measurement: there is no per-stage
-GPU timer in the log. One build settles it either way (see below).
+Hardware has already measured this once. Build 42 (`hw-logs/build42-log.txt`,
+Sandover, mipmapped ETC1 textures) clamped every texture to level 0 at the
+same view: 34.16 ms per frame with mips, 47.96 ms without. Those textures
+were 6-8x smaller per texel than 64945's.
+
+So texture sampling is the leading suspect, and the frame-to-frame data
+agrees: the 2206 window draws the fewest terrain triangles (273,973) but has
+the longest queue (204.9 ms). This is still a hypothesis until a hardware run
+of the mip build.
 
 ## Dot's three patches
 
@@ -110,9 +113,8 @@ GPU timer in the log. One build settles it either way (see below).
    commit), set `C3D_TexSetFilterMipmap(t, GPU_LINEAR)`, flush, delete the
    original. Falls back to the original texture on any failure. Visible:
    distant ground stops shimmering and looks softer, as on PS2. Measured by
-   the existing `TRAINQUEUE prev_queue_us`. Cost: +33% texture memory
-   (up to ~3.3 MiB more linear heap), one-off load time. Draft helper:
-   `native-terrain-mips.h` (not compiled; the 64945 tree is not in this repo).
+   the existing `TRAINQUEUE prev_queue_us`. Built against Dot's baseline in
+   `checkpoints/claude-terrain-mips/` (opaque RGB8 textures, +310,272 bytes).
 2. **If 1 helps but not enough:** move the hottest textures (texture 12
    first) to VRAM with `C3D_TexInitWithParams(..., onVram=true)`, generating
    mips in FCRAM and copying them across, then consider ETC1 for opaque
@@ -134,7 +136,11 @@ run under qemu or tried in Azahar for this review. The raw handheld log
 lines were not in the repo either; the numbers above are the ones quoted
 in the handoff.
 
-## Needed from Dot
+## Needed from Dot (answered Dec 20)
+
+Dot published the 64945 baseline in `checkpoints/64945-claude-baseline/`,
+except `gkslice.s` and `private-coast-authored.inc`, which stay local. The
+list below was the request.
 
 1. The exact 64945 source tree (code only: `source/`, shaders, generated
    headers, Makefile, build flags), pushed to a branch, so Claude can build
