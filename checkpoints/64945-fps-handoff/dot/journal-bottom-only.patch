@@ -1,0 +1,47 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -11684,7 +11684,7 @@
+ extern bool gk_install_native_moving_sphere(void);
+ extern bool gk_install_native_primitive_sweep(void);
+ extern bool gk_install_native_background_y(void);
+-extern bool gk_source_field_journal(void);
++extern bool gk_source_field_journal(bool gpu_top);
+ static uint32_t source_boundary_cell(const char* name)
+ {
+     const int i=gk_sym_index(name);
+@@ -11895,7 +11895,7 @@
+         if(!authored&&(gameplay||title_presented)){
+             const bool prompt=gk_source_journal_prompt_active();
+             if(prompt||(gameplay&&(frames&7u)==0))
+-                (void)gk_source_field_journal();
++                (void)gk_source_field_journal(gameplay && source_world_id==1);
+         }
+         if(!authored&&!gameplay)
+         {
+--- a/source/native-source-journal.c
++++ b/source/native-source-journal.c
+@@ -108,7 +108,7 @@
+     const uint32_t name=word(word(p+72u));
+     return name&&name!=sym("done")&&name!=sym("error");
+ }
+-bool gk_source_field_journal(void)
++bool gk_source_field_journal(bool gpu_top)
+ {
+     static unsigned lastscore=0xffffffffu,lastpage=0xffffffffu;
+     static bool live;
+@@ -149,7 +149,14 @@
+         gk_logf("SOURCE original first autosave notice dismissed by stock progress");
+     else if(notice==1u&&!lastnotice)
+         gk_logf("SOURCE native save wait presented");
+-    gfxFlushBuffers();
++    /* Geyser world rendering submits its own top transfer. Only the
++       acquired bottom back buffer was written here. Retain the stock
++       two-screen flush in software-top paths and on format/IPC failure. */
++    _Static_assert(PAGE_BYTES == 320u * 240u * 3u, "Journal BGR8 size");
++    if (!gpu_top || page != 1u || notice != 0u ||
++        gfxGetScreenFormat(GFX_BOTTOM) != GSP_BGR8_OES ||
++        R_FAILED(GSPGPU_FlushDataCache(fb, PAGE_BYTES)))
++        gfxFlushBuffers();
+     gfxScreenSwapBuffers(GFX_BOTTOM,false);
+     if(notice==0u&&(!live||lastpage!=page||((lastscore>>8)&0x1fffu)!=(unsigned)o))
+         gk_logf("SOURCE Field Journal displayed area=%u orbs=%u",page,(unsigned)o);

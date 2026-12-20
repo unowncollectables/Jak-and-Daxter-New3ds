@@ -1,0 +1,13 @@
+One bounded Azahar File1 navigation to Geyser Rock. Automatic normal candidate; input only to navigate stock title and load disposable File1. Instrumentation-only ELF; no physical FPS/visual A/B or hardware close claim. Last return=1 does not attest a clean close. User SD/save and package untouched.
+Validated research-only executable hash cf2dad812c205dd52846e6969891ce87ce5a35a3c04bb3332ee6749df443a14a
+smoke-file1 pad 1 0x8 32
+smoke-file1 pad 2 0x8 32
+smoke-file1 verified New Game row 5640
+smoke-file1 pad 3 0x20 34
+smoke-file1 verified Load row 5760
+smoke-file1 pad 4 0x100 34
+smoke-file1 verified saved File1 6000
+smoke-file1 pad 5 0x100 34
+Native ordinary Geyser checks [(30, 513, 255), (60, 509, 254), (90, 494, 249), (120, 499, 249)]
+Verified all input asset bytes and disposable File1 unchanged 1013
+smoke-file1 closed emulator 1

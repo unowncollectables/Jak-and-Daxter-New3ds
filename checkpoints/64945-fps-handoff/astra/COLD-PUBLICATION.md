@@ -1,0 +1,56 @@
+# Chunk 23 | cold publication and hot retirement
+
+**Decision.** The private single-owner transaction passed ARM fault tests. Keep it unattached. The original File1 Training arrival is a warm transition from Village (see jak-swarm-rgb8-canonical/COLD-HANDOFF-BLOCKER.md). There is no demonstrated cold start at that checkpoint. The existing hot path has a reachable ordering in which unload precedes render completion. This is a source and linked-library finding. No physical instance or performance effect is claimed.
+
+## What is actually private
+
+In the pinned 64945 path, native-source-world.inc 622-626 first loads the inline atlas into global bundle_tex and increments tex_count_loaded. The legacy geometry loader reopens the file and skips texture payloads. main.c 4258 points directly into global chunks[num_chunks]. Allocation at 4262-4264 already exposes addresses. After the final draw-table read at 4269 and before resident at 4271 is the earliest complete-payload point for chunk 23. The count advances at 4276. Hot load suppresses loadProgress drawing at 967. Neither that suppression nor the count authenticates the remaining chunks, EOF, exclusivity, or the independently opened atlas. The later return at 4354 is too late to claim private staging.
+
+The defensible *new* point is inside a one-open owner, after successful EOF/error/close and before handing out any table. A future cold-only adapter would have to select this path before source_world_inline_textures, not splice it in after source_load_original_scene_data. The prior stock stager's out parameter goes to a private local. Its resident flags and pointers are unreachable by public readers. The experiment does not redirect the shipping global readers or change the stock loader.
+
+* cold_run.py authenticates the replay copy with the existing reader.py SHA-256 check and feeds 17793926 bytes to the ARM harness. It adapts the pinned j3dl_stock_stage.inc in scratch, reusing the actual stock RGB8 texture conversion helper and real linked BufInfo_Add. Per-read verification compares the same consumed bytes against the offline oracle, including texture data and the last byte. This fixture uses a complete trusted reference in test memory. An eventual loader still needs a trusted streaming digest over that same open file and the same verified revision. A pathname or second open is insufficient.
+* The only eligible scene has no prior world, meshes, textures, streaming or pending transfer, has never exposed the allocation to GPU or other readers and has no partition, VIS, LOD, grid or split. The private API takes these as preconditions. A zero world ID alone cannot supply them. It requires 69 textures, 51 chunks, 390326 vertices, 1186272 indices and 702 draws. Only immutable chunk 23 can be changed. All 51 descriptors point into the same owning allocations, with no second geometry bank.
+* cold_publish.h holds a single-use slot. VIRGIN to BUILDING reserves the writer. BUILDING to LIVE via an atomic release operation is the irreversible publication point. A reader must acquire LIVE. An abort can win the race only while BUILDING. The writer alone unwinds a cancelled build. The slot cannot reenter staging, cancel or mutate after LIVE. There is no reclaim function for a published slot in this experiment. A future reader of the old global arrays would bypass this protocol, so adding a flag to main.c would not implement the design.
+* The staged geometry is already checked and flushed by the base stager. The remap invalidates that visibility. Require successful cache calls over the final 1176096-byte VBO and 227136-byte IBO, then admission and a final identity check. C3D_TexFlush has no caller-visible status. The fixture uses a checked service interface for the final level-zero texture payload. The pinned GSPGPU_FlushDataCache at 0x4e0884 returns IPC or service status. FrameEnd's call at 0x4d5f7c branches onward without testing it. None of this establishes real cache coherency by simulation.
+
+### Fault policy and results
+
+| Condition | Only permitted result in the test |
+|---|---|
+| Busy owner, outstanding transfer, unauthenticated or nonexclusive context | Refuse before opening or allocating |
+| Bad stream, read, EOF, close, allocation, initial flush or address validation | Destroy only the unpublished owner, no fallback to unchecked bytes |
+| Missing or short map storage | Retain the validated, initially flushed stock pair, subject to the same final gate |
+| Unsafe scratch alias, invalid permutation, changed descriptor, corner or vertex | Discard the private owner. Do not traverse a corrupted inverse |
+| Remapped VBO or IBO cache failure with verified bijection | Apply inverse to both arrays, verify original bytes and flush both again. Publish stock only if all succeed |
+| Restoration failure, reader veto or interruption before release | Discard all unpublished resources. No previously visible owner is touched |
+| Reentry or cancel after release | Refuse. No in-place undo after publication |
+
+cold-results.txt records 45 cases. One remap, two scratch fallbacks, two verified stock restorations, seven preflight refusals and 33 discarded attempts. All rejected attempts had zero outstanding fixture allocations. Cancellation was injected before load, after load, after transformation, during the flush pair, around admission and immediately before publication. Reuse and cancellation after successful publication were refused. Independent cases reset the fixture rather than modeling a real published free. These are deterministic interruption points, not threaded scheduling, power loss or hardware cache tests.
+
+cold_refs.inc connects the prior ONE-OWNER.md linked-reader oracle directly to this loader's actual table. The nine pinned ARM function bodies were checked at their original addresses. Original, remapped, flush-rollback and pre-veto states matched for all 7377 camera batches, 620 local hit tests, 61838 grid refs and 3072 support queries. The fixture uses an isolated cloud draw descriptor while building camera data. Earlier tests cover index range, flags, missing vertices and inverse restoration. The publication verifier independently checks every ordered chunk-23 index, complete 32-byte records and all draw descriptors. It does not infer actor simulation, final pixels or GPU visibility.
+
+Nominal successful staged payloads were 14862976 geometry bytes and 2605056 atlas bytes. Ordinary staged allocations totaled 14152 bytes, before the slot, 78102-byte remap workspace, allocator overhead and test-only oracle memory. No added permanent GPU copy. No live largest-block or heap-margin claim.
+
+## Separate hot path audit
+
+| Lifetime | Relevant operation and release hazard |
+|---|---|
+| CPU camera, culling and pond basis | Actor camera scope at native-source-world.inc 511-569 and the draw camera at 684 can read batches and indexed positions. Old effects, bounds and pond basis are cleared at 609-611 before the LCD wait. These CPU objects require detached readers and no future use. They do not own the GPU payloads. |
+| Geometry, textures and effects | Original draw commands reference VBO and IBO addresses plus selected atlas and appended material payloads. Sky chunk 0 retains cloud IDs and changes UVs. The last chunk retains a pond basis and changes Y. Ordinary updates happen after successful FrameBegin at 717, ticks at 739, sceneRender at 751 and FrameEnd at 768. Preserve their last submitted contents until the previous use is complete. |
+| Transition | The changing-world branch calls FrameSync at 616 and unloadLevel at 618 before loading the successor or reaching its first acquisition. main.c 8674 onward releases enabled hero GPU resources, animation, streams and texture cache. Lines 8694-8695 delete atlas slots. Lines 8708-8709 free all non-window VBOs and IBOs, including sky, pond and immutable terrain. Draw/cell/VIS metadata follows. Retaining only chunk 23 cannot protect this set. |
+| Render target, display transfer and publication | The persistent boot target, transfer source, destination and swap are separate from terrain ownership. Terrain's last GPU read is render-side. A later transfer may still own target/display bytes. Successful same-queue acquisition and callback completion are distinct facts. No IRQ in this SDK carries a producer generation. |
+| Interruptions and other exits | Camera failure or a failed Begin can return false, after which main.c 11902-11906 may use the CPU picture path. Opening A 112/118, opening BC 508/530/539/541/554/557, startup picture 86/98 and main 12091/12774/13165/13177 also unload. Some are partial or generic load paths. All need ownership classification before adoption. Later C3D_Fini cannot protect an earlier free. |
+
+hot_run.py links the pinned Citro3D/libctru libraries against synthetic service and relay dispatch. Six schedules drive actual FrameEnd, FrameSync, queue interrupts and next FrameBegin. The event digits in hot-results.txt mean clear 0, LCDs 2/3, PPF 4, P3D 5 and DMA 6.
+
+* At the old release edge, FrameSync returned with zero entries complete, only clear complete, render complete but transfer outstanding, or all three complete, depending on legal ordering. For the three pending cases a test-only nonblocking Begin failed. No test frees resources at this edge. A later blocking acquisition is paired with a submitted frame. The test adds no production wait.
+* The two 23054 runs give indistinguishable event sequences and successful acquisitions when the last PPF is labeled current versus late by the fixture. A synthetic foreign DMA can also advance the queue. These are negative controls. The test has no evidence of actual contamination on a device.
+
+**Remaining gate.** A hardware timing sample cannot repair a missing ordering guarantee. Before any real hot release, establish the final submission for every old owner, stop further references, detach CPU readers and retain the whole old generation through a successful later acquisition of that same uninterrupted queue, or establish an independently documented equivalent. The transition must still be able to end a valid frame if successor loading fails. Unknown epochs, partial submissions, pending external operations, reset or lost ownership must keep the resources pinned. No additional steady-state wait, event drain, synthetic empty frame or removed fence is proposed.
+
+The outstanding physical evidence is a matched on-device record of final source bytes and accepted cache operations, old queue submission and completion, transfer and publication, successful acquisition, exact first free/reuse and first successor bind, including interrupted transitions and memory margin. It can falsify an unsafe lifecycle. Without an independent ownership guarantee it cannot prove intrinsic same-type IRQ provenance. No checkpoint render, JQ2 activation, hardware request, release or performance inference was needed.
+
+## Offline reproduction
+
+Use E:\DotWork\jak-f120-offline with TEMP, TMP and TMPDIR set to its empty tmp folder. Run Python -B cold_run.py and Python -B hot_run.py with assertions enabled. These depend on the existing local reader, one-owner and fetch-fence fixtures. The prior stager and all shared source were read-only. cold-cleanup.txt lists removed private scratch and retained file hashes.
+

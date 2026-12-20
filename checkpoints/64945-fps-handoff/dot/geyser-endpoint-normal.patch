@@ -1,0 +1,154 @@
+--- a/source/main.c
++++ b/source/main.c
+@@ -7799,8 +7799,15 @@
+ static void source_power_cell_draw(uint32_t level,const C3D_Mtx *camera);
+ static void source_pontoon_draw(uint32_t level,const C3D_Mtx *camera);
+ static uint32_t source_money_level;
+-static void sceneRender(int draws, float t)
+-{
++#if JAK_TRAINING_RANGE_CULL && JAK_TRAINING_RANGE_PLANES && JAK_TERRAIN_SPARSE
++typedef struct { unsigned first,n; } TrainingEndpointSpan;
++static bool source_training_endpoint_plan(unsigned,unsigned,const C3D_Mtx *,const SourceRangePlanes *,TrainingEndpointSpan *);
++#endif
++static void sceneRenderNative(int draws,float t,bool native_geyser);
++static void sceneRender(int draws,float t){sceneRenderNative(draws,t,false);}
++static void sceneRenderNative(int draws,float t,bool native_geyser)
++{
++	(void)native_geyser;
+ 	C3D_Mtx modelView;
+ 	frustum_valid = false; // Build 18: the orbit branch re-arms it
+ 	if (real_mode)
+@@ -7954,6 +7961,11 @@
+         const bool sparse_eligible=source_training_cull&&terrain_sparse_ready&&
+             terrain_sparse_matrices(&projection,&modelView);
+         bool sparse_bound=false;
++#endif
++#if JAK_TRAINING_RANGE_CULL && JAK_TRAINING_RANGE_PLANES && JAK_TERRAIN_SPARSE
++        const bool endpoint_eligible=native_geyser&&source_draw_cull&&sparse_eligible&&
++            !cfg_window_active&&!vstream_on&&!lod_on&&!use_vis&&!source_d2_layer&&
++            !source_open_bc_cull&&cfg_repeat==1&&num_chunks==51&&textures_loaded;
+ #endif
+         const int c_begin=source_d2_layer==2?6:0;
+         const int c_end=source_d2_layer==1?6:
+@@ -8195,9 +8207,17 @@
+ #endif
+                         sourceBindTrainingMaterialTexture(ch->draws[d].tex_id,ch->draws[d].flags,authored_training_material);
+ 						applyDrawState(ch->draws[d].flags);
+-						C3D_DrawElements(GPU_TRIANGLES, ch->draws[d].index_count,
+-							C3D_UNSIGNED_SHORT, ch->indices + ch->draws[d].index_start);
+-						cull_stat_tris += ch->draws[d].index_count / 3;
++                        unsigned first=0, count=ch->draws[d].index_count;
++#if JAK_TRAINING_RANGE_CULL && JAK_TRAINING_RANGE_PLANES && JAK_TERRAIN_SPARSE
++                        TrainingEndpointSpan kept;
++                        if(endpoint_eligible&&use_sparse&&
++                           source_training_endpoint_plan((unsigned)c,d,&source_clip,&range_planes,&kept)){
++                            first=kept.first;count=kept.n;
++                        }
++#endif
++                        C3D_DrawElements(GPU_TRIANGLES,count,C3D_UNSIGNED_SHORT,
++                            ch->indices+ch->draws[d].index_start+first);
++                        cull_stat_tris+=count/3u;
+ 						cull_stat_draws++;
+ 					}
+ 				}
+--- a/source/native-source-world.inc
++++ b/source/native-source-world.inc
+@@ -493,6 +493,7 @@
+ }
+ #include "native-source-boundary-eye.inc"
+ #include "native-source-training-effects.inc"
++#include "native-training-endpoints.inc"
+ #include "native-source-training-ripple.inc"
+ #include "native-source-training-iris.inc"
+ #include "native-source-training-money.inc"
+@@ -748,7 +749,7 @@
+     source_money_level=stage==TRAIN?level:0;
+     source_beach_sky_active=stage==BEACH;
+     source_hero_eye_begin(stage==TRAIN);
+-    sceneRender(cfg_draws,t);
++    sceneRenderNative(cfg_draws,t,native_training_view&&stage==source_world_id);
+     source_hero_eye_end();
+     if(native_training_view){
+         source_opening_up_active=false;
+--- /dev/null
++++ b/source/native-training-endpoints.inc
+@@ -0,0 +1,79 @@
++/* Pure render-only endpoint trimming of immutable native Geyser scenery. */
++#if JAK_TRAINING_RANGE_CULL && JAK_TRAINING_RANGE_PLANES && JAK_TERRAIN_SPARSE
++static bool source_training_endpoint_plan(unsigned c,unsigned d,const C3D_Mtx *clip,
++                      const SourceRangePlanes *planes,TrainingEndpointSpan *out)
++{
++    if(!planes->ready||num_chunks!=51||!c||c>=50||!source_training_view_batches||
++       !source_training_view_count||source_training_view_count>12000||
++       !source_training_draw_boxes[c]||d>=source_training_draw_count[c]||
++       !source_training_boxes[c].ready)return false;
++    const j3d_chunk *ch=chunks+c;
++    if(!ch->indices||!ch->verts||!ch->draws||d>=ch->dcount)return false;
++    const j3d_draw *rd=ch->draws+d;
++    const unsigned n=rd->index_count,base=rd->index_start;
++    if((rd->flags&~0x00030000u)!=0x34002504u||n<576u||n%3u||
++       base>ch->icount||n>ch->icount-base||ch->icount>360000u)return false;
++    const SourceTrainingSceneBox *db=source_training_draw_boxes[c]+d;
++    if(!db->ready)return false;
++    for(unsigned j=0;j<3;j++)
++        if(!(db->lo[j]>=-2048.f&&db->lo[j]<=db->hi[j]&&db->hi[j]<=2048.f))return false;
++    /* Guard both staged shader arithmetic and the stock XYW epsilon.
++       No Z/depth or camera occlusion decision. */
++    float tolerance[4];
++    const float w0=source_range_corner_dot(clip->r[3],db,planes->w_min);
++    const float w1=source_range_corner_dot(clip->r[3],db,planes->w_max);
++    if(!isfinite(w0)||!isfinite(w1))return false;
++    const float e=.25f+.002f*fmaxf(1.f,fmaxf(fabsf(w0),fabsf(w1)));
++    unsigned mask=0;
++    for(unsigned k=0;k<4;k++){
++        tolerance[k]=e+64.f*planes->guard[k];
++        if(source_range_corner_dot(planes->rows[k],db,7u^planes->min_corner[k])>tolerance[k])
++            mask|=1u<<k;
++    }
++    if(!mask)return false;
++    unsigned lo=source_training_view_chunk_end[c-1],end=source_training_view_chunk_end[c];
++    if(lo>=end||end>source_training_view_count)return false;
++    unsigned hi=end;
++    while(lo<hi){
++        unsigned mid=(lo+hi)/2;
++        if(source_training_view_batches[mid].start<base)lo=mid+1;else hi=mid;
++    }
++
++    /* Only inspect endpoints. A surviving interval remains one stock draw.
++       Validate every batch we would remove against the exact index span. */
++    enum { STEP=3*TRAIN_CAMERA_TRI_PER_BATCH };
++    unsigned left=0,right=(n+STEP-1)/STEP;
++    if(right>end-lo)return false;
++    for(unsigned side=0;side<2;++side){
++        while(left<right){
++            const unsigned k=side?right-1:left,off=k*STEP;
++            const SourceTrainingViewBatch *b=source_training_view_batches+lo+k;
++            if(b->chunk!=c||b->start!=base+off||b->count!=(n-off<STEP?n-off:STEP))
++                return false;
++            SourceTrainingSceneBox bound={0};
++            for(unsigned axis=0;axis<3;++axis){
++                if(!(b->min[axis]>=db->lo[axis]&&b->min[axis]<=b->max[axis]&&
++                     b->max[axis]<=db->hi[axis]))return false;
++                bound.lo[axis]=b->min[axis];bound.hi[axis]=b->max[axis];
++            }
++            /* Never omit a batch crossing the near plane, and leave
++               headroom for host/staged PICA arithmetic differences. */
++            const float batch_w=source_range_corner_dot(clip->r[3],&bound,planes->w_min);
++            if(!(batch_w>0.75f))break;
++            bool skip=false;
++            for(unsigned pending=mask;pending;pending&=pending-1){
++                unsigned plane=(unsigned)__builtin_ctz(pending),j=planes->min_corner[plane];
++                const float v=source_clip_xyw_dot(planes->rows[plane],
++                    j&1?b->max[0]:b->min[0],j&2?b->max[1]:b->min[1],j&4?b->max[2]:b->min[2]);
++                if(v>tolerance[plane]){skip=true;break;}
++            }
++            if(!skip)break;
++            if(side)--right;else ++left;
++        }
++    }
++    const unsigned first=left*STEP,stop=right*STEP<n?right*STEP:n;
++    if(first>=stop||(!first&&stop==n))return false;
++    *out=(TrainingEndpointSpan){first,stop-first};
++    return true;
++}
++#endif

@@ -1,0 +1,82 @@
+--- a/Makefile
++++ b/Makefile
+@@ -81,6 +81,9 @@
+ ifeq ($(JAK_TERRAIN_SPARSE),1)
+ CFLAGS += -DJAK_TERRAIN_SPARSE=1
+ endif
++ifeq ($(JAK_NATIVE_OPAQUE_FPS),1)
++CFLAGS += -DJAK_NATIVE_OPAQUE_FPS=1
++endif
+ ifeq ($(JAK_GPU_HEROES),1)
+ CFLAGS += -DJAK_GPU_HEROES=1
+ endif
+--- a/source/main.c
++++ b/source/main.c
+@@ -7793,6 +7793,21 @@
+     C3D_TexBind(0,&authored_sampler_view);
+     bound_tex_id=-2; /* Subsequent repeat/cast materials must bind afresh. */
+ }
++#if defined(JAK_NATIVE_OPAQUE_FPS) && JAK_NATIVE_OPAQUE_FPS && JAK_TRAINING_RANGE_CULL && JAK_TRAINING_RANGE_PLANES && JAK_TERRAIN_SPARSE
++#include "native-opaque-fps.h"
++static inline u32 source_opaque_fps_draw_state(s32 id,u32 flags,bool admitted)
++{
++    if(!admitted || !textures_loaded || id<0 || (u32)id>=tex_count_loaded ||
++       vstream_on || ((texstream_on||cfg_texcache)&&tc_slot>=0)) return flags;
++    const C3D_Tex *tex=bundle_tex+id;
++    return source_opaque_fps_state(flags,tex->param,tex->lodParam,
++                                   tex->data && tex->fmt==GPU_RGB8);
++}
++#else
++static inline u32 source_opaque_fps_draw_state(s32 id,u32 flags,bool admitted)
++{ (void)id; (void)admitted; return flags; }
++#endif
++
+ #include "native-startup-coast.inc"
+ static void source_money_draw(const C3D_Mtx *camera);
+ static void source_crates_draw(uint32_t level,const C3D_Mtx *camera);
+@@ -8003,6 +8018,10 @@
+                             projection.r[0].y,projection.r[1].x,0.f,projection.r[3].z);
+                     sparse_bound=use_sparse;
+                 }
++#endif
++                bool selected_opaque_terrain=false;
++#if defined(JAK_NATIVE_OPAQUE_FPS) && JAK_NATIVE_OPAQUE_FPS && JAK_TRAINING_RANGE_CULL && JAK_TRAINING_RANGE_PLANES && JAK_TERRAIN_SPARSE
++                selected_opaque_terrain=endpoint_eligible&&use_sparse&&c>0&&c<50;
+ #endif
+ 			cmdbufGuard(); // Build 25: split before this chunk's
+ 				               // draws can fill the command buffer
+@@ -8187,7 +8206,8 @@
+                                         if(run_count){
+                                             if(!bound){
+                                                 sourceBindTrainingMaterialTexture(rd->tex_id,rd->flags,authored_training_material);
+-                                                applyDrawState(rd->flags);
++                                                applyDrawState(source_opaque_fps_draw_state(rd->tex_id,
++                                                    rd->flags,selected_opaque_terrain));
+                                                 bound=true;
+                                             }
+                                             /* Bound command-buffer pressure even with multiple runs. */
+@@ -8206,7 +8226,8 @@
+                         }
+ #endif
+                         sourceBindTrainingMaterialTexture(ch->draws[d].tex_id,ch->draws[d].flags,authored_training_material);
+-						applyDrawState(ch->draws[d].flags);
++                        applyDrawState(source_opaque_fps_draw_state(ch->draws[d].tex_id,
++                            ch->draws[d].flags,selected_opaque_terrain));
+                         unsigned first=0, count=ch->draws[d].index_count;
+ #if JAK_TRAINING_RANGE_CULL && JAK_TRAINING_RANGE_PLANES && JAK_TERRAIN_SPARSE
+                         TrainingEndpointSpan kept;
+--- /dev/null
++++ b/source/native-opaque-fps.h
+@@ -0,0 +1,12 @@
++/* Pure stock-state predicate used by the CPU gate and the linked tests.
++ * The caller separately authenticates native sparse Training & direct atlas. */
++static inline unsigned source_opaque_fps_state(unsigned flags, unsigned param,
++                                              unsigned lod, bool proven_rgb8)
++{
++    if (!proven_rgb8 || lod || (flags & ~0x10030000u) != 0x24002504u)
++        return flags;
++    /* Exact 2D, linear mag/min, ordinary repeat/edge clamp, no border or mip. */
++    if ((param & ~0x2200u) != 6u)
++        return flags;
++    return flags & ~0x0000ff04u;
++}
