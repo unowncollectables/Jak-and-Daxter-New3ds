@@ -1,0 +1,5 @@
+/source/gkslice.s
+/source/private-coast-authored.inc
+/build/
+/*.elf
+/*.map
