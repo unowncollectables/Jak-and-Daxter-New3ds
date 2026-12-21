@@ -5,15 +5,19 @@ Precursor Legacy**, built on the [OpenGOAL project](https://github.com/open-goal
 It uses an ARM11 backend for GOAL and a citro3d renderer. This is a work in
 progress, not a complete port or a public release.
 
-## Current development baseline: 64951
+## Current development baseline: 64959
 
-**[Build 64951 source](source-64951/README.md)** is the baseline for new work on
-`main`. It combines the Geyser terrain trim, the bottom-only Field Journal
-flush, and Claude's Training terrain mipmaps. In one heavy moving Geyser Rock
-sample on New 3DS, it averaged **11.5 FPS** versus **5.1 FPS** for 64945 with
-similar terrain counts. That is not a full-game or public-release claim.
-The matching owner-local build inputs are still required.
+**[Build 64959 source and recipe](source-64959/README.md)** is the current
+cumulative development checkpoint on `main`. It brings the recovered Training
+door, lift, warp switch and portal, crouch/roll, and Blue/Green Eco rendering into
+one source tree, alongside the Field Journal, eye and performance work.
+Compile/package integrity checks passed, but a 64959 handheld route and frame
+rate are not verified. Owner-local game inputs are required; there is no
+public installer.
 
+[Build 64951](source-64951/README.md) remains the earlier hardware-tested
+performance reference. One heavy moving Geyser Rock sample averaged
+11.5 FPS versus 5.1 FPS for 64945; that is not a 64959 measurement.
 
 ## What works now
 

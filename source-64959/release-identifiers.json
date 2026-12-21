@@ -1,0 +1,11 @@
+{
+  "build": 64959,
+  "zip_sha256": "c714e312d720a5af88f2bd26d550bf6bf5f0edd11a473ba27c72709698cf76cb",
+  "cia_sha256": "a4f828983a3118e16548e117f45ab5f1ae44a4625613dd5e3344955dceb995bf",
+  "current_sd_assets": 1082,
+  "owner_local_inputs": {
+    "source/gkslice.s": "73b42f7c58291c56a1147e6f93b2c39a7c0572ec9ee5d6846424b3da78bbb2df",
+    "source/goalc_training_iris_appendix.s": "5c63a56df51167861521a042dd01dd7ca5eaa75a5db880dc8d98542331ca064b",
+    "source/private-coast-authored.inc": "c14b1f12c5c8910766e57c12f647484732b27632d2ec4076145851c61e255aa4"
+  }
+}

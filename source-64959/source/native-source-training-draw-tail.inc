@@ -1,0 +1,179 @@
+/* Run the original gameplay tail from the game's real draw-hook slot so
+ * the stock display process and GOAL symbol context stay intact. */
+extern void gk_source_training_native_draw_hook(void);
+static uint32_t source_training_draw_hook_level(void)
+{
+    if(gk_source_intro_owns_level_boundaries())return 0;
+    const uint32_t gi=gk_sym_value("*game-info*"),target=gk_sym_value("*target*");
+    const uint32_t target_t=gk_type_offset("target"),level_t=gk_type_offset("level");
+    const uint32_t level=source_vs_word(target+472);
+    if(!target_t||!level_t||!source_vs_span(target,476)||source_vs_word(target-4)!=target_t||
+        source_vs_word(gi)!=source_lv_symbol("play")||!source_vs_span(level,48)||
+        source_vs_word(level-4)!=level_t||source_vs_word(level)!=source_lv_symbol("training")||
+        source_vs_word(level+16)!=source_lv_symbol("active"))return 0;
+    /* Training becomes active before the stock new-game target continues.
+     * Do not attach the supplementary actor/touch dispatch while that
+     * startup state is still constructing the original draw connections.
+     * The stock display loop and visibility processing are unmodified. */
+    const uint32_t resume=gk_sym_value("target-continue");
+    if(!resume||resume==GK_SYMTAB_OFF||
+       source_vs_word(target+52u)==resume||source_vs_word(target+72u)==resume)
+        return 0;
+    return level;
+}
+static uint32_t source_training_draw_hook_pointer(void)
+{
+    return (uint32_t)(uintptr_t)gk_source_training_native_draw_hook-
+           (uint32_t)(uintptr_t)gk_ee_base;
+}
+#if defined(JAK_ORB_VISIBILITY) && JAK_ORB_VISIBILITY
+static void money_feedback_begin(uint32_t level);
+static void money_feedback_end(void);
+#endif
+static uint32_t source_training_begin_native_draw_tail(void)
+{
+    const uint32_t noop=gk_sym_value("nothing");
+#if defined(JAK_ORB_VISIBILITY) && JAK_ORB_VISIBILITY
+    const uint32_t owned_level=noop&&gk_sym_value("*draw-hook*")==noop?
+        source_training_draw_hook_level():0;
+    money_feedback_begin(owned_level);
+    if(!owned_level)return 0;
+#else
+    if(!noop||gk_sym_value("*draw-hook*")!=noop||!source_training_draw_hook_level())return 0;
+#endif
+    gk_set_sym_value("*draw-hook*",source_training_draw_hook_pointer());
+    return noop;
+}
+static void source_training_end_native_draw_tail(uint32_t previous)
+{
+#if defined(JAK_ORB_VISIBILITY) && JAK_ORB_VISIBILITY
+    if(previous)money_feedback_end();
+#endif
+    if(previous&&gk_sym_value("*draw-hook*")==source_training_draw_hook_pointer())
+        gk_set_sym_value("*draw-hook*",previous);
+}
+static void source_training_eye_dma(uint32_t pp,uint32_t symtab)
+{
+    const unsigned demand=source_hero_eye_demand();
+    gs_hero_eye_request(0,0);
+    if(!demand)return;
+    const uint32_t disp=gk_sym_value("*display*"),dt=gk_type_offset("display");
+    const uint32_t work=gk_sym_value("*eye-work*"),array=gk_sym_value("*eye-control-array*");
+    const uint32_t eyepage=gk_sym_value("*eyes-base-page*");
+    const uint32_t fn=gk_sym_value("update-eyes");
+    if(!source_vs_span(disp-4,636)||!dt||source_vs_word(disp-4)!=dt||
+       !fn||fn==GK_SYMTAB_OFF||fn!=gk_func_value("update-eyes")||
+       !source_vs_span(work,256)||!source_vs_span(array-4,16+11*96)||
+       source_vs_word(array-4)!=gk_type_offset("eye-control-array")||!eyepage||eyepage>=512)
+        return;
+    const uint32_t fi=source_vs_word(disp+556);
+    if(fi>=2)return;
+    const uint32_t frame=source_vs_word(disp+0x244+32*fi);
+    if(!source_vs_span(frame,44))return;
+    const uint32_t buf=source_vs_word(frame+36),bucket=source_vs_word(frame+40);
+    const uint32_t bt=gk_type_offset("dma-buffer");
+    if(!bt||!source_vs_span(buf-4,16)||source_vs_word(buf-4)!=bt||
+       (bucket&15u)||!source_vs_span(bucket,0x800))return;
+    const uint32_t base=source_vs_word(buf+4),end=source_vs_word(buf+8);
+    if((base&15u)||end<base||end-base<16384||!source_vs_span(base,16384))return;
+    const uint32_t actor=gk_sym_value("*target*"),side=source_vs_word(source_vs_word(actor+204));
+    uint32_t draw_state[2]={0,0}, layer_array[2]={0,0};
+    unsigned owners=0;
+    for(unsigned i=0;i<11;++i){
+        const uint32_t slot=array+12+i*96, owner=source_vs_word(source_vs_word(slot));
+        if(!source_vs_span(owner,40)||owner==GK_SYMTAB_OFF||
+           !source_vs_word(slot+4)||source_vs_word(slot+4)!=source_vs_word(owner+36))continue;
+        const uint32_t shaders=source_vs_word(slot+16);
+        if(!source_vs_span(shaders,320)||shaders==GK_SYMTAB_OFF)continue;
+        if(i==0&&(demand&1u)&&owner==actor){owners|=1u;draw_state[0]=source_vs_word(owner+116);layer_array[0]=shaders;}
+        if(i==1&&(demand&2u)&&owner==side){owners|=2u;draw_state[1]=source_vs_word(owner+116);layer_array[1]=shaders;}
+    }
+    if(!owners)return;
+    uint8_t saved_shader[2][240];
+    const uint32_t encode=gk_sym_value("adgif-shader<-texture!");
+    const uint32_t remap=gk_sym_value("level-remap-texture");
+    const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
+    uint32_t tex[2][3]={0};
+    bool patch=encode&&encode==gk_func_value("adgif-shader<-texture!")&&remap&&
+        remap==gk_func_value("level-remap-texture")&&(!layer_array[0]||!layer_array[1]||layer_array[0]!=layer_array[1]);
+    static const uint32_t expected[2][3]={{0x03e00614,0x1cf06a14,0x1cf06114},
+                                          {0x03e00614,0x1cf06a14,0x5fc00914}};
+    for(unsigned i=0;i<2&&patch;++i)if(owners&(1u<<i))for(unsigned k=0;k<3&&patch;++k){
+        const uint32_t sh=layer_array[i]+80u*k,id=source_vs_word(sh+24);
+        if(id!=expected[i][k]){patch=false;break;}
+        const uint32_t resolved=gk_call1((const void *)(uintptr_t)(uint32_t)(ee+remap),gk_ee_base,pp,symtab,id);
+        const uint32_t pageid=resolved>>20,idx=(resolved>>8)&4095u;
+        const uint32_t dir=gk_sym_value("*texture-page-dir*");
+        const bool okdir=source_vs_span(dir-4,8)&&source_vs_word(dir-4)==gk_type_offset("texture-page-dir")&&
+            pageid<source_vs_word(dir)&&source_vs_span(dir+8+12u*pageid,4);
+        const uint32_t page=okdir?source_vs_word(dir+8+12u*pageid):0;
+        const bool valid=source_vs_span(page-4,128)&&source_vs_word(page-4)==gk_type_offset("texture-page")&&
+                     source_vs_word(page+8)==(resolved>>20)&&idx<source_vs_word(page+12)&&
+                     source_vs_span(page+124+4u*idx,4);
+        const uint32_t t=valid?source_vs_word(page+124+4u*idx):0;
+        if(resolved!=id||!source_vs_span(t,32)||source_vs_word(t)!=0x00100010||
+           ((source_vs_word(t+4)>>16)&255u)!=0x13){patch=false;break;}
+        tex[i][k]=t;
+    }
+    if(!patch)return;
+    for(unsigned i=0;i<2;++i)if(owners&(1u<<i)){
+        if(!source_vs_span(draw_state[i],1))return;
+    }
+    for(unsigned i=0;i<2;++i)if(owners&(1u<<i)){
+        memcpy(saved_shader[i],gk_ee_base+layer_array[i],240);
+        for(unsigned k=0;k<3;++k)
+            (void)gk_call2((const void *)(uintptr_t)(uint32_t)(ee+encode),gk_ee_base,pp,symtab,
+                           layer_array[i]+80u*k,tex[i][k]);
+    }
+    uint8_t prior[2]={0,0};
+    for(unsigned i=0;i<2;++i)if(owners&(1u<<i)){
+        prior[i]=gk_ee_base[draw_state[i]];
+        gk_ee_base[draw_state[i]]=prior[i]|8u;
+    }
+    gs_hero_eye_request(owners,eyepage);
+    (void)gk_call1((const void *)(uintptr_t)((uint32_t)(uintptr_t)gk_ee_base+fn),
+                   gk_ee_base,pp,symtab,0);
+    for(unsigned i=0;i<2;++i)if(owners&(1u<<i)){
+        gk_ee_base[draw_state[i]]=prior[i];
+        memcpy(gk_ee_base+layer_array[i],saved_shader[i],240);
+    }
+}
+
+uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
+{
+    const uint32_t level=source_training_draw_hook_level();
+    if(!level||symtab!=GK_SYMTAB_OFF)return GK_SYMTAB_OFF;
+    const uint32_t group=gk_sym_value("*level*"), gt=gk_type_offset("level-group");
+    const uint32_t t=gk_type_offset("touching-list"),list=gk_sym_value("*touching-list*");
+    const uint32_t actors=gk_func_value("(method actors-update level-group)");
+    const uint32_t send=gk_func_value("(method send-events-for-touching-shapes touching-list)");
+    const uint32_t release=gk_func_value("(method free-all-prim-nodes touching-list)");
+    if(!gt||!t||!actors||!send||!release||
+       !source_vs_span(group,4)||source_vs_word(group-4)!=gt||
+       !source_vs_span(list,8)||source_vs_word(list-4)!=t||
+       source_vs_word(gt+76)!=actors||source_vs_word(t+64)!=send||
+       source_vs_word(t+72)!=release)return GK_SYMTAB_OFF;
+    const unsigned length=source_vs_word(group);
+    if(!length||length>3||level<group+0x60u||
+       level>=group+0x60u+0xa30u*length||(level-group-0x60u)%0xa30u)return GK_SYMTAB_OFF;
+    const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
+    static bool noted;
+    if(!noted){
+        noted=true;
+        gk_logf("SOURCE Training original draw context pp=%lx actors=%lx send=%lx free=%lx",
+                (unsigned long)pp,(unsigned long)actors,(unsigned long)send,(unsigned long)release);
+    }
+    guide_touch(level,list);
+    (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+send),gk_ee_base,pp,symtab,list);
+    (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+release),gk_ee_base,pp,symtab,list);
+    /* The stock debug switch skips optional compaction, while retaining
+     * real actor births, kills, budgets, authored visibility and touch
+     * dispatch. Do not let the PS2 relocation pass move ARM pinned
+     * process storage; isolate this from the permanent gameplay settings. */
+    const uint32_t compact=gk_sym_value("*compact-actors*");
+    if(compact&&compact!=GK_SYMTAB_OFF)gk_set_sym_value("*compact-actors*",GK_SYMTAB_OFF);
+    (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+actors),gk_ee_base,pp,symtab,group);
+    if(compact&&compact!=GK_SYMTAB_OFF)gk_set_sym_value("*compact-actors*",compact);
+    source_training_eye_dma(pp,symtab);
+    return GK_SYMTAB_OFF;
+}
