@@ -1,0 +1,11 @@
+build*/
+*.elf
+*.3dsx
+*.cia
+*.cxi
+*.zip
+jak3ds/
+/source/gkslice.s
+/source/goalc_training_iris_appendix.s
+/source/goalc_training_pond_appendix.s
+/source/private-coast-authored.inc

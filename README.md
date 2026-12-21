@@ -5,19 +5,18 @@ Precursor Legacy**, built on the [OpenGOAL project](https://github.com/open-goal
 It uses an ARM11 backend for GOAL and a citro3d renderer. This is a work in
 progress, not a complete port or a public release.
 
-## Current development baseline: 64959
+## Current development baseline: 64964
 
-**[Build 64959 source and recipe](source-64959/README.md)** is the current
-cumulative development checkpoint on `main`. It brings the recovered Training
-door, lift, warp switch and portal, crouch/roll, and Blue/Green Eco rendering into
-one source tree, alongside the Field Journal, eye and performance work.
-Compile/package integrity checks passed, but a 64959 handheld route and frame
-rate are not verified. Owner-local game inputs are required; there is no
-public installer.
+**[64964 source](source-64964/README.md)** is the cumulative 64963 recovery
+plus the floating Training tutorial-camera fix. This checkpoint compiled
+and linked; the guide has not been playtested on hardware in this revision.
+No new SD assets or public installer are published.
 
-[Build 64951](source-64951/README.md) remains the earlier hardware-tested
-performance reference. One heavy moving Geyser Rock sample averaged
-11.5 FPS versus 5.1 FPS for 64945; that is not a 64959 measurement.
+**[64963 tester source](source-64963/README.md)** matches the previous
+private ZIP. It contains the recovered Training, Sandover and Beach work
+and the original celebration assets are supplied locally. See the known
+guide regression and its 64964 correction before choosing what to test.
+[64959](source-64959/README.md) remains an earlier reproducible snapshot.
 
 ## What works now
 
