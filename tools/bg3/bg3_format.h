@@ -15,13 +15,18 @@
 #include <stdint.h>
 
 #define BG3_MAGIC 0x00334742u /* "BG3\0" */
-#define BG3_VERSION 1u
+#define BG3_VERSION 2u
 #define BG3_TFRAG3_VERSION 43u
 #define BG3_MAX_SEGMENT_VERTS 65535u /* PICA index buffers are 16-bit */
 
 /* tfrag3::TFragmentTreeKind */
 enum { BG3_KIND_NORMAL, BG3_KIND_TRANS, BG3_KIND_DIRT, BG3_KIND_ICE,
        BG3_KIND_LOWRES, BG3_KIND_LOWRES_TRANS, BG3_KIND_WATER };
+/* tie (instanced scenery), static draws baked to world space by OpenGOAL's
+ * TieTree::unpack. Envmap categories keep their base draw; the shiny
+ * second draw has its own kind and is not drawn yet. */
+enum { BG3_KIND_TIE_NORMAL = 16, BG3_KIND_TIE_TRANS, BG3_KIND_TIE_WATER,
+       BG3_KIND_TIE_ENVMAP_SECOND };
 
 /* Texture formats, laid out exactly as the PICA reads them (8x8 Morton
  * tiles; level 0 then each smaller level, contiguous). */
@@ -45,7 +50,8 @@ typedef struct {
 } Bg3Texture;
 
 /* Static vertex, 16 bytes. Position in meters (game units / 4096).
- * Texture coordinates are tfrag3's packed s16 values; multiply by 1/1024. */
+ * Texture coordinates are s16; multiply by 2^-st_shift of the tree (tfrag:
+ * its exact packed values, shift 10). */
 typedef struct {
     float x, y, z;
     int16_t s, t;
@@ -84,7 +90,7 @@ typedef struct {
 } Bg3Node;
 
 typedef struct {
-    uint8_t kind, geo;      /* geo: 0 = most detail (level1), 1 = level0, 2 = base */
+    uint8_t kind, geo;      /* tfrag geo: 0 = level1, 1 = level0, 2 = base; tie geo 0..3 */
     uint8_t use_strips, pad;
     uint32_t num_segments, segments;
     uint32_t num_draws, draws;
@@ -95,7 +101,8 @@ typedef struct {
     uint32_t tod_colors, tod;          /* tfrag3::PackedTimeOfDay bytes */
     uint32_t tod_size;
     uint32_t num_tris;
-    uint32_t reserved[2];
+    uint32_t st_shift;      /* texture coordinate scale 2^-st_shift */
+    uint32_t reserved;
 } Bg3Tree;
 
 #endif

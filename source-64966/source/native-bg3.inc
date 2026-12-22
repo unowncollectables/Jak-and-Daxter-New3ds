@@ -7,8 +7,10 @@
  *    level0 or level1 geometry per visibility node;
  *  - the level's mood itimes blend the tfrag time-of-day palettes;
  *  - the view the port draws with culls the visibility nodes.
- * Animated-slot textures and the lowres trees are not drawn yet; both are
- * counted in the log. Included from main.c after applyDrawState.
+ * Placed scenery (tie) is drawn from its world-space static draws at full
+ * detail. Not drawn yet, and counted in the log: animated-slot textures,
+ * lowres trees, the shiny second draw of envmapped tie, and tie wind
+ * instances (not in the file). Included from main.c before sceneRenderNative.
  */
 #if JAK_BG3
 #include "bg3_runtime.h"
@@ -37,7 +39,7 @@ typedef struct {
     u32 max_nodes;
     bool loaded;
     /* stats since the last report */
-    u32 frames, tris, calls, skipped_anim, skipped_lowres;
+    u32 frames, tris, calls, skipped_anim, skipped_lowres, skipped_envmap;
 } Bg3Level;
 
 static Bg3Level bg3_level;
@@ -270,11 +272,14 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
         u8 *choice = L->choice + (size_t)i * L->max_nodes;
         bg3_cull_nodes_planes(L->file, r->t, planes, occlusion, L->vis);
         const Bg3Node *n = BG3_AT(L->file, Bg3Node, r->t->nodes);
+        const bool tie = r->t->kind >= BG3_KIND_TIE_NORMAL;
         for (u32 k = 0; k < r->t->num_nodes; ++k) {
-            /* 3 = not visible */
-            choice[k] = L->vis[k] ? (u8)bg3_pick_geo(bg3_view_dist(view_rows[2], n[k].sphere),
-                                                     n[k].sphere[3] / 4096.f, dists_m)
-                                  : 3u;
+            /* 3 = not visible. tfrag follows the game's detail rule; tie is
+               drawn at its most detailed level until its own rule is in. */
+            if (!L->vis[k]) choice[k] = 3u;
+            else if (tie) choice[k] = 0u;
+            else choice[k] = (u8)bg3_pick_geo(bg3_view_dist(view_rows[2], n[k].sphere),
+                                              n[k].sphere[3] / 4096.f, dists_m);
         }
     }
 
@@ -282,7 +287,6 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
     C3D_BindProgram(&bg3_program);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, bg3_u_proj, proj);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, bg3_u_view, view);
-    C3D_FVUnifSet(GPU_VERTEX_SHADER, bg3_u_tex, 1.f / 1024.f, 1.f / 1024.f, 0.f, 0.f);
     C3D_FVUnifSet(GPU_VERTEX_SHADER, bg3_u_clr, 1.f / 255.f, 1.f / 255.f, 1.f / 255.f, 1.f / 255.f);
     C3D_AttrInfo *ai = C3D_GetAttrInfo();
     AttrInfo_Init(ai);
@@ -299,8 +303,9 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
     C3D_TexEnvScale(env, C3D_Alpha, GPU_TEVSCALE_4);
     C3D_TexEnvInit(C3D_GetTexEnv(1));
 
-    static const u8 order[] = {BG3_KIND_NORMAL, BG3_KIND_DIRT, BG3_KIND_ICE,
-                               BG3_KIND_TRANS, BG3_KIND_WATER};
+    static const u8 order[] = {BG3_KIND_NORMAL, BG3_KIND_DIRT, BG3_KIND_ICE, BG3_KIND_TIE_NORMAL,
+                               BG3_KIND_TRANS, BG3_KIND_TIE_TRANS, BG3_KIND_WATER,
+                               BG3_KIND_TIE_WATER};
     for (u32 pass = 0; pass < sizeof order; ++pass) {
         for (u32 i = 0; i < L->num_trees; ++i) {
             Bg3TreeRt *r = &L->tree[i];
@@ -308,6 +313,8 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
             if (t->kind != order[pass] || !r->drawable) continue;
             const u8 *choice = L->choice + (size_t)r->lod_owner * L->max_nodes;
             bg3_update_colors(r, itimes);
+            const float st = 1.f / (float)(1u << t->st_shift);
+            C3D_FVUnifSet(GPU_VERTEX_SHADER, bg3_u_tex, st, st, 0.f, 0.f);
             const Bg3Segment *sg = BG3_AT(L->file, Bg3Segment, t->segments);
             const Bg3Draw *d = BG3_AT(L->file, Bg3Draw, t->draws);
             const Bg3Group *g = BG3_AT(L->file, Bg3Group, t->groups);
@@ -358,9 +365,11 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
             }
         }
     }
-    for (u32 i = 0; i < L->num_trees; ++i)
-        if (L->tree[i].t->kind == BG3_KIND_LOWRES || L->tree[i].t->kind == BG3_KIND_LOWRES_TRANS)
-            L->skipped_lowres++;
+    for (u32 i = 0; i < L->num_trees; ++i) {
+        const u8 k = L->tree[i].t->kind;
+        if (k == BG3_KIND_LOWRES || k == BG3_KIND_LOWRES_TRANS) L->skipped_lowres++;
+        if (k == BG3_KIND_TIE_ENVMAP_SECOND) L->skipped_envmap++;
+    }
 
     /* Hand the stock state back. */
     *C3D_GetAttrInfo() = saved_attrs;
@@ -374,10 +383,11 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
     applied_state = 0xFFFFFFFFu;
     bound_tex_id = -2;
     if (++L->frames == 120u) {
-        gk_logf("BG3 %s frames=120 tris_per_frame=%lu calls_per_frame=%lu anim_draws_skipped=%lu lowres_trees_skipped=%lu",
+        gk_logf("BG3 %s frames=120 tris_per_frame=%lu calls_per_frame=%lu anim_draws_skipped=%lu lowres_trees_skipped=%lu envmap_trees_skipped=%lu",
                 L->name, (unsigned long)(L->tris / 120u), (unsigned long)(L->calls / 120u),
-                (unsigned long)(L->skipped_anim / 120u), (unsigned long)(L->skipped_lowres / 120u));
-        L->frames = L->tris = L->calls = L->skipped_anim = L->skipped_lowres = 0;
+                (unsigned long)(L->skipped_anim / 120u), (unsigned long)(L->skipped_lowres / 120u),
+                (unsigned long)(L->skipped_envmap / 120u));
+        L->frames = L->tris = L->calls = L->skipped_anim = L->skipped_lowres = L->skipped_envmap = 0;
     }
     return true;
 }

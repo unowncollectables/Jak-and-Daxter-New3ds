@@ -98,7 +98,7 @@ struct Rgba {
 };
 
 // Converts one tfrag3 texture (RGBA8, red in the low byte, PS2 alpha scale)
-// to a PICA RGBA8 mip chain. Smaller levels average 2x2 texels; colour is
+// to a PICA RGBA8 mip chain, rows flipped for the PICA (see below). Smaller levels average 2x2 texels; colour is
 // weighted by alpha so clear texels can't tint cutout edges. Images smaller
 // than 8 in a dimension are repeated up to 8, which samples identically
 // under repeat wrapping.
@@ -123,9 +123,13 @@ std::vector<uint8_t> convert_texture(const tfrag3::Texture& t, int* levels_out, 
   for (int l = 0;; l++) {
     size_t base = out.size();
     out.resize(base + (size_t)lw * lh * 4);
+    // The PICA reads texture rows bottom-up: memory row m is sampled at
+    // t = 1 - (m + 0.5) / h (Azahar's sw_rasterizer inverts t the same way).
+    // PS2 and OpenGOAL put image row 0 at t = 0, so rows are stored flipped
+    // and the game's own texture coordinates are used unchanged.
     for (uint32_t y = 0; y < lh; y++)
       for (uint32_t x = 0; x < lw; x++) {
-        const Rgba& c = img[y * lw + x];
+        const Rgba& c = img[(lh - 1 - y) * lw + x];
         uint8_t* q = out.data() + base + pica_texel(x, y, lw);
         q[0] = c.a;  // PICA RGBA8 byte order: A, B, G, R
         q[1] = c.b;
@@ -209,17 +213,45 @@ void group_triangles(const std::vector<uint32_t>& s, size_t a, size_t b, bool st
 
 struct TreeStats {
   uint32_t tris = 0, verts_out = 0, segments = 0, anim_draws = 0;
+  int st_shift = 0;
+  double st_max_err = 0;  // largest texture-coordinate rounding error
 };
 
-void write_tree(Out& o, const tfrag3::TfragTree& in_tree, int geo, uint32_t num_level_textures,
-                Bg3Tree* t, TreeStats* st) {
-  tfrag3::TfragTree tree = in_tree;  // unpack() mutates
-  tree.unpack();
-  const auto& V = tree.unpacked.vertices;
+// What write_tree needs from either kind of tree.
+struct TreeInput {
+  uint8_t kind = 0, geo = 0;
+  bool use_strips = true;
+  const std::vector<tfrag3::PreloadedVertex>* verts = nullptr;  // unpacked
+  const std::vector<tfrag3::StripDraw>* draws = nullptr;
+  size_t draw_begin = 0, draw_end = 0;
+  const tfrag3::BVH* bvh = nullptr;
+  const tfrag3::PackedTimeOfDay* colors = nullptr;
+  // tfrag keeps its exact packed s16 coordinates (scale 1/1024)
+  const std::vector<tfrag3::PackedTfragVertices::Vertex>* tfrag_packed = nullptr;
+};
+
+// Largest power-of-two scale (up to 2^12) that keeps every used texture
+// coordinate inside s16.
+int pick_st_shift(const TreeInput& in) {
+  if (in.tfrag_packed) return 10;
+  float m = 0;
+  for (const auto& v : *in.verts) m = std::max(m, std::max(std::fabs(v.s), std::fabs(v.t)));
+  int shift = 12;
+  while (shift > 0 && m * (float)(1 << shift) > 32767.f) shift--;
+  if (m * (float)(1 << shift) > 32767.f) fail("texture coordinates too large for s16");
+  return shift;
+}
+
+void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tree* t,
+                TreeStats* st) {
+  const auto& V = *in.verts;
   memset(t, 0, sizeof *t);
-  t->kind = (uint8_t)tree.kind;
-  t->geo = (uint8_t)geo;
-  t->use_strips = tree.use_strips;
+  t->kind = in.kind;
+  t->geo = in.geo;
+  t->use_strips = in.use_strips;
+  const int shift = pick_st_shift(in);
+  st->st_shift = shift;
+  t->st_shift = (uint32_t)shift;
 
   std::vector<Bg3Draw> draws;
   std::vector<Bg3Group> groups;
@@ -230,18 +262,18 @@ void write_tree(Out& o, const tfrag3::TfragTree& in_tree, int geo, uint32_t num_
     std::unordered_map<uint32_t, uint16_t> remap;
   };
   std::vector<Seg> segs(1);
-
-  for (const auto& d : tree.draws) {
+  for (size_t di = in.draw_begin; di < in.draw_end; di++) {
+    const auto& d = (*in.draws)[di];
     if (d.tree_tex_id < 0) st->anim_draws++;
     if (d.tree_tex_id >= 0 && (uint32_t)d.tree_tex_id >= num_level_textures)
       fail("draw uses a texture the level does not have");
-    std::vector<uint32_t> s = draw_stream(d, tree.use_strips);
+    std::vector<uint32_t> s = draw_stream(d, in.use_strips);
     size_t at = 0;
     Bg3Draw* cur = nullptr;
     for (const auto& g : d.vis_groups) {
       if (at + g.num_inds > s.size()) fail("visibility groups overrun the draw");
       std::vector<Tri> tris;
-      group_triangles(s, at, at + g.num_inds, tree.use_strips, tris);
+      group_triangles(s, at, at + g.num_inds, in.use_strips, tris);
       at += g.num_inds;
       if (tris.empty()) continue;
       // New vertices this group adds to the current segment.
@@ -280,8 +312,18 @@ void write_tree(Out& o, const tfrag3::TfragTree& in_tree, int geo, uint32_t num_
             local = (uint16_t)sg->verts.size();
             sg->remap[v] = local;
             const auto& pv = V[v];
-            const auto& packed = tree.packed_vertices.vertices[v];
-            sg->verts.push_back({pv.x / 4096.f, pv.y / 4096.f, pv.z / 4096.f, packed.s, packed.t});
+            int16_t ss, tt;
+            if (in.tfrag_packed) {
+              ss = (*in.tfrag_packed)[v].s;
+              tt = (*in.tfrag_packed)[v].t;
+            } else {
+              const float k = (float)(1 << shift);
+              ss = (int16_t)std::lrint(pv.s * k);
+              tt = (int16_t)std::lrint(pv.t * k);
+              st->st_max_err = std::max(st->st_max_err, (double)std::fabs(ss / k - pv.s));
+              st->st_max_err = std::max(st->st_max_err, (double)std::fabs(tt / k - pv.t));
+            }
+            sg->verts.push_back({pv.x / 4096.f, pv.y / 4096.f, pv.z / 4096.f, ss, tt});
             sg->color.push_back(pv.color_index);
           } else {
             local = it->second;
@@ -315,7 +357,7 @@ void write_tree(Out& o, const tfrag3::TfragTree& in_tree, int geo, uint32_t num_
   st->segments = (uint32_t)seg_table.size();
 
   std::vector<Bg3Node> nodes;
-  for (const auto& n : tree.bvh.vis_nodes) {
+  for (const auto& n : in.bvh->vis_nodes) {
     Bg3Node bn{};
     for (int i = 0; i < 4; i++) bn.sphere[i] = n.bsphere[i];
     bn.child_id = n.child_id;
@@ -335,23 +377,24 @@ void write_tree(Out& o, const tfrag3::TfragTree& in_tree, int geo, uint32_t num_
   t->groups = o.put_vec(groups);
   t->num_nodes = (uint32_t)nodes.size();
   t->nodes = o.put_vec(nodes, 16);
-  t->first_leaf = tree.bvh.first_leaf_node;
-  t->last_leaf = tree.bvh.last_leaf_node;
-  t->first_root = tree.bvh.first_root;
-  t->num_roots = tree.bvh.num_roots;
-  t->only_children = tree.bvh.only_children;
-  t->tod_colors = tree.colors.color_count;
-  if (tree.colors.data.size() != (size_t)((tree.colors.color_count + 3) / 4) * 128)
+  t->first_leaf = in.bvh->first_leaf_node;
+  t->last_leaf = in.bvh->last_leaf_node;
+  t->first_root = in.bvh->first_root;
+  t->num_roots = in.bvh->num_roots;
+  t->only_children = in.bvh->only_children;
+  t->tod_colors = in.colors->color_count;
+  if (in.colors->data.size() != (size_t)((in.colors->color_count + 3) / 4) * 128)
     fail("time-of-day table has an unexpected size");
-  t->tod = o.put_vec(tree.colors.data, 16);
-  t->tod_size = (uint32_t)tree.colors.data.size();
+  t->tod = o.put_vec(in.colors->data, 16);
+  t->tod_size = (uint32_t)in.colors->data.size();
   t->num_tris = st->tris;
 }
 
 }  // namespace
 
 // Converts a decoded level. Exposed for the self-test.
-std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& name, bool report) {
+std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& name, bool report,
+                                   int tie_geos) {
   if (lev.version != BG3_TFRAG3_VERSION || lev.version2 != BG3_TFRAG3_VERSION)
     fail("fr3 version " + std::to_string(lev.version) + " does not match the pinned " +
          std::to_string(BG3_TFRAG3_VERSION));
@@ -383,18 +426,68 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
   }
 
   std::vector<Bg3Tree> trees;
+  auto add = [&](const TreeInput& in, const char* label) {
+    Bg3Tree bt;
+    TreeStats st;
+    write_tree(o, in, (uint32_t)lev.textures.size(), &bt, &st);
+    if (!bt.num_draws) return;
+    trees.push_back(bt);
+    if (report)
+      printf("tree geo=%d kind=%s draws=%u tris=%u verts=%u segments=%u nodes=%u tod=%u "
+             "anim_draws=%u st_shift=%d st_err=%.6f\n",
+             in.geo, label, bt.num_draws, st.tris, st.verts_out, st.segments, bt.num_nodes,
+             bt.tod_colors, st.anim_draws, st.st_shift, st.st_max_err);
+  };
   for (int geo = 0; geo < tfrag3::TFRAG_GEOS; geo++) {
-    for (const auto& tree : lev.tfrag_trees[geo]) {
-      Bg3Tree bt;
-      TreeStats st;
-      write_tree(o, tree, geo, (uint32_t)lev.textures.size(), &bt, &st);
-      trees.push_back(bt);
-      if (report)
-        printf("tree geo=%d kind=%s draws=%u tris=%u verts=%u segments=%u nodes=%u tod=%u anim_draws=%u\n",
-               geo, tfrag3::tfrag_tree_names[(int)tree.kind], bt.num_draws, st.tris, st.verts_out,
-               st.segments, bt.num_nodes, bt.tod_colors, st.anim_draws);
+    for (const auto& src : lev.tfrag_trees[geo]) {
+      tfrag3::TfragTree tree = src;  // unpack() fills the unpacked copy
+      tree.unpack();
+      TreeInput in;
+      in.kind = (uint8_t)tree.kind;
+      in.geo = (uint8_t)geo;
+      in.use_strips = tree.use_strips;
+      in.verts = &tree.unpacked.vertices;
+      in.draws = &tree.draws;
+      in.draw_end = tree.draws.size();
+      in.bvh = &tree.bvh;
+      in.colors = &tree.colors;
+      in.tfrag_packed = &tree.packed_vertices.vertices;
+      add(in, tfrag3::tfrag_tree_names[(int)tree.kind]);
     }
   }
+  // tie: static (deinstanced) draws, one BG3 tree per draw category. Wind
+  // (instanced) draws need per-frame matrices and are counted, not written.
+  static const uint8_t tie_kind[tfrag3::kNumTieCategories] = {
+      BG3_KIND_TIE_NORMAL, BG3_KIND_TIE_TRANS, BG3_KIND_TIE_WATER,
+      BG3_KIND_TIE_NORMAL, BG3_KIND_TIE_TRANS, BG3_KIND_TIE_WATER,
+      BG3_KIND_TIE_ENVMAP_SECOND, BG3_KIND_TIE_ENVMAP_SECOND, BG3_KIND_TIE_ENVMAP_SECOND};
+  static const char* tie_label[tfrag3::kNumTieCategories] = {
+      "tie-normal", "tie-trans", "tie-water", "tie-normal-envmap", "tie-trans-envmap",
+      "tie-water-envmap", "tie-envmap-2", "tie-envmap-2", "tie-envmap-2"};
+  uint32_t wind_tris = 0;
+  for (int geo = 0; geo < tie_geos; geo++) {
+    for (const auto& src : lev.tie_trees[geo]) {
+      tfrag3::TieTree tree = src;
+      tree.unpack();
+      for (auto& wd : tree.instanced_wind_draws) wind_tris += wd.num_triangles;
+      for (int c = 0; c < tfrag3::kNumTieCategories; c++) {
+        TreeInput in;
+        in.kind = tie_kind[c];
+        in.geo = (uint8_t)geo;
+        in.use_strips = tree.use_strips;
+        in.verts = &tree.unpacked.vertices;
+        in.draws = &tree.static_draws;
+        in.draw_begin = tree.category_draw_indices[c];
+        in.draw_end = tree.category_draw_indices[c + 1];
+        if (in.draw_end > tree.static_draws.size() || in.draw_begin > in.draw_end)
+          fail("tie category range");
+        in.bvh = &tree.bvh;
+        in.colors = &tree.colors;
+        if (in.draw_begin != in.draw_end) add(in, tie_label[c]);
+      }
+    }
+  }
+  if (report && wind_tris) printf("tie wind draws not written: %u triangles\n", wind_tris);
   Bg3Header* hp = (Bg3Header*)o.b.data();
   uint32_t tt = o.put_vec(texs);
   uint32_t tr = o.put_vec(trees);
@@ -440,7 +533,7 @@ int main(int argc, char** argv) {
     std::string name = in.substr(in.find_last_of("/\\") + 1);
     name = name.substr(0, name.find('.'));
     auto lev = load_fr3(in);
-    auto out = convert_level(lev, name, report);
+    auto out = convert_level(lev, lev.level_name.empty() ? name : lev.level_name, report, 1);
     FILE* f = fopen(argv[2], "wb");
     if (!f || fwrite(out.data(), 1, out.size(), f) != out.size()) fail("cannot write output");
     fclose(f);

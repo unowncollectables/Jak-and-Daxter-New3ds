@@ -30,7 +30,8 @@ extern "C" {
 #include "bg3_runtime.h"
 }
 
-std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& name, bool report);
+std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& name, bool report,
+                                   int tie_geos);
 tfrag3::Level load_fr3(const std::string& path);
 
 namespace {
@@ -144,6 +145,83 @@ tfrag3::TfragTree make_tree(int nverts, int ndraws, int ntex, int nnodes, int co
   return t;
 }
 
+// A tie tree: prototype vertices placed by instance matrices (matrix
+// groups), static draws split into categories, as OpenGOAL's extractor
+// writes them.
+tfrag3::TieTree make_tie_tree(int nnodes, int colors, int ntex) {
+  tfrag3::TieTree t;
+  t.use_strips = true;
+  int nproto = 400;
+  for (int i = 0; i < nproto; i++) {
+    tfrag3::PackedTieVertices::Vertex v{};
+    v.x = (float)((int)rnd(20000) - 10000);
+    v.y = (float)((int)rnd(20000) - 10000);
+    v.z = (float)((int)rnd(20000) - 10000);
+    v.s = (float)((int)rnd(4000) - 2000) / 300.f;  // not on a 1/1024 grid
+    v.t = (float)((int)rnd(4000) - 2000) / 300.f;
+    t.packed_vertices.vertices.push_back(v);
+  }
+  for (int m = 0; m < 6; m++) {
+    std::array<math::Vector4f, 4> mat;
+    for (int r = 0; r < 3; r++)
+      mat[r] = math::Vector4f((float)((int)rnd(200) - 100) / 100.f, (float)((int)rnd(200) - 100) / 100.f,
+                              (float)((int)rnd(200) - 100) / 100.f, 0.f);
+    mat[3] = math::Vector4f((float)rnd(400000), (float)rnd(40000), (float)rnd(400000), 1.f);
+    t.packed_vertices.matrices.push_back(mat);
+  }
+  // groups: one untransformed, the rest placed by matrices
+  uint32_t total = 0;
+  for (int g = 0; g < 8; g++) {
+    tfrag3::PackedTieVertices::MatrixGroup mg;
+    mg.matrix_idx = g == 0 ? -1 : (int)rnd(6);
+    mg.start_vert = rnd(nproto - 60);
+    mg.end_vert = mg.start_vert + 20 + rnd(40);
+    mg.has_normals = false;
+    t.packed_vertices.matrix_groups.push_back(mg);
+    total += mg.end_vert - mg.start_vert;
+  }
+  for (uint32_t i = 0; i < total; i++) t.packed_vertices.color_indices.push_back(rnd(colors));
+  // static draws, categories 0 (normal), 1 (trans), 3 (normal envmap), 6 (envmap 2nd)
+  int per_cat[tfrag3::kNumTieCategories] = {6, 3, 0, 2, 0, 0, 2, 0, 0};
+  t.category_draw_indices[0] = 0;
+  for (int c = 0; c < tfrag3::kNumTieCategories; c++) {
+    for (int k = 0; k < per_cat[c]; k++) {
+      tfrag3::StripDraw sd;
+      sd.mode.as_int() = rng() & 0x07ffffff;
+      sd.tree_tex_id = (int)rnd(ntex);
+      int ngroups = 1 + rnd(4);
+      for (int gi = 0; gi < ngroups; gi++) {
+        tfrag3::StripDraw::VisGroup vg;
+        vg.vis_idx_in_pc_bvh = rnd(nnodes);
+        vg.tie_proto_idx = rnd(50);
+        uint32_t inds = 0;
+        int nruns = 1 + rnd(3);
+        for (int r = 0; r < nruns; r++) {
+          tfrag3::StripDraw::VertexRun run;
+          run.length = 3 + rnd(10);
+          run.vertex0 = rnd(total - run.length);
+          sd.runs.push_back(run);
+          inds += run.length + 1;
+        }
+        vg.num_inds = inds;
+        sd.vis_groups.push_back(vg);
+      }
+      t.static_draws.push_back(sd);
+    }
+    t.category_draw_indices[c + 1] = t.static_draws.size();
+  }
+  for (int n = 0; n < nnodes; n++) {
+    tfrag3::VisNode vn;
+    vn.bsphere = math::Vector4f((float)rnd(400000), (float)rnd(40000), (float)rnd(400000), 2000.f);
+    vn.my_id = n;
+    t.bvh.vis_nodes.push_back(vn);
+  }
+  t.colors.color_count = colors;
+  t.colors.data.resize(((colors + 3) / 4) * 128);
+  for (auto& b : t.colors.data) b = rnd(256);
+  return t;
+}
+
 // Attribute key of one vertex: position (meters), st (packed) and colour index.
 using VKey = std::tuple<float, float, float, int, int, int>;
 using TriKey = std::tuple<int, uint32_t, int, VKey, VKey, VKey>;  // vis, mode, tex, v0..2
@@ -175,6 +253,53 @@ std::vector<TriKey> reference_tris(const tfrag3::TfragTree& in) {
                              ref_vkey(t, v0), ref_vkey(t, v1), ref_vkey(t, v2));
           }
           strip_start = k + 1;
+        }
+      }
+      i = end;
+    }
+  }
+  std::sort(out.begin(), out.end());
+  return out;
+}
+
+// Reference for tie: OpenGOAL's TieTree::unpack, strip rules, texture
+// coordinates quantized with the tree's scale.
+std::vector<TriKey> reference_tie_tris(const tfrag3::TieTree& in, size_t d0, size_t d1, int shift) {
+  tfrag3::TieTree t = in;
+  t.unpack();
+  // unpacked indices follow static draws in order; recompute each draw's start
+  std::vector<size_t> first(t.static_draws.size());
+  {
+    size_t at = 0;
+    for (size_t k = 0; k < t.static_draws.size(); k++) {
+      first[k] = at;
+      for (auto& run : t.static_draws[k].runs) at += run.length + (t.use_strips ? 1 : 0);
+      at += t.static_draws[k].plain_indices.size();
+    }
+    if (at != t.unpacked.indices.size()) printf("tie index count differs from unpack\n");
+  }
+  const float k = (float)(1 << shift);
+  auto key = [&](uint32_t i) -> VKey {
+    const auto& u = t.unpacked.vertices[i];
+    return {u.x / 4096.f, u.y / 4096.f, u.z / 4096.f, (int)std::lrint(u.s * k),
+            (int)std::lrint(u.t * k), u.color_index};
+  };
+  std::vector<TriKey> out;
+  for (size_t dk = d0; dk < d1; dk++) {
+    const auto& d = t.static_draws[dk];
+    size_t i = first[dk];
+    for (const auto& g : d.vis_groups) {
+      size_t end = i + g.num_inds, strip_start = i;
+      for (size_t q = i; q <= end; q++) {
+        if (q == end || t.unpacked.indices[q] == UINT32_MAX) {
+          for (size_t a = strip_start; a + 2 < q; a++) {
+            uint32_t v0 = t.unpacked.indices[a], v1 = t.unpacked.indices[a + 1],
+                     v2 = t.unpacked.indices[a + 2];
+            if (v0 == v1 || v1 == v2 || v0 == v2) continue;
+            if ((a - strip_start) % 2) std::swap(v0, v1);
+            out.emplace_back(g.vis_idx_in_pc_bvh, d.mode.as_int(), d.tree_tex_id, key(v0), key(v1), key(v2));
+          }
+          strip_start = q + 1;
         }
       }
       i = end;
@@ -288,6 +413,8 @@ int self_test() {
   lev.tfrag_trees[0].push_back(make_tree(500, 5, 3, 4, 20, tfrag3::TFragmentTreeKind::TRANS));
   lev.tfrag_trees[1].push_back(make_tree(3000, 10, 3, 30, 300, tfrag3::TFragmentTreeKind::NORMAL));
   lev.tfrag_trees[2].push_back(make_tree(1000, 8, 3, 30, 300, tfrag3::TFragmentTreeKind::NORMAL));
+  lev.tie_trees[0].push_back(make_tie_tree(12, 64, 3));
+  lev.tie_trees[1].push_back(make_tie_tree(12, 64, 3));  // geo 1: not written with tie_geos=1
 
   // Write and read back through OpenGOAL's serializer and zstd, as the
   // extractor and its loader do.
@@ -300,7 +427,7 @@ int self_test() {
   fwrite(packed.data(), 1, packed.size(), fp);
   fclose(fp);
   tfrag3::Level back = load_fr3(path);
-  auto bg = convert_level(back, back.level_name, true);
+  auto bg = convert_level(back, back.level_name, true, 1);
 
   const char* why = bg3_validate(bg.data(), bg.size());
   CHECK(why == nullptr);
@@ -308,7 +435,7 @@ int self_test() {
   const Bg3Header* h = bg3_header(bg.data());
   CHECK(!strcmp(h->level, "training"));
   CHECK(h->num_textures == 3);
-  CHECK(h->num_trees == 4);
+  CHECK(h->num_trees == 4 + 4);  // 4 tfrag + tie normal, trans, normal-envmap base, envmap second
 
   // triangles, tree by tree, in the order geo 0, 1, 2
   const Bg3Tree* tr = bg3_trees(bg.data());
@@ -328,6 +455,32 @@ int self_test() {
       ti++;
     }
   CHECK(split_seen);
+  // tie categories: 0+3 -> normal (two BG3 trees), 1 -> trans, 6 -> envmap second
+  {
+    const auto& tie = lev.tie_trees[0][0];
+    const int cats[] = {0, 1, 3, 6};
+    const uint8_t kinds[] = {BG3_KIND_TIE_NORMAL, BG3_KIND_TIE_TRANS, BG3_KIND_TIE_NORMAL,
+                             BG3_KIND_TIE_ENVMAP_SECOND};
+    int found = 0;
+    for (int c = 0; c < 4; c++) {
+      size_t d0 = tie.category_draw_indices[cats[c]], d1 = tie.category_draw_indices[cats[c] + 1];
+      // find the BG3 tree with this kind and the same triangles
+      bool ok = false;
+      for (uint32_t k = 4; k < h->num_trees; k++) {
+        if (tr[k].kind != kinds[c]) continue;
+        auto want = reference_tie_tris(tie, d0, d1, (int)tr[k].st_shift);
+        auto got = bg3_tris(bg.data(), tr + k);
+        if (want == got && !want.empty()) {
+          ok = true;
+          printf("tie category %d: %zu triangles match (st_shift %u)\n", cats[c], want.size(), tr[k].st_shift);
+          CHECK(tr[k].st_shift == 12);
+        }
+      }
+      CHECK(ok);
+      found += ok;
+    }
+    (void)found;
+  }
 
   // textures: level 0 round trip (with small-texture repeat) and level 1
   const Bg3Texture* tx = bg3_textures(bg.data());
@@ -346,7 +499,10 @@ int self_test() {
           bit |= ((y >> j) & 1) << (2 * j + 1);
         }
         const uint8_t* q = d + 4 * (k + bit);
-        uint32_t p = src.data[(y % src.h) * src.w + x % src.w];
+        // memory row y is sampled at t of image row H-1-y (PICA rows run
+        // bottom-up); the image repeats to fill small textures
+        uint32_t iy = H - 1 - y;
+        uint32_t p = src.data[(iy % src.h) * src.w + x % src.w];
         if (q[3] != (uint8_t)p || q[2] != (uint8_t)(p >> 8) || q[1] != (uint8_t)(p >> 16) ||
             q[0] != (uint8_t)(p >> 24))
           ok = false;
@@ -362,7 +518,11 @@ int self_test() {
           a += pa;
           for (int c = 0; c < 3; c++) ws[c] += pa * ((p >> (8 * c)) & 255);
         }
-      const uint8_t* l1 = d + W * H * 4;
+      // image texel (0,0) of level 1 sits in the last memory row of level 1
+      const uint32_t W1 = W / 2, H1 = H / 2, y1 = H1 - 1;
+      uint32_t k1 = (y1 / 8) * (W1 / 8) * 64, bit1 = 0;
+      for (uint32_t j = 0; j < 3; j++) bit1 |= ((y1 >> j) & 1) << (2 * j + 1);
+      const uint8_t* l1 = d + W * H * 4 + 4 * (k1 + bit1);
       CHECK(l1[0] == (a + 2) / 4);
       if (a) CHECK(l1[3] == (ws[0] + a / 2) / a);
     }

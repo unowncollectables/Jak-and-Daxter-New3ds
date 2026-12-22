@@ -39,7 +39,10 @@ const char *bg3_validate(const uint8_t *f, size_t size)
     const Bg3Tree *tr = bg3_trees(f);
     for (uint32_t i = 0; i < h->num_trees; ++i) {
         const Bg3Tree *t = tr + i;
-        if (t->geo > 2 || t->kind > BG3_KIND_WATER) return "tree kind";
+        const int tie = t->kind >= BG3_KIND_TIE_NORMAL;
+        if ((!tie && (t->geo > 2 || t->kind > BG3_KIND_WATER)) ||
+            (tie && (t->geo > 3 || t->kind > BG3_KIND_TIE_ENVMAP_SECOND)) || t->st_shift > 15)
+            return "tree kind";
         if (!span_ok(size, t->segments, (uint64_t)t->num_segments * sizeof(Bg3Segment), 4) ||
             !span_ok(size, t->draws, (uint64_t)t->num_draws * sizeof(Bg3Draw), 4) ||
             !span_ok(size, t->groups, (uint64_t)t->num_groups * sizeof(Bg3Group), 4) ||
