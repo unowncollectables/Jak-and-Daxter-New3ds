@@ -123,8 +123,10 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   as Merc2 has it. Blend modes for ground and merc now follow OpenGOAL's
   `setup_opengl_from_draw_mode`, including the alpha channel that the
   envmap, ocean and sprites read back.
+  The tie envmap second draw is in BG3 (normals and tints) and drawn as
+  Tie3's etie with `JAK_BG3_ENVMAP` (off until tested).
   Still open within this item: other models' eyes, mercneric effects, animated textures
-  (and envmaps on animated slots), tie envmap second draws, vertex updates the game makes in its own merc data
+  (and envmaps on animated slots), vertex updates the game makes in its own merc data
   (update-verts: texture scroll and ripple; those effects draw their base
   vertices), fog.
 - Particles and sprites (item 8, and the port's own Eco dial): the game's

@@ -39,7 +39,10 @@ const char *bg3_validate(const uint8_t *f, size_t size)
     const Bg3Tree *tr = bg3_trees(f);
     for (uint32_t i = 0; i < h->num_trees; ++i) {
         const Bg3Tree *t = tr + i;
-        const int tie = t->kind >= BG3_KIND_TIE_NORMAL && t->kind <= BG3_KIND_TIE_ENVMAP_SECOND;
+        const int env = t->kind == BG3_KIND_TIE_ENVMAP_SECOND ||
+                        t->kind == BG3_KIND_TIE_ENVMAP_SECOND_TRANS ||
+                        t->kind == BG3_KIND_TIE_ENVMAP_SECOND_WATER;
+        const int tie = (t->kind >= BG3_KIND_TIE_NORMAL && t->kind <= BG3_KIND_TIE_ENVMAP_SECOND) || env;
         const int shrub = t->kind == BG3_KIND_SHRUB;
         if ((!tie && !shrub && (t->geo > 2 || t->kind > BG3_KIND_WATER)) ||
             (tie && t->geo > 3) || (shrub && t->geo != 0) || t->st_shift > 15)
@@ -59,8 +62,17 @@ const char *bg3_validate(const uint8_t *f, size_t size)
                 !span_ok(size, sg[s].color_index, (uint64_t)sg[s].num_verts * 2u, 2) ||
                 !span_ok(size, sg[s].indices, (uint64_t)sg[s].num_indices * 2u, 16) ||
                 (shrub != (sg[s].base_rgb != 0)) ||
-                (sg[s].base_rgb && !span_ok(size, sg[s].base_rgb, (uint64_t)sg[s].num_verts * 4u, 4)))
+                (sg[s].base_rgb && !span_ok(size, sg[s].base_rgb, (uint64_t)sg[s].num_verts * 4u, 4)) ||
+                (env != (sg[s].envmap != 0)) ||
+                (sg[s].envmap &&
+                 !span_ok(size, sg[s].envmap, (uint64_t)sg[s].num_verts * sizeof(Bg3EnvVertex), 4)))
                 return "segment";
+            if (sg[s].envmap) {
+                const Bg3EnvVertex *ev = BG3_AT(f, Bg3EnvVertex, sg[s].envmap);
+                for (uint32_t k = 0; k < sg[s].num_verts; ++k)
+                    for (int q = 0; q < 3; ++q)
+                        if (ev[k].n[q] < -511 || ev[k].n[q] > 511) return "envmap normal";
+            }
             const uint16_t *ix = BG3_AT(f, uint16_t, sg[s].indices);
             for (uint32_t k = 0; k < sg[s].num_indices; ++k)
                 if (ix[k] >= sg[s].num_verts) return "index past segment";

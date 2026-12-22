@@ -34,7 +34,8 @@ extern "C" {
 static_assert(sizeof(Bg3Header) == 80, "header layout");
 static_assert(sizeof(Bg3Texture) == 20, "texture layout");
 static_assert(sizeof(Bg3Vertex) == 16, "vertex layout");
-static_assert(sizeof(Bg3Segment) == 24, "segment layout");
+static_assert(sizeof(Bg3Segment) == 28, "segment layout");
+static_assert(sizeof(Bg3EnvVertex) == 12, "envmap vertex layout");
 static_assert(sizeof(Bg3Draw) == 28, "draw layout");
 static_assert(sizeof(Bg3Group) == 8, "group layout");
 static_assert(sizeof(Bg3Node) == 24, "node layout");
@@ -241,7 +242,25 @@ struct TreeInput {
   const std::vector<tfrag3::PackedTfragVertices::Vertex>* tfrag_packed = nullptr;
   // shrub: per-vertex base colour (rgb), multiplied by time of day at runtime
   const std::vector<std::array<uint8_t, 3>>* base_rgb = nullptr;
+  // tie envmap second draws: each vertex's normal and envmap tint
+  bool envmap = false;
 };
+
+// tfrag3 PreloadedVertex::nor: three signed 10-bit fields, x lowest.
+Bg3EnvVertex env_vertex(const tfrag3::PreloadedVertex& v) {
+  Bg3EnvVertex e{};
+  for (int k = 0; k < 3; k++) {
+    int c = (int)((v.nor >> (10 * k)) & 0x3ffu);
+    if (c & 0x200) c -= 0x400;
+    if (c < -511) c = -511;  // GL clamps -512/511 to -1
+    e.n[k] = (int16_t)c;
+  }
+  e.tint[0] = v.r;
+  e.tint[1] = v.g;
+  e.tint[2] = v.b;
+  e.tint[3] = v.a;
+  return e;
+}
 
 // Largest power-of-two scale (up to 2^12) that keeps every used texture
 // coordinate inside s16.
@@ -272,6 +291,7 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
     std::vector<Bg3Vertex> verts;
     std::vector<uint16_t> color;
     std::vector<uint8_t> base;  // shrub: 4 bytes per vertex
+    std::vector<Bg3EnvVertex> env;  // tie envmap second draws
     std::vector<uint16_t> idx;
     std::unordered_map<uint32_t, uint16_t> remap;
   };
@@ -343,6 +363,7 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
               const auto& b = (*in.base_rgb)[v];
               sg->base.insert(sg->base.end(), {b[0], b[1], b[2], 0});
             }
+            if (in.envmap) sg->env.push_back(env_vertex(pv));
           } else {
             local = it->second;
           }
@@ -367,6 +388,7 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
     bs.num_indices = (uint32_t)sg.idx.size();
     bs.indices = o.put_vec(sg.idx, 16);
     bs.base_rgb = in.base_rgb ? o.put_vec(sg.base, 4) : 0;
+    bs.envmap = in.envmap ? o.put_vec(sg.env, 4) : 0;
     seg_table.push_back(bs);
     st->verts_out += bs.num_verts;
   }
@@ -876,10 +898,11 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
   static const uint8_t tie_kind[tfrag3::kNumTieCategories] = {
       BG3_KIND_TIE_NORMAL, BG3_KIND_TIE_TRANS, BG3_KIND_TIE_WATER,
       BG3_KIND_TIE_NORMAL, BG3_KIND_TIE_TRANS, BG3_KIND_TIE_WATER,
-      BG3_KIND_TIE_ENVMAP_SECOND, BG3_KIND_TIE_ENVMAP_SECOND, BG3_KIND_TIE_ENVMAP_SECOND};
+      BG3_KIND_TIE_ENVMAP_SECOND, BG3_KIND_TIE_ENVMAP_SECOND_TRANS,
+      BG3_KIND_TIE_ENVMAP_SECOND_WATER};
   static const char* tie_label[tfrag3::kNumTieCategories] = {
       "tie-normal", "tie-trans", "tie-water", "tie-normal-envmap", "tie-trans-envmap",
-      "tie-water-envmap", "tie-envmap-2", "tie-envmap-2", "tie-envmap-2"};
+      "tie-water-envmap", "tie-envmap-2", "tie-trans-envmap-2", "tie-water-envmap-2"};
   WindStats ws;
   std::vector<Bg3WindTree> wind_trees;
   for (int geo = 0; geo < tie_geos; geo++) {
@@ -891,6 +914,7 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
       for (int c = 0; c < tfrag3::kNumTieCategories; c++) {
         TreeInput in;
         in.kind = tie_kind[c];
+        in.envmap = c >= 6;
         in.geo = (uint8_t)geo;
         in.use_strips = tree.use_strips;
         in.verts = &tree.unpacked.vertices;

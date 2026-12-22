@@ -159,6 +159,18 @@ tfrag3::TieTree make_tie_tree(int nnodes, int colors, int ntex) {
     v.z = (float)((int)rnd(20000) - 10000);
     v.s = (float)((int)rnd(4000) - 2000) / 300.f;  // not on a 1/1024 grid
     v.t = (float)((int)rnd(4000) - 2000) / 300.f;
+    {  // unit normals in s8, as the game stores them
+      float a = (float)((int)rnd(2001) - 1000), b = (float)((int)rnd(2001) - 1000),
+            c = (float)((int)rnd(2001) - 1000) + 0.5f;
+      float l = std::sqrt(a * a + b * b + c * c);
+      v.nx = (int8_t)std::lround(a / l * 125.f);
+      v.ny = (int8_t)std::lround(b / l * 125.f);
+      v.nz = (int8_t)std::lround(c / l * 125.f);
+    }
+    v.r = (uint8_t)rnd(256);
+    v.g = (uint8_t)rnd(256);
+    v.b = (uint8_t)rnd(256);
+    v.a = (uint8_t)rnd(256);
     t.packed_vertices.vertices.push_back(v);
   }
   for (int m = 0; m < 6; m++) {
@@ -176,13 +188,13 @@ tfrag3::TieTree make_tie_tree(int nnodes, int colors, int ntex) {
     mg.matrix_idx = g == 0 ? -1 : (int)rnd(6);
     mg.start_vert = rnd(nproto - 60);
     mg.end_vert = mg.start_vert + 20 + rnd(40);
-    mg.has_normals = false;
+    mg.has_normals = g % 3 == 1;
     t.packed_vertices.matrix_groups.push_back(mg);
     total += mg.end_vert - mg.start_vert;
   }
   for (uint32_t i = 0; i < total; i++) t.packed_vertices.color_indices.push_back(rnd(colors));
-  // static draws, categories 0 (normal), 1 (trans), 3 (normal envmap), 6 (envmap 2nd)
-  int per_cat[tfrag3::kNumTieCategories] = {6, 3, 0, 2, 0, 0, 2, 0, 0};
+  // static draws, categories 0 (normal), 1 (trans), 3 (normal envmap), 6..8 (envmap 2nd)
+  int per_cat[tfrag3::kNumTieCategories] = {6, 3, 0, 2, 0, 0, 2, 1, 1};
   t.category_draw_indices[0] = 0;
   for (int c = 0; c < tfrag3::kNumTieCategories; c++) {
     for (int k = 0; k < per_cat[c]; k++) {
@@ -1103,7 +1115,7 @@ int self_test() {
   const Bg3Header* h = bg3_header(bg.data());
   CHECK(!strcmp(h->level, "training"));
   CHECK(h->num_textures == 3);
-  CHECK(h->num_trees == 4 + 4 + 1);  // 4 tfrag, 4 tie categories, 1 shrub
+  CHECK(h->num_trees == 4 + 6 + 1);  // 4 tfrag, 6 tie categories, 1 shrub
 
   // triangles, tree by tree, in the order geo 0, 1, 2
   const Bg3Tree* tr = bg3_trees(bg.data());
@@ -1123,14 +1135,15 @@ int self_test() {
       ti++;
     }
   CHECK(split_seen);
-  // tie categories: 0+3 -> normal (two BG3 trees), 1 -> trans, 6 -> envmap second
+  // tie categories: 0+3 -> normal (two BG3 trees), 1 -> trans, 6..8 -> envmap second
   {
     const auto& tie = lev.tie_trees[0][0];
-    const int cats[] = {0, 1, 3, 6};
+    const int cats[] = {0, 1, 3, 6, 7, 8};
     const uint8_t kinds[] = {BG3_KIND_TIE_NORMAL, BG3_KIND_TIE_TRANS, BG3_KIND_TIE_NORMAL,
-                             BG3_KIND_TIE_ENVMAP_SECOND};
+                             BG3_KIND_TIE_ENVMAP_SECOND, BG3_KIND_TIE_ENVMAP_SECOND_TRANS,
+                             BG3_KIND_TIE_ENVMAP_SECOND_WATER};
     int found = 0;
-    for (int c = 0; c < 4; c++) {
+    for (int c = 0; c < 6; c++) {
       size_t d0 = tie.category_draw_indices[cats[c]], d1 = tie.category_draw_indices[cats[c] + 1];
       // find the BG3 tree with this kind and the same triangles
       bool ok = false;
@@ -1148,6 +1161,47 @@ int self_test() {
       found += ok;
     }
     (void)found;
+    // envmap second draws: every vertex's normal and tint against the
+    // unpacked vertex it came from (GL_INT_2_10_10_10_REV, normalized)
+    tfrag3::TieTree u = tie;
+    u.unpack();
+    uint32_t env_checked = 0, env_with_normal = 0;
+    for (uint32_t k = 0; k < h->num_trees; k++) {
+      const bool env = tr[k].kind == BG3_KIND_TIE_ENVMAP_SECOND ||
+                       tr[k].kind == BG3_KIND_TIE_ENVMAP_SECOND_TRANS ||
+                       tr[k].kind == BG3_KIND_TIE_ENVMAP_SECOND_WATER;
+      const Bg3Segment* sg = BG3_AT(bg.data(), Bg3Segment, tr[k].segments);
+      for (uint32_t s2 = 0; s2 < tr[k].num_segments; s2++) {
+        CHECK(env == (sg[s2].envmap != 0));
+        if (!env) continue;
+        const Bg3Vertex* V = BG3_AT(bg.data(), Bg3Vertex, sg[s2].verts);
+        const Bg3EnvVertex* EV = BG3_AT(bg.data(), Bg3EnvVertex, sg[s2].envmap);
+        for (uint32_t v = 0; v < sg[s2].num_verts; v++) {
+          bool hit = false;
+          for (const auto& pv : u.unpacked.vertices) {
+            if (pv.x / 4096.f != V[v].x || pv.y / 4096.f != V[v].y || pv.z / 4096.f != V[v].z) continue;
+            if (pv.r != EV[v].tint[0] || pv.g != EV[v].tint[1] || pv.b != EV[v].tint[2] ||
+                pv.a != EV[v].tint[3])
+              continue;
+            bool same = true;
+            for (int q = 0; q < 3; q++) {
+              int32_t c = (int32_t)(pv.nor << (22 - 10 * q)) >> 22;  // sign-extend field q
+              double gl = std::max(c / 511.0, -1.0);
+              same &= gl == EV[v].n[q] / 511.0;
+            }
+            if (!same) continue;
+            hit = true;
+            env_with_normal += pv.nor != 0;
+            break;
+          }
+          CHECK(hit);
+          env_checked++;
+        }
+      }
+    }
+    CHECK(env_checked > 0 && env_with_normal > 0);
+    printf("tie envmap: %u vertices carry their normal and tint (%u with normals)\n", env_checked,
+           env_with_normal);
   }
 
   // shrub triangles, base colours and the colour formula

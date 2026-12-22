@@ -113,6 +113,10 @@ endif
 ifeq ($(JAK_SHADOW),1)
 CFLAGS += -DJAK_SHADOW=1
 endif
+# JAK_BG3_ENVMAP: the shine on envmapped tie scenery, as Tie3's second draw (needs JAK_BG3)
+ifeq ($(JAK_BG3_ENVMAP),1)
+CFLAGS += -DJAK_BG3_ENVMAP=1
+endif
 # JAK_OCEAN: the game's own ocean (needs JAK_SPRITE, JAK_TIME_OF_DAY, JAK_MIPS2C_OCEAN)
 ifeq ($(JAK_OCEAN),1)
 CFLAGS += -DJAK_OCEAN=1

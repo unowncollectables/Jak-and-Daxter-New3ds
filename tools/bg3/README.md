@@ -14,8 +14,8 @@ The 3DS side (`source-64966/source/native-bg3.inc` plus the shared core
 | Time of day | the trees' palettes | yes, blended each frame from the level's mood |
 | Textures | the level's textures | RGBA8 with mip chains, rows stored for the PICA |
 
-Not in BG3 yet: tie wind sway (instanced draws), the shiny second draw of
-envmapped tie, animated-slot textures, the tie distance rule, sky, fog,
+Tie wind sway and the shiny second draw of envmapped tie (with each vertex's
+normal and tint) are in BG3 too. Not in BG3 yet: animated-slot textures, the tie distance rule, sky, fog,
 and occlusion data. The converter's `--report` prints counts for each.
 
 ## Making the files (owner PC, Linux or WSL)
@@ -55,7 +55,9 @@ zstd, converts them, and checks against OpenGOAL's own code:
   against `merc2.vert`, the fixed and mod draws of effects with modifiable
   vertices, and blerc (face blend shapes) against Merc2's `blerc_avx`
   formula: positions bit-exact, normal direction within half a byte step;
-  damaged mod or blerc tables are refused by `bg3_validate`.
+  damaged mod or blerc tables are refused by `bg3_validate`;
+- tie envmap second draws: each vertex's normal (OpenGOAL's 10-bit packing,
+  read as GL does) and tint against the unpacked vertex.
 
 ## The distance rule
 

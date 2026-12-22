@@ -25,9 +25,13 @@ enum { BG3_KIND_NORMAL, BG3_KIND_TRANS, BG3_KIND_DIRT, BG3_KIND_ICE,
        BG3_KIND_LOWRES, BG3_KIND_LOWRES_TRANS, BG3_KIND_WATER };
 /* tie (instanced scenery), static draws baked to world space by OpenGOAL's
  * TieTree::unpack. Envmap categories keep their base draw; the shiny
- * second draw has its own kind and is not drawn yet. */
+ * second draw has its own kinds. */
 enum { BG3_KIND_TIE_NORMAL = 16, BG3_KIND_TIE_TRANS, BG3_KIND_TIE_WATER,
        BG3_KIND_TIE_ENVMAP_SECOND };
+/* version 6: the shiny second draw of each envmap category, kept apart so
+ * it draws right after its first draw as Tie3 does (ENVMAP_SECOND is the
+ * normal one). Their segments carry Bg3EnvVertex data. */
+enum { BG3_KIND_TIE_ENVMAP_SECOND_TRANS = 21, BG3_KIND_TIE_ENVMAP_SECOND_WATER = 22 };
 /* shrub (grass, bushes), placed by OpenGOAL's ShrubTree::unpack. Its vertex
  * colour is the vertex's own base colour times the time-of-day colour. */
 enum { BG3_KIND_SHRUB = 20 };
@@ -69,7 +73,18 @@ typedef struct {
     uint32_t color_index;             /* uint16_t[num_verts] */
     uint32_t num_indices, indices;    /* uint16_t triangle list */
     uint32_t base_rgb;                /* shrub only: uint8_t[4][num_verts]; else 0 */
+    uint32_t envmap;                  /* tie envmap second draws: Bg3EnvVertex[num_verts]; else 0 */
 } Bg3Segment;
+
+/* Per vertex of a tie envmap second draw (version 6), from tfrag3's
+ * PreloadedVertex: the normal's three signed 10-bit fields as OpenGOAL
+ * packs them (Tie3 reads them as GL_INT_2_10_10_10_REV, normalized: n/511;
+ * -512 is stored as -511, the same value after the clamp), and the
+ * prototype's envmap tint (normalized bytes). Normals are in world space. */
+typedef struct {
+    int16_t n[4];           /* n[3] = 0 */
+    uint8_t tint[4];
+} Bg3EnvVertex;             /* 12 bytes */
 
 /* One draw: one texture and one draw mode, in one segment. Its triangles
  * are split into visibility groups, each a contiguous run of indices. */
