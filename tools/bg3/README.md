@@ -26,7 +26,9 @@ ISO=/path/to/jak1.iso OUT=/path/to/sd/jak3ds/bg3 sh tools/bg3/make-bg3.sh
 
 It builds jak-project at the pinned commit, runs OpenGOAL's extractor on the
 disc, runs the self-test, then converts every level. Not run yet: there is
-no disc image in the cloud. Never commit `.fr3` or `.bg3` files.
+no disc image in the cloud. Never commit `.fr3` or `.bg3` files. The format
+is at version 6 (merc mod draws and blerc); files from an older converter are
+refused by the game and have to be made again.
 
 ## Checks (cloud, no game data)
 
@@ -49,6 +51,11 @@ zstd, converts them, and checks against OpenGOAL's own code:
   clip matrix against the clip-space test;
 - the detail rule against a lane-by-lane model of the compare-and-branch
   code in `draw-inline-array-tfrag` (`game/mips2c/jak1_functions/tfrag.cpp`).
+- merc models: every draw's triangles against OpenGL strip order, skinning
+  against `merc2.vert`, the fixed and mod draws of effects with modifiable
+  vertices, and blerc (face blend shapes) against Merc2's `blerc_avx`
+  formula: positions bit-exact, normal direction within half a byte step;
+  damaged mod or blerc tables are refused by `bg3_validate`.
 
 ## The distance rule
 

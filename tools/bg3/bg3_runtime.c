@@ -101,44 +101,84 @@ const char *bg3_validate(const uint8_t *f, size_t size)
             !span_ok(size, m->indices, (uint64_t)m->num_indices * 2u, 16))
             return "merc tables";
         const Bg3MercEffect *e = BG3_AT(f, Bg3MercEffect, m->effects);
-        uint32_t draw_at = 0;
-        for (uint32_t k = 0; k < m->num_effects; ++k) {
-            if (e[k].first_draw != draw_at || (uint64_t)e[k].first_draw + e[k].num_draws > m->num_draws)
-                return "merc effect draws";
-            if (e[k].has_envmap && e[k].envmap_tex >= 0 && (uint32_t)e[k].envmap_tex >= h->num_textures)
-                return "merc envmap texture";
-            draw_at += e[k].num_draws;
-        }
-        if (draw_at != m->num_draws) return "merc effects do not cover the draws";
         const Bg3MercDraw *d = BG3_AT(f, Bg3MercDraw, m->draws);
-        uint32_t batch_at = 0;
-        for (uint32_t k = 0; k < m->num_draws; ++k) {
-            if (d[k].first_batch != batch_at || (uint64_t)d[k].first_batch + d[k].num_batches > m->num_batches)
-                return "merc draw batches";
-            if (d[k].tex >= 0 && (uint32_t)d[k].tex >= h->num_textures) return "merc draw texture";
-            batch_at += d[k].num_batches;
-        }
-        if (batch_at != m->num_batches) return "merc draws do not cover the batches";
         const Bg3MercBatch *b = BG3_AT(f, Bg3MercBatch, m->batches);
         const uint16_t *ix = BG3_AT(f, uint16_t, m->indices);
         const Bg3MercVertex *v = BG3_AT(f, Bg3MercVertex, m->verts);
-        uint32_t index_at = 0;
-        for (uint32_t k = 0; k < m->num_batches; ++k) {
-            if (b[k].first_index != index_at || !b[k].num_indices || b[k].num_indices % 3 ||
-                (uint64_t)b[k].first_index + b[k].num_indices > m->num_indices ||
-                !b[k].num_bones || b[k].num_bones > BG3_MERC_MAX_BONES)
-                return "merc batch";
-            for (uint32_t j = 0; j < b[k].num_bones; ++j)
-                if (b[k].bone[j] >= m->max_bones) return "merc batch bone";
-            for (uint32_t j = 0; j < b[k].num_indices; ++j) {
-                const uint32_t vi = ix[b[k].first_index + j];
-                if (vi >= m->num_verts) return "merc index past vertices";
-                for (int q = 0; q < 3; ++q)
-                    if (v[vi].bone[q] >= b[k].num_bones) return "merc vertex bone";
-                if ((unsigned)v[vi].w[0] + v[vi].w[1] + v[vi].w[2] != 255u) return "merc weights";
+        uint32_t draw_at = 0, batch_at = 0, index_at = 0;
+        for (uint32_t k = 0; k < m->num_effects; ++k) {
+            const Bg3MercEffect *ek = e + k;
+            const uint64_t nd = (uint64_t)ek->num_draws + ek->num_fix_draws + ek->num_mod_draws;
+            if (ek->first_draw != draw_at || (uint64_t)ek->first_draw + nd > m->num_draws)
+                return "merc effect draws";
+            if (ek->has_envmap && ek->envmap_tex >= 0 && (uint32_t)ek->envmap_tex >= h->num_textures)
+                return "merc envmap texture";
+            if (ek->has_mod_draw) {
+                if ((uint64_t)ek->mod_first_vert + ek->mod_num_verts > m->num_verts ||
+                    ek->num_mod_vertices > 65535u)
+                    return "merc mod vertices";
+                if (!span_ok(size, ek->mod_copy_first, ((uint64_t)ek->num_mod_vertices + 1u) * 4u, 4) ||
+                    !span_ok(size, ek->mod_copy_list, (uint64_t)ek->mod_num_verts * 2u, 4) ||
+                    !span_ok(size, ek->blerc_int, (uint64_t)ek->num_blerc_int * 4u, 4) ||
+                    !span_ok(size, ek->blerc_float, (uint64_t)ek->num_blerc_float * 32u, 16))
+                    return "merc mod tables";
+                const uint32_t *cf = BG3_AT(f, uint32_t, ek->mod_copy_first);
+                const uint16_t *cl = BG3_AT(f, uint16_t, ek->mod_copy_list);
+                if (cf[0] != 0 || cf[ek->num_mod_vertices] != ek->mod_num_verts) return "merc mod copies";
+                for (uint32_t i = 0; i < ek->num_mod_vertices; ++i)
+                    if (cf[i + 1] < cf[i]) return "merc mod copies";
+                for (uint32_t i = 0; i < ek->mod_num_verts; ++i)
+                    if (cl[i] >= ek->mod_num_verts) return "merc mod copies";
+                /* blerc streams: every target index below 40, every vertex in
+                 * range, and the float stream exactly as long as they say */
+                const uint32_t *bi = BG3_AT(f, uint32_t, ek->blerc_int);
+                uint64_t nf = 0;
+                for (uint32_t i = 0; i < ek->num_blerc_int;) {
+                    ++nf;
+                    while (i < ek->num_blerc_int && bi[i] != 0xffffffffu) {
+                        if (bi[i] >= 40u) return "blerc target";
+                        ++nf;
+                        ++i;
+                    }
+                    if (i + 1u >= ek->num_blerc_int || bi[i + 1u] >= ek->num_mod_vertices)
+                        return "blerc vertex";
+                    i += 2u;
+                }
+                if (nf != ek->num_blerc_float) return "blerc floats";
+            } else if (ek->num_fix_draws || ek->num_mod_draws || ek->mod_num_verts ||
+                       ek->num_blerc_int || ek->num_blerc_float) {
+                return "merc mod tables";
             }
-            index_at += b[k].num_indices;
+            for (uint64_t j = 0; j < nd; ++j, ++draw_at) {
+                const Bg3MercDraw *dk = d + draw_at;
+                const int mod = j >= (uint64_t)ek->num_draws + ek->num_fix_draws;
+                const uint32_t base = mod ? ek->mod_first_vert : 0u;
+                const uint32_t limit = mod ? ek->mod_num_verts : m->num_verts;
+                if (dk->first_batch != batch_at || (uint64_t)dk->first_batch + dk->num_batches > m->num_batches)
+                    return "merc draw batches";
+                if (dk->tex >= 0 && (uint32_t)dk->tex >= h->num_textures) return "merc draw texture";
+                for (uint32_t q2 = 0; q2 < dk->num_batches; ++q2, ++batch_at) {
+                    const Bg3MercBatch *bk = b + batch_at;
+                    if (bk->first_index != index_at || !bk->num_indices || bk->num_indices % 3 ||
+                        (uint64_t)bk->first_index + bk->num_indices > m->num_indices ||
+                        !bk->num_bones || bk->num_bones > BG3_MERC_MAX_BONES)
+                        return "merc batch";
+                    for (uint32_t jj = 0; jj < bk->num_bones; ++jj)
+                        if (bk->bone[jj] >= m->max_bones) return "merc batch bone";
+                    for (uint32_t jj = 0; jj < bk->num_indices; ++jj) {
+                        const uint32_t vi = ix[bk->first_index + jj];
+                        if (vi >= limit) return "merc index past vertices";
+                        const Bg3MercVertex *vv = v + base + vi;
+                        for (int q = 0; q < 3; ++q)
+                            if (vv->bone[q] >= bk->num_bones) return "merc vertex bone";
+                        if ((unsigned)vv->w[0] + vv->w[1] + vv->w[2] != 255u) return "merc weights";
+                    }
+                    index_at += bk->num_indices;
+                }
+            }
         }
+        if (draw_at != m->num_draws) return "merc effects do not cover the draws";
+        if (batch_at != m->num_batches) return "merc draws do not cover the batches";
         if (index_at != m->num_indices) return "merc batches do not cover the indices";
     }
     if (h->wind_table) {
@@ -361,7 +401,7 @@ const char *bg3_merc_parse(const uint8_t *ee, uint32_t ee_size, uint32_t data, u
     r->bit_flags = p[17];
     p += 32;
     if (r->effect_count > 64) return "effect count";
-    if (r->bit_flags & 2u) {
+    if (r->bit_flags & 4u) {  /* pc-merc-bits pc-blerc (bit 2) */
         if (p + 160 > end) return "blerc weights";
         memcpy(r->blerc, p, 160);
         p += 160;
@@ -395,5 +435,52 @@ void bg3_wind_math(uint16_t wind_idx, float *state, const Bg3WindWork *w, float 
     }
     if (!w->paused) {
         v[0] = b27x; v[1] = b27z; v[2] = n18x; v[3] = n18z;
+    }
+}
+
+void bg3_merc_blerc(const uint8_t *f, const Bg3MercEffect *e, const float weights[40],
+                    Bg3MercVertex *region)
+{
+    const uint32_t *bi = BG3_AT(f, uint32_t, e->blerc_int);
+    const float *bf = BG3_AT(f, float, e->blerc_float);
+    const uint32_t *cf = BG3_AT(f, uint32_t, e->mod_copy_first);
+    const uint16_t *cl = BG3_AT(f, uint16_t, e->mod_copy_list);
+    uint32_t i = 0;
+    while (i < e->num_blerc_int) {
+        float p[3] = {bf[0], bf[1], bf[2]}, n[3] = {bf[4], bf[5], bf[6]};
+        bf += 8;
+        while (bi[i] != 0xffffffffu) {
+            const float w = weights[bi[i]];
+            for (int k = 0; k < 3; ++k) {
+                p[k] = p[k] + bf[k] * w;
+                n[k] = n[k] + bf[4 + k] * w;
+            }
+            bf += 8;
+            ++i;
+        }
+        const uint32_t dest = bi[i + 1u];
+        i += 2u;
+        /* the shader normalizes the skinned normal; quantize the direction */
+        const float len2 = n[0] * n[0] + n[1] * n[1] + n[2] * n[2];
+        int8_t qn[3];
+        const int have_n = len2 > 1e-20f && isfinite(len2);
+        if (have_n) {
+            const float s = 127.f / sqrtf(len2);
+            for (int k = 0; k < 3; ++k) {
+                long q = lroundf(n[k] * s);
+                qn[k] = (int8_t)(q < -127 ? -127 : q > 127 ? 127 : q);
+            }
+        }
+        for (uint32_t c = cf[dest]; c < cf[dest + 1u]; ++c) {
+            Bg3MercVertex *out = region + cl[c];
+            out->x = p[0];
+            out->y = p[1];
+            out->z = p[2];
+            if (have_n) {
+                out->n[0] = qn[0];
+                out->n[1] = qn[1];
+                out->n[2] = qn[2];
+            }
+        }
     }
 }

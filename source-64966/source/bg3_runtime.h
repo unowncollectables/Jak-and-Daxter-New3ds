@@ -91,7 +91,8 @@ float bg3_view_dist(const float mv_row2[4], const float sphere_game[4]);
  *   N  one per matrix: u32 EE address of its pris-mtx (filled in later by
  *      bones-mtx-calc-execute, so read it when the frame is drawn)
  *   2  flags: enable-mask u64, ignore-alpha-mask u64, effect-count u8,
- *      bit-flags u8 (1 = update-verts, 2 = pc-blerc)
+ *      bit-flags u8, pc-merc-bits (1 = update-verts, 2 = disable-fog,
+ *      4 = pc-blerc)
  *  10  blerc weights (only with pc-blerc)
  *   F  fades, u32 per effect, F = (effect-count + 3) / 4
  *   F  merc-effect pointers, u32 per effect
@@ -130,5 +131,14 @@ typedef struct {
  * quadword, qwc = the packet's quadword count). Returns 0, or a reason. */
 const char *bg3_merc_parse(const uint8_t *ee, uint32_t ee_size, uint32_t data, uint32_t qwc,
                            Bg3MercRequest *out);
+
+/* OpenGOAL's C++ blerc (Merc2 blerc_avx) for one effect with mod draws.
+ * region holds a copy of the effect's mod region (mod_num_verts vertices
+ * from mod_first_vert); every copy of each blerc vertex gets
+ * base + sum(target * weights[target index]) as its position, and the
+ * direction of the same sum of normals (the shader normalizes it).
+ * Vertices without blerc keep their base. weights are the request's. */
+void bg3_merc_blerc(const uint8_t *file, const Bg3MercEffect *e, const float weights[40],
+                    Bg3MercVertex *region);
 
 #endif

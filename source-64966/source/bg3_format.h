@@ -15,7 +15,7 @@
 #include <stdint.h>
 
 #define BG3_MAGIC 0x00334742u /* "BG3\0" */
-#define BG3_VERSION 5u
+#define BG3_VERSION 6u
 #define BG3_MERC_MAX_BONES 13u /* bone slots one merc batch may use (PICA uniform budget) */
 #define BG3_TFRAG3_VERSION 43u
 #define BG3_MAX_SEGMENT_VERTS 65535u /* PICA index buffers are 16-bit */
@@ -111,7 +111,7 @@ typedef struct {
     uint32_t reserved;
 } Bg3Tree;
 
-/* ---- merc (characters and objects), version 4 --------------------------
+/* ---- merc (characters and objects), version 4; mod draws version 6 ------
  * From the level's tfrag3::MercModelGroup, which OpenGOAL's extractor builds
  * from the level's own art groups. The game picks the model by name and
  * sends its bone matrices each frame (pc-merc-draw-request in bones.gc);
@@ -144,12 +144,34 @@ typedef struct {
     uint32_t first_batch, num_batches;
 } Bg3MercDraw;              /* 20 bytes */
 
+/* An effect's draws are its all_draws, then (version 6, with has_mod_draw)
+ * OpenGOAL's fixed draws and mod draws, consecutive in the model's draws.
+ * Merc2 draws all_draws unless the game asks for vertex updates; with
+ * blerc it draws the fixed draws from the model's vertices and the mod
+ * draws from the effect's modifiable vertices with blerc applied.
+ *
+ * Mod draws' batches index the model's vertices from mod_first_vert: the
+ * region [mod_first_vert, mod_first_vert + mod_num_verts) holds the copies
+ * of OpenGOAL's num_mod_vertices modifiable vertices (one per batch that
+ * uses it). Copies of mod vertex i are region entries
+ * mod_copy_list[mod_copy_first[i] .. mod_copy_first[i + 1]).
+ * blerc_int / blerc_float are OpenGOAL's Blerc streams unchanged: per
+ * blerc vertex, ints [target index..., 0xffffffff, mod vertex] and floats
+ * [base, target...], each float entry 8 floats {x, y, z, 0, nx, ny, nz, 0}.
+ * The vertex is base + sum(target * weight[target index]). */
 typedef struct {
     uint32_t first_draw, num_draws;
     uint32_t envmap_mode;   /* DrawMode of the shiny second pass */
     int32_t envmap_tex;
     uint8_t has_envmap, has_mod_draw, pad[2];
-} Bg3MercEffect;            /* 20 bytes */
+    uint32_t num_fix_draws, num_mod_draws;
+    uint32_t mod_first_vert, mod_num_verts;
+    uint32_t num_mod_vertices;
+    uint32_t mod_copy_first;    /* uint32_t[num_mod_vertices + 1] */
+    uint32_t mod_copy_list;     /* uint16_t[mod_num_verts] */
+    uint32_t blerc_int, num_blerc_int;      /* uint32_t */
+    uint32_t blerc_float, num_blerc_float;  /* float[8] each, 16-aligned */
+} Bg3MercEffect;            /* 64 bytes */
 
 typedef struct {
     char name[64];          /* the art group's merc-ctrl name, as the game sends it */

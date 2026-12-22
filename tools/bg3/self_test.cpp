@@ -588,6 +588,80 @@ tfrag3::MercModel make_merc_model(tfrag3::MercModelGroup& g, const char* name, i
   return m;
 }
 
+// An effect with OpenGOAL's modifiable path, laid out as its extractor
+// lays it out (extract_merc.cpp create_modifiable_vertex_data): fixed draws
+// over the group's vertices, mod draws whose indices (appended to the
+// group's index list) name the effect's own mod vertices, and blerc streams
+// [target..., terminator, dest] / [base, target...] per blerc vertex.
+void add_mod_effect(tfrag3::MercModelGroup& g, tfrag3::MercModel& m, int nmod, int nfix,
+                    int nmoddraw) {
+  tfrag3::MercEffect e;
+  e.has_mod_draw = true;
+  const auto& first = m.effects[0].all_draws[0];
+  uint32_t lo = UINT32_MAX, hi = 0;  // the model's global vertex range
+  for (uint32_t i = 0; i < first.index_count; i++) {
+    uint32_t v = g.indices[first.first_index + i];
+    if (v == UINT32_MAX) continue;
+    lo = std::min(lo, v);
+    hi = std::max(hi, v);
+  }
+  for (int i = 0; i < nmod; i++) e.mod.vertices.push_back(g.vertices[lo + rnd(hi - lo + 1)]);
+  auto strip = [&](uint32_t base, uint32_t count, bool no_strip) {
+    tfrag3::MercDraw md;
+    md.tree_tex_id = (int)rnd(3);
+    md.no_strip = no_strip;
+    md.first_index = (uint32_t)g.indices.size();
+    int n = 20 + (int)rnd(200);
+    if (no_strip) {
+      for (int i = 0; i < n * 3; i++) g.indices.push_back(base + (uint32_t)rnd(count));
+    } else {
+      for (int i = 0; i < n; i++) {
+        if (i && rnd(13) == 0) g.indices.push_back(UINT32_MAX);
+        g.indices.push_back(base + (uint32_t)rnd(count));
+      }
+      g.indices.push_back(UINT32_MAX);
+    }
+    md.index_count = (uint32_t)g.indices.size() - md.first_index;
+    return md;
+  };
+  for (int d = 0; d < nfix; d++) {
+    auto md = strip(lo, hi - lo + 1, d & 1);
+    e.mod.fix_draw.push_back(md);
+    e.all_draws.push_back(md);
+  }
+  for (int d = 0; d < nmoddraw; d++) {
+    e.mod.mod_draw.push_back(strip(0, (uint32_t)nmod, (d % 3) == 2));
+    // all_draws: the same triangles over the group's vertices (the base pose)
+    e.all_draws.push_back(strip(lo, hi - lo + 1, false));
+  }
+  // blerc on every other mod vertex, in a shuffled order
+  std::vector<uint32_t> dests;
+  for (int i = 0; i < nmod; i += 2) dests.push_back((uint32_t)i);
+  for (size_t i = dests.size(); i > 1; i--) std::swap(dests[i - 1], dests[rnd((uint32_t)i)]);
+  auto rf = [&]() { return (float)((int)rnd(20001) - 10000) / 7.f; };
+  for (uint32_t d : dests) {
+    tfrag3::BlercFloatData base{};
+    for (int k = 0; k < 3; k++) {
+      base.v[k] = e.mod.vertices[d].pos[k] + rf() / 100.f;
+      base.v[4 + k] = e.mod.vertices[d].normal[k];
+    }
+    e.mod.blerc.float_data.push_back(base);
+    int nt = (int)rnd(5);
+    for (int t = 0; t < nt; t++) {
+      e.mod.blerc.int_data.push_back(rnd(40));
+      tfrag3::BlercFloatData tf{};
+      for (int k = 0; k < 3; k++) {
+        tf.v[k] = rf() / 8192.f;
+        tf.v[4 + k] = rf() / 8192.f / 4000.f;
+      }
+      e.mod.blerc.float_data.push_back(tf);
+    }
+    e.mod.blerc.int_data.push_back(tfrag3::Blerc::kTargetIdxTerminator);
+    e.mod.blerc.int_data.push_back(d);
+  }
+  m.effects.push_back(e);
+}
+
 // OpenGL triangle strip with primitive restart, as Merc2 draws it, written
 // independently of the converter: split at restarts, then triangle n of each
 // run uses (n, n+1, n+2), swapping the first two when n is odd. Degenerate
@@ -678,8 +752,8 @@ int merc_checks(const tfrag3::Level& lev, const std::vector<uint8_t>& bg) {
     for (int c = 0; c < 3; c++)
       for (int r = 0; r < 3; r++) b.R[c][r] = rot[r][c] * sc;
   }
-  double worst_pos = 0, worst_nrm = 0, worst_st = 0;
-  uint32_t tris_checked = 0, max_bones_seen = 0;
+  double worst_pos = 0, worst_nrm = 0, worst_st = 0, worst_blerc_n = 0;
+  uint32_t tris_checked = 0, max_bones_seen = 0, mod_effects = 0, blerc_checked = 0;
   for (size_t mi = 0; mi < g.models.size(); mi++) {
     const auto& m = g.models[mi];
     const Bg3MercModel& bm = mm[mi];
@@ -692,13 +766,8 @@ int merc_checks(const tfrag3::Level& lev, const std::vector<uint8_t>& bg) {
     const auto* I = BG3_AT(bg.data(), uint16_t, bm.indices);
     CHECK(bm.num_effects == m.effects.size());
     uint32_t want_max = 0;
-    for (size_t ei = 0; ei < m.effects.size(); ei++) {
-      const auto& e = m.effects[ei];
-      CHECK(E[ei].num_draws == e.all_draws.size());
-      CHECK(E[ei].has_envmap == e.has_envmap);
-      for (size_t di = 0; di < e.all_draws.size(); di++) {
-        const auto& d = e.all_draws[di];
-        const Bg3MercDraw& bd = D[E[ei].first_draw + di];
+    auto check_draw = [&](const tfrag3::MercDraw& d, const Bg3MercDraw& bd,
+                          const std::vector<tfrag3::MercVertex>& srcv, uint32_t vbase) {
         CHECK(bd.tex == d.tree_tex_id && bd.eye_id == d.eye_id && bd.mode == d.mode.as_int());
         auto want = ref_merc_tris(g, d);
         size_t t = 0;
@@ -712,8 +781,8 @@ int merc_checks(const tfrag3::Level& lev, const std::vector<uint8_t>& bg) {
               break;
             }
             for (int c = 0; c < 3; c++) {
-              const auto& src = g.vertices[want[t][c]];
-              const Bg3MercVertex& q = V[I[b.first_index + k + c]];
+              const auto& src = srcv[want[t][c]];
+              const Bg3MercVertex& q = V[vbase + I[b.first_index + k + c]];
               // the converted vertex, skinned the way the port's shader does
               double pos[3] = {0, 0, 0}, nrm[3] = {0, 0, 0};
               for (int s2 = 0; s2 < 3; s2++) {
@@ -750,6 +819,77 @@ int merc_checks(const tfrag3::Level& lev, const std::vector<uint8_t>& bg) {
           }
         }
         CHECK(t == want.size());
+    };
+    for (size_t ei = 0; ei < m.effects.size(); ei++) {
+      const auto& e = m.effects[ei];
+      const Bg3MercEffect& be = E[ei];
+      CHECK(be.num_draws == e.all_draws.size());
+      CHECK(be.has_envmap == e.has_envmap);
+      CHECK(be.has_mod_draw == e.has_mod_draw);
+      for (size_t di = 0; di < e.all_draws.size(); di++)
+        check_draw(e.all_draws[di], D[be.first_draw + di], g.vertices, 0);
+      if (!e.has_mod_draw) continue;
+      mod_effects++;
+      CHECK(be.num_fix_draws == e.mod.fix_draw.size() && be.num_mod_draws == e.mod.mod_draw.size());
+      CHECK(be.num_mod_vertices == e.mod.vertices.size());
+      for (size_t di = 0; di < e.mod.fix_draw.size(); di++)
+        check_draw(e.mod.fix_draw[di], D[be.first_draw + be.num_draws + di], g.vertices, 0);
+      for (size_t di = 0; di < e.mod.mod_draw.size(); di++)
+        check_draw(e.mod.mod_draw[di], D[be.first_draw + be.num_draws + be.num_fix_draws + di],
+                   e.mod.vertices, be.mod_first_vert);
+      // copies: each region vertex is listed under the mod vertex it copies
+      const auto* cf = BG3_AT(bg.data(), uint32_t, be.mod_copy_first);
+      const auto* cl = BG3_AT(bg.data(), uint16_t, be.mod_copy_list);
+      std::vector<int> owner(be.mod_num_verts, -1);
+      for (uint32_t mv = 0; mv < be.num_mod_vertices; mv++)
+        for (uint32_t c = cf[mv]; c < cf[mv + 1]; c++) {
+          CHECK(owner[cl[c]] == -1);
+          owner[cl[c]] = (int)mv;
+          const Bg3MercVertex& q = V[be.mod_first_vert + cl[c]];
+          CHECK(q.x == e.mod.vertices[mv].pos[0] && q.y == e.mod.vertices[mv].pos[1] &&
+                q.z == e.mod.vertices[mv].pos[2]);
+        }
+      for (int o2 : owner) CHECK(o2 >= 0);
+      // blerc: the port's result against OpenGOAL's formula, computed here
+      // independently in the same float order as blerc_avx
+      for (int round = 0; round < 3; round++) {
+        float w[40];
+        for (float& x : w) x = round == 0 ? 0.f : (float)((int)rnd(8193) - 4096);
+        std::vector<Bg3MercVertex> region(V + be.mod_first_vert, V + be.mod_first_vert + be.mod_num_verts);
+        bg3_merc_blerc(bg.data(), &be, w, region.data());
+        std::vector<int> done(be.num_mod_vertices, 0);
+        const auto& bi = e.mod.blerc.int_data;
+        const auto& bf = e.mod.blerc.float_data;
+        size_t fi = 0;
+        for (size_t i = 0; i < bi.size();) {
+          float p[3], n[3];
+          for (int k = 0; k < 3; k++) { p[k] = bf[fi].v[k]; n[k] = bf[fi].v[4 + k]; }
+          fi++;
+          while (bi[i] != tfrag3::Blerc::kTargetIdxTerminator) {
+            float m4 = w[bi[i]];
+            for (int k = 0; k < 3; k++) {
+              float pm = bf[fi].v[k] * m4, nm = bf[fi].v[4 + k] * m4;
+              p[k] = p[k] + pm;
+              n[k] = n[k] + nm;
+            }
+            fi++;
+            i++;
+          }
+          uint32_t dest = bi[i + 1];
+          i += 2;
+          done[dest] = 1;
+          double ln = std::sqrt((double)n[0] * n[0] + (double)n[1] * n[1] + (double)n[2] * n[2]);
+          for (uint32_t c = cf[dest]; c < cf[dest + 1]; c++) {
+            const Bg3MercVertex& q = region[cl[c]];
+            CHECK(q.x == p[0] && q.y == p[1] && q.z == p[2]);
+            for (int k = 0; k < 3; k++)
+              worst_blerc_n = std::max(worst_blerc_n, std::fabs(q.n[k] / 127.0 - n[k] / ln));
+            blerc_checked++;
+          }
+        }
+        // vertices without blerc keep their base
+        for (uint32_t r = 0; r < be.mod_num_verts; r++)
+          if (!done[owner[r]]) CHECK(!memcmp(&region[r], &V[be.mod_first_vert + r], sizeof region[r]));
       }
     }
     CHECK(bm.max_bones == want_max + 1);
@@ -764,6 +904,10 @@ int merc_checks(const tfrag3::Level& lev, const std::vector<uint8_t>& bg) {
   CHECK(worst_nrm < 0.02);  // int8 normals and byte weights, before normalizing
   CHECK(worst_st <= std::ldexp(1.0, -12) + 1e-9);
   CHECK(max_bones_seen == BG3_MERC_MAX_BONES);
+  CHECK(mod_effects == 1 && blerc_checked > 0);
+  CHECK(worst_blerc_n <= 0.5 / 127 + 1e-6);
+  printf("merc mod draws: fixed and mod draws match; blerc positions exact over %u vertex copies, "
+         "normal direction within %.4f\n", blerc_checked, worst_blerc_n);
   return 0;
 }
 
@@ -793,7 +937,7 @@ void merc_request_checks() {
   memcpy(d, &en, 8);
   memcpy(d + 8, &ia, 8);
   d[16] = 3;     // effects
-  d[17] = 2;     // pc-blerc
+  d[17] = 4 | 1; // pc-blerc + update-verts
   d += 32;
   for (int i = 0; i < 40; i++) {
     float f = (float)i / 40.f;
@@ -815,7 +959,7 @@ void merc_request_checks() {
   CHECK(r.uses_water == 1);
   CHECK(r.num_mats == 5);
   for (int i = 0; i < 5; i++) CHECK(r.slot[i] == slots[i] && r.mat_addr[i] == mats + 128u * slots[i]);
-  CHECK(r.enable_mask == 5 && r.ignore_alpha_mask == 4 && r.effect_count == 3 && r.bit_flags == 2);
+  CHECK(r.enable_mask == 5 && r.ignore_alpha_mask == 4 && r.effect_count == 3 && r.bit_flags == 5);
   CHECK(r.blerc[39] == 39 / 40.f);
   CHECK(r.fade[2] == 0x80808082u);
   // one quadword short, or long, is refused
@@ -824,6 +968,11 @@ void merc_request_checks() {
   // without blerc the weights are absent
   ee[pkt + 16 + (128 + 112 + 16 + 128 + 80) + 17] = 0;
   CHECK(bg3_merc_parse(ee.data(), (uint32_t)ee.size(), pkt + 16, qwc - 10, &r) == nullptr);
+  // disable-fog (2) and update-verts (1) carry no weights either
+  ee[pkt + 16 + (128 + 112 + 16 + 128 + 80) + 17] = 3;
+  CHECK(bg3_merc_parse(ee.data(), (uint32_t)ee.size(), pkt + 16, qwc - 10, &r) == nullptr);
+  CHECK(r.bit_flags == 3);
+  CHECK(bg3_merc_parse(ee.data(), (uint32_t)ee.size(), pkt + 16, qwc, &r) != nullptr);
   printf("merc request: parsed as bones.gc lays it out (%u quadwords)\n", qwc);
 }
 
@@ -932,6 +1081,8 @@ int self_test() {
   lev.shrub_trees.push_back(make_shrub_tree(40, 3));
   lev.merc_data.models.push_back(make_merc_model(lev.merc_data, "eichar-lod0", 3000, 60, 6, true));
   lev.merc_data.models.push_back(make_merc_model(lev.merc_data, "orb-cache-top-lod0", 200, 4, 3, false));
+  lev.merc_data.models.push_back(make_merc_model(lev.merc_data, "sage-lod0", 1500, 40, 2, false));
+  add_mod_effect(lev.merc_data, lev.merc_data.models.back(), 700, 2, 3);
 
   // Write and read back through OpenGOAL's serializer and zstd, as the
   // extractor and its loader do.
@@ -1172,6 +1323,35 @@ int self_test() {
   }
 
   merc_checks(back, bg);
+  {
+    // a damaged mod table is refused before anything reads it
+    const Bg3MercModel* mm = bg3_merc_models(bg.data());
+    const Bg3MercModel& sm = mm[2];
+    const auto* E = BG3_AT(bg.data(), Bg3MercEffect, sm.effects);
+    const Bg3MercEffect& be = E[1];
+    CHECK(be.has_mod_draw && be.num_blerc_int > 2);
+    auto bad = bg;
+    memcpy(bad.data() + be.blerc_int, "\x28\0\0\0", 4);  // target index 40
+    const char* w1 = bg3_validate(bad.data(), bad.size());
+    CHECK(w1 && !strcmp(w1, "blerc target"));
+    bad = bg;
+    uint32_t far_v = be.num_mod_vertices;
+    const uint32_t* bi = BG3_AT(bg.data(), uint32_t, be.blerc_int);
+    uint32_t i = 0;
+    while (bi[i] != 0xffffffffu) i++;
+    memcpy(bad.data() + be.blerc_int + 4 * (i + 1), &far_v, 4);
+    const char* w2 = bg3_validate(bad.data(), bad.size());
+    CHECK(w2 && !strcmp(w2, "blerc vertex"));
+    bad = bg;
+    const auto* D = BG3_AT(bg.data(), Bg3MercDraw, sm.draws);
+    const auto* B = BG3_AT(bg.data(), Bg3MercBatch, sm.batches);
+    const Bg3MercDraw& md = D[be.first_draw + be.num_draws + be.num_fix_draws];
+    uint16_t past = (uint16_t)be.mod_num_verts;
+    memcpy(bad.data() + sm.indices + 2u * B[md.first_batch].first_index, &past, 2);
+    const char* w3 = bg3_validate(bad.data(), bad.size());
+    CHECK(w3 && !strcmp(w3, "merc index past vertices"));
+    printf("merc mod tables: damaged blerc and mod indices refused\n");
+  }
   merc_request_checks();
   wind_checks(back, bg);
   wind_math_checks();

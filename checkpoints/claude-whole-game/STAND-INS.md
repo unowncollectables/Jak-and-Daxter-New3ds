@@ -65,7 +65,7 @@ which `tools/mips2c-gk` can build for the 3DS:
 | Collision | `collide-do-primitives`, `collide-probe-node`, `collide-probe-instance-tie`, `__pc-upload-collide-frag` | not bridged: the port's own C collision stands in for this path |
 | Time of day | `time-of-day-interp-colors-scratch` | not yet |
 | Bones (PS2 paths) | `bones-mtx-calc`, `draw-bones-merc`, `draw-bones-check-longest-edge-asm` | not needed: the PC path skips them |
-| Face blend shapes | `blerc-execute` | not yet |
+| Face blend shapes | `blerc-execute` | not needed: with `*use-fp-blerc*` (the PC default) the game sends its blend weights and the port applies OpenGOAL's C++ blerc to the model's mod vertices (`JAK_MERC`, BG3 version 6) |
 | Sky and boundaries | `init-sky-regs`, `render-sky-quad/tri`, `set-sky-vf23-value`, `set-sky-vf27`, `set-tex-offset`, `init-boundary-regs`, `render-boundary-quad/tri` | not yet |
 | Water | `init-ocean-far-regs`, `render-ocean-quad`, `ocean-generate-verts`, `ocean-interp-wave` | built, `JAK_MIPS2C_OCEAN`; the four `ripple-*` not yet |
 | Shadows | `shadow-execute`, `shadow-xform-verts` | not yet |
@@ -111,8 +111,15 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   Jak's and Daxter's eyes use the eye textures the game itself draws.
   `JAK_LEVEL_ACTORS` (off until tested) gives Sandover and the levels
   after the Beach the game's own actor updates and draw tail.
+  Face blend shapes (blerc) are drawn as Merc2 draws them: fixed draws
+  from the model's vertices, mod draws from a per-frame copy of the
+  effect's mod vertices with the game's blend weights applied. Before this,
+  every request carrying blend weights was refused (the port read the
+  wrong pc-merc-bits bit) and every effect with mod draws was skipped.
   Still open within this item: other models' eyes, mercneric effects, animated textures,
-  envmap passes, vertex-modifying effects (blerc, ripple), shadows, fog.
+  envmap passes, vertex updates the game makes in its own merc data
+  (update-verts: texture scroll and ripple; those effects draw their base
+  vertices), fog.
 - Particles and sprites (item 8, and the port's own Eco dial): the game's
   own `sprite-draw` now runs in the draw tail (`JAK_SPRITE`, off in
   `build.sh` until its own test), `gs_ps2.c` keeps every sprite chunk as

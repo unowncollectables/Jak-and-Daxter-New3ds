@@ -11,9 +11,14 @@
  *  - effects the game sends to mercneric (generic) are not in enable-mask
  *    and are not drawn here.
  * Eye draws use the eye textures the game's own update-eyes draws, which
- * the port captures for Jak and Daxter. Not drawn yet, and counted in the
- * log: other models' eyes, animated-slot textures, envmap second passes,
- * vertex-modifying effects (blerc, ripple) and fog.
+ * the port captures for Jak and Daxter. Face blend shapes: when the game
+ * sends blerc weights (pc-blerc, from its own pc-merc-blend-shape), the
+ * effect is drawn as Merc2 does: fixed draws from the model's vertices,
+ * mod draws from a copy of the effect's mod vertices with OpenGOAL's blerc
+ * applied (bg3_merc_blerc). Not drawn yet, and counted in the log: other
+ * models' eyes, animated-slot textures, envmap second passes, vertex
+ * updates the game makes in its merc data (update-verts: texture scroll and
+ * ripple; those effects draw their base vertices) and fog.
  * Included from main.c after native-bg3.inc.
  */
 #if JAK_MERC
@@ -25,14 +30,23 @@ static shaderProgram_s merc_program;
 static DVLB_s *merc_dvlb;
 static int merc_u_clip = -1, merc_u_lrow, merc_u_lcol, merc_u_amb, merc_u_st, merc_u_bones;
 static bool merc_ready;
+/* Per-frame copies of blerc'd mod vertices; two, so the GPU can still read
+ * the last frame's while this one is written. */
+#define MERC_BLERC_VERTS 16384u
+static Bg3MercVertex *merc_blerc_vb[2];
+static u32 merc_blerc_frame;
 static struct {
     u32 frames, requests, drawn_models, batches, tris, missing_model, bad_request,
-        skipped_anim, skipped_eye, skipped_envmap, skipped_mod, dropped_requests;
+        skipped_anim, skipped_eye, skipped_envmap, base_vtx_update, blerc_effects,
+        blerc_overflow, dropped_requests;
     char last_missing[64];
 } merc_stats;
 
 static void merc_gfx_init(void)
 {
+    merc_blerc_vb[0] = linearAlloc(sizeof(Bg3MercVertex) * MERC_BLERC_VERTS);
+    merc_blerc_vb[1] = linearAlloc(sizeof(Bg3MercVertex) * MERC_BLERC_VERTS);
+    if (!merc_blerc_vb[0] || !merc_blerc_vb[1]) return;
     merc_dvlb = DVLB_ParseFile((u32 *)bg3_merc_shbin, bg3_merc_shbin_size);
     if (!merc_dvlb) return;
     shaderProgramInit(&merc_program);
@@ -194,6 +208,48 @@ static int merc_eye_texture(const char *model, u32 right)
     return actor < 0 ? -1 : 2 * actor + (int)right;
 }
 
+/* One draw's batches with the vertex buffer that is bound. */
+static bool merc_draw_one(const Bg3Level *L, const Bg3MercModel *m, const Bg3MercDraw *d,
+                          const Bg3MercRequest *req, const u32 *addr_by_slot, bool ignore_alpha,
+                          bool fade, float fade_a)
+{
+    const Bg3MercBatch *B = BG3_AT(L->file, Bg3MercBatch, m->batches);
+    const u16 *ix = BG3_AT(L->file, u16, m->indices);
+    const u32 mode = d->mode;
+    const u32 vw = ((mode >> 5) & 1u) | (((mode >> 23) & 1u) << 1);
+    if (d->eye_id != 0xff) {
+        /* Eyes: the texture the game's own update-eyes draws, which the
+         * port captures for Jak and Daxter (source-hero-eyes.inc).
+         * eye_id = slot * 2 + right. */
+        const int eye = merc_eye_texture(req->name, d->eye_id & 1u);
+        if (eye < 0) { merc_stats.skipped_eye++; return false; }
+        source_hero_eye_draws |= 1u << eye;  /* keep the game generating it */
+        if (!(source_hero_eye_valid & (1u << eye))) { merc_stats.skipped_eye++; return false; }
+        C3D_TexBind(0, &source_hero_eye_tex[eye]);
+    } else {
+        if (d->tex < 0) { merc_stats.skipped_anim++; return false; }
+        C3D_TexBind(0, &L->tex[(u32)d->tex * BG3_TEX_VIEWS + vw]);
+    }
+    bound_tex_id = -1;
+    bg3_apply_mode(mode);
+    /* merc2.frag discards alpha < 0.128 unless the game marks the effect
+     * ignore-alpha; DrawMode's own test is unused. */
+    if (ignore_alpha) C3D_AlphaTest(false, GPU_ALWAYS, 0);
+    else C3D_AlphaTest(true, GPU_GEQUAL, 33);
+    merc_texenv(!(mode & (1u << 28)), fade, fade_a);
+    bool any = false;
+    for (u32 bb = 0; bb < d->num_batches; ++bb) {
+        const Bg3MercBatch *b = B + d->first_batch + bb;
+        if (!merc_upload_bones(b, addr_by_slot)) { merc_stats.bad_request++; continue; }
+        cmdbufGuard();
+        C3D_DrawElements(GPU_TRIANGLES, (int)b->num_indices, C3D_UNSIGNED_SHORT, ix + b->first_index);
+        merc_stats.batches++;
+        merc_stats.tris += b->num_indices / 3u;
+        any = true;
+    }
+    return any;
+}
+
 /* Draw every merc request of the last submitted frame. */
 static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
 {
@@ -222,6 +278,8 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
 
     static Bg3MercRequest req;
     u32 addr_by_slot[128];
+    u32 blerc_used = 0;
+    merc_blerc_frame++;
     for (u32 q = 0; q < gs_merc_req_count; ++q) {
         merc_stats.requests++;
         if (bg3_merc_parse(gk_ee_base, GK_EE_SIZE, gs_merc_reqs[q].data, gs_merc_reqs[q].qwc, &req)) {
@@ -261,64 +319,69 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
 
         const Bg3MercEffect *E = BG3_AT(L->file, Bg3MercEffect, m->effects);
         const Bg3MercDraw *D = BG3_AT(L->file, Bg3MercDraw, m->draws);
-        const Bg3MercBatch *B = BG3_AT(L->file, Bg3MercBatch, m->batches);
-        const u16 *ix = BG3_AT(L->file, u16, m->indices);
         C3D_BufInfo *bi = C3D_GetBufInfo();
         BufInfo_Init(bi);
         BufInfo_Add(bi, L->file + m->verts, sizeof(Bg3MercVertex), 6, 0x543210);
         bool any = false;
         for (u32 e = 0; e < m->num_effects && e < req.effect_count && e < 64; ++e) {
             if (!(req.enable_mask & (1ull << e))) continue;  /* mercneric draws it */
-            if (E[e].has_mod_draw) { merc_stats.skipped_mod++; continue; }
-            if (E[e].has_envmap) merc_stats.skipped_envmap++;  /* base pass still drawn */
+            const Bg3MercEffect *ef = E + e;
+            if (ef->has_envmap) merc_stats.skipped_envmap++;  /* base pass still drawn */
             const bool ignore_alpha = (req.ignore_alpha_mask >> e) & 1u;
-            for (u32 k = 0; k < E[e].num_draws; ++k) {
-                const Bg3MercDraw *d = D + E[e].first_draw + k;
-                const u32 mode = d->mode;
-                const u32 vw = ((mode >> 5) & 1u) | (((mode >> 23) & 1u) << 1);
-                if (d->eye_id != 0xff) {
-                    /* Eyes: the texture the game's own update-eyes draws,
-                     * which the port captures for Jak and Daxter
-                     * (source-hero-eyes.inc). eye_id = slot * 2 + right. */
-                    const int eye = merc_eye_texture(req.name, d->eye_id & 1u);
-                    if (eye < 0) { merc_stats.skipped_eye++; continue; }
-                    source_hero_eye_draws |= 1u << eye;  /* keep the game generating it */
-                    if (!(source_hero_eye_valid & (1u << eye))) { merc_stats.skipped_eye++; continue; }
-                    C3D_TexBind(0, &source_hero_eye_tex[eye]);
-                } else {
-                    if (d->tex < 0) { merc_stats.skipped_anim++; continue; }
-                    C3D_TexBind(0, &L->tex[(u32)d->tex * BG3_TEX_VIEWS + vw]);
-                }
-                bound_tex_id = -1;
-                bg3_apply_mode(mode);
-                /* merc2.frag discards alpha < 0.128 unless the game marks
-                 * the effect ignore-alpha; DrawMode's own test is unused. */
-                if (ignore_alpha) C3D_AlphaTest(false, GPU_ALWAYS, 0);
-                else C3D_AlphaTest(true, GPU_GEQUAL, 33);
-                merc_texenv(!(mode & (1u << 28)), fade, fade_a);
-                for (u32 bb = 0; bb < d->num_batches; ++bb) {
-                    const Bg3MercBatch *b = B + d->first_batch + bb;
-                    if (!merc_upload_bones(b, addr_by_slot)) { merc_stats.bad_request++; continue; }
-                    cmdbufGuard();
-                    C3D_DrawElements(GPU_TRIANGLES, (int)b->num_indices, C3D_UNSIGNED_SHORT,
-                                     ix + b->first_index);
-                    merc_stats.batches++;
-                    merc_stats.tris += b->num_indices / 3u;
-                    any = true;
-                }
+            const bool blerc = (req.bit_flags & 4u) && ef->has_mod_draw;
+            if (!blerc) {
+                /* Merc2 draws all_draws unless the game updates vertices;
+                 * update-verts (texture scroll, ripple) from the game's merc
+                 * data is not read yet, so those draw their base vertices */
+                if ((req.bit_flags & 1u) && ef->has_mod_draw) merc_stats.base_vtx_update++;
+                for (u32 k = 0; k < ef->num_draws; ++k)
+                    any |= merc_draw_one(L, m, D + ef->first_draw + k, &req, addr_by_slot,
+                                         ignore_alpha, fade, fade_a);
+                continue;
             }
+            /* blerc: fixed draws from the model's vertices ... */
+            const u32 fix0 = ef->first_draw + ef->num_draws;
+            Bg3MercVertex *vb = merc_blerc_vb[merc_blerc_frame & 1u];
+            if (blerc_used + ef->mod_num_verts > MERC_BLERC_VERTS) {
+                merc_stats.blerc_overflow++;
+                for (u32 k = 0; k < ef->num_draws; ++k)
+                    any |= merc_draw_one(L, m, D + ef->first_draw + k, &req, addr_by_slot,
+                                         ignore_alpha, fade, fade_a);
+                continue;
+            }
+            for (u32 k = 0; k < ef->num_fix_draws; ++k)
+                any |= merc_draw_one(L, m, D + fix0 + k, &req, addr_by_slot, ignore_alpha, fade,
+                                     fade_a);
+            /* ... mod draws from this frame's copy of the mod vertices with
+             * the game's blerc weights applied */
+            Bg3MercVertex *region = vb + blerc_used;
+            memcpy(region, BG3_AT(L->file, Bg3MercVertex, m->verts) + ef->mod_first_vert,
+                   sizeof(Bg3MercVertex) * ef->mod_num_verts);
+            bg3_merc_blerc(L->file, ef, req.blerc, region);
+            GSPGPU_FlushDataCache(region, sizeof(Bg3MercVertex) * ef->mod_num_verts);
+            blerc_used += ef->mod_num_verts;
+            merc_stats.blerc_effects++;
+            BufInfo_Init(bi);
+            BufInfo_Add(bi, region, sizeof(Bg3MercVertex), 6, 0x543210);
+            for (u32 k = 0; k < ef->num_mod_draws; ++k)
+                any |= merc_draw_one(L, m, D + fix0 + ef->num_fix_draws + k, &req, addr_by_slot,
+                                     ignore_alpha, fade, fade_a);
+            BufInfo_Init(bi);
+            BufInfo_Add(bi, L->file + m->verts, sizeof(Bg3MercVertex), 6, 0x543210);
         }
         merc_stats.drawn_models += any;
     }
     if (merc_stats.frames % 120u == 0u) {
         gk_logf("MERC frames=%lu requests=%lu drawn=%lu batches=%lu tris=%lu missing=%lu (%s) bad=%lu "
-                "anim=%lu eye=%lu envmap=%lu mod=%lu dropped=%lu common=%u",
+                "anim=%lu eye=%lu envmap=%lu blerc=%lu blerc_full=%lu base_vtx_update=%lu "
+                "dropped=%lu common=%u",
                 (unsigned long)merc_stats.frames, (unsigned long)merc_stats.requests,
                 (unsigned long)merc_stats.drawn_models, (unsigned long)merc_stats.batches,
                 (unsigned long)merc_stats.tris, (unsigned long)merc_stats.missing_model,
                 merc_stats.last_missing, (unsigned long)merc_stats.bad_request,
                 (unsigned long)merc_stats.skipped_anim, (unsigned long)merc_stats.skipped_eye,
-                (unsigned long)merc_stats.skipped_envmap, (unsigned long)merc_stats.skipped_mod,
+                (unsigned long)merc_stats.skipped_envmap, (unsigned long)merc_stats.blerc_effects,
+                (unsigned long)merc_stats.blerc_overflow, (unsigned long)merc_stats.base_vtx_update,
                 (unsigned long)merc_stats.dropped_requests, (unsigned)bg3_common.loaded);
         u32 frames = merc_stats.frames;
         memset(&merc_stats, 0, sizeof merc_stats);
