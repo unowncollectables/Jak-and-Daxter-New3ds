@@ -43,8 +43,8 @@ static_assert(sizeof(Bg3Tree) == 72, "tree layout");
 static_assert(sizeof(Bg3MercVertex) == 32, "merc vertex layout");
 static_assert(sizeof(Bg3MercBatch) == 28, "merc batch layout");
 static_assert(sizeof(Bg3MercDraw) == 20, "merc draw layout");
-static_assert(sizeof(Bg3MercEffect) == 64, "merc effect layout");
-static_assert(sizeof(Bg3MercModel) == 116, "merc model layout");
+static_assert(sizeof(Bg3MercEffect) == 80, "merc effect layout");
+static_assert(sizeof(Bg3MercModel) == 128, "merc model layout");
 static_assert(sizeof(Bg3WindInstance) == 72, "wind instance layout");
 static_assert(sizeof(Bg3WindGroup) == 16, "wind group layout");
 static_assert(sizeof(Bg3WindDraw) == 16, "wind draw layout");
@@ -515,9 +515,17 @@ Bg3MercModel write_merc_model(Out& o, const tfrag3::MercModelGroup& g, const tfr
         const auto& mv = g.vertices.at(v);
         max_st = std::max({max_st, std::fabs(mv.st[0]), std::fabs(mv.st[1])});
       }
+  // Effects the game may change (texture scroll moves coordinates by up to
+  // a whole texture) keep room for that.
+  bool any_mod = false;
+  for (const auto& e : m.effects) any_mod |= e.has_mod_draw;
+  if (any_mod) max_st += 2.f;
   int shift = 12;
   while (shift > 0 && max_st * (float)(1 << shift) > 32767.f) shift--;
   bm.st_shift = (uint32_t)shift;
+  bm.xyz_scale = m.xyz_scale;
+  bm.st_vif_add = m.st_vif_add;
+  bm.st_magic = m.st_magic;
 
   std::vector<Bg3MercVertex> verts;
   std::vector<uint16_t> inds;
@@ -688,6 +696,14 @@ Bg3MercModel write_merc_model(Out& o, const tfrag3::MercModelGroup& g, const tfr
     be.num_blerc_float = nf;
     be.blerc_float = o.put(e.mod.blerc.float_data.data(), nf * 32u, 16);
     if (nf) st->blerc_effects++;
+    // update-verts map, as OpenGOAL's extractor left it
+    if (e.mod.vertex_lump4_addr.size() != e.mod.vertices.size())
+      fail("mod vertex lump4 table size in " + m.name);
+    std::vector<uint8_t> mask(e.mod.fragment_mask.begin(), e.mod.fragment_mask.end());
+    be.num_frag_mask = (uint32_t)mask.size();
+    be.frag_mask = o.put_vec(mask, 4);
+    be.expect_vidx_end = e.mod.expect_vidx_end;
+    be.lump4 = o.put_vec(e.mod.vertex_lump4_addr, 4);
   }
   bm.max_bones = max_slot + 1;
   bm.num_effects = (uint32_t)effects.size();

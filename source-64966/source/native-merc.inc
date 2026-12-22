@@ -15,10 +15,11 @@
  * sends blerc weights (pc-blerc, from its own pc-merc-blend-shape), the
  * effect is drawn as Merc2 does: fixed draws from the model's vertices,
  * mod draws from a copy of the effect's mod vertices with OpenGOAL's blerc
- * applied (bg3_merc_blerc). Not drawn yet, and counted in the log: other
- * models' eyes, animated-slot textures, envmap second passes, vertex
- * updates the game makes in its merc data (update-verts: texture scroll and
- * ripple; those effects draw their base vertices) and fog.
+ * applied (bg3_merc_blerc); when it asks for vertex updates (texture
+ * scroll, ripple), the mod vertices come from the game's own merc fragments
+ * as Merc2 unpacks them (bg3_merc_update_verts). The envmap pass is drawn
+ * after every base draw, as Merc2's emerc. Not drawn yet, and counted in
+ * the log: other models' eyes, animated-slot textures and fog.
  * Included from main.c after native-bg3.inc.
  */
 #if JAK_MERC
@@ -48,8 +49,8 @@ static Bg3MercVertex *merc_blerc_vb[2];
 static u32 merc_blerc_frame;
 static struct {
     u32 frames, requests, drawn_models, batches, tris, missing_model, bad_request,
-        skipped_anim, skipped_eye, envmap_effects, envmap_skipped, base_vtx_update,
-        blerc_effects, blerc_overflow, dropped_requests;
+        skipped_anim, skipped_eye, envmap_effects, envmap_skipped, vtx_update_effects,
+        vtx_update_bad, blerc_effects, blerc_overflow, dropped_requests;
     char last_missing[64];
 } merc_stats;
 
@@ -460,18 +461,16 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
             s32 blerc_at = -1;
             const bool ignore_alpha = (req.ignore_alpha_mask >> e) & 1u;
             const bool blerc = (req.bit_flags & 4u) && ef->has_mod_draw;
-            if (!blerc) {
-                /* Merc2 draws all_draws unless the game updates vertices;
-                 * update-verts (texture scroll, ripple) from the game's merc
-                 * data is not read yet, so those draw their base vertices */
-                if ((req.bit_flags & 1u) && ef->has_mod_draw) merc_stats.base_vtx_update++;
+            const bool upd = !blerc && (req.bit_flags & 1u) && ef->has_mod_draw;
+            if (!blerc && !upd) {
+                /* Merc2 draws all_draws unless the game updates vertices */
                 for (u32 k = 0; k < ef->num_draws; ++k)
                     any |= merc_draw_one(L, m, D + ef->first_draw + k, &req, addr_by_slot,
                                          ignore_alpha, fade, fade_a);
                 if (want_envmap) merc_queue_envmap(q, e, -1);
                 continue;
             }
-            /* blerc: fixed draws from the model's vertices ... */
+            /* blerc or update-verts: fixed draws from the model's vertices ... */
             const u32 fix0 = ef->first_draw + ef->num_draws;
             Bg3MercVertex *vb = merc_blerc_vb[merc_blerc_frame & 1u];
             if (blerc_used + ef->mod_num_verts > MERC_BLERC_VERTS) {
@@ -485,16 +484,24 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
             for (u32 k = 0; k < ef->num_fix_draws; ++k)
                 any |= merc_draw_one(L, m, D + fix0 + k, &req, addr_by_slot, ignore_alpha, fade,
                                      fade_a);
-            /* ... mod draws from this frame's copy of the mod vertices with
-             * the game's blerc weights applied */
+            /* ... mod draws from this frame's copy of the mod vertices, with
+             * the game's blerc weights applied, or as the game left them in
+             * its own merc data (texture scroll, ripple) */
             Bg3MercVertex *region = vb + blerc_used;
             memcpy(region, BG3_AT(L->file, Bg3MercVertex, m->verts) + ef->mod_first_vert,
                    sizeof(Bg3MercVertex) * ef->mod_num_verts);
-            bg3_merc_blerc(L->file, ef, req.blerc, region);
+            if (blerc) {
+                bg3_merc_blerc(L->file, ef, req.blerc, region);
+                merc_stats.blerc_effects++;
+            } else if (bg3_merc_update_verts(L->file, m, ef, gk_ee_base, GK_EE_SIZE,
+                                             req.effect_addr[e], region)) {
+                merc_stats.vtx_update_bad++;  /* drawn with the model's own vertices */
+            } else {
+                merc_stats.vtx_update_effects++;
+            }
             GSPGPU_FlushDataCache(region, sizeof(Bg3MercVertex) * ef->mod_num_verts);
             blerc_at = (s32)blerc_used;
             blerc_used += ef->mod_num_verts;
-            merc_stats.blerc_effects++;
             BufInfo_Init(bi);
             BufInfo_Add(bi, region, sizeof(Bg3MercVertex), 6, 0x543210);
             for (u32 k = 0; k < ef->num_mod_draws; ++k)
@@ -519,7 +526,7 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
     if (merc_stats.frames % 120u == 0u) {
         gk_logf("MERC frames=%lu requests=%lu drawn=%lu batches=%lu tris=%lu missing=%lu (%s) bad=%lu "
                 "anim=%lu eye=%lu envmap=%lu envmap_skipped=%lu blerc=%lu blerc_full=%lu "
-                "base_vtx_update=%lu "
+                "vtx_update=%lu vtx_update_bad=%lu "
                 "dropped=%lu common=%u",
                 (unsigned long)merc_stats.frames, (unsigned long)merc_stats.requests,
                 (unsigned long)merc_stats.drawn_models, (unsigned long)merc_stats.batches,
@@ -528,7 +535,8 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
                 (unsigned long)merc_stats.skipped_anim, (unsigned long)merc_stats.skipped_eye,
                 (unsigned long)merc_stats.envmap_effects, (unsigned long)merc_stats.envmap_skipped,
                 (unsigned long)merc_stats.blerc_effects,
-                (unsigned long)merc_stats.blerc_overflow, (unsigned long)merc_stats.base_vtx_update,
+                (unsigned long)merc_stats.blerc_overflow, (unsigned long)merc_stats.vtx_update_effects,
+                (unsigned long)merc_stats.vtx_update_bad,
                 (unsigned long)merc_stats.dropped_requests, (unsigned)bg3_common.loaded);
         u32 frames = merc_stats.frames;
         memset(&merc_stats, 0, sizeof merc_stats);

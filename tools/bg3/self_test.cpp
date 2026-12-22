@@ -605,8 +605,26 @@ tfrag3::MercModel make_merc_model(tfrag3::MercModelGroup& g, const char* name, i
 // over the group's vertices, mod draws whose indices (appended to the
 // group's index list) name the effect's own mod vertices, and blerc streams
 // [target..., terminator, dest] / [base, target...] per blerc vertex.
+// The game's own merc fragments for the update-verts check: per fragment
+// its control counts and its lump bytes, laid out in fake game memory.
+struct FakeFrag {
+  uint8_t u4c, l4c, mat_xfer, mask;
+  std::vector<uint8_t> lump;  // l4 bytes
+  float off[3];
+};
+std::vector<FakeFrag> g_fake_frags;
+
+uint32_t fake_frag_verts(const FakeFrag& fr) {
+  uint32_t u4 = ((fr.u4c + 3u) / 4u) * 16u, l4 = u4 + ((fr.l4c + 3u) / 4u) * 16u, n = 0;
+  for (uint32_t w = u4 / 4; w < (l4 / 4) - 2; w += 3) n++;
+  return n;
+}
+
 void add_mod_effect(tfrag3::MercModelGroup& g, tfrag3::MercModel& m, int nmod, int nfix,
                     int nmoddraw) {
+  m.xyz_scale = 3.25f;
+  m.st_vif_add = 0x47800000u;  // 65536.0, a step of 1/128
+  m.st_magic = -65536.f;
   tfrag3::MercEffect e;
   e.has_mod_draw = true;
   const auto& first = m.effects[0].all_draws[0];
@@ -671,7 +689,54 @@ void add_mod_effect(tfrag3::MercModelGroup& g, tfrag3::MercModel& m, int nmod, i
     e.mod.blerc.int_data.push_back(tfrag3::Blerc::kTargetIdxTerminator);
     e.mod.blerc.int_data.push_back(d);
   }
+  // fragments: some masked off, as the extractor marks those without mod
+  // vertices
+  g_fake_frags.clear();
+  uint32_t vidx = 0;
+  for (int fi = 0; fi < 6; fi++) {
+    FakeFrag fr;
+    fr.u4c = (uint8_t)rnd(10);
+    fr.l4c = (uint8_t)(12 + rnd(200));
+    fr.mat_xfer = (uint8_t)rnd(5);
+    fr.mask = fi != 2 && fi != 4;
+    uint32_t u4 = ((fr.u4c + 3u) / 4u) * 16u, l4 = u4 + ((fr.l4c + 3u) / 4u) * 16u;
+    fr.lump.resize(l4);
+    for (auto& b : fr.lump) b = (uint8_t)rnd(256);
+    for (float& o : fr.off) o = (float)((int)rnd(2001) - 1000) / 8.f;
+    if (fr.mask) vidx += fake_frag_verts(fr);
+    e.mod.fragment_mask.push_back(fr.mask);
+    g_fake_frags.push_back(fr);
+  }
+  e.mod.expect_vidx_end = vidx;
+  for (int i = 0; i < nmod; i++) e.mod.vertex_lump4_addr.push_back((uint16_t)rnd(vidx + 20));
   m.effects.push_back(e);
+}
+
+// Fake game memory holding a merc-effect and its fragments, as Merc2 reads
+// them: frag-geo pointer at 0, frag-ctrl at 4, frag-count at 18; control
+// entries of 4 + 2 * mat-xfer bytes; each fragment's lump data, then its
+// float offsets at qw [10], fragment size in qw at [11].
+std::vector<uint8_t> fake_merc_ee(uint32_t* effect_addr) {
+  std::vector<uint8_t> ee(1 << 16, 0);
+  *effect_addr = 0x100;
+  uint32_t ctrl = 0x400, frag = 0x1000;
+  memcpy(&ee[0x100], &frag, 4);
+  memcpy(&ee[0x104], &ctrl, 4);
+  uint16_t cnt = (uint16_t)g_fake_frags.size();
+  memcpy(&ee[0x112], &cnt, 2);
+  for (const auto& fr : g_fake_frags) {
+    ee[ctrl] = fr.u4c;
+    ee[ctrl + 1] = fr.l4c;
+    ee[ctrl + 3] = fr.mat_xfer;
+    ctrl += 4 + 2 * fr.mat_xfer;
+    uint32_t mm_off = (uint32_t)(fr.lump.size() + 15) / 16 + 1;
+    memcpy(&ee[frag], fr.lump.data(), fr.lump.size());
+    ee[frag + 10] = (uint8_t)mm_off;  // overlaps the lump header bytes, as in the game
+    ee[frag + 11] = (uint8_t)(mm_off + 1);
+    memcpy(&ee[frag + mm_off * 16], fr.off, 12);
+    frag += (mm_off + 1) * 16;
+  }
+  return ee;
 }
 
 // OpenGL triangle strip with primitive restart, as Merc2 draws it, written
@@ -903,6 +968,78 @@ int merc_checks(const tfrag3::Level& lev, const std::vector<uint8_t>& bg) {
         for (uint32_t r = 0; r < be.mod_num_verts; r++)
           if (!done[owner[r]]) CHECK(!memcmp(&region[r], &V[be.mod_first_vert + r], sizeof region[r]));
       }
+      // update-verts: the port's unpack against Merc2 model_mod_draws,
+      // transcribed here over the same fake game memory
+      {
+        uint32_t ea;
+        auto ee = fake_merc_ee(&ea);
+        std::vector<Bg3MercVertex> region(V + be.mod_first_vert, V + be.mod_first_vert + be.mod_num_verts);
+        const char* why2 = bg3_merc_update_verts(bg.data(), &bm, &be, ee.data(), (uint32_t)ee.size(), ea,
+                                                 region.data());
+        CHECK(why2 == nullptr);
+        if (why2) printf("update-verts: %s\n", why2);
+        struct U { float pos[3], nrm[3], uv[2]; };
+        std::vector<U> un;
+        uint32_t frag_goal, ctrl_goal;
+        memcpy(&frag_goal, &ee[ea], 4);
+        memcpy(&ctrl_goal, &ee[ea + 4], 4);
+        const uint8_t* frag = ee.data() + frag_goal;
+        const uint8_t* frag_ctrl = ee.data() + ctrl_goal;
+        for (size_t fi = 0; fi < e.mod.fragment_mask.size(); fi++) {
+          uint8_t mat_xfer_count = frag_ctrl[3];
+          if (e.mod.fragment_mask[fi]) {
+            uint32_t mm_qwc_off = frag[10];
+            float fo[3];
+            memcpy(fo, &frag[mm_qwc_off * 16], 12);
+            uint32_t u4 = ((frag_ctrl[0] + 3) / 4) * 16;
+            uint32_t l4 = u4 + ((frag_ctrl[1] + 3) / 4) * 16;
+            for (uint32_t w = u4 / 4; w < (l4 / 4) - 2; w += 3) {
+              U x;
+              for (int k = 0; k < 3; k++) {
+                uint32_t pw = 0x4b010000 + frag[w * 4 + k * 4 + 3], nz = 0x47800000 + frag[w * 4 + k * 4 + 2];
+                memcpy(&x.pos[k], &pw, 4);
+                memcpy(&x.nrm[k], &nz, 4);
+                x.pos[k] += fo[k];
+                x.pos[k] *= m.xyz_scale;
+                x.nrm[k] += -65537;
+              }
+              for (int k = 0; k < 2; k++) {
+                uint32_t uw = m.st_vif_add + frag[w * 4 + 8 + k];
+                memcpy(&x.uv[k], &uw, 4);
+                x.uv[k] += m.st_magic;
+              }
+              un.push_back(x);
+            }
+          }
+          frag_ctrl += 4 + 2 * mat_xfer_count;
+          frag += frag[11] * 16;
+        }
+        CHECK(un.size() == e.mod.expect_vidx_end);
+        uint32_t written = 0, kept = 0;
+        for (uint32_t vi = 0; vi < be.num_mod_vertices; vi++) {
+          uint32_t a = e.mod.vertex_lump4_addr[vi];
+          for (uint32_t c = cf[vi]; c < cf[vi + 1]; c++) {
+            const Bg3MercVertex& q = region[cl[c]];
+            if (a >= un.size()) {
+              CHECK(!memcmp(&q, &V[be.mod_first_vert + cl[c]], sizeof q));
+              kept++;
+              continue;
+            }
+            const U& x = un[a];
+            CHECK(q.x == x.pos[0] && q.y == x.pos[1] && q.z == x.pos[2]);
+            for (int k = 0; k < 3; k++) CHECK(q.n[k] == (int8_t)std::lround(x.nrm[k] * 127.f));
+            double ss = std::ldexp(1.0, (int)bm.st_shift);
+            CHECK(q.s == (int16_t)std::lround(x.uv[0] * ss) && q.t == (int16_t)std::lround(x.uv[1] * ss));
+            written++;
+          }
+        }
+        CHECK(written > 0 && kept > 0);
+        // a merc-effect pointer past game memory is refused
+        CHECK(bg3_merc_update_verts(bg.data(), &bm, &be, ee.data(), (uint32_t)ee.size(),
+                                    (uint32_t)ee.size() - 8, region.data()) != nullptr);
+        printf("merc update-verts: %u vertex copies match Merc2's unpack, %u keep the model's\n",
+               written, kept);
+      }
     }
     CHECK(bm.max_bones == want_max + 1);
     CHECK(bm.num_tris * 3 == bm.num_indices);
@@ -974,6 +1111,7 @@ void merc_request_checks() {
   CHECK(r.enable_mask == 5 && r.ignore_alpha_mask == 4 && r.effect_count == 3 && r.bit_flags == 5);
   CHECK(r.blerc[39] == 39 / 40.f);
   CHECK(r.fade[2] == 0x80808082u);
+  CHECK(r.effect_addr[0] == 0x1230u && r.effect_addr[2] == 0x1250u);
   // one quadword short, or long, is refused
   CHECK(bg3_merc_parse(ee.data(), (uint32_t)ee.size(), pkt + 16, qwc - 1, &r) != nullptr);
   CHECK(bg3_merc_parse(ee.data(), (uint32_t)ee.size(), pkt + 16, qwc + 1, &r) != nullptr);

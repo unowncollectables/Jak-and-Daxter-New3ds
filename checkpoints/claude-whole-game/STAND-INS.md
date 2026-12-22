@@ -126,9 +126,11 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   The tie envmap second draw is in BG3 (normals and tints) and drawn as
   Tie3's etie with `JAK_BG3_ENVMAP` (off until tested).
   Still open within this item: other models' eyes, mercneric effects, animated textures
-  (and envmaps on animated slots), vertex updates the game makes in its own merc data
-  (update-verts: texture scroll and ripple; those effects draw their base
-  vertices), fog.
+  (and envmaps on animated slots), fog. Vertex updates the game makes in
+  its own merc data (update-verts: texture scroll and ripple) are unpacked
+  from the game's merc fragments as Merc2 does; texture scroll is the
+  game's own GOAL code, ripple needs the four `ripple-*` mips2c helpers,
+  which are not bridged yet.
 - Particles and sprites (item 8, and the port's own Eco dial): the game's
   own `sprite-draw` now runs in the draw tail (`JAK_SPRITE`, off in
   `build.sh` until its own test), `gs_ps2.c` keeps every sprite chunk as

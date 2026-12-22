@@ -186,7 +186,14 @@ typedef struct {
     uint32_t mod_copy_list;     /* uint16_t[mod_num_verts] */
     uint32_t blerc_int, num_blerc_int;      /* uint32_t */
     uint32_t blerc_float, num_blerc_float;  /* float[8] each, 16-aligned */
-} Bg3MercEffect;            /* 64 bytes */
+    /* update-verts (texture scroll, ripple): OpenGOAL's map from the game's
+     * own merc fragments to the mod vertices (Merc2 model_mod_draws). Only
+     * fragments with frag_mask set are unpacked; lump4 gives each mod
+     * vertex's position among the unpacked vertices. */
+    uint32_t num_frag_mask, frag_mask;      /* uint8_t */
+    uint32_t expect_vidx_end;
+    uint32_t lump4;                         /* uint16_t[num_mod_vertices] */
+} Bg3MercEffect;            /* 80 bytes */
 
 typedef struct {
     char name[64];          /* the art group's merc-ctrl name, as the game sends it */
@@ -198,7 +205,12 @@ typedef struct {
     uint32_t max_bones;                   /* highest game matrix slot + 1 */
     uint32_t num_tris;
     uint32_t st_shift;                    /* texture coordinates scale 2^-st_shift */
-} Bg3MercModel;             /* 116 bytes */
+    /* version 6: the merc-ctrl header values Merc2 unpacks the game's own
+     * vertices with (update-verts) */
+    float xyz_scale;
+    uint32_t st_vif_add;
+    float st_magic;
+} Bg3MercModel;             /* 128 bytes */
 
 /* ---- tie wind (swaying scenery), version 5 ------------------------------
  * The tie instances that sway in the wind (tfrag3 TieTree's instanced wind

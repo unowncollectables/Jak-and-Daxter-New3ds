@@ -126,6 +126,7 @@ typedef struct {
     uint8_t effect_count, bit_flags;
     float blerc[40];
     uint32_t fade[64];
+    uint32_t effect_addr[64];    /* EE address of each merc-effect */
 } Bg3MercRequest;
 /* Reads one request from its payload (data = address of the first payload
  * quadword, qwc = the packet's quadword count). Returns 0, or a reason. */
@@ -140,5 +141,16 @@ const char *bg3_merc_parse(const uint8_t *ee, uint32_t ee_size, uint32_t data, u
  * Vertices without blerc keep their base. weights are the request's. */
 void bg3_merc_blerc(const uint8_t *file, const Bg3MercEffect *e, const float weights[40],
                     Bg3MercVertex *region);
+
+/* Merc2 model_mod_draws for one effect: unpacks the vertices the game keeps
+ * in its own merc fragments (where texture scroll and ripple change them)
+ * from the merc-effect at effect_addr, and writes position, normal and
+ * texture coordinates into every copy of each mod vertex the unpack
+ * reaches. region is a copy of the effect's mod region. Every read of game
+ * memory is checked; returns 0, or a reason and leaves region as it was
+ * for the vertices not yet written. */
+const char *bg3_merc_update_verts(const uint8_t *file, const Bg3MercModel *m,
+                                  const Bg3MercEffect *e, const uint8_t *ee, uint32_t ee_size,
+                                  uint32_t effect_addr, Bg3MercVertex *region);
 
 #endif

@@ -157,8 +157,12 @@ const char *bg3_validate(const uint8_t *f, size_t size)
                     i += 2u;
                 }
                 if (nf != ek->num_blerc_float) return "blerc floats";
+                if (!span_ok(size, ek->frag_mask, ek->num_frag_mask, 4) ||
+                    !span_ok(size, ek->lump4, (uint64_t)ek->num_mod_vertices * 2u, 4) ||
+                    ek->num_frag_mask > 65535u || ek->expect_vidx_end > 65535u)
+                    return "merc update-verts tables";
             } else if (ek->num_fix_draws || ek->num_mod_draws || ek->mod_num_verts ||
-                       ek->num_blerc_int || ek->num_blerc_float) {
+                       ek->num_blerc_int || ek->num_blerc_float || ek->num_frag_mask) {
                 return "merc mod tables";
             }
             for (uint64_t j = 0; j < nd; ++j, ++draw_at) {
@@ -421,6 +425,7 @@ const char *bg3_merc_parse(const uint8_t *ee, uint32_t ee_size, uint32_t data, u
     const uint32_t f = (r->effect_count + 3u) / 4u;
     if (p + (size_t)f * 32u > end) return "fades";
     memcpy(r->fade, p, (size_t)r->effect_count * 4u);
+    memcpy(r->effect_addr, p + (size_t)f * 16u, (size_t)r->effect_count * 4u);
     p += (size_t)f * 32u;  /* fades, then effect pointers */
     if (p != end) return "request size";
     return 0;
@@ -495,4 +500,108 @@ void bg3_merc_blerc(const uint8_t *f, const Bg3MercEffect *e, const float weight
             }
         }
     }
+}
+
+static float bg3_bits(uint32_t u)
+{
+    float f;
+    memcpy(&f, &u, 4);
+    return f;
+}
+
+const char *bg3_merc_update_verts(const uint8_t *f, const Bg3MercModel *m,
+                                  const Bg3MercEffect *e, const uint8_t *ee, uint32_t ee_size,
+                                  uint32_t effect_addr, Bg3MercVertex *region)
+{
+    /* merc-effect: frag-geo pointer at 0, frag-ctrl pointer at 4, frag-count
+     * u16 at 18 (as Merc2 reads it) */
+    if ((uint64_t)effect_addr + 20u > ee_size) return "merc-effect address";
+    uint32_t frag_addr, ctrl_addr;
+    uint16_t frag_cnt;
+    memcpy(&frag_addr, ee + effect_addr, 4);
+    memcpy(&ctrl_addr, ee + effect_addr + 4, 4);
+    memcpy(&frag_cnt, ee + effect_addr + 18, 2);
+    if (frag_cnt < e->num_frag_mask) return "fragment count";
+    const uint8_t *mask = BG3_AT(f, uint8_t, e->frag_mask);
+    const uint16_t *lump4 = BG3_AT(f, uint16_t, e->lump4);
+    const uint32_t *cf = BG3_AT(f, uint32_t, e->mod_copy_first);
+    const uint16_t *cl = BG3_AT(f, uint16_t, e->mod_copy_list);
+    /* Where each unpacked vertex lives: vertices are numbered across the
+     * masked fragments in order, as Merc2's vidx. */
+    enum { MAX_FRAGS = 512 };
+    static struct { uint32_t addr, word, first, count; float off[3]; } fr[MAX_FRAGS];
+    uint32_t nfr = 0, vidx = 0;
+    for (uint32_t fi = 0; fi < e->num_frag_mask; ++fi) {
+        if ((uint64_t)ctrl_addr + 4u > ee_size || (uint64_t)frag_addr + 12u > ee_size)
+            return "fragment address";
+        const uint8_t *ctrl = ee + ctrl_addr;
+        const uint8_t *frag = ee + frag_addr;
+        const uint32_t mat_xfer_count = ctrl[3];
+        if (mask[fi]) {
+            const uint32_t u4 = ((ctrl[0] + 3u) / 4u) * 16u;
+            const uint32_t l4 = u4 + ((ctrl[1] + 3u) / 4u) * 16u;
+            const uint32_t mm_off = frag[10];
+            if ((uint64_t)frag_addr + (uint64_t)mm_off * 16u + 12u > ee_size ||
+                (uint64_t)frag_addr + l4 > ee_size)
+                return "fragment data";
+            if (nfr == MAX_FRAGS) return "too many fragments";
+            uint32_t n = 0;
+            for (uint32_t w = u4 / 4u; w + 2u < l4 / 4u; w += 3u) n++;
+            fr[nfr].addr = frag_addr;
+            fr[nfr].word = u4 / 4u;
+            fr[nfr].first = vidx;
+            fr[nfr].count = n;
+            memcpy(fr[nfr].off, frag + mm_off * 16u, 12);
+            vidx += n;
+            nfr++;
+        }
+        ctrl_addr += 4u + 2u * mat_xfer_count;
+        frag_addr += (uint32_t)frag[11] * 16u;
+    }
+    if (vidx != e->expect_vidx_end) return "vertex count";
+    const float st_scale = (float)(1u << m->st_shift);
+    for (uint32_t vi = 0; vi < e->num_mod_vertices; ++vi) {
+        const uint32_t a = lump4[vi];
+        if (a >= vidx) continue;  /* Merc2 keeps the model's vertex */
+        uint32_t lo = 0, hi = nfr;
+        while (hi - lo > 1u) {
+            const uint32_t mid = (lo + hi) / 2u;
+            if (fr[mid].first <= a) lo = mid;
+            else hi = mid;
+        }
+        const uint8_t *q = ee + fr[lo].addr + 4u * (fr[lo].word + 3u * (a - fr[lo].first));
+        float p[3], n[3], uv[2];
+        for (int k = 0; k < 3; ++k) {
+            p[k] = bg3_bits(0x4b010000u + q[4 * k + 3]);
+            p[k] = p[k] + fr[lo].off[k];
+            p[k] = p[k] * m->xyz_scale;
+            n[k] = bg3_bits(0x47800000u + q[4 * k + 2]);
+            n[k] = n[k] + -65537.f;
+        }
+        uv[0] = bg3_bits(m->st_vif_add + q[8]) + m->st_magic;
+        uv[1] = bg3_bits(m->st_vif_add + q[9]) + m->st_magic;
+        int8_t qn[3];
+        int16_t qs[2];
+        for (int k = 0; k < 3; ++k) {
+            long t = lroundf(n[k] * 127.f);
+            qn[k] = (int8_t)(t < -127 ? -127 : t > 127 ? 127 : t);
+        }
+        for (int k = 0; k < 2; ++k) {
+            const float x = uv[k] * st_scale;
+            long t = isfinite(x) ? lroundf(x < -32768.f ? -32768.f : x > 32767.f ? 32767.f : x) : 0;
+            qs[k] = (int16_t)t;
+        }
+        for (uint32_t c = cf[vi]; c < cf[vi + 1u]; ++c) {
+            Bg3MercVertex *o = region + cl[c];
+            o->x = p[0];
+            o->y = p[1];
+            o->z = p[2];
+            o->n[0] = qn[0];
+            o->n[1] = qn[1];
+            o->n[2] = qn[2];
+            o->s = qs[0];
+            o->t = qs[1];
+        }
+    }
+    return 0;
 }
