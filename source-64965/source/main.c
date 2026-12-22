@@ -195,6 +195,9 @@
 #if JAK_TERRAIN_SPARSE
 #include "terrain_sparse_shbin.h"
 #endif
+#if JAK_TERRAIN_PACKED_VERTS && JAK_TERRAIN_SPARSE
+#include "terrain_sparse_packed_shbin.h"
+#endif
 #include "skin_opt.h" // Build 10: optimised merc skinning (phase1/merc/skin/)
 #include "texcache.h" // Build 15: streaming texture cache (phase1/streaming/)
 #include <malloc.h>
@@ -546,6 +549,14 @@ static DVLB_s *terrain_sparse_dvlb;
 static shaderProgram_s terrain_sparse_program;
 static int terrain_sparse_projection=-1, terrain_sparse_view=-1, terrain_sparse_scale=-1;
 static bool terrain_sparse_ready;
+#if JAK_TERRAIN_PACKED_VERTS
+/* 64965: same transform for 20-byte packed Training terrain vertices. */
+static DVLB_s *terrain_packed_dvlb;
+static shaderProgram_s terrain_packed_program;
+static int terrain_packed_projection=-1, terrain_packed_view=-1, terrain_packed_scale=-1,
+           terrain_packed_tex=-1, terrain_packed_clr=-1;
+static bool terrain_packed_ready;
+#endif
 static bool terrain_sparse_matrices(const C3D_Mtx *p,const C3D_Mtx *m)
 {
     for(unsigned i=0;i<4;i++)
@@ -1028,6 +1039,24 @@ static void bootGfxInit(bool far900)
             terrain_sparse_ready=terrain_sparse_projection>=0&&terrain_sparse_view>=0&&terrain_sparse_scale>=0;
         }
     }
+#if JAK_TERRAIN_PACKED_VERTS
+    terrain_packed_dvlb=DVLB_ParseFile((u32*)terrain_sparse_packed_shbin,terrain_sparse_packed_shbin_size);
+    if(terrain_packed_dvlb){
+        shaderProgramInit(&terrain_packed_program);
+        shaderProgramSetVsh(&terrain_packed_program,&terrain_packed_dvlb->DVLE[0]);
+        shaderInstance_s *pv=terrain_packed_program.vertexShader;
+        if(pv){
+            terrain_packed_projection=shaderInstanceGetUniformLocation(pv,"projection");
+            terrain_packed_view=shaderInstanceGetUniformLocation(pv,"modelView");
+            terrain_packed_scale=shaderInstanceGetUniformLocation(pv,"sparseScale");
+            terrain_packed_tex=shaderInstanceGetUniformLocation(pv,"texScale");
+            terrain_packed_clr=shaderInstanceGetUniformLocation(pv,"clrScale");
+            terrain_packed_ready=terrain_sparse_ready&&terrain_packed_projection>=0&&
+                terrain_packed_view>=0&&terrain_packed_scale>=0&&
+                terrain_packed_tex>=0&&terrain_packed_clr>=0;
+        }
+    }
+#endif
 #endif
 	vshader_dvlb = DVLB_ParseFile((u32*)vshader_shbin, vshader_shbin_size);
 	shaderProgramInit(&program);
@@ -1128,6 +1157,24 @@ typedef struct {
 #define MAX_CHUNKS 128
 static j3d_chunk chunks[MAX_CHUNKS];
 static int num_chunks = 0;
+#if JAK_TERRAIN_PACKED_VERTS && JAK_TERRAIN_SPARSE
+/* 64965: optional GPU-only copy of a native Training terrain chunk, 20 bytes
+ * a vertex instead of 32: float position, s16 texture coordinate scaled by
+ * packed_uv_scale, u8 colour (byte/255). Built only when every vertex of the
+ * chunk round-trips exactly; the float array stays for every CPU reader. */
+typedef struct { float position[3]; s16 texcoord[2]; u8 color[3]; u8 pad; } packed_vertex;
+_Static_assert(sizeof(packed_vertex)==20,"packed terrain vertex is 20 bytes");
+static packed_vertex *packed_verts[MAX_CHUNKS];
+static float packed_uv_scale[MAX_CHUNKS];
+static void packed_verts_release(void)
+{
+    for(int c=0;c<MAX_CHUNKS;++c){
+        if(packed_verts[c])linearFree(packed_verts[c]);
+        packed_verts[c]=NULL;
+        packed_uv_scale[c]=0.f;
+    }
+}
+#endif
 
 // Build 27 (VIS): per-level trailer state. vis_spheres is the
 // level's sphere table (one global array, spec SS2); vis_sphere_vis
@@ -7987,6 +8034,12 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
         const bool sparse_eligible=source_training_cull&&terrain_sparse_ready&&
             terrain_sparse_matrices(&projection,&modelView);
         bool sparse_bound=false;
+#if JAK_TERRAIN_PACKED_VERTS
+        /* 0 = stock program/attributes, 1 = sparse float, 2 = sparse packed. */
+        int terrain_mode=0;
+        float packed_scale_bound=0.f;
+        C3D_AttrInfo float_attrs=*C3D_GetAttrInfo();
+#endif
 #endif
 #if JAK_TRAINING_RANGE_CULL && JAK_TRAINING_RANGE_PLANES && JAK_TERRAIN_SPARSE
         const bool endpoint_eligible=native_geyser&&source_draw_cull&&sparse_eligible&&
@@ -8020,7 +8073,41 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
 					          // a hole beats a NULL-verts draw
 	#if JAK_TERRAIN_SPARSE
                 const bool use_sparse=sparse_eligible&&authored_training_material;
+#if JAK_TERRAIN_PACKED_VERTS
+                const bool use_packed=use_sparse&&terrain_packed_ready&&c<MAX_CHUNKS&&
+                    packed_verts[c]&&ch->verts&&ch->resident;
+                const int want_mode=use_packed?2:use_sparse?1:0;
+                if(want_mode!=terrain_mode){
+                    if(want_mode==2){
+                        C3D_BindProgram(&terrain_packed_program);
+                        C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,terrain_packed_projection,&projection);
+                        C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,terrain_packed_view,&modelView);
+                        C3D_FVUnifSet(GPU_VERTEX_SHADER,terrain_packed_scale,
+                            projection.r[0].y,projection.r[1].x,0.f,projection.r[3].z);
+                        C3D_FVUnifSet(GPU_VERTEX_SHADER,terrain_packed_clr,
+                            1.f/255.f,1.f/255.f,1.f/255.f,1.f);
+                        C3D_AttrInfo *a=C3D_GetAttrInfo();
+                        AttrInfo_Init(a);
+                        AttrInfo_AddLoader(a,0,GPU_FLOAT,3);
+                        AttrInfo_AddLoader(a,1,GPU_SHORT,2);
+                        AttrInfo_AddLoader(a,2,GPU_UNSIGNED_BYTE,3);
+                        packed_scale_bound=0.f;
+                        sparse_bound=true;
+                    }else{
+                        if(terrain_mode==2)*C3D_GetAttrInfo()=float_attrs;
+                        sparse_bound=!use_sparse; /* force the stock bind below */
+                    }
+                    terrain_mode=want_mode;
+                }
+                if(use_packed&&packed_uv_scale[c]!=packed_scale_bound){
+                    packed_scale_bound=packed_uv_scale[c];
+                    C3D_FVUnifSet(GPU_VERTEX_SHADER,terrain_packed_tex,
+                        packed_scale_bound,packed_scale_bound,1.f,1.f);
+                }
+                if(!use_packed&&use_sparse!=sparse_bound){
+#else
                 if(use_sparse!=sparse_bound){
+#endif
                     C3D_BindProgram(use_sparse?&terrain_sparse_program:&program);
                     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,use_sparse?terrain_sparse_projection:uLoc_projection,&projection);
                     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,use_sparse?terrain_sparse_view:uLoc_modelView,&modelView);
@@ -8035,6 +8122,10 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
 				               // draws can fill the command buffer
 				C3D_BufInfo* bufInfo = C3D_GetBufInfo();
 				BufInfo_Init(bufInfo);
+#if JAK_TERRAIN_PACKED_VERTS && JAK_TERRAIN_SPARSE
+				if(use_packed)BufInfo_Add(bufInfo, packed_verts[c], sizeof(packed_vertex), 3, 0x210);
+				else
+#endif
 				BufInfo_Add(bufInfo, ch->verts, sizeof(vertex), 3, 0x210);
 				if (use_vis && use_cull && ch->vruns)
 				{
@@ -8262,6 +8353,9 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
             }
         }
 #if JAK_TERRAIN_SPARSE
+#if JAK_TERRAIN_PACKED_VERTS
+        if(terrain_mode==2)*C3D_GetAttrInfo()=float_attrs;
+#endif
         if(sparse_bound){
             C3D_BindProgram(&program);
             C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,uLoc_projection,&projection);
@@ -8725,6 +8819,9 @@ static void source_hero_motion_clear(void);
 static void guide_revoke(void);
 static void unloadLevel(void)
 {
+#if JAK_TERRAIN_PACKED_VERTS && JAK_TERRAIN_SPARSE
+    packed_verts_release();
+#endif
     ex_revoke();
     guide_revoke();
 #if defined(JAK_GPU_HEROES) && JAK_GPU_HEROES
@@ -10539,6 +10636,12 @@ static void appExit(void)
         shaderProgramFree(&terrain_sparse_program);
         DVLB_Free(terrain_sparse_dvlb);
     }
+#if JAK_TERRAIN_PACKED_VERTS
+    if(terrain_packed_dvlb){
+        shaderProgramFree(&terrain_packed_program);
+        DVLB_Free(terrain_packed_dvlb);
+    }
+#endif
 #endif
 	shaderProgramFree(&program);
 	DVLB_Free(vshader_dvlb);

@@ -904,6 +904,66 @@ static bool source_victory_native_view(u32 level,u32 info,u32 cam,
     return true;
 }
 
+#if JAK_TERRAIN_PACKED_VERTS && JAK_TERRAIN_SPARSE
+/* 64965: build 20-byte GPU copies of the native Training terrain chunks.
+ * A chunk is packed only if every texture coordinate is an exact s16
+ * multiple of one power-of-two step and every colour is exactly
+ * byte/255 as the builder wrote it; otherwise it keeps its float buffer. */
+static bool source_training_uv_shift(const j3d_chunk *ch,int *shift)
+{
+    for(int s=0;s<=15;++s){
+        const float k=ldexpf(1.f,s);
+        bool ok=true;
+        for(u32 v=0;v<ch->vcount&&ok;++v)
+            for(unsigned j=0;j<2u;++j){
+                const float x=ch->verts[v].texcoord[j]*k;
+                if(!(x>=-32768.f&&x<=32767.f)||x!=truncf(x)){ok=false;break;}
+            }
+        if(ok){*shift=s;return true;}
+    }
+    return false;
+}
+static void source_training_pack_vertices(void)
+{
+    packed_verts_release();
+    unsigned packed=0,eligible=0,bytes=0;
+    for(int c=0;c<num_chunks&&c<MAX_CHUNKS;++c){
+        const j3d_chunk *ch=chunks+c;
+        /* Chunk 0's cloud UVs (source_training_cloud_tick) and the last
+           chunk's pond surface (source_training_pond_tick) are rewritten
+           every frame on the CPU; they keep their float buffers. */
+        if(c==0||c==num_chunks-1)continue;
+        if(!ch->verts||!ch->vcount||!ch->resident)continue;
+        ++eligible;
+        int shift=0;
+        if(!source_training_uv_shift(ch,&shift))continue;
+        bool colours=true;
+        for(u32 v=0;v<ch->vcount&&colours;++v)
+            for(unsigned j=0;j<3u;++j){
+                const float x=ch->verts[v].color[j];
+                const long b=lrintf(x*255.f);
+                if(!(b>=0&&b<=255)||(float)b/255.f!=x){colours=false;break;}
+            }
+        if(!colours)continue;
+        packed_vertex *p=linearAlloc(sizeof(packed_vertex)*ch->vcount);
+        if(!p)continue;
+        const float k=ldexpf(1.f,shift);
+        for(u32 v=0;v<ch->vcount;++v){
+            const vertex *src=ch->verts+v;
+            memcpy(p[v].position,src->position,sizeof p[v].position);
+            for(unsigned j=0;j<2u;++j)p[v].texcoord[j]=(s16)(src->texcoord[j]*k);
+            for(unsigned j=0;j<3u;++j)p[v].color[j]=(u8)lrintf(src->color[j]*255.f);
+            p[v].pad=0;
+        }
+        GSPGPU_FlushDataCache(p,sizeof(packed_vertex)*ch->vcount);
+        packed_verts[c]=p;
+        packed_uv_scale[c]=ldexpf(1.f,-shift);
+        ++packed;
+        bytes+=sizeof(packed_vertex)*ch->vcount;
+    }
+    gk_logf("SOURCE Training packed terrain chunks=%u/%u bytes=%u",packed,eligible,bytes);
+}
+#endif
 static u64 source_training_dispatch_work,source_training_previous_work;
 static bool source_render_world(float t)
 {
@@ -951,6 +1011,9 @@ static bool source_render_world(float t)
         source_waves=false;
         if(stage==BEACH)source_world_bind_waves();
         if(stage==TRAIN){
+#if JAK_TERRAIN_PACKED_VERTS && JAK_TERRAIN_SPARSE
+            source_training_pack_vertices();
+#endif
             const unsigned cells=source_training_background_bind();
             if(cells)gk_logf("SOURCE authored Geyser static geometry: %u spatial chunks",cells);
             source_training_effects_bind();
