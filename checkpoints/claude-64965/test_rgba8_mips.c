@@ -1,4 +1,4 @@
-/* Host check of source_training_make_rgba8_mips (exact code, extracted from
+/* Host check of source_make_rgba8_mips (exact code, extracted from
    native-source-world.inc) against an independent linear-layout reference,
    for every RGBA8 size in the 64945 Training atlas census. */
 #include <stdio.h>
@@ -31,7 +31,7 @@ int main(void){
         C3D_Tex t={0}; t.width=W;t.height=H;t.fmt=GPU_RGBA8;t.size=W*H*4;t.maxLevel=0;t.data=malloc(t.size);
         for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W;x++)memcpy((u8*)t.data+lin_to_tiled(x,y,W),lin+4*(y*W+x),4);
         unsigned added=0;
-        if(!source_training_make_rgba8_mips(&t,&added)){printf("FAILED to build %ux%u\n",W,H);fails++;continue;}
+        if(!source_make_rgba8_mips(&t,&added)){printf("FAILED to build %ux%u\n",W,H);fails++;continue;}
         int ml=C3D_TexCalcMaxLevel(W,H);
         if((int)t.maxLevel!=ml||added!=C3D_TexCalcTotalSize(W*H*4,ml)-W*H*4){printf("bad header %ux%u\n",W,H);fails++;}
         /* level 0 unchanged */
@@ -54,8 +54,8 @@ int main(void){
     }
     /* refusals */
     C3D_Tex r={0}; r.fmt=GPU_RGB8; r.data=malloc(16); r.width=r.height=16; unsigned a=0;
-    if(source_training_make_rgba8_mips(&r,&a)){puts("accepted RGB8");fails++;}
-    r.fmt=GPU_RGBA8; r.maxLevel=1; if(source_training_make_rgba8_mips(&r,&a)){puts("accepted mipped");fails++;}
-    r.maxLevel=0; r.width=r.height=8; if(source_training_make_rgba8_mips(&r,&a)){puts("accepted 8x8");fails++;}
+    if(source_make_rgba8_mips(&r,&a)){puts("accepted RGB8");fails++;}
+    r.fmt=GPU_RGBA8; r.maxLevel=1; if(source_make_rgba8_mips(&r,&a)){puts("accepted mipped");fails++;}
+    r.maxLevel=0; r.width=r.height=8; if(source_make_rgba8_mips(&r,&a)){puts("accepted 8x8");fails++;}
     printf(fails?"FAIL %d\n":"ALL PASS\n",fails); return fails!=0;
 }
