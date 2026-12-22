@@ -1,7 +1,8 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-for f in source/gkslice.s source/private-coast-authored.inc; do
+for f in source/gkslice.s source/goalc_training_iris_appendix.s \
+         source/goalc_training_pond_appendix.s source/private-coast-authored.inc; do
   if [ ! -f "$f" ]; then
     printf 'Missing owner-local build input: %s\n' "$f" >&2
     exit 1
