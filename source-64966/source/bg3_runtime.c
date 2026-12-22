@@ -39,9 +39,10 @@ const char *bg3_validate(const uint8_t *f, size_t size)
     const Bg3Tree *tr = bg3_trees(f);
     for (uint32_t i = 0; i < h->num_trees; ++i) {
         const Bg3Tree *t = tr + i;
-        const int tie = t->kind >= BG3_KIND_TIE_NORMAL;
-        if ((!tie && (t->geo > 2 || t->kind > BG3_KIND_WATER)) ||
-            (tie && (t->geo > 3 || t->kind > BG3_KIND_TIE_ENVMAP_SECOND)) || t->st_shift > 15)
+        const int tie = t->kind >= BG3_KIND_TIE_NORMAL && t->kind <= BG3_KIND_TIE_ENVMAP_SECOND;
+        const int shrub = t->kind == BG3_KIND_SHRUB;
+        if ((!tie && !shrub && (t->geo > 2 || t->kind > BG3_KIND_WATER)) ||
+            (tie && t->geo > 3) || (shrub && t->geo != 0) || t->st_shift > 15)
             return "tree kind";
         if (!span_ok(size, t->segments, (uint64_t)t->num_segments * sizeof(Bg3Segment), 4) ||
             !span_ok(size, t->draws, (uint64_t)t->num_draws * sizeof(Bg3Draw), 4) ||
@@ -56,7 +57,9 @@ const char *bg3_validate(const uint8_t *f, size_t size)
                 sg[s].num_indices % 3 ||
                 !span_ok(size, sg[s].verts, (uint64_t)sg[s].num_verts * sizeof(Bg3Vertex), 16) ||
                 !span_ok(size, sg[s].color_index, (uint64_t)sg[s].num_verts * 2u, 2) ||
-                !span_ok(size, sg[s].indices, (uint64_t)sg[s].num_indices * 2u, 16))
+                !span_ok(size, sg[s].indices, (uint64_t)sg[s].num_indices * 2u, 16) ||
+                (shrub != (sg[s].base_rgb != 0)) ||
+                (sg[s].base_rgb && !span_ok(size, sg[s].base_rgb, (uint64_t)sg[s].num_verts * 4u, 4)))
                 return "segment";
             const uint16_t *ix = BG3_AT(f, uint16_t, sg[s].indices);
             for (uint32_t k = 0; k < sg[s].num_indices; ++k)
@@ -195,4 +198,24 @@ float bg3_view_dist(const float r[4], const float s[4])
 {
     const float k = 1.f / 4096.f;
     return -(r[0] * s[0] * k + r[1] * s[1] * k + r[2] * s[2] * k + r[3]);
+}
+
+void bg3_expand_colors(const uint8_t *f, const Bg3Segment *sg, const uint8_t *pal, uint8_t *out)
+{
+    const uint16_t *ci = BG3_AT(f, uint16_t, sg->color_index);
+    if (!sg->base_rgb) {
+        uint32_t *o = (uint32_t *)(void *)out;
+        const uint32_t *p = (const uint32_t *)(const void *)pal;
+        for (uint32_t v = 0; v < sg->num_verts; ++v) o[v] = p[ci[v]];
+        return;
+    }
+    const uint8_t *b = f + sg->base_rgb;
+    for (uint32_t v = 0; v < sg->num_verts; ++v) {
+        const uint8_t *c = pal + 4u * ci[v];
+        for (int ch = 0; ch < 3; ++ch) {
+            const uint32_t x = ((uint32_t)b[4u * v + ch] * c[ch] * 2u + 127u) / 255u;
+            out[4u * v + ch] = (uint8_t)(x > 255u ? 255u : x);
+        }
+        out[4u * v + 3] = c[3];
+    }
 }

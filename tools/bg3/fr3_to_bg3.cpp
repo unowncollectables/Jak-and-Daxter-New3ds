@@ -12,6 +12,7 @@
 // commit pinned in tools/opengoal/UPSTREAM_COMMIT).
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -32,7 +33,7 @@ extern "C" {
 static_assert(sizeof(Bg3Header) == 80, "header layout");
 static_assert(sizeof(Bg3Texture) == 20, "texture layout");
 static_assert(sizeof(Bg3Vertex) == 16, "vertex layout");
-static_assert(sizeof(Bg3Segment) == 20, "segment layout");
+static_assert(sizeof(Bg3Segment) == 24, "segment layout");
 static_assert(sizeof(Bg3Draw) == 28, "draw layout");
 static_assert(sizeof(Bg3Group) == 8, "group layout");
 static_assert(sizeof(Bg3Node) == 24, "node layout");
@@ -228,6 +229,8 @@ struct TreeInput {
   const tfrag3::PackedTimeOfDay* colors = nullptr;
   // tfrag keeps its exact packed s16 coordinates (scale 1/1024)
   const std::vector<tfrag3::PackedTfragVertices::Vertex>* tfrag_packed = nullptr;
+  // shrub: per-vertex base colour (rgb), multiplied by time of day at runtime
+  const std::vector<std::array<uint8_t, 3>>* base_rgb = nullptr;
 };
 
 // Largest power-of-two scale (up to 2^12) that keeps every used texture
@@ -258,6 +261,7 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
   struct Seg {
     std::vector<Bg3Vertex> verts;
     std::vector<uint16_t> color;
+    std::vector<uint8_t> base;  // shrub: 4 bytes per vertex
     std::vector<uint16_t> idx;
     std::unordered_map<uint32_t, uint16_t> remap;
   };
@@ -325,6 +329,10 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
             }
             sg->verts.push_back({pv.x / 4096.f, pv.y / 4096.f, pv.z / 4096.f, ss, tt});
             sg->color.push_back(pv.color_index);
+            if (in.base_rgb) {
+              const auto& b = (*in.base_rgb)[v];
+              sg->base.insert(sg->base.end(), {b[0], b[1], b[2], 0});
+            }
           } else {
             local = it->second;
           }
@@ -348,6 +356,7 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
     bs.color_index = o.put_vec(sg.color, 4);
     bs.num_indices = (uint32_t)sg.idx.size();
     bs.indices = o.put_vec(sg.idx, 16);
+    bs.base_rgb = in.base_rgb ? o.put_vec(sg.base, 4) : 0;
     seg_table.push_back(bs);
     st->verts_out += bs.num_verts;
   }
@@ -488,6 +497,51 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
     }
   }
   if (report && wind_tris) printf("tie wind draws not written: %u triangles\n", wind_tris);
+  // shrub: each ShrubDraw is one strip stream over the tree's index list,
+  // always drawn (OpenGOAL has no visibility data for shrubs either).
+  for (const auto& src : lev.shrub_trees) {
+    tfrag3::ShrubTree tree = src;
+    tree.unpack();
+    std::vector<tfrag3::PreloadedVertex> verts(tree.unpacked.vertices.size());
+    std::vector<std::array<uint8_t, 3>> base(verts.size());
+    for (size_t i = 0; i < verts.size(); i++) {
+      const auto& u = tree.unpacked.vertices[i];
+      verts[i].x = u.x;
+      verts[i].y = u.y;
+      verts[i].z = u.z;
+      verts[i].s = u.s;
+      verts[i].t = u.t;
+      verts[i].color_index = u.color_index;
+      base[i] = {u.rgba_base[0], u.rgba_base[1], u.rgba_base[2]};
+    }
+    std::vector<tfrag3::StripDraw> draws;
+    for (const auto& sd : tree.static_draws) {
+      if ((size_t)sd.first_index_index + sd.num_indices > tree.indices.size())
+        fail("shrub draw past its indices");
+      tfrag3::StripDraw d;
+      d.mode = sd.mode;
+      d.tree_tex_id = (int32_t)sd.tree_tex_id;
+      d.plain_indices.assign(tree.indices.begin() + sd.first_index_index,
+                             tree.indices.begin() + sd.first_index_index + sd.num_indices);
+      tfrag3::StripDraw::VisGroup g;
+      g.num_inds = sd.num_indices;
+      g.vis_idx_in_pc_bvh = 0xffff;
+      d.vis_groups.push_back(g);
+      draws.push_back(d);
+    }
+    tfrag3::BVH none;
+    TreeInput in;
+    in.kind = BG3_KIND_SHRUB;
+    in.geo = 0;
+    in.use_strips = true;
+    in.verts = &verts;
+    in.draws = &draws;
+    in.draw_end = draws.size();
+    in.bvh = &none;
+    in.colors = &tree.time_of_day_colors;
+    in.base_rgb = &base;
+    add(in, "shrub");
+  }
   Bg3Header* hp = (Bg3Header*)o.b.data();
   uint32_t tt = o.put_vec(texs);
   uint32_t tr = o.put_vec(trees);

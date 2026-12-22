@@ -15,7 +15,7 @@
 #include <stdint.h>
 
 #define BG3_MAGIC 0x00334742u /* "BG3\0" */
-#define BG3_VERSION 2u
+#define BG3_VERSION 3u
 #define BG3_TFRAG3_VERSION 43u
 #define BG3_MAX_SEGMENT_VERTS 65535u /* PICA index buffers are 16-bit */
 
@@ -27,6 +27,9 @@ enum { BG3_KIND_NORMAL, BG3_KIND_TRANS, BG3_KIND_DIRT, BG3_KIND_ICE,
  * second draw has its own kind and is not drawn yet. */
 enum { BG3_KIND_TIE_NORMAL = 16, BG3_KIND_TIE_TRANS, BG3_KIND_TIE_WATER,
        BG3_KIND_TIE_ENVMAP_SECOND };
+/* shrub (grass, bushes), placed by OpenGOAL's ShrubTree::unpack. Its vertex
+ * colour is the vertex's own base colour times the time-of-day colour. */
+enum { BG3_KIND_SHRUB = 20 };
 
 /* Texture formats, laid out exactly as the PICA reads them (8x8 Morton
  * tiles; level 0 then each smaller level, contiguous). */
@@ -63,6 +66,7 @@ typedef struct {
     uint32_t num_verts, verts;        /* Bg3Vertex[num_verts] */
     uint32_t color_index;             /* uint16_t[num_verts] */
     uint32_t num_indices, indices;    /* uint16_t triangle list */
+    uint32_t base_rgb;                /* shrub only: uint8_t[4][num_verts]; else 0 */
 } Bg3Segment;
 
 /* One draw: one texture and one draw mode, in one segment. Its triangles

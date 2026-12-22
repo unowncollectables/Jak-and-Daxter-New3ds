@@ -7,8 +7,8 @@
  *    level0 or level1 geometry per visibility node;
  *  - the level's mood itimes blend the tfrag time-of-day palettes;
  *  - the view the port draws with culls the visibility nodes.
- * Placed scenery (tie) is drawn from its world-space static draws at full
- * detail. Not drawn yet, and counted in the log: animated-slot textures,
+ * Placed scenery (tie) and grass and bushes (shrub) are drawn from their
+ * world-space static draws at full detail. Not drawn yet, and counted in the log: animated-slot textures,
  * lowres trees, the shiny second draw of envmapped tie, and tie wind
  * instances (not in the file). Included from main.c before sceneRenderNative.
  */
@@ -230,11 +230,8 @@ static void bg3_update_colors(Bg3TreeRt *r, const int32_t itimes[4][4])
     if (r->colors_valid && !memcmp(r->pal, r->pal_drawn, t->tod_colors * 4u)) return;
     const Bg3Segment *sg = BG3_AT(bg3_level.file, Bg3Segment, t->segments);
     for (u32 s = 0; s < t->num_segments; ++s) {
-        const u16 *ci = BG3_AT(bg3_level.file, u16, sg[s].color_index);
-        u32 *out = (u32 *)r->seg_colors[s];
-        const u32 *pal = (const u32 *)r->pal;
-        for (u32 v = 0; v < sg[s].num_verts; ++v) out[v] = pal[ci[v]];
-        GSPGPU_FlushDataCache(out, sg[s].num_verts * 4u);
+        bg3_expand_colors(bg3_level.file, sg + s, r->pal, r->seg_colors[s]);
+        GSPGPU_FlushDataCache(r->seg_colors[s], sg[s].num_verts * 4u);
     }
     memcpy(r->pal_drawn, r->pal, t->tod_colors * 4u);
     r->colors_valid = true;
@@ -272,7 +269,7 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
         u8 *choice = L->choice + (size_t)i * L->max_nodes;
         bg3_cull_nodes_planes(L->file, r->t, planes, occlusion, L->vis);
         const Bg3Node *n = BG3_AT(L->file, Bg3Node, r->t->nodes);
-        const bool tie = r->t->kind >= BG3_KIND_TIE_NORMAL;
+        const bool tie = r->t->kind >= BG3_KIND_TIE_NORMAL; /* tie and shrub */
         for (u32 k = 0; k < r->t->num_nodes; ++k) {
             /* 3 = not visible. tfrag follows the game's detail rule; tie is
                drawn at its most detailed level until its own rule is in. */
@@ -304,8 +301,8 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
     C3D_TexEnvInit(C3D_GetTexEnv(1));
 
     static const u8 order[] = {BG3_KIND_NORMAL, BG3_KIND_DIRT, BG3_KIND_ICE, BG3_KIND_TIE_NORMAL,
-                               BG3_KIND_TRANS, BG3_KIND_TIE_TRANS, BG3_KIND_WATER,
-                               BG3_KIND_TIE_WATER};
+                               BG3_KIND_SHRUB, BG3_KIND_TRANS, BG3_KIND_TIE_TRANS,
+                               BG3_KIND_WATER, BG3_KIND_TIE_WATER};
     for (u32 pass = 0; pass < sizeof order; ++pass) {
         for (u32 i = 0; i < L->num_trees; ++i) {
             Bg3TreeRt *r = &L->tree[i];

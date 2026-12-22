@@ -222,6 +222,57 @@ tfrag3::TieTree make_tie_tree(int nnodes, int colors, int ntex) {
   return t;
 }
 
+tfrag3::ShrubTree make_shrub_tree(int colors, int ntex) {
+  tfrag3::ShrubTree t;
+  int nproto = 300;
+  for (int i = 0; i < nproto; i++) {
+    tfrag3::PackedShrubVertices::Vertex v{};
+    v.x = (float)((int)rnd(8000) - 4000);
+    v.y = (float)rnd(8000);
+    v.z = (float)((int)rnd(8000) - 4000);
+    v.s = (float)rnd(1000) / 997.f;
+    v.t = (float)rnd(1000) / 991.f;
+    v.rgba[0] = rnd(256); v.rgba[1] = rnd(256); v.rgba[2] = rnd(256);
+    t.packed_vertices.vertices.push_back(v);
+  }
+  for (int m = 0; m < 4; m++) {
+    std::array<math::Vector4f, 4> mat;
+    for (int r = 0; r < 3; r++)
+      mat[r] = math::Vector4f(r == 0, r == 1, r == 2, 0.f);
+    mat[3] = math::Vector4f((float)rnd(200000), (float)rnd(20000), (float)rnd(200000), 1.f);
+    t.packed_vertices.matrices.push_back(mat);
+  }
+  uint32_t total = 0;
+  for (int g = 0; g < 10; g++) {
+    tfrag3::PackedShrubVertices::InstanceGroup ig{};
+    ig.matrix_idx = rnd(4);
+    ig.start_vert = rnd(nproto - 40);
+    ig.end_vert = ig.start_vert + 10 + rnd(30);
+    ig.color_index = rnd(colors);
+    t.packed_vertices.instance_groups.push_back(ig);
+    total += ig.end_vert - ig.start_vert;
+  }
+  t.packed_vertices.total_vertex_count = total;
+  for (int d = 0; d < 7; d++) {
+    tfrag3::ShrubDraw sd;
+    sd.mode.as_int() = rng() & 0x07ffffff;
+    sd.tree_tex_id = rnd(ntex);
+    sd.first_index_index = t.indices.size();
+    int strips = 1 + rnd(4);
+    for (int k = 0; k < strips; k++) {
+      int len = 3 + rnd(8);
+      for (int q = 0; q < len; q++) t.indices.push_back(rnd(total));
+      t.indices.push_back(UINT32_MAX);
+    }
+    sd.num_indices = t.indices.size() - sd.first_index_index;
+    t.static_draws.push_back(sd);
+  }
+  t.time_of_day_colors.color_count = colors;
+  t.time_of_day_colors.data.resize(((colors + 3) / 4) * 128);
+  for (auto& b : t.time_of_day_colors.data) b = rnd(256);
+  return t;
+}
+
 // Attribute key of one vertex: position (meters), st (packed) and colour index.
 using VKey = std::tuple<float, float, float, int, int, int>;
 using TriKey = std::tuple<int, uint32_t, int, VKey, VKey, VKey>;  // vis, mode, tex, v0..2
@@ -303,6 +354,35 @@ std::vector<TriKey> reference_tie_tris(const tfrag3::TieTree& in, size_t d0, siz
         }
       }
       i = end;
+    }
+  }
+  std::sort(out.begin(), out.end());
+  return out;
+}
+
+// Reference for shrub: ShrubTree::unpack, each draw's slice as a strip stream.
+std::vector<TriKey> reference_shrub_tris(const tfrag3::ShrubTree& in, int shift) {
+  tfrag3::ShrubTree t = in;
+  t.unpack();
+  const float k = (float)(1 << shift);
+  auto key = [&](uint32_t i) -> VKey {
+    const auto& u = t.unpacked.vertices[i];
+    return {u.x / 4096.f, u.y / 4096.f, u.z / 4096.f, (int)std::lrint(u.s * k),
+            (int)std::lrint(u.t * k), u.color_index};
+  };
+  std::vector<TriKey> out;
+  for (const auto& d : t.static_draws) {
+    size_t a0 = d.first_index_index, end = a0 + d.num_indices, ss = a0;
+    for (size_t q = a0; q <= end; q++) {
+      if (q == end || t.indices[q] == UINT32_MAX) {
+        for (size_t a = ss; a + 2 < q; a++) {
+          uint32_t v0 = t.indices[a], v1 = t.indices[a + 1], v2 = t.indices[a + 2];
+          if (v0 == v1 || v1 == v2 || v0 == v2) continue;
+          if ((a - ss) % 2) std::swap(v0, v1);
+          out.emplace_back(0xffff, d.mode.as_int(), (int)d.tree_tex_id, key(v0), key(v1), key(v2));
+        }
+        ss = q + 1;
+      }
     }
   }
   std::sort(out.begin(), out.end());
@@ -415,6 +495,7 @@ int self_test() {
   lev.tfrag_trees[2].push_back(make_tree(1000, 8, 3, 30, 300, tfrag3::TFragmentTreeKind::NORMAL));
   lev.tie_trees[0].push_back(make_tie_tree(12, 64, 3));
   lev.tie_trees[1].push_back(make_tie_tree(12, 64, 3));  // geo 1: not written with tie_geos=1
+  lev.shrub_trees.push_back(make_shrub_tree(40, 3));
 
   // Write and read back through OpenGOAL's serializer and zstd, as the
   // extractor and its loader do.
@@ -435,7 +516,7 @@ int self_test() {
   const Bg3Header* h = bg3_header(bg.data());
   CHECK(!strcmp(h->level, "training"));
   CHECK(h->num_textures == 3);
-  CHECK(h->num_trees == 4 + 4);  // 4 tfrag + tie normal, trans, normal-envmap base, envmap second
+  CHECK(h->num_trees == 4 + 4 + 1);  // 4 tfrag, 4 tie categories, 1 shrub
 
   // triangles, tree by tree, in the order geo 0, 1, 2
   const Bg3Tree* tr = bg3_trees(bg.data());
@@ -480,6 +561,61 @@ int self_test() {
       found += ok;
     }
     (void)found;
+  }
+
+  // shrub triangles, base colours and the colour formula
+  {
+    const Bg3Tree* st = nullptr;
+    for (uint32_t k = 0; k < h->num_trees; k++)
+      if (tr[k].kind == BG3_KIND_SHRUB) st = tr + k;
+    CHECK(st != nullptr);
+    if (st) {
+      const auto& shrub = lev.shrub_trees[0];
+      auto want = reference_shrub_tris(shrub, (int)st->st_shift);
+      auto got = bg3_tris(bg.data(), st);
+      CHECK(!want.empty() && want == got);
+      printf("shrub: %zu triangles match\n", want.size());
+      // colours: blend a palette, expand, compare with OpenGOAL's shrub.vert
+      // (base/255 * tod/255 * 4) after the 3DS combiner's x2 / x4
+      int32_t itimes[4][4];
+      for (auto& q : itimes)
+        for (auto& w : q) w = (int32_t)rng();
+      std::vector<uint8_t> pal(st->tod_colors * 4 + 16);
+      bg3_tod_blend(bg.data() + st->tod, st->tod_colors, itimes, pal.data());
+      tfrag3::ShrubTree u = shrub;
+      u.unpack();
+      const Bg3Segment* sg = BG3_AT(bg.data(), Bg3Segment, st->segments);
+      double worst = 0;
+      for (uint32_t s2 = 0; s2 < st->num_segments; s2++) {
+        std::vector<uint8_t> out(sg[s2].num_verts * 4);
+        bg3_expand_colors(bg.data(), sg + s2, pal.data(), out.data());
+        const Bg3Vertex* V = BG3_AT(bg.data(), Bg3Vertex, sg[s2].verts);
+        const uint16_t* C = BG3_AT(bg.data(), uint16_t, sg[s2].color_index);
+        const uint8_t* B = bg.data() + sg[s2].base_rgb;
+        for (uint32_t v = 0; v < sg[s2].num_verts; v++) {
+          // find the source vertex by position to get its base colour
+          bool found = false;
+          for (const auto& uv : u.unpacked.vertices) {
+            if (uv.x / 4096.f != V[v].x || uv.y / 4096.f != V[v].y || uv.z / 4096.f != V[v].z ||
+                uv.color_index != C[v] || uv.rgba_base[0] != B[4 * v] || uv.rgba_base[1] != B[4 * v + 1] ||
+                uv.rgba_base[2] != B[4 * v + 2])
+              continue;
+            found = true;
+            for (int ch = 0; ch < 3; ch++) {
+              double theirs = uv.rgba_base[ch] / 255.0 * pal[4 * C[v] + ch] / 255.0 * 4;
+              double ours = out[4 * v + ch] / 255.0 * 2;
+              if (theirs <= 2.0) worst = std::max(worst, std::fabs(theirs - ours));
+            }
+            double theirs_a = pal[4 * C[v] + 3] / 255.0 * 4, ours_a = out[4 * v + 3] / 255.0 * 4;
+            worst = std::max(worst, std::fabs(theirs_a - ours_a));
+            break;
+          }
+          CHECK(found);
+        }
+      }
+      printf("shrub colour: worst difference %.5f (one byte step is %.5f)\n", worst, 2.0 / 255);
+      CHECK(worst <= 1.0 / 255 + 1e-9);
+    }
   }
 
   // textures: level 0 round trip (with small-texture repeat) and level 1

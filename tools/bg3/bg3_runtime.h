@@ -54,6 +54,14 @@ float bg3_view_z(const float camera_rot[4][4], const float sphere[4]);
  * interp_time_of_day_slow. */
 void bg3_tod_blend(const uint8_t *tod, uint32_t colors, const int32_t itimes[4][4], uint8_t *out);
 
+/* Vertex colours of one segment from a blended palette (see bg3_tod_blend),
+ * in the byte scale the 3DS combiner expects (rgb x2, alpha x4 on top):
+ *  - tfrag and tie: the palette colour itself (PS2 scale);
+ *  - shrub: base * tod * 2 / 255 per channel (clamped), alpha = tod alpha,
+ *    so that with the combiner's doubling it equals OpenGOAL's
+ *    base/255 * tod/255 * 4 (shrub.vert). */
+void bg3_expand_colors(const uint8_t *file, const Bg3Segment *sg, const uint8_t *pal, uint8_t *out);
+
 /* Same culling for the port's own view: planes[i] = (a, b, c, d) with
  * a unit normal, in meters, a point p being inside when a*x+b*y+c*z+d >= 0.
  * Spheres are converted from game units to meters. */
