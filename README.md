@@ -5,6 +5,14 @@ Precursor Legacy**, built on the [OpenGOAL project](https://github.com/open-goal
 It uses an ARM11 backend for GOAL and a citro3d renderer. This is a work in
 progress, not a complete port or a public release.
 
+## Proposed next baseline: 64965
+
+**[64965 source](source-64965/README.md)** is 64964 plus two fixes (Scout
+Flies 5-7 and the tutorial speaker had no character slot; the build script
+checked only two of its four local inputs) and opt-in mipmaps for the
+RGBA8 Training terrain textures. It compiles for ARM but has not been
+linked or tested.
+
 ## Current development baseline: 64964
 
 **[64964 source](source-64964/README.md)** is the cumulative 64963 recovery
