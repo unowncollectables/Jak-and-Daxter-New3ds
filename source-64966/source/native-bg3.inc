@@ -7,11 +7,14 @@
  *    level0 or level1 geometry per visibility node;
  *  - the level's mood itimes blend the tfrag time-of-day palettes;
  *  - the view the port draws with culls the visibility nodes.
- * Placed scenery (tie) and grass and bushes (shrub) are drawn from their
- * world-space static draws at full detail. Swaying tie instances bend with
- * the game's own wind each frame (bg3_draw_wind). Not drawn yet, and
- * counted in the log: animated-slot textures, lowres trees and the shiny
- * second draw of envmapped tie. Included from main.c before sceneRenderNative.
+ * Lowres tfrag trees draw with the normal and trans trees, as OpenGOAL's
+ * jak 1 buckets draw them. Placed scenery (tie) and grass and bushes
+ * (shrub) are drawn from their world-space static draws at full detail, as
+ * OpenGOAL's Tie3 draws tie with the PC game's default lod-force-tie of 0.
+ * Swaying tie instances bend with the game's own wind each frame
+ * (bg3_draw_wind). The shiny second draw of envmapped tie comes with
+ * JAK_BG3_ENVMAP. Counted in the log: animated-slot textures, which jak 1
+ * has none of. Included from main.c before sceneRenderNative.
  */
 #if JAK_BG3
 #include "bg3_runtime.h"
@@ -20,6 +23,9 @@
 #include "bg3_etie_shbin.h"
 #endif
 
+#ifndef JAK_BG3_LOWRES
+#define JAK_BG3_LOWRES 0
+#endif
 enum { BG3_TEX_VIEWS = 4, BG3_MAX_TREES = 64 };
 
 typedef struct {
@@ -53,7 +59,11 @@ typedef struct {
     u32 num_wind;
     u32 wind_instances_drawn;
     /* stats since the last report */
-    u32 frames, tris, calls, skipped_anim, skipped_lowres, skipped_envmap;
+    u32 frames, tris, calls, skipped_anim;
+#if !JAK_BG3_LOWRES
+    u32 skipped_lowres;
+#endif
+    u32 skipped_envmap;
 #if JAK_BG3_ENVMAP
     u32 envmap_trees;
 #endif
@@ -608,7 +618,7 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
         const bool tie = r->t->kind >= BG3_KIND_TIE_NORMAL; /* tie and shrub */
         for (u32 k = 0; k < r->t->num_nodes; ++k) {
             /* 3 = not visible. tfrag follows the game's detail rule; tie is
-               drawn at its most detailed level until its own rule is in. */
+               drawn at its most detailed level, as Tie3 with lod-force-tie 0. */
             if (!L->vis[k]) choice[k] = 3u;
             else if (tie) choice[k] = 0u;
             else choice[k] = (u8)bg3_pick_geo(bg3_view_dist(view_rows[2], n[k].sphere),
@@ -647,14 +657,25 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
     fog_stage(true);
 #endif
 
+    /* jak 1's buckets in OpenGOAL: the tfrag bucket draws normal and lowres
+     * trees, the trans bucket trans and lowres trans trees, each in the
+     * level's tree order (TFragment with {NORMAL, LOWRES}, SkyBlendHandler
+     * with {TRANS, LOWRES_TRANS}). 0xff = no second kind. */
     static const u8 order[] = {BG3_KIND_NORMAL, BG3_KIND_DIRT, BG3_KIND_ICE, BG3_KIND_TIE_NORMAL,
                                BG3_KIND_SHRUB, BG3_KIND_TRANS, BG3_KIND_TIE_TRANS,
                                BG3_KIND_WATER, BG3_KIND_TIE_WATER};
+#if JAK_BG3_LOWRES
+    static const u8 also[] = {BG3_KIND_LOWRES, 0xff, 0xff, 0xff, 0xff, BG3_KIND_LOWRES_TRANS, 0xff, 0xff, 0xff};
+#endif
     for (u32 pass = 0; pass < sizeof order; ++pass) {
         for (u32 i = 0; i < L->num_trees; ++i) {
             Bg3TreeRt *r = &L->tree[i];
             const Bg3Tree *t = r->t;
+#if JAK_BG3_LOWRES
+            if ((t->kind != order[pass] && t->kind != also[pass]) || !r->drawable) continue;
+#else
             if (t->kind != order[pass] || !r->drawable) continue;
+#endif
             const u8 *choice = L->choice + (size_t)r->lod_owner * L->max_nodes;
             bg3_update_colors(r, itimes);
             const float st = 1.f / (float)(1u << t->st_shift);
@@ -699,10 +720,12 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
                 L->skipped_envmap += L->tree[i].t->kind == second;
 #endif
     }
+#if !JAK_BG3_LOWRES
     for (u32 i = 0; i < L->num_trees; ++i) {
         const u8 k = L->tree[i].t->kind;
         if (k == BG3_KIND_LOWRES || k == BG3_KIND_LOWRES_TRANS) L->skipped_lowres++;
     }
+#endif
 
     bg3_restore_stock(proj, view, &saved_attrs);
     (void)env;
@@ -711,11 +734,21 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
         gk_logf("BG3 %s envmap_trees_drawn=%lu", L->name, (unsigned long)(L->envmap_trees / 120u));
         L->envmap_trees = 0;
 #endif
+#if JAK_BG3_LOWRES
+        gk_logf("BG3 %s frames=120 tris_per_frame=%lu calls_per_frame=%lu anim_draws_skipped=%lu envmap_trees_skipped=%lu",
+                L->name, (unsigned long)(L->tris / 120u), (unsigned long)(L->calls / 120u),
+                (unsigned long)(L->skipped_anim / 120u), (unsigned long)(L->skipped_envmap / 120u));
+#else
         gk_logf("BG3 %s frames=120 tris_per_frame=%lu calls_per_frame=%lu anim_draws_skipped=%lu lowres_trees_skipped=%lu envmap_trees_skipped=%lu",
                 L->name, (unsigned long)(L->tris / 120u), (unsigned long)(L->calls / 120u),
                 (unsigned long)(L->skipped_anim / 120u), (unsigned long)(L->skipped_lowres / 120u),
                 (unsigned long)(L->skipped_envmap / 120u));
+#endif
+#if JAK_BG3_LOWRES
+        L->frames = L->tris = L->calls = L->skipped_anim = L->skipped_envmap = 0;
+#else
         L->frames = L->tris = L->calls = L->skipped_anim = L->skipped_lowres = L->skipped_envmap = 0;
+#endif
     }
     return true;
 }

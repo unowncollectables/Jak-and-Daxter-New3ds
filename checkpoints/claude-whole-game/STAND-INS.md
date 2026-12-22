@@ -104,6 +104,11 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   `build.sh`), tested against OpenGOAL's own code. Swaying scenery bends
   with the game's own wind (`*wind-work*`), matching OpenGOAL's wind maths
   exactly.
+  Lowres tfrag trees, skipped until now, draw with the normal and trans
+  trees as OpenGOAL's jak 1 buckets draw them (`JAK_BG3_LOWRES`, off until
+  tested). Tie draws at full detail, as OpenGOAL's Tie3 does with the PC
+  game's default `lod-force-tie` of 0, so there is no tie distance rule
+  to port for the PC game.
 - Characters and objects (items 7, 12, 13): the game's own merc path
   (`JAK_MERC`, off in `build.sh` until its own test). The port now runs
   the game's foreground engines and bone step where its draw tail runs

@@ -117,6 +117,10 @@ endif
 ifeq ($(JAK_FOG),1)
 CFLAGS += -DJAK_FOG=1
 endif
+# JAK_BG3_LOWRES: draw the lowres tfrag trees with the normal and trans trees (needs JAK_BG3)
+ifeq ($(JAK_BG3_LOWRES),1)
+CFLAGS += -DJAK_BG3_LOWRES=1
+endif
 # JAK_BG3_ENVMAP: the shine on envmapped tie scenery, as Tie3's second draw (needs JAK_BG3)
 ifeq ($(JAK_BG3_ENVMAP),1)
 CFLAGS += -DJAK_BG3_ENVMAP=1
