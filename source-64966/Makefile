@@ -170,6 +170,13 @@ $(error JAK_MIPS2C_RIPPLE=1 needs JAK_MIPS2C=1)
 endif
 CFLAGS += -DJAK_MIPS2C_RIPPLE=1
 endif
+# JAK_MIPS2C_GENERIC: also bind mercneric and the generic renderer's EE helpers (needs JAK_MIPS2C)
+ifeq ($(JAK_MIPS2C_GENERIC),1)
+ifneq ($(JAK_MIPS2C),1)
+$(error JAK_MIPS2C_GENERIC=1 needs JAK_MIPS2C=1)
+endif
+CFLAGS += -DJAK_MIPS2C_GENERIC=1
+endif
 # JAK_MIPS2C_OCEAN: also bind the ocean's helpers (needs JAK_MIPS2C)
 ifeq ($(JAK_MIPS2C_OCEAN),1)
 ifneq ($(JAK_MIPS2C),1)

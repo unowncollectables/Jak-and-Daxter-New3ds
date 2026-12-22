@@ -3898,7 +3898,9 @@ GK_M2C_E(16) GK_M2C_E(17) GK_M2C_E(18) GK_M2C_E(19) GK_M2C_E(20) GK_M2C_E(21) GK
 GK_M2C_E(24) GK_M2C_E(25) GK_M2C_E(26) GK_M2C_E(27) GK_M2C_E(28) GK_M2C_E(29) GK_M2C_E(30) GK_M2C_E(31)
 GK_M2C_E(32) GK_M2C_E(33) GK_M2C_E(34) GK_M2C_E(35) GK_M2C_E(36) GK_M2C_E(37) GK_M2C_E(38) GK_M2C_E(39)
 GK_M2C_E(40) GK_M2C_E(41) GK_M2C_E(42) GK_M2C_E(43) GK_M2C_E(44) GK_M2C_E(45) GK_M2C_E(46) GK_M2C_E(47)
-#define GK_M2C_ENTRIES 48
+GK_M2C_E(48) GK_M2C_E(49) GK_M2C_E(50) GK_M2C_E(51) GK_M2C_E(52) GK_M2C_E(53) GK_M2C_E(54) GK_M2C_E(55)
+GK_M2C_E(56) GK_M2C_E(57) GK_M2C_E(58) GK_M2C_E(59) GK_M2C_E(60) GK_M2C_E(61) GK_M2C_E(62) GK_M2C_E(63)
+#define GK_M2C_ENTRIES 64
 static void (*const gk_m2c_entries[GK_M2C_ENTRIES])(void) = {
 	gk_m2c_entry_0, gk_m2c_entry_1, gk_m2c_entry_2, gk_m2c_entry_3,
 	gk_m2c_entry_4, gk_m2c_entry_5, gk_m2c_entry_6, gk_m2c_entry_7,
@@ -3911,7 +3913,11 @@ static void (*const gk_m2c_entries[GK_M2C_ENTRIES])(void) = {
 	gk_m2c_entry_32, gk_m2c_entry_33, gk_m2c_entry_34, gk_m2c_entry_35,
 	gk_m2c_entry_36, gk_m2c_entry_37, gk_m2c_entry_38, gk_m2c_entry_39,
 	gk_m2c_entry_40, gk_m2c_entry_41, gk_m2c_entry_42, gk_m2c_entry_43,
-	gk_m2c_entry_44, gk_m2c_entry_45, gk_m2c_entry_46, gk_m2c_entry_47};
+	gk_m2c_entry_44, gk_m2c_entry_45, gk_m2c_entry_46, gk_m2c_entry_47,
+	gk_m2c_entry_48, gk_m2c_entry_49, gk_m2c_entry_50, gk_m2c_entry_51,
+	gk_m2c_entry_52, gk_m2c_entry_53, gk_m2c_entry_54, gk_m2c_entry_55,
+	gk_m2c_entry_56, gk_m2c_entry_57, gk_m2c_entry_58, gk_m2c_entry_59,
+	gk_m2c_entry_60, gk_m2c_entry_61, gk_m2c_entry_62, gk_m2c_entry_63};
 #ifndef JAK_MIPS2C_JOINT
 #define JAK_MIPS2C_JOINT 0
 #endif
@@ -3930,6 +3936,9 @@ static void (*const gk_m2c_entries[GK_M2C_ENTRIES])(void) = {
 #ifndef JAK_MIPS2C_RIPPLE
 #define JAK_MIPS2C_RIPPLE 0
 #endif
+#ifndef JAK_MIPS2C_GENERIC
+#define JAK_MIPS2C_GENERIC 0
+#endif
 /* Each group of the game's mips2c functions has its own switch:
  * JAK_MIPS2C the particle system, JAK_MIPS2C_JOINT the joint animation
  * (calc-animation-from-spr, cspace<-parented-transformq-joint!),
@@ -3939,7 +3948,8 @@ static void (*const gk_m2c_entries[GK_M2C_ENTRIES])(void) = {
  * JAK_MIPS2C_SHADOW shadow-execute and shadow-xform-verts (shadow.cpp; its
  * other functions are its own helpers, with no symbols of their own),
  * JAK_MIPS2C_OCEAN the ocean's (ocean.cpp, ocean_vu0.cpp), JAK_MIPS2C_RIPPLE
- * the ripple helpers (ripple.cpp). */
+ * the ripple helpers (ripple.cpp), JAK_MIPS2C_GENERIC mercneric and the
+ * generic renderer's EE side (generic_merc.cpp, generic_effect.cpp). */
 static int gk_m2c_enabled(const char* name)
 {
 	if (!strcmp(name, "calc-animation-from-spr") || !strcmp(name, "cspace<-parented-transformq-joint!"))
@@ -3957,6 +3967,8 @@ static int gk_m2c_enabled(const char* name)
 	    !strcmp(name, "draw-large-polygon-ocean"))
 		return JAK_MIPS2C_OCEAN;
 	if (!strncmp(name, "ripple-", 7)) return JAK_MIPS2C_RIPPLE;
+	if (!strncmp(name, "generic-", 8) || !strcmp(name, "mercneric-convert") || !strcmp(name, "high-speed-reject"))
+		return JAK_MIPS2C_GENERIC;
 	return 1;
 }
 static void gk_bind_mips2c(void)

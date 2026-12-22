@@ -25,7 +25,7 @@ u8* g_ee_main_mem;
 u8* g_ee_main_mem_exec;
 
 namespace {
-constexpr int kMaxFuncs = 48;
+constexpr int kMaxFuncs = 64;
 struct Entry {
   const char* name;
   u64 (*exec)(void*);
@@ -125,6 +125,14 @@ namespace ripple_execute_init { void link(); }
 namespace ripple_create_wave_table { void link(); }
 namespace ripple_apply_wave_table { void link(); }
 namespace ripple_matrix_scale { void link(); }
+namespace generic_prepare_dma_double { void link(); }
+namespace generic_prepare_dma_single { void link(); }
+namespace generic_light_proc { void link(); }
+namespace generic_envmap_proc { void link(); }
+namespace generic_merc_init_asm { void link(); }
+namespace generic_merc_execute_asm { void link(); }
+namespace mercneric_convert { void link(); }
+namespace high_speed_reject { void link(); }
 }  // namespace Mips2C::jak1
 
 extern "C" int gk_m2c_init(void) {
@@ -176,6 +184,14 @@ extern "C" int gk_m2c_init(void) {
   Mips2C::jak1::ripple_create_wave_table::link();
   Mips2C::jak1::ripple_apply_wave_table::link();
   Mips2C::jak1::ripple_matrix_scale::link();
+  Mips2C::jak1::generic_prepare_dma_double::link();
+  Mips2C::jak1::generic_prepare_dma_single::link();
+  Mips2C::jak1::generic_light_proc::link();
+  Mips2C::jak1::generic_envmap_proc::link();
+  Mips2C::jak1::generic_merc_init_asm::link();
+  Mips2C::jak1::generic_merc_execute_asm::link();
+  Mips2C::jak1::mercneric_convert::link();
+  Mips2C::jak1::high_speed_reject::link();
   gk_logf("MIPS2C ready functions=%d stack=%08lx", g_nfuncs, (unsigned long)g_stack_base);
   return g_nfuncs;
 }
