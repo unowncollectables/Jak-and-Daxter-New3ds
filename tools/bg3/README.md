@@ -1,0 +1,62 @@
+# BG3: every level's ground, scenery and grass from the game's own data
+
+`fr3_to_bg3` converts the per-level files OpenGOAL's own extractor writes
+(`out/jak1/fr3/<level>.fr3`, tfrag3 version 43 at the jak-project commit in
+`tools/opengoal/UPSTREAM_COMMIT`) into `<level>.bg3`, laid out for the PICA.
+The 3DS side (`source-64966/source/native-bg3.inc` plus the shared core
+`bg3_runtime.c`) draws it. Nothing is hand-authored or simplified.
+
+| Part | From | In BG3 |
+| --- | --- | --- |
+| Ground (tfrag) | all three detail levels the PS2 has | yes; the game's own distance rule picks one per visibility node |
+| Placed scenery (tie) | static draws, placed by OpenGOAL's `TieTree::unpack` | yes, most detailed level |
+| Grass and bushes (shrub) | placed by `ShrubTree::unpack` | yes |
+| Time of day | the trees' palettes | yes, blended each frame from the level's mood |
+| Textures | the level's textures | RGBA8 with mip chains, rows stored for the PICA |
+
+Not in BG3 yet: tie wind sway (instanced draws), the shiny second draw of
+envmapped tie, animated-slot textures, the tie distance rule, sky, fog,
+and occlusion data. The converter's `--report` prints counts for each.
+
+## Making the files (owner PC, Linux or WSL)
+
+```sh
+ISO=/path/to/jak1.iso OUT=/path/to/sd/jak3ds/bg3 sh tools/bg3/make-bg3.sh
+```
+
+It builds jak-project at the pinned commit, runs OpenGOAL's extractor on the
+disc, runs the self-test, then converts every level. Not run yet: there is
+no disc image in the cloud. Never commit `.fr3` or `.bg3` files.
+
+## Checks (cloud, no game data)
+
+```sh
+JAK_PROJECT=/path/to/jak-project sh tools/bg3/build.sh
+tools/bg3/build/fr3_to_bg3 --self-test
+sh tools/bg3/check-copies.sh
+```
+
+The self-test writes synthetic levels with OpenGOAL's own serializer and
+zstd, converts them, and checks against OpenGOAL's own code:
+
+- triangles of every tfrag, tie and shrub tree against `TfragTree::unpack`,
+  `TieTree::unpack` and `ShrubTree::unpack` read with OpenGL strip rules,
+  including a tree split over five 16-bit segments;
+- textures decoded back from PICA tiles, rows and mip level 1;
+- time of day against a verbatim copy of `interp_time_of_day_slow`;
+- shrub colour against `shrub.vert` (within half a byte step);
+- culling against `sphere_in_view_ref`, and planes from the port's own
+  clip matrix against the clip-space test;
+- the detail rule against a lane-by-lane model of the compare-and-branch
+  code in `draw-inline-array-tfrag` (`game/mips2c/jak1_functions/tfrag.cpp`).
+
+## The distance rule
+
+`draw-inline-array-tfrag` measures the near and far edge of each fragment's
+sphere along the view axis and compares them with `*tfrag-work* frag-dists`,
+which `update-subdivide-settings!` sets per level (defaults 70 m far, 30 m
+close, so the bands are 70, 50, 38.6 and 30 m). Near edge beyond 70 m: base
+geometry. 50 to 70 m: level 0. Closer: level 1 (with the closest fragments
+drawn by tfrag-near, also at level 1). The PS2 blends between levels across
+each band; BG3 switches at the band edge. The runtime reads frag-dists from
+the running game each frame.

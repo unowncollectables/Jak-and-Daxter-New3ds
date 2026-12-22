@@ -1,5 +1,57 @@
-# Jak New 3DS: 64966 development tree (work in progress)
+# Jak New 3DS: 64966 development tree (general ground renderer)
 
-64965 (PR 15 at 8edc88b) plus the start of the general ground renderer.
-Not linked, not run. See `checkpoints/claude-whole-game/` for the plan and
-the list of stand-ins this work replaces.
+64965 (PR 15 at `8edc88b`) plus the general BG3 renderer for ground, placed
+scenery and grass. Each switch is its own commit and all are on in
+`build.sh`. Without BG3 files on the SD card the game runs exactly as 64965.
+
+| Switch | What it does |
+| --- | --- |
+| `JAK_BG3` | Geyser Rock's terrain chunks are drawn from `sdmc:/jak3ds/bg3/training.bg3` instead: tfrag ground at the detail level the game's own distance rule picks, tie scenery, shrub grass, time-of-day colour from the level's mood, textures the right way up. The sky and pond chunks stay. |
+| `JAK_BG3_LEVELS` | Jungle through Final Boss (18 levels): when `<level>.bg3` exists, the level draws its ground, scenery and grass with the game's camera, plus Jak, Daxter and the eco HUD. Without the file the level stays on the old path. |
+
+## Build (owner PC)
+
+```sh
+# 1. the four owner-local inputs, as for 64965, into source/
+# 2. from this directory:
+sh build.sh -j4
+# 3. BG3 files for the SD card (Linux or WSL, needs the disc image):
+ISO=/path/to/jak1.iso OUT=/path/to/sd/jak3ds/bg3 sh ../tools/bg3/make-bg3.sh
+```
+
+`build.sh` checks the four inputs exist. `make-bg3.sh` is described in
+`tools/bg3/README.md`; it has not been run yet.
+
+## Checked in the cloud
+
+- `main.c` and `bg3_runtime.c` compile for ARM11 with every switch on, with
+  no new warnings against 64965.
+- With `JAK_BG3_LEVELS` off, and with both switches off, the compiled code is
+  unchanged (all of `main.c`'s sections match 64965 with both off).
+- `tools/bg3/build/fr3_to_bg3 --self-test`: ALL PASS (see tools/bg3/README.md).
+- The runtime files in `source/` match the tested ones (`tools/bg3/check-copies.sh`).
+
+## Not checked
+
+Linking, the CIA, the qemu gate, Azahar, hardware, and the BG3 files
+themselves (no disc image in the cloud). Open questions only a run can
+answer: that the BG3 ground lines up with the collision Jak walks on (both
+come from the same OpenGOAL extraction at game units / 4096, as the old
+converter used), the real triangle counts per detail level, and memory with
+both the old scene and the BG3 file loaded on Geyser Rock.
+
+## Test card
+
+1. Copy the `bg3` folder `make-bg3.sh` wrote to `sdmc:/jak3ds/`. Install the
+   CIA with FBI.
+2. Geyser Rock: rocks, trees, grass and buildings are all there, and textures
+   with a clear up and down (grass clumps, signs) are the right way up.
+   Distant ground may change detail as you walk toward it.
+3. Stay a few minutes: the light should shift with the time of day instead of
+   staying at midday.
+4. If you have a save past Sentinel Beach, load it: the level's ground and
+   scenery should show with Jak and Daxter. No sky, enemies, villagers or
+   objects there yet.
+5. Send the log. Look for `BG3 training loaded`, `BG3 inputs from the game`,
+   `BG3 training frames=120 tris_per_frame=...`, and `TRAINPERF` (64951:
+   86.89 ms per frame on Geyser Rock).

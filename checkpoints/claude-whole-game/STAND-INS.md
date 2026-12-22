@@ -41,6 +41,24 @@ every level and actor draws from the game's own data.
 | 16 | Bottom screen | Field Journal and progress panel mirrored there | A port addition; the PS2 has one screen | Fine to keep; it does not replace anything |
 | 17 | Saves | Native card reader with two banks, driven by the original Load/Save screens | No PS2 memory card | Fine to keep |
 
+## Found while building the replacement
+
+- **Upside-down terrain textures.** The PICA reads texture rows bottom-up
+  (Azahar's `sw_rasterizer.cpp` inverts t the same way). The J3DL converter
+  (`phase0/tools/fr3_to_j3d_v3.cpp`, and the later GLB path per
+  `native-training-shrub-row-origin/README.md`) tiles rows top-down, and the
+  shaders pass t unchanged, so every Geyser Rock and Sandover terrain texture
+  samples upside down. Tiling textures hide it; atlases and decals show it.
+  BG3 stores rows for the PICA, so its ground is the right way up.
+
+## Progress (Dec 22)
+
+Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
+`tools/bg3`. Items 6, 12 to 14 have a general replacement for the ground,
+placed scenery and grass (`JAK_BG3`, `JAK_BG3_LEVELS`), compile-checked and
+tested against OpenGOAL's own code, not yet linked or run. Characters,
+objects, enemies, sky, shadows, particles, water and music are still open.
+
 ## Not yet counted
 
 - Which actor types each level actually spawns. That needs the level DGOs,
