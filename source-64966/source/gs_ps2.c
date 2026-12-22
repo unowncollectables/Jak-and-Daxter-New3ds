@@ -595,8 +595,16 @@ static gs_frame frames[2];
 gs_frame* gs_last_frame(void) { return frame_count ? &frames[(frame_count - 1) & 1] : NULL; }
 uint32_t gs_frames_submitted(void) { return frame_count; }
 
+#if defined(JAK_MERC) && JAK_MERC
+gs_merc_req gs_merc_reqs[GS_MAX_MERC_REQ];
+uint32_t gs_merc_req_count, gs_merc_req_dropped;
+#endif
+
 void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_frame* out)
 {
+#if defined(JAK_MERC) && JAK_MERC
+	gs_merc_req_count = 0;
+#endif
 	uint32_t keep_w = out->frame_w, keep_h = out->frame_h;
 	memset(out, 0, (size_t)((uint8_t*)&out->verts_buf - (uint8_t*)out));
 	out->frame_w = keep_w; out->frame_h = keep_h;
@@ -631,7 +639,24 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 		switch (id)
 		{
 		case 0: feed_qwords(ee, ee_size, addr, qwc); next = 0; break;          /* refe */
-		case 1: feed_qwords(ee, ee_size, tag + 16, qwc); next = tag + 16 + qwc * 16; break; /* cnt */
+		case 1: /* cnt */
+#if defined(JAK_MERC) && JAK_MERC
+			/* pc-merc-draw-request (bones.gc): VIF1 cmd pc-port. Its payload
+			 * is for the port's merc renderer, not VIF commands. */
+			if (((ee_word(ee, ee_size, tag + 12) >> 24) & 0x7Fu) == 8u && qwc)
+			{
+				if (gs_merc_req_count < GS_MAX_MERC_REQ)
+				{
+					gs_merc_reqs[gs_merc_req_count].data = tag + 16;
+					gs_merc_reqs[gs_merc_req_count].qwc = qwc;
+					gs_merc_req_count++;
+				}
+				else gs_merc_req_dropped++;
+				next = tag + 16 + qwc * 16;
+				break;
+			}
+#endif
+			feed_qwords(ee, ee_size, tag + 16, qwc); next = tag + 16 + qwc * 16; break;
 		case 2: feed_qwords(ee, ee_size, tag + 16, qwc); next = addr; break;  /* next */
 		case 3: case 4: feed_qwords(ee, ee_size, addr, qwc); next = tag + 16; break; /* ref/refs */
 		case 5: /* call */

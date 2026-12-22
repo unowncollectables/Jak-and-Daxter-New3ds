@@ -1,0 +1,94 @@
+; Merc (characters and objects) skinned on the PICA with the game's own
+; bone matrices, following OpenGOAL's merc2.vert:
+;   p_cam = sum over used slots k of w_k * (X_k * p)
+;   n_cam = normalize(sum of w_k * (R_k * n))
+;   light = ambient + sum_j max(0, L_j . n_cam) * colour_j
+;   colour = vertex rgba * light   (the texture combiner then does *2, alpha *4)
+; X_k p is the game's camera space (merc2.vert negates the whole vec4 for its
+; own projection; that is the same point). clip maps game camera space to
+; the port's clip space, so the port's own projection draws the result.
+; Each bone takes six rows: X rows 0..2 then R rows 0..2. bone numbers are
+; batch slot * 6. A slot with weight 0 holds slot 0, so no garbage matrix
+; is ever read.
+.fvec clip[4], lightRow[3], lightCol[3], ambient, stScale, bones[78]
+.constf k(1.0, 0.0, 0.00392156862745098, 0.007874015748031496)
+.constf six(6.0, 6.0, 6.0, 6.0)
+.out outpos position
+.out outtc0 texcoord0
+.out outclr color
+.alias inpos v0
+.alias intex v1
+.alias inclr v2
+.alias innrm v3
+.alias inw v4
+.alias inbone v5
+.proc main
+    mov r0.xyz, inpos
+    mov r0.w, k.x
+    mul r5, k.wwww, innrm      ; normal, -1..1
+    mov r5.w, k.y
+    mul r6, k.zzzz, inw        ; weights, summing to 1
+    mul r4, six, inbone        ; first row of each slot's bone
+    ; slot 0
+    mova a0.x, r4.x
+    dp4 r1.x, bones[a0.x+0], r0
+    dp4 r1.y, bones[a0.x+1], r0
+    dp4 r1.z, bones[a0.x+2], r0
+    dp3 r2.x, bones[a0.x+3], r5
+    dp3 r2.y, bones[a0.x+4], r5
+    dp3 r2.z, bones[a0.x+5], r5
+    mul r1.xyz, r6.xxxx, r1
+    mul r2.xyz, r6.xxxx, r2
+    ; slot 1
+    mova a0.x, r4.y
+    dp4 r3.x, bones[a0.x+0], r0
+    dp4 r3.y, bones[a0.x+1], r0
+    dp4 r3.z, bones[a0.x+2], r0
+    dp3 r7.x, bones[a0.x+3], r5
+    dp3 r7.y, bones[a0.x+4], r5
+    dp3 r7.z, bones[a0.x+5], r5
+    mul r3.xyz, r6.yyyy, r3
+    mul r7.xyz, r6.yyyy, r7
+    add r1.xyz, r1, r3
+    add r2.xyz, r2, r7
+    ; slot 2
+    mova a0.x, r4.z
+    dp4 r3.x, bones[a0.x+0], r0
+    dp4 r3.y, bones[a0.x+1], r0
+    dp4 r3.z, bones[a0.x+2], r0
+    dp3 r7.x, bones[a0.x+3], r5
+    dp3 r7.y, bones[a0.x+4], r5
+    dp3 r7.z, bones[a0.x+5], r5
+    mul r3.xyz, r6.zzzz, r3
+    mul r7.xyz, r6.zzzz, r7
+    add r1.xyz, r1, r3
+    add r2.xyz, r2, r7
+    ; position
+    mov r1.w, k.x
+    dp4 outpos.x, clip[0], r1
+    dp4 outpos.y, clip[1], r1
+    dp4 outpos.z, clip[2], r1
+    dp4 outpos.w, clip[3], r1
+    ; normal
+    mov r2.w, k.y
+    dp3 r8.x, r2, r2
+    rsq r8.x, r8.x
+    mul r2.xyz, r8.xxxx, r2
+    ; lights
+    dp3 r9.x, lightRow[0], r2
+    dp3 r9.y, lightRow[1], r2
+    dp3 r9.z, lightRow[2], r2
+    max r9.xyz, k.yyyy, r9
+    mov r10, ambient
+    mul r11, lightCol[0], r9.xxxx
+    add r10, r10, r11
+    mul r11, lightCol[1], r9.yyyy
+    add r10, r10, r11
+    mul r11, lightCol[2], r9.zzzz
+    add r10, r10, r11
+    mul r12, k.zzzz, inclr
+    mul outclr, r12, r10
+    ; texture coordinates
+    mul outtc0, stScale, intex
+    end
+.end

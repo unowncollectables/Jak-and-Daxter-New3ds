@@ -1027,10 +1027,16 @@ static void tcProgressCb(void* ctx, u32 done, u32 total)
 #if JAK_BG3
 static void bg3_gfx_init(void);
 #endif
+#if JAK_MERC
+static void merc_gfx_init(void);
+#endif
 static void bootGfxInit(bool far900)
 {
 #if JAK_BG3
     bg3_gfx_init();
+#endif
+#if JAK_MERC
+    merc_gfx_init();
 #endif
 #if JAK_TERRAIN_SPARSE
     terrain_sparse_dvlb=DVLB_ParseFile((u32*)terrain_sparse_shbin,terrain_sparse_shbin_size);
@@ -7882,8 +7888,15 @@ static uint32_t source_money_level;
 typedef struct { unsigned first,n; } TrainingEndpointSpan;
 static bool source_training_endpoint_plan(unsigned,unsigned,const C3D_Mtx *,const SourceRangePlanes *,TrainingEndpointSpan *);
 #endif
+#if JAK_MERC && !JAK_BG3
+#error JAK_MERC needs JAK_BG3 (merc models live in the BG3 files)
+#endif
 #if JAK_BG3
 #include "native-bg3.inc"
+#if JAK_MERC
+static bool source_vs_span(u32 p,size_t n);
+#include "native-merc.inc"
+#endif
 /* Ground inputs gathered by source_render_world for this frame. */
 static struct { bool valid; float dists[4]; int32_t itimes[4][4]; } source_bg3_frame;
 #if JAK_BG3_LEVELS
@@ -8076,6 +8089,14 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
         if(source_training_cull&&source_bg3_frame.valid&&!source_d2_layer&&cfg_repeat==1&&num_chunks>2)
             bg3_drawn=bg3_draw(&projection,&modelView,source_bg3_frame.dists,
                                (const int32_t (*)[4])source_bg3_frame.itimes,NULL);
+#if JAK_MERC
+        /* The game's own merc draw requests for this frame. */
+        if(gs_merc_req_count){
+            const C3D_AttrInfo merc_saved=*C3D_GetAttrInfo();
+            merc_draw_frame(&projection,&modelView);
+            bg3_restore_stock(&projection,&modelView,&merc_saved);
+        }
+#endif
 #endif
 		for (int rep = 0; rep < cfg_repeat; rep++)
 		{

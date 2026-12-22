@@ -64,9 +64,8 @@ static void bg3_gfx_init(void)
     gk_logf("BG3 shader ready=%u", (unsigned)bg3_ready);
 }
 
-static void bg3_unload(void)
+static void bg3_unload_level(Bg3Level *L)
 {
-    Bg3Level *L = &bg3_level;
     for (u32 i = 0; i < L->num_trees; ++i) {
         Bg3TreeRt *r = &L->tree[i];
         if (r->seg_colors) {
@@ -108,11 +107,14 @@ static bool bg3_same_nodes(const u8 *f, const Bg3Tree *a, const Bg3Tree *b)
     return !memcmp(f + a->nodes, f + b->nodes, (size_t)a->num_nodes * sizeof(Bg3Node));
 }
 
-static bool bg3_load(const char *level)
+static void bg3_unload(void) { bg3_unload_level(&bg3_level); }
+
+/* Loads sdmc:/jak3ds/bg3/<level>.bg3 into L, keeping reserve bytes of
+ * linear memory free for everything that loads after it. */
+static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
 {
-    Bg3Level *L = &bg3_level;
     if (L->loaded && !strcmp(L->name, level)) return true;
-    bg3_unload();
+    bg3_unload_level(L);
     if (!bg3_ready) return false;
     char path[96];
     snprintf(path, sizeof path, "sdmc:/jak3ds/bg3/%s.bg3", level);
@@ -122,9 +124,10 @@ static bool bg3_load(const char *level)
     if (!fseek(f, 0, SEEK_END)) n = ftell(f);
     if (n <= 0 || fseek(f, 0, SEEK_SET)) { fclose(f); return false; }
     /* Keep a reserve for everything that loads after the ground. */
-    if (linearSpaceFree() < (u32)n + (12u << 20)) {
+    if (linearSpaceFree() < (u32)n + reserve) {
         fclose(f);
-        gk_logf("BG3 %s skipped: %ld bytes would leave less than 12 MiB linear", level, n);
+        gk_logf("BG3 %s skipped: %ld bytes would leave less than %lu KiB linear", level, n,
+                (unsigned long)(reserve >> 10));
         return false;
     }
     L->file = linearMemAlign((size_t)n, 128);
@@ -135,13 +138,13 @@ static bool bg3_load(const char *level)
     const char *why = read_ok ? bg3_validate(L->file, L->size) : "read failed";
     if (why || strcmp(bg3_header(L->file)->level, level)) {
         gk_logf("BG3 %s rejected: %s", level, why ? why : "level name differs");
-        bg3_unload();
+        bg3_unload_level(L);
         return false;
     }
     const Bg3Header *h = bg3_header(L->file);
-    if (h->num_trees > BG3_MAX_TREES) { bg3_unload(); return false; }
+    if (h->num_trees > BG3_MAX_TREES) { bg3_unload_level(L); return false; }
     L->tex = calloc((size_t)h->num_textures * BG3_TEX_VIEWS, sizeof(C3D_Tex));
-    if (h->num_textures && !L->tex) { bg3_unload(); return false; }
+    if (h->num_textures && !L->tex) { bg3_unload_level(L); return false; }
     const Bg3Texture *bt = bg3_textures(L->file);
     for (u32 i = 0; i < h->num_textures; ++i)
         for (u32 v = 0; v < BG3_TEX_VIEWS; ++v)
@@ -156,11 +159,11 @@ static bool bg3_load(const char *level)
         r->seg_colors = calloc(tr[i].num_segments ? tr[i].num_segments : 1, sizeof(u8 *));
         r->pal = malloc(tr[i].tod_colors * 4u + 4u);
         r->pal_drawn = malloc(tr[i].tod_colors * 4u + 4u);
-        if (!r->seg_colors || !r->pal || !r->pal_drawn) { bg3_unload(); return false; }
+        if (!r->seg_colors || !r->pal || !r->pal_drawn) { bg3_unload_level(L); return false; }
         const Bg3Segment *sg = BG3_AT(L->file, Bg3Segment, tr[i].segments);
         for (u32 s = 0; s < tr[i].num_segments; ++s) {
             r->seg_colors[s] = linearAlloc(sg[s].num_verts * 4u);
-            if (!r->seg_colors[s]) { bg3_unload(); return false; }
+            if (!r->seg_colors[s]) { bg3_unload_level(L); return false; }
             color_bytes += sg[s].num_verts * 4u;
         }
         /* Detail levels share the most detailed tree's nodes. If the node
@@ -180,7 +183,7 @@ static bool bg3_load(const char *level)
     }
     L->vis = malloc(L->max_nodes ? L->max_nodes : 1);
     L->choice = malloc((size_t)(L->max_nodes ? L->max_nodes : 1) * h->num_trees);
-    if (!L->vis || !L->choice) { bg3_unload(); return false; }
+    if (!L->vis || !L->choice) { bg3_unload_level(L); return false; }
     snprintf(L->name, sizeof L->name, "%s", level);
     L->loaded = true;
     unsigned unlinked = 0;
@@ -191,6 +194,8 @@ static bool bg3_load(const char *level)
             (unsigned long)linearSpaceFree());
     return true;
 }
+
+static bool bg3_load(const char *level) { return bg3_load_into(&bg3_level, level, 12u << 20); }
 
 /* One draw's state, from OpenGOAL's DrawMode bits (common/dma/gs.h). */
 static void bg3_apply_mode(u32 mode)
@@ -226,7 +231,7 @@ static void bg3_update_colors(Bg3TreeRt *r, const int32_t itimes[4][4])
 {
     const Bg3Tree *t = r->t;
     if (!t->tod_colors) return;
-    bg3_tod_blend(bg3_level.file + t->tod, t->tod_colors, itimes, r->pal);
+    bg3_tod_blend(bg3_level.file + t->tod, t->tod_colors, itimes, r->pal);  /* trees: current level only */
     if (r->colors_valid && !memcmp(r->pal, r->pal_drawn, t->tod_colors * 4u)) return;
     const Bg3Segment *sg = BG3_AT(bg3_level.file, Bg3Segment, t->segments);
     for (u32 s = 0; s < t->num_segments; ++s) {
@@ -245,6 +250,25 @@ static void bg3_mtx_rows(const C3D_Mtx *m, float out[4][4])
         out[i][2] = m->r[i].z;
         out[i][3] = m->r[i].w;
     }
+}
+
+/* Hand the stock renderer its state back after a BG3 or merc pass. */
+static void bg3_restore_stock(const C3D_Mtx *proj, const C3D_Mtx *view, const C3D_AttrInfo *saved_attrs)
+{
+    *C3D_GetAttrInfo() = *saved_attrs;
+    C3D_BindProgram(&program);
+    /* Vertex uniforms are shared between programs: restore the stock ones. */
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uLoc_projection, proj);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uLoc_modelView, view);
+    C3D_TexEnv *env = C3D_GetTexEnv(0);
+    C3D_TexEnvInit(env);
+    C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+    C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
+    C3D_TexEnvInit(C3D_GetTexEnv(1));
+    source_original_rgb_active = false;
+    source_lake_color_active = false;
+    applied_state = 0xFFFFFFFFu;
+    bound_tex_id = -2;
 }
 
 /* Draw the loaded level's ground. dists: *tfrag-work* frag-dists in game
@@ -368,20 +392,8 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
         if (k == BG3_KIND_TIE_ENVMAP_SECOND) L->skipped_envmap++;
     }
 
-    /* Hand the stock state back. */
-    *C3D_GetAttrInfo() = saved_attrs;
-    C3D_BindProgram(&program);
-    /* Vertex uniforms are shared between programs: restore the stock ones. */
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uLoc_projection, proj);
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uLoc_modelView, view);
-    C3D_TexEnvInit(env);
-    C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
-    C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
-    C3D_TexEnvInit(C3D_GetTexEnv(1));
-    source_original_rgb_active = false;
-    source_lake_color_active = false;
-    applied_state = 0xFFFFFFFFu;
-    bound_tex_id = -2;
+    bg3_restore_stock(proj, view, &saved_attrs);
+    (void)env;
     if (++L->frames == 120u) {
         gk_logf("BG3 %s frames=120 tris_per_frame=%lu calls_per_frame=%lu anim_draws_skipped=%lu lowres_trees_skipped=%lu envmap_trees_skipped=%lu",
                 L->name, (unsigned long)(L->tris / 120u), (unsigned long)(L->calls / 120u),

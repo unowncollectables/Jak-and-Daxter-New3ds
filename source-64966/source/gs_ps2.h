@@ -55,6 +55,15 @@ typedef struct {
 	gs_draw draws_buf[GS_MAX_DRAWS];
 } gs_frame;
 
+#if defined(JAK_MERC) && JAK_MERC
+/* The game's merc draw requests (pc-merc-draw-request) seen in the last
+ * submitted chain: EE address of each payload and its quadword count. */
+#define GS_MAX_MERC_REQ 256
+typedef struct { uint32_t data, qwc; } gs_merc_req;
+extern gs_merc_req gs_merc_reqs[GS_MAX_MERC_REQ];
+extern uint32_t gs_merc_req_count, gs_merc_req_dropped;
+#endif
+
 /* VRAM the GS model draws textures from (lazily allocated). */
 uint8_t* gs_vram(void);
 extern uint32_t gs_vram_gen;               /* bumps on every VRAM upload */
