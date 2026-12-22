@@ -3915,12 +3915,17 @@ static void (*const gk_m2c_entries[GK_M2C_ENTRIES])(void) = {
 #ifndef JAK_MIPS2C_SKY
 #define JAK_MIPS2C_SKY 0
 #endif
+#ifndef JAK_MIPS2C_SHADOW
+#define JAK_MIPS2C_SHADOW 0
+#endif
 /* Each group of the game's mips2c functions has its own switch:
  * JAK_MIPS2C the particle system, JAK_MIPS2C_JOINT the joint animation
  * (calc-animation-from-spr, cspace<-parented-transformq-joint!),
  * JAK_MIPS2C_TEXTURE adgif-shader<-texture-with-update! (what the art
  * login uses to point each shader at its texture), JAK_MIPS2C_SKY the sky
- * renderer's helpers (sky_tng.cpp) that render-sky-tng calls. */
+ * renderer's helpers (sky_tng.cpp) that render-sky-tng calls,
+ * JAK_MIPS2C_SHADOW shadow-execute and shadow-xform-verts (shadow.cpp; its
+ * other functions are its own helpers, with no symbols of their own). */
 static int gk_m2c_enabled(const char* name)
 {
 	if (!strcmp(name, "calc-animation-from-spr") || !strcmp(name, "cspace<-parented-transformq-joint!"))
@@ -3933,6 +3938,7 @@ static int gk_m2c_enabled(const char* name)
 	                                   "render-sky-quad", "render-sky-tri", "set-sky-vf27", "set-sky-vf23-value"};
 	for (unsigned k = 0; k < sizeof sky / sizeof sky[0]; k++)
 		if (!strcmp(name, sky[k])) return JAK_MIPS2C_SKY;
+	if (!strncmp(name, "shadow-", 7)) return JAK_MIPS2C_SHADOW;
 	return 1;
 }
 static void gk_bind_mips2c(void)

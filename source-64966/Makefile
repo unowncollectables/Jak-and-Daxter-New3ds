@@ -109,6 +109,10 @@ endif
 ifeq ($(JAK_SKY),1)
 CFLAGS += -DJAK_SKY=1
 endif
+# JAK_SHADOW: the game's own shadows (needs JAK_SPRITE, JAK_MERC, JAK_MIPS2C_SHADOW)
+ifeq ($(JAK_SHADOW),1)
+CFLAGS += -DJAK_SHADOW=1
+endif
 # JAK_MIPS2C: OpenGOAL's own mips2c helpers, prebuilt by
 # ../tools/mips2c-gk/check.sh (ARM_CXX=devkitARM g++) into libmips2c_gk.a
 ifeq ($(JAK_MIPS2C),1)
@@ -139,6 +143,13 @@ ifneq ($(JAK_MIPS2C),1)
 $(error JAK_MIPS2C_SKY=1 needs JAK_MIPS2C=1)
 endif
 CFLAGS += -DJAK_MIPS2C_SKY=1
+endif
+# JAK_MIPS2C_SHADOW: also bind shadow-execute and shadow-xform-verts (needs JAK_MIPS2C)
+ifeq ($(JAK_MIPS2C_SHADOW),1)
+ifneq ($(JAK_MIPS2C),1)
+$(error JAK_MIPS2C_SHADOW=1 needs JAK_MIPS2C=1)
+endif
+CFLAGS += -DJAK_MIPS2C_SHADOW=1
 endif
 ifeq ($(JAK_NATIVE_D24),1)
 CFLAGS += -DJAK_NATIVE_D24=1

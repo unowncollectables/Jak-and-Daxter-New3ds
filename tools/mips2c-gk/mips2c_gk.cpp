@@ -101,6 +101,21 @@ namespace render_sky_quad { void link(); }
 namespace render_sky_tri { void link(); }
 namespace set_sky_vf27 { void link(); }
 namespace set_sky_vf23_value { void link(); }
+namespace shadow_xform_verts { void link(); }
+namespace shadow_calc_dual_verts { void link(); }
+namespace shadow_scissor_edges { void link(); }
+namespace shadow_scissor_top { void link(); }
+namespace shadow_init_vars { void link(); }
+namespace shadow_find_facing_single_tris { void link(); }
+namespace shadow_find_single_edges { void link(); }
+namespace shadow_find_facing_double_tris { void link(); }
+namespace shadow_find_double_edges { void link(); }
+namespace shadow_add_verts { void link(); }
+namespace shadow_add_facing_single_tris { void link(); }
+namespace shadow_add_single_edges { void link(); }
+namespace shadow_add_double_tris { void link(); }
+namespace shadow_add_double_edges { void link(); }
+namespace shadow_execute { void link(); }
 }  // namespace Mips2C::jak1
 
 extern "C" int gk_m2c_init(void) {
@@ -128,6 +143,21 @@ extern "C" int gk_m2c_init(void) {
   Mips2C::jak1::render_sky_tri::link();
   Mips2C::jak1::set_sky_vf27::link();
   Mips2C::jak1::set_sky_vf23_value::link();
+  Mips2C::jak1::shadow_xform_verts::link();
+  Mips2C::jak1::shadow_calc_dual_verts::link();
+  Mips2C::jak1::shadow_scissor_edges::link();
+  Mips2C::jak1::shadow_scissor_top::link();
+  Mips2C::jak1::shadow_init_vars::link();
+  Mips2C::jak1::shadow_find_facing_single_tris::link();
+  Mips2C::jak1::shadow_find_single_edges::link();
+  Mips2C::jak1::shadow_find_facing_double_tris::link();
+  Mips2C::jak1::shadow_find_double_edges::link();
+  Mips2C::jak1::shadow_add_verts::link();
+  Mips2C::jak1::shadow_add_facing_single_tris::link();
+  Mips2C::jak1::shadow_add_single_edges::link();
+  Mips2C::jak1::shadow_add_double_tris::link();
+  Mips2C::jak1::shadow_add_double_edges::link();
+  Mips2C::jak1::shadow_execute::link();
   gk_logf("MIPS2C ready functions=%d stack=%08lx", g_nfuncs, (unsigned long)g_stack_base);
   return g_nfuncs;
 }

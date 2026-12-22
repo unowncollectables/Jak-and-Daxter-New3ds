@@ -154,7 +154,21 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   tracking, the dome capture, the GS sprite blend into VRAM and its order
   with the uploads (`tools/sprite/check.sh`). The opening's Misty sky (#5)
   is a separate path and is still baked.
-- Enemies, shadows, water and music are still open.
+- Merc never sent: the hook's first line copies `*vu1-enable-user-menu*`
+  into `*vu1-enable-user*`, which is 0 until then, and `draw-bones` sends
+  its merc request only when the merc bit is set. The port never ran that
+  line, so `JAK_MERC` as first written would have drawn nothing; and the
+  hook's merc reset was missing too, so the shadow queue's run counter
+  would have run past its 15 runs within a few frames. The draw tail now
+  does both, and runs the hook's steps in its order.
+- Shadows: `JAK_SHADOW` (off until tested; needs `JAK_SPRITE`, `JAK_MERC`,
+  `JAK_MIPS2C_SHADOW`) runs `shadow-execute-all`; the shadow bucket runs
+  the game's own shadow VU1 program (OpenGOAL's translation, compiled from
+  the pinned checkout), and the volumes it draws are drawn into the stencil
+  buffer against the port's depth, then darkened with the mood's shadow
+  colour. Host-tested: the bucket's VU1 data and the program's vertices
+  back to world points (within 0.25 game units of 4096 to a metre).
+- Enemies, water and music are still open.
 
 ## What each remaining renderer needs (Dec 22)
 
@@ -173,7 +187,7 @@ merc path took:
 | Sprites and particles | 8 | done on the branch: `particle-adgif`, `sp-launch-particles-var`, `sp-process-block-2d/3d` (`JAK_MIPS2C`) |
 | Sky | 5, and the baked roofs in play | done on the branch: the helpers (`JAK_MIPS2C_SKY`), `render-sky-tng` in the draw tail and its renderer (`JAK_SKY`) |
 | Water | 10 | `ocean-generate-verts`, `ocean-interp-wave`, `render-ocean-quad`, `init-ocean-far-regs` |
-| Shadows | 9 | `shadow-execute`, `shadow-xform-verts` |
+| Shadows | 9 | done on the branch: `shadow-execute`, `shadow-xform-verts` (`JAK_MIPS2C_SHADOW`), the VU1 program and its renderer (`JAK_SHADOW`) |
 | Mercneric (generic) | part of 7, 12, 13, 15 | `generic-merc-init-asm`, `generic-merc-execute-asm`, `mercneric-convert`, and the `generic-*` light and DMA helpers |
 
 Music (11) is separate: the IOP sound sequencer.

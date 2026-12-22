@@ -1036,6 +1036,9 @@ static void sprite_gfx_init(void);
 #if JAK_SKY
 static void sky_gfx_init(void);
 #endif
+#if JAK_SHADOW
+static void shadow_gfx_init(void);
+#endif
 static void bootGfxInit(bool far900)
 {
 #if JAK_BG3
@@ -1049,6 +1052,9 @@ static void bootGfxInit(bool far900)
 #endif
 #if JAK_SKY
     sky_gfx_init();
+#endif
+#if JAK_SHADOW
+    shadow_gfx_init();
 #endif
 #if JAK_TERRAIN_SPARSE
     terrain_sparse_dvlb=DVLB_ParseFile((u32*)terrain_sparse_shbin,terrain_sparse_shbin_size);
@@ -7924,6 +7930,9 @@ static u32 source_vs_word(u32 p);
 #if JAK_SKY
 #include "native-sky.inc"
 #endif
+#if JAK_SHADOW
+#include "native-shadow.inc"
+#endif
 #if JAK_BG3
 #include "native-bg3.inc"
 #if JAK_MERC
@@ -8484,6 +8493,11 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
         (void)source_eco_world_draw;
 #else
         source_eco_world_draw(source_money_level,&modelView);
+#endif
+#if JAK_SHADOW
+        /* The game's own shadow volumes (the shadow bucket comes after the
+           world's and the characters', before the sprites'). */
+        shadow_draw_frame(&projection,&modelView);
 #endif
 #if JAK_SPRITE
         /* The game's own sprite chunks, after everything else in the world

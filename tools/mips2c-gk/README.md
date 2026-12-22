@@ -73,3 +73,15 @@ The 3DS side is wired behind `JAK_MIPS2C` (off in `build.sh`):
 
 The sprite step and its renderer, which make the particles show, are
 `JAK_SPRITE` (see `../sprite`).
+
+## Shadows
+
+`check.sh` also builds OpenGOAL's `shadow.cpp` (mips2c) and its
+`game/graphics/opengl_renderer/Shadow_PS2.cpp`, the shadow VU1 microcode
+translated to C++, from the pinned checkout. `Shadow_PS2.cpp` compiles
+against `shim/game/graphics/opengl_renderer/ShadowRenderer.h`, the port's
+own stand-in for the class it belongs to (VU1 memory, registers, the
+load/store helpers; no OpenGL). `shadow_vu1_gk.cpp` is the port's xgkick:
+it reads the GIF fans the program kicks and solves each screen vertex back
+to its world point with the program's matrix (VU1 0..3), scale (885.x) and
+offset (884). `shadow_test.cpp` checks that round trip on the host.

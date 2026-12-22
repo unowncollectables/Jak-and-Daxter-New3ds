@@ -9,6 +9,10 @@ want=$(cat "$here/../opengoal/UPSTREAM_COMMIT")
 have=$(git -C "$J" rev-parse HEAD 2>/dev/null || echo unknown)
 [ "$have" = "$want" ] || { echo "jak-project is at $have, expected $want" >&2; exit 1; }
 g++ -std=c++20 -O1 -msse4.1 -I"$here" "$here/test_shim.cpp" -o /tmp/gk_test_shim && /tmp/gk_test_shim
+# the port's xgkick for the shadow VU1 program, on the host
+g++ -std=c++20 -O1 -msse4.1 -DFMT_HEADER_ONLY -I"$here/shim" -I"$J" -I"$J/third-party/fmt/include" -I"$J/third-party" \
+  "$here/shadow_test.cpp" "$here/shadow_vu1_gk.cpp" "$J/game/graphics/opengl_renderer/Shadow_PS2.cpp" -o /tmp/gk_shadow_test &&
+  /tmp/gk_shadow_test
 out="$here/build"
 mkdir -p "$out/patched/game/mips2c" "$out/obj"
 sed -f "$here/jalr-arm.sed" "$J/game/mips2c/mips2c_private.h" > "$out/patched/game/mips2c/mips2c_private.h"
@@ -20,11 +24,16 @@ ARA=${ARM_AR:-arm-none-eabi-ar}
 flags="-std=gnu++20 -march=armv6k+fp -mtune=mpcore -mfloat-abi=hard -mtp=soft -O2 -Wall -fno-exceptions -fno-rtti
   -DGK_MIPS2C -DFMT_HEADER_ONLY -DFMT_EXCEPTIONS=0 -D__forceinline=__attribute__((always_inline))
   -I$out/patched -I$here/shim -I$J -I$J/third-party/fmt/include -I$J/third-party"
-for f in ${MIPS2C_FILES:-sparticle_launcher sparticle joint texture sky_tng}; do
+for f in ${MIPS2C_FILES:-sparticle_launcher sparticle joint texture sky_tng shadow}; do
   $CXXA $flags -c "$J/game/mips2c/jak1_functions/$f.cpp" -o "$out/obj/$f.o"
   echo "$f.cpp: compiles for ARMv6"
 done
 $CXXA $flags -c "$here/mips2c_gk.cpp" -o "$out/obj/mips2c_gk.o"
+# the shadow VU1 program: OpenGOAL's translation, against the port's
+# ShadowRenderer stand-in (shim/), and the port's side of it
+$CXXA $flags -c "$J/game/graphics/opengl_renderer/Shadow_PS2.cpp" -o "$out/obj/shadow_ps2.o"
+echo "Shadow_PS2.cpp: compiles for ARMv6"
+$CXXA $flags -c "$here/shadow_vu1_gk.cpp" -o "$out/obj/shadow_vu1_gk.o"
 arm-none-eabi-as -march=armv6k -mfpu=vfpv2 "$here/mips2c_gk_arm.s" -o "$out/obj/mips2c_gk_arm.o"
 rm -f "$out/libmips2c_gk.a"
 $ARA rcs "$out/libmips2c_gk.a" "$out"/obj/*.o

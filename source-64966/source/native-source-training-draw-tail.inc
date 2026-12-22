@@ -173,6 +173,16 @@ static void source_merc_foreground(uint32_t pp,uint32_t symtab)
     if(on>5u)return;
     const uint32_t frame=source_vs_word(disp+564u+20u*on+16u);
     if(!source_vs_span(frame,8)||source_vs_word(frame-4)!=frame_t)return;
+    /* The hook's merc reset, before the foreground: *merc-global-array*
+       count 0 and *merc-globals* back to its first entry (its globals at
+       +4), and the shadow queue's cur-run (+4) 0. foreground-engine-execute
+       adds one to cur-run each call, so without this the run index passes
+       the queue's 15 runs within a few frames and writes past it. */
+    const uint32_t mga=gk_sym_value("*merc-global-array*"),sq=gk_sym_value("*shadow-queue*");
+    if(!source_vs_span(mga,0x84u)||!source_vs_span(sq,0xf8u))return;
+    memset(gk_ee_base+mga,0,4);
+    gk_set_sym_value("*merc-globals*",mga+4u);
+    memset(gk_ee_base+sq+4u,0,4);
     /* level-default is the third inline level; foreground-draw-engine is
        its engine array (layout offset 272, basic-relative 268). */
     const uint32_t lev=group+0x60u+2u*0xa30u;
@@ -217,37 +227,64 @@ static void source_time_of_day_step(uint32_t pp,uint32_t symtab)
 }
 #endif
 
+#if JAK_MERC || JAK_SPRITE || JAK_TEX_UPLOAD || JAK_TIME_OF_DAY || JAK_SKY || JAK_SHADOW
+/* The first lines of real-main-draw-hook (drawable.gc): the render enables
+ * from the menu masks. *vu1-enable-user* is defined as 0 and only the hook
+ * sets it, so without this every step that checks it sends nothing:
+ * draw-bones' pc-merc-draw-request (merc), its generic and shadow parts,
+ * shadow-execute-all. */
+static void source_render_enables_step(void)
+{
+    gk_set_sym_value("*vu1-enable-user*",gk_sym_value("*vu1-enable-user-menu*"));
+    gk_set_sym_value("*texture-enable-user*",gk_sym_value("*texture-enable-user-menu*"));
+}
+#endif
+
+#if JAK_SKY || JAK_SHADOW
+/* gs_ps2.c is given this frame's bucket tags (display-frame bucket-group,
+ * layout 44), so it knows which bucket each packet of the chain is in: the
+ * sky-draw bucket and the sky blends, the shadow bucket. */
+static void source_bucket_group_step(void)
+{
+    static uint32_t display_t,frame_t;
+    if(!display_t){
+        display_t=gk_type_offset("display");
+        frame_t=gk_type_offset("display-frame");
+    }
+    if(!display_t||!frame_t)return;
+    const uint32_t disp=gk_sym_value("*display*");
+    if(!source_vs_span(disp,564u+6u*20u)||source_vs_word(disp-4)!=display_t)return;
+    const uint32_t on=source_vs_word(disp+556u);
+    if(on>5u)return;
+    const uint32_t frame=source_vs_word(disp+564u+20u*on+16u);
+    if(!source_vs_span(frame,48)||source_vs_word(frame-4)!=frame_t)return;
+    const uint32_t buckets=source_vs_word(frame+40u);
+    if(source_vs_span(buckets,16u*70u))gs_set_bucket_group(buckets);
+}
+#endif
+
 #if JAK_SKY
 /* The sky part of real-main-draw-hook (drawable.gc), before its
  * update-time-of-day: with the sky renderer bit set in the enable mask, the
  * game's own render-sky-tng when the level's mood has a sky and the sky
  * textures were made (*sky-drawn*), otherwise the hook's screen-gradient
  * fill with the mood's erase colour; with the bit clear, the fill with the
- * display's clear colour. gs_ps2.c is given this frame's bucket tags, so it
- * finds the sky-draw bucket and the sky blends in the chain, and the choice,
- * which native-sky.inc draws. */
+ * display's clear colour. gs_ps2.c is told the choice, which native-sky.inc
+ * draws. */
 static void source_sky_step(uint32_t pp,uint32_t symtab)
 {
-    static uint32_t render,ctx_t,display_t,frame_t;
+    static uint32_t render,ctx_t,display_t;
     if(!render){
         render=gk_func_value("render-sky-tng");
         ctx_t=gk_type_offset("time-of-day-context");
         display_t=gk_type_offset("display");
-        frame_t=gk_type_offset("display-frame");
     }
-    if(!render||!ctx_t||!display_t||!frame_t)return;
+    if(!render||!ctx_t||!display_t)return;
     const uint32_t ctx=gk_sym_value("*time-of-day-context*"),disp=gk_sym_value("*display*");
     /* time-of-day-context: erase-color at layout 2088, sky at 2108;
-       display: bg-clear-color at 760; display-frame: bucket-group at 44 */
+       display: bg-clear-color at 760 */
     if(!source_vs_span(ctx,2112u)||source_vs_word(ctx-4)!=ctx_t||
        !source_vs_span(disp,760u)||source_vs_word(disp-4)!=display_t)return;
-    const uint32_t on=source_vs_word(disp+556u);
-    if(on>5u)return;
-    const uint32_t frame=source_vs_word(disp+564u+20u*on+16u);
-    if(!source_vs_span(frame,48)||source_vs_word(frame-4)!=frame_t)return;
-    const uint32_t buckets=source_vs_word(frame+40u);
-    if(!source_vs_span(buckets,16u*70u))return;
-    gs_set_bucket_group(buckets);
     if(!(gk_sym_value("*vu1-enable-user-menu*")&8u)){ /* vu1-renderer-mask sky */
         gs_set_sky_choice(2u,source_vs_word(disp+756u));
         return;
@@ -309,6 +346,34 @@ static void source_texture_upload_step(uint32_t pp,uint32_t symtab)
 }
 #endif
 
+#if JAK_SHADOW
+/* The shadow part of real-main-draw-hook (drawable.gc), after the bones:
+ * the game's own shadow-execute-all on the frame's global buffer and
+ * *shadow-queue*, which the foreground's draw-bones filled. Its DMA goes
+ * to the shadow bucket, which gs_ps2.c runs through the game's shadow VU1
+ * program and native-shadow.inc draws. */
+static void source_shadow_step(uint32_t pp,uint32_t symtab)
+{
+    static uint32_t exec,display_t,frame_t;
+    if(!exec){
+        exec=gk_func_value("shadow-execute-all");
+        display_t=gk_type_offset("display");
+        frame_t=gk_type_offset("display-frame");
+    }
+    if(!exec||!display_t||!frame_t)return;
+    const uint32_t disp=gk_sym_value("*display*"),sq=gk_sym_value("*shadow-queue*");
+    if(!source_vs_span(disp,564u+6u*20u)||source_vs_word(disp-4)!=display_t||!source_vs_span(sq,0xf8u))return;
+    const uint32_t on=source_vs_word(disp+556u);
+    if(on>5u)return;
+    const uint32_t frame=source_vs_word(disp+564u+20u*on+16u);
+    if(!source_vs_span(frame,48)||source_vs_word(frame-4)!=frame_t)return;
+    const uint32_t buf=source_vs_word(frame+36u); /* global-buf, layout 40 */
+    if(!source_vs_span(buf,16))return;
+    const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
+    (void)gk_call2((const void *)(uintptr_t)(uint32_t)(ee+exec),gk_ee_base,pp,symtab,buf,sq);
+}
+#endif
+
 #if JAK_SPRITE
 /* The sprite part of real-main-draw-hook (drawable.gc): when the sprite
  * renderer bit is set in the enable mask the hook copies from
@@ -339,8 +404,12 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
 {
     const uint32_t level=source_training_draw_hook_level();
     if(!level||symtab!=GK_SYMTAB_OFF)return GK_SYMTAB_OFF;
-#if JAK_MERC
-    source_merc_foreground(pp,symtab);
+#if JAK_MERC || JAK_SPRITE || JAK_TEX_UPLOAD || JAK_TIME_OF_DAY || JAK_SKY || JAK_SHADOW
+    /* real-main-draw-hook's steps, in its order */
+    source_render_enables_step();
+#endif
+#if JAK_SKY || JAK_SHADOW
+    source_bucket_group_step();
 #endif
 #if JAK_TEX_UPLOAD
     source_texture_upload_step(pp,symtab);
@@ -350,6 +419,12 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
 #endif
 #if JAK_TIME_OF_DAY
     source_time_of_day_step(pp,symtab);
+#endif
+#if JAK_MERC
+    source_merc_foreground(pp,symtab);
+#endif
+#if JAK_SHADOW
+    source_shadow_step(pp,symtab);
 #endif
 #if JAK_SPRITE
     source_sprite_step(pp,symtab);

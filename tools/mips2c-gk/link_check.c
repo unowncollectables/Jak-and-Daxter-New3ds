@@ -7,4 +7,6 @@ void gk_logf(const char* fmt, ...) { (void)fmt; }
 uint32_t gk_kmalloc_common(uint32_t bytes) { (void)bytes; return 0; }
 uint32_t gk_m2c_symbol_cell(const char* name) { (void)name; return 0; }
 int gk_m2c_init(void);
-int main(void) { return gk_m2c_init(); }
+void gk_shadow_vu1_mscal(void* vu_mem, uint32_t imm);
+static uint32_t vu[1024][4] __attribute__((aligned(16)));
+int main(void) { gk_shadow_vu1_mscal(vu, 10); return gk_m2c_init(); }

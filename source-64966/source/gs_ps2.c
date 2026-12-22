@@ -178,17 +178,26 @@ static int gs_offscreen(void)
 	return 1;
 }
 #endif
-#if defined(JAK_SKY) && JAK_SKY
-#if !(defined(JAK_TIME_OF_DAY) && JAK_TIME_OF_DAY)
-#error "JAK_SKY needs JAK_TIME_OF_DAY (the sky textures are made by update-time-of-day)"
-#endif
+#if GS_BUCKET_TAGS
 /* Which bucket of the frame's bucket tags the chain walk is in (-1: none
  * yet, or a chain whose bucket tags were not given). */
 #define GS_BUCKETS 70u
 static uint32_t gs_bucket_group;
 static int gs_bucket = -1;
 void gs_set_bucket_group(uint32_t addr) { gs_bucket_group = addr & 0x7FFFFFF0u; }
-
+#endif
+#if defined(JAK_SHADOW) && JAK_SHADOW
+#if !(defined(JAK_SPRITE) && JAK_SPRITE)
+#error "JAK_SHADOW needs JAK_SPRITE (its VU1 data memory model)"
+#endif
+static void (*gs_shadow_hook)(void* vu_mem, uint32_t prog);
+uint32_t gs_shadow_mscals, gs_shadow_rgba;
+void gs_set_shadow_hook(void (*hook)(void* vu_mem, uint32_t prog)) { gs_shadow_hook = hook; }
+#endif
+#if defined(JAK_SKY) && JAK_SKY
+#if !(defined(JAK_TIME_OF_DAY) && JAK_TIME_OF_DAY)
+#error "JAK_SKY needs JAK_TIME_OF_DAY (the sky textures are made by update-time-of-day)"
+#endif
 gs_sky_tri gs_sky_tris[GS_MAX_SKY_TRIS];
 uint32_t gs_sky_tri_count, gs_sky_tri_dropped;
 uint32_t gs_sky_ops_seen, gs_sky_ops_run, gs_sky_ops_dropped, gs_sky_ops_unsupported, gs_sky_pixels;
@@ -601,6 +610,9 @@ static void gs_write(uint32_t reg, uint64_t d)
 	{
 	case GS_PRIM: gs.prim = d & 0x7FF; gs.nq = 0; gs.strip_n = 0; break;
 	case GS_RGBAQ:
+#if defined(JAK_SHADOW) && JAK_SHADOW
+		if (gs_bucket == 47) gs_shadow_rgba = (uint32_t)d;
+#endif
 		gs.r = (uint8_t)d; gs.g = (uint8_t)(d >> 8); gs.b = (uint8_t)(d >> 16); gs.a = (uint8_t)(d >> 24);
 		{ uint32_t qb = (uint32_t)(d >> 32); memcpy(&gs.q, &qb, 4); }
 		break;
@@ -744,8 +756,8 @@ typedef struct {
 	uint64_t batch_hash;
 	uint32_t batch_words;
 #if defined(JAK_SPRITE) && JAK_SPRITE
-	uint32_t up_on;        /* UNPACK V4_32 being written into VU1 memory */
-	uint32_t up_addr, up_wi, up_cyc;
+	uint32_t up_on;        /* UNPACK V4_32 (1) or V4_8 (2) being written into VU1 memory */
+	uint32_t up_addr, up_wi, up_cyc, up_usn;
 #endif
 } vif_state;
 static vif_state vif;
@@ -757,7 +769,7 @@ static vif_state vif;
  * still read it. Only UNPACK V4_32 without a mask is written; that is the
  * only form sprite.gc uses. */
 static struct {
-	uint32_t mem[1024][4];
+	uint32_t mem[1024][4] __attribute__((aligned(16)));
 	uint32_t cl, wl, base, ofst, tops, dbf;
 	uint32_t ctx_dirty;
 } vu1;
@@ -785,6 +797,13 @@ static void vu1_unpack_word(uint32_t w)
 /* An MSCAL is about to start a VU1 program on the buffer at TOPS. */
 static void vu1_mscal(uint32_t prog)
 {
+#if defined(JAK_SHADOW) && JAK_SHADOW
+	if (gs_bucket == 47)
+	{
+		gs_shadow_mscals++;
+		if (gs_shadow_hook) gs_shadow_hook(vu1.mem, prog);
+	}
+#endif
 	if (prog == 3u || prog == 109u || prog == 211u)
 	{
 		const uint32_t top = vu1.tops & 1023u;
@@ -915,6 +934,15 @@ static void vif_word(uint32_t w)
 			vif.batch_words++;
 		}
 #if defined(JAK_SPRITE) && JAK_SPRITE
+#if defined(JAK_SHADOW) && JAK_SHADOW
+		if (vif.up_on == 2u) /* V4_8: one word is a quadword of four bytes */
+			for (unsigned k = 0; k < 4u; k++)
+			{
+				const uint32_t b = (w >> (8u * k)) & 0xFFu;
+				vu1_unpack_word(vif.up_usn ? b : (uint32_t)(int32_t)(int8_t)b);
+			}
+		else
+#endif
 		if (vif.up_on) vu1_unpack_word(w);
 #endif
 		vif.skip_words--;
@@ -969,6 +997,16 @@ static void vif_word(uint32_t w)
 				vif.up_cyc = 0;
 			}
 		}
+#if defined(JAK_SHADOW) && JAK_SHADOW
+		else if ((cmd & 0x1Fu) == 0x0Eu) /* V4_8 without a mask: the shadow program's indices */
+		{
+			vif.up_on = 2;
+			vif.up_usn = (imm >> 14) & 1u;
+			vif.up_addr = (imm & 0x3FFu) + ((imm & 0x8000u) ? vu1.tops : 0u);
+			vif.up_wi = 0;
+			vif.up_cyc = 0;
+		}
+#endif
 #endif
 	}
 #if defined(JAK_SPRITE) && JAK_SPRITE
@@ -1172,9 +1210,14 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 	gs_sprite_dropped = gs_sprite_bad_header = gs_sprite_masked_unpacks = 0;
 	vu1.ctx_dirty = 1; /* each frame starts its own matrix snapshot */
 #endif
+#if GS_BUCKET_TAGS
+	gs_bucket = -1;
+#endif
+#if defined(JAK_SHADOW) && JAK_SHADOW
+	gs_shadow_mscals = 0;
+#endif
 #if defined(JAK_SKY) && JAK_SKY
 	gs_submits++;
-	gs_bucket = -1;
 	gs_sky_tri_count = gs_sky_tri_dropped = 0;
 	gs_sky_op_n = gs_sky_op_done = 0;
 	gs_sky_ops_seen = gs_sky_ops_run = gs_sky_ops_dropped = gs_sky_ops_unsupported = gs_sky_pixels = 0;
@@ -1205,7 +1248,7 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 		uint32_t w0 = ee_word(ee, ee_size, tag), w1 = ee_word(ee, ee_size, tag + 4);
 		uint32_t qwc = w0 & 0xFFFF, id = (w0 >> 28) & 7u, addr = w1 & 0x7FFFFFF0u;
 		out->dma_tags++;
-#if defined(JAK_SKY) && JAK_SKY
+#if GS_BUCKET_TAGS
 		if (gs_bucket_group && tag >= gs_bucket_group && tag < gs_bucket_group + 16u * GS_BUCKETS &&
 		    !((tag - gs_bucket_group) & 15u))
 			gs_bucket = (int)((tag - gs_bucket_group) / 16u);

@@ -109,10 +109,25 @@ extern uint32_t gs_tex_uploads_seen, gs_tex_uploads_copied, gs_tex_uploads_kept,
 void gs_set_display_fbp(uint32_t fbp);
 extern uint32_t gs_offscreen_prims;
 #endif
+#if (defined(JAK_SKY) && JAK_SKY) || (defined(JAK_SHADOW) && JAK_SHADOW)
+#define GS_BUCKET_TAGS 1
+/* The EE address of the frame's bucket tags (display-frame bucket-group),
+ * so the chain walk knows which bucket each packet belongs to. */
+void gs_set_bucket_group(uint32_t addr);
+#else
+#define GS_BUCKET_TAGS 0
+#endif
+#if defined(JAK_SHADOW) && JAK_SHADOW
+/* The shadow bucket (47): each MSCAL there calls the hook with VU1 data
+ * memory (1024 quadwords, as the game's DMA left it) and the program
+ * address, so the game's own shadow VU1 program runs on it. gs_shadow_rgba
+ * is the last RGBAQ the bucket set (shadow-dma-end's colour, from the
+ * mood's shadow colour); gs_shadow_mscals counts the last chain's runs. */
+void gs_set_shadow_hook(void (*hook)(void* vu_mem, uint32_t prog));
+extern uint32_t gs_shadow_mscals, gs_shadow_rgba;
+#endif
 #if defined(JAK_SKY) && JAK_SKY
-/* The sky (sky-tng.gc). gs_set_bucket_group gives the EE address of the
- * frame's bucket tags (display-frame bucket-group), so the chain walk knows
- * which bucket each packet belongs to.
+/* The sky (sky-tng.gc).
  *  - Triangles drawn on screen from the sky-draw bucket (3) are kept with
  *    their raw window position, S T Q, colour and GS state (gs_sky_tris),
  *    for the port to draw behind the world.
@@ -120,7 +135,6 @@ extern uint32_t gs_offscreen_prims;
  *    sky-blend buckets (32 and 39) are make-sky-textures blending the
  *    level's sky textures: they are drawn into the VRAM model, as the GS
  *    would, in chain order with the draw hook's texture uploads. */
-void gs_set_bucket_group(uint32_t addr);
 #define GS_MAX_SKY_TRIS 768
 typedef struct { float x, y, s, t, q; uint32_t u, v; uint8_t r, g, b, a; } gs_sky_vert;
 typedef struct {

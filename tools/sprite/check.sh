@@ -20,3 +20,6 @@ cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_SKY=1 -DJAK
 cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_SKY=1 -DJAK_TIME_OF_DAY=1 -DJAK_TEX_UPLOAD=1 -DJAK_SPRITE=1 -DJAK_WITNESS=0 \
   "$here/sky_test.c" "$src/gs_ps2.c" -lm -o "$out/sky_upload_test"
 "$out/sky_upload_test"
+cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_SHADOW=1 -DJAK_SPRITE=1 -DJAK_WITNESS=0 \
+  "$here/shadow_capture_test.c" "$src/gs_ps2.c" -o "$out/shadow_capture_test"
+"$out/shadow_capture_test"
