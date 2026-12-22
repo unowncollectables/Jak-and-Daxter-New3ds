@@ -1,0 +1,79 @@
+@ The port's ARM side of the mips2c bridge (see mips2c_gk.cpp).
+@
+@ gk_m2c_entry_N: what a GOAL call lands on for mips2c function N. GOAL
+@ passes r0..r7, r9 = process, r10 = memory base, r11 = symbol table; the
+@ result goes back in r0. r4..r8 are callee-saved for GOAL, and so are
+@ r9..r11 here because the C++ side does not keep them.
+@
+@ gk_m2c_call_goal8(fn, args, pp, st): a call from a mips2c function back
+@ into GOAL code at memory offset fn, with args[0..7] (u64, low words used)
+@ in r0..r7.
+	.arch armv6k
+	.fpu vfpv2
+	.syntax unified
+	.arm
+	.text
+
+	.macro M2C_ENTRY n
+	.global gk_m2c_entry_\n
+	.type gk_m2c_entry_\n, %function
+gk_m2c_entry_\n:
+	mov r12, #\n
+	b gk_m2c_entry_common
+	.size gk_m2c_entry_\n, .-gk_m2c_entry_\n
+	.endm
+
+	M2C_ENTRY 0
+	M2C_ENTRY 1
+	M2C_ENTRY 2
+	M2C_ENTRY 3
+	M2C_ENTRY 4
+	M2C_ENTRY 5
+	M2C_ENTRY 6
+	M2C_ENTRY 7
+
+gk_m2c_entry_common:
+	push {r4-r11, lr}
+	vpush {d8-d15}
+	sub sp, sp, #32          @ args[8]
+	stmia sp, {r0-r7}
+	mov r0, r12              @ index
+	mov r1, sp               @ args
+	mov r2, r9               @ process
+	mov r3, r11              @ symbol table
+	bl gk_m2c_dispatch
+	add sp, sp, #32
+	vpop {d8-d15}
+	pop {r4-r11, lr}
+	bx lr
+	.size gk_m2c_entry_common, .-gk_m2c_entry_common
+
+	.global gk_m2c_call_goal8
+	.type gk_m2c_call_goal8, %function
+gk_m2c_call_goal8:
+	push {r4-r11, lr}
+	vpush {d8-d15}
+	sub sp, sp, #4
+	ldr r12, =gk_ee_base
+	ldr r10, [r12]           @ memory base
+	add r12, r10, r0         @ code address
+	mov r9, r2               @ process
+	mov r11, r3              @ symbol table
+	mov lr, r1               @ args (u64 each: low word at 8*i)
+	ldr r0, [lr, #0]
+	ldr r1, [lr, #8]
+	ldr r2, [lr, #16]
+	ldr r3, [lr, #24]
+	ldr r4, [lr, #32]
+	ldr r5, [lr, #40]
+	ldr r6, [lr, #48]
+	ldr r7, [lr, #56]
+	blx r12
+	mov r1, #0               @ u64 result: high word 0
+	add sp, sp, #4
+	vpop {d8-d15}
+	pop {r4-r11, lr}
+	bx lr
+	.size gk_m2c_call_goal8, .-gk_m2c_call_goal8
+	.ltorg
+	.section .note.GNU-stack,"",%progbits

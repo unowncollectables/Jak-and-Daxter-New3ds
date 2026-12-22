@@ -24,12 +24,25 @@ path in step 1 below:
 
     JAK_PROJECT=/path/to/jak-project sh check.sh
 
+The call bridge is written and compiles for ARMv6 (`check.sh` builds the
+objects):
+
+- `mips2c_gk_arm.s`: `gk_m2c_entry_N`, what a GOAL call lands on for
+  function N (GOAL passes arguments in r0 to r7, the process in r9, the
+  memory base in r10, the symbol table in r11, and takes the result in r0;
+  see `tools/opengoal/armv6-goalc-target.patch`), and `gk_m2c_call_goal8`
+  for calls from a translated function back into GOAL.
+- `mips2c_gk.cpp`: builds the translated function's registers from that
+  call (a0 to a3, t0 to t3, s6 process, s7 symbol table, a 64 KiB stack in
+  game memory), runs it and returns v0. It also answers `intern_from_c`
+  and the function table's `reg` from the port.
+- `jalr-arm.sed`: adds the 32-bit ARM case to mips2c's `jalr` in a build
+  copy of `mips2c_private.h`. The checkout itself is not changed.
+
 Still to do before any of it runs:
 
-1. A call bridge: an ARM entry per function that copies the port's GOAL
-   call (arguments r0 to r7, process r9, memory base r10, symbol table r11)
-   into the function's registers (a0 to a3, t0 to t3, s6, s7), runs it and
-   returns v0 in r0; and a `jalr` path back into GOAL with the same mapping
-   (mips2c's `jalr` has no 32-bit ARM case).
-2. Binding those entries in place of the gap stubs, behind a switch.
-3. The renderer for what the functions feed (sprites for particles).
+1. Add these files to the 3DS build (C++ next to the port's C) behind a
+   switch, `JAK_MIPS2C`, and have the port supply `gk_m2c_symbol_cell`.
+2. Bind `gk_m2c_entry_N` in place of the gap stubs for the functions
+   `gk_m2c_init` registers.
+3. Run the game's own sprite step in the draw tail and draw its sprites.

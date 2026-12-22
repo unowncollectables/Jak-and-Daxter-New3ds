@@ -1,0 +1,118 @@
+// The port's side of running OpenGOAL's mips2c functions (see README.md).
+//
+// The port calls a mips2c function like any GOAL function: arguments in
+// r0..r7, the process in r9, the memory base in r10, the symbol table in
+// r11, the result in r0 (tools/opengoal/armv6-goalc-target.patch). An entry
+// stub per function (mips2c_gk_arm.s) passes those here; this builds the
+// ExecutionContext the translated function expects (a0..a3, t0..t3, s6,
+// s7, a stack in game memory) and runs it. Calls back into GOAL go through
+// gk_m2c_call_goal8 with the same register mapping.
+#include "game/mips2c/mips2c_private.h"
+#include "game/kernel/jak1/kscheme.h"
+
+extern "C" {
+extern uint8_t* gk_ee_base;
+uint32_t gk_m2c_symbol_cell(const char* name);  // EE offset of the value cell, 0 if none
+uint32_t gk_kmalloc_common(uint32_t bytes);     // EE offset, 0 when out of memory
+void gk_logf(const char* fmt, ...);
+uint32_t gk_m2c_dispatch(uint32_t index, const uint32_t* args, uint32_t pp, uint32_t st);
+int gk_m2c_init(void);
+int gk_m2c_count(void);
+const char* gk_m2c_name(int index);
+}
+
+u8* g_ee_main_mem;
+u8* g_ee_main_mem_exec;
+
+namespace {
+constexpr int kMaxFuncs = 32;
+struct Entry {
+  const char* name;
+  u64 (*exec)(void*);
+  u32 stack;
+};
+Entry g_funcs[kMaxFuncs];
+int g_nfuncs;
+u32 g_stack_base, g_stack_size;
+u32 g_dummy_cell;  // for a symbol the port does not have (logged)
+}  // namespace
+
+namespace Mips2C {
+LinkedFunctionTable gLinkedFunctionTable;
+void LinkedFunctionTable::reg(const std::string& name, u64 (*exec)(void*), u32 goal_stack_size) {
+  if (g_nfuncs >= kMaxFuncs) {
+    gk_logf("MIPS2C table full at %s", name.c_str());
+    return;
+  }
+  // link() passes string literals, so keeping c_str() of a copy alive is enough
+  static std::string names[kMaxFuncs];
+  names[g_nfuncs] = name;
+  g_funcs[g_nfuncs] = {names[g_nfuncs].c_str(), exec, goal_stack_size};
+  g_nfuncs++;
+}
+u32 LinkedFunctionTable::get(const std::string& name) {
+  for (int i = 0; i < g_nfuncs; i++)
+    if (name == g_funcs[i].name) return (u32)i;
+  return 0;
+}
+}  // namespace Mips2C
+
+namespace jak1 {
+GkSymRef intern_from_c(const char* name) {
+  const u32 off = gk_m2c_symbol_cell(name);
+  if (!off) {
+    gk_logf("MIPS2C symbol %s not in the port's table", name);
+    g_dummy_cell = 0;
+    return {&g_dummy_cell};
+  }
+  return {g_ee_main_mem + off};
+}
+}  // namespace jak1
+
+// The link() of each translated file the port builds. The list is the
+// files compiled in (MIPS2C_FILES in check.sh / the Makefile).
+namespace Mips2C::jak1 {
+namespace particle_adgif { void link(); }
+namespace sp_launch_particles_var { void link(); }
+}  // namespace Mips2C::jak1
+
+extern "C" int gk_m2c_init(void) {
+  g_ee_main_mem = gk_ee_base;
+  g_ee_main_mem_exec = gk_ee_base;
+  g_stack_size = 64u * 1024u;
+  g_stack_base = gk_kmalloc_common(g_stack_size);
+  if (!g_stack_base) {
+    gk_logf("MIPS2C no game memory for its stack");
+    return 0;
+  }
+  Mips2C::jak1::particle_adgif::link();
+  Mips2C::jak1::sp_launch_particles_var::link();
+  gk_logf("MIPS2C ready functions=%d stack=%08lx", g_nfuncs, (unsigned long)g_stack_base);
+  return g_nfuncs;
+}
+extern "C" int gk_m2c_count(void) { return g_nfuncs; }
+extern "C" const char* gk_m2c_name(int i) { return i >= 0 && i < g_nfuncs ? g_funcs[i].name : nullptr; }
+
+extern "C" uint32_t gk_m2c_dispatch(uint32_t index, const uint32_t* args, uint32_t pp, uint32_t st) {
+  if (index >= (u32)g_nfuncs) return 0;
+  static int depth;  // nested calls (a function calling GOAL calling another) share the stack
+  Mips2C::ExecutionContext ctx;
+  memset(&ctx, 0, sizeof ctx);
+  // GOAL keeps 32-bit values sign-extended in its 64-bit registers
+  static const int regs[8] = {Mips2C::a0, Mips2C::a1, Mips2C::a2, Mips2C::a3,
+                              Mips2C::t0, Mips2C::t1, Mips2C::t2, Mips2C::t3};
+  for (int i = 0; i < 8; i++) ctx.gprs[regs[i]].ds64[0] = (s32)args[i];
+  ctx.gprs[Mips2C::s6].du64[0] = pp;
+  ctx.gprs[Mips2C::s7].du64[0] = st;
+  const u32 slice = g_stack_size / 4;  // up to four levels deep
+  if (depth >= 4) {
+    gk_logf("MIPS2C %s nested too deep", g_funcs[index].name);
+    return 0;
+  }
+  ctx.gprs[Mips2C::sp].du64[0] = g_stack_base + g_stack_size - slice * (u32)depth - 16;
+  depth++;
+  const u64 r = g_funcs[index].exec(&ctx);
+  depth--;
+  (void)r;
+  return ctx.gprs[Mips2C::v0].du32[0];
+}

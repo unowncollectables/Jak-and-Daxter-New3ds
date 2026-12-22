@@ -9,10 +9,18 @@ want=$(cat "$here/../opengoal/UPSTREAM_COMMIT")
 have=$(git -C "$J" rev-parse HEAD 2>/dev/null || echo unknown)
 [ "$have" = "$want" ] || { echo "jak-project is at $have, expected $want" >&2; exit 1; }
 g++ -std=c++20 -O1 -msse4.1 -I"$here" "$here/test_shim.cpp" -o /tmp/gk_test_shim && /tmp/gk_test_shim
+out="$here/build"
+mkdir -p "$out/patched/game/mips2c" "$out/obj"
+sed -f "$here/jalr-arm.sed" "$J/game/mips2c/mips2c_private.h" > "$out/patched/game/mips2c/mips2c_private.h"
+grep -q "gk_m2c_call_goal8(addr" "$out/patched/game/mips2c/mips2c_private.h" ||
+  { echo "jalr patch did not apply" >&2; exit 1; }
+flags="-std=gnu++20 -march=armv6k+fp -mfloat-abi=hard -O2 -Wall -fno-exceptions -fno-rtti
+  -DGK_MIPS2C -DFMT_HEADER_ONLY -DFMT_EXCEPTIONS=0 -D__forceinline=__attribute__((always_inline))
+  -I$out/patched -I$here/shim -I$J -I$J/third-party/fmt/include -I$J/third-party"
 for f in ${MIPS2C_FILES:-sparticle_launcher}; do
-  arm-none-eabi-g++ -std=gnu++20 -march=armv6k+fp -mfloat-abi=hard -fsyntax-only -Wall \
-    '-D__forceinline=__attribute__((always_inline))' -DFMT_HEADER_ONLY \
-    -I"$here/shim" -I"$J" -I"$J/third-party/fmt/include" -I"$J/third-party" \
-    "$J/game/mips2c/jak1_functions/$f.cpp"
+  arm-none-eabi-g++ $flags -c "$J/game/mips2c/jak1_functions/$f.cpp" -o "$out/obj/$f.o"
   echo "$f.cpp: compiles for ARMv6"
 done
+arm-none-eabi-g++ $flags -c "$here/mips2c_gk.cpp" -o "$out/obj/mips2c_gk.o"
+arm-none-eabi-as -march=armv6k -mfpu=vfpv2 "$here/mips2c_gk_arm.s" -o "$out/obj/mips2c_gk_arm.o"
+echo "bridge: compiles and assembles for ARMv6"
