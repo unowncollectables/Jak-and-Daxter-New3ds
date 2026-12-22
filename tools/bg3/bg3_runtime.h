@@ -18,6 +18,12 @@ static inline const Bg3Texture *bg3_textures(const uint8_t *f) {
 static inline const Bg3Tree *bg3_trees(const uint8_t *f) {
     return (const Bg3Tree *)(f + bg3_header(f)->tree_table);
 }
+static inline const Bg3MercModel *bg3_merc_models(const uint8_t *f) {
+    return (const Bg3MercModel *)(f + bg3_header(f)->merc_model_table);
+}
+/* Index of the merc model the game names (pc-merc-draw-request sends the
+ * merc-ctrl name), or -1 when this level has no such model. */
+int bg3_merc_find(const uint8_t *file, const char *name);
 #define BG3_AT(f, type, off) ((const type *)((const uint8_t *)(f) + (off)))
 
 /* The game's camera planes as *math-camera* stores them: four quadwords,

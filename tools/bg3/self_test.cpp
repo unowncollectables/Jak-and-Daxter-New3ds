@@ -482,6 +482,255 @@ int ref_tfrag_choice(float z, float r, const float dists[4], int l0_colors, int 
 
 }  // namespace
 
+
+// ---- merc fixtures and reference -------------------------------------------
+tfrag3::MercModel make_merc_model(tfrag3::MercModelGroup& g, const char* name, int nverts,
+                                  int nbones, int ndraws, bool envmap) {
+  tfrag3::MercModel m;
+  m.name = name;
+  m.max_bones = nbones - 1;
+  m.max_draws = ndraws;
+  m.st_vif_add = 0;
+  m.xyz_scale = 1;
+  m.st_magic = 0;
+  uint32_t base = (uint32_t)g.vertices.size();
+  for (int i = 0; i < nverts; i++) {
+    tfrag3::MercVertex v{};
+    for (int k = 0; k < 3; k++) v.pos[k] = (float)((int)rnd(40001) - 20000) / 3.f;
+    float nx = (float)((int)rnd(2001) - 1000), ny = (float)((int)rnd(2001) - 1000),
+          nz = (float)((int)rnd(2001) - 1000) + 0.5f;
+    float len = std::sqrt(nx * nx + ny * ny + nz * nz);
+    v.normal[0] = nx / len;
+    v.normal[1] = ny / len;
+    v.normal[2] = nz / len;
+    int kind = (int)rnd(4);  // 1, 2 or 3 bones; some with a garbage zero-weight slot
+    float w0 = 1, w1 = 0, w2 = 0;
+    if (kind == 1) {
+      w0 = (float)(rnd(900) + 50) / 1000.f;
+      w1 = 1 - w0;
+    } else if (kind >= 2) {
+      w0 = (float)(rnd(600) + 50) / 1000.f;
+      w1 = (float)(rnd(300) + 25) / 1000.f;
+      w2 = 1 - w0 - w1;
+    }
+    v.weights[0] = w0;
+    v.weights[1] = w1;
+    v.weights[2] = w2;
+    v.mats[0] = (uint8_t)rnd(nbones);
+    v.mats[1] = (uint8_t)(kind >= 1 ? rnd(nbones) : 127);  // 127: garbage when weight is 0
+    v.mats[2] = (uint8_t)(kind >= 2 ? rnd(nbones) : 126);
+    v.st[0] = (float)((int)rnd(4001) - 2000) / 1000.f;
+    v.st[1] = (float)rnd(1000) / 997.f;
+    for (int k = 0; k < 4; k++) v.rgba[k] = (uint8_t)rnd(256);
+    g.vertices.push_back(v);
+  }
+  tfrag3::MercEffect e;
+  e.has_envmap = envmap;
+  e.envmap_texture = 1;
+  for (int d = 0; d < ndraws; d++) {
+    tfrag3::MercDraw md;
+    md.tree_tex_id = d % 3;
+    md.eye_id = d == 1 ? 2 : 0xff;
+    md.no_strip = (d % 3) == 2;
+    md.first_index = (uint32_t)g.indices.size();
+    int n = 30 + (int)rnd(400);
+    if (md.no_strip) {
+      for (int i = 0; i < n * 3; i++) g.indices.push_back(base + (uint32_t)rnd(nverts));
+    } else {
+      for (int i = 0; i < n; i++) {
+        if (i && rnd(17) == 0) g.indices.push_back(UINT32_MAX);
+        uint32_t v = base + (uint32_t)rnd(nverts);
+        if (rnd(23) == 0 && g.indices.back() != UINT32_MAX) v = g.indices.back();  // degenerate
+        g.indices.push_back(v);
+      }
+      g.indices.push_back(UINT32_MAX);
+    }
+    md.index_count = (uint32_t)g.indices.size() - md.first_index;
+    e.all_draws.push_back(md);
+  }
+  m.effects.push_back(e);
+  return m;
+}
+
+// OpenGL triangle strip with primitive restart, as Merc2 draws it, written
+// independently of the converter: split at restarts, then triangle n of each
+// run uses (n, n+1, n+2), swapping the first two when n is odd. Degenerate
+// triangles rasterize nothing and are dropped.
+std::vector<std::array<uint32_t, 3>> ref_merc_tris(const tfrag3::MercModelGroup& g,
+                                                   const tfrag3::MercDraw& d) {
+  std::vector<std::array<uint32_t, 3>> out;
+  std::vector<uint32_t> run;
+  auto flush = [&]() {
+    for (size_t n = 0; n + 2 < run.size(); n++) {
+      std::array<uint32_t, 3> t = {run[n], run[n + 1], run[n + 2]};
+      if (n & 1) std::swap(t[0], t[1]);
+      if (t[0] != t[1] && t[1] != t[2] && t[0] != t[2]) out.push_back(t);
+    }
+    run.clear();
+  };
+  for (uint32_t i = 0; i < d.index_count; i++) {
+    uint32_t v = g.indices[d.first_index + i];
+    if (d.no_strip) {
+      run.push_back(v);
+      if (run.size() == 3) {
+        out.push_back({run[0], run[1], run[2]});
+        run.clear();
+      }
+      continue;
+    }
+    if (v == UINT32_MAX) flush();
+    else run.push_back(v);
+  }
+  if (!d.no_strip) flush();
+  return out;
+}
+
+struct RefMat {
+  double X[4][4];  // columns, as the game stores them (vector k = column k)
+  double R[3][3];
+};
+
+// merc2.vert: pos = -sum(w_k * X_k * p) over slots with weight > 0 (slot 0
+// always), normal = normalize(sum(w_k * R_k * n)).
+void ref_merc_skin(const tfrag3::MercVertex& v, const RefMat* bones, double pos[3], double nrm[3],
+                   double nrm_raw[3]) {
+  for (int i = 0; i < 3; i++) pos[i] = nrm[i] = 0;
+  for (int k = 0; k < 3; k++) {
+    if (k > 0 && !(v.weights[k] > 0)) continue;
+    const RefMat& b = bones[v.mats[k]];
+    for (int i = 0; i < 3; i++) {
+      double acc = b.X[3][i];
+      for (int c = 0; c < 3; c++) acc += b.X[c][i] * v.pos[c];
+      pos[i] += -acc * v.weights[k];
+      double an = 0;
+      for (int c = 0; c < 3; c++) an += b.R[c][i] * v.normal[c];
+      nrm[i] += an * v.weights[k];
+    }
+  }
+  for (int i = 0; i < 3; i++) nrm_raw[i] = nrm[i];
+  double len = std::sqrt(nrm[0] * nrm[0] + nrm[1] * nrm[1] + nrm[2] * nrm[2]);
+  for (int i = 0; i < 3; i++) nrm[i] /= len;
+}
+
+int merc_checks(const tfrag3::Level& lev, const std::vector<uint8_t>& bg) {
+  const Bg3Header* h = bg3_header(bg.data());
+  CHECK(h->num_merc_models == lev.merc_data.models.size());
+  const Bg3MercModel* mm = bg3_merc_models(bg.data());
+  const auto& g = lev.merc_data;
+  // random bone matrices, one set for all models (128 slots)
+  std::vector<RefMat> bones(128);
+  for (auto& b : bones) {
+    for (auto& c : b.X)
+      for (auto& v : c) v = (double)((int)rnd(2001) - 1000) / 700.0;
+    b.X[0][3] = b.X[1][3] = b.X[2][3] = 0;
+    b.X[3][3] = 1;
+    // normal matrices: a rotation times a scale, like the game's n-mtx for a
+    // rigid joint (random non-orthogonal ones would only measure their own
+    // ill-conditioning, not the converter)
+    double q[4], ql = 0;
+    for (auto& v : q) {
+      v = (double)((int)rnd(2001) - 1000);
+      ql += v * v;
+    }
+    ql = std::sqrt(ql) + 1e-9;
+    for (auto& v : q) v /= ql;
+    const double sc = 0.5 + rnd(1000) / 1000.0;
+    const double w = q[0], x = q[1], y = q[2], z = q[3];
+    const double rot[3][3] = {{1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)},
+                              {2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)},
+                              {2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)}};
+    for (int c = 0; c < 3; c++)
+      for (int r = 0; r < 3; r++) b.R[c][r] = rot[r][c] * sc;
+  }
+  double worst_pos = 0, worst_nrm = 0, worst_st = 0;
+  uint32_t tris_checked = 0, max_bones_seen = 0;
+  for (size_t mi = 0; mi < g.models.size(); mi++) {
+    const auto& m = g.models[mi];
+    const Bg3MercModel& bm = mm[mi];
+    CHECK(!strcmp(bm.name, m.name.c_str()));
+    CHECK(bg3_merc_find(bg.data(), m.name.c_str()) == (int)mi);
+    const auto* E = BG3_AT(bg.data(), Bg3MercEffect, bm.effects);
+    const auto* D = BG3_AT(bg.data(), Bg3MercDraw, bm.draws);
+    const auto* B = BG3_AT(bg.data(), Bg3MercBatch, bm.batches);
+    const auto* V = BG3_AT(bg.data(), Bg3MercVertex, bm.verts);
+    const auto* I = BG3_AT(bg.data(), uint16_t, bm.indices);
+    CHECK(bm.num_effects == m.effects.size());
+    uint32_t want_max = 0;
+    for (size_t ei = 0; ei < m.effects.size(); ei++) {
+      const auto& e = m.effects[ei];
+      CHECK(E[ei].num_draws == e.all_draws.size());
+      CHECK(E[ei].has_envmap == e.has_envmap);
+      for (size_t di = 0; di < e.all_draws.size(); di++) {
+        const auto& d = e.all_draws[di];
+        const Bg3MercDraw& bd = D[E[ei].first_draw + di];
+        CHECK(bd.tex == d.tree_tex_id && bd.eye_id == d.eye_id && bd.mode == d.mode.as_int());
+        auto want = ref_merc_tris(g, d);
+        size_t t = 0;
+        for (uint32_t bi = 0; bi < bd.num_batches; bi++) {
+          const Bg3MercBatch& b = B[bd.first_batch + bi];
+          CHECK(b.num_bones >= 1 && b.num_bones <= BG3_MERC_MAX_BONES);
+          max_bones_seen = std::max<uint32_t>(max_bones_seen, b.num_bones);
+          for (uint32_t k = 0; k < b.num_indices; k += 3, t++) {
+            if (t >= want.size()) {
+              CHECK(false);
+              break;
+            }
+            for (int c = 0; c < 3; c++) {
+              const auto& src = g.vertices[want[t][c]];
+              const Bg3MercVertex& q = V[I[b.first_index + k + c]];
+              // the converted vertex, skinned the way the port's shader does
+              double pos[3] = {0, 0, 0}, nrm[3] = {0, 0, 0};
+              for (int s2 = 0; s2 < 3; s2++) {
+                const RefMat& bm2 = bones[b.bone[q.bone[s2]]];
+                double w = q.w[s2] / 255.0;
+                for (int i = 0; i < 3; i++) {
+                  double acc = bm2.X[3][i];
+                  acc += bm2.X[0][i] * q.x + bm2.X[1][i] * q.y + bm2.X[2][i] * q.z;
+                  pos[i] += -acc * w;
+                  nrm[i] += (bm2.R[0][i] * q.n[0] + bm2.R[1][i] * q.n[1] + bm2.R[2][i] * q.n[2]) / 127.0 * w;
+                }
+              }
+              double ln = std::sqrt(nrm[0] * nrm[0] + nrm[1] * nrm[1] + nrm[2] * nrm[2]);
+              double rp[3], rn[3], rn_raw[3];
+              ref_merc_skin(src, bones.data(), rp, rn, rn_raw);
+              (void)ln;
+              (void)rn;
+              double scale = 1;
+              for (int i = 0; i < 3; i++) scale = std::max(scale, (double)std::fabs(src.pos[i]));
+              for (int i = 0; i < 3; i++) {
+                worst_pos = std::max(worst_pos, std::fabs(pos[i] - rp[i]) / (scale * 3));
+                // compare before normalizing: blends of unrelated random
+                // rotations can nearly cancel, and normalizing would then
+                // magnify a byte step into any size
+                worst_nrm = std::max(worst_nrm, std::fabs(nrm[i] - rn_raw[i]));
+              }
+              double ss = std::ldexp(1.0, -(int)bm.st_shift);
+              worst_st = std::max({worst_st, std::fabs(q.s * ss - src.st[0]), std::fabs(q.t * ss - src.st[1])});
+              CHECK(!memcmp(q.rgba, src.rgba, 4));
+              for (int k2 = 0; k2 < 3; k2++)
+                if (k2 == 0 || src.weights[k2] > 0) want_max = std::max<uint32_t>(want_max, src.mats[k2]);
+            }
+            tris_checked++;
+          }
+        }
+        CHECK(t == want.size());
+      }
+    }
+    CHECK(bm.max_bones == want_max + 1);
+    CHECK(bm.num_tris * 3 == bm.num_indices);
+  }
+  printf("merc: %u triangles match OpenGL strip order; batches use up to %u bones\n", tris_checked,
+         max_bones_seen);
+  printf("merc skinning: worst position error %.5f of size, normal %.4f (before normalizing), st %.6f\n", worst_pos,
+         worst_nrm, worst_st);
+  // weights are bytes: each is off by at most half a step (1/510)
+  CHECK(worst_pos < 3 * 1.5 / 255);
+  CHECK(worst_nrm < 0.02);  // int8 normals and byte weights, before normalizing
+  CHECK(worst_st <= std::ldexp(1.0, -12) + 1e-9);
+  CHECK(max_bones_seen == BG3_MERC_MAX_BONES);
+  return 0;
+}
+
 int self_test() {
   // --- level with textures and three detail levels, one tree past 65535 verts
   tfrag3::Level lev;
@@ -496,6 +745,8 @@ int self_test() {
   lev.tie_trees[0].push_back(make_tie_tree(12, 64, 3));
   lev.tie_trees[1].push_back(make_tie_tree(12, 64, 3));  // geo 1: not written with tie_geos=1
   lev.shrub_trees.push_back(make_shrub_tree(40, 3));
+  lev.merc_data.models.push_back(make_merc_model(lev.merc_data, "eichar-lod0", 3000, 60, 6, true));
+  lev.merc_data.models.push_back(make_merc_model(lev.merc_data, "orb-cache-top-lod0", 200, 4, 3, false));
 
   // Write and read back through OpenGOAL's serializer and zstd, as the
   // extractor and its loader do.
@@ -734,6 +985,8 @@ int self_test() {
     float sg[4] = {4096.f * 2, 4096.f * 3, 4096.f * -7, 0};
     CHECK(std::fabs(bg3_view_dist(row2, sg) - -(0.6f - 0.6f - 6.3f + 5.f)) < 1e-4f);
   }
+
+  merc_checks(back, bg);
 
   printf(g_fail ? "FAIL %d\n" : "ALL PASS\n", g_fail);
   return g_fail != 0;

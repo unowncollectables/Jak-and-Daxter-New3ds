@@ -15,7 +15,8 @@
 #include <stdint.h>
 
 #define BG3_MAGIC 0x00334742u /* "BG3\0" */
-#define BG3_VERSION 3u
+#define BG3_VERSION 4u
+#define BG3_MERC_MAX_BONES 13u /* bone slots one merc batch may use (PICA uniform budget) */
 #define BG3_TFRAG3_VERSION 43u
 #define BG3_MAX_SEGMENT_VERTS 65535u /* PICA index buffers are 16-bit */
 
@@ -41,7 +42,8 @@ typedef struct {
     uint32_t num_textures, texture_table;
     uint32_t num_trees, tree_table;
     uint32_t file_size;
-    uint32_t reserved[3];
+    uint32_t num_merc_models, merc_model_table;  /* version 4: characters and objects */
+    uint32_t reserved;
 } Bg3Header;
 
 typedef struct {
@@ -108,5 +110,57 @@ typedef struct {
     uint32_t st_shift;      /* texture coordinate scale 2^-st_shift */
     uint32_t reserved;
 } Bg3Tree;
+
+/* ---- merc (characters and objects), version 4 --------------------------
+ * From the level's tfrag3::MercModelGroup, which OpenGOAL's extractor builds
+ * from the level's own art groups. The game picks the model by name and
+ * sends its bone matrices each frame (pc-merc-draw-request in bones.gc);
+ * the port skins on the GPU with those matrices.
+ *
+ * A model's triangles are split into batches that use at most
+ * BG3_MERC_MAX_BONES distinct bone slots, so one batch's matrices fit in
+ * the vertex shader's uniforms. Vertices are copied per batch, and a
+ * vertex's bone numbers are positions in its batch's slot list. */
+typedef struct {
+    float x, y, z;          /* bind pose, game units */
+    int16_t s, t;           /* texture coordinates * 2^st_shift of the model */
+    uint8_t rgba[4];        /* vertex colour */
+    int8_t n[4];            /* normal * 127, n[3] = 0 */
+    uint8_t w[4];           /* weights * 255, summing to 255; w[3] = 0 */
+    uint8_t bone[4];        /* batch slot numbers; a zero weight takes slot 0 */
+} Bg3MercVertex;            /* 32 bytes */
+
+typedef struct {
+    uint32_t first_index, num_indices;    /* u16 triangle list in the model */
+    uint8_t num_bones, pad[3];
+    uint8_t bone[BG3_MERC_MAX_BONES];     /* game matrix slot of each batch slot */
+    uint8_t pad2[3];
+} Bg3MercBatch;             /* 28 bytes */
+
+typedef struct {
+    uint32_t mode;          /* OpenGOAL DrawMode bits */
+    int32_t tex;            /* level texture index; <0 = animated slot */
+    uint8_t eye_id, pad[3]; /* 0xff = not eyes */
+    uint32_t first_batch, num_batches;
+} Bg3MercDraw;              /* 20 bytes */
+
+typedef struct {
+    uint32_t first_draw, num_draws;
+    uint32_t envmap_mode;   /* DrawMode of the shiny second pass */
+    int32_t envmap_tex;
+    uint8_t has_envmap, has_mod_draw, pad[2];
+} Bg3MercEffect;            /* 20 bytes */
+
+typedef struct {
+    char name[64];          /* the art group's merc-ctrl name, as the game sends it */
+    uint32_t num_effects, effects;
+    uint32_t num_draws, draws;
+    uint32_t num_batches, batches;
+    uint32_t num_verts, verts;            /* Bg3MercVertex */
+    uint32_t num_indices, indices;        /* uint16_t */
+    uint32_t max_bones;                   /* highest game matrix slot + 1 */
+    uint32_t num_tris;
+    uint32_t st_shift;                    /* texture coordinates scale 2^-st_shift */
+} Bg3MercModel;             /* 116 bytes */
 
 #endif

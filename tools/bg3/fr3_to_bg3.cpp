@@ -38,6 +38,11 @@ static_assert(sizeof(Bg3Draw) == 28, "draw layout");
 static_assert(sizeof(Bg3Group) == 8, "group layout");
 static_assert(sizeof(Bg3Node) == 24, "node layout");
 static_assert(sizeof(Bg3Tree) == 72, "tree layout");
+static_assert(sizeof(Bg3MercVertex) == 32, "merc vertex layout");
+static_assert(sizeof(Bg3MercBatch) == 28, "merc batch layout");
+static_assert(sizeof(Bg3MercDraw) == 20, "merc draw layout");
+static_assert(sizeof(Bg3MercEffect) == 20, "merc effect layout");
+static_assert(sizeof(Bg3MercModel) == 116, "merc model layout");
 
 namespace {
 
@@ -399,6 +404,212 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
   t->num_tris = st->tris;
 }
 
+
+// ---- merc -----------------------------------------------------------------
+// OpenGOAL's Merc2 draws each MercDraw as a triangle strip with primitive
+// restart (UINT32_MAX) unless no_strip is set. These helpers turn that into
+// plain triangles over the group's vertex list, keeping strip winding.
+std::vector<std::array<uint32_t, 3>> merc_triangles(const std::vector<uint32_t>& idx,
+                                                    uint32_t first, uint32_t count,
+                                                    bool no_strip) {
+  if ((uint64_t)first + count > idx.size()) fail("merc draw past its indices");
+  std::vector<std::array<uint32_t, 3>> out;
+  if (no_strip) {
+    if (count % 3) fail("merc triangle draw not a multiple of 3");
+    for (uint32_t i = 0; i < count; i += 3)
+      out.push_back({idx[first + i], idx[first + i + 1], idx[first + i + 2]});
+    return out;
+  }
+  uint32_t run = 0, a = 0, b = 0;
+  for (uint32_t i = 0; i < count; i++) {
+    uint32_t v = idx[first + i];
+    if (v == UINT32_MAX) {
+      run = 0;
+      continue;
+    }
+    if (run >= 2) {
+      std::array<uint32_t, 3> t = (run & 1) ? std::array<uint32_t, 3>{b, a, v}
+                                             : std::array<uint32_t, 3>{a, b, v};
+      if (t[0] != t[1] && t[1] != t[2] && t[0] != t[2]) out.push_back(t);
+    }
+    a = b;
+    b = v;
+    run++;
+  }
+  return out;
+}
+
+// Bone slots a vertex really uses (Merc2 skips weight-0 slots).
+int merc_vertex_bones(const tfrag3::MercVertex& v, uint8_t out[3]) {
+  int n = 0;
+  for (int k = 0; k < 3; k++) {
+    if (k > 0 && !(v.weights[k] > 0)) continue;
+    bool dup = false;
+    for (int j = 0; j < n; j++) dup |= out[j] == v.mats[k];
+    if (!dup) out[n++] = v.mats[k];
+  }
+  return n;
+}
+
+void quantize_weights(const float w[3], uint8_t out[4]) {
+  float c[3];
+  for (int k = 0; k < 3; k++) c[k] = (k == 0 || w[k] > 0) ? std::max(0.f, w[k]) : 0.f;
+  float sum = c[0] + c[1] + c[2];
+  if (!(sum > 0)) {
+    out[0] = 255; out[1] = out[2] = out[3] = 0;
+    return;
+  }
+  int q1 = (int)std::lround(c[1] / sum * 255.f), q2 = (int)std::lround(c[2] / sum * 255.f);
+  q1 = std::clamp(q1, 0, 255);
+  q2 = std::clamp(q2, 0, 255 - q1);
+  out[0] = (uint8_t)(255 - q1 - q2);
+  out[1] = (uint8_t)q1;
+  out[2] = (uint8_t)q2;
+  out[3] = 0;
+}
+
+struct MercStats {
+  uint32_t models = 0, tris = 0, verts_in = 0, verts_out = 0, batches = 0, draws = 0;
+  uint32_t mod_models = 0, envmap_models = 0, eye_draws = 0;
+};
+
+Bg3MercModel write_merc_model(Out& o, const tfrag3::MercModelGroup& g, const tfrag3::MercModel& m,
+                              uint32_t num_level_textures, MercStats* st) {
+  Bg3MercModel bm{};
+  if (m.name.size() >= sizeof bm.name) fail("merc model name too long: " + m.name);
+  memcpy(bm.name, m.name.data(), m.name.size());
+  // texture coordinate scale for the whole model
+  float max_st = 0;
+  for (const auto& e : m.effects)
+    for (const auto& d : e.all_draws)
+      for (uint32_t i = 0; i < d.index_count; i++) {
+        uint32_t v = g.indices.at(d.first_index + i);
+        if (v == UINT32_MAX) continue;
+        const auto& mv = g.vertices.at(v);
+        max_st = std::max({max_st, std::fabs(mv.st[0]), std::fabs(mv.st[1])});
+      }
+  int shift = 12;
+  while (shift > 0 && max_st * (float)(1 << shift) > 32767.f) shift--;
+  bm.st_shift = (uint32_t)shift;
+
+  std::vector<Bg3MercVertex> verts;
+  std::vector<uint16_t> inds;
+  std::vector<Bg3MercBatch> batches;
+  std::vector<Bg3MercDraw> draws;
+  std::vector<Bg3MercEffect> effects;
+  uint32_t max_slot = 0;
+  std::vector<uint8_t> seen_global(g.vertices.size(), 0);
+
+  for (const auto& e : m.effects) {
+    Bg3MercEffect be{};
+    be.first_draw = (uint32_t)draws.size();
+    be.has_envmap = e.has_envmap;
+    be.has_mod_draw = e.has_mod_draw;
+    be.envmap_mode = e.envmap_mode.as_int();
+    be.envmap_tex = (int32_t)e.envmap_texture;
+    for (const auto& d : e.all_draws) {
+      if (d.tree_tex_id >= 0 && (uint32_t)d.tree_tex_id >= num_level_textures)
+        fail("merc draw texture out of range in " + m.name);
+      Bg3MercDraw bd{};
+      bd.mode = d.mode.as_int();
+      bd.tex = d.tree_tex_id;
+      bd.eye_id = d.eye_id;
+      bd.first_batch = (uint32_t)batches.size();
+      if (d.eye_id != 0xff) st->eye_draws++;
+      auto tris = merc_triangles(g.indices, d.first_index, d.index_count, d.no_strip);
+      Bg3MercBatch cur{};
+      std::unordered_map<uint32_t, uint16_t> local;
+      auto slot_of = [&](uint8_t bone) -> int {
+        for (int j = 0; j < cur.num_bones; j++)
+          if (cur.bone[j] == bone) return j;
+        return -1;
+      };
+      auto close = [&]() {
+        cur.num_indices = (uint32_t)inds.size() - cur.first_index;
+        if (cur.num_indices) batches.push_back(cur);
+        cur = Bg3MercBatch{};
+        cur.first_index = (uint32_t)inds.size();
+        local.clear();
+      };
+      cur.first_index = (uint32_t)inds.size();
+      for (const auto& t : tris) {
+        uint8_t need[9];
+        int n = 0;
+        for (uint32_t v : t) {
+          if (v >= g.vertices.size()) fail("merc index out of range in " + m.name);
+          uint8_t b[3];
+          int nb = merc_vertex_bones(g.vertices[v], b);
+          for (int k = 0; k < nb; k++) {
+            bool dup = false;
+            for (int j = 0; j < n; j++) dup |= need[j] == b[k];
+            if (!dup) need[n++] = b[k];
+          }
+        }
+        int extra = 0;
+        for (int j = 0; j < n; j++) extra += slot_of(need[j]) < 0;
+        if (cur.num_bones + extra > (int)BG3_MERC_MAX_BONES) close();
+        for (int j = 0; j < n; j++)
+          if (slot_of(need[j]) < 0) cur.bone[cur.num_bones++] = need[j];
+        for (uint32_t v : t) {
+          auto it = local.find(v);
+          if (it == local.end()) {
+            if (verts.size() >= 65535) fail("merc model over 65535 vertices: " + m.name);
+            const auto& mv = g.vertices[v];
+            if (!seen_global[v]) {
+              seen_global[v] = 1;
+              st->verts_in++;
+            }
+            Bg3MercVertex q{};
+            q.x = mv.pos[0];
+            q.y = mv.pos[1];
+            q.z = mv.pos[2];
+            q.s = (int16_t)std::lround(mv.st[0] * (float)(1 << shift));
+            q.t = (int16_t)std::lround(mv.st[1] * (float)(1 << shift));
+            memcpy(q.rgba, mv.rgba, 4);
+            for (int k = 0; k < 3; k++)
+              q.n[k] = (int8_t)std::clamp((int)std::lround(mv.normal[k] * 127.f), -127, 127);
+            quantize_weights(mv.weights, q.w);
+            for (int k = 0; k < 3; k++) {
+              int sl = (k == 0 || mv.weights[k] > 0) ? slot_of(mv.mats[k]) : -1;
+              if (q.w[k] == 0) sl = 0;
+              if (sl < 0) fail("merc vertex bone missing from its batch");
+              q.bone[k] = (uint8_t)sl;
+              if (k == 0 || mv.weights[k] > 0) max_slot = std::max<uint32_t>(max_slot, mv.mats[k]);
+            }
+            local[v] = (uint16_t)verts.size();
+            verts.push_back(q);
+          }
+          inds.push_back(local[v]);
+        }
+        st->tris++;
+        bm.num_tris++;
+      }
+      close();
+      bd.num_batches = (uint32_t)batches.size() - bd.first_batch;
+      draws.push_back(bd);
+    }
+    be.num_draws = (uint32_t)draws.size() - be.first_draw;
+    effects.push_back(be);
+    if (e.has_mod_draw) st->mod_models++;
+    if (e.has_envmap) st->envmap_models++;
+  }
+  bm.max_bones = max_slot + 1;
+  bm.num_effects = (uint32_t)effects.size();
+  bm.effects = o.put_vec(effects);
+  bm.num_draws = (uint32_t)draws.size();
+  bm.draws = o.put_vec(draws);
+  bm.num_batches = (uint32_t)batches.size();
+  bm.batches = o.put_vec(batches);
+  bm.num_verts = (uint32_t)verts.size();
+  bm.verts = o.put_vec(verts, 16);
+  bm.num_indices = (uint32_t)inds.size();
+  bm.indices = o.put_vec(inds, 16);
+  st->models++;
+  st->verts_out += bm.num_verts;
+  st->batches += bm.num_batches;
+  st->draws += bm.num_draws;
+  return bm;
+}
 }  // namespace
 
 // Converts a decoded level. Exposed for the self-test.
@@ -542,7 +753,17 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
     in.base_rgb = &base;
     add(in, "shrub");
   }
+  MercStats ms;
+  std::vector<Bg3MercModel> mercs;
+  for (const auto& m : lev.merc_data.models)
+    mercs.push_back(write_merc_model(o, lev.merc_data, m, (uint32_t)lev.textures.size(), &ms));
+  if (report)
+    printf("merc models=%u draws=%u batches=%u tris=%u verts_in=%u verts_out=%u eye_draws=%u "
+           "mod_models=%u envmap_effects=%u\n",
+           ms.models, ms.draws, ms.batches, ms.tris, ms.verts_in, ms.verts_out, ms.eye_draws,
+           ms.mod_models, ms.envmap_models);
   Bg3Header* hp = (Bg3Header*)o.b.data();
+  uint32_t mt = o.put_vec(mercs);
   uint32_t tt = o.put_vec(texs);
   uint32_t tr = o.put_vec(trees);
   o.align(16);
@@ -551,6 +772,8 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
   hp->texture_table = tt;
   hp->num_trees = (uint32_t)trees.size();
   hp->tree_table = tr;
+  hp->num_merc_models = (uint32_t)mercs.size();
+  hp->merc_model_table = mt;
   hp->file_size = o.pos();
   if (report)
     printf("level=%s textures=%zu texture_bytes=%llu trees=%zu file_bytes=%u\n", name.c_str(),
