@@ -54,10 +54,21 @@ every level and actor draws from the game's own data.
 ## Progress (Dec 22)
 
 Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
-`tools/bg3`. Items 6, 12 to 14 have a general replacement for the ground,
-placed scenery and grass (`JAK_BG3`, `JAK_BG3_LEVELS`), compile-checked and
-tested against OpenGOAL's own code, not yet linked or run. Characters,
-objects, enemies, sky, shadows, particles, water and music are still open.
+`tools/bg3`. Nothing on this branch has been linked or run yet.
+
+- Ground, placed scenery and grass (items 6, 12 to 14): a general
+  replacement for every level (`JAK_BG3`, `JAK_BG3_LEVELS`, on in
+  `build.sh`), tested against OpenGOAL's own code.
+- Characters and objects (items 7, 12, 13): the game's own merc path
+  (`JAK_MERC`, off in `build.sh` until its own test). The port now runs
+  the game's foreground engines and bone step where its draw tail runs
+  (Geyser Rock, Sentinel Beach, Sandover) and draws every merc model the
+  game asks for, from the level's own art groups and `GAME.bg3`. The
+  older per-actor drawers step aside for any model the game draws.
+  Still open within this item: levels after Sentinel Beach (the port runs
+  no draw tail there yet), mercneric effects, eyes, animated textures,
+  envmap passes, vertex-modifying effects (blerc, ripple), shadows, fog.
+- Enemies, sky, shadows, particles, water and music are still open.
 
 ## Not yet counted
 
