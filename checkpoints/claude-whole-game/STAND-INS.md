@@ -33,7 +33,7 @@ every level and actor draws from the game's own data.
 | 8 | Eco vents, pickups | `native-source-training-eco-effects.inc`: "Depth-tested subset of retail visual effect, not a port of the complete VU1 sprite launcher" | No sprite renderer | Port the sprite/particle renderer; other particles (pickup sparkle, Power Cell glow, splashes, dust) are absent today |
 | 9 | Shadows | None drawn anywhere | No shadow renderer | Port it |
 | 10 | Water | Geyser pond ripple re-done in C; Beach/Sandover sea is a 64-frame baked archive | No ocean renderer | Port the ocean renderer |
-| 11 | Music | No music playback found | The IOP sound sequencer (989snd) is not ported | Port the sequencer; streamed voice and a bounded set of sound effects already play through native mixers |
+| 11 | Music | No music playback found | The IOP sound sequencer (989snd) is not ported | Done on the branch with `JAK_MUSIC` (the port's own player for the disc's `.MUS` files, driven as the overlord drives it); reverb is not applied |
 | 12 | Sandover | Terrain, Jak and Daxter only. No Samos, Keira, other villagers, Orbs, crates, Power Cells, Scout Flies, birds or fish | Only TRAIN and BEACH load actor drawers (`native-source-world.inc`) | merc port (#7); a per-actor drawer for each is the stopgap |
 | 13 | Sentinel Beach | Terrain, Orbs and crates only | Same | Same |
 | 14 | Every other level (Forbidden Jungle onward) | No 3D world drawn: `source_render_world` knows only training, village1 and beach, so the top screen falls back to the GS raster path, which shows 2D only | No general renderer, no per-level exports | The general renderer; per-level exports would repeat #6 to #13 for every level |
@@ -236,7 +236,28 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   still draws until that pond is checked against them.
 - Animated texture slots: OpenGOAL's extractor makes none for jak 1 (only
   jak 2 and 3 have a texture animator), so no BG3 draw of jak 1 uses one.
-- Enemies and music are still open.
+- Music (Dec 22, `JAK_MUSIC`, off until it has had its own test): the
+  port now plays the disc's own `.MUS` files the way the game's overlord
+  drives its sound library. The loader's LOAD_MUSIC / UNLOAD_MUSIC (fade
+  out by 1/128 a 60 Hz tick, then swap), the player's SET_FLAVA,
+  SET_MASTER_VOLUME (music group), PAUSE/CONTINUE/STOP_GROUP, sound 0
+  started and restarted with the 1/64 fade-in, the flava written to
+  adaptive-music register 0 on every player call, and TWEAKVAL.MUS volume
+  tweaks. `gk-native-music-core.c` is the port's own player: the SBv2
+  bank (programs, tones, PS2 ADPCM samples with their loop flags), the
+  MIDI sequencer at 240 Hz (notes, running status, programs, channel
+  volume and pan, pitch bend with each tone's bend range, tempo, end of
+  track with the sound's repeat count) and the adaptive-music commands
+  (excitement and register tests, skip blocks, macros, channel groups and
+  their mute ranges, starting and stopping segments), 48 SPU-style voices
+  with the SPU2's ADSR envelope and equal-power pan, mixed at 48 kHz into
+  one NDSP channel from a mixer thread. Two differences from the PS2,
+  said plainly: samples are resampled with 4-point cubic interpolation,
+  not the SPU2's own Gaussian table, and there is no reverb (the
+  library's reverb settings are not applied). Music needs the DSP; on a
+  console without dspfirm.cdc the port's sound runs on CSND and music
+  logs that it is not played. Host test: `tools/music/check.sh`.
+- Enemies are still open.
 
 ## What each remaining renderer needs (Dec 22)
 
@@ -258,7 +279,7 @@ merc path took:
 | Shadows | 9 | done on the branch: `shadow-execute`, `shadow-xform-verts` (`JAK_MIPS2C_SHADOW`), the VU1 program and its renderer (`JAK_SHADOW`) |
 | Mercneric (generic) | part of 7, 12, 13, 15 | done on the branch apart from HUD-projection fragments: the helpers (`JAK_MIPS2C_GENERIC`), `generic-init-buffers` and `generic-merc-execute-all` in the draw tail, the fragment capture and the renderer (`JAK_GENERIC`) |
 
-Music (11) is separate: the IOP sound sequencer.
+| Music | 11 | done on the branch apart from reverb (`JAK_MUSIC`): the overlord's music commands and fades, the port's own `.MUS` player |
 
 The port's GOAL calling convention, from `tools/opengoal/armv6-goalc-target.patch`:
 arguments in r0 to r7, the process in r9, the memory base in r10, the

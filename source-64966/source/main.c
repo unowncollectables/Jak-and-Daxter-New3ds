@@ -12064,6 +12064,9 @@ static void source_preflight_boundary_install(void)
 
 #include "gk-cinema-voice.h"
 #include "gk-native-gameplay-audio.h"
+#if JAK_MUSIC
+#include "gk-native-music.h"
+#endif
 /* Internal geometry loading must not replace authored PS2 visuals or
    the Field Journal with the old bring-up progress displays. */
 static bool source_load_original_scene_data(void)
@@ -12185,6 +12188,9 @@ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
 #endif
         gk_cinema_voice_pump();
         gk_native_sfx_pump();
+#if JAK_MUSIC
+        gk_native_music_pump();
+#endif
 #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
         const u64 audio_elapsed=svcGetSystemTick()-audio_tick;
 #endif
@@ -13580,6 +13586,9 @@ int main()
 		logLine("TEARDOWN C3D_Fini done\n");
 		fflush(logFile);
 	}
+#if JAK_MUSIC
+	gk_native_music_exit();
+#endif
 	gk_native_sfx_exit();
 	guide_revoke();
 	gk_cinema_voice_exit();

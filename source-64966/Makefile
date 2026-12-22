@@ -125,6 +125,11 @@ endif
 ifeq ($(JAK_BG3_ENVMAP),1)
 CFLAGS += -DJAK_BG3_ENVMAP=1
 endif
+# JAK_MUSIC: the game's music (.MUS files from sdmc:/jak3ds/ or its MUS/
+# folder) played by the port's own player, as the overlord drives it
+ifeq ($(JAK_MUSIC),1)
+CFLAGS += -DJAK_MUSIC=1
+endif
 # JAK_OCEAN_MIPS: the ocean texture's mipmaps, made as OpenGOAL's
 # make_texture_with_mipmaps makes them (needs JAK_OCEAN)
 ifeq ($(JAK_OCEAN_MIPS),1)
