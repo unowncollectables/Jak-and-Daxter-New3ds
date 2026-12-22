@@ -9,9 +9,11 @@ progress, not a complete port or a public release.
 
 **[64965 source](source-64965/README.md)** is 64964 plus two fixes (Scout
 Flies 5-7 and the tutorial speaker had no character slot; the build script
-checked only two of its four local inputs) and opt-in mipmaps for the
-RGBA8 Training terrain textures. It compiles for ARM but has not been
-linked or tested.
+checked only two of its four local inputs) and three opt-in speed changes,
+each behind its own switch and all on in `build.sh`: mipmaps for the
+see-through Training terrain textures, mipmaps for the Sandover terrain,
+and 20-byte packed Training terrain vertices. It compiles for ARM but has
+not been linked or tested.
 
 ## Current development baseline: 64964
 
