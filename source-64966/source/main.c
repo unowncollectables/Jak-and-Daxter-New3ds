@@ -1039,6 +1039,9 @@ static void sky_gfx_init(void);
 #if JAK_SHADOW
 static void shadow_gfx_init(void);
 #endif
+#if JAK_OCEAN
+static void ocean_gfx_init(void);
+#endif
 static void bootGfxInit(bool far900)
 {
 #if JAK_BG3
@@ -1055,6 +1058,9 @@ static void bootGfxInit(bool far900)
 #endif
 #if JAK_SHADOW
     shadow_gfx_init();
+#endif
+#if JAK_OCEAN
+    ocean_gfx_init();
 #endif
 #if JAK_TERRAIN_SPARSE
     terrain_sparse_dvlb=DVLB_ParseFile((u32*)terrain_sparse_shbin,terrain_sparse_shbin_size);
@@ -7933,6 +7939,9 @@ static u32 source_vs_word(u32 p);
 #if JAK_SHADOW
 #include "native-shadow.inc"
 #endif
+#if JAK_OCEAN
+#include "native-ocean.inc"
+#endif
 #if JAK_BG3
 #include "native-bg3.inc"
 #if JAK_MERC
@@ -8069,6 +8078,12 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
 #else
         const bool title_sky_drawn=source_draw_title_sky(&modelView);
         const bool beach_sky_drawn=source_draw_beach_sky(&modelView);
+#endif
+#if JAK_OCEAN
+        /* The game's ocean buckets: the ocean texture is drawn into the
+           VRAM model in the chain walk; the ocean on screen is not drawn
+           yet (see native-ocean.inc). Bucket 4 comes right after the sky. */
+        ocean_frame_log();
 #endif
 		cull_stat_frames++;
 		// Build 18: cell-culled submission only when the level

@@ -67,7 +67,7 @@ which `tools/mips2c-gk` can build for the 3DS:
 | Bones (PS2 paths) | `bones-mtx-calc`, `draw-bones-merc`, `draw-bones-check-longest-edge-asm` | not needed: the PC path skips them |
 | Face blend shapes | `blerc-execute` | not yet |
 | Sky and boundaries | `init-sky-regs`, `render-sky-quad/tri`, `set-sky-vf23-value`, `set-sky-vf27`, `set-tex-offset`, `init-boundary-regs`, `render-boundary-quad/tri` | not yet |
-| Water | `init-ocean-far-regs`, `render-ocean-quad`, `ocean-generate-verts`, `ocean-interp-wave`, the four `ripple-*` | not yet |
+| Water | `init-ocean-far-regs`, `render-ocean-quad`, `ocean-generate-verts`, `ocean-interp-wave` | built, `JAK_MIPS2C_OCEAN`; the four `ripple-*` not yet |
 | Shadows | `shadow-execute`, `shadow-xform-verts` | not yet |
 | Mercneric | `generic-merc-init-asm`, `generic-merc-execute-asm`, `mercneric-convert`, `high-speed-reject`, the `generic-*` light, envmap and DMA helpers, `generic-tie-*` | not yet |
 | PS2 background | `draw-inline-array-tfrag`, `stats-tfrag-asm`, `draw-inline-array-instance-tie`, `draw-inline-array-prototype-tie-generic-asm` | replaced by BG3 |
@@ -168,7 +168,19 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   buffer against the port's depth, then darkened with the mood's shadow
   colour. Host-tested: the bucket's VU1 data and the program's vertices
   back to world points (within 0.25 game units of 4096 to a metre).
-- Enemies, water and music are still open.
+- Water, first part: `JAK_MIPS2C_OCEAN` (off until tested) binds the
+  ocean's mips2c helpers. `JAK_OCEAN` (off until tested; needs
+  `JAK_SPRITE`, `JAK_TIME_OF_DAY`, `JAK_MIPS2C_OCEAN`) runs the hook's
+  `update-ocean` and `draw-ocean`; the ocean texture VU1 program
+  (OpenGOAL's translation, compiled from the pinned checkout) runs on the
+  VU1 model and its strips are drawn into the ocean's page in VRAM by the
+  GS model, then the GS state `reset-display-gs-state` sets is put back
+  where the PS2 game does (the PC-port game leaves that call out). Not
+  drawn yet: the far, mid and near ocean on screen (the far ocean's
+  triangles are already kept), the mid and near VU1 programs, the
+  texture's mipmaps. The Beach/Sandover baked sea stays until the ocean
+  draws on screen.
+- Enemies, the rest of the water and music are still open.
 
 ## What each remaining renderer needs (Dec 22)
 
@@ -186,7 +198,7 @@ merc path took:
 |---|---|---|
 | Sprites and particles | 8 | done on the branch: `particle-adgif`, `sp-launch-particles-var`, `sp-process-block-2d/3d` (`JAK_MIPS2C`) |
 | Sky | 5, and the baked roofs in play | done on the branch: the helpers (`JAK_MIPS2C_SKY`), `render-sky-tng` in the draw tail and its renderer (`JAK_SKY`) |
-| Water | 10 | `ocean-generate-verts`, `ocean-interp-wave`, `render-ocean-quad`, `init-ocean-far-regs` |
+| Water | 10 | helpers built (`JAK_MIPS2C_OCEAN`); the ocean texture drawn into VRAM (`JAK_OCEAN`); the far, mid and near ocean on screen still to do |
 | Shadows | 9 | done on the branch: `shadow-execute`, `shadow-xform-verts` (`JAK_MIPS2C_SHADOW`), the VU1 program and its renderer (`JAK_SHADOW`) |
 | Mercneric (generic) | part of 7, 12, 13, 15 | `generic-merc-init-asm`, `generic-merc-execute-asm`, `mercneric-convert`, and the `generic-*` light and DMA helpers |
 

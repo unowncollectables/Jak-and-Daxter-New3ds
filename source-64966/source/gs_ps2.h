@@ -109,7 +109,7 @@ extern uint32_t gs_tex_uploads_seen, gs_tex_uploads_copied, gs_tex_uploads_kept,
 void gs_set_display_fbp(uint32_t fbp);
 extern uint32_t gs_offscreen_prims;
 #endif
-#if (defined(JAK_SKY) && JAK_SKY) || (defined(JAK_SHADOW) && JAK_SHADOW)
+#if (defined(JAK_SKY) && JAK_SKY) || (defined(JAK_SHADOW) && JAK_SHADOW) || (defined(JAK_OCEAN) && JAK_OCEAN)
 #define GS_BUCKET_TAGS 1
 /* The EE address of the frame's bucket tags (display-frame bucket-group),
  * so the chain walk knows which bucket each packet belongs to. */
@@ -151,6 +151,51 @@ extern uint32_t gs_sky_ops_seen, gs_sky_ops_run, gs_sky_ops_dropped, gs_sky_ops_
  * returns 0 when no choice was made for the last chain or the one before. */
 void gs_set_sky_choice(uint32_t mode, uint32_t rgba);
 uint32_t gs_sky_choice(uint32_t* rgba);
+#endif
+#if defined(JAK_OCEAN) && JAK_OCEAN
+/* The ocean (ocean*.gc), in buckets 4 (ocean-mid-and-far) and 63
+ * (ocean-near).
+ *  - Each MSCAL there calls the hook with the bucket, the VIF1 OFFSET (the
+ *    ocean texture program's 0xc0, the mid's 0x76, the near's 0x10), VU1
+ *    data memory, the program address and TOPS as the MSCAL found it.
+ *  - gs_gif_kick takes the GIF packets the VU1 programs kick.
+ *  - Triangles drawn to the ocean's page (between gs_ocean_tex_begin and
+ *    gs_ocean_tex_end) are drawn into the VRAM model, in chain order with
+ *    the texture uploads; each batch's result is kept as a snapshot.
+ *  - Triangles drawn on screen are kept raw (window position, Z, S T Q,
+ *    colour, fog) with their GS state, for the port to draw. */
+void gs_set_ocean_hook(int (*hook)(int bucket, uint32_t ofst, void* vu_mem, uint32_t prog, uint32_t top));
+void gs_gif_kick(const uint32_t (*qw)[4], uint32_t n);
+void gs_ocean_tex_begin(void);
+void gs_ocean_tex_end(void);
+/* reset-display-gs-state's SCISSOR_1, XYOFFSET_1, FRAME_1 and TEST_1 for
+ * this frame, set again by gs_display_reset after the ocean texture */
+void gs_set_display_reset(uint64_t scissor, uint64_t xyoffset, uint64_t frame, uint64_t test);
+void gs_display_reset(void);
+/* The ocean page as batch `batch` left it (RGBA8, alpha 0..255), with the
+ * TBP it sits at; NULL if that batch did not draw. */
+const uint32_t* gs_ocean_snapshot(uint32_t batch, uint32_t* tbp, uint32_t* w, uint32_t* h);
+#define GS_MAX_OCEAN_TRIS 8192
+#define GS_MAX_OCEAN_STATES 64
+typedef struct {
+	uint16_t x, y;  /* window position, 12.4 fixed, before XYOFFSET */
+	uint32_t z;     /* as the GS takes it (XYZF2: 24 bits << 8) */
+	float s, t, q;
+	uint8_t r, g, b, a, f, pad[3];
+} gs_ocean_vert;
+typedef struct {
+	uint64_t tex0, tex1, clamp, alpha, test, frame, zbuf;
+	uint16_t prim;  /* PRIM's attribute bits as drawn */
+	uint8_t bucket;
+	int8_t snap;    /* the ocean texture batch drawn last before it, -1 none */
+	uint8_t pad[4];
+} gs_ocean_state;
+typedef struct { gs_ocean_vert v[3]; uint16_t state; uint16_t pad; } gs_ocean_tri;
+extern gs_ocean_tri gs_ocean_tris[GS_MAX_OCEAN_TRIS];
+extern gs_ocean_state gs_ocean_states[GS_MAX_OCEAN_STATES];
+extern uint32_t gs_ocean_tri_count, gs_ocean_state_count, gs_ocean_dropped, gs_ocean_mscals;
+extern uint32_t gs_ocean_tex_batches, gs_ocean_tex_tris, gs_ocean_tex_pixels, gs_ocean_tex_unsupported,
+    gs_ocean_tex_dropped;
 #endif
 /* VRAM the GS model draws textures from (lazily allocated). */
 uint8_t* gs_vram(void);

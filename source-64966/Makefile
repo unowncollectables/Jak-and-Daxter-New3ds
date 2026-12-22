@@ -113,6 +113,10 @@ endif
 ifeq ($(JAK_SHADOW),1)
 CFLAGS += -DJAK_SHADOW=1
 endif
+# JAK_OCEAN: the game's own ocean (needs JAK_SPRITE, JAK_TIME_OF_DAY, JAK_MIPS2C_OCEAN)
+ifeq ($(JAK_OCEAN),1)
+CFLAGS += -DJAK_OCEAN=1
+endif
 # JAK_MIPS2C: OpenGOAL's own mips2c helpers, prebuilt by
 # ../tools/mips2c-gk/check.sh (ARM_CXX=devkitARM g++) into libmips2c_gk.a
 ifeq ($(JAK_MIPS2C),1)

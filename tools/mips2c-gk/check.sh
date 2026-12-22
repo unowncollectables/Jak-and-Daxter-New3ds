@@ -13,6 +13,16 @@ g++ -std=c++20 -O1 -msse4.1 -I"$here" "$here/test_shim.cpp" -o /tmp/gk_test_shim
 g++ -std=c++20 -O1 -msse4.1 -DFMT_HEADER_ONLY -I"$here/shim" -I"$J" -I"$J/third-party/fmt/include" -I"$J/third-party" \
   "$here/shadow_test.cpp" "$here/shadow_vu1_gk.cpp" "$J/game/graphics/opengl_renderer/Shadow_PS2.cpp" -o /tmp/gk_shadow_test &&
   /tmp/gk_shadow_test
+# The ocean texture VU1 program: OpenGOAL's OceanTexture_PC.cpp, copied
+# from the checkout into the build folder (so that its #include
+# "OceanTexture.h" finds the port's stand-in, shim/ocean/), never into the
+# repo; and the port's driver for it, on the host
+out="$here/build"
+mkdir -p "$out/ocean"
+cp "$J/game/graphics/opengl_renderer/ocean/OceanTexture_PC.cpp" "$out/ocean/OceanTexture_PC.cpp"
+g++ -std=c++20 -O1 -msse4.1 -DFMT_HEADER_ONLY -I"$here/shim/ocean" -I"$here/shim" -I"$J" -I"$J/third-party/fmt/include" \
+  -I"$J/third-party" "$here/ocean_tex_test.cpp" "$here/ocean_tex_gk.cpp" "$out/ocean/OceanTexture_PC.cpp" \
+  -o /tmp/gk_ocean_tex_test && /tmp/gk_ocean_tex_test
 out="$here/build"
 mkdir -p "$out/patched/game/mips2c" "$out/obj"
 sed -f "$here/jalr-arm.sed" "$J/game/mips2c/mips2c_private.h" > "$out/patched/game/mips2c/mips2c_private.h"
@@ -34,6 +44,10 @@ $CXXA $flags -c "$here/mips2c_gk.cpp" -o "$out/obj/mips2c_gk.o"
 $CXXA $flags -c "$J/game/graphics/opengl_renderer/Shadow_PS2.cpp" -o "$out/obj/shadow_ps2.o"
 echo "Shadow_PS2.cpp: compiles for ARMv6"
 $CXXA $flags -c "$here/shadow_vu1_gk.cpp" -o "$out/obj/shadow_vu1_gk.o"
+# the ocean texture VU1 program and the port's driver for it
+$CXXA $flags -I"$here/shim/ocean" -c "$out/ocean/OceanTexture_PC.cpp" -o "$out/obj/ocean_texture_pc.o"
+echo "OceanTexture_PC.cpp: compiles for ARMv6"
+$CXXA $flags -I"$here/shim/ocean" -c "$here/ocean_tex_gk.cpp" -o "$out/obj/ocean_tex_gk.o"
 arm-none-eabi-as -march=armv6k -mfpu=vfpv2 "$here/mips2c_gk_arm.s" -o "$out/obj/mips2c_gk_arm.o"
 rm -f "$out/libmips2c_gk.a"
 $ARA rcs "$out/libmips2c_gk.a" "$out"/obj/*.o

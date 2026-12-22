@@ -227,7 +227,7 @@ static void source_time_of_day_step(uint32_t pp,uint32_t symtab)
 }
 #endif
 
-#if JAK_MERC || JAK_SPRITE || JAK_TEX_UPLOAD || JAK_TIME_OF_DAY || JAK_SKY || JAK_SHADOW
+#if JAK_MERC || JAK_SPRITE || JAK_TEX_UPLOAD || JAK_TIME_OF_DAY || JAK_SKY || JAK_SHADOW || JAK_OCEAN
 /* The first lines of real-main-draw-hook (drawable.gc): the render enables
  * from the menu masks. *vu1-enable-user* is defined as 0 and only the hook
  * sets it, so without this every step that checks it sends nothing:
@@ -240,7 +240,7 @@ static void source_render_enables_step(void)
 }
 #endif
 
-#if JAK_SKY || JAK_SHADOW
+#if JAK_SKY || JAK_SHADOW || JAK_OCEAN
 /* gs_ps2.c is given this frame's bucket tags (display-frame bucket-group,
  * layout 44), so it knows which bucket each packet of the chain is in: the
  * sky-draw bucket and the sky blends, the shadow bucket. */
@@ -346,6 +346,47 @@ static void source_texture_upload_step(uint32_t pp,uint32_t symtab)
 }
 #endif
 
+#if JAK_OCEAN
+/* The ocean part of real-main-draw-hook (drawable.gc), after
+ * update-time-of-day: the game's own update-ocean (which level's ocean
+ * map is active) and draw-ocean (the wave heights, the ocean texture, the
+ * far, mid and near ocean and the transition, into buckets 4 and 63; its
+ * wave heights are also what ocean-get-height reads for the game's
+ * objects). gs_ps2.c is first given the GS state reset-display-gs-state
+ * sets for this frame (display.gc: SCISSOR_1 0..511 x 0..screen-masky,
+ * XYOFFSET_1 0x7000 and screen-miny * 16 plus the half-line *oddeven*
+ * offset, FRAME_1 the on-screen frame's FBP with FBW 8 in CT32, TEST_1
+ * ZTST greater-or-equal), which native-ocean.inc puts back after the ocean
+ * texture as the PS2 game does. */
+static void source_ocean_step(uint32_t pp,uint32_t symtab)
+{
+    static uint32_t update,draw,display_t;
+    if(!draw){
+        update=gk_func_value("update-ocean");
+        draw=gk_func_value("draw-ocean");
+        display_t=gk_type_offset("display");
+    }
+    if(!update||!draw||!display_t)return;
+    const uint32_t disp=gk_sym_value("*display*"),vp=gk_sym_value("*video-parms*");
+    if(!source_vs_span(disp,564u+6u*20u)||source_vs_word(disp-4)!=display_t||!source_vs_span(vp,28u))return;
+    const uint32_t on=source_vs_word(disp+556u);
+    if(on>5u)return;
+    const uint32_t drawenv=source_vs_word(disp+564u+20u*on+12u);
+    if(!source_vs_span(drawenv,8))return;
+    const uint32_t fbp=source_vs_word(drawenv)&0x1FFu;
+    const uint32_t miny=source_vs_word(vp+16u),masky=source_vs_word(vp+24u)&0x7FFu;
+    const uint32_t oddeven=gk_sym_value("*oddeven*");
+    const uint64_t scissor=((uint64_t)0x1FFu<<16)|((uint64_t)masky<<48);
+    const uint64_t xyoffset=0x7000u|((uint64_t)((miny*16u+oddeven*8u)&0xFFFFu)<<32);
+    const uint64_t frame=(uint64_t)fbp|((uint64_t)8u<<16);
+    const uint64_t test=(7u<<1)|(1u<<16)|(2u<<17);
+    gs_set_display_reset(scissor,xyoffset,frame,test);
+    const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
+    (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+update),gk_ee_base,pp,symtab,0u);
+    (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+draw),gk_ee_base,pp,symtab,0u);
+}
+#endif
+
 #if JAK_SHADOW
 /* The shadow part of real-main-draw-hook (drawable.gc), after the bones:
  * the game's own shadow-execute-all on the frame's global buffer and
@@ -404,11 +445,11 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
 {
     const uint32_t level=source_training_draw_hook_level();
     if(!level||symtab!=GK_SYMTAB_OFF)return GK_SYMTAB_OFF;
-#if JAK_MERC || JAK_SPRITE || JAK_TEX_UPLOAD || JAK_TIME_OF_DAY || JAK_SKY || JAK_SHADOW
+#if JAK_MERC || JAK_SPRITE || JAK_TEX_UPLOAD || JAK_TIME_OF_DAY || JAK_SKY || JAK_SHADOW || JAK_OCEAN
     /* real-main-draw-hook's steps, in its order */
     source_render_enables_step();
 #endif
-#if JAK_SKY || JAK_SHADOW
+#if JAK_SKY || JAK_SHADOW || JAK_OCEAN
     source_bucket_group_step();
 #endif
 #if JAK_TEX_UPLOAD
@@ -419,6 +460,9 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
 #endif
 #if JAK_TIME_OF_DAY
     source_time_of_day_step(pp,symtab);
+#endif
+#if JAK_OCEAN
+    source_ocean_step(pp,symtab);
 #endif
 #if JAK_MERC
     source_merc_foreground(pp,symtab);

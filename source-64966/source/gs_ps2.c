@@ -5,10 +5,18 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include <string.h>
-#if defined(JAK_SKY) && JAK_SKY
-#include <math.h>
-#endif
 #include "gs_ps2.h"
+#if (defined(JAK_SKY) && JAK_SKY) || (defined(JAK_OCEAN) && JAK_OCEAN)
+#define GS_RASTER 1 /* draws into the VRAM model (sky blends, ocean texture) */
+#include <math.h>
+#else
+#define GS_RASTER 0
+#endif
+#if (defined(JAK_SHADOW) && JAK_SHADOW) || (defined(JAK_OCEAN) && JAK_OCEAN)
+#define GS_VU1_V48 1 /* UNPACK V4_8 into the VU1 model */
+#else
+#define GS_VU1_V48 0
+#endif
 #include "texview_gs.h"
 
 #ifndef GS_NO_GKLITE
@@ -67,6 +75,9 @@ typedef struct {
 	uint8_t r, g, b, a;
 	float s, t, q;
 	uint32_t u, v;      /* 10.4 fixed */
+#if defined(JAK_OCEAN) && JAK_OCEAN
+	uint8_t f;          /* XYZF's fog */
+#endif
 } gs_rawv;
 
 typedef struct {
@@ -83,8 +94,12 @@ typedef struct {
 	int xfer_on;
 	uint32_t xfer_x, xfer_y;
 	gs_frame* out;
-#if defined(JAK_SKY) && JAK_SKY
+#if GS_RASTER
 	uint64_t tex1;
+#endif
+#if defined(JAK_OCEAN) && JAK_OCEAN
+	uint64_t zbuf;
+	uint8_t f;
 #endif
 } gs_state;
 
@@ -194,6 +209,187 @@ static void (*gs_shadow_hook)(void* vu_mem, uint32_t prog);
 uint32_t gs_shadow_mscals, gs_shadow_rgba;
 void gs_set_shadow_hook(void (*hook)(void* vu_mem, uint32_t prog)) { gs_shadow_hook = hook; }
 #endif
+#if GS_RASTER
+/* ---- Drawing into the VRAM model, as the GS would ------------------- */
+static int eye_decode(uint64_t,uint32_t*,uint32_t*,uint32_t*,int);
+static uint32_t* rs_src;
+static uint32_t rs_src_px;
+
+static inline int rs_clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+static uint32_t rs_texel(const uint32_t* src, int tw, int th, int x, int y, unsigned wms, unsigned wmt)
+{
+	x = wms == 0u ? (x & (tw - 1)) : rs_clampi(x, 0, tw - 1);
+	y = wmt == 0u ? (y & (th - 1)) : rs_clampi(y, 0, th - 1);
+	return src[y * tw + x];
+}
+/* Texel at (u, v) in texels: nearest takes the texel the point falls in,
+ * linear blends the four around (u - 0.5, v - 0.5), as the GS does. */
+static uint32_t rs_sample(const uint32_t* src, int tw, int th, float u, float v, int linear, unsigned wms, unsigned wmt)
+{
+	if (!linear) return rs_texel(src, tw, th, (int)floorf(u), (int)floorf(v), wms, wmt);
+	const float fu = u - 0.5f, fv = v - 0.5f;
+	const int x = (int)floorf(fu), y = (int)floorf(fv);
+	const int ax = (int)((fu - (float)x) * 256.0f), ay = (int)((fv - (float)y) * 256.0f);
+	const uint32_t c00 = rs_texel(src, tw, th, x, y, wms, wmt), c10 = rs_texel(src, tw, th, x + 1, y, wms, wmt);
+	const uint32_t c01 = rs_texel(src, tw, th, x, y + 1, wms, wmt), c11 = rs_texel(src, tw, th, x + 1, y + 1, wms, wmt);
+	uint32_t out = 0;
+	for (unsigned k = 0; k < 32u; k += 8u)
+	{
+		const int a = (int)((c00 >> k) & 0xFF), b = (int)((c10 >> k) & 0xFF);
+		const int c = (int)((c01 >> k) & 0xFF), d = (int)((c11 >> k) & 0xFF);
+		const int top = a * (256 - ax) + b * ax, bot = c * (256 - ax) + d * ax;
+		const int v8 = (top * (256 - ay) + bot * ay) >> 16;
+		out |= (uint32_t)rs_clampi(v8, 0, 255) << k;
+	}
+	return out;
+}
+static int rs_atest(unsigned atst, unsigned a, unsigned ref)
+{
+	switch (atst)
+	{
+	case 0: return 0;
+	case 1: return 1;
+	case 2: return a < ref;
+	case 3: return a <= ref;
+	case 4: return a == ref;
+	case 5: return a >= ref;
+	case 6: return a > ref;
+	default: return a != ref;
+	}
+}
+/* What a draw into the VRAM model needs from the GS registers. */
+typedef struct {
+	uint8_t* m;
+	uint32_t base, width, fpsm, fbmsk;
+	unsigned tme, tcc, tfx, wms, wmt, abe, sa, sb, sc, sd, ate, atst, aref, afail;
+	int linear, fix, tw, th;
+	int sx0, sx1, sy0, sy1;
+} gs_rs;
+/* The decoded texture in rs_src: kept between draws only when the caller
+ * says its pages cannot have changed (rs_cache_epoch, bumped by
+ * gs_raster_new_epoch). */
+static uint64_t rs_src_tex0;
+static uint32_t rs_src_epoch, rs_cache_epoch = 1;
+static int rs_src_valid;
+/* The draws into VRAM that wait for the chain's texture uploads (sky
+ * blends, ocean texture) run in the order the chain had them. */
+static uint32_t gs_vop_seq;
+
+/* FRAME_1, PRIM (attribute bits), TEX0_1, TEX1_1, CLAMP_1, ALPHA_1,
+ * TEST_1 and SCISSOR_1 into r; 0 when the draw is one the model does not
+ * do (a frame format other than CT32/CT24, a texture over 1024 texels or
+ * one that does not decode). */
+static int rs_setup(gs_rs* r, uint64_t frame, uint64_t prim, uint64_t tex0, uint64_t tex1, uint64_t clamp,
+                    uint64_t alpha, uint64_t test, uint64_t scissor, int cache)
+{
+	memset(r, 0, sizeof *r);
+	r->m = gs_vram();
+	if (!r->m) return 0;
+	const uint32_t fbp = (uint32_t)(frame & 0x1FFu), fbw = (uint32_t)((frame >> 16) & 0x3Fu);
+	r->fpsm = (uint32_t)((frame >> 24) & 0x3Fu);
+	r->fbmsk = (uint32_t)(frame >> 32);
+	if (!fbw || (r->fpsm != 0u && r->fpsm != 1u)) return 0;
+	r->width = fbw * 64u;
+	r->base = fbp * 8192u;
+	r->tme = (unsigned)((prim >> 4) & 1u);
+	r->abe = (unsigned)((prim >> 6) & 1u);
+	r->tw = r->th = 0;
+	if (r->tme)
+	{
+		const uint32_t w = 1u << ((tex0 >> 26) & 0xF), h = 1u << ((tex0 >> 30) & 0xF);
+		if (w > 1024u || h > 1024u) return 0;
+		if (!(cache && rs_src_valid && rs_src_tex0 == tex0 && rs_src_epoch == rs_cache_epoch))
+		{
+			rs_src_valid = 0;
+			if (rs_src_px < w * h)
+			{
+				free(rs_src);
+				rs_src = (uint32_t*)malloc(4u * w * h);
+				rs_src_px = rs_src ? w * h : 0u;
+				if (!rs_src) return 0;
+			}
+			uint32_t dw = 0, dh = 0;
+			if (!eye_decode(tex0, rs_src, &dw, &dh, 1) || dw != w || dh != h) return 0;
+			rs_src_tex0 = tex0;
+			rs_src_epoch = rs_cache_epoch;
+			rs_src_valid = cache;
+		}
+		r->tw = (int)w; r->th = (int)h;
+	}
+	r->tcc = (unsigned)((tex0 >> 34) & 1u);
+	r->tfx = (unsigned)((tex0 >> 35) & 3u);
+	r->linear = (int)((tex1 >> 5) & 1u);
+	r->wms = (unsigned)(clamp & 3u);
+	r->wmt = (unsigned)((clamp >> 2) & 3u);
+	r->sa = (unsigned)(alpha & 3u); r->sb = (unsigned)((alpha >> 2) & 3u);
+	r->sc = (unsigned)((alpha >> 4) & 3u); r->sd = (unsigned)((alpha >> 6) & 3u);
+	r->fix = (int)((alpha >> 32) & 0xFFu);
+	r->ate = (unsigned)(test & 1u); r->atst = (unsigned)((test >> 1) & 7u);
+	r->aref = (unsigned)((test >> 4) & 0xFFu); r->afail = (unsigned)((test >> 12) & 3u);
+	r->sx0 = (int)(scissor & 0x7FF); r->sx1 = (int)((scissor >> 16) & 0x7FF);
+	r->sy0 = (int)((scissor >> 32) & 0x7FF); r->sy1 = (int)((scissor >> 48) & 0x7FF);
+	return 1;
+}
+
+/* One pixel at (px, py) of the frame: colour (fr, fg, fb, fa) from the
+ * vertices, texel at (u, v) in texels when textured, then the texture
+ * function TEX0 TFX/TCC, the alpha test TEST_1, blending ALPHA_1
+ * ((A - B) * C >> 7) + D with colour clamping, and FRAME_1 FBMSK.
+ * Returns 1 when a pixel was written. */
+static int rs_pixel(const gs_rs* r, int px, int py, int fr, int fg, int fb, int fa, float u, float v)
+{
+	int cr = fr, cg = fg, cb = fb, ca = fa;
+	if (r->tme)
+	{
+		const uint32_t tc = rs_sample(rs_src, r->tw, r->th, u, v, r->linear, r->wms, r->wmt);
+		const int tr = (int)(tc & 0xFF), tg = (int)((tc >> 8) & 0xFF), tb = (int)((tc >> 16) & 0xFF);
+		const int ta = (int)(tc >> 24);
+		if (r->tfx == 1u) { cr = tr; cg = tg; cb = tb; ca = r->tcc ? ta : fa; }
+		else
+		{
+			cr = (tr * fr) >> 7; cg = (tg * fg) >> 7; cb = (tb * fb) >> 7;
+			if (r->tfx >= 2u) { cr += fa; cg += fa; cb += fa; }
+			ca = r->tcc ? (r->tfx == 2u ? ta + fa : r->tfx == 3u ? ta : (ta * fa) >> 7) : fa;
+		}
+		cr = rs_clampi(cr, 0, 255); cg = rs_clampi(cg, 0, 255); cb = rs_clampi(cb, 0, 255);
+		ca = rs_clampi(ca, 0, 255);
+	}
+	int write_rgb = 1, write_a = 1;
+	if (r->ate && !rs_atest(r->atst, (unsigned)ca, r->aref))
+	{
+		if (r->afail == 0u || r->afail == 2u) return 0;
+		if (r->afail == 3u) write_a = 0;
+	}
+	const uint32_t at = r->base + gs_addr32((uint32_t)px, (uint32_t)py, r->width);
+	if (at + 4u > GS_VRAM_BYTES) return 0;
+	uint32_t old;
+	memcpy(&old, r->m + at, 4);
+	if (r->abe)
+	{
+		const int dr = (int)(old & 0xFF), dg = (int)((old >> 8) & 0xFF), db = (int)((old >> 16) & 0xFF);
+		const int da = r->fpsm == 1u ? 0x80 : (int)(old >> 24);
+		const int cf = r->sc == 0u ? ca : r->sc == 1u ? da : r->fix;
+		const int s3[3] = {cr, cg, cb}, d3[3] = {dr, dg, db};
+		int o3[3];
+		for (int k = 0; k < 3; k++)
+		{
+			const int A = r->sa == 0u ? s3[k] : r->sa == 1u ? d3[k] : 0;
+			const int B = r->sb == 0u ? s3[k] : r->sb == 1u ? d3[k] : 0;
+			const int D = r->sd == 0u ? s3[k] : r->sd == 1u ? d3[k] : 0;
+			o3[k] = rs_clampi((((A - B) * cf) >> 7) + D, 0, 255);
+		}
+		cr = o3[0]; cg = o3[1]; cb = o3[2];
+	}
+	uint32_t nw = (uint32_t)cr | ((uint32_t)cg << 8) | ((uint32_t)cb << 16) | ((uint32_t)ca << 24);
+	uint32_t keep = r->fbmsk;
+	if (!write_rgb) keep |= 0x00FFFFFFu;
+	if (!write_a || r->fpsm == 1u) keep |= 0xFF000000u;
+	nw = (nw & ~keep) | (old & keep);
+	memcpy(r->m + at, &nw, 4);
+	vram_mark(at);
+	return 1;
+}
+#endif
 #if defined(JAK_SKY) && JAK_SKY
 #if !(defined(JAK_TIME_OF_DAY) && JAK_TIME_OF_DAY)
 #error "JAK_SKY needs JAK_TIME_OF_DAY (the sky textures are made by update-time-of-day)"
@@ -241,7 +437,7 @@ static void sky_capture(const gs_rawv* a, const gs_rawv* b, const gs_rawv* c, in
 typedef struct {
 	gs_rawv a, b;
 	uint64_t prim, frame, scissor, xyoffset, tex0, tex1, clamp, alpha, test;
-	uint32_t after;
+	uint32_t after, seq;
 } gs_sky_op;
 static gs_sky_op gs_sky_ops[GS_MAX_SKY_OPS];
 static uint32_t gs_sky_op_n, gs_sky_op_done;
@@ -256,6 +452,7 @@ static void sky_op_record(const gs_rawv* a, const gs_rawv* b)
 	o->a = *a; o->b = *b;
 	o->prim = prim_bits(); o->frame = gs.frame; o->scissor = gs.scissor; o->xyoffset = gs.xyoffset;
 	o->tex0 = gs.tex0; o->tex1 = gs.tex1; o->clamp = gs.clamp; o->alpha = gs.alpha; o->test = gs.test;
+	o->seq = gs_vop_seq++;
 #if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
 	o->after = gs_tex_up_n;
 #else
@@ -263,65 +460,15 @@ static void sky_op_record(const gs_rawv* a, const gs_rawv* b)
 #endif
 }
 
-static int eye_decode(uint64_t,uint32_t*,uint32_t*,uint32_t*,int);
-static uint32_t* sky_src;
-static uint32_t sky_src_px;
-
-static inline int sky_clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
-static uint32_t sky_texel(const uint32_t* src, int tw, int th, int x, int y, unsigned wms, unsigned wmt)
-{
-	x = wms == 0u ? (x & (tw - 1)) : sky_clampi(x, 0, tw - 1);
-	y = wmt == 0u ? (y & (th - 1)) : sky_clampi(y, 0, th - 1);
-	return src[y * tw + x];
-}
-/* Texel at (u, v) in texels: nearest takes the texel the point falls in,
- * linear blends the four around (u - 0.5, v - 0.5), as the GS does. */
-static uint32_t sky_sample(const uint32_t* src, int tw, int th, float u, float v, int linear, unsigned wms, unsigned wmt)
-{
-	if (!linear) return sky_texel(src, tw, th, (int)floorf(u), (int)floorf(v), wms, wmt);
-	const float fu = u - 0.5f, fv = v - 0.5f;
-	const int x = (int)floorf(fu), y = (int)floorf(fv);
-	const int ax = (int)((fu - (float)x) * 256.0f), ay = (int)((fv - (float)y) * 256.0f);
-	const uint32_t c00 = sky_texel(src, tw, th, x, y, wms, wmt), c10 = sky_texel(src, tw, th, x + 1, y, wms, wmt);
-	const uint32_t c01 = sky_texel(src, tw, th, x, y + 1, wms, wmt), c11 = sky_texel(src, tw, th, x + 1, y + 1, wms, wmt);
-	uint32_t out = 0;
-	for (unsigned k = 0; k < 32u; k += 8u)
-	{
-		const int a = (int)((c00 >> k) & 0xFF), b = (int)((c10 >> k) & 0xFF);
-		const int c = (int)((c01 >> k) & 0xFF), d = (int)((c11 >> k) & 0xFF);
-		const int top = a * (256 - ax) + b * ax, bot = c * (256 - ax) + d * ax;
-		const int v8 = (top * (256 - ay) + bot * ay) >> 16;
-		out |= (uint32_t)sky_clampi(v8, 0, 255) << k;
-	}
-	return out;
-}
-static int sky_atest(unsigned atst, unsigned a, unsigned ref)
-{
-	switch (atst)
-	{
-	case 0: return 0;
-	case 1: return 1;
-	case 2: return a < ref;
-	case 3: return a <= ref;
-	case 4: return a == ref;
-	case 5: return a >= ref;
-	case 6: return a > ref;
-	default: return a != ref;
-	}
-}
 /* One GS sprite drawn into the VRAM model: the pixels whose integer
  * position lies inside it (top-left rule) and inside SCISSOR_1, texture
  * function TEX0 TFX/TCC, alpha test TEST_1, blending ALPHA_1
  * ((A - B) * C >> 7) + D with colour clamping, FRAME_1 FBMSK. */
 static void sky_op_run(const gs_sky_op* o)
 {
-	uint8_t* m = gs_vram();
-	if (!m) return;
-	const uint32_t fbp = (uint32_t)(o->frame & 0x1FFu), fbw = (uint32_t)((o->frame >> 16) & 0x3Fu);
-	const uint32_t fpsm = (uint32_t)((o->frame >> 24) & 0x3Fu), fbmsk = (uint32_t)(o->frame >> 32);
-	const unsigned tme = (unsigned)((o->prim >> 4) & 1u), abe = (unsigned)((o->prim >> 6) & 1u);
-	const unsigned fst = (unsigned)((o->prim >> 8) & 1u);
+	const uint32_t fbw = (uint32_t)((o->frame >> 16) & 0x3Fu), fpsm = (uint32_t)((o->frame >> 24) & 0x3Fu);
 	if (!fbw || (fpsm != 0u && fpsm != 1u) || ((o->prim & 7u) != 6u)) { gs_sky_ops_unsupported++; return; }
+	const unsigned fst = (unsigned)((o->prim >> 8) & 1u);
 	const float ofx = (float)(o->xyoffset & 0xFFFF) / 16.0f, ofy = (float)((o->xyoffset >> 32) & 0xFFFF) / 16.0f;
 	const gs_rawv* a = &o->a;
 	const gs_rawv* b = &o->b;
@@ -337,33 +484,14 @@ static void sky_op_run(const gs_sky_op* o)
 	if (px1 > sx1 + 1) px1 = sx1 + 1;
 	if (py1 > sy1 + 1) py1 = sy1 + 1;
 	if (px0 >= px1 || py0 >= py1) return;
-	int tw = 0, th = 0;
-	if (tme)
+	gs_rs r;
+	if (!rs_setup(&r, o->frame, o->prim, o->tex0, o->tex1, o->clamp, o->alpha, o->test, o->scissor, 0))
 	{
-		const uint32_t w = 1u << ((o->tex0 >> 26) & 0xF), h = 1u << ((o->tex0 >> 30) & 0xF);
-		if (w > 1024u || h > 1024u) { gs_sky_ops_unsupported++; return; }
-		if (sky_src_px < w * h)
-		{
-			free(sky_src);
-			sky_src = (uint32_t*)malloc(4u * w * h);
-			sky_src_px = sky_src ? w * h : 0u;
-			if (!sky_src) { gs_sky_ops_unsupported++; return; }
-		}
-		uint32_t dw = 0, dh = 0;
-		if (!eye_decode(o->tex0, sky_src, &dw, &dh, 1) || dw != w || dh != h) { gs_sky_ops_unsupported++; return; }
-		tw = (int)w; th = (int)h;
+		gs_sky_ops_unsupported++;
+		return;
 	}
-	const unsigned tcc = (unsigned)((o->tex0 >> 34) & 1u), tfx = (unsigned)((o->tex0 >> 35) & 3u);
-	const int linear = (int)((o->tex1 >> 5) & 1u);
-	const unsigned wms = (unsigned)(o->clamp & 3u), wmt = (unsigned)((o->clamp >> 2) & 3u);
-	const unsigned sa = (unsigned)(o->alpha & 3u), sb = (unsigned)((o->alpha >> 2) & 3u);
-	const unsigned sc = (unsigned)((o->alpha >> 4) & 3u), sd = (unsigned)((o->alpha >> 6) & 3u);
-	const int fix = (int)((o->alpha >> 32) & 0xFFu);
-	const unsigned ate = (unsigned)(o->test & 1u), atst = (unsigned)((o->test >> 1) & 7u);
-	const unsigned aref = (unsigned)((o->test >> 4) & 0xFFu), afail = (unsigned)((o->test >> 12) & 3u);
 	/* the sprite's colour is its second vertex's (as emit_sprite) */
 	const int fr = b->r, fg = b->g, fb = b->b, fa = b->a;
-	const uint32_t width = fbw * 64u, base = fbp * 8192u;
 	gs_vram_gen++;
 	gs_sky_ops_run++;
 	for (int py = py0; py < py1; py++)
@@ -372,10 +500,9 @@ static void sky_op_run(const gs_sky_op* o)
 		for (int px = px0; px < px1; px++)
 		{
 			const float tx = ((float)px - x0) / (x1 - x0);
-			int cr = fr, cg = fg, cb = fb, ca = fa;
-			if (tme)
+			float u = 0.f, v = 0.f;
+			if (r.tme)
 			{
-				float u, v;
 				if (fst)
 				{
 					u = ((float)a->u + ((float)b->u - (float)a->u) * tx) / 16.0f;
@@ -385,71 +512,364 @@ static void sky_op_run(const gs_sky_op* o)
 				{
 					/* a sprite has one Q, its second vertex's */
 					const float s = a->s + (b->s - a->s) * tx, t = a->t + (b->t - a->t) * ty;
-					u = b->q != 0.0f ? s / b->q * (float)tw : 0.0f;
-					v = b->q != 0.0f ? t / b->q * (float)th : 0.0f;
+					u = b->q != 0.0f ? s / b->q * (float)r.tw : 0.0f;
+					v = b->q != 0.0f ? t / b->q * (float)r.th : 0.0f;
 				}
-				const uint32_t tc = sky_sample(sky_src, tw, th, u, v, linear, wms, wmt);
-				const int tr = (int)(tc & 0xFF), tg = (int)((tc >> 8) & 0xFF), tb = (int)((tc >> 16) & 0xFF);
-				const int ta = (int)(tc >> 24);
-				if (tfx == 1u) { cr = tr; cg = tg; cb = tb; ca = tcc ? ta : fa; }
-				else
-				{
-					cr = (tr * fr) >> 7; cg = (tg * fg) >> 7; cb = (tb * fb) >> 7;
-					if (tfx >= 2u) { cr += fa; cg += fa; cb += fa; }
-					ca = tcc ? (tfx == 2u ? ta + fa : tfx == 3u ? ta : (ta * fa) >> 7) : fa;
-				}
-				cr = sky_clampi(cr, 0, 255); cg = sky_clampi(cg, 0, 255); cb = sky_clampi(cb, 0, 255);
-				ca = sky_clampi(ca, 0, 255);
 			}
-			int write_rgb = 1, write_a = 1;
-			if (ate && !sky_atest(atst, (unsigned)ca, aref))
-			{
-				if (afail == 0u || afail == 2u) continue;
-				if (afail == 3u) write_a = 0;
-			}
-			const uint32_t at = base + gs_addr32((uint32_t)px, (uint32_t)py, width);
-			if (at + 4u > GS_VRAM_BYTES) continue;
-			uint32_t old;
-			memcpy(&old, m + at, 4);
-			if (abe)
-			{
-				const int dr = (int)(old & 0xFF), dg = (int)((old >> 8) & 0xFF), db = (int)((old >> 16) & 0xFF);
-				const int da = fpsm == 1u ? 0x80 : (int)(old >> 24);
-				const int cf = sc == 0u ? ca : sc == 1u ? da : fix;
-				const int s3[3] = {cr, cg, cb}, d3[3] = {dr, dg, db};
-				int o3[3];
-				for (int k = 0; k < 3; k++)
-				{
-					const int A = sa == 0u ? s3[k] : sa == 1u ? d3[k] : 0;
-					const int B = sb == 0u ? s3[k] : sb == 1u ? d3[k] : 0;
-					const int D = sd == 0u ? s3[k] : sd == 1u ? d3[k] : 0;
-					o3[k] = sky_clampi((((A - B) * cf) >> 7) + D, 0, 255);
-				}
-				cr = o3[0]; cg = o3[1]; cb = o3[2];
-			}
-			uint32_t nw = (uint32_t)cr | ((uint32_t)cg << 8) | ((uint32_t)cb << 16) | ((uint32_t)ca << 24);
-			uint32_t keep = fbmsk;
-			if (!write_rgb) keep |= 0x00FFFFFFu;
-			if (!write_a || fpsm == 1u) keep |= 0xFF000000u;
-			nw = (nw & ~keep) | (old & keep);
-			memcpy(m + at, &nw, 4);
-			vram_mark(at);
-			gs_sky_pixels++;
+			gs_sky_pixels += (uint32_t)rs_pixel(&r, px, py, fr, fg, fb, fa, u, v);
 		}
 	}
 }
-/* Draw the recorded ops that came before upload number `upto`. */
-static void sky_ops_run_upto(uint32_t upto)
+#endif
+
+#if defined(JAK_OCEAN) && JAK_OCEAN
+#if !(defined(JAK_SPRITE) && JAK_SPRITE)
+#error "JAK_OCEAN needs JAK_SPRITE (its VU1 data memory model)"
+#endif
+#if !(defined(JAK_TIME_OF_DAY) && JAK_TIME_OF_DAY)
+#error "JAK_OCEAN needs JAK_TIME_OF_DAY (the display framebuffer)"
+#endif
+/* The ocean buckets: 4 (ocean-mid-and-far: the ocean texture, the far
+ * ocean, the mid ocean) and 63 (ocean-near: the texture again, the near
+ * ocean). */
+static void gs_write(uint32_t reg, uint64_t d);
+static int gs_ocean_bucket(void) { return gs_bucket == 4 || gs_bucket == 63; }
+static int (*gs_ocean_hook)(int bucket, uint32_t ofst, void* vu_mem, uint32_t prog, uint32_t top);
+void gs_set_ocean_hook(int (*hook)(int bucket, uint32_t ofst, void* vu_mem, uint32_t prog, uint32_t top))
 {
-	while (gs_sky_op_done < gs_sky_op_n && gs_sky_ops[gs_sky_op_done].after <= upto)
-		sky_op_run(&gs_sky_ops[gs_sky_op_done++]);
+	gs_ocean_hook = hook;
+}
+gs_ocean_tri gs_ocean_tris[GS_MAX_OCEAN_TRIS];
+gs_ocean_state gs_ocean_states[GS_MAX_OCEAN_STATES];
+uint32_t gs_ocean_tri_count, gs_ocean_state_count, gs_ocean_dropped, gs_ocean_mscals;
+uint32_t gs_ocean_tex_batches, gs_ocean_tex_tris, gs_ocean_tex_pixels, gs_ocean_tex_unsupported, gs_ocean_tex_dropped;
+
+/* reset-display-gs-state (display.gc) for this frame, from the draw tail:
+ * the GS state the PS2 game sets again after it draws the ocean texture.
+ * The PC-port game's draw-ocean-texture leaves that call out (with the
+ * mipmap passes OpenGOAL's own renderer replaces), so the port sets it
+ * where the game did, or every draw after the ocean texture would go to
+ * the ocean's page. */
+static uint64_t gs_disp_reset[4];
+static int gs_disp_reset_ok;
+void gs_set_display_reset(uint64_t scissor, uint64_t xyoffset, uint64_t frame, uint64_t test)
+{
+	gs_disp_reset[0] = scissor; gs_disp_reset[1] = xyoffset; gs_disp_reset[2] = frame; gs_disp_reset[3] = test;
+	gs_disp_reset_ok = 1;
+}
+void gs_display_reset(void)
+{
+	if (!gs_disp_reset_ok) return;
+	gs_write(GS_SCISSOR_1, gs_disp_reset[0]);
+	gs_write(GS_XYOFFSET_1, gs_disp_reset[1]);
+	gs_write(GS_FRAME_1, gs_disp_reset[2]);
+	gs_write(GS_TEST_1, gs_disp_reset[3]);
+}
+
+/* ---- The ocean texture: triangles into the ocean's page -------------
+ * Kept as they come (a batch per run of the ocean texture program) and
+ * drawn into the VRAM model in chain order with the texture uploads, as
+ * the GS would have drawn them; then the page is decoded into the batch's
+ * snapshot, which the ocean draws after it sample (the page is shared
+ * with the eyes, which draw into it between the two ocean buckets). */
+typedef struct { uint16_t x, y, u, v; float s, t, q; uint8_t r, g, b, a; } gs_otex_vert;
+typedef struct { gs_otex_vert v[3]; uint8_t state, gouraud, pad[2]; } gs_otex_tri;
+typedef struct { uint64_t frame, prim, tex0, tex1, clamp, alpha, test, scissor, xyoffset; } gs_otex_state;
+typedef struct { uint32_t first, count, after, seq, frame, scissor_w, scissor_h; int bucket; } gs_otex_batch;
+#define GS_MAX_OTEX_TRIS 4352
+#define GS_MAX_OTEX_STATES 16
+#define GS_MAX_OTEX_BATCHES 4
+static gs_otex_tri gs_otex_tris[GS_MAX_OTEX_TRIS];
+static gs_otex_state gs_otex_states[GS_MAX_OTEX_STATES];
+static gs_otex_batch gs_otex_batches[GS_MAX_OTEX_BATCHES];
+static uint32_t gs_otex_tri_n, gs_otex_state_n, gs_otex_batch_n, gs_otex_batch_done;
+static int gs_otex_open = -1;
+static uint32_t gs_ocean_snap_px[GS_MAX_OTEX_BATCHES][128 * 128];
+static uint32_t gs_ocean_snap_tbp[GS_MAX_OTEX_BATCHES], gs_ocean_snap_ok[GS_MAX_OTEX_BATCHES];
+#if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
+static uint32_t gs_tex_up_n; /* (defined with the texture uploads below) */
+#endif
+
+void gs_ocean_tex_begin(void)
+{
+	if (gs_otex_batch_n >= GS_MAX_OTEX_BATCHES) { gs_otex_open = -1; gs_ocean_tex_dropped++; return; }
+	gs_otex_batch* b = &gs_otex_batches[gs_otex_batch_n];
+	b->first = gs_otex_tri_n; b->count = 0;
+#if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
+	b->after = gs_tex_up_n;
+#else
+	b->after = 0;
+#endif
+	b->seq = gs_vop_seq++;
+	b->frame = (uint32_t)gs.frame & 0x3F01FFu;
+	b->scissor_w = (uint32_t)((gs.scissor >> 16) & 0x7FF) + 1u;
+	b->scissor_h = (uint32_t)((gs.scissor >> 48) & 0x7FF) + 1u;
+	b->bucket = gs_bucket;
+	gs_ocean_snap_ok[gs_otex_batch_n] = 0;
+	gs_otex_open = (int)gs_otex_batch_n++;
+	gs_ocean_tex_batches++;
+}
+void gs_ocean_tex_end(void)
+{
+	if (gs_otex_open >= 0) gs_otex_batches[gs_otex_open].count = gs_otex_tri_n - gs_otex_batches[gs_otex_open].first;
+	gs_otex_open = -1;
+}
+static void otex_vert(gs_otex_vert* o, const gs_rawv* v, const gs_rawv* col)
+{
+	o->x = (uint16_t)v->x; o->y = (uint16_t)v->y; o->u = (uint16_t)v->u; o->v = (uint16_t)v->v;
+	o->s = v->s; o->t = v->t; o->q = v->q;
+	o->r = col->r; o->g = col->g; o->b = col->b; o->a = col->a;
+}
+static void otex_record(const gs_rawv* a, const gs_rawv* b, const gs_rawv* c, int gouraud)
+{
+	if (gs_otex_open < 0 || gs_otex_tri_n >= GS_MAX_OTEX_TRIS) { gs_ocean_tex_dropped++; return; }
+	const gs_otex_state st = {gs.frame, prim_bits(), gs.tex0, gs.tex1, gs.clamp, gs.alpha, gs.test, gs.scissor,
+	                          gs.xyoffset};
+	if (!gs_otex_state_n || memcmp(&gs_otex_states[gs_otex_state_n - 1], &st, sizeof st))
+	{
+		if (gs_otex_state_n >= GS_MAX_OTEX_STATES) { gs_ocean_tex_dropped++; return; }
+		gs_otex_states[gs_otex_state_n++] = st;
+	}
+	gs_otex_tri* t = &gs_otex_tris[gs_otex_tri_n++];
+	/* flat shading takes the last vertex's colour, as emit_tri */
+	otex_vert(&t->v[0], a, gouraud ? a : c);
+	otex_vert(&t->v[1], b, gouraud ? b : c);
+	otex_vert(&t->v[2], c, c);
+	t->state = (uint8_t)(gs_otex_state_n - 1u);
+	t->gouraud = (uint8_t)gouraud;
+}
+
+/* One triangle into the VRAM model: the pixels whose integer position is
+ * inside it (top-left rule: a pixel on a left edge, or on a top edge, is
+ * drawn; on a right or bottom edge it is not) and inside SCISSOR_1, with
+ * colour (Gouraud or flat) and S T Q (or UV) interpolated across it, the
+ * texture sampled at S/Q, T/Q, and the pixel pipeline of rs_pixel. */
+static void otex_raster(const gs_rs* r, const gs_otex_state* st, const gs_otex_tri* t)
+{
+	const int64_t ox = (int64_t)(st->xyoffset & 0xFFFF), oy = (int64_t)((st->xyoffset >> 32) & 0xFFFF);
+	const gs_otex_vert* v[3] = {&t->v[0], &t->v[1], &t->v[2]};
+	int64_t x[3], y[3];
+	for (int i = 0; i < 3; i++) { x[i] = (int64_t)v[i]->x - ox; y[i] = (int64_t)v[i]->y - oy; }
+	int64_t area = (x[1] - x[0]) * (y[2] - y[0]) - (y[1] - y[0]) * (x[2] - x[0]);
+	if (!area) return;
+	if (area < 0)
+	{
+		const gs_otex_vert* tv = v[1]; v[1] = v[2]; v[2] = tv;
+		int64_t tx = x[1]; x[1] = x[2]; x[2] = tx;
+		int64_t ty = y[1]; y[1] = y[2]; y[2] = ty;
+		area = -area;
+	}
+	int64_t lx = x[0], hx = x[0], ly = y[0], hy = y[0];
+	for (int i = 1; i < 3; i++)
+	{
+		if (x[i] < lx) lx = x[i];
+		if (x[i] > hx) hx = x[i];
+		if (y[i] < ly) ly = y[i];
+		if (y[i] > hy) hy = y[i];
+	}
+	/* integer pixels in [ceil(l/16), floor(h/16)] */
+	int px0 = (int)((lx + 15) >> 4), px1 = (int)(hx >> 4), py0 = (int)((ly + 15) >> 4), py1 = (int)(hy >> 4);
+	if (px0 < r->sx0) px0 = r->sx0;
+	if (py0 < r->sy0) py0 = r->sy0;
+	if (px1 > r->sx1) px1 = r->sx1;
+	if (py1 > r->sy1) py1 = r->sy1;
+	if (px0 > px1 || py0 > py1) return;
+	/* edge k is opposite vertex k: from vertex k+1 to vertex k+2 */
+	int64_t ex[3], ey[3];
+	int tie_in[3];
+	for (int k = 0; k < 3; k++)
+	{
+		const int i = (k + 1) % 3, j = (k + 2) % 3;
+		ex[k] = x[j] - x[i];
+		ey[k] = y[j] - y[i];
+		tie_in[k] = ey[k] < 0 || (ey[k] == 0 && ex[k] > 0); /* left or top edge */
+	}
+	const unsigned fst = (unsigned)((st->prim >> 8) & 1u);
+	const double inv = 1.0 / (double)area;
+	for (int py = py0; py <= py1; py++)
+	{
+		const int64_t qy = (int64_t)py * 16;
+		for (int px = px0; px <= px1; px++)
+		{
+			const int64_t qx = (int64_t)px * 16;
+			int64_t w[3];
+			int in = 1;
+			for (int k = 0; k < 3 && in; k++)
+			{
+				const int i = (k + 1) % 3;
+				w[k] = ex[k] * (qy - y[i]) - ey[k] * (qx - x[i]);
+				in = w[k] > 0 || (w[k] == 0 && tie_in[k]);
+			}
+			if (!in) continue;
+			const float l0 = (float)((double)w[0] * inv), l1 = (float)((double)w[1] * inv),
+			            l2 = (float)((double)w[2] * inv);
+			int cr, cg, cb, ca;
+			if (t->gouraud)
+			{
+				cr = (int)(l0 * v[0]->r + l1 * v[1]->r + l2 * v[2]->r + 0.5f);
+				cg = (int)(l0 * v[0]->g + l1 * v[1]->g + l2 * v[2]->g + 0.5f);
+				cb = (int)(l0 * v[0]->b + l1 * v[1]->b + l2 * v[2]->b + 0.5f);
+				ca = (int)(l0 * v[0]->a + l1 * v[1]->a + l2 * v[2]->a + 0.5f);
+			}
+			else
+			{
+				cr = t->v[2].r; cg = t->v[2].g; cb = t->v[2].b; ca = t->v[2].a;
+			}
+			float u = 0.f, vv = 0.f;
+			if (r->tme)
+			{
+				if (fst)
+				{
+					u = (l0 * v[0]->u + l1 * v[1]->u + l2 * v[2]->u) / 16.0f;
+					vv = (l0 * v[0]->v + l1 * v[1]->v + l2 * v[2]->v) / 16.0f;
+				}
+				else
+				{
+					const float s = l0 * v[0]->s + l1 * v[1]->s + l2 * v[2]->s;
+					const float tt = l0 * v[0]->t + l1 * v[1]->t + l2 * v[2]->t;
+					const float q = l0 * v[0]->q + l1 * v[1]->q + l2 * v[2]->q;
+					u = q != 0.0f ? s / q * (float)r->tw : 0.0f;
+					vv = q != 0.0f ? tt / q * (float)r->th : 0.0f;
+				}
+			}
+			gs_ocean_tex_pixels += (uint32_t)rs_pixel(r, px, py, cr, cg, cb, ca, u, vv);
+		}
+	}
+}
+
+static void otex_batch_run(uint32_t bi)
+{
+	const gs_otex_batch* b = &gs_otex_batches[bi];
+	gs_vram_gen++;
+	rs_cache_epoch++; /* the source texture is decoded again for each batch */
+	gs_rs r;
+	int have = -1, ok = 0;
+	for (uint32_t i = 0; i < b->count; i++)
+	{
+		const gs_otex_tri* t = &gs_otex_tris[b->first + i];
+		const gs_otex_state* st = &gs_otex_states[t->state];
+		if (t->state != have)
+		{
+			have = t->state;
+			/* set-display-gs-state: ZTST always, ZMSK on; any other depth
+			   test is not modelled */
+			ok = (((st->test >> 16) & 1u) == 0u || ((st->test >> 17) & 3u) == 1u) &&
+			     ((st->prim & 7u) >= 3u && (st->prim & 7u) <= 5u) &&
+			     rs_setup(&r, st->frame, st->prim, st->tex0, st->tex1, st->clamp, st->alpha, st->test, st->scissor, 1);
+		}
+		if (!ok) { gs_ocean_tex_unsupported++; continue; }
+		otex_raster(&r, st, t);
+		gs_ocean_tex_tris++;
+	}
+	/* the snapshot: the page as a CT32 texture the size of the scissor */
+	uint32_t lw = 0, lh = 0;
+	while ((1u << lw) < b->scissor_w && lw < 7u) lw++;
+	while ((1u << lh) < b->scissor_h && lh < 7u) lh++;
+	const uint64_t tex0 = (uint64_t)((b->frame & 0x1FFu) * 32u) | ((uint64_t)((b->frame >> 16) & 0x3Fu) << 14) |
+	                      ((uint64_t)lw << 26) | ((uint64_t)lh << 30) | (1ull << 34);
+	uint32_t dw = 0, dh = 0;
+	gs_ocean_snap_ok[bi] = (b->frame >> 24) == 0u && eye_decode(tex0, gs_ocean_snap_px[bi], &dw, &dh, 0) &&
+	                       dw == (1u << lw) && dh == (1u << lh);
+	gs_ocean_snap_tbp[bi] = (b->frame & 0x1FFu) * 32u;
+}
+
+const uint32_t* gs_ocean_snapshot(uint32_t batch, uint32_t* tbp, uint32_t* w, uint32_t* h)
+{
+	if (batch >= gs_otex_batch_n || !gs_ocean_snap_ok[batch]) return NULL;
+	const gs_otex_batch* b = &gs_otex_batches[batch];
+	uint32_t lw = 0, lh = 0;
+	while ((1u << lw) < b->scissor_w && lw < 7u) lw++;
+	while ((1u << lh) < b->scissor_h && lh < 7u) lh++;
+	if (tbp) *tbp = gs_ocean_snap_tbp[batch];
+	if (w) *w = 1u << lw;
+	if (h) *h = 1u << lh;
+	return gs_ocean_snap_px[batch];
+}
+
+/* ---- The ocean on screen: triangles kept for the port to draw ------- */
+static void ocean_capture(const gs_rawv* a, const gs_rawv* b, const gs_rawv* c, int gouraud)
+{
+	if (gs_ocean_tri_count >= GS_MAX_OCEAN_TRIS) { gs_ocean_dropped++; return; }
+	const uint64_t p = prim_bits();
+	gs_ocean_state st;
+	memset(&st, 0, sizeof st);
+	st.tex0 = gs.tex0; st.tex1 = gs.tex1; st.clamp = gs.clamp; st.alpha = gs.alpha; st.test = gs.test;
+	st.frame = gs.frame; st.zbuf = gs.zbuf; st.prim = (uint16_t)p; st.bucket = (uint8_t)gs_bucket;
+	st.snap = (int8_t)((int)gs_otex_batch_n - 1);
+	if (!gs_ocean_state_count || memcmp(&gs_ocean_states[gs_ocean_state_count - 1], &st, sizeof st))
+	{
+		if (gs_ocean_state_count >= GS_MAX_OCEAN_STATES) { gs_ocean_dropped++; return; }
+		gs_ocean_states[gs_ocean_state_count++] = st;
+	}
+	gs_ocean_tri* t = &gs_ocean_tris[gs_ocean_tri_count++];
+	const gs_rawv* in[3] = {a, b, c};
+	for (int i = 0; i < 3; i++)
+	{
+		const gs_rawv* col = gouraud ? in[i] : c;
+		gs_ocean_vert* o = &t->v[i];
+		o->x = (uint16_t)in[i]->x; o->y = (uint16_t)in[i]->y; o->z = in[i]->z;
+		o->s = in[i]->s; o->t = in[i]->t; o->q = in[i]->q;
+		o->r = col->r; o->g = col->g; o->b = col->b; o->a = col->a; o->f = in[i]->f;
+	}
+	t->state = (uint16_t)(gs_ocean_state_count - 1u);
+}
+
+/* A triangle in an ocean bucket: to the ocean's page (offscreen) or on
+ * screen. Neither goes into the frame's draw list. */
+static void ocean_tri(const gs_rawv* a, const gs_rawv* b, const gs_rawv* c)
+{
+	const int gouraud = (int)((prim_bits() >> 3) & 1u);
+	if (gs_display_fbp != 0xFFFFFFFFu && (uint32_t)(gs.frame & 0x1FFu) != gs_display_fbp)
+		otex_record(a, b, c, gouraud);
+	else
+		ocean_capture(a, b, c, gouraud);
+}
+#endif
+
+#if GS_RASTER
+/* Draw the recorded draws into VRAM that came before upload number
+ * `upto`, in chain order. */
+static void vram_ops_run_upto(uint32_t upto)
+{
+	for (;;)
+	{
+		uint32_t best = 0xFFFFFFFFu;
+		int kind = -1;
+#if defined(JAK_SKY) && JAK_SKY
+		if (gs_sky_op_done < gs_sky_op_n && gs_sky_ops[gs_sky_op_done].after <= upto)
+		{
+			best = gs_sky_ops[gs_sky_op_done].seq;
+			kind = 0;
+		}
+#endif
+#if defined(JAK_OCEAN) && JAK_OCEAN
+		if (gs_otex_batch_done < gs_otex_batch_n && gs_otex_batches[gs_otex_batch_done].after <= upto &&
+		    gs_otex_batches[gs_otex_batch_done].seq < best)
+			kind = 1;
+#endif
+		if (kind < 0) return;
+#if defined(JAK_SKY) && JAK_SKY
+		if (kind == 0) sky_op_run(&gs_sky_ops[gs_sky_op_done++]);
+#endif
+#if defined(JAK_OCEAN) && JAK_OCEAN
+		if (kind == 1) otex_batch_run(gs_otex_batch_done++);
+#endif
+		(void)best;
+	}
 }
 #if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
-/* Does any recorded op sit between upload i and upload j (i < j)? */
-static int sky_ops_between(uint32_t i, uint32_t j)
+/* Does any recorded draw into VRAM sit between upload i and upload j
+ * (i < j)? */
+static int vram_ops_between(uint32_t i, uint32_t j)
 {
+#if defined(JAK_SKY) && JAK_SKY
 	for (uint32_t k = 0; k < gs_sky_op_n; k++)
 		if (gs_sky_ops[k].after > i && gs_sky_ops[k].after <= j) return 1;
+#endif
+#if defined(JAK_OCEAN) && JAK_OCEAN
+	for (uint32_t k = 0; k < gs_otex_batch_n; k++)
+		if (gs_otex_batches[k].after > i && gs_otex_batches[k].after <= j) return 1;
+#endif
 	return 0;
 }
 #endif
@@ -457,6 +877,9 @@ static int sky_ops_between(uint32_t i, uint32_t j)
 
 static void emit_tri(const gs_rawv* a, const gs_rawv* b, const gs_rawv* c)
 {
+#if defined(JAK_OCEAN) && JAK_OCEAN
+	if (gs_ocean_bucket()) { ocean_tri(a, b, c); return; }
+#endif
 #if defined(JAK_TIME_OF_DAY) && JAK_TIME_OF_DAY
 	if (gs_offscreen()) return;
 #endif
@@ -515,6 +938,9 @@ static void vertex_kick(uint32_t x, uint32_t y, uint32_t z, int draw)
 	v.r = gs.r; v.g = gs.g; v.b = gs.b; v.a = gs.a;
 	v.s = gs.s; v.t = gs.t; v.q = gs.q;
 	v.u = gs.u; v.v = gs.v;
+#if defined(JAK_OCEAN) && JAK_OCEAN
+	v.f = gs.f;
+#endif
 	unsigned kind = (unsigned)(gs.prim & 7u);
 	gs.out->verts += 0; /* (counted per emitted vertex) */
 	switch (kind)
@@ -620,13 +1046,20 @@ static void gs_write(uint32_t reg, uint64_t d)
 		{ uint32_t sb = (uint32_t)d, tb = (uint32_t)(d >> 32); memcpy(&gs.s, &sb, 4); memcpy(&gs.t, &tb, 4); }
 		break;
 	case GS_UV: gs.u = (uint32_t)(d & 0x3FFF); gs.v = (uint32_t)((d >> 16) & 0x3FFF); break;
-	case GS_XYZF2: vertex_kick((uint32_t)(d & 0xFFFF), (uint32_t)((d >> 16) & 0xFFFF), (uint32_t)((d >> 32) & 0xFFFFFF) << 8, 1); break;
+	case GS_XYZF2:
+#if defined(JAK_OCEAN) && JAK_OCEAN
+		gs.f = (uint8_t)(d >> 56);
+#endif
+		vertex_kick((uint32_t)(d & 0xFFFF), (uint32_t)((d >> 16) & 0xFFFF), (uint32_t)((d >> 32) & 0xFFFFFF) << 8, 1); break;
 	case GS_XYZ2: vertex_kick((uint32_t)(d & 0xFFFF), (uint32_t)((d >> 16) & 0xFFFF), (uint32_t)(d >> 32), 1); break;
 	case GS_XYZF3: vertex_kick((uint32_t)(d & 0xFFFF), (uint32_t)((d >> 16) & 0xFFFF), (uint32_t)((d >> 32) & 0xFFFFFF) << 8, 0); break;
 	case GS_XYZ3: vertex_kick((uint32_t)(d & 0xFFFF), (uint32_t)((d >> 16) & 0xFFFF), (uint32_t)(d >> 32), 0); break;
 	case GS_TEX0_1: gs.tex0 = d; break;
-#if defined(JAK_SKY) && JAK_SKY
+#if GS_RASTER
 	case 0x14: gs.tex1 = d; break; /* TEX1_1 */
+#endif
+#if defined(JAK_OCEAN) && JAK_OCEAN
+	case 0x4E: gs.zbuf = d; break; /* ZBUF_1 */
 #endif
 	case GS_CLAMP_1: gs.clamp = d; break;
 	case GS_XYOFFSET_1: gs.xyoffset = d; break;
@@ -676,6 +1109,9 @@ static void gif_packed(uint32_t r, const uint32_t* w)
 	case 0x2: memcpy(&gs.s, &w[0], 4); memcpy(&gs.t, &w[1], 4); memcpy(&gs.q, &w[2], 4); break;
 	case 0x3: gs.u = w[0] & 0x3FFF; gs.v = w[1] & 0x3FFF; break;
 	case 0x4:
+#if defined(JAK_OCEAN) && JAK_OCEAN
+		gs.f = (uint8_t)(w[3] >> 4);
+#endif
 		vertex_kick(w[0] & 0xFFFF, w[1] & 0xFFFF, ((w[2] >> 4) & 0xFFFFFF) << 8, !((w[3] >> 15) & 1u));
 		break;
 	case 0x5:
@@ -740,6 +1176,24 @@ static void gif_qword(const uint32_t* w)
 	}
 }
 
+#if defined(JAK_OCEAN) && JAK_OCEAN
+/* A GIF packet a VU1 program kicks (PATH1): n quadwords from its tag to
+ * the end of its EOP tag's data. The GIF state of the PATH2 stream around
+ * it is kept. */
+void gs_gif_kick(const uint32_t (*qw)[4], uint32_t n)
+{
+	if (!gs.out) return;
+	const gif_state saved = gif;
+	memset(&gif, 0, sizeof gif);
+	for (uint32_t i = 0; i < n; i++)
+	{
+		gif_qword(qw[i]);
+		if (!gif.active && gif.eop) break;
+	}
+	gif = saved;
+}
+#endif
+
 /* ------------------------------------------------------------------ */
 /* VIF1: commands, fed one 32-bit word at a time                        */
 
@@ -803,6 +1257,14 @@ static void vu1_mscal(uint32_t prog)
 		gs_shadow_mscals++;
 		if (gs_shadow_hook) gs_shadow_hook(vu1.mem, prog);
 	}
+#endif
+#if defined(JAK_OCEAN) && JAK_OCEAN
+	if (gs_ocean_bucket())
+	{
+		gs_ocean_mscals++;
+		if (gs_ocean_hook) (void)gs_ocean_hook(gs_bucket, vu1.ofst, vu1.mem, prog, vu1.tops & 1023u);
+	}
+	else
 #endif
 	if (prog == 3u || prog == 109u || prog == 211u)
 	{
@@ -934,7 +1396,7 @@ static void vif_word(uint32_t w)
 			vif.batch_words++;
 		}
 #if defined(JAK_SPRITE) && JAK_SPRITE
-#if defined(JAK_SHADOW) && JAK_SHADOW
+#if GS_VU1_V48
 		if (vif.up_on == 2u) /* V4_8: one word is a quadword of four bytes */
 			for (unsigned k = 0; k < 4u; k++)
 			{
@@ -997,8 +1459,8 @@ static void vif_word(uint32_t w)
 				vif.up_cyc = 0;
 			}
 		}
-#if defined(JAK_SHADOW) && JAK_SHADOW
-		else if ((cmd & 0x1Fu) == 0x0Eu) /* V4_8 without a mask: the shadow program's indices */
+#if GS_VU1_V48
+		else if ((cmd & 0x1Fu) == 0x0Eu) /* V4_8 without a mask: shadow indices, ocean vertex data */
 		{
 			vif.up_on = 2;
 			vif.up_usn = (imm >> 14) & 1u;
@@ -1138,6 +1600,36 @@ static uint32_t tex_uploads_stamp(void)
 	return st;
 }
 
+#if defined(JAK_OCEAN) && JAK_OCEAN
+/* Can the ocean texture batches use the VRAM as the last frame's uploads
+ * left it? Only when no upload at or after a batch's place in the chain
+ * writes where that batch reads its texture (or its CLUT). */
+static int otex_final_vram_ok(void)
+{
+	for (uint32_t bi = 0; bi < gs_otex_batch_n; bi++)
+	{
+		const gs_otex_batch* b = &gs_otex_batches[bi];
+		for (uint32_t i = 0; i < b->count; i++)
+		{
+			const gs_otex_state* st = &gs_otex_states[gs_otex_tris[b->first + i].state];
+			if (!((st->prim >> 4) & 1u)) continue;
+			const uint32_t tbp = (uint32_t)(st->tex0 & 0x3FFF), tbw = (uint32_t)((st->tex0 >> 14) & 0x3F);
+			const uint32_t th = 1u << ((st->tex0 >> 30) & 0xF), psm = (uint32_t)((st->tex0 >> 20) & 0x3F);
+			const uint32_t cbp = (uint32_t)((st->tex0 >> 37) & 0x3FFF);
+			const uint32_t lo = tbp * 256u, hi = lo + (tbw ? tbw : 1u) * 64u * th * 4u;
+			for (uint32_t k = b->after; k < gs_tex_up_n; k++)
+			{
+				if (gs_tex_up[k].lo < hi && gs_tex_up[k].hi > lo) return 0;
+				if ((psm == 0x13 || psm == 0x14) && gs_tex_up[k].lo < cbp * 256u + 1024u &&
+				    gs_tex_up[k].hi > cbp * 256u)
+					return 0;
+			}
+		}
+	}
+	return 1;
+}
+#endif
+
 static void tex_uploads_apply(const uint8_t* ee, uint32_t ee_size)
 {
 	/* The same uploads as last frame, and nothing has written their VRAM
@@ -1146,24 +1638,30 @@ static void tex_uploads_apply(const uint8_t* ee, uint32_t ee_size)
 #if defined(JAK_SKY) && JAK_SKY
 	    !gs_sky_op_n && /* the sky blends need the VRAM as it stands between uploads */
 #endif
+#if defined(JAK_OCEAN) && JAK_OCEAN
+	    otex_final_vram_ok() &&
+#endif
 	    !memcmp(gs_tex_up, gs_tex_last, gs_tex_up_n * sizeof(gs_tex_upload)) &&
 	    tex_uploads_stamp() == gs_tex_last_stamp)
 	{
 		gs_tex_uploads_kept += gs_tex_up_n;
 		gs_tex_up_n = 0;
+#if GS_RASTER
+		vram_ops_run_upto(0xFFFFFFFFu);
+#endif
 		return;
 	}
 	for (uint32_t i = 0; i < gs_tex_up_n; i++)
 	{
 		const gs_tex_upload* u = &gs_tex_up[i];
-#if defined(JAK_SKY) && JAK_SKY
-		sky_ops_run_upto(i);
+#if GS_RASTER
+		vram_ops_run_upto(i);
 #endif
 		int covered = 0;
 		for (uint32_t j = i + 1; j < gs_tex_up_n && !covered; j++)
 			covered = gs_tex_up[j].lo <= u->lo && gs_tex_up[j].hi >= u->hi
-#if defined(JAK_SKY) && JAK_SKY
-			          && !sky_ops_between(i, j)
+#if GS_RASTER
+			          && !vram_ops_between(i, j)
 #endif
 			          ;
 		if (covered) { gs_tex_uploads_covered++; continue; }
@@ -1187,8 +1685,8 @@ static void tex_uploads_apply(const uint8_t* ee, uint32_t ee_size)
 		r->page = u->page; r->mode = u->mode; r->id = u->id; r->data = u->data; r->lo = u->lo; r->hi = u->hi;
 		r->stamp = gs_vram_range_stamp(u->lo, u->hi - u->lo);
 	}
-#if defined(JAK_SKY) && JAK_SKY
-	sky_ops_run_upto(gs_tex_up_n);
+#if GS_RASTER
+	vram_ops_run_upto(gs_tex_up_n);
 #endif
 	memcpy(gs_tex_last, gs_tex_up, gs_tex_up_n * sizeof(gs_tex_upload));
 	gs_tex_last_n = gs_tex_up_n;
@@ -1221,6 +1719,16 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 	gs_sky_tri_count = gs_sky_tri_dropped = 0;
 	gs_sky_op_n = gs_sky_op_done = 0;
 	gs_sky_ops_seen = gs_sky_ops_run = gs_sky_ops_dropped = gs_sky_ops_unsupported = gs_sky_pixels = 0;
+#endif
+#if GS_RASTER
+	gs_vop_seq = 0;
+#endif
+#if defined(JAK_OCEAN) && JAK_OCEAN
+	gs_ocean_tri_count = gs_ocean_state_count = gs_ocean_dropped = gs_ocean_mscals = 0;
+	gs_ocean_tex_batches = gs_ocean_tex_tris = gs_ocean_tex_pixels = gs_ocean_tex_unsupported = 0;
+	gs_ocean_tex_dropped = 0;
+	gs_otex_tri_n = gs_otex_state_n = gs_otex_batch_n = gs_otex_batch_done = 0;
+	gs_otex_open = -1;
 #endif
 	uint32_t keep_w = out->frame_w, keep_h = out->frame_h;
 	memset(out, 0, (size_t)((uint8_t*)&out->verts_buf - (uint8_t*)out));
@@ -1320,8 +1828,8 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 #if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
 	tex_uploads_apply(ee, ee_size);
 #endif
-#if defined(JAK_SKY) && JAK_SKY
-	sky_ops_run_upto(0xFFFFFFFFu);
+#if GS_RASTER
+	vram_ops_run_upto(0xFFFFFFFFu);
 #endif
 }
 
