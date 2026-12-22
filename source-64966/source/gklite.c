@@ -3927,6 +3927,9 @@ static void (*const gk_m2c_entries[GK_M2C_ENTRIES])(void) = {
 #ifndef JAK_MIPS2C_OCEAN
 #define JAK_MIPS2C_OCEAN 0
 #endif
+#ifndef JAK_MIPS2C_RIPPLE
+#define JAK_MIPS2C_RIPPLE 0
+#endif
 /* Each group of the game's mips2c functions has its own switch:
  * JAK_MIPS2C the particle system, JAK_MIPS2C_JOINT the joint animation
  * (calc-animation-from-spr, cspace<-parented-transformq-joint!),
@@ -3935,7 +3938,8 @@ static void (*const gk_m2c_entries[GK_M2C_ENTRIES])(void) = {
  * renderer's helpers (sky_tng.cpp) that render-sky-tng calls,
  * JAK_MIPS2C_SHADOW shadow-execute and shadow-xform-verts (shadow.cpp; its
  * other functions are its own helpers, with no symbols of their own),
- * JAK_MIPS2C_OCEAN the ocean's (ocean.cpp, ocean_vu0.cpp). */
+ * JAK_MIPS2C_OCEAN the ocean's (ocean.cpp, ocean_vu0.cpp), JAK_MIPS2C_RIPPLE
+ * the ripple helpers (ripple.cpp). */
 static int gk_m2c_enabled(const char* name)
 {
 	if (!strcmp(name, "calc-animation-from-spr") || !strcmp(name, "cspace<-parented-transformq-joint!"))
@@ -3952,6 +3956,7 @@ static int gk_m2c_enabled(const char* name)
 	if (!strncmp(name, "ocean-", 6) || !strcmp(name, "init-ocean-far-regs") || !strcmp(name, "render-ocean-quad") ||
 	    !strcmp(name, "draw-large-polygon-ocean"))
 		return JAK_MIPS2C_OCEAN;
+	if (!strncmp(name, "ripple-", 7)) return JAK_MIPS2C_RIPPLE;
 	return 1;
 }
 static void gk_bind_mips2c(void)

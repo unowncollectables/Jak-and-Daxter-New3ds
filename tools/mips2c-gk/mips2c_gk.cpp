@@ -121,6 +121,10 @@ namespace draw_large_polygon_ocean { void link(); }
 namespace render_ocean_quad { void link(); }
 namespace ocean_interp_wave { void link(); }
 namespace ocean_generate_verts { void link(); }
+namespace ripple_execute_init { void link(); }
+namespace ripple_create_wave_table { void link(); }
+namespace ripple_apply_wave_table { void link(); }
+namespace ripple_matrix_scale { void link(); }
 }  // namespace Mips2C::jak1
 
 extern "C" int gk_m2c_init(void) {
@@ -168,6 +172,10 @@ extern "C" int gk_m2c_init(void) {
   Mips2C::jak1::render_ocean_quad::link();
   Mips2C::jak1::ocean_interp_wave::link();
   Mips2C::jak1::ocean_generate_verts::link();
+  Mips2C::jak1::ripple_execute_init::link();
+  Mips2C::jak1::ripple_create_wave_table::link();
+  Mips2C::jak1::ripple_apply_wave_table::link();
+  Mips2C::jak1::ripple_matrix_scale::link();
   gk_logf("MIPS2C ready functions=%d stack=%08lx", g_nfuncs, (unsigned long)g_stack_base);
   return g_nfuncs;
 }

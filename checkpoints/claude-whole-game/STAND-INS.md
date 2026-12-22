@@ -67,7 +67,8 @@ which `tools/mips2c-gk` can build for the 3DS:
 | Bones (PS2 paths) | `bones-mtx-calc`, `draw-bones-merc`, `draw-bones-check-longest-edge-asm` | not needed: the PC path skips them |
 | Face blend shapes | `blerc-execute` | not needed: with `*use-fp-blerc*` (the PC default) the game sends its blend weights and the port applies OpenGOAL's C++ blerc to the model's mod vertices (`JAK_MERC`, BG3 version 6) |
 | Sky and boundaries | `init-sky-regs`, `render-sky-quad/tri`, `set-sky-vf23-value`, `set-sky-vf27`, `set-tex-offset`, `init-boundary-regs`, `render-boundary-quad/tri` | not yet |
-| Water | `init-ocean-far-regs`, `render-ocean-quad`, `ocean-generate-verts`, `ocean-interp-wave` | built, `JAK_MIPS2C_OCEAN`; the four `ripple-*` not yet |
+| Water | `init-ocean-far-regs`, `render-ocean-quad`, `ocean-generate-verts`, `ocean-interp-wave` | built, `JAK_MIPS2C_OCEAN` |
+| Ripples | `ripple-execute-init`, `ripple-create-wave-table`, `ripple-apply-wave-table`, `ripple-matrix-scale` | built, `JAK_MIPS2C_RIPPLE` |
 | Shadows | `shadow-execute`, `shadow-xform-verts` | not yet |
 | Mercneric | `generic-merc-init-asm`, `generic-merc-execute-asm`, `mercneric-convert`, `high-speed-reject`, the `generic-*` light, envmap and DMA helpers, `generic-tie-*` | not yet |
 | PS2 background | `draw-inline-array-tfrag`, `stats-tfrag-asm`, `draw-inline-array-instance-tie`, `draw-inline-array-prototype-tie-generic-asm` | replaced by BG3 |
@@ -129,8 +130,8 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   (and envmaps on animated slots), fog. Vertex updates the game makes in
   its own merc data (update-verts: texture scroll and ripple) are unpacked
   from the game's merc fragments as Merc2 does; texture scroll is the
-  game's own GOAL code, ripple needs the four `ripple-*` mips2c helpers,
-  which are not bridged yet.
+  game's own GOAL code, and ripple runs the game's four `ripple-*` mips2c
+  helpers with `JAK_MIPS2C_RIPPLE` (off until tested).
 - Particles and sprites (item 8, and the port's own Eco dial): the game's
   own `sprite-draw` now runs in the draw tail (`JAK_SPRITE`, off in
   `build.sh` until its own test), `gs_ps2.c` keeps every sprite chunk as
@@ -217,7 +218,7 @@ merc path took:
 |---|---|---|
 | Sprites and particles | 8 | done on the branch: `particle-adgif`, `sp-launch-particles-var`, `sp-process-block-2d/3d` (`JAK_MIPS2C`) |
 | Sky | 5, and the baked roofs in play | done on the branch: the helpers (`JAK_MIPS2C_SKY`), `render-sky-tng` in the draw tail and its renderer (`JAK_SKY`) |
-| Water | 10 | done on the branch apart from fog, mipmaps and ripples: the helpers (`JAK_MIPS2C_OCEAN`), the three ocean VU1 programs and the renderer (`JAK_OCEAN`); the four `ripple-*` helpers still to port |
+| Water | 10 | done on the branch apart from fog and mipmaps: the helpers (`JAK_MIPS2C_OCEAN`), the three ocean VU1 programs and the renderer (`JAK_OCEAN`); the four `ripple-*` helpers are bridged (`JAK_MIPS2C_RIPPLE`) |
 | Shadows | 9 | done on the branch: `shadow-execute`, `shadow-xform-verts` (`JAK_MIPS2C_SHADOW`), the VU1 program and its renderer (`JAK_SHADOW`) |
 | Mercneric (generic) | part of 7, 12, 13, 15 | `generic-merc-init-asm`, `generic-merc-execute-asm`, `mercneric-convert`, and the `generic-*` light and DMA helpers |
 
