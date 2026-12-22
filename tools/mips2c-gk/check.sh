@@ -20,7 +20,7 @@ ARA=${ARM_AR:-arm-none-eabi-ar}
 flags="-std=gnu++20 -march=armv6k+fp -mtune=mpcore -mfloat-abi=hard -mtp=soft -O2 -Wall -fno-exceptions -fno-rtti
   -DGK_MIPS2C -DFMT_HEADER_ONLY -DFMT_EXCEPTIONS=0 -D__forceinline=__attribute__((always_inline))
   -I$out/patched -I$here/shim -I$J -I$J/third-party/fmt/include -I$J/third-party"
-for f in ${MIPS2C_FILES:-sparticle_launcher sparticle joint texture}; do
+for f in ${MIPS2C_FILES:-sparticle_launcher sparticle joint texture sky_tng}; do
   $CXXA $flags -c "$J/game/mips2c/jak1_functions/$f.cpp" -o "$out/obj/$f.o"
   echo "$f.cpp: compiles for ARMv6"
 done
@@ -29,3 +29,9 @@ arm-none-eabi-as -march=armv6k -mfpu=vfpv2 "$here/mips2c_gk_arm.s" -o "$out/obj/
 rm -f "$out/libmips2c_gk.a"
 $ARA rcs "$out/libmips2c_gk.a" "$out"/obj/*.o
 echo "bridge: compiles and assembles for ARMv6; $out/libmips2c_gk.a"
+# Link check: everything the library needs, apart from the port's own
+# symbols (link_check.c stands in for those), must come from libc/libstdc++.
+arm-none-eabi-gcc -march=armv6k+fp -mfloat-abi=hard -mtp=soft -O1 -c "$here/link_check.c" -o "$out/obj_link_check.o"
+$CXXA -march=armv6k+fp -mfloat-abi=hard -mtp=soft -specs=nosys.specs "$out/obj_link_check.o" "$out/libmips2c_gk.a" \
+  -lstdc++ -o "$out/link_check.elf" 2>"$out/link_check.log" || { cat "$out/link_check.log" >&2; exit 1; }
+echo "bridge: links with libc and libstdc++ alone"

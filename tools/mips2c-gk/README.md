@@ -57,7 +57,19 @@ The 3DS side is wired behind `JAK_MIPS2C` (off in `build.sh`):
   - `JAK_MIPS2C_TEXTURE`: `adgif-shader<-texture-with-update!`, which the
     game's art login uses to point every shader at its texture
     (`texture.cpp`).
-  Eight entry stubs exist; seven are used.
+  - `JAK_MIPS2C_SKY`: the sky renderer's helpers that the game's own
+    `render-sky-tng` calls (`init-sky-regs`, `set-tex-offset`,
+    `render-sky-quad`, `render-sky-tri`, `set-sky-vf27`,
+    `set-sky-vf23-value`, with the polygon clipping they use, from
+    `sky_tng.cpp`). The load-boundary debug drawers in that file are not
+    built.
+  32 entry stubs exist; 16 are used.
+- `check.sh` also links the library into a test program with only libc
+  and libstdc++ (`link_check.c` stands in for the port's own symbols), so
+  a symbol the library needs and nothing supplies stops the check. That
+  found one: the translated files' `ASSERT` needs `private_assert_failed`
+  (OpenGOAL's `common/util/Assert.cpp`), which `mips2c_gk.cpp` now
+  supplies; before this the particle library would not have linked.
 
 The sprite step and its renderer, which make the particles show, are
 `JAK_SPRITE` (see `../sprite`).

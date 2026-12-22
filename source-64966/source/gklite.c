@@ -3891,35 +3891,56 @@ uint32_t gk_m2c_symbol_cell(const char* name)
 }
 extern int gk_m2c_init(void);
 extern const char* gk_m2c_name(int index);
-extern void gk_m2c_entry_0(void), gk_m2c_entry_1(void), gk_m2c_entry_2(void), gk_m2c_entry_3(void),
-	gk_m2c_entry_4(void), gk_m2c_entry_5(void), gk_m2c_entry_6(void), gk_m2c_entry_7(void);
-static void (*const gk_m2c_entries[8])(void) = {
+#define GK_M2C_E(n) extern void gk_m2c_entry_##n(void);
+GK_M2C_E(0) GK_M2C_E(1) GK_M2C_E(2) GK_M2C_E(3) GK_M2C_E(4) GK_M2C_E(5) GK_M2C_E(6) GK_M2C_E(7)
+GK_M2C_E(8) GK_M2C_E(9) GK_M2C_E(10) GK_M2C_E(11) GK_M2C_E(12) GK_M2C_E(13) GK_M2C_E(14) GK_M2C_E(15)
+GK_M2C_E(16) GK_M2C_E(17) GK_M2C_E(18) GK_M2C_E(19) GK_M2C_E(20) GK_M2C_E(21) GK_M2C_E(22) GK_M2C_E(23)
+GK_M2C_E(24) GK_M2C_E(25) GK_M2C_E(26) GK_M2C_E(27) GK_M2C_E(28) GK_M2C_E(29) GK_M2C_E(30) GK_M2C_E(31)
+#define GK_M2C_ENTRIES 32
+static void (*const gk_m2c_entries[GK_M2C_ENTRIES])(void) = {
 	gk_m2c_entry_0, gk_m2c_entry_1, gk_m2c_entry_2, gk_m2c_entry_3,
-	gk_m2c_entry_4, gk_m2c_entry_5, gk_m2c_entry_6, gk_m2c_entry_7};
+	gk_m2c_entry_4, gk_m2c_entry_5, gk_m2c_entry_6, gk_m2c_entry_7,
+	gk_m2c_entry_8, gk_m2c_entry_9, gk_m2c_entry_10, gk_m2c_entry_11,
+	gk_m2c_entry_12, gk_m2c_entry_13, gk_m2c_entry_14, gk_m2c_entry_15,
+	gk_m2c_entry_16, gk_m2c_entry_17, gk_m2c_entry_18, gk_m2c_entry_19,
+	gk_m2c_entry_20, gk_m2c_entry_21, gk_m2c_entry_22, gk_m2c_entry_23,
+	gk_m2c_entry_24, gk_m2c_entry_25, gk_m2c_entry_26, gk_m2c_entry_27,
+	gk_m2c_entry_28, gk_m2c_entry_29, gk_m2c_entry_30, gk_m2c_entry_31};
 #ifndef JAK_MIPS2C_JOINT
 #define JAK_MIPS2C_JOINT 0
 #endif
 #ifndef JAK_MIPS2C_TEXTURE
 #define JAK_MIPS2C_TEXTURE 0
 #endif
+#ifndef JAK_MIPS2C_SKY
+#define JAK_MIPS2C_SKY 0
+#endif
 /* Each group of the game's mips2c functions has its own switch:
  * JAK_MIPS2C the particle system, JAK_MIPS2C_JOINT the joint animation
  * (calc-animation-from-spr, cspace<-parented-transformq-joint!),
  * JAK_MIPS2C_TEXTURE adgif-shader<-texture-with-update! (what the art
- * login uses to point each shader at its texture). */
+ * login uses to point each shader at its texture), JAK_MIPS2C_SKY the sky
+ * renderer's helpers (sky_tng.cpp) that render-sky-tng calls. */
 static int gk_m2c_enabled(const char* name)
 {
 	if (!strcmp(name, "calc-animation-from-spr") || !strcmp(name, "cspace<-parented-transformq-joint!"))
 		return JAK_MIPS2C_JOINT;
 	if (!strcmp(name, "adgif-shader<-texture-with-update!"))
 		return JAK_MIPS2C_TEXTURE;
+	static const char* const sky[] = {"init-sky-regs", "set-tex-offset", "draw-large-polygon",
+	                                   "clip-polygon-against-positive-hyperplane",
+	                                   "clip-polygon-against-negative-hyperplane",
+	                                   "render-sky-quad", "render-sky-tri", "set-sky-vf27", "set-sky-vf23-value"};
+	for (unsigned k = 0; k < sizeof sky / sizeof sky[0]; k++)
+		if (!strcmp(name, sky[k])) return JAK_MIPS2C_SKY;
 	return 1;
 }
 static void gk_bind_mips2c(void)
 {
 	const int n = gk_m2c_init();
 	int bound = 0;
-	for (int i = 0; i < n && i < 8; i++)
+	if (n > GK_M2C_ENTRIES) gk_logf("MIPS2C %d functions, %d entry stubs: the rest stay stubs", n, GK_M2C_ENTRIES);
+	for (int i = 0; i < n && i < GK_M2C_ENTRIES; i++)
 	{
 		const char* name = gk_m2c_name(i);
 		if (name && !gk_m2c_enabled(name)) { gk_logf("MIPS2C %s left to its stub (switch off)", name); continue; }

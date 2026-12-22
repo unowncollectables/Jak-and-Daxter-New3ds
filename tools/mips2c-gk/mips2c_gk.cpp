@@ -57,6 +57,19 @@ u32 LinkedFunctionTable::get(const std::string& name) {
 }
 }  // namespace Mips2C
 
+// common/util/Assert.cpp's job: the translated files ASSERT on their DMA
+// and scratchpad bounds. Like the PC port, a failed one stops the game.
+[[noreturn]] void private_assert_failed(const char* expr, const char* file, int line, const char* function,
+                                        const char* msg) {
+  gk_logf("MIPS2C assert %s at %s:%d (%s) %s", expr, file, line, function, msg ? msg : "");
+  __builtin_trap();
+}
+[[noreturn]] void private_assert_failed(const char* expr, const char* file, int line, const char* function,
+                                        const std::string_view& msg) {
+  gk_logf("MIPS2C assert %s at %s:%d (%s) %.*s", expr, file, line, function, (int)msg.size(), msg.data());
+  __builtin_trap();
+}
+
 namespace jak1 {
 GkSymRef intern_from_c(const char* name) {
   const u32 off = gk_m2c_symbol_cell(name);
@@ -79,6 +92,15 @@ namespace sp_process_block_3d { void link(); }
 namespace calc_animation_from_spr { void link(); }
 namespace cspace_parented_transformq_joint { void link(); }
 namespace adgif_shader_texture_with_update { void link(); }
+namespace init_sky_regs { void link(); }
+namespace set_tex_offset { void link(); }
+namespace clip_polygon_against_positive_hyperplane { void link(); }
+namespace clip_polygon_against_negative_hyperplane { void link(); }
+namespace draw_large_polygon { void link(); }
+namespace render_sky_quad { void link(); }
+namespace render_sky_tri { void link(); }
+namespace set_sky_vf27 { void link(); }
+namespace set_sky_vf23_value { void link(); }
 }  // namespace Mips2C::jak1
 
 extern "C" int gk_m2c_init(void) {
@@ -97,6 +119,15 @@ extern "C" int gk_m2c_init(void) {
   Mips2C::jak1::calc_animation_from_spr::link();
   Mips2C::jak1::cspace_parented_transformq_joint::link();
   Mips2C::jak1::adgif_shader_texture_with_update::link();
+  Mips2C::jak1::init_sky_regs::link();
+  Mips2C::jak1::set_tex_offset::link();
+  Mips2C::jak1::clip_polygon_against_positive_hyperplane::link();
+  Mips2C::jak1::clip_polygon_against_negative_hyperplane::link();
+  Mips2C::jak1::draw_large_polygon::link();
+  Mips2C::jak1::render_sky_quad::link();
+  Mips2C::jak1::render_sky_tri::link();
+  Mips2C::jak1::set_sky_vf27::link();
+  Mips2C::jak1::set_sky_vf23_value::link();
   gk_logf("MIPS2C ready functions=%d stack=%08lx", g_nfuncs, (unsigned long)g_stack_base);
   return g_nfuncs;
 }
