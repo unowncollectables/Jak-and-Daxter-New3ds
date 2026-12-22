@@ -43,6 +43,10 @@ static_assert(sizeof(Bg3MercBatch) == 28, "merc batch layout");
 static_assert(sizeof(Bg3MercDraw) == 20, "merc draw layout");
 static_assert(sizeof(Bg3MercEffect) == 20, "merc effect layout");
 static_assert(sizeof(Bg3MercModel) == 116, "merc model layout");
+static_assert(sizeof(Bg3WindInstance) == 72, "wind instance layout");
+static_assert(sizeof(Bg3WindGroup) == 16, "wind group layout");
+static_assert(sizeof(Bg3WindDraw) == 16, "wind draw layout");
+static_assert(sizeof(Bg3WindTree) == 72, "wind tree layout");
 
 namespace {
 
@@ -610,6 +614,128 @@ Bg3MercModel write_merc_model(Out& o, const tfrag3::MercModelGroup& g, const tfr
   st->draws += bm.num_draws;
   return bm;
 }
+
+// ---- tie wind ---------------------------------------------------------------
+// One TieTree's instanced wind draws. Tie3 draws each instance group as a
+// triangle strip with primitive restart, with the instance's wind-bent
+// matrix; here each group becomes a triangle list over the tree's own
+// prototype-space vertices.
+struct WindStats {
+  uint32_t trees = 0, instances = 0, groups = 0, tris = 0, verts = 0;
+};
+
+bool write_wind_tree(Out& o, const tfrag3::TieTree& tree, uint32_t num_level_textures,
+                     Bg3WindTree* wt, WindStats* st) {
+  memset(wt, 0, sizeof *wt);
+  if (tree.instanced_wind_draws.empty()) return false;
+  const auto& V = tree.unpacked.vertices;
+  std::vector<Bg3Vertex> verts;
+  std::vector<uint16_t> color;
+  std::vector<uint16_t> inds;
+  std::vector<Bg3WindDraw> draws;
+  std::vector<Bg3WindGroup> groups;
+  std::unordered_map<uint32_t, uint16_t> remap;
+  float max_st = 0;
+  for (const auto& d : tree.instanced_wind_draws)
+    for (uint32_t v : d.vertex_index_stream)
+      if (v != UINT32_MAX) {
+        if (v >= V.size()) fail("wind draw index past the tree's vertices");
+        max_st = std::max({max_st, std::fabs(V[v].s), std::fabs(V[v].t)});
+      }
+  int shift = 12;
+  while (shift > 0 && max_st * (float)(1 << shift) > 32767.f) shift--;
+  for (const auto& d : tree.instanced_wind_draws) {
+    if (d.tree_tex_id >= 0 && (uint32_t)d.tree_tex_id >= num_level_textures)
+      fail("wind draw uses a texture the level does not have");
+    Bg3WindDraw bd{};
+    bd.mode = d.mode.as_int();
+    bd.tex = d.tree_tex_id;
+    bd.first_group = (uint32_t)groups.size();
+    size_t at = 0;
+    for (const auto& g : d.instance_groups) {
+      if (at + g.num > d.vertex_index_stream.size()) fail("wind groups overrun the draw");
+      if (g.instance_idx >= tree.wind_instance_info.size()) fail("wind group instance");
+      auto tris = merc_triangles(d.vertex_index_stream, (uint32_t)at, g.num, false);
+      at += g.num;
+      if (tris.empty()) continue;
+      Bg3WindGroup bg{};
+      bg.instance = g.instance_idx;
+      bg.vis_idx = g.vis_idx >= tree.bvh.vis_nodes.size() ? 0xffff : (uint16_t)g.vis_idx;
+      bg.first_index = (uint32_t)inds.size();
+      for (const auto& t : tris)
+        for (uint32_t v : t) {
+          auto it = remap.find(v);
+          if (it == remap.end()) {
+            if (verts.size() >= BG3_MAX_SEGMENT_VERTS) fail("wind tree over 65535 vertices");
+            const auto& pv = V[v];
+            Bg3Vertex q{};
+            q.x = pv.x / 4096.f;
+            q.y = pv.y / 4096.f;
+            q.z = pv.z / 4096.f;
+            q.s = (int16_t)std::lround(pv.s * (float)(1 << shift));
+            q.t = (int16_t)std::lround(pv.t * (float)(1 << shift));
+            it = remap.emplace(v, (uint16_t)verts.size()).first;
+            verts.push_back(q);
+            color.push_back((uint16_t)pv.color_index);
+          }
+          inds.push_back(it->second);
+        }
+      bg.num_indices = (uint32_t)inds.size() - bg.first_index;
+      st->tris += bg.num_indices / 3;
+      groups.push_back(bg);
+    }
+    if (at != d.vertex_index_stream.size()) fail("wind groups do not cover the draw");
+    bd.num_groups = (uint32_t)groups.size() - bd.first_group;
+    if (bd.num_groups) draws.push_back(bd);
+  }
+  if (draws.empty()) return false;
+  std::vector<Bg3WindInstance> insts;
+  for (const auto& wi : tree.wind_instance_info) {
+    Bg3WindInstance bi{};
+    for (int c = 0; c < 4; c++)
+      for (int r = 0; r < 4; r++) bi.m[c][r] = wi.matrix[c][r] / (c == 3 && r < 3 ? 4096.f : 1.f);
+    bi.wind_idx = wi.wind_idx;
+    bi.stiffness = wi.stiffness;
+    insts.push_back(bi);
+  }
+  std::vector<Bg3Node> nodes;
+  for (const auto& n : tree.bvh.vis_nodes) {
+    Bg3Node bn{};
+    for (int k = 0; k < 4; k++) bn.sphere[k] = n.bsphere[k];
+    bn.child_id = n.child_id;
+    bn.my_id = n.my_id;
+    bn.num_kids = n.num_kids;
+    bn.flags = n.flags;
+    nodes.push_back(bn);
+  }
+  for (uint16_t ci : color)
+    if (ci >= tree.colors.color_count) fail("wind colour index past the palette");
+  wt->num_verts = (uint32_t)verts.size();
+  wt->verts = o.put_vec(verts, 16);
+  wt->color_index = o.put_vec(color, 2);
+  wt->num_indices = (uint32_t)inds.size();
+  wt->indices = o.put_vec(inds, 16);
+  wt->num_draws = (uint32_t)draws.size();
+  wt->draws = o.put_vec(draws);
+  wt->num_groups = (uint32_t)groups.size();
+  wt->groups = o.put_vec(groups);
+  wt->num_instances = (uint32_t)insts.size();
+  wt->instances = o.put_vec(insts, 16);
+  wt->num_nodes = (uint32_t)nodes.size();
+  wt->nodes = o.put_vec(nodes, 16);
+  wt->tod_colors = tree.colors.color_count;
+  if (tree.colors.data.size() != (size_t)((tree.colors.color_count + 3) / 4) * 128)
+    fail("time-of-day table has an unexpected size");
+  wt->tod = o.put_vec(tree.colors.data, 16);
+  wt->tod_size = (uint32_t)tree.colors.data.size();
+  wt->st_shift = (uint32_t)shift;
+  wt->num_tris = (uint32_t)(inds.size() / 3);
+  st->trees++;
+  st->instances += wt->num_instances;
+  st->groups += wt->num_groups;
+  st->verts += wt->num_verts;
+  return true;
+}
 }  // namespace
 
 // Converts a decoded level. Exposed for the self-test.
@@ -684,12 +810,14 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
   static const char* tie_label[tfrag3::kNumTieCategories] = {
       "tie-normal", "tie-trans", "tie-water", "tie-normal-envmap", "tie-trans-envmap",
       "tie-water-envmap", "tie-envmap-2", "tie-envmap-2", "tie-envmap-2"};
-  uint32_t wind_tris = 0;
+  WindStats ws;
+  std::vector<Bg3WindTree> wind_trees;
   for (int geo = 0; geo < tie_geos; geo++) {
     for (const auto& src : lev.tie_trees[geo]) {
       tfrag3::TieTree tree = src;
       tree.unpack();
-      for (auto& wd : tree.instanced_wind_draws) wind_tris += wd.num_triangles;
+      Bg3WindTree wt;
+      if (write_wind_tree(o, tree, (uint32_t)lev.textures.size(), &wt, &ws)) wind_trees.push_back(wt);
       for (int c = 0; c < tfrag3::kNumTieCategories; c++) {
         TreeInput in;
         in.kind = tie_kind[c];
@@ -707,7 +835,9 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
       }
     }
   }
-  if (report && wind_tris) printf("tie wind draws not written: %u triangles\n", wind_tris);
+  if (report)
+    printf("tie wind trees=%u instances=%u groups=%u tris=%u verts=%u\n", ws.trees, ws.instances,
+           ws.groups, ws.tris, ws.verts);
   // shrub: each ShrubDraw is one strip stream over the tree's index list,
   // always drawn (OpenGOAL has no visibility data for shrubs either).
   for (const auto& src : lev.shrub_trees) {
@@ -762,6 +892,10 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
            "mod_models=%u envmap_effects=%u\n",
            ms.models, ms.draws, ms.batches, ms.tris, ms.verts_in, ms.verts_out, ms.eye_draws,
            ms.mod_models, ms.envmap_models);
+  Bg3WindSet wset{};
+  wset.num_trees = (uint32_t)wind_trees.size();
+  wset.trees = o.put_vec(wind_trees);
+  uint32_t wst = wind_trees.empty() ? 0 : o.put(&wset, sizeof wset);
   Bg3Header* hp = (Bg3Header*)o.b.data();
   uint32_t mt = o.put_vec(mercs);
   uint32_t tt = o.put_vec(texs);
@@ -774,6 +908,7 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
   hp->tree_table = tr;
   hp->num_merc_models = (uint32_t)mercs.size();
   hp->merc_model_table = mt;
+  hp->wind_table = wst;
   hp->file_size = o.pos();
   if (report)
     printf("level=%s textures=%zu texture_bytes=%llu trees=%zu file_bytes=%u\n", name.c_str(),

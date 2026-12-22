@@ -8,9 +8,10 @@
  *  - the level's mood itimes blend the tfrag time-of-day palettes;
  *  - the view the port draws with culls the visibility nodes.
  * Placed scenery (tie) and grass and bushes (shrub) are drawn from their
- * world-space static draws at full detail. Not drawn yet, and counted in the log: animated-slot textures,
- * lowres trees, the shiny second draw of envmapped tie, and tie wind
- * instances (not in the file). Included from main.c before sceneRenderNative.
+ * world-space static draws at full detail. Swaying tie instances bend with
+ * the game's own wind each frame (bg3_draw_wind). Not drawn yet, and
+ * counted in the log: animated-slot textures, lowres trees and the shiny
+ * second draw of envmapped tie. Included from main.c before sceneRenderNative.
  */
 #if JAK_BG3
 #include "bg3_runtime.h"
@@ -38,6 +39,16 @@ typedef struct {
     u8 *vis, *choice;       /* per node, sized for the largest tree */
     u32 max_nodes;
     bool loaded;
+    /* tie wind trees (swaying scenery) */
+    struct {
+        const Bg3WindTree *t;
+        u8 *colors, *pal, *pal_drawn;
+        bool colors_valid;
+        float *state;        /* 4 floats per wind index */
+        u32 num_state;
+    } wind[16];
+    u32 num_wind;
+    u32 wind_instances_drawn;
     /* stats since the last report */
     u32 frames, tris, calls, skipped_anim, skipped_lowres, skipped_envmap;
 } Bg3Level;
@@ -74,6 +85,12 @@ static void bg3_unload_level(Bg3Level *L)
         }
         free(r->pal);
         free(r->pal_drawn);
+    }
+    for (u32 i = 0; i < L->num_wind; ++i) {
+        if (L->wind[i].colors) linearFree(L->wind[i].colors);
+        free(L->wind[i].pal);
+        free(L->wind[i].pal_drawn);
+        free(L->wind[i].state);
     }
     free(L->tex);
     free(L->vis);
@@ -181,6 +198,27 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
                 }
         }
     }
+    if (h->wind_table) {
+        const Bg3WindSet *ws = BG3_AT(L->file, Bg3WindSet, h->wind_table);
+        const Bg3WindTree *wt = BG3_AT(L->file, Bg3WindTree, ws->trees);
+        for (u32 i = 0; i < ws->num_trees && i < 16u; ++i) {
+            const Bg3WindTree *t = wt + i;
+            const Bg3WindInstance *wi = BG3_AT(L->file, Bg3WindInstance, t->instances);
+            u32 maxw = 0;
+            for (u32 k = 0; k < t->num_instances; ++k) if (wi[k].wind_idx >= maxw) maxw = wi[k].wind_idx + 1u;
+            L->wind[i].t = t;
+            L->wind[i].colors = linearAlloc(t->num_verts * 4u);
+            L->wind[i].pal = malloc(t->tod_colors * 4u + 4u);
+            L->wind[i].pal_drawn = malloc(t->tod_colors * 4u + 4u);
+            L->wind[i].num_state = maxw;
+            L->wind[i].state = calloc(maxw ? 4u * maxw : 4u, sizeof(float));
+            L->num_wind = i + 1u;
+            if (!L->wind[i].colors || !L->wind[i].pal || !L->wind[i].pal_drawn || !L->wind[i].state) {
+                bg3_unload_level(L);
+                return false;
+            }
+        }
+    }
     L->vis = malloc(L->max_nodes ? L->max_nodes : 1);
     L->choice = malloc((size_t)(L->max_nodes ? L->max_nodes : 1) * h->num_trees);
     if (!L->vis || !L->choice) { bg3_unload_level(L); return false; }
@@ -253,6 +291,83 @@ static void bg3_mtx_rows(const C3D_Mtx *m, float out[4][4])
         out[i][2] = m->r[i].z;
         out[i][3] = m->r[i].w;
     }
+}
+
+/* Swaying scenery: each instance's matrix bent by the game's *wind-work*
+ * this frame (bg3_wind_math, checked against OpenGOAL's Tie3), its groups
+ * drawn with modelView = view * instance. Called inside bg3_draw with the
+ * ground program, attributes and combiner already set. */
+static void bg3_draw_wind(Bg3Level *L, const C3D_Mtx *view, const float planes[4][4],
+                          const int32_t itimes[4][4])
+{
+    if (!L->num_wind) return;
+    const u32 ww = gk_sym_value("*wind-work*");
+    if (!ww || ww == GK_SYMTAB_OFF || ww < 0x10004u || ww - 4u > GK_EE_SIZE - sizeof(Bg3WindWork) ||
+        (ww - 4u) % 16u)
+        return;
+    Bg3WindWork w;
+    memcpy(&w, gk_ee_base + ww - 4u, sizeof w);
+    for (u32 i = 0; i < L->num_wind; ++i) {
+        const Bg3WindTree *t = L->wind[i].t;
+        /* colours: palette entry per vertex, PS2 scale, as static tie */
+        bg3_tod_blend(L->file + t->tod, t->tod_colors, itimes, L->wind[i].pal);
+        if (!L->wind[i].colors_valid ||
+            memcmp(L->wind[i].pal, L->wind[i].pal_drawn, t->tod_colors * 4u)) {
+            const u16 *ci = BG3_AT(L->file, u16, t->color_index);
+            for (u32 v = 0; v < t->num_verts; ++v)
+                memcpy(L->wind[i].colors + 4u * v, L->wind[i].pal + 4u * ci[v], 4);
+            GSPGPU_FlushDataCache(L->wind[i].colors, t->num_verts * 4u);
+            memcpy(L->wind[i].pal_drawn, L->wind[i].pal, t->tod_colors * 4u);
+            L->wind[i].colors_valid = true;
+        }
+        const float st = 1.f / (float)(1u << t->st_shift);
+        C3D_FVUnifSet(GPU_VERTEX_SHADER, bg3_u_tex, st, st, 0.f, 0.f);
+        C3D_BufInfo *bi = C3D_GetBufInfo();
+        BufInfo_Init(bi);
+        BufInfo_Add(bi, L->file + t->verts, sizeof(Bg3Vertex), 2, 0x10);
+        BufInfo_Add(bi, L->wind[i].colors, 4, 1, 0x2);
+        const Bg3WindDraw *d = BG3_AT(L->file, Bg3WindDraw, t->draws);
+        const Bg3WindGroup *g = BG3_AT(L->file, Bg3WindGroup, t->groups);
+        const Bg3WindInstance *wi = BG3_AT(L->file, Bg3WindInstance, t->instances);
+        const Bg3Node *n = BG3_AT(L->file, Bg3Node, t->nodes);
+        const u16 *ix = BG3_AT(L->file, u16, t->indices);
+        /* every instance's wind state advances once a frame, drawn or not,
+           as the game's own wind would */
+        static float bent[1024][4][4];
+        const u32 ninst = t->num_instances < 1024u ? t->num_instances : 1024u;
+        for (u32 k = 0; k < ninst; ++k) {
+            memcpy(bent[k], wi[k].m, sizeof bent[k]);
+            if (wi[k].wind_idx < L->wind[i].num_state)
+                bg3_wind_math(wi[k].wind_idx, L->wind[i].state, &w, wi[k].stiffness, bent[k]);
+        }
+        for (u32 k = 0; k < t->num_draws; ++k) {
+            const u32 mode = d[k].mode;
+            if (d[k].tex < 0) { L->skipped_anim++; continue; }
+            const u32 vw = ((mode >> 5) & 1u) | (((mode >> 23) & 1u) << 1);
+            C3D_TexBind(0, &L->tex[(u32)d[k].tex * BG3_TEX_VIEWS + vw]);
+            bg3_apply_mode(mode);
+            for (u32 j = 0; j < d[k].num_groups; ++j) {
+                const Bg3WindGroup *gg = g + d[k].first_group + j;
+                if (gg->instance >= ninst || !gg->num_indices) continue;
+                if (gg->vis_idx != 0xffffu && !bg3_sphere_in_planes(n[gg->vis_idx].sphere, planes)) continue;
+                const float (*m)[4] = bent[gg->instance];
+                C3D_Mtx inst, mv;
+                for (int r = 0; r < 4; ++r) {
+                    inst.r[r].x = m[0][r]; inst.r[r].y = m[1][r];
+                    inst.r[r].z = m[2][r]; inst.r[r].w = m[3][r];
+                }
+                Mtx_Multiply(&mv, view, &inst);
+                C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, bg3_u_view, &mv);
+                cmdbufGuard();
+                C3D_DrawElements(GPU_TRIANGLES, (int)gg->num_indices, C3D_UNSIGNED_SHORT,
+                                 ix + gg->first_index);
+                L->tris += gg->num_indices / 3u;
+                L->calls++;
+                L->wind_instances_drawn++;
+            }
+        }
+    }
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, bg3_u_view, view);
 }
 
 /* Hand the stock renderer its state back after a BG3 or merc pass. */
@@ -388,6 +503,7 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
                 }
             }
         }
+        if (order[pass] == BG3_KIND_TIE_NORMAL) bg3_draw_wind(L, view, planes, itimes);
     }
     for (u32 i = 0; i < L->num_trees; ++i) {
         const u8 k = L->tree[i].t->kind;

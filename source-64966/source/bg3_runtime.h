@@ -96,6 +96,23 @@ float bg3_view_dist(const float mv_row2[4], const float sphere_game[4]);
  *   F  fades, u32 per effect, F = (effect-count + 3) / 4
  *   F  merc-effect pointers, u32 per effect
  * The EE addresses are offsets into the game's memory as the port holds it. */
+/* ---- tie wind ---------------------------------------------------------------
+ * The game's *wind-work* (tie-h.gc), as the port reads it from game memory:
+ * the structure starts 4 bytes before the basic pointer. */
+typedef struct {
+    uint32_t paused, pad[3];
+    float wind_array[64][4];
+    float wind_normal[4];
+    float wind_temp[4];
+    float wind_force[64];
+    uint32_t wind_time, pad2[3];
+} Bg3WindWork;
+/* Bends one instance matrix (columns, as Bg3WindInstance) with the game's
+ * wind, the way OpenGOAL's Tie3 do_wind_math does. state holds 4 floats per
+ * wind index, kept between frames (zero at load). */
+void bg3_wind_math(uint16_t wind_idx, float *state, const Bg3WindWork *w, float stiffness,
+                   float m[4][4]);
+
 #define BG3_PC_PORT_VIFCMD 8u
 typedef struct {
     char name[128];

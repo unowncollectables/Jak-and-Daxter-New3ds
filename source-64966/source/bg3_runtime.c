@@ -141,6 +141,48 @@ const char *bg3_validate(const uint8_t *f, size_t size)
         }
         if (index_at != m->num_indices) return "merc batches do not cover the indices";
     }
+    if (h->wind_table) {
+        if (!span_ok(size, h->wind_table, sizeof(Bg3WindSet), 4)) return "wind table";
+        const Bg3WindSet *ws = BG3_AT(f, Bg3WindSet, h->wind_table);
+        if (!span_ok(size, ws->trees, (uint64_t)ws->num_trees * sizeof(Bg3WindTree), 4)) return "wind trees";
+        const Bg3WindTree *wt = BG3_AT(f, Bg3WindTree, ws->trees);
+        for (uint32_t i = 0; i < ws->num_trees; ++i) {
+            const Bg3WindTree *t = wt + i;
+            if (!t->num_verts || t->num_verts > BG3_MAX_SEGMENT_VERTS || t->num_indices % 3 ||
+                t->st_shift > 15 ||
+                !span_ok(size, t->verts, (uint64_t)t->num_verts * sizeof(Bg3Vertex), 16) ||
+                !span_ok(size, t->color_index, (uint64_t)t->num_verts * 2u, 2) ||
+                !span_ok(size, t->indices, (uint64_t)t->num_indices * 2u, 16) ||
+                !span_ok(size, t->draws, (uint64_t)t->num_draws * sizeof(Bg3WindDraw), 4) ||
+                !span_ok(size, t->groups, (uint64_t)t->num_groups * sizeof(Bg3WindGroup), 4) ||
+                !span_ok(size, t->instances, (uint64_t)t->num_instances * sizeof(Bg3WindInstance), 16) ||
+                !span_ok(size, t->nodes, (uint64_t)t->num_nodes * sizeof(Bg3Node), 16) ||
+                !span_ok(size, t->tod, t->tod_size, 16) ||
+                (uint64_t)((t->tod_colors + 3u) / 4u) * 128u != t->tod_size)
+                return "wind tree tables";
+            const uint16_t *ix = BG3_AT(f, uint16_t, t->indices);
+            for (uint32_t k = 0; k < t->num_indices; ++k)
+                if (ix[k] >= t->num_verts) return "wind index past vertices";
+            const uint16_t *ci = BG3_AT(f, uint16_t, t->color_index);
+            for (uint32_t k = 0; k < t->num_verts; ++k)
+                if (ci[k] >= t->tod_colors) return "wind colour index";
+            const Bg3WindInstance *wi = BG3_AT(f, Bg3WindInstance, t->instances);
+            for (uint32_t k = 0; k < t->num_instances; ++k)
+                if (wi[k].wind_idx >= 4096) return "wind index";
+            const Bg3WindDraw *d = BG3_AT(f, Bg3WindDraw, t->draws);
+            const Bg3WindGroup *g = BG3_AT(f, Bg3WindGroup, t->groups);
+            for (uint32_t k = 0; k < t->num_draws; ++k) {
+                if (d[k].tex >= 0 && (uint32_t)d[k].tex >= h->num_textures) return "wind texture";
+                if ((uint64_t)d[k].first_group + d[k].num_groups > t->num_groups) return "wind draw groups";
+            }
+            for (uint32_t k = 0; k < t->num_groups; ++k)
+                if (g[k].instance >= t->num_instances ||
+                    (g[k].vis_idx != 0xffffu && g[k].vis_idx >= t->num_nodes) ||
+                    g[k].num_indices % 3 ||
+                    (uint64_t)g[k].first_index + g[k].num_indices > t->num_indices)
+                    return "wind group";
+        }
+    }
     return 0;
 }
 
@@ -330,4 +372,28 @@ const char *bg3_merc_parse(const uint8_t *ee, uint32_t ee_size, uint32_t data, u
     p += (size_t)f * 32u;  /* fades, then effect pointers */
     if (p != end) return "request size";
     return 0;
+}
+
+void bg3_wind_math(uint16_t wind_idx, float *state, const Bg3WindWork *w, float stiffness,
+                   float m[4][4])
+{
+    float *v = state + 4u * wind_idx;
+    const float *work = w->wind_array[(w->wind_time + wind_idx) & 63u];
+    const float cx = 0.5f, cy = 100.0f, cz = 0.0166f, cw = -1.0f;
+    const float s18x = v[2], s18z = v[3], s17x = v[0], s17z = v[1];
+    const float f16x = work[0] - (cx * s18x + cy * s17x);
+    const float f16z = work[2] - (cx * s18z + cy * s17z);
+    const float n18x = s18x + f16x * cz, n18z = s18z + f16z * cz;
+    float n17x = s17x + n18x * cz, n17z = s17z + n18z * cz;
+    n17x = n17x < 1.f ? n17x : 1.f;
+    n17z = n17z < 1.f ? n17z : 1.f;
+    const float b27x = (n17x > cw ? n17x : cw) * stiffness;
+    const float b27z = (n17z > cw ? n17z : cw) * stiffness;
+    for (int k = 0; k < 3; ++k) {
+        m[k][0] += b27x * m[k][1];
+        m[k][2] += b27z * m[k][1];
+    }
+    if (!w->paused) {
+        v[0] = b27x; v[1] = b27z; v[2] = n18x; v[3] = n18z;
+    }
 }

@@ -216,6 +216,42 @@ tfrag3::TieTree make_tie_tree(int nnodes, int colors, int ntex) {
     vn.my_id = n;
     t.bvh.vis_nodes.push_back(vn);
   }
+  // wind: instances over the untransformed group's vertices (the first
+  // group, matrix -1, unpacks first), strips with restarts per group
+  {
+    const uint32_t g0 = t.packed_vertices.matrix_groups[0].end_vert -
+                        t.packed_vertices.matrix_groups[0].start_vert;
+    for (int i = 0; i < 5; i++) {
+      tfrag3::TieWindInstance wi;
+      for (int c = 0; c < 3; c++)
+        wi.matrix[c] = math::Vector4f((float)((int)rnd(200) - 100) / 100.f, (float)((int)rnd(200) - 100) / 100.f,
+                                      (float)((int)rnd(200) - 100) / 100.f, 0.f);
+      wi.matrix[3] = math::Vector4f((float)rnd(400000), (float)rnd(40000), (float)rnd(400000), 1.f);
+      wi.wind_idx = (uint16_t)rnd(20);
+      wi.stiffness = (float)rnd(1000) / 1000.f;
+      t.wind_instance_info.push_back(wi);
+    }
+    for (int d = 0; d < 2; d++) {
+      tfrag3::InstancedStripDraw wd;
+      wd.mode.as_int() = rng() & 0x07ffffff;
+      wd.tree_tex_id = (int)rnd(ntex);
+      for (int gi = 0; gi < 4; gi++) {
+        tfrag3::InstancedStripDraw::InstanceGroup ig;
+        ig.instance_idx = rnd(5);
+        ig.vis_idx = gi == 3 ? 0xffffffffu : rnd(nnodes);
+        size_t before = wd.vertex_index_stream.size();
+        int n = 4 + rnd(12);
+        for (int k = 0; k < n; k++) {
+          if (k && rnd(7) == 0) wd.vertex_index_stream.push_back(UINT32_MAX);
+          wd.vertex_index_stream.push_back(rnd(g0));
+        }
+        wd.vertex_index_stream.push_back(UINT32_MAX);
+        ig.num = (uint32_t)(wd.vertex_index_stream.size() - before);
+        wd.instance_groups.push_back(ig);
+      }
+      t.instanced_wind_draws.push_back(wd);
+    }
+  }
   t.colors.color_count = colors;
   t.colors.data.resize(((colors + 3) / 4) * 128);
   for (auto& b : t.colors.data) b = rnd(256);
@@ -791,6 +827,95 @@ void merc_request_checks() {
   printf("merc request: parsed as bones.gc lays it out (%u quadwords)\n", qwc);
 }
 
+// Wind trees: triangles per group against GL strip order over the
+// unpacked vertices; instances and colours carried over.
+void wind_checks(const tfrag3::Level& lev, const std::vector<uint8_t>& bg) {
+  const Bg3Header* h = bg3_header(bg.data());
+  CHECK(h->wind_table != 0);
+  if (!h->wind_table) return;
+  const Bg3WindSet* ws = BG3_AT(bg.data(), Bg3WindSet, h->wind_table);
+  CHECK(ws->num_trees == 1);  // geo 1's tree is not written with tie_geos=1
+  const Bg3WindTree* wt = BG3_AT(bg.data(), Bg3WindTree, ws->trees);
+  tfrag3::TieTree tree = lev.tie_trees[0][0];
+  tree.unpack();
+  const auto* V = BG3_AT(bg.data(), Bg3Vertex, wt->verts);
+  const auto* C = BG3_AT(bg.data(), uint16_t, wt->color_index);
+  const auto* I = BG3_AT(bg.data(), uint16_t, wt->indices);
+  const auto* D = BG3_AT(bg.data(), Bg3WindDraw, wt->draws);
+  const auto* G = BG3_AT(bg.data(), Bg3WindGroup, wt->groups);
+  const auto* W = BG3_AT(bg.data(), Bg3WindInstance, wt->instances);
+  CHECK(wt->num_draws == tree.instanced_wind_draws.size());
+  uint32_t tris = 0;
+  for (uint32_t di = 0; di < wt->num_draws; di++) {
+    const auto& d = tree.instanced_wind_draws[di];
+    CHECK(D[di].tex == d.tree_tex_id && D[di].mode == d.mode.as_int());
+    size_t at = 0;
+    uint32_t gk = 0;
+    for (const auto& g : d.instance_groups) {
+      tfrag3::MercDraw md;  // reuse the GL strip reference
+      md.first_index = 0;
+      md.index_count = g.num;
+      md.no_strip = false;
+      tfrag3::MercModelGroup tmp;
+      tmp.indices.assign(d.vertex_index_stream.begin() + at, d.vertex_index_stream.begin() + at + g.num);
+      auto want = ref_merc_tris(tmp, md);
+      at += g.num;
+      if (want.empty()) continue;
+      const Bg3WindGroup& bgp = G[D[di].first_group + gk++];
+      CHECK(bgp.instance == g.instance_idx);
+      CHECK(bgp.vis_idx == (g.vis_idx == 0xffffffffu ? 0xffff : g.vis_idx));
+      CHECK(bgp.num_indices == want.size() * 3);
+      for (size_t t = 0; t < want.size(); t++)
+        for (int c = 0; c < 3; c++) {
+          const auto& pv = tree.unpacked.vertices[want[t][c]];
+          const Bg3Vertex& q = V[I[bgp.first_index + 3 * t + c]];
+          CHECK(q.x == pv.x / 4096.f && q.y == pv.y / 4096.f && q.z == pv.z / 4096.f);
+          CHECK(C[I[bgp.first_index + 3 * t + c]] == pv.color_index);
+        }
+      tris += (uint32_t)want.size();
+    }
+    CHECK(gk == D[di].num_groups);
+  }
+  CHECK(tris == wt->num_tris);
+  CHECK(wt->num_instances == tree.wind_instance_info.size());
+  for (uint32_t i = 0; i < wt->num_instances; i++) {
+    const auto& wi = tree.wind_instance_info[i];
+    CHECK(W[i].wind_idx == wi.wind_idx && W[i].stiffness == wi.stiffness);
+    CHECK(W[i].m[3][0] == wi.matrix[3][0] / 4096.f && W[i].m[1][2] == wi.matrix[1][2]);
+  }
+  printf("wind: %u triangles over %u instances match OpenGL strip order\n", tris, wt->num_instances);
+}
+
+void upstream_do_wind_math(uint16_t i, float* v, const void* w, float s, float m[4][4]);
+
+// bg3_wind_math against OpenGOAL's Tie3 do_wind_math over many frames,
+// state carried between frames, paused and unpaused.
+void wind_math_checks() {
+  static_assert(sizeof(Bg3WindWork) == 16 + 64 * 16 + 32 + 256 + 16, "wind work layout");
+  Bg3WindWork w{};
+  std::vector<float> ours(4 * 32, 0.f), theirs(4 * 32, 0.f);
+  double worst = 0;
+  for (int frame = 0; frame < 2000; frame++) {
+    for (auto& v : w.wind_array)
+      for (auto& c : v) c = (float)((int)rnd(2001) - 1000) / 400.f;
+    w.wind_time = rng();
+    w.paused = frame % 97 == 5;
+    for (uint16_t wi = 0; wi < 32; wi++) {
+      float m1[4][4], m2[4][4];
+      for (int c = 0; c < 4; c++)
+        for (int r = 0; r < 4; r++) m1[c][r] = m2[c][r] = (float)((int)rnd(2001) - 1000) / 500.f;
+      const float st = (float)rnd(1000) / 1000.f;
+      bg3_wind_math(wi, ours.data(), &w, st, m1);
+      upstream_do_wind_math(wi, theirs.data(), &w, st, m2);
+      for (int c = 0; c < 4; c++)
+        for (int r = 0; r < 4; r++) worst = std::max(worst, (double)std::fabs(m1[c][r] - m2[c][r]));
+    }
+  }
+  for (size_t k = 0; k < ours.size(); k++) worst = std::max(worst, (double)std::fabs(ours[k] - theirs[k]));
+  printf("wind math: worst difference from OpenGOAL's do_wind_math %.3g over 2000 frames\n", worst);
+  CHECK(worst < 1e-5);
+}
+
 int self_test() {
   // --- level with textures and three detail levels, one tree past 65535 verts
   tfrag3::Level lev;
@@ -1048,6 +1173,8 @@ int self_test() {
 
   merc_checks(back, bg);
   merc_request_checks();
+  wind_checks(back, bg);
+  wind_math_checks();
 
   printf(g_fail ? "FAIL %d\n" : "ALL PASS\n", g_fail);
   return g_fail != 0;

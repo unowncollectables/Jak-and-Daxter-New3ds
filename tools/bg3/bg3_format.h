@@ -15,7 +15,7 @@
 #include <stdint.h>
 
 #define BG3_MAGIC 0x00334742u /* "BG3\0" */
-#define BG3_VERSION 4u
+#define BG3_VERSION 5u
 #define BG3_MERC_MAX_BONES 13u /* bone slots one merc batch may use (PICA uniform budget) */
 #define BG3_TFRAG3_VERSION 43u
 #define BG3_MAX_SEGMENT_VERTS 65535u /* PICA index buffers are 16-bit */
@@ -43,7 +43,7 @@ typedef struct {
     uint32_t num_trees, tree_table;
     uint32_t file_size;
     uint32_t num_merc_models, merc_model_table;  /* version 4: characters and objects */
-    uint32_t reserved;
+    uint32_t wind_table;    /* version 5: Bg3WindSet, 0 = none */
 } Bg3Header;
 
 typedef struct {
@@ -162,5 +162,45 @@ typedef struct {
     uint32_t num_tris;
     uint32_t st_shift;                    /* texture coordinates scale 2^-st_shift */
 } Bg3MercModel;             /* 116 bytes */
+
+/* ---- tie wind (swaying scenery), version 5 ------------------------------
+ * The tie instances that sway in the wind (tfrag3 TieTree's instanced wind
+ * draws). Vertices are in the prototype's own space (meters); each instance
+ * places them with its own matrix, which the game's wind (*wind-work*)
+ * bends every frame the way OpenGOAL's Tie3 do_wind_math does. Colours
+ * come from the tree's time-of-day palette, as for static tie. */
+typedef struct {
+    float m[4][4];          /* columns: x, y, z axes and translation (meters) */
+    uint16_t wind_idx, pad;
+    float stiffness;
+} Bg3WindInstance;          /* 72 bytes */
+
+typedef struct {
+    uint32_t instance;      /* index into the tree's instances */
+    uint16_t vis_idx, pad;  /* node in the tree's nodes; 0xffff = always */
+    uint32_t first_index, num_indices;   /* u16 triangle list in the tree */
+} Bg3WindGroup;             /* 16 bytes */
+
+typedef struct {
+    uint32_t mode;
+    int32_t tex;
+    uint32_t first_group, num_groups;
+} Bg3WindDraw;              /* 16 bytes */
+
+typedef struct {
+    uint32_t num_verts, verts;           /* Bg3Vertex, meters, prototype space */
+    uint32_t color_index;                /* uint16_t[num_verts] */
+    uint32_t num_indices, indices;       /* uint16_t */
+    uint32_t num_draws, draws;
+    uint32_t num_groups, groups;
+    uint32_t num_instances, instances;
+    uint32_t num_nodes, nodes;           /* Bg3Node, for vis_idx */
+    uint32_t tod_colors, tod, tod_size;  /* tfrag3::PackedTimeOfDay bytes */
+    uint32_t st_shift, num_tris;
+} Bg3WindTree;              /* 72 bytes */
+
+typedef struct {
+    uint32_t num_trees, trees;           /* Bg3WindTree */
+} Bg3WindSet;
 
 #endif
