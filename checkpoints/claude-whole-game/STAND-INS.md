@@ -58,15 +58,19 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
 
 - Ground, placed scenery and grass (items 6, 12 to 14): a general
   replacement for every level (`JAK_BG3`, `JAK_BG3_LEVELS`, on in
-  `build.sh`), tested against OpenGOAL's own code.
+  `build.sh`), tested against OpenGOAL's own code. Swaying scenery bends
+  with the game's own wind (`*wind-work*`), matching OpenGOAL's wind maths
+  exactly.
 - Characters and objects (items 7, 12, 13): the game's own merc path
   (`JAK_MERC`, off in `build.sh` until its own test). The port now runs
   the game's foreground engines and bone step where its draw tail runs
   (Geyser Rock, Sentinel Beach, Sandover) and draws every merc model the
   game asks for, from the level's own art groups and `GAME.bg3`. The
   older per-actor drawers step aside for any model the game draws.
-  Still open within this item: levels after Sentinel Beach (the port runs
-  no draw tail there yet), mercneric effects, eyes, animated textures,
+  Jak's and Daxter's eyes use the eye textures the game itself draws.
+  `JAK_LEVEL_ACTORS` (off until tested) gives Sandover and the levels
+  after the Beach the game's own actor updates and draw tail.
+  Still open within this item: other models' eyes, mercneric effects, animated textures,
   envmap passes, vertex-modifying effects (blerc, ripple), shadows, fog.
 - Enemies, sky, shadows, particles, water and music are still open.
 
@@ -91,6 +95,12 @@ merc path took:
 | Mercneric (generic) | part of 7, 12, 13, 15 | `generic-merc-init-asm`, `generic-merc-execute-asm`, `mercneric-convert`, and the `generic-*` light and DMA helpers |
 
 Music (11) is separate: the IOP sound sequencer.
+
+The port's GOAL calling convention, from `tools/opengoal/armv6-goalc-target.patch`:
+arguments in r0 to r7, the process in r9, the memory base in r10, the
+symbol table in r11, results in r0. A bridge that runs OpenGOAL's own
+mips2c functions on the port maps those to the function's a0 to a3, t0 to
+t3, s6 and s7, and maps its calls back the same way.
 
 ## Not yet counted
 
