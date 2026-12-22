@@ -24,6 +24,9 @@
  * Included from main.c after native-merc.inc (or native-bg3.inc).
  */
 #if JAK_SPRITE
+#ifndef JAK_TEX_UPLOAD
+#define JAK_TEX_UPLOAD 0
+#endif
 #include "sprite3_shbin.h"
 #include "sprite_math.h"
 
@@ -166,11 +169,13 @@ static const C3D_Tex *sprite_texture(u64 tex0)
 
 /* The texture pool's near and common segments (in 256-byte blocks). The
  * game re-uploads them all through the frame (level pages, the start-menu
- * HUD page), from the draw hook the port does not run yet, so the port's
- * VRAM model does not hold what the PS2 would have there when the sprite
- * bucket draws. Sprites textured from them are skipped and counted rather
- * than drawn with whatever page was there last. Permanent pages (effects,
- * the gameplay HUD) live outside both. */
+ * HUD page) from the draw hook. Without JAK_TEX_UPLOAD the port does not
+ * run those uploads, so its VRAM model does not hold what the PS2 would
+ * have there when the sprite bucket draws: sprites textured from them are
+ * skipped and counted rather than drawn with whatever page was there last.
+ * With it, the VRAM model holds the frame's last uploads, which is what the
+ * PS2 holds at the sprite bucket (the common-page bucket comes just before
+ * it). Permanent pages (effects, the gameplay HUD) live outside both. */
 static u32 sprite_shared_lo[2], sprite_shared_hi[2];
 static void sprite_read_pool(void)
 {
@@ -320,7 +325,8 @@ static void sprite_build(SpriteVtx *vb, float hud_ox, float hud_oy, float hud_sx
                 last_tex0 = sprite_gs.tex0;
                 const u32 tbp = (u32)(sprite_gs.tex0 & 0x3FFF), cbp = (u32)((sprite_gs.tex0 >> 37) & 0x3FFF);
                 const u32 psm = (u32)((sprite_gs.tex0 >> 20) & 0x3F);
-                if (sprite_in_shared(tbp) || ((psm == 0x13 || psm == 0x14) && sprite_in_shared(cbp))) {
+                if (!JAK_TEX_UPLOAD &&
+                    (sprite_in_shared(tbp) || ((psm == 0x13 || psm == 0x14) && sprite_in_shared(cbp)))) {
                     sprite_stats.shared_vram++;
                     last_tex = NULL;
                 } else

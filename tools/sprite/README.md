@@ -12,6 +12,10 @@
   world project back to the screen pixels the sprite VU1 program gives
   (OpenGOAL's `sprite3_3d.vert` is the model), 3d corners follow the
   sprite's quaternion, and the fade, scale clamp and HUD hvdf choice.
+- `tex_upload_test.c` runs `gs_ps2.c` with `JAK_TEX_UPLOAD` on chains of
+  the draw hook's pc-port texture packets and checks that VRAM ends up
+  holding the last upload of each region, that an upload a later one
+  overwrites is skipped, and that unchanged uploads are not copied again.
 
 Nothing here runs on the 3DS. The renderer itself (`native-sprite.inc`)
-is compile-checked only.
+and the draw-tail steps are compile-checked only.

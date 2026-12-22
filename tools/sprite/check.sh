@@ -11,3 +11,6 @@ cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_SPRITE=1 -D
 "$out/vif_capture_test"
 cc -std=gnu2x -O1 -Wall -Wextra -I"$src" "$here/sprite_math_test.c" -lm -o "$out/sprite_math_test"
 "$out/sprite_math_test"
+cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_TEX_UPLOAD=1 -DJAK_SPRITE=1 -DJAK_MERC=1 -DJAK_WITNESS=0 \
+  "$here/tex_upload_test.c" "$src/gs_ps2.c" -o "$out/tex_upload_test"
+"$out/tex_upload_test"

@@ -85,8 +85,12 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   0.07 px). Still open within this item: fog on world sprites, mipmaps,
   the distortion (heat haze) sprites, blend weights above 1.0, and the
   draw hook's per-frame texture uploads (level pages, the start-menu HUD
-  page): sprites textured from the shared VRAM segments those fill are
-  skipped and counted, not drawn wrong. With both `JAK_SPRITE` and
+  page) when `JAK_TEX_UPLOAD` is off: sprites textured from the shared
+  VRAM segments those fill are then skipped and counted, not drawn wrong.
+  `JAK_TEX_UPLOAD` (off until tested) runs those uploads, the game's own
+  `add-tex-to-dma!` and `upload-one-common!`, and applies them to the
+  port's VRAM model, so those sprites, and the GS raster path's 2D, see
+  the textures the PS2 would. With both `JAK_SPRITE` and
   `JAK_MIPS2C` on, the eco-vent and pickup-flash stand-in
   (`native-source-training-eco-effects.inc`) steps aside too.
 - Enemies, sky, shadows, water and music are still open.

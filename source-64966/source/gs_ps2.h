@@ -64,6 +64,14 @@ extern gs_merc_req gs_merc_reqs[GS_MAX_MERC_REQ];
 extern uint32_t gs_merc_req_count, gs_merc_req_dropped;
 #endif
 
+#if (defined(JAK_SPRITE) && JAK_SPRITE) || (defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD)
+#define GS_PAGE_STAMPS 1
+/* Highest upload number that wrote any 8 KiB VRAM page in the range. */
+uint32_t gs_vram_range_stamp(uint32_t byte_addr, uint32_t bytes);
+#else
+#define GS_PAGE_STAMPS 0
+#endif
+
 #if defined(JAK_SPRITE) && JAK_SPRITE
 /* The game's sprite chunks (sprite.gc sprite-add-2d/3d/shadow-chunk), as
  * VU1 saw them when each MSCAL started program 3 (2d group 0), 109 (2d
@@ -84,12 +92,17 @@ extern gs_sprite_chunk gs_sprite_chunks[GS_MAX_SPRITE_CHUNKS];
 extern gs_sprite_ctx gs_sprite_ctxs[GS_MAX_SPRITE_CTX];
 extern uint32_t gs_sprite_count, gs_sprite_chunk_count, gs_sprite_ctx_count;
 extern uint32_t gs_sprite_dropped, gs_sprite_bad_header, gs_sprite_masked_unpacks;
-/* Highest upload number that wrote any 8 KiB VRAM page in the range. */
-uint32_t gs_vram_range_stamp(uint32_t byte_addr, uint32_t bytes);
 /* The GS XYOFFSET in pixels: window position of the frame's top left. */
 void gs_screen_offset(float* x, float* y);
 #endif
 
+#if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
+/* The draw hook's texture uploads in the last chain: packets seen, pages
+ * copied, kept (still resident), covered (overwritten later in the same
+ * chain), dropped (over the limit) and bad. */
+extern uint32_t gs_tex_uploads_seen, gs_tex_uploads_copied, gs_tex_uploads_kept, gs_tex_uploads_covered,
+    gs_tex_uploads_dropped, gs_tex_uploads_bad;
+#endif
 /* VRAM the GS model draws textures from (lazily allocated). */
 uint8_t* gs_vram(void);
 extern uint32_t gs_vram_gen;               /* bumps on every VRAM upload */

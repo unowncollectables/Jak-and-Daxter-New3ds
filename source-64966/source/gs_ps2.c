@@ -15,7 +15,7 @@
 static uint8_t* vram;
 static uint8_t vram_page_written[GS_VRAM_BYTES / 8192u];
 uint32_t gs_vram_gen;
-#if defined(JAK_SPRITE) && JAK_SPRITE
+#if GS_PAGE_STAMPS
 /* The upload (gs_vram_gen) that last wrote each 8 KiB page, so a decoded
  * texture can tell whether its pages changed since it was decoded. */
 static uint32_t vram_page_stamp[GS_VRAM_BYTES / 8192u];
@@ -29,7 +29,7 @@ uint32_t gs_vram_range_stamp(uint32_t byte_addr, uint32_t bytes)
 #endif
 static inline void vram_mark(uint32_t byte_addr)
 {
-#if defined(JAK_SPRITE) && JAK_SPRITE
+#if GS_PAGE_STAMPS
 	if (byte_addr < GS_VRAM_BYTES) vram_page_stamp[byte_addr / 8192u] = gs_vram_gen;
 #endif
 	if (byte_addr < GS_VRAM_BYTES && !vram_page_written[byte_addr / 8192u])
@@ -741,10 +741,112 @@ gs_merc_req gs_merc_reqs[GS_MAX_MERC_REQ];
 uint32_t gs_merc_req_count, gs_merc_req_dropped;
 #endif
 
+#if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
+/* The texture uploads of the game's draw hook (texture.gc upload-vram-pages
+ * under PC_PORT): a cnt packet, VIF pc-port then 3, whose quadword holds
+ * the texture page and the mode. Kept in chain order and applied after the
+ * chain, as the GS VRAM would stand when the last bucket draws: an upload
+ * that a later one in the same frame overwrites completely is skipped, and
+ * one whose pages still hold what it put there last frame is not copied
+ * again. */
+#define GS_MAX_TEX_UPLOADS 64
+typedef struct { uint32_t page, id, data, lo, hi; int32_t mode; } gs_tex_upload;
+static gs_tex_upload gs_tex_up[GS_MAX_TEX_UPLOADS];
+static uint32_t gs_tex_up_n;
+uint32_t gs_tex_uploads_seen, gs_tex_uploads_copied, gs_tex_uploads_kept, gs_tex_uploads_covered,
+    gs_tex_uploads_dropped, gs_tex_uploads_bad;
+typedef struct { uint32_t page, id, data, lo, hi, stamp; int32_t mode; } gs_tex_resident;
+#define GS_TEX_RESIDENT 32
+static gs_tex_resident gs_tex_res[GS_TEX_RESIDENT];
+static uint32_t gs_tex_res_next;
+
+/* The VRAM bytes gs_texture_page_upload writes for (page, mode). */
+static int tex_upload_range(const uint8_t* ee, uint32_t ee_size, uint32_t page, int32_t mode,
+                            uint32_t* lo, uint32_t* hi, uint32_t* data)
+{
+	if (page < 4 || page + 64 > ee_size) return 0;
+	const uint32_t seg = page + 24u;
+	uint32_t total;
+	if (mode == -2) total = ee_word(ee, ee_size, seg + 4) + ee_word(ee, ee_size, seg + 16);
+	else if (mode == -1) total = ee_word(ee, ee_size, page + 20);
+	else if (mode >= 0 && mode <= 2) total = ee_word(ee, ee_size, seg + 12u * (uint32_t)mode + 4);
+	else return 0;
+	const uint32_t start = mode > 0 ? (uint32_t)mode : 0u;
+	const uint32_t dest_words = ee_word(ee, ee_size, seg + 12u * start + 8);
+	const uint32_t rows = ((total / 64u + 63u) / 64u) * 32u;
+	*lo = (dest_words >> 6) * 256u;
+	*hi = *lo + rows * 512u;
+	*data = ee_word(ee, ee_size, seg + 12u * start);
+	return *hi > *lo;
+}
+
+static gs_tex_upload gs_tex_last[GS_MAX_TEX_UPLOADS];
+static uint32_t gs_tex_last_n, gs_tex_last_stamp;
+
+static uint32_t tex_uploads_stamp(void)
+{
+	uint32_t st = 0;
+	for (uint32_t i = 0; i < gs_tex_up_n; i++)
+	{
+		const uint32_t x = gs_vram_range_stamp(gs_tex_up[i].lo, gs_tex_up[i].hi - gs_tex_up[i].lo);
+		if (x > st) st = x;
+	}
+	return st;
+}
+
+static void tex_uploads_apply(const uint8_t* ee, uint32_t ee_size)
+{
+	/* The same uploads as last frame, and nothing has written their VRAM
+	 * since: it already holds what they would put there. */
+	if (gs_tex_up_n && gs_tex_up_n == gs_tex_last_n &&
+	    !memcmp(gs_tex_up, gs_tex_last, gs_tex_up_n * sizeof(gs_tex_upload)) &&
+	    tex_uploads_stamp() == gs_tex_last_stamp)
+	{
+		gs_tex_uploads_kept += gs_tex_up_n;
+		gs_tex_up_n = 0;
+		return;
+	}
+	for (uint32_t i = 0; i < gs_tex_up_n; i++)
+	{
+		const gs_tex_upload* u = &gs_tex_up[i];
+		int covered = 0;
+		for (uint32_t j = i + 1; j < gs_tex_up_n && !covered; j++)
+			covered = gs_tex_up[j].lo <= u->lo && gs_tex_up[j].hi >= u->hi;
+		if (covered) { gs_tex_uploads_covered++; continue; }
+		gs_tex_resident* r = NULL;
+		for (uint32_t k = 0; k < GS_TEX_RESIDENT; k++)
+			if (gs_tex_res[k].page == u->page && gs_tex_res[k].mode == u->mode && gs_tex_res[k].id == u->id &&
+			    gs_tex_res[k].data == u->data && gs_tex_res[k].lo == u->lo && gs_tex_res[k].hi == u->hi)
+				r = &gs_tex_res[k];
+		if (r && r->stamp && gs_vram_range_stamp(u->lo, u->hi - u->lo) == r->stamp)
+		{
+			gs_tex_uploads_kept++;
+			continue;
+		}
+		gs_texture_page_upload(ee, ee_size, u->page, u->mode);
+		gs_tex_uploads_copied++;
+		if (!r)
+		{
+			r = &gs_tex_res[gs_tex_res_next];
+			gs_tex_res_next = (gs_tex_res_next + 1u) % GS_TEX_RESIDENT;
+		}
+		r->page = u->page; r->mode = u->mode; r->id = u->id; r->data = u->data; r->lo = u->lo; r->hi = u->hi;
+		r->stamp = gs_vram_range_stamp(u->lo, u->hi - u->lo);
+	}
+	memcpy(gs_tex_last, gs_tex_up, gs_tex_up_n * sizeof(gs_tex_upload));
+	gs_tex_last_n = gs_tex_up_n;
+	gs_tex_last_stamp = tex_uploads_stamp();
+	gs_tex_up_n = 0;
+}
+#endif
+
 void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_frame* out)
 {
 #if defined(JAK_MERC) && JAK_MERC
 	gs_merc_req_count = 0;
+#endif
+#if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
+	gs_tex_up_n = 0;
 #endif
 #if defined(JAK_SPRITE) && JAK_SPRITE
 	gs_sprite_count = gs_sprite_chunk_count = gs_sprite_ctx_count = 0;
@@ -786,6 +888,29 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 		{
 		case 0: feed_qwords(ee, ee_size, addr, qwc); next = 0; break;          /* refe */
 		case 1: /* cnt */
+#if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
+			if (((ee_word(ee, ee_size, tag + 8) >> 24) & 0x7Fu) == 8u && ee_word(ee, ee_size, tag + 12) == 3u &&
+			    qwc == 1u)
+			{
+				gs_tex_uploads_seen++;
+				const uint32_t page = ee_word(ee, ee_size, tag + 16);
+				const int32_t mode = (int32_t)ee_word(ee, ee_size, tag + 24);
+				uint32_t lo, hi, data;
+				if (mode != -3 && !tex_upload_range(ee, ee_size, page, mode, &lo, &hi, &data)) gs_tex_uploads_bad++;
+				else if (mode != -3)
+				{
+					if (gs_tex_up_n < GS_MAX_TEX_UPLOADS)
+					{
+						gs_tex_upload* u = &gs_tex_up[gs_tex_up_n++];
+						u->page = page; u->mode = mode; u->id = ee_word(ee, ee_size, page + 8);
+						u->data = data; u->lo = lo; u->hi = hi;
+					}
+					else gs_tex_uploads_dropped++;
+				}
+				next = tag + 32;
+				break;
+			}
+#endif
 #if defined(JAK_MERC) && JAK_MERC
 			/* pc-merc-draw-request (bones.gc): VIF1 cmd pc-port. Its payload
 			 * is for the port's merc renderer, not VIF commands. */
@@ -818,6 +943,9 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 		}
 		tag = next;
 	}
+#if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
+	tex_uploads_apply(ee, ee_size);
+#endif
 }
 
 /* A bare GIF packet (tag + data, ending at the EOP tag), as the kernel's

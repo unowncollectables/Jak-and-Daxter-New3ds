@@ -186,6 +186,54 @@ static void source_merc_foreground(uint32_t pp,uint32_t symtab)
 }
 #endif
 
+#if JAK_TEX_UPLOAD
+/* The texture-upload part of real-main-draw-hook (drawable.gc), in its
+ * order, with the enable mask it copies from *texture-enable-user-menu*:
+ * every active level's tfrag (1), pris (2), shrub (4), then alpha (8) with
+ * the first common page in the common-page mask, then water (16). The game's
+ * add-tex-to-dma! and upload-one-common! send their uploads to the texture
+ * buckets as pc-port packets, which gs_ps2.c applies. */
+static void source_texture_upload_step(uint32_t pp,uint32_t symtab)
+{
+    static uint32_t add,common,pool_t,level_t,group_t;
+    if(!add){
+        add=gk_func_value("(method add-tex-to-dma! texture-pool)");
+        common=gk_func_value("(method upload-one-common! texture-pool)");
+        pool_t=gk_type_offset("texture-pool");
+        level_t=gk_type_offset("level");
+        group_t=gk_type_offset("level-group");
+    }
+    if(!add||!common||!pool_t||!level_t||!group_t)return;
+    /* method table slots: add-tex-to-dma! is method 14, upload-one-common! 21 */
+    if(source_vs_word(pool_t+16u+4u*14u)!=add||source_vs_word(pool_t+16u+4u*21u)!=common)return;
+    const uint32_t pool=gk_sym_value("*texture-pool*"),group=gk_sym_value("*level*");
+    if(!source_vs_span(pool,32)||source_vs_word(pool-4)!=pool_t||
+       !source_vs_span(group,0x60u+3u*0xa30u)||source_vs_word(group-4)!=group_t)return;
+    const uint32_t length=source_vs_word(group);
+    if(length>3u)return;
+    const uint32_t mask=gk_sym_value("*texture-enable-user-menu*");
+    const uint32_t active=source_lv_symbol("active");
+    const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
+    const uint32_t level0=group+0x60u;
+    static const uint32_t bits[5]={1u,2u,4u,8u,16u};
+    for(uint32_t kind=0;kind<5u;++kind){
+        if(!(mask&bits[kind]))continue;
+        bool uploaded_common=false;
+        for(uint32_t i=0;i<length;++i){
+            const uint32_t lev=group+0x60u+0xa30u*i;
+            if(source_vs_word(lev-4)!=level_t||source_vs_word(lev+16u)!=active)continue;
+            (void)gk_call3((const void *)(uintptr_t)(uint32_t)(ee+add),gk_ee_base,pp,symtab,pool,lev,kind);
+            if(kind==3u&&!uploaded_common){
+                (void)gk_call2((const void *)(uintptr_t)(uint32_t)(ee+common),gk_ee_base,pp,symtab,pool,level0);
+                uploaded_common=true;
+            }
+        }
+        if(kind==3u&&!uploaded_common)
+            (void)gk_call2((const void *)(uintptr_t)(uint32_t)(ee+common),gk_ee_base,pp,symtab,pool,level0);
+    }
+}
+#endif
+
 #if JAK_SPRITE
 /* The sprite part of real-main-draw-hook (drawable.gc): when the sprite
  * renderer bit is set in the enable mask the hook copies from
@@ -218,6 +266,9 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
     if(!level||symtab!=GK_SYMTAB_OFF)return GK_SYMTAB_OFF;
 #if JAK_MERC
     source_merc_foreground(pp,symtab);
+#endif
+#if JAK_TEX_UPLOAD
+    source_texture_upload_step(pp,symtab);
 #endif
 #if JAK_SPRITE
     source_sprite_step(pp,symtab);

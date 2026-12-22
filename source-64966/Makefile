@@ -99,6 +99,9 @@ endif
 ifeq ($(JAK_SPRITE),1)
 CFLAGS += -DJAK_SPRITE=1
 endif
+ifeq ($(JAK_TEX_UPLOAD),1)
+CFLAGS += -DJAK_TEX_UPLOAD=1
+endif
 # JAK_MIPS2C: OpenGOAL's own mips2c helpers, prebuilt by
 # ../tools/mips2c-gk/check.sh (ARM_CXX=devkitARM g++) into libmips2c_gk.a
 ifeq ($(JAK_MIPS2C),1)
