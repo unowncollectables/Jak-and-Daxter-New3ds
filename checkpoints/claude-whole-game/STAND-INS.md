@@ -70,6 +70,28 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   envmap passes, vertex-modifying effects (blerc, ripple), shadows, fog.
 - Enemies, sky, shadows, particles, water and music are still open.
 
+## What each remaining renderer needs (Dec 22)
+
+Each of the game's own renderers comes back in the same three steps the
+merc path took:
+
+1. Native versions of the game's helper functions that the port still
+   leaves as gap stubs (`gk_gapfns.h`), from OpenGOAL's C++ versions in
+   `game/mips2c/jak1_functions/`.
+2. The port's draw tail calls the game's own step for it, in
+   `real-main-draw-hook`'s order.
+3. A 3DS renderer for what that step sends, like `native-merc.inc`.
+
+| Renderer | Stand-in items | Gap functions to port first |
+|---|---|---|
+| Sprites and particles | 8 | `particle-adgif`, `sp-launch-particles-var` |
+| Sky | 5 | `render-sky-tng`, `render-sky-quad`, `render-sky-tri`, `init-sky-regs`, `set-sky-vf23-value`, `set-sky-vf27` |
+| Water | 10 | `ocean-generate-verts`, `ocean-interp-wave`, `render-ocean-quad`, `init-ocean-far-regs` |
+| Shadows | 9 | `shadow-execute`, `shadow-xform-verts` |
+| Mercneric (generic) | part of 7, 12, 13, 15 | `generic-merc-init-asm`, `generic-merc-execute-asm`, `mercneric-convert`, and the `generic-*` light and DMA helpers |
+
+Music (11) is separate: the IOP sound sequencer.
+
 ## Not yet counted
 
 - Which actor types each level actually spawns. That needs the level DGOs,
