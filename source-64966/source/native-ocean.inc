@@ -103,7 +103,7 @@ static int ocean_vu1_hook(int bucket, uint32_t ofst, void *vu_mem, uint32_t prog
     return 0;
 }
 
-typedef struct { float p[4]; float t[2]; u8 c[4]; } OceanVtx;
+typedef struct { float p[4]; float t[2]; u8 c[4]; float fog[2]; } OceanVtx;
 #define OCEAN_MAX_TRIS GS_MAX_OCEAN_TRIS
 static shaderProgram_s ocean_program;
 static DVLB_s *ocean_dvlb;
@@ -305,6 +305,10 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
             o[k].t[0] = v->s / q;
             o[k].t[1] = v->t / q;
             o[k].c[0] = v->r; o[k].c[1] = v->g; o[k].c[2] = v->b; o[k].c[3] = v->a;
+            /* the GS mixes in FOGCOL by (255 - F) / 255 when PRIM FGE is set,
+               as OpenGOAL's direct renderer does (fog = 255 - F) */
+            o[k].fog[0] = (float)(255u - v->f) / 255.f;
+            o[k].fog[1] = 0.5f;
         }
         if (!ok) continue;
         ocean_src[out++] = (u16)i;
@@ -319,9 +323,13 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
     AttrInfo_AddLoader(ai, 0, GPU_FLOAT, 4);
     AttrInfo_AddLoader(ai, 1, GPU_FLOAT, 2);
     AttrInfo_AddLoader(ai, 2, GPU_UNSIGNED_BYTE, 4);
+    AttrInfo_AddLoader(ai, 3, GPU_FLOAT, 2);
     C3D_BufInfo *bi = C3D_GetBufInfo();
     BufInfo_Init(bi);
-    BufInfo_Add(bi, vb, sizeof(OceanVtx), 3, 0x210);
+    BufInfo_Add(bi, vb, sizeof(OceanVtx), 4, 0x3210);
+#if JAK_FOG
+    fog_frame();
+#endif
     C3D_CullFace(GPU_CULL_NONE);
     C3D_AlphaTest(false, GPU_ALWAYS, 0);
 
@@ -351,6 +359,9 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
         }
         if (draw) {
             ocean_texenv(tme, tfx, (st->tex0 >> 34) & 1u);
+#if JAK_FOG
+            fog_stage((st->prim >> 5) & 1u);
+#endif
             if (!ocean_blend(abe, st->alpha)) ocean_stats.blend_other += n;
             /* FRAME_1 FBMSK: whole channels only */
             const u32 fbmsk = (u32)(st->frame >> 32);
@@ -397,6 +408,9 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
     C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
     C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
     C3D_TexEnvInit(C3D_GetTexEnv(1));
+#if JAK_FOG
+    C3D_TexBind(1, NULL);
+#endif
     source_original_rgb_active = false;
     source_lake_color_active = false;
     applied_state = 0xFFFFFFFFu;

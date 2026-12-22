@@ -7,13 +7,16 @@
 .constf k(0.00392156862745098, 0.0, 0.0, 0.0)
 .out outpos position
 .out outtc0 texcoord0
+.out outtc1 texcoord1
 .out outclr color
 .alias inpos v0
 .alias intex v1
 .alias inclr v2
+.alias infog v3
 .proc main
     mov outpos, inpos
     mov outtc0, intex
+    mov outtc1, infog            ; GS fog (ocean, JAK_FOG): (255 - F) / 255
     mul outclr, k.xxxx, inclr
     end
 .end

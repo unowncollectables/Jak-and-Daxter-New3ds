@@ -7925,6 +7925,10 @@ static bool source_training_endpoint_plan(unsigned,unsigned,const C3D_Mtx *,cons
 #if JAK_MERC && !JAK_BG3
 #error JAK_MERC needs JAK_BG3 (merc models live in the BG3 files)
 #endif
+#if JAK_FOG
+static bool source_vs_span(u32 p,size_t n);
+#include "native-fog.inc"
+#endif
 #if JAK_SPRITE
 static bool source_vs_span(u32 p,size_t n);
 static u32 source_vs_word(u32 p);
