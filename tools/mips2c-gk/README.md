@@ -46,7 +46,8 @@ The 3DS side is wired behind `JAK_MIPS2C` (off in `build.sh`):
   `JAK_MIPS2C=1`, stopping with a message if it is missing.
 - `gklite.c` answers `gk_m2c_symbol_cell` from its symbol table and, before
   binding the gap stubs, binds `gk_m2c_entry_N` for each function the
-  library registers (`particle-adgif`, `sp-launch-particles-var`), so the
+  library registers (`particle-adgif`, `sp-launch-particles-var`,
+  `sp-process-block-2d`, `sp-process-block-3d`), so the
   game's own particle launcher runs instead of a stub.
 
 Still to do before particles show: run the game's own sprite step in the

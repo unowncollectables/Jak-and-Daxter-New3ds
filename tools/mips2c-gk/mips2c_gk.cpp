@@ -74,6 +74,8 @@ GkSymRef intern_from_c(const char* name) {
 namespace Mips2C::jak1 {
 namespace particle_adgif { void link(); }
 namespace sp_launch_particles_var { void link(); }
+namespace sp_process_block_2d { void link(); }
+namespace sp_process_block_3d { void link(); }
 }  // namespace Mips2C::jak1
 
 extern "C" int gk_m2c_init(void) {
@@ -87,6 +89,8 @@ extern "C" int gk_m2c_init(void) {
   }
   Mips2C::jak1::particle_adgif::link();
   Mips2C::jak1::sp_launch_particles_var::link();
+  Mips2C::jak1::sp_process_block_2d::link();
+  Mips2C::jak1::sp_process_block_3d::link();
   gk_logf("MIPS2C ready functions=%d stack=%08lx", g_nfuncs, (unsigned long)g_stack_base);
   return g_nfuncs;
 }
