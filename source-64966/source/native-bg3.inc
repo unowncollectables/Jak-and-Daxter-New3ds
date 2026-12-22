@@ -185,6 +185,9 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
     L->choice = malloc((size_t)(L->max_nodes ? L->max_nodes : 1) * h->num_trees);
     if (!L->vis || !L->choice) { bg3_unload_level(L); return false; }
     snprintf(L->name, sizeof L->name, "%s", level);
+    /* fread wrote the file through the CPU cache; the GPU reads vertices,
+       indices and textures straight from it, so write it back first. */
+    GSPGPU_FlushDataCache(L->file, (u32)L->size);
     L->loaded = true;
     unsigned unlinked = 0;
     for (u32 i = 0; i < L->num_trees; ++i) unlinked += !L->tree[i].drawable;
