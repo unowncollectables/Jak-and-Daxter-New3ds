@@ -12,7 +12,11 @@ static uint32_t source_training_draw_hook_level(void)
         source_vs_word(gi)!=source_lv_symbol("play")||!source_vs_span(level,48)||
         source_vs_word(level-4)!=level_t||
         (source_vs_word(level)!=source_lv_symbol("training")&&source_vs_word(level)!=source_lv_symbol("beach")&&
-         source_vs_word(level)!=source_lv_symbol("village1"))||
+         source_vs_word(level)!=source_lv_symbol("village1")
+#if JAK_LEVEL_ACTORS
+         &&!source_bg3_level_name(source_vs_word(level))
+#endif
+         )||
         source_vs_word(level+16)!=source_lv_symbol("active"))return 0;
     /* Training becomes active before the stock new-game target continues.
      * Do not attach the supplementary actor/touch dispatch while that
@@ -189,12 +193,18 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
 #if JAK_MERC
     source_merc_foreground(pp,symtab);
 #endif
+#if !JAK_LEVEL_ACTORS
     /* Sandover gets only the same authored eye DMA submission. Never
      * run the extra Training/Beach contact or actor pass in Sandover. */
     if(source_vs_word(level)==source_lv_symbol("village1")){
         source_training_eye_dma(pp,symtab);
         return GK_SYMTAB_OFF;
     }
+#endif
+    /* With JAK_LEVEL_ACTORS, Sandover and every level after Sentinel Beach
+     * run the same tail of the game's real-main-draw-hook: touching-list
+     * events, then the game's own actors-update (births, kills, budgets). */
+    const bool training=source_vs_word(level)==source_lv_symbol("training");
     const uint32_t group=gk_sym_value("*level*"), gt=gk_type_offset("level-group");
     const uint32_t t=gk_type_offset("touching-list"),list=gk_sym_value("*touching-list*");
     const uint32_t actors=gk_func_value("(method actors-update level-group)");
@@ -216,7 +226,7 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
                 (unsigned long)pp,(unsigned long)actors,(unsigned long)send,(unsigned long)release);
     }
     const bool beach=source_vs_word(level)==source_lv_symbol("beach");
-    if(!beach)guide_touch(level,list);
+    if(training)guide_touch(level,list);
     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+send),gk_ee_base,pp,symtab,list);
     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+release),gk_ee_base,pp,symtab,list);
     /* The stock debug switch skips optional compaction, while retaining
@@ -226,7 +236,7 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
     const uint32_t compact=gk_sym_value("*compact-actors*");
     if(compact&&compact!=GK_SYMTAB_OFF)gk_set_sym_value("*compact-actors*",GK_SYMTAB_OFF);
     const uint32_t scope=beach?gk_source_scope_beach_actor_births(level):0;
-    const uint32_t sample=beach?0:jak_actor_work_sample(source_training_previous_work);
+    const uint32_t sample=training?jak_actor_work_sample(source_training_previous_work):0;
     const uint32_t slot=sample?source_training_begin_feedback(sample):0;
     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+actors),gk_ee_base,pp,symtab,group);
     if(slot)source_training_end_feedback(slot,sample);

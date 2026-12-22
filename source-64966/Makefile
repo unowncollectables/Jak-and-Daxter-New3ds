@@ -93,6 +93,9 @@ endif
 ifeq ($(JAK_MERC),1)
 CFLAGS += -DJAK_MERC=1
 endif
+ifeq ($(JAK_LEVEL_ACTORS),1)
+CFLAGS += -DJAK_LEVEL_ACTORS=1
+endif
 ifeq ($(JAK_NATIVE_D24),1)
 CFLAGS += -DJAK_NATIVE_D24=1
 endif

@@ -7895,6 +7895,9 @@ static uint32_t source_money_level;
 typedef struct { unsigned first,n; } TrainingEndpointSpan;
 static bool source_training_endpoint_plan(unsigned,unsigned,const C3D_Mtx *,const SourceRangePlanes *,TrainingEndpointSpan *);
 #endif
+#if JAK_LEVEL_ACTORS && !JAK_BG3_LEVELS
+#error JAK_LEVEL_ACTORS needs JAK_BG3_LEVELS (the levels it covers)
+#endif
 #if JAK_MERC && !JAK_BG3
 #error JAK_MERC needs JAK_BG3 (merc models live in the BG3 files)
 #endif
