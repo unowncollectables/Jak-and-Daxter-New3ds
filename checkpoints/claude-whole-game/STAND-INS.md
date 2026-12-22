@@ -1,0 +1,60 @@
+# Jak New 3DS: what runs as the original, what is missing, what is a stand-in
+
+Read from `source-64965/` (64964 plus PR 15) on Dec 22, 2026. Code reading
+only: nothing here was run, and the actor census per level still needs the
+level data (see "Not yet counted"). Ordered the way a player meets things.
+
+## How the port is built today
+
+The game's own GOAL code runs on gk-lite: game logic, actors, collision,
+cameras, progress menu, saves and level loading are the original code.
+Drawing is not. The PS2 draws through VU1 microcode renderers (tfrag, tie,
+shrub, merc, generic, sprite, ocean, sky, shadow). Those renderers are not
+translated. Instead the port reads live game state and draws pre-converted
+copies of the game's own models and terrain (`.j3dl` / `.j3dm` / `.j3da`
+files built on the owner's PC) with hand-written C drawers, one per scene
+and one per actor type. Anything without a drawer is invisible. That one
+choice is the cause of most entries below. The real fix for all of them
+together is the VU1 translator designed in `phase1/b84-lanes/` (lanes 4 to
+6): run the game's own DMA chains through ARM ports of the renderers, so
+every level and actor draws from the game's own data.
+
+## List
+
+| # | Where | What the port does | Cause | Real fix |
+|---|---|---|---|---|
+| 1 | Boot, title | Title flyover drawn by `native-startup-picture.inc` / `native-startup-coast.inc` from owner-prepared assets, camera and actors read from the live pre-menu STR | No tfrag/merc renderer | General renderer draws the title scene the game itself sets up |
+| 2 | Level loads | `loadProgress()` can draw a port-made "LOADING" bar on both screens. Suppressed for the native scene loads (`source_load_original_scene_data`), still reachable from older harness paths | Bring-up harness code left in | Remove the bar from every path the game can reach; the original has no such screen |
+| 3 | Level entry | Native scene data (terrain, every actor model) loads in one blocking call on the frame the level turns active, so the picture freezes | Assets are separate files read at entry, not part of the game's own DGO stream | Load them while GOAL loads the DGO, or draw from the DGO data itself (#4) |
+| 4 | Opening, Sequence A | `native-source-opening-camera.inc`: "Authored camera track for the native Sequence A request only" | The game's camera for that shot is not read | Read the game's own camera, as Sequences B and C already do |
+| 5 | Opening, Misty sky | `native-source-opening-misty-sky.inc` picks baked sky snapshots by mood weight | No sky renderer | Port the sky renderer |
+| 6 | Geyser Rock terrain | One baked export, `training-full-tfrag.j3dl`, drawn at full detail at every distance | No tfrag renderer, so none of its distance levels | tfrag port with its own LOD; this is also the largest remaining frame-time cost |
+| 7 | Geyser Rock actors | Separate drawers for Jak, Daxter, the iris door, Orbs, wood and iron crates, Scout Flies, Power Cells, pontoons, warp switch, lift and the tutorial speaker | No merc renderer | merc/generic port; until then, any other actor type at Geyser Rock is invisible |
+| 8 | Eco vents, pickups | `native-source-training-eco-effects.inc`: "Depth-tested subset of retail visual effect, not a port of the complete VU1 sprite launcher" | No sprite renderer | Port the sprite/particle renderer; other particles (pickup sparkle, Power Cell glow, splashes, dust) are absent today |
+| 9 | Shadows | None drawn anywhere | No shadow renderer | Port it |
+| 10 | Water | Geyser pond ripple re-done in C; Beach/Sandover sea is a 64-frame baked archive | No ocean renderer | Port the ocean renderer |
+| 11 | Music | No music playback found | The IOP sound sequencer (989snd) is not ported | Port the sequencer; streamed voice and a bounded set of sound effects already play through native mixers |
+| 12 | Sandover | Terrain, Jak and Daxter only. No Samos, Keira, other villagers, Orbs, crates, Power Cells, Scout Flies, birds or fish | Only TRAIN and BEACH load actor drawers (`native-source-world.inc`) | merc port (#7); a per-actor drawer for each is the stopgap |
+| 13 | Sentinel Beach | Terrain, Orbs and crates only | Same | Same |
+| 14 | Every other level (Forbidden Jungle onward) | No 3D world drawn: `source_render_world` knows only training, village1 and beach, so the top screen falls back to the GS raster path, which shows 2D only | No general renderer, no per-level exports | The general renderer; per-level exports would repeat #6 to #13 for every level |
+| 15 | Enemies | No enemy drawer exists | Same | Same |
+| 16 | Bottom screen | Field Journal and progress panel mirrored there | A port addition; the PS2 has one screen | Fine to keep; it does not replace anything |
+| 17 | Saves | Native card reader with two banks, driven by the original Load/Save screens | No PS2 memory card | Fine to keep |
+
+## Not yet counted
+
+- Which actor types each level actually spawns. That needs the level DGOs,
+  which are owner-local. With them, the census is a script over the
+  entity lists, and #7, #12 and #13 become exact lists.
+- Whether the Geyser Rock export also holds tie and shrub scenery or only
+  tfrag. The file name suggests tfrag only.
+
+## What this means for "the whole game, working as intended"
+
+Items 1 to 17 are not 17 separate fixes. Items 1, 5 to 10 and 12 to 15 all
+come from the missing renderers. Adding hand-written drawers level by level
+can make Sandover and the Beach look populated, but each drawer is itself a
+stand-in, and there are about 16 more levels after them. The path that ends
+with the game drawing itself is the renderer port, starting with tfrag
+(terrain) and merc (characters), which also gives the frame rate the
+distance levels it is missing now.
