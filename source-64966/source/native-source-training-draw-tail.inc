@@ -217,6 +217,50 @@ static void source_time_of_day_step(uint32_t pp,uint32_t symtab)
 }
 #endif
 
+#if JAK_SKY
+/* The sky part of real-main-draw-hook (drawable.gc), before its
+ * update-time-of-day: with the sky renderer bit set in the enable mask, the
+ * game's own render-sky-tng when the level's mood has a sky and the sky
+ * textures were made (*sky-drawn*), otherwise the hook's screen-gradient
+ * fill with the mood's erase colour; with the bit clear, the fill with the
+ * display's clear colour. gs_ps2.c is given this frame's bucket tags, so it
+ * finds the sky-draw bucket and the sky blends in the chain, and the choice,
+ * which native-sky.inc draws. */
+static void source_sky_step(uint32_t pp,uint32_t symtab)
+{
+    static uint32_t render,ctx_t,display_t,frame_t;
+    if(!render){
+        render=gk_func_value("render-sky-tng");
+        ctx_t=gk_type_offset("time-of-day-context");
+        display_t=gk_type_offset("display");
+        frame_t=gk_type_offset("display-frame");
+    }
+    if(!render||!ctx_t||!display_t||!frame_t)return;
+    const uint32_t ctx=gk_sym_value("*time-of-day-context*"),disp=gk_sym_value("*display*");
+    /* time-of-day-context: erase-color at layout 2088, sky at 2108;
+       display: bg-clear-color at 760; display-frame: bucket-group at 44 */
+    if(!source_vs_span(ctx,2112u)||source_vs_word(ctx-4)!=ctx_t||
+       !source_vs_span(disp,760u)||source_vs_word(disp-4)!=display_t)return;
+    const uint32_t on=source_vs_word(disp+556u);
+    if(on>5u)return;
+    const uint32_t frame=source_vs_word(disp+564u+20u*on+16u);
+    if(!source_vs_span(frame,48)||source_vs_word(frame-4)!=frame_t)return;
+    const uint32_t buckets=source_vs_word(frame+40u);
+    if(!source_vs_span(buckets,16u*70u))return;
+    gs_set_bucket_group(buckets);
+    if(!(gk_sym_value("*vu1-enable-user-menu*")&8u)){ /* vu1-renderer-mask sky */
+        gs_set_sky_choice(2u,source_vs_word(disp+756u));
+        return;
+    }
+    if(source_vs_word(ctx+2104u)!=GK_SYMTAB_OFF&&gk_sym_value("*sky-drawn*")!=GK_SYMTAB_OFF){
+        gs_set_sky_choice(1u,0u);
+        const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
+        (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+render),gk_ee_base,pp,symtab,ctx);
+    }else
+        gs_set_sky_choice(2u,source_vs_word(ctx+2084u));
+}
+#endif
+
 #if JAK_TEX_UPLOAD
 /* The texture-upload part of real-main-draw-hook (drawable.gc), in its
  * order, with the enable mask it copies from *texture-enable-user-menu*:
@@ -300,6 +344,9 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
 #endif
 #if JAK_TEX_UPLOAD
     source_texture_upload_step(pp,symtab);
+#endif
+#if JAK_SKY
+    source_sky_step(pp,symtab);
 #endif
 #if JAK_TIME_OF_DAY
     source_time_of_day_step(pp,symtab);

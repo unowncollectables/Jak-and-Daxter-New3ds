@@ -1033,6 +1033,9 @@ static void merc_gfx_init(void);
 #if JAK_SPRITE
 static void sprite_gfx_init(void);
 #endif
+#if JAK_SKY
+static void sky_gfx_init(void);
+#endif
 static void bootGfxInit(bool far900)
 {
 #if JAK_BG3
@@ -1043,6 +1046,9 @@ static void bootGfxInit(bool far900)
 #endif
 #if JAK_SPRITE
     sprite_gfx_init();
+#endif
+#if JAK_SKY
+    sky_gfx_init();
 #endif
 #if JAK_TERRAIN_SPARSE
     terrain_sparse_dvlb=DVLB_ParseFile((u32*)terrain_sparse_shbin,terrain_sparse_shbin_size);
@@ -7912,6 +7918,12 @@ static bool source_vs_span(u32 p,size_t n);
 static u32 source_vs_word(u32 p);
 #include "native-sprite.inc"
 #endif
+#if JAK_SKY && !(JAK_SPRITE && JAK_TIME_OF_DAY && JAK_MIPS2C && JAK_MIPS2C_SKY)
+#error JAK_SKY needs JAK_SPRITE, JAK_TIME_OF_DAY and JAK_MIPS2C_SKY (the sky renderer mips2c helpers)
+#endif
+#if JAK_SKY
+#include "native-sky.inc"
+#endif
 #if JAK_BG3
 #include "native-bg3.inc"
 #if JAK_MERC
@@ -8036,8 +8048,19 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
 		// texture (wiring point) and DrawMode state applied. repeat=N
 		// redraws the whole scene N times (submission-cost probe).
 		applied_state = 0xFFFFFFFFu; // state re-applied from draw 0 each frame
+#if JAK_SPRITE
+        sprite_tex_begin_frame();
+#endif
+#if JAK_SKY
+        /* The game's own sky (render-sky-tng or its erase colour) behind
+           everything; the port's baked sky roofs then stay off. */
+        const bool game_sky=sky_draw_frame(&projection,&modelView);
+        const bool title_sky_drawn=!game_sky&&source_draw_title_sky(&modelView);
+        const bool beach_sky_drawn=game_sky?source_beach_sky_roof():source_draw_beach_sky(&modelView);
+#else
         const bool title_sky_drawn=source_draw_title_sky(&modelView);
         const bool beach_sky_drawn=source_draw_beach_sky(&modelView);
+#endif
 		cull_stat_frames++;
 		// Build 18: cell-culled submission only when the level
 		// enabled culling, the partition exists and this frame's
@@ -8124,7 +8147,12 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
 			for (int c = c_begin; c < c_end; c++)
 			{
 #if JAK_BG3
+#if JAK_SKY
+                /* chunk 0 is Geyser Rock's baked sky */
+                if(bg3_drawn&&(c>0||game_sky)&&c<num_chunks-1)continue;
+#else
                 if(bg3_drawn&&c>0&&c<num_chunks-1)continue;
+#endif
 #endif
 				j3d_chunk* ch = &chunks[c];
                 const SourceTrainingSceneBox *box=source_training_boxes+c;

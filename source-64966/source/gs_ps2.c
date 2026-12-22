@@ -5,6 +5,9 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include <string.h>
+#if defined(JAK_SKY) && JAK_SKY
+#include <math.h>
+#endif
 #include "gs_ps2.h"
 #include "texview_gs.h"
 
@@ -80,6 +83,9 @@ typedef struct {
 	int xfer_on;
 	uint32_t xfer_x, xfer_y;
 	gs_frame* out;
+#if defined(JAK_SKY) && JAK_SKY
+	uint64_t tex1;
+#endif
 } gs_state;
 
 static gs_state gs;
@@ -172,12 +178,283 @@ static int gs_offscreen(void)
 	return 1;
 }
 #endif
+#if defined(JAK_SKY) && JAK_SKY
+#if !(defined(JAK_TIME_OF_DAY) && JAK_TIME_OF_DAY)
+#error "JAK_SKY needs JAK_TIME_OF_DAY (the sky textures are made by update-time-of-day)"
+#endif
+/* Which bucket of the frame's bucket tags the chain walk is in (-1: none
+ * yet, or a chain whose bucket tags were not given). */
+#define GS_BUCKETS 70u
+static uint32_t gs_bucket_group;
+static int gs_bucket = -1;
+void gs_set_bucket_group(uint32_t addr) { gs_bucket_group = addr & 0x7FFFFFF0u; }
+
+gs_sky_tri gs_sky_tris[GS_MAX_SKY_TRIS];
+uint32_t gs_sky_tri_count, gs_sky_tri_dropped;
+uint32_t gs_sky_ops_seen, gs_sky_ops_run, gs_sky_ops_dropped, gs_sky_ops_unsupported, gs_sky_pixels;
+
+static uint32_t gs_submits, gs_sky_choice_mode, gs_sky_choice_rgba, gs_sky_choice_at;
+void gs_set_sky_choice(uint32_t mode, uint32_t rgba)
+{
+	gs_sky_choice_mode = mode; gs_sky_choice_rgba = rgba; gs_sky_choice_at = gs_submits;
+}
+uint32_t gs_sky_choice(uint32_t* rgba)
+{
+	if (!gs_sky_choice_mode || gs_submits - gs_sky_choice_at > 1u) return 0;
+	if (rgba) *rgba = gs_sky_choice_rgba;
+	return gs_sky_choice_mode;
+}
+
+static void sky_vert(gs_sky_vert* o, const gs_rawv* v, const gs_rawv* col)
+{
+	o->x = (float)v->x / 16.0f; o->y = (float)v->y / 16.0f;
+	o->s = v->s; o->t = v->t; o->q = v->q; o->u = v->u; o->v = v->v;
+	o->r = col->r; o->g = col->g; o->b = col->b; o->a = col->a;
+}
+/* A triangle the sky-draw bucket puts on screen, kept raw. */
+static void sky_capture(const gs_rawv* a, const gs_rawv* b, const gs_rawv* c, int gouraud)
+{
+	if (gs_sky_tri_count >= GS_MAX_SKY_TRIS) { gs_sky_tri_dropped++; return; }
+	gs_sky_tri* t = &gs_sky_tris[gs_sky_tri_count++];
+	const uint64_t p = prim_bits();
+	sky_vert(&t->v[0], a, gouraud ? a : c);
+	sky_vert(&t->v[1], b, gouraud ? b : c);
+	sky_vert(&t->v[2], c, c);
+	t->tme = (uint8_t)((p >> 4) & 1u); t->abe = (uint8_t)((p >> 6) & 1u); t->fst = (uint8_t)((p >> 8) & 1u);
+	t->pad = 0;
+	t->tex0 = gs.tex0; t->tex1 = gs.tex1; t->alpha = gs.alpha; t->clamp = gs.clamp;
+}
+
+/* make-sky-textures' sprites into the sky's framebuffer: recorded with the
+ * GS state they draw with, and how many texture uploads came before them
+ * in the chain, then drawn into the VRAM model in that order. */
+#define GS_MAX_SKY_OPS 48
+typedef struct {
+	gs_rawv a, b;
+	uint64_t prim, frame, scissor, xyoffset, tex0, tex1, clamp, alpha, test;
+	uint32_t after;
+} gs_sky_op;
+static gs_sky_op gs_sky_ops[GS_MAX_SKY_OPS];
+static uint32_t gs_sky_op_n, gs_sky_op_done;
+#if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
+static uint32_t gs_tex_up_n; /* (defined with the texture uploads below) */
+#endif
+static void sky_op_record(const gs_rawv* a, const gs_rawv* b)
+{
+	gs_sky_ops_seen++;
+	if (gs_sky_op_n >= GS_MAX_SKY_OPS) { gs_sky_ops_dropped++; return; }
+	gs_sky_op* o = &gs_sky_ops[gs_sky_op_n++];
+	o->a = *a; o->b = *b;
+	o->prim = prim_bits(); o->frame = gs.frame; o->scissor = gs.scissor; o->xyoffset = gs.xyoffset;
+	o->tex0 = gs.tex0; o->tex1 = gs.tex1; o->clamp = gs.clamp; o->alpha = gs.alpha; o->test = gs.test;
+#if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
+	o->after = gs_tex_up_n;
+#else
+	o->after = 0;
+#endif
+}
+
+static int eye_decode(uint64_t,uint32_t*,uint32_t*,uint32_t*,int);
+static uint32_t* sky_src;
+static uint32_t sky_src_px;
+
+static inline int sky_clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+static uint32_t sky_texel(const uint32_t* src, int tw, int th, int x, int y, unsigned wms, unsigned wmt)
+{
+	x = wms == 0u ? (x & (tw - 1)) : sky_clampi(x, 0, tw - 1);
+	y = wmt == 0u ? (y & (th - 1)) : sky_clampi(y, 0, th - 1);
+	return src[y * tw + x];
+}
+/* Texel at (u, v) in texels: nearest takes the texel the point falls in,
+ * linear blends the four around (u - 0.5, v - 0.5), as the GS does. */
+static uint32_t sky_sample(const uint32_t* src, int tw, int th, float u, float v, int linear, unsigned wms, unsigned wmt)
+{
+	if (!linear) return sky_texel(src, tw, th, (int)floorf(u), (int)floorf(v), wms, wmt);
+	const float fu = u - 0.5f, fv = v - 0.5f;
+	const int x = (int)floorf(fu), y = (int)floorf(fv);
+	const int ax = (int)((fu - (float)x) * 256.0f), ay = (int)((fv - (float)y) * 256.0f);
+	const uint32_t c00 = sky_texel(src, tw, th, x, y, wms, wmt), c10 = sky_texel(src, tw, th, x + 1, y, wms, wmt);
+	const uint32_t c01 = sky_texel(src, tw, th, x, y + 1, wms, wmt), c11 = sky_texel(src, tw, th, x + 1, y + 1, wms, wmt);
+	uint32_t out = 0;
+	for (unsigned k = 0; k < 32u; k += 8u)
+	{
+		const int a = (int)((c00 >> k) & 0xFF), b = (int)((c10 >> k) & 0xFF);
+		const int c = (int)((c01 >> k) & 0xFF), d = (int)((c11 >> k) & 0xFF);
+		const int top = a * (256 - ax) + b * ax, bot = c * (256 - ax) + d * ax;
+		const int v8 = (top * (256 - ay) + bot * ay) >> 16;
+		out |= (uint32_t)sky_clampi(v8, 0, 255) << k;
+	}
+	return out;
+}
+static int sky_atest(unsigned atst, unsigned a, unsigned ref)
+{
+	switch (atst)
+	{
+	case 0: return 0;
+	case 1: return 1;
+	case 2: return a < ref;
+	case 3: return a <= ref;
+	case 4: return a == ref;
+	case 5: return a >= ref;
+	case 6: return a > ref;
+	default: return a != ref;
+	}
+}
+/* One GS sprite drawn into the VRAM model: the pixels whose integer
+ * position lies inside it (top-left rule) and inside SCISSOR_1, texture
+ * function TEX0 TFX/TCC, alpha test TEST_1, blending ALPHA_1
+ * ((A - B) * C >> 7) + D with colour clamping, FRAME_1 FBMSK. */
+static void sky_op_run(const gs_sky_op* o)
+{
+	uint8_t* m = gs_vram();
+	if (!m) return;
+	const uint32_t fbp = (uint32_t)(o->frame & 0x1FFu), fbw = (uint32_t)((o->frame >> 16) & 0x3Fu);
+	const uint32_t fpsm = (uint32_t)((o->frame >> 24) & 0x3Fu), fbmsk = (uint32_t)(o->frame >> 32);
+	const unsigned tme = (unsigned)((o->prim >> 4) & 1u), abe = (unsigned)((o->prim >> 6) & 1u);
+	const unsigned fst = (unsigned)((o->prim >> 8) & 1u);
+	if (!fbw || (fpsm != 0u && fpsm != 1u) || ((o->prim & 7u) != 6u)) { gs_sky_ops_unsupported++; return; }
+	const float ofx = (float)(o->xyoffset & 0xFFFF) / 16.0f, ofy = (float)((o->xyoffset >> 32) & 0xFFFF) / 16.0f;
+	const gs_rawv* a = &o->a;
+	const gs_rawv* b = &o->b;
+	const float x0 = (float)a->x / 16.0f - ofx, y0 = (float)a->y / 16.0f - ofy;
+	const float x1 = (float)b->x / 16.0f - ofx, y1 = (float)b->y / 16.0f - ofy;
+	if (!(x1 != x0) || !(y1 != y0)) return;
+	const float lx = x0 < x1 ? x0 : x1, hx = x0 < x1 ? x1 : x0, ly = y0 < y1 ? y0 : y1, hy = y0 < y1 ? y1 : y0;
+	int px0 = (int)ceilf(lx), px1 = (int)ceilf(hx), py0 = (int)ceilf(ly), py1 = (int)ceilf(hy);
+	const int sx0 = (int)(o->scissor & 0x7FF), sx1 = (int)((o->scissor >> 16) & 0x7FF);
+	const int sy0 = (int)((o->scissor >> 32) & 0x7FF), sy1 = (int)((o->scissor >> 48) & 0x7FF);
+	if (px0 < sx0) px0 = sx0;
+	if (py0 < sy0) py0 = sy0;
+	if (px1 > sx1 + 1) px1 = sx1 + 1;
+	if (py1 > sy1 + 1) py1 = sy1 + 1;
+	if (px0 >= px1 || py0 >= py1) return;
+	int tw = 0, th = 0;
+	if (tme)
+	{
+		const uint32_t w = 1u << ((o->tex0 >> 26) & 0xF), h = 1u << ((o->tex0 >> 30) & 0xF);
+		if (w > 1024u || h > 1024u) { gs_sky_ops_unsupported++; return; }
+		if (sky_src_px < w * h)
+		{
+			free(sky_src);
+			sky_src = (uint32_t*)malloc(4u * w * h);
+			sky_src_px = sky_src ? w * h : 0u;
+			if (!sky_src) { gs_sky_ops_unsupported++; return; }
+		}
+		uint32_t dw = 0, dh = 0;
+		if (!eye_decode(o->tex0, sky_src, &dw, &dh, 1) || dw != w || dh != h) { gs_sky_ops_unsupported++; return; }
+		tw = (int)w; th = (int)h;
+	}
+	const unsigned tcc = (unsigned)((o->tex0 >> 34) & 1u), tfx = (unsigned)((o->tex0 >> 35) & 3u);
+	const int linear = (int)((o->tex1 >> 5) & 1u);
+	const unsigned wms = (unsigned)(o->clamp & 3u), wmt = (unsigned)((o->clamp >> 2) & 3u);
+	const unsigned sa = (unsigned)(o->alpha & 3u), sb = (unsigned)((o->alpha >> 2) & 3u);
+	const unsigned sc = (unsigned)((o->alpha >> 4) & 3u), sd = (unsigned)((o->alpha >> 6) & 3u);
+	const int fix = (int)((o->alpha >> 32) & 0xFFu);
+	const unsigned ate = (unsigned)(o->test & 1u), atst = (unsigned)((o->test >> 1) & 7u);
+	const unsigned aref = (unsigned)((o->test >> 4) & 0xFFu), afail = (unsigned)((o->test >> 12) & 3u);
+	/* the sprite's colour is its second vertex's (as emit_sprite) */
+	const int fr = b->r, fg = b->g, fb = b->b, fa = b->a;
+	const uint32_t width = fbw * 64u, base = fbp * 8192u;
+	gs_vram_gen++;
+	gs_sky_ops_run++;
+	for (int py = py0; py < py1; py++)
+	{
+		const float ty = ((float)py - y0) / (y1 - y0);
+		for (int px = px0; px < px1; px++)
+		{
+			const float tx = ((float)px - x0) / (x1 - x0);
+			int cr = fr, cg = fg, cb = fb, ca = fa;
+			if (tme)
+			{
+				float u, v;
+				if (fst)
+				{
+					u = ((float)a->u + ((float)b->u - (float)a->u) * tx) / 16.0f;
+					v = ((float)a->v + ((float)b->v - (float)a->v) * ty) / 16.0f;
+				}
+				else
+				{
+					/* a sprite has one Q, its second vertex's */
+					const float s = a->s + (b->s - a->s) * tx, t = a->t + (b->t - a->t) * ty;
+					u = b->q != 0.0f ? s / b->q * (float)tw : 0.0f;
+					v = b->q != 0.0f ? t / b->q * (float)th : 0.0f;
+				}
+				const uint32_t tc = sky_sample(sky_src, tw, th, u, v, linear, wms, wmt);
+				const int tr = (int)(tc & 0xFF), tg = (int)((tc >> 8) & 0xFF), tb = (int)((tc >> 16) & 0xFF);
+				const int ta = (int)(tc >> 24);
+				if (tfx == 1u) { cr = tr; cg = tg; cb = tb; ca = tcc ? ta : fa; }
+				else
+				{
+					cr = (tr * fr) >> 7; cg = (tg * fg) >> 7; cb = (tb * fb) >> 7;
+					if (tfx >= 2u) { cr += fa; cg += fa; cb += fa; }
+					ca = tcc ? (tfx == 2u ? ta + fa : tfx == 3u ? ta : (ta * fa) >> 7) : fa;
+				}
+				cr = sky_clampi(cr, 0, 255); cg = sky_clampi(cg, 0, 255); cb = sky_clampi(cb, 0, 255);
+				ca = sky_clampi(ca, 0, 255);
+			}
+			int write_rgb = 1, write_a = 1;
+			if (ate && !sky_atest(atst, (unsigned)ca, aref))
+			{
+				if (afail == 0u || afail == 2u) continue;
+				if (afail == 3u) write_a = 0;
+			}
+			const uint32_t at = base + gs_addr32((uint32_t)px, (uint32_t)py, width);
+			if (at + 4u > GS_VRAM_BYTES) continue;
+			uint32_t old;
+			memcpy(&old, m + at, 4);
+			if (abe)
+			{
+				const int dr = (int)(old & 0xFF), dg = (int)((old >> 8) & 0xFF), db = (int)((old >> 16) & 0xFF);
+				const int da = fpsm == 1u ? 0x80 : (int)(old >> 24);
+				const int cf = sc == 0u ? ca : sc == 1u ? da : fix;
+				const int s3[3] = {cr, cg, cb}, d3[3] = {dr, dg, db};
+				int o3[3];
+				for (int k = 0; k < 3; k++)
+				{
+					const int A = sa == 0u ? s3[k] : sa == 1u ? d3[k] : 0;
+					const int B = sb == 0u ? s3[k] : sb == 1u ? d3[k] : 0;
+					const int D = sd == 0u ? s3[k] : sd == 1u ? d3[k] : 0;
+					o3[k] = sky_clampi((((A - B) * cf) >> 7) + D, 0, 255);
+				}
+				cr = o3[0]; cg = o3[1]; cb = o3[2];
+			}
+			uint32_t nw = (uint32_t)cr | ((uint32_t)cg << 8) | ((uint32_t)cb << 16) | ((uint32_t)ca << 24);
+			uint32_t keep = fbmsk;
+			if (!write_rgb) keep |= 0x00FFFFFFu;
+			if (!write_a || fpsm == 1u) keep |= 0xFF000000u;
+			nw = (nw & ~keep) | (old & keep);
+			memcpy(m + at, &nw, 4);
+			vram_mark(at);
+			gs_sky_pixels++;
+		}
+	}
+}
+/* Draw the recorded ops that came before upload number `upto`. */
+static void sky_ops_run_upto(uint32_t upto)
+{
+	while (gs_sky_op_done < gs_sky_op_n && gs_sky_ops[gs_sky_op_done].after <= upto)
+		sky_op_run(&gs_sky_ops[gs_sky_op_done++]);
+}
+#if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
+/* Does any recorded op sit between upload i and upload j (i < j)? */
+static int sky_ops_between(uint32_t i, uint32_t j)
+{
+	for (uint32_t k = 0; k < gs_sky_op_n; k++)
+		if (gs_sky_ops[k].after > i && gs_sky_ops[k].after <= j) return 1;
+	return 0;
+}
+#endif
+#endif
+
 static void emit_tri(const gs_rawv* a, const gs_rawv* b, const gs_rawv* c)
 {
 #if defined(JAK_TIME_OF_DAY) && JAK_TIME_OF_DAY
 	if (gs_offscreen()) return;
 #endif
 	int gouraud = (int)((prim_bits() >> 3) & 1u);
+#if defined(JAK_SKY) && JAK_SKY
+	if (gs_bucket == 3) sky_capture(a, b, c, gouraud);
+#endif
 	draw_key_check();
 	if (gs.out->verts + 3 > GS_MAX_VERTS)
 	{
@@ -199,7 +476,13 @@ static void emit_sprite(const gs_rawv* a, const gs_rawv* b)
     eye_sprite(a,b);
 #endif
 #if defined(JAK_TIME_OF_DAY) && JAK_TIME_OF_DAY
-	if (gs_offscreen()) return;
+	if (gs_offscreen())
+	{
+#if defined(JAK_SKY) && JAK_SKY
+		if (gs_bucket == 32 || gs_bucket == 39) sky_op_record(a, b);
+#endif
+		return;
+	}
 #endif
 	gs_rawv c0 = *b, c1 = *b, c2 = *b, c3 = *b; /* colour/z from the 2nd vertex */
 	c0.x = a->x; c0.y = a->y; c0.u = a->u; c0.v = a->v; c0.s = a->s; c0.t = a->t; c0.q = a->q;
@@ -330,6 +613,9 @@ static void gs_write(uint32_t reg, uint64_t d)
 	case GS_XYZF3: vertex_kick((uint32_t)(d & 0xFFFF), (uint32_t)((d >> 16) & 0xFFFF), (uint32_t)((d >> 32) & 0xFFFFFF) << 8, 0); break;
 	case GS_XYZ3: vertex_kick((uint32_t)(d & 0xFFFF), (uint32_t)((d >> 16) & 0xFFFF), (uint32_t)(d >> 32), 0); break;
 	case GS_TEX0_1: gs.tex0 = d; break;
+#if defined(JAK_SKY) && JAK_SKY
+	case 0x14: gs.tex1 = d; break; /* TEX1_1 */
+#endif
 	case GS_CLAMP_1: gs.clamp = d; break;
 	case GS_XYOFFSET_1: gs.xyoffset = d; break;
 	case GS_PRMODECONT: gs.prmodecont = (int)(d & 1u); break;
@@ -819,6 +1105,9 @@ static void tex_uploads_apply(const uint8_t* ee, uint32_t ee_size)
 	/* The same uploads as last frame, and nothing has written their VRAM
 	 * since: it already holds what they would put there. */
 	if (gs_tex_up_n && gs_tex_up_n == gs_tex_last_n &&
+#if defined(JAK_SKY) && JAK_SKY
+	    !gs_sky_op_n && /* the sky blends need the VRAM as it stands between uploads */
+#endif
 	    !memcmp(gs_tex_up, gs_tex_last, gs_tex_up_n * sizeof(gs_tex_upload)) &&
 	    tex_uploads_stamp() == gs_tex_last_stamp)
 	{
@@ -829,9 +1118,16 @@ static void tex_uploads_apply(const uint8_t* ee, uint32_t ee_size)
 	for (uint32_t i = 0; i < gs_tex_up_n; i++)
 	{
 		const gs_tex_upload* u = &gs_tex_up[i];
+#if defined(JAK_SKY) && JAK_SKY
+		sky_ops_run_upto(i);
+#endif
 		int covered = 0;
 		for (uint32_t j = i + 1; j < gs_tex_up_n && !covered; j++)
-			covered = gs_tex_up[j].lo <= u->lo && gs_tex_up[j].hi >= u->hi;
+			covered = gs_tex_up[j].lo <= u->lo && gs_tex_up[j].hi >= u->hi
+#if defined(JAK_SKY) && JAK_SKY
+			          && !sky_ops_between(i, j)
+#endif
+			          ;
 		if (covered) { gs_tex_uploads_covered++; continue; }
 		gs_tex_resident* r = NULL;
 		for (uint32_t k = 0; k < GS_TEX_RESIDENT; k++)
@@ -853,6 +1149,9 @@ static void tex_uploads_apply(const uint8_t* ee, uint32_t ee_size)
 		r->page = u->page; r->mode = u->mode; r->id = u->id; r->data = u->data; r->lo = u->lo; r->hi = u->hi;
 		r->stamp = gs_vram_range_stamp(u->lo, u->hi - u->lo);
 	}
+#if defined(JAK_SKY) && JAK_SKY
+	sky_ops_run_upto(gs_tex_up_n);
+#endif
 	memcpy(gs_tex_last, gs_tex_up, gs_tex_up_n * sizeof(gs_tex_upload));
 	gs_tex_last_n = gs_tex_up_n;
 	gs_tex_last_stamp = tex_uploads_stamp();
@@ -872,6 +1171,13 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 	gs_sprite_count = gs_sprite_chunk_count = gs_sprite_ctx_count = 0;
 	gs_sprite_dropped = gs_sprite_bad_header = gs_sprite_masked_unpacks = 0;
 	vu1.ctx_dirty = 1; /* each frame starts its own matrix snapshot */
+#endif
+#if defined(JAK_SKY) && JAK_SKY
+	gs_submits++;
+	gs_bucket = -1;
+	gs_sky_tri_count = gs_sky_tri_dropped = 0;
+	gs_sky_op_n = gs_sky_op_done = 0;
+	gs_sky_ops_seen = gs_sky_ops_run = gs_sky_ops_dropped = gs_sky_ops_unsupported = gs_sky_pixels = 0;
 #endif
 	uint32_t keep_w = out->frame_w, keep_h = out->frame_h;
 	memset(out, 0, (size_t)((uint8_t*)&out->verts_buf - (uint8_t*)out));
@@ -899,6 +1205,11 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 		uint32_t w0 = ee_word(ee, ee_size, tag), w1 = ee_word(ee, ee_size, tag + 4);
 		uint32_t qwc = w0 & 0xFFFF, id = (w0 >> 28) & 7u, addr = w1 & 0x7FFFFFF0u;
 		out->dma_tags++;
+#if defined(JAK_SKY) && JAK_SKY
+		if (gs_bucket_group && tag >= gs_bucket_group && tag < gs_bucket_group + 16u * GS_BUCKETS &&
+		    !((tag - gs_bucket_group) & 15u))
+			gs_bucket = (int)((tag - gs_bucket_group) / 16u);
+#endif
 		/* the tag's upper 64 bits go to the VIF as two command words */
 		vif.wpos = 2;
 		vif_word(ee_word(ee, ee_size, tag + 8));
@@ -965,6 +1276,9 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 	}
 #if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
 	tex_uploads_apply(ee, ee_size);
+#endif
+#if defined(JAK_SKY) && JAK_SKY
+	sky_ops_run_upto(0xFFFFFFFFu);
 #endif
 }
 

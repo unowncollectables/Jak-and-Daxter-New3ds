@@ -105,6 +105,10 @@ endif
 ifeq ($(JAK_TIME_OF_DAY),1)
 CFLAGS += -DJAK_TIME_OF_DAY=1
 endif
+# JAK_SKY: the game's own sky (needs JAK_SPRITE, JAK_TIME_OF_DAY, JAK_MIPS2C_SKY)
+ifeq ($(JAK_SKY),1)
+CFLAGS += -DJAK_SKY=1
+endif
 # JAK_MIPS2C: OpenGOAL's own mips2c helpers, prebuilt by
 # ../tools/mips2c-gk/check.sh (ARM_CXX=devkitARM g++) into libmips2c_gk.a
 ifeq ($(JAK_MIPS2C),1)

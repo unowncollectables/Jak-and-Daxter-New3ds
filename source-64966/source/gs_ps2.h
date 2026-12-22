@@ -109,6 +109,35 @@ extern uint32_t gs_tex_uploads_seen, gs_tex_uploads_copied, gs_tex_uploads_kept,
 void gs_set_display_fbp(uint32_t fbp);
 extern uint32_t gs_offscreen_prims;
 #endif
+#if defined(JAK_SKY) && JAK_SKY
+/* The sky (sky-tng.gc). gs_set_bucket_group gives the EE address of the
+ * frame's bucket tags (display-frame bucket-group), so the chain walk knows
+ * which bucket each packet belongs to.
+ *  - Triangles drawn on screen from the sky-draw bucket (3) are kept with
+ *    their raw window position, S T Q, colour and GS state (gs_sky_tris),
+ *    for the port to draw behind the world.
+ *  - Sprites drawn to a framebuffer other than the display from the two
+ *    sky-blend buckets (32 and 39) are make-sky-textures blending the
+ *    level's sky textures: they are drawn into the VRAM model, as the GS
+ *    would, in chain order with the draw hook's texture uploads. */
+void gs_set_bucket_group(uint32_t addr);
+#define GS_MAX_SKY_TRIS 768
+typedef struct { float x, y, s, t, q; uint32_t u, v; uint8_t r, g, b, a; } gs_sky_vert;
+typedef struct {
+	gs_sky_vert v[3];
+	uint64_t tex0, tex1, alpha, clamp;
+	uint8_t tme, abe, fst, pad;
+} gs_sky_tri;
+extern gs_sky_tri gs_sky_tris[GS_MAX_SKY_TRIS];
+extern uint32_t gs_sky_tri_count, gs_sky_tri_dropped;
+extern uint32_t gs_sky_ops_seen, gs_sky_ops_run, gs_sky_ops_dropped, gs_sky_ops_unsupported, gs_sky_pixels;
+/* What the draw tail chose for the sky this frame: 1 the dome
+ * (render-sky-tng), 2 a solid fill with rgba (the hook's screen-gradient
+ * with the erase colour or the display's clear colour). gs_sky_choice
+ * returns 0 when no choice was made for the last chain or the one before. */
+void gs_set_sky_choice(uint32_t mode, uint32_t rgba);
+uint32_t gs_sky_choice(uint32_t* rgba);
+#endif
 /* VRAM the GS model draws textures from (lazily allocated). */
 uint8_t* gs_vram(void);
 extern uint32_t gs_vram_gen;               /* bumps on every VRAM upload */

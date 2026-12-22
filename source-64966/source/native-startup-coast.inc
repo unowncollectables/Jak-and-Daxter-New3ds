@@ -82,6 +82,9 @@ static bool source_d2_ground_active;
 static bool source_beach_movie_sky;
 static int source_d2_layer; /* 0 normal, 1 resident Village, 2 resident Beach */
 static int source_beach_sky_chunk;
+#if JAK_SKY
+static bool source_beach_sky_check_only;
+#endif
 static bool source_draw_beach_sky(const C3D_Mtx *camera)
 {
     if(!source_beach_sky_active||
@@ -112,6 +115,9 @@ static bool source_draw_beach_sky(const C3D_Mtx *camera)
         else return false;
     }
     if(kinds!=31u)return false;
+#if JAK_SKY
+    if(source_beach_sky_check_only)return true;
+#endif
     C3D_Mtx rot=*camera;
     for(unsigned i=0;i<3u;++i)rot.r[i].w=0.f;
     /* The anchor is in world space. Postmultiplication implements
@@ -140,3 +146,14 @@ static bool source_draw_beach_sky(const C3D_Mtx *camera)
     if(!reported){gk_logf("SOURCE original Beach sky roof drawn centered");reported=true;}
     return true;
 }
+#if JAK_SKY
+/* Is the baked Beach sky roof in this scene (draw 0 of its chunk)? With
+   the game's own sky drawn, that draw stays off. */
+static bool source_beach_sky_roof(void)
+{
+    source_beach_sky_check_only=true;
+    const bool roof=source_draw_beach_sky(NULL);
+    source_beach_sky_check_only=false;
+    return roof;
+}
+#endif

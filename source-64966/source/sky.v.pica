@@ -1,0 +1,19 @@
+; The sky dome (JAK_SKY). native-sky.inc works each vertex out on the CPU
+; from the game's own render-sky-tng output: the direction it came from,
+; through the port's camera, with the depth placed between the near and far
+; planes (the sky is behind everything and writes no depth). This passes the
+; clip position through, so the GPU interpolates the texture coordinates
+; with the game's own perspective (its Q).
+.constf k(0.00392156862745098, 0.0, 0.0, 0.0)
+.out outpos position
+.out outtc0 texcoord0
+.out outclr color
+.alias inpos v0
+.alias intex v1
+.alias inclr v2
+.proc main
+    mov outpos, inpos
+    mov outtc0, intex
+    mul outclr, k.xxxx, inclr
+    end
+.end

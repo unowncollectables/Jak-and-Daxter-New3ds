@@ -140,7 +140,21 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   textures stood still. `JAK_TIME_OF_DAY` (off until tested) runs it in the
   draw tail, in the hook's order, and keeps the sky textures'
   render-to-texture draws off the picture.
-- Enemies, the sky dome, shadows, water and music are still open.
+- Sky: `JAK_SKY` (off until tested; needs `JAK_SPRITE`, `JAK_TIME_OF_DAY`
+  and `JAK_MIPS2C_SKY`) runs the hook's sky step in the draw tail: the
+  game's own `render-sky-tng` (dome, two cloud layers, the colour below
+  the horizon) or its erase-colour fill. `gs_ps2.c` draws
+  `make-sky-textures`' blends into its VRAM model in chain order with the
+  texture uploads, and keeps the sky-draw bucket's triangles, which
+  `native-sky.inc` draws behind the world, each vertex taken back to its
+  direction with the game's own `camera-temp` and Q. While it draws, the
+  port's baked sky roofs stay off: Geyser Rock's chunk 0 (with the BG3
+  ground), the Beach and Sandover roof. The sun, moon and stars are
+  particles and come through the sprite path. Host-tested: the bucket
+  tracking, the dome capture, the GS sprite blend into VRAM and its order
+  with the uploads (`tools/sprite/check.sh`). The opening's Misty sky (#5)
+  is a separate path and is still baked.
+- Enemies, shadows, water and music are still open.
 
 ## What each remaining renderer needs (Dec 22)
 
@@ -157,7 +171,7 @@ merc path took:
 | Renderer | Stand-in items | Gap functions to port first |
 |---|---|---|
 | Sprites and particles | 8 | done on the branch: `particle-adgif`, `sp-launch-particles-var`, `sp-process-block-2d/3d` (`JAK_MIPS2C`) |
-| Sky | 5 | `render-sky-tng`, `render-sky-quad`, `render-sky-tri`, `init-sky-regs`, `set-sky-vf23-value`, `set-sky-vf27` |
+| Sky | 5, and the baked roofs in play | done on the branch: the helpers (`JAK_MIPS2C_SKY`), `render-sky-tng` in the draw tail and its renderer (`JAK_SKY`) |
 | Water | 10 | `ocean-generate-verts`, `ocean-interp-wave`, `render-ocean-quad`, `init-ocean-far-regs` |
 | Shadows | 9 | `shadow-execute`, `shadow-xform-verts` |
 | Mercneric (generic) | part of 7, 12, 13, 15 | `generic-merc-init-asm`, `generic-merc-execute-asm`, `mercneric-convert`, and the `generic-*` light and DMA helpers |

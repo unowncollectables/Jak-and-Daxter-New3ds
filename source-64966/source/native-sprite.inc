@@ -87,6 +87,14 @@ static u32 sprite_tex_clock, sprite_tex_now, sprite_tex_prev;
 static u32 *sprite_rgba;
 static u32 sprite_rgba_px;
 
+/* Once at the start of each render frame (main.c), before the sky and the
+ * sprites look textures up. */
+static void sprite_tex_begin_frame(void)
+{
+    sprite_tex_prev = sprite_tex_now;
+    sprite_tex_now = sprite_tex_clock;
+}
+
 static unsigned sprite_morton(unsigned x, unsigned y)
 {
     x &= 7u; y &= 7u;
@@ -291,8 +299,6 @@ static void sprite_build(SpriteVtx *vb, float hud_ox, float hud_oy, float hud_sx
     u32 ctx_id = 0xffffffffu, out = 0;
     u64 last_tex0 = ~0ull;
     const C3D_Tex *last_tex = NULL;
-    sprite_tex_prev = sprite_tex_now;
-    sprite_tex_now = sprite_tex_clock;
     sprite_read_pool();
     for (u32 ci = 0; ci < gs_sprite_chunk_count; ++ci) {
         const gs_sprite_chunk *ch = &gs_sprite_chunks[ci];
