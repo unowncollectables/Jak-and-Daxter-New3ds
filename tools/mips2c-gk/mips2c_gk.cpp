@@ -25,7 +25,7 @@ u8* g_ee_main_mem;
 u8* g_ee_main_mem_exec;
 
 namespace {
-constexpr int kMaxFuncs = 32;
+constexpr int kMaxFuncs = 48;
 struct Entry {
   const char* name;
   u64 (*exec)(void*);
@@ -116,6 +116,11 @@ namespace shadow_add_single_edges { void link(); }
 namespace shadow_add_double_tris { void link(); }
 namespace shadow_add_double_edges { void link(); }
 namespace shadow_execute { void link(); }
+namespace init_ocean_far_regs { void link(); }
+namespace draw_large_polygon_ocean { void link(); }
+namespace render_ocean_quad { void link(); }
+namespace ocean_interp_wave { void link(); }
+namespace ocean_generate_verts { void link(); }
 }  // namespace Mips2C::jak1
 
 extern "C" int gk_m2c_init(void) {
@@ -158,6 +163,11 @@ extern "C" int gk_m2c_init(void) {
   Mips2C::jak1::shadow_add_double_tris::link();
   Mips2C::jak1::shadow_add_double_edges::link();
   Mips2C::jak1::shadow_execute::link();
+  Mips2C::jak1::init_ocean_far_regs::link();
+  Mips2C::jak1::draw_large_polygon_ocean::link();
+  Mips2C::jak1::render_ocean_quad::link();
+  Mips2C::jak1::ocean_interp_wave::link();
+  Mips2C::jak1::ocean_generate_verts::link();
   gk_logf("MIPS2C ready functions=%d stack=%08lx", g_nfuncs, (unsigned long)g_stack_base);
   return g_nfuncs;
 }

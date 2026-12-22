@@ -24,7 +24,7 @@ ARA=${ARM_AR:-arm-none-eabi-ar}
 flags="-std=gnu++20 -march=armv6k+fp -mtune=mpcore -mfloat-abi=hard -mtp=soft -O2 -Wall -fno-exceptions -fno-rtti
   -DGK_MIPS2C -DFMT_HEADER_ONLY -DFMT_EXCEPTIONS=0 -D__forceinline=__attribute__((always_inline))
   -I$out/patched -I$here/shim -I$J -I$J/third-party/fmt/include -I$J/third-party"
-for f in ${MIPS2C_FILES:-sparticle_launcher sparticle joint texture sky_tng shadow}; do
+for f in ${MIPS2C_FILES:-sparticle_launcher sparticle joint texture sky_tng shadow ocean ocean_vu0}; do
   $CXXA $flags -c "$J/game/mips2c/jak1_functions/$f.cpp" -o "$out/obj/$f.o"
   echo "$f.cpp: compiles for ARMv6"
 done

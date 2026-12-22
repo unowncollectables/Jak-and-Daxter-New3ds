@@ -151,6 +151,13 @@ $(error JAK_MIPS2C_SHADOW=1 needs JAK_MIPS2C=1)
 endif
 CFLAGS += -DJAK_MIPS2C_SHADOW=1
 endif
+# JAK_MIPS2C_OCEAN: also bind the ocean's helpers (needs JAK_MIPS2C)
+ifeq ($(JAK_MIPS2C_OCEAN),1)
+ifneq ($(JAK_MIPS2C),1)
+$(error JAK_MIPS2C_OCEAN=1 needs JAK_MIPS2C=1)
+endif
+CFLAGS += -DJAK_MIPS2C_OCEAN=1
+endif
 ifeq ($(JAK_NATIVE_D24),1)
 CFLAGS += -DJAK_NATIVE_D24=1
 endif
