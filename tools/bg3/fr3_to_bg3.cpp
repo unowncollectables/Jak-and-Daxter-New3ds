@@ -1,0 +1,452 @@
+// fr3_to_bg3: convert one OpenGOAL level file (.fr3) into the New 3DS
+// background format (.bg3, see bg3_format.h).
+//
+// Input is what OpenGOAL's own decompiler writes for every level when it
+// extracts levels from the owner's disc. This tool only changes layout for
+// the PICA: it does not invent, simplify or re-author any geometry.
+//
+// Usage: fr3_to_bg3 in.fr3 out.bg3 [--report]
+//        fr3_to_bg3 --self-test
+//
+// Build: see build.sh in this directory (needs a jak-project checkout at the
+// commit pinned in tools/opengoal/UPSTREAM_COMMIT).
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "common/custom_data/Tfrag3Data.h"
+#include "common/util/Serializer.h"
+#include "common/util/compress.h"
+
+extern "C" {
+#include "bg3_format.h"
+}
+
+static_assert(sizeof(Bg3Header) == 80, "header layout");
+static_assert(sizeof(Bg3Texture) == 20, "texture layout");
+static_assert(sizeof(Bg3Vertex) == 16, "vertex layout");
+static_assert(sizeof(Bg3Segment) == 20, "segment layout");
+static_assert(sizeof(Bg3Draw) == 28, "draw layout");
+static_assert(sizeof(Bg3Group) == 8, "group layout");
+static_assert(sizeof(Bg3Node) == 24, "node layout");
+static_assert(sizeof(Bg3Tree) == 72, "tree layout");
+
+namespace {
+
+[[noreturn]] void fail(const std::string& why) {
+  throw std::runtime_error(why);
+}
+
+struct Out {
+  std::vector<uint8_t> b;
+  uint32_t pos() const { return (uint32_t)b.size(); }
+  void align(uint32_t a) {
+    while (b.size() % a) b.push_back(0);
+  }
+  uint32_t put(const void* p, size_t n, uint32_t a = 4) {
+    align(a);
+    uint32_t at = pos();
+    const uint8_t* q = (const uint8_t*)p;
+    b.insert(b.end(), q, q + n);
+    return at;
+  }
+  template <typename T>
+  uint32_t put_vec(const std::vector<T>& v, uint32_t a = 4) {
+    return put(v.data(), v.size() * sizeof(T), a);
+  }
+  template <typename T>
+  void patch(uint32_t at, const T& v) {
+    if (at + sizeof(T) > b.size()) fail("patch out of range");
+    memcpy(b.data() + at, &v, sizeof(T));
+  }
+};
+
+// ---- textures -------------------------------------------------------------
+
+// Byte offset of texel (x,y) in a PICA 8x8 Morton-tiled RGBA8 image of width w.
+uint32_t pica_texel(uint32_t x, uint32_t y, uint32_t w) {
+  uint32_t k = ((y / 8) * (w / 8) + x / 8) * 64;
+  for (uint32_t j = 0; j < 3; j++)
+    k += (((x >> j) & 1) + 2 * ((y >> j) & 1)) << (2 * j);
+  return 4 * k;
+}
+
+bool pow2(uint32_t v) {
+  return v && !(v & (v - 1));
+}
+
+// Number of extra mip levels citro3d allows for w x h (smallest side >= 8).
+int mip_levels(uint32_t w, uint32_t h) {
+  int n = 0;
+  while (w > 8 && h > 8) {
+    w /= 2;
+    h /= 2;
+    n++;
+  }
+  return n;
+}
+
+struct Rgba {
+  uint8_t r, g, b, a;
+};
+
+// Converts one tfrag3 texture (RGBA8, red in the low byte, PS2 alpha scale)
+// to a PICA RGBA8 mip chain. Smaller levels average 2x2 texels; colour is
+// weighted by alpha so clear texels can't tint cutout edges. Images smaller
+// than 8 in a dimension are repeated up to 8, which samples identically
+// under repeat wrapping.
+std::vector<uint8_t> convert_texture(const tfrag3::Texture& t, int* levels_out, bool* alpha_out) {
+  uint32_t w = t.w, h = t.h;
+  if (!pow2(w) || !pow2(h) || w > 1024 || h > 1024)
+    fail("texture " + t.debug_name + " is not a power of two up to 1024");
+  if (t.data.size() != (size_t)w * h) fail("texture " + t.debug_name + " has the wrong size");
+  uint32_t W = std::max(w, 8u), H = std::max(h, 8u);
+  std::vector<Rgba> img(W * H);
+  bool alpha = false;
+  for (uint32_t y = 0; y < H; y++)
+    for (uint32_t x = 0; x < W; x++) {
+      uint32_t p = t.data[(y % h) * w + (x % w)];
+      Rgba c{(uint8_t)p, (uint8_t)(p >> 8), (uint8_t)(p >> 16), (uint8_t)(p >> 24)};
+      if (c.a < 0x80) alpha = true;
+      img[y * W + x] = c;
+    }
+  int levels = mip_levels(W, H);
+  std::vector<uint8_t> out;
+  uint32_t lw = W, lh = H;
+  for (int l = 0;; l++) {
+    size_t base = out.size();
+    out.resize(base + (size_t)lw * lh * 4);
+    for (uint32_t y = 0; y < lh; y++)
+      for (uint32_t x = 0; x < lw; x++) {
+        const Rgba& c = img[y * lw + x];
+        uint8_t* q = out.data() + base + pica_texel(x, y, lw);
+        q[0] = c.a;  // PICA RGBA8 byte order: A, B, G, R
+        q[1] = c.b;
+        q[2] = c.g;
+        q[3] = c.r;
+      }
+    if (l == levels) break;
+    uint32_t nw = lw / 2, nh = lh / 2;
+    std::vector<Rgba> next(nw * nh);
+    for (uint32_t y = 0; y < nh; y++)
+      for (uint32_t x = 0; x < nw; x++) {
+        uint32_t asum = 0, wsum[3] = {0, 0, 0}, psum[3] = {0, 0, 0};
+        for (uint32_t k = 0; k < 4; k++) {
+          const Rgba& c = img[(2 * y + (k >> 1)) * lw + 2 * x + (k & 1)];
+          asum += c.a;
+          const uint8_t ch[3] = {c.r, c.g, c.b};
+          for (int i = 0; i < 3; i++) {
+            wsum[i] += c.a * ch[i];
+            psum[i] += ch[i];
+          }
+        }
+        Rgba o;
+        uint8_t* oc[3] = {&o.r, &o.g, &o.b};
+        for (int i = 0; i < 3; i++)
+          *oc[i] = (uint8_t)(asum ? (wsum[i] + asum / 2) / asum : (psum[i] + 2) / 4);
+        o.a = (uint8_t)((asum + 2) / 4);
+        next[y * nw + x] = o;
+      }
+    img.swap(next);
+    lw = nw;
+    lh = nh;
+  }
+  *levels_out = levels;
+  *alpha_out = alpha;
+  return out;
+}
+
+// ---- tfrag trees ----------------------------------------------------------
+
+struct Tri {
+  uint32_t v[3];
+};
+
+// The draw's full index stream, in the same order OpenGOAL unpacks it:
+// every run as a strip (with a restart after it when the tree uses strips),
+// then the plain indices.
+std::vector<uint32_t> draw_stream(const tfrag3::StripDraw& d, bool strips) {
+  std::vector<uint32_t> s;
+  for (auto& run : d.runs) {
+    for (uint32_t i = 0; i < run.length; i++) s.push_back(run.vertex0 + i);
+    if (strips) s.push_back(UINT32_MAX);
+  }
+  s.insert(s.end(), d.plain_indices.begin(), d.plain_indices.end());
+  return s;
+}
+
+// Triangles of one visibility group's slice [a, b) of the stream.
+void group_triangles(const std::vector<uint32_t>& s, size_t a, size_t b, bool strips,
+                     std::vector<Tri>& out) {
+  if (!strips) {
+    if ((b - a) % 3) fail("triangle list group is not a multiple of 3");
+    for (size_t i = a; i < b; i += 3) out.push_back({{s[i], s[i + 1], s[i + 2]}});
+    return;
+  }
+  size_t i = a;
+  while (i < b) {
+    size_t j = i;
+    while (j < b && s[j] != UINT32_MAX) j++;
+    // strip s[i..j)
+    for (size_t k = i; k + 2 < j; k++) {
+      uint32_t p = s[k], q = s[k + 1], r = s[k + 2];
+      if (p == q || q == r || p == r) continue;  // degenerate join
+      if ((k - i) & 1)
+        out.push_back({{q, p, r}});
+      else
+        out.push_back({{p, q, r}});
+    }
+    i = j + 1;
+  }
+}
+
+struct TreeStats {
+  uint32_t tris = 0, verts_out = 0, segments = 0, anim_draws = 0;
+};
+
+void write_tree(Out& o, const tfrag3::TfragTree& in_tree, int geo, uint32_t num_level_textures,
+                Bg3Tree* t, TreeStats* st) {
+  tfrag3::TfragTree tree = in_tree;  // unpack() mutates
+  tree.unpack();
+  const auto& V = tree.unpacked.vertices;
+  memset(t, 0, sizeof *t);
+  t->kind = (uint8_t)tree.kind;
+  t->geo = (uint8_t)geo;
+  t->use_strips = tree.use_strips;
+
+  std::vector<Bg3Draw> draws;
+  std::vector<Bg3Group> groups;
+  struct Seg {
+    std::vector<Bg3Vertex> verts;
+    std::vector<uint16_t> color;
+    std::vector<uint16_t> idx;
+    std::unordered_map<uint32_t, uint16_t> remap;
+  };
+  std::vector<Seg> segs(1);
+
+  for (const auto& d : tree.draws) {
+    if (d.tree_tex_id < 0) st->anim_draws++;
+    if (d.tree_tex_id >= 0 && (uint32_t)d.tree_tex_id >= num_level_textures)
+      fail("draw uses a texture the level does not have");
+    std::vector<uint32_t> s = draw_stream(d, tree.use_strips);
+    size_t at = 0;
+    Bg3Draw* cur = nullptr;
+    for (const auto& g : d.vis_groups) {
+      if (at + g.num_inds > s.size()) fail("visibility groups overrun the draw");
+      std::vector<Tri> tris;
+      group_triangles(s, at, at + g.num_inds, tree.use_strips, tris);
+      at += g.num_inds;
+      if (tris.empty()) continue;
+      // New vertices this group adds to the current segment.
+      Seg* sg = &segs.back();
+      size_t fresh = 0;
+      {
+        std::vector<uint32_t> seen;
+        for (auto& tr : tris)
+          for (uint32_t v : tr.v)
+            if (!sg->remap.count(v)) seen.push_back(v);
+        std::sort(seen.begin(), seen.end());
+        fresh = std::unique(seen.begin(), seen.end()) - seen.begin();
+      }
+      if (sg->verts.size() + fresh > BG3_MAX_SEGMENT_VERTS) {
+        segs.emplace_back();
+        sg = &segs.back();
+        cur = nullptr;
+      }
+      uint32_t seg_id = (uint32_t)segs.size() - 1;
+      if (!cur || cur->segment != seg_id) {
+        Bg3Draw nd{};
+        nd.mode = d.mode.as_int();
+        nd.tex = d.tree_tex_id;
+        nd.segment = seg_id;
+        nd.first_index = (uint32_t)sg->idx.size();
+        nd.first_group = (uint32_t)groups.size();
+        draws.push_back(nd);
+        cur = &draws.back();
+      }
+      for (auto& tr : tris)
+        for (uint32_t v : tr.v) {
+          if (v >= V.size()) fail("index past the tree's vertices");
+          auto it = sg->remap.find(v);
+          uint16_t local;
+          if (it == sg->remap.end()) {
+            local = (uint16_t)sg->verts.size();
+            sg->remap[v] = local;
+            const auto& pv = V[v];
+            const auto& packed = tree.packed_vertices.vertices[v];
+            sg->verts.push_back({pv.x / 4096.f, pv.y / 4096.f, pv.z / 4096.f, packed.s, packed.t});
+            sg->color.push_back(pv.color_index);
+          } else {
+            local = it->second;
+          }
+          sg->idx.push_back(local);
+        }
+      Bg3Group bg{(uint32_t)(tris.size() * 3), g.vis_idx_in_pc_bvh, 0};
+      groups.push_back(bg);
+      cur->num_groups++;
+      cur->num_indices += bg.num_inds;
+      st->tris += (uint32_t)tris.size();
+    }
+    if (at != s.size()) fail("visibility groups do not cover the draw");
+  }
+
+  std::vector<Bg3Segment> seg_table;
+  for (auto& sg : segs) {
+    if (sg.verts.empty()) continue;
+    Bg3Segment bs{};
+    bs.num_verts = (uint32_t)sg.verts.size();
+    bs.verts = o.put_vec(sg.verts, 16);
+    bs.color_index = o.put_vec(sg.color, 4);
+    bs.num_indices = (uint32_t)sg.idx.size();
+    bs.indices = o.put_vec(sg.idx, 16);
+    seg_table.push_back(bs);
+    st->verts_out += bs.num_verts;
+  }
+  // Drop the empty first segment if a tree has no triangles at all.
+  if (seg_table.size() != segs.size() && !segs.empty() && !segs.back().verts.empty())
+    fail("internal: empty segment in the middle");
+  st->segments = (uint32_t)seg_table.size();
+
+  std::vector<Bg3Node> nodes;
+  for (const auto& n : tree.bvh.vis_nodes) {
+    Bg3Node bn{};
+    for (int i = 0; i < 4; i++) bn.sphere[i] = n.bsphere[i];
+    bn.child_id = n.child_id;
+    bn.my_id = n.my_id;
+    bn.num_kids = n.num_kids;
+    bn.flags = n.flags;
+    nodes.push_back(bn);
+  }
+  for (const auto& g : groups)
+    if (g.vis_idx != 0xffff && g.vis_idx >= nodes.size()) fail("group names a missing node");
+
+  t->num_segments = (uint32_t)seg_table.size();
+  t->segments = o.put_vec(seg_table);
+  t->num_draws = (uint32_t)draws.size();
+  t->draws = o.put_vec(draws);
+  t->num_groups = (uint32_t)groups.size();
+  t->groups = o.put_vec(groups);
+  t->num_nodes = (uint32_t)nodes.size();
+  t->nodes = o.put_vec(nodes, 16);
+  t->first_leaf = tree.bvh.first_leaf_node;
+  t->last_leaf = tree.bvh.last_leaf_node;
+  t->first_root = tree.bvh.first_root;
+  t->num_roots = tree.bvh.num_roots;
+  t->only_children = tree.bvh.only_children;
+  t->tod_colors = tree.colors.color_count;
+  if (tree.colors.data.size() != (size_t)((tree.colors.color_count + 3) / 4) * 128)
+    fail("time-of-day table has an unexpected size");
+  t->tod = o.put_vec(tree.colors.data, 16);
+  t->tod_size = (uint32_t)tree.colors.data.size();
+  t->num_tris = st->tris;
+}
+
+}  // namespace
+
+// Converts a decoded level. Exposed for the self-test.
+std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& name, bool report) {
+  if (lev.version != BG3_TFRAG3_VERSION || lev.version2 != BG3_TFRAG3_VERSION)
+    fail("fr3 version " + std::to_string(lev.version) + " does not match the pinned " +
+         std::to_string(BG3_TFRAG3_VERSION));
+  Out o;
+  Bg3Header h{};
+  h.magic = BG3_MAGIC;
+  h.version = BG3_VERSION;
+  h.tfrag3_version = lev.version;
+  snprintf(h.level, sizeof h.level, "%s", name.c_str());
+  o.put(&h, sizeof h);
+
+  std::vector<Bg3Texture> texs;
+  uint64_t tex_bytes = 0;
+  for (const auto& t : lev.textures) {
+    int levels = 0;
+    bool alpha = false;
+    auto data = convert_texture(t, &levels, &alpha);
+    Bg3Texture bt{};
+    bt.w = std::max<uint16_t>(t.w, 8);
+    bt.h = std::max<uint16_t>(t.h, 8);
+    bt.fmt = BG3_TEX_RGBA8;
+    bt.levels = (uint8_t)levels;
+    bt.has_alpha = alpha;
+    bt.combo_id = t.combo_id;
+    bt.data = o.put_vec(data, 128);
+    bt.size = (uint32_t)data.size();
+    tex_bytes += data.size();
+    texs.push_back(bt);
+  }
+
+  std::vector<Bg3Tree> trees;
+  for (int geo = 0; geo < tfrag3::TFRAG_GEOS; geo++) {
+    for (const auto& tree : lev.tfrag_trees[geo]) {
+      Bg3Tree bt;
+      TreeStats st;
+      write_tree(o, tree, geo, (uint32_t)lev.textures.size(), &bt, &st);
+      trees.push_back(bt);
+      if (report)
+        printf("tree geo=%d kind=%s draws=%u tris=%u verts=%u segments=%u nodes=%u tod=%u anim_draws=%u\n",
+               geo, tfrag3::tfrag_tree_names[(int)tree.kind], bt.num_draws, st.tris, st.verts_out,
+               st.segments, bt.num_nodes, bt.tod_colors, st.anim_draws);
+    }
+  }
+  Bg3Header* hp = (Bg3Header*)o.b.data();
+  uint32_t tt = o.put_vec(texs);
+  uint32_t tr = o.put_vec(trees);
+  o.align(16);
+  hp = (Bg3Header*)o.b.data();
+  hp->num_textures = (uint32_t)texs.size();
+  hp->texture_table = tt;
+  hp->num_trees = (uint32_t)trees.size();
+  hp->tree_table = tr;
+  hp->file_size = o.pos();
+  if (report)
+    printf("level=%s textures=%zu texture_bytes=%llu trees=%zu file_bytes=%u\n", name.c_str(),
+           texs.size(), (unsigned long long)tex_bytes, trees.size(), o.pos());
+  return o.b;
+}
+
+tfrag3::Level load_fr3(const std::string& path) {
+  FILE* f = fopen(path.c_str(), "rb");
+  if (!f) fail("cannot open " + path);
+  std::vector<uint8_t> data;
+  uint8_t buf[1 << 16];
+  size_t n;
+  while ((n = fread(buf, 1, sizeof buf, f)) > 0) data.insert(data.end(), buf, buf + n);
+  fclose(f);
+  auto raw = compression::decompress_zstd(data.data(), data.size());
+  Serializer ser(raw.data(), raw.size());
+  tfrag3::Level lev;
+  lev.serialize(ser);
+  return lev;
+}
+
+int self_test();
+
+int main(int argc, char** argv) {
+  try {
+    if (argc == 2 && !strcmp(argv[1], "--self-test")) return self_test();
+    if (argc < 3) {
+      fprintf(stderr, "usage: fr3_to_bg3 in.fr3 out.bg3 [--report] | --self-test\n");
+      return 2;
+    }
+    bool report = argc > 3 && !strcmp(argv[3], "--report");
+    std::string in = argv[1];
+    std::string name = in.substr(in.find_last_of("/\\") + 1);
+    name = name.substr(0, name.find('.'));
+    auto lev = load_fr3(in);
+    auto out = convert_level(lev, name, report);
+    FILE* f = fopen(argv[2], "wb");
+    if (!f || fwrite(out.data(), 1, out.size(), f) != out.size()) fail("cannot write output");
+    fclose(f);
+    return 0;
+  } catch (const std::exception& e) {
+    fprintf(stderr, "fr3_to_bg3: %s\n", e.what());
+    return 1;
+  }
+}

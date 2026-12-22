@@ -1,0 +1,413 @@
+// Self-test for fr3_to_bg3 and the BG3 runtime core.
+//
+// Builds synthetic levels with OpenGOAL's own tfrag3 types, writes them with
+// OpenGOAL's own serializer and zstd wrapper exactly as its extractor does,
+// converts them, then checks the result against independent references:
+//  - triangles: OpenGOAL's TfragTree::unpack() index stream read with
+//    OpenGL triangle-strip rules, compared by vertex attributes per
+//    visibility group, mode and texture;
+//  - textures: level 0 decoded back from PICA tiles, and level 1 against a
+//    separately written box filter;
+//  - time of day: a verbatim copy of OpenGOAL's interp_time_of_day_slow;
+//  - culling: OpenGOAL's sphere_in_view_ref arithmetic;
+//  - detail level: a lane-by-lane model of draw-inline-array-tfrag's
+//    compare-and-branch code (game/mips2c/jak1_functions/tfrag.cpp).
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <random>
+#include <string>
+#include <tuple>
+#include <vector>
+
+#include "common/custom_data/Tfrag3Data.h"
+#include "common/util/Serializer.h"
+#include "common/util/compress.h"
+
+extern "C" {
+#include "bg3_runtime.h"
+}
+
+std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& name, bool report);
+tfrag3::Level load_fr3(const std::string& path);
+
+namespace {
+
+int g_fail = 0;
+#define CHECK(c)                                                    \
+  do {                                                              \
+    if (!(c)) {                                                     \
+      printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c);            \
+      g_fail++;                                                     \
+    }                                                               \
+  } while (0)
+
+std::mt19937 rng(1234);
+uint32_t rnd(uint32_t n) {
+  return rng() % n;
+}
+
+tfrag3::Texture make_texture(int w, int h, bool cutout) {
+  tfrag3::Texture t;
+  t.w = w;
+  t.h = h;
+  t.combo_id = rng();
+  t.debug_name = "tex" + std::to_string(w) + "x" + std::to_string(h);
+  for (int i = 0; i < w * h; i++) {
+    uint32_t a = cutout ? (rnd(3) ? 0x80 : 0) : 0x80;
+    t.data.push_back(rnd(256) | (rnd(256) << 8) | (rnd(256) << 16) | (a << 24));
+  }
+  return t;
+}
+
+tfrag3::TfragTree make_tree(int nverts, int ndraws, int ntex, int nnodes, int colors,
+                            tfrag3::TFragmentTreeKind kind, bool sweep = false) {
+  uint32_t next = 0;  // with sweep, runs walk the whole vertex range in order
+  tfrag3::TfragTree t;
+  t.kind = kind;
+  t.use_strips = true;
+  t.packed_vertices.cluster_origins.push_back({300, 300, 300});
+  t.packed_vertices.cluster_origins.push_back({301, 300, 299});
+  for (int i = 0; i < nverts; i++) {
+    tfrag3::PackedTfragVertices::Vertex v;
+    v.xoff = rnd(65536);
+    v.yoff = rnd(65536);
+    v.zoff = rnd(65536);
+    v.cluster_idx = rnd(2);
+    v.s = (int16_t)(rnd(65536) - 32768);
+    v.t = (int16_t)(rnd(65536) - 32768);
+    v.color_index = rnd(colors);
+    t.packed_vertices.vertices.push_back(v);
+  }
+  for (int d = 0; d < ndraws; d++) {
+    tfrag3::StripDraw sd;
+    sd.mode.as_int() = rng() & 0x07ffffff;
+    sd.tree_tex_id = d == 0 && ntex ? -1 : (int)rnd(ntex);  // first draw: animated slot
+    int ngroups = 1 + rnd(6);
+    for (int g = 0; g < ngroups; g++) {
+      tfrag3::StripDraw::VisGroup vg;
+      vg.vis_idx_in_pc_bvh = rnd(5) == 0 ? 0xffff : rnd(nnodes);
+      int nruns = 1 + rnd(4);
+      uint32_t inds = 0;
+      for (int r = 0; r < nruns; r++) {
+        tfrag3::StripDraw::VertexRun run;
+        run.length = sweep ? 200 + rnd(56) : 3 + rnd(12);
+        if (sweep) {
+          if (next + run.length > (uint32_t)nverts) next = 0;
+          run.vertex0 = next;
+          next += run.length - 2;
+        } else {
+          run.vertex0 = rnd(nverts - run.length);
+        }
+        sd.runs.push_back(run);
+        inds += run.length + 1;  // + restart
+        vg.num_tris += run.length - 2;
+      }
+      vg.num_inds = inds;
+      sd.vis_groups.push_back(vg);
+    }
+    // plain indices: a strip stream with restarts, owned by a final group
+    tfrag3::StripDraw::VisGroup pg;
+    pg.vis_idx_in_pc_bvh = rnd(nnodes);
+    int plain_strips = rnd(3);
+    for (int s = 0; s < plain_strips; s++) {
+      int len = 3 + rnd(6);
+      for (int k = 0; k < len; k++) {
+        // include a degenerate repeat now and then
+        uint32_t v = rnd(nverts);
+        sd.plain_indices.push_back(v);
+        if (rnd(7) == 0) sd.plain_indices.push_back(v);
+      }
+      sd.plain_indices.push_back(UINT32_MAX);
+    }
+    pg.num_inds = sd.plain_indices.size();
+    if (pg.num_inds) sd.vis_groups.push_back(pg);
+    t.draws.push_back(sd);
+  }
+  for (int n = 0; n < nnodes; n++) {
+    tfrag3::VisNode vn;
+    vn.bsphere = math::Vector4f((float)rnd(200000), (float)rnd(20000), (float)rnd(200000),
+                                1000.f + rnd(40000));
+    vn.my_id = n;
+    vn.child_id = n + 1;
+    vn.num_kids = 1;
+    vn.flags = 0;
+    t.bvh.vis_nodes.push_back(vn);
+  }
+  t.bvh.first_root = 0;
+  t.bvh.num_roots = 1;
+  t.colors.color_count = colors;
+  t.colors.data.resize(((colors + 3) / 4) * 128);
+  for (auto& b : t.colors.data) b = rnd(256);
+  return t;
+}
+
+// Attribute key of one vertex: position (meters), st (packed) and colour index.
+using VKey = std::tuple<float, float, float, int, int, int>;
+using TriKey = std::tuple<int, uint32_t, int, VKey, VKey, VKey>;  // vis, mode, tex, v0..2
+
+VKey ref_vkey(const tfrag3::TfragTree& t, uint32_t i) {
+  const auto& u = t.unpacked.vertices[i];
+  const auto& p = t.packed_vertices.vertices[i];
+  return {u.x / 4096.f, u.y / 4096.f, u.z / 4096.f, p.s, p.t, u.color_index};
+}
+
+// Reference: OpenGOAL's own unpacked stream, OpenGL strip rules.
+std::vector<TriKey> reference_tris(const tfrag3::TfragTree& in) {
+  tfrag3::TfragTree t = in;
+  t.unpack();
+  std::vector<TriKey> out;
+  for (const auto& d : t.draws) {
+    size_t i = d.unpacked.idx_of_first_idx_in_full_buffer;
+    for (const auto& g : d.vis_groups) {
+      size_t end = i + g.num_inds;
+      size_t strip_start = i;
+      for (size_t k = i; k <= end; k++) {
+        if (k == end || t.unpacked.indices[k] == UINT32_MAX) {
+          for (size_t a = strip_start; a + 2 < k; a++) {
+            uint32_t v0 = t.unpacked.indices[a], v1 = t.unpacked.indices[a + 1],
+                     v2 = t.unpacked.indices[a + 2];
+            if (v0 == v1 || v1 == v2 || v0 == v2) continue;  // zero-area
+            if ((a - strip_start) % 2) std::swap(v0, v1);     // GL odd-triangle order
+            out.emplace_back(g.vis_idx_in_pc_bvh, d.mode.as_int(), d.tree_tex_id,
+                             ref_vkey(t, v0), ref_vkey(t, v1), ref_vkey(t, v2));
+          }
+          strip_start = k + 1;
+        }
+      }
+      i = end;
+    }
+  }
+  std::sort(out.begin(), out.end());
+  return out;
+}
+
+std::vector<TriKey> bg3_tris(const uint8_t* f, const Bg3Tree* t) {
+  std::vector<TriKey> out;
+  const Bg3Segment* sg = BG3_AT(f, Bg3Segment, t->segments);
+  const Bg3Draw* d = BG3_AT(f, Bg3Draw, t->draws);
+  const Bg3Group* g = BG3_AT(f, Bg3Group, t->groups);
+  for (uint32_t k = 0; k < t->num_draws; k++) {
+    const Bg3Segment& s = sg[d[k].segment];
+    const Bg3Vertex* V = BG3_AT(f, Bg3Vertex, s.verts);
+    const uint16_t* C = BG3_AT(f, uint16_t, s.color_index);
+    const uint16_t* I = BG3_AT(f, uint16_t, s.indices);
+    uint32_t at = d[k].first_index;
+    for (uint32_t j = 0; j < d[k].num_groups; j++) {
+      const Bg3Group& gg = g[d[k].first_group + j];
+      for (uint32_t q = 0; q < gg.num_inds; q += 3) {
+        VKey key[3];
+        for (int e = 0; e < 3; e++) {
+          uint16_t vi = I[at + q + e];
+          key[e] = {V[vi].x, V[vi].y, V[vi].z, V[vi].s, V[vi].t, C[vi]};
+        }
+        out.emplace_back(gg.vis_idx, d[k].mode, d[k].tex, key[0], key[1], key[2]);
+      }
+      at += gg.num_inds;
+    }
+  }
+  std::sort(out.begin(), out.end());
+  return out;
+}
+
+// ---- references copied from OpenGOAL ---------------------------------------
+
+// game/graphics/opengl_renderer/background/background_common.cpp,
+// interp_time_of_day_slow, with math::Vector replaced by plain arrays.
+void ref_interp_tod(const int32_t itimes[4][4], const tfrag3::PackedTimeOfDay& in, uint8_t* out) {
+  uint16_t weights[8][4];
+  for (int component = 0; component < 8; component++) {
+    int quad_idx = component / 2;
+    int word_off = (component % 2 * 2);
+    for (int channel = 0; channel < 4; channel++) {
+      int word = word_off + (channel / 2);
+      int hw_off = channel % 2;
+      uint32_t word_val = itimes[quad_idx][word];
+      uint32_t hw_val = hw_off ? (word_val >> 16) : word_val;
+      hw_val = hw_val & 0xff;
+      weights[component][channel] = hw_val;
+    }
+  }
+  uint16_t temp[4][4];
+  for (uint32_t color_quad = 0; color_quad < (in.color_count + 3) / 4; color_quad++) {
+    memset(temp, 0, sizeof temp);
+    const uint8_t* input_ptr = in.data.data() + color_quad * 128;
+    for (uint32_t component = 0; component < 8; component++)
+      for (uint32_t color = 0; color < 4; color++)
+        for (uint32_t channel = 0; channel < 4; channel++) {
+          temp[color][channel] += weights[component][channel] * (*input_ptr);
+          input_ptr++;
+        }
+    for (uint32_t color = 0; color < 4; color++) {
+      uint8_t* o = out + (color_quad * 4 + color) * 4;
+      for (uint32_t channel = 0; channel < 3; channel++)
+        o[channel] = std::min(255, temp[color][channel] >> 6);
+      o[3] = std::min(128, temp[color][3] >> 6);
+    }
+  }
+}
+
+// background_common.cpp sphere_in_view_ref, planes as math::Vector4f[4].
+bool ref_sphere_in_view(const float s[4], const float p[4][4]) {
+  float acc[4];
+  for (int i = 0; i < 4; i++) acc[i] = p[0][i] * s[0] + p[1][i] * s[1] + p[2][i] * s[2] - p[3][i];
+  return acc[0] > -s[3] && acc[1] > -s[3] && acc[2] > -s[3] && acc[3] > -s[3];
+}
+
+// draw-inline-array-tfrag's choice for one fragment (mips2c tfrag.cpp block_23
+// onward): lanes of (z+r+dists) and (z-r+dists) compared with 0 (pcgtw),
+// interleaved near/far per lane (pinteh + ppacb), then the branch ladder.
+// Returns 2 base, 1 level0, 0 level1, -1 left to tfrag-near.
+int ref_tfrag_choice(float z, float r, const float dists[4], int l0_colors, int l1_colors) {
+  uint64_t bytes = 0;
+  for (int lane = 0; lane < 4; lane++) {
+    bool near_closer = (z - r + dists[lane]) < 0.f;  // s3 lane
+    bool far_closer = (z + r + dists[lane]) < 0.f;   // s2 lane
+    bytes |= (uint64_t)(near_closer ? 0xff : 0) << (16 * lane);
+    bytes |= (uint64_t)(far_closer ? 0xff : 0) << (16 * lane + 8);
+  }
+  uint64_t s3 = bytes, s4 = bytes >> 40;
+  if (s3 == 0 || l0_colors == 0) return s4 ? -1 : 2;  // block_36
+  if (l1_colors == 0 || (s3 >> 16) == 0) return s4 ? -1 : 1;  // block_33
+  if (s3 >> 56) return -1;  // bne s5 -> L64
+  return 0;
+}
+
+}  // namespace
+
+int self_test() {
+  // --- level with textures and three detail levels, one tree past 65535 verts
+  tfrag3::Level lev;
+  lev.level_name = "training";
+  lev.textures.push_back(make_texture(16, 8, false));
+  lev.textures.push_back(make_texture(4, 4, true));
+  lev.textures.push_back(make_texture(64, 32, true));
+  lev.tfrag_trees[0].push_back(make_tree(150000, 160, 3, 30, 300, tfrag3::TFragmentTreeKind::NORMAL, true));
+  lev.tfrag_trees[0].push_back(make_tree(500, 5, 3, 4, 20, tfrag3::TFragmentTreeKind::TRANS));
+  lev.tfrag_trees[1].push_back(make_tree(3000, 10, 3, 30, 300, tfrag3::TFragmentTreeKind::NORMAL));
+  lev.tfrag_trees[2].push_back(make_tree(1000, 8, 3, 30, 300, tfrag3::TFragmentTreeKind::NORMAL));
+
+  // Write and read back through OpenGOAL's serializer and zstd, as the
+  // extractor and its loader do.
+  Serializer ser;
+  lev.serialize(ser);
+  auto saved = ser.get_save_result();
+  auto packed = compression::compress_zstd(saved.first, saved.second);
+  const char* path = "/tmp/bg3-self-test.fr3";
+  FILE* fp = fopen(path, "wb");
+  fwrite(packed.data(), 1, packed.size(), fp);
+  fclose(fp);
+  tfrag3::Level back = load_fr3(path);
+  auto bg = convert_level(back, back.level_name, true);
+
+  const char* why = bg3_validate(bg.data(), bg.size());
+  CHECK(why == nullptr);
+  if (why) printf("validate: %s\n", why);
+  const Bg3Header* h = bg3_header(bg.data());
+  CHECK(!strcmp(h->level, "training"));
+  CHECK(h->num_textures == 3);
+  CHECK(h->num_trees == 4);
+
+  // triangles, tree by tree, in the order geo 0, 1, 2
+  const Bg3Tree* tr = bg3_trees(bg.data());
+  int ti = 0;
+  bool split_seen = false;
+  for (int geo = 0; geo < 3; geo++)
+    for (const auto& tree : lev.tfrag_trees[geo]) {
+      auto want = reference_tris(tree);
+      auto got = bg3_tris(bg.data(), tr + ti);
+      CHECK(tr[ti].geo == geo);
+      CHECK(tr[ti].kind == (uint8_t)tree.kind);
+      CHECK(want.size() == got.size());
+      CHECK(want == got);
+      CHECK(tr[ti].num_tris == want.size());
+      if (tr[ti].num_segments > 1) split_seen = true;
+      printf("tree %d: %zu triangles match, %u segments\n", ti, want.size(), tr[ti].num_segments);
+      ti++;
+    }
+  CHECK(split_seen);
+
+  // textures: level 0 round trip (with small-texture repeat) and level 1
+  const Bg3Texture* tx = bg3_textures(bg.data());
+  for (uint32_t i = 0; i < h->num_textures; i++) {
+    const auto& src = lev.textures[i];
+    const uint8_t* d = bg.data() + tx[i].data;
+    uint32_t W = tx[i].w, H = tx[i].h;
+    CHECK(W == std::max<uint32_t>(src.w, 8) && H == std::max<uint32_t>(src.h, 8));
+    bool ok = true;
+    for (uint32_t y = 0; y < H; y++)
+      for (uint32_t x = 0; x < W; x++) {
+        uint32_t k = ((y / 8) * (W / 8) + x / 8) * 64;  // independent Morton walk
+        uint32_t bit = 0;
+        for (uint32_t j = 0; j < 3; j++) {
+          bit |= ((x >> j) & 1) << (2 * j);
+          bit |= ((y >> j) & 1) << (2 * j + 1);
+        }
+        const uint8_t* q = d + 4 * (k + bit);
+        uint32_t p = src.data[(y % src.h) * src.w + x % src.w];
+        if (q[3] != (uint8_t)p || q[2] != (uint8_t)(p >> 8) || q[1] != (uint8_t)(p >> 16) ||
+            q[0] != (uint8_t)(p >> 24))
+          ok = false;
+      }
+    CHECK(ok);
+    if (tx[i].levels >= 1) {
+      // level 1 texel (0,0) from the four level-0 texels
+      uint32_t a = 0, ws[3] = {0, 0, 0};
+      for (int dy = 0; dy < 2; dy++)
+        for (int dx = 0; dx < 2; dx++) {
+          uint32_t p = src.data[(dy % src.h) * src.w + dx % src.w];
+          uint32_t pa = p >> 24;
+          a += pa;
+          for (int c = 0; c < 3; c++) ws[c] += pa * ((p >> (8 * c)) & 255);
+        }
+      const uint8_t* l1 = d + W * H * 4;
+      CHECK(l1[0] == (a + 2) / 4);
+      if (a) CHECK(l1[3] == (ws[0] + a / 2) / a);
+    }
+  }
+
+  // time of day against OpenGOAL's own interpolation
+  for (int trial = 0; trial < 20; trial++) {
+    int32_t itimes[4][4];
+    for (auto& q : itimes)
+      for (auto& w : q) w = (int32_t)rng();
+    const auto& tree = lev.tfrag_trees[0][0];
+    std::vector<uint8_t> want(((tree.colors.color_count + 3) / 4) * 16), got(tree.colors.color_count * 4);
+    ref_interp_tod(itimes, tree.colors, want.data());
+    bg3_tod_blend(bg.data() + tr[0].tod, tr[0].tod_colors, itimes, got.data());
+    CHECK(!memcmp(want.data(), got.data(), got.size()));
+  }
+
+  // culling
+  for (int trial = 0; trial < 20000; trial++) {
+    float p[4][4], s[4];
+    for (auto& r : p)
+      for (auto& v : r) v = (float)((int)rnd(2001) - 1000) / 37.f;
+    for (auto& v : s) v = (float)((int)rnd(2001) - 1000) / 13.f;
+    s[3] = std::fabs(s[3]);
+    CHECK(bg3_sphere_in_view(s, p) == (int)ref_sphere_in_view(s, p));
+  }
+
+  // detail level against the game's branch ladder, with the game's default
+  // settings (far 70 m, close 30 m: meters = 70, 50, 38.57, 32.86, 30)
+  const float m = 4096.f;
+  const float dists[4] = {-70 * m, -50 * m, -(30 + 1.5f * 40.f / 7) * m, -30 * m};
+  int compared = 0;
+  for (int trial = 0; trial < 200000; trial++) {
+    float z = (float)rnd(120 * 4096), r = (float)rnd(30 * 4096);
+    int game = ref_tfrag_choice(z, r, dists, 1, 1);
+    int ours = bg3_pick_geo(z, r, dists);
+    if (game < 0) {
+      CHECK(ours == 0);  // tfrag-near draws these at full detail
+    } else {
+      CHECK(ours == game);
+      compared++;
+    }
+  }
+  printf("detail rule matched the game on %d fragments\n", compared);
+
+  printf(g_fail ? "FAIL %d\n" : "ALL PASS\n", g_fail);
+  return g_fail != 0;
+}

@@ -1,0 +1,152 @@
+/* BG3 runtime core; see bg3_runtime.h. */
+#include "bg3_runtime.h"
+#include <string.h>
+
+static int span_ok(size_t size, uint32_t off, uint64_t bytes, uint32_t align)
+{
+    return (off % align) == 0 && (uint64_t)off + bytes <= size;
+}
+
+const char *bg3_validate(const uint8_t *f, size_t size)
+{
+    if (!f || size < sizeof(Bg3Header)) return "short file";
+    const Bg3Header *h = bg3_header(f);
+    if (h->magic != BG3_MAGIC) return "bad magic";
+    if (h->version != BG3_VERSION) return "unsupported version";
+    if (h->tfrag3_version != BG3_TFRAG3_VERSION) return "built from another tfrag3 version";
+    if (h->file_size != size) return "size mismatch";
+    if (memchr(h->level, 0, sizeof h->level) == NULL) return "level name not terminated";
+    if (!span_ok(size, h->texture_table, (uint64_t)h->num_textures * sizeof(Bg3Texture), 4))
+        return "texture table";
+    if (!span_ok(size, h->tree_table, (uint64_t)h->num_trees * sizeof(Bg3Tree), 4))
+        return "tree table";
+    const Bg3Texture *tx = bg3_textures(f);
+    for (uint32_t i = 0; i < h->num_textures; ++i) {
+        const Bg3Texture *t = tx + i;
+        if (t->fmt != BG3_TEX_RGBA8 || t->w < 8 || t->h < 8 || t->w > 1024 || t->h > 1024 ||
+            (t->w & (t->w - 1)) || (t->h & (t->h - 1)))
+            return "texture shape";
+        uint64_t want = 0;
+        uint32_t w = t->w, hh = t->h;
+        for (uint32_t l = 0; l <= t->levels; ++l) {
+            if (w < 8 || hh < 8) return "texture levels";
+            want += (uint64_t)w * hh * 4;
+            w /= 2; hh /= 2;
+        }
+        if (want != t->size || !span_ok(size, t->data, t->size, 128)) return "texture data";
+    }
+    const Bg3Tree *tr = bg3_trees(f);
+    for (uint32_t i = 0; i < h->num_trees; ++i) {
+        const Bg3Tree *t = tr + i;
+        if (t->geo > 2 || t->kind > BG3_KIND_WATER) return "tree kind";
+        if (!span_ok(size, t->segments, (uint64_t)t->num_segments * sizeof(Bg3Segment), 4) ||
+            !span_ok(size, t->draws, (uint64_t)t->num_draws * sizeof(Bg3Draw), 4) ||
+            !span_ok(size, t->groups, (uint64_t)t->num_groups * sizeof(Bg3Group), 4) ||
+            !span_ok(size, t->nodes, (uint64_t)t->num_nodes * sizeof(Bg3Node), 16) ||
+            !span_ok(size, t->tod, t->tod_size, 16))
+            return "tree tables";
+        if ((uint64_t)((t->tod_colors + 3u) / 4u) * 128u != t->tod_size) return "time-of-day size";
+        const Bg3Segment *sg = BG3_AT(f, Bg3Segment, t->segments);
+        for (uint32_t s = 0; s < t->num_segments; ++s) {
+            if (!sg[s].num_verts || sg[s].num_verts > BG3_MAX_SEGMENT_VERTS ||
+                sg[s].num_indices % 3 ||
+                !span_ok(size, sg[s].verts, (uint64_t)sg[s].num_verts * sizeof(Bg3Vertex), 16) ||
+                !span_ok(size, sg[s].color_index, (uint64_t)sg[s].num_verts * 2u, 2) ||
+                !span_ok(size, sg[s].indices, (uint64_t)sg[s].num_indices * 2u, 16))
+                return "segment";
+            const uint16_t *ix = BG3_AT(f, uint16_t, sg[s].indices);
+            for (uint32_t k = 0; k < sg[s].num_indices; ++k)
+                if (ix[k] >= sg[s].num_verts) return "index past segment";
+            const uint16_t *ci = BG3_AT(f, uint16_t, sg[s].color_index);
+            for (uint32_t k = 0; k < sg[s].num_verts; ++k)
+                if (ci[k] >= t->tod_colors) return "colour index past palette";
+        }
+        const Bg3Draw *d = BG3_AT(f, Bg3Draw, t->draws);
+        const Bg3Group *g = BG3_AT(f, Bg3Group, t->groups);
+        for (uint32_t k = 0; k < t->num_draws; ++k) {
+            if (d[k].segment >= t->num_segments) return "draw segment";
+            if ((uint64_t)d[k].first_index + d[k].num_indices > sg[d[k].segment].num_indices)
+                return "draw indices";
+            if ((uint64_t)d[k].first_group + d[k].num_groups > t->num_groups) return "draw groups";
+            if (d[k].tex >= 0 && (uint32_t)d[k].tex >= h->num_textures) return "draw texture";
+            uint64_t sum = 0;
+            for (uint32_t j = 0; j < d[k].num_groups; ++j) {
+                const Bg3Group *gg = g + d[k].first_group + j;
+                if (gg->num_inds % 3) return "group size";
+                if (gg->vis_idx != 0xffffu && gg->vis_idx >= t->num_nodes) return "group node";
+                sum += gg->num_inds;
+            }
+            if (sum != d[k].num_indices) return "groups do not cover the draw";
+        }
+    }
+    return 0;
+}
+
+int bg3_sphere_in_view(const float s[4], const float p[4][4])
+{
+    for (int i = 0; i < 4; ++i) {
+        const float acc = p[0][i] * s[0] + p[1][i] * s[1] + p[2][i] * s[2] - p[3][i];
+        if (!(acc > -s[3])) return 0;
+    }
+    return 1;
+}
+
+void bg3_cull_nodes(const uint8_t *f, const Bg3Tree *t, const float planes[4][4],
+                    const uint8_t *occlusion, uint8_t *vis)
+{
+    const Bg3Node *n = BG3_AT(f, Bg3Node, t->nodes);
+    for (uint32_t i = 0; i < t->num_nodes; ++i) {
+        int ok = 1;
+        if (occlusion) {
+            const uint16_t id = n[i].my_id;
+            ok = id != 0xffffu && (occlusion[id / 8] & (1u << (7 - (id & 7))));
+        }
+        vis[i] = (uint8_t)(ok && bg3_sphere_in_view(n[i].sphere, planes));
+    }
+}
+
+float bg3_view_z(const float r[4][4], const float s[4])
+{
+    return r[0][2] * s[0] + r[1][2] * s[1] + r[2][2] * s[2] + r[3][2];
+}
+
+int bg3_pick_geo(float view_z, float radius, const float dists[4])
+{
+    const float near_edge = view_z - radius;
+    if (near_edge + dists[0] >= 0.f) return 2;
+    if (near_edge + dists[1] >= 0.f) return 1;
+    return 0;
+}
+
+void bg3_tod_blend(const uint8_t *tod, uint32_t colors, const int32_t itimes[4][4], uint8_t *out)
+{
+    uint16_t weights[8][4];
+    for (int component = 0; component < 8; ++component) {
+        const int quad = component / 2, word_off = (component % 2) * 2;
+        for (int ch = 0; ch < 4; ++ch) {
+            const uint32_t word = (uint32_t)itimes[quad][word_off + ch / 2];
+            const uint32_t hw = (ch % 2) ? (word >> 16) : word;
+            weights[component][ch] = (uint16_t)(hw & 0xffu);
+        }
+    }
+    const uint32_t quads = (colors + 3u) / 4u;
+    for (uint32_t q = 0; q < quads; ++q) {
+        uint16_t temp[4][4] = {{0}};
+        const uint8_t *in = tod + q * 128u;
+        for (int component = 0; component < 8; ++component)
+            for (int c = 0; c < 4; ++c)
+                for (int ch = 0; ch < 4; ++ch)
+                    temp[c][ch] = (uint16_t)(temp[c][ch] + weights[component][ch] * *in++);
+        for (int c = 0; c < 4; ++c) {
+            const uint32_t idx = q * 4u + (uint32_t)c;
+            if (idx >= colors) break;
+            uint8_t *o = out + idx * 4u;
+            for (int ch = 0; ch < 3; ++ch) {
+                const uint32_t v = temp[c][ch] >> 6;
+                o[ch] = (uint8_t)(v > 255u ? 255u : v);
+            }
+            const uint32_t a = temp[c][3] >> 6;
+            o[3] = (uint8_t)(a > 128u ? 128u : a);
+        }
+    }
+}
