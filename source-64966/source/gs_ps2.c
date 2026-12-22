@@ -15,8 +15,23 @@
 static uint8_t* vram;
 static uint8_t vram_page_written[GS_VRAM_BYTES / 8192u];
 uint32_t gs_vram_gen;
+#if defined(JAK_SPRITE) && JAK_SPRITE
+/* The upload (gs_vram_gen) that last wrote each 8 KiB page, so a decoded
+ * texture can tell whether its pages changed since it was decoded. */
+static uint32_t vram_page_stamp[GS_VRAM_BYTES / 8192u];
+uint32_t gs_vram_range_stamp(uint32_t byte_addr, uint32_t bytes)
+{
+	uint32_t s = 0;
+	for (uint32_t p = byte_addr / 8192u; p < GS_VRAM_BYTES / 8192u && p * 8192u < byte_addr + bytes; p++)
+		if (vram_page_stamp[p] > s) s = vram_page_stamp[p];
+	return s;
+}
+#endif
 static inline void vram_mark(uint32_t byte_addr)
 {
+#if defined(JAK_SPRITE) && JAK_SPRITE
+	if (byte_addr < GS_VRAM_BYTES) vram_page_stamp[byte_addr / 8192u] = gs_vram_gen;
+#endif
 	if (byte_addr < GS_VRAM_BYTES && !vram_page_written[byte_addr / 8192u])
 		vram_page_written[byte_addr / 8192u] = 1;
 }
@@ -422,8 +437,92 @@ typedef struct {
 	uint32_t batch_dest;   /* VU dest address from the UNPACK immediate */
 	uint64_t batch_hash;
 	uint32_t batch_words;
+#if defined(JAK_SPRITE) && JAK_SPRITE
+	uint32_t up_on;        /* UNPACK V4_32 being written into VU1 memory */
+	uint32_t up_addr, up_wi, up_cyc;
+#endif
 } vif_state;
 static vif_state vif;
+
+#if defined(JAK_SPRITE) && JAK_SPRITE
+/* VU1 data memory and the VIF1 registers that address it. Like the PS2's,
+ * they keep their contents from frame to frame: sprite-draw uploads the
+ * hvdf table only with the HUD matrix, and the 3d chunks of the next frame
+ * still read it. Only UNPACK V4_32 without a mask is written; that is the
+ * only form sprite.gc uses. */
+static struct {
+	uint32_t mem[1024][4];
+	uint32_t cl, wl, base, ofst, tops, dbf;
+	uint32_t ctx_dirty;
+} vu1;
+gs_sprite_rec gs_sprites[GS_MAX_SPRITES];
+gs_sprite_chunk gs_sprite_chunks[GS_MAX_SPRITE_CHUNKS];
+gs_sprite_ctx gs_sprite_ctxs[GS_MAX_SPRITE_CTX];
+uint32_t gs_sprite_count, gs_sprite_chunk_count, gs_sprite_ctx_count;
+uint32_t gs_sprite_dropped, gs_sprite_bad_header, gs_sprite_masked_unpacks;
+
+static void vu1_unpack_word(uint32_t w)
+{
+	vu1.mem[vif.up_addr & 1023u][vif.up_wi] = w;
+	if (++vif.up_wi < 4u) return;
+	vif.up_wi = 0;
+	if ((vif.up_addr & 1023u) >= 800u) vu1.ctx_dirty = 1;
+	vif.up_addr++;
+	/* STCYCL CL > WL skips CL-WL quadwords after every WL written. */
+	if (vu1.wl && vu1.cl > vu1.wl && ++vif.up_cyc == vu1.wl)
+	{
+		vif.up_cyc = 0;
+		vif.up_addr += vu1.cl - vu1.wl;
+	}
+}
+
+/* An MSCAL is about to start a VU1 program on the buffer at TOPS. */
+static void vu1_mscal(uint32_t prog)
+{
+	if (prog == 3u || prog == 109u || prog == 211u)
+	{
+		const uint32_t top = vu1.tops & 1023u;
+		const int32_t n = (int32_t)vu1.mem[top][0];
+		if (n <= 0 || n > 48) gs_sprite_bad_header++;
+		else if (gs_sprite_chunk_count >= GS_MAX_SPRITE_CHUNKS ||
+		         gs_sprite_count + (uint32_t)n > GS_MAX_SPRITES)
+			gs_sprite_dropped += (uint32_t)n;
+		else
+		{
+			if (vu1.ctx_dirty || !gs_sprite_ctx_count)
+			{
+				if (gs_sprite_ctx_count < GS_MAX_SPRITE_CTX)
+				{
+					memcpy(gs_sprite_ctxs[gs_sprite_ctx_count].qw, vu1.mem[GS_SPRITE_CTX_BASE],
+					       sizeof(gs_sprite_ctxs[0].qw));
+					gs_sprite_ctx_count++;
+					vu1.ctx_dirty = 0;
+				}
+			}
+			if (vu1.ctx_dirty) gs_sprite_dropped += (uint32_t)n; /* no room for its matrix */
+			else
+			{
+				gs_sprite_chunk* c = &gs_sprite_chunks[gs_sprite_chunk_count++];
+				c->program = (uint16_t)prog;
+				c->ctx = (uint16_t)(gs_sprite_ctx_count - 1u);
+				c->first = gs_sprite_count;
+				c->count = (uint32_t)n;
+				for (int32_t i = 0; i < n; i++)
+				{
+					gs_sprite_rec* r = &gs_sprites[gs_sprite_count++];
+					for (unsigned q = 0; q < 3u; q++)
+						memcpy(r->vec[q], vu1.mem[(top + 1u + 3u * (uint32_t)i + q) & 1023u], 16);
+					for (unsigned q = 0; q < 5u; q++)
+						memcpy(r->adgif[q], vu1.mem[(top + 145u + 5u * (uint32_t)i + q) & 1023u], 16);
+				}
+			}
+		}
+	}
+	/* Double buffering: the next uploads go to the other half. */
+	vu1.dbf ^= 1u;
+	vu1.tops = vu1.base + (vu1.dbf ? vu1.ofst : 0u);
+}
+#endif
 
 /* ------------------------------------------------------------------ */
 /* Build 84 (lane 2, section 4): stream byte-stability measurement.   */
@@ -509,9 +608,17 @@ static void vif_word(uint32_t w)
 			vif.batch_hash = b84_fnv_word(vif.batch_hash, w);
 			vif.batch_words++;
 		}
+#if defined(JAK_SPRITE) && JAK_SPRITE
+		if (vif.up_on) vu1_unpack_word(w);
+#endif
 		vif.skip_words--;
 		if (!vif.skip_words)
+		{
+#if defined(JAK_SPRITE) && JAK_SPRITE
+			vif.up_on = 0;
+#endif
 			b84_close_batch();
+		}
 		return;
 	}
 	if (vif.direct_qw)
@@ -543,8 +650,35 @@ static void vif_word(uint32_t w)
 		vif.skip_words = (n * bits + 31u) / 32u;
 		f->vif_unpack++;
 		vif.batch_class = 1; vif.batch_dest = imm; vif.batch_words = 0; vif.batch_hash = 1469598103934665603ULL;
+#if defined(JAK_SPRITE) && JAK_SPRITE
+		vif.up_on = 0;
+		if ((cmd & 0x0Fu) == 0x0Cu) /* V4_32 */
+		{
+			if (cmd & 0x10u) gs_sprite_masked_unpacks++;
+			else
+			{
+				vif.up_on = 1;
+				vif.up_addr = (imm & 0x3FFu) + ((imm & 0x8000u) ? vu1.tops : 0u);
+				vif.up_wi = 0;
+				vif.up_cyc = 0;
+			}
+		}
+#endif
 	}
+#if defined(JAK_SPRITE) && JAK_SPRITE
+	else if (cmd == 0x14 || cmd == 0x15 || cmd == 0x17)
+	{
+		f->vif_mscal++;
+		b84_close_batch();
+		/* MSCNT continues at the last address; sprite.gc never uses it. */
+		vu1_mscal(cmd == 0x17 ? 0xFFFFu : imm);
+	}
+	else if (cmd == 0x01) { vu1.cl = imm & 0xFFu; vu1.wl = (imm >> 8) & 0xFFu; f->vif_other++; } /* STCYCL */
+	else if (cmd == 0x02) { vu1.ofst = imm & 0x3FFu; vu1.dbf = 0; vu1.tops = vu1.base; f->vif_other++; } /* OFFSET */
+	else if (cmd == 0x03) { vu1.base = imm & 0x3FFu; f->vif_other++; } /* BASE */
+#else
 	else if (cmd == 0x14 || cmd == 0x15 || cmd == 0x17) { f->vif_mscal++; b84_close_batch(); }
+#endif
 	else if (cmd != 0) f->vif_other++;
 }
 
@@ -594,6 +728,13 @@ static int feed_qwords(const uint8_t* ee, uint32_t ee_size, uint32_t a, uint32_t
 static gs_frame frames[2];
 gs_frame* gs_last_frame(void) { return frame_count ? &frames[(frame_count - 1) & 1] : NULL; }
 uint32_t gs_frames_submitted(void) { return frame_count; }
+#if defined(JAK_SPRITE) && JAK_SPRITE
+void gs_screen_offset(float* x, float* y)
+{
+	*x = (float)(gs.xyoffset & 0xFFFF) / 16.0f;
+	*y = (float)((gs.xyoffset >> 32) & 0xFFFF) / 16.0f;
+}
+#endif
 
 #if defined(JAK_MERC) && JAK_MERC
 gs_merc_req gs_merc_reqs[GS_MAX_MERC_REQ];
@@ -604,6 +745,11 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 {
 #if defined(JAK_MERC) && JAK_MERC
 	gs_merc_req_count = 0;
+#endif
+#if defined(JAK_SPRITE) && JAK_SPRITE
+	gs_sprite_count = gs_sprite_chunk_count = gs_sprite_ctx_count = 0;
+	gs_sprite_dropped = gs_sprite_bad_header = gs_sprite_masked_unpacks = 0;
+	vu1.ctx_dirty = 1; /* each frame starts its own matrix snapshot */
 #endif
 	uint32_t keep_w = out->frame_w, keep_h = out->frame_h;
 	memset(out, 0, (size_t)((uint8_t*)&out->verts_buf - (uint8_t*)out));

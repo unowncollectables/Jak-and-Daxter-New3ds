@@ -186,12 +186,41 @@ static void source_merc_foreground(uint32_t pp,uint32_t symtab)
 }
 #endif
 
+#if JAK_SPRITE
+/* The sprite part of real-main-draw-hook (drawable.gc): when the sprite
+ * renderer bit is set in the enable mask the hook copies from
+ * *vu1-enable-user-menu*, run the game's own swap-fake-shadow-buffers and
+ * sprite-draw. sprite-draw builds the sprite bucket's DMA (particles, 3d
+ * sprites, fake shadows, HUD sprites); gs_ps2.c captures its VU1 chunks
+ * and native-sprite.inc draws them. */
+static void source_sprite_step(uint32_t pp,uint32_t symtab)
+{
+    static uint32_t swap,draw,display_t;
+    if(!draw){
+        swap=gk_func_value("swap-fake-shadow-buffers");
+        draw=gk_func_value("sprite-draw");
+        display_t=gk_type_offset("display");
+    }
+    if(!swap||!draw||!display_t)return;
+    if(!(gk_sym_value("*vu1-enable-user-menu*")&(1u<<16)))return; /* vu1-renderer-mask sprite */
+    const uint32_t disp=gk_sym_value("*display*");
+    if(!source_vs_span(disp,564u+6u*20u)||source_vs_word(disp-4)!=display_t)return;
+    if(source_vs_word(disp+556u)>5u)return;
+    const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
+    (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+swap),gk_ee_base,pp,symtab,0u);
+    (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+draw),gk_ee_base,pp,symtab,disp);
+}
+#endif
+
 uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
 {
     const uint32_t level=source_training_draw_hook_level();
     if(!level||symtab!=GK_SYMTAB_OFF)return GK_SYMTAB_OFF;
 #if JAK_MERC
     source_merc_foreground(pp,symtab);
+#endif
+#if JAK_SPRITE
+    source_sprite_step(pp,symtab);
 #endif
 #if !JAK_LEVEL_ACTORS
     /* Sandover gets only the same authored eye DMA submission. Never

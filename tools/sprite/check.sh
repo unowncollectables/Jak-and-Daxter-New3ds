@@ -1,0 +1,13 @@
+#!/bin/sh
+# Host checks for the sprite renderer (JAK_SPRITE). Compiles the port's own
+# gs_ps2.c for the host and runs the VIF/VU1 capture test.
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+src=$here/../../source-64966/source
+out=$here/build
+mkdir -p "$out"
+cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_SPRITE=1 -DJAK_MERC=1 -DJAK_WITNESS=0 \
+  "$here/vif_capture_test.c" "$src/gs_ps2.c" -o "$out/vif_capture_test"
+"$out/vif_capture_test"
+cc -std=gnu2x -O1 -Wall -Wextra -I"$src" "$here/sprite_math_test.c" -lm -o "$out/sprite_math_test"
+"$out/sprite_math_test"

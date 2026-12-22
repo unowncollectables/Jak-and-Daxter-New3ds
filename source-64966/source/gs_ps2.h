@@ -64,6 +64,32 @@ extern gs_merc_req gs_merc_reqs[GS_MAX_MERC_REQ];
 extern uint32_t gs_merc_req_count, gs_merc_req_dropped;
 #endif
 
+#if defined(JAK_SPRITE) && JAK_SPRITE
+/* The game's sprite chunks (sprite.gc sprite-add-2d/3d/shadow-chunk), as
+ * VU1 saw them when each MSCAL started program 3 (2d group 0), 109 (2d
+ * group 1, HUD) or 211 (3d and fake shadows). Each sprite keeps its three
+ * vector quadwords and five adgif quadwords exactly as uploaded. A chunk
+ * points at a snapshot of VU1 900..1023 (matrix, hvdf table, frame data)
+ * as it stood at that MSCAL. */
+#define GS_MAX_SPRITES 2048
+#define GS_MAX_SPRITE_CHUNKS 128
+#define GS_MAX_SPRITE_CTX 8
+#define GS_SPRITE_CTX_BASE 900u
+#define GS_SPRITE_CTX_QW 124u
+typedef struct { uint32_t vec[3][4]; uint32_t adgif[5][4]; } gs_sprite_rec;
+typedef struct { uint16_t program, ctx; uint32_t first, count; } gs_sprite_chunk;
+typedef struct { uint32_t qw[GS_SPRITE_CTX_QW][4]; } gs_sprite_ctx;
+extern gs_sprite_rec gs_sprites[GS_MAX_SPRITES];
+extern gs_sprite_chunk gs_sprite_chunks[GS_MAX_SPRITE_CHUNKS];
+extern gs_sprite_ctx gs_sprite_ctxs[GS_MAX_SPRITE_CTX];
+extern uint32_t gs_sprite_count, gs_sprite_chunk_count, gs_sprite_ctx_count;
+extern uint32_t gs_sprite_dropped, gs_sprite_bad_header, gs_sprite_masked_unpacks;
+/* Highest upload number that wrote any 8 KiB VRAM page in the range. */
+uint32_t gs_vram_range_stamp(uint32_t byte_addr, uint32_t bytes);
+/* The GS XYOFFSET in pixels: window position of the frame's top left. */
+void gs_screen_offset(float* x, float* y);
+#endif
+
 /* VRAM the GS model draws textures from (lazily allocated). */
 uint8_t* gs_vram(void);
 extern uint32_t gs_vram_gen;               /* bumps on every VRAM upload */

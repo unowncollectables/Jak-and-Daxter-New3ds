@@ -1030,6 +1030,9 @@ static void bg3_gfx_init(void);
 #if JAK_MERC
 static void merc_gfx_init(void);
 #endif
+#if JAK_SPRITE
+static void sprite_gfx_init(void);
+#endif
 static void bootGfxInit(bool far900)
 {
 #if JAK_BG3
@@ -1037,6 +1040,9 @@ static void bootGfxInit(bool far900)
 #endif
 #if JAK_MERC
     merc_gfx_init();
+#endif
+#if JAK_SPRITE
+    sprite_gfx_init();
 #endif
 #if JAK_TERRAIN_SPARSE
     terrain_sparse_dvlb=DVLB_ParseFile((u32*)terrain_sparse_shbin,terrain_sparse_shbin_size);
@@ -7901,6 +7907,11 @@ static bool source_training_endpoint_plan(unsigned,unsigned,const C3D_Mtx *,cons
 #if JAK_MERC && !JAK_BG3
 #error JAK_MERC needs JAK_BG3 (merc models live in the BG3 files)
 #endif
+#if JAK_SPRITE
+static bool source_vs_span(u32 p,size_t n);
+static u32 source_vs_word(u32 p);
+#include "native-sprite.inc"
+#endif
 #if JAK_BG3
 #include "native-bg3.inc"
 #if JAK_MERC
@@ -8439,7 +8450,18 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
         source_warp_switch_draw(source_money_level,&modelView);
 		source_eco_lift_draw(source_money_level,&modelView);
         guide_draw(source_money_level,&modelView);
+#if JAK_SPRITE && JAK_MIPS2C
+        /* The game's own particle launchers now make the eco vents and the
+           pickup flashes; the port's stand-in for them steps aside. */
+        (void)source_eco_world_draw;
+#else
         source_eco_world_draw(source_money_level,&modelView);
+#endif
+#if JAK_SPRITE
+        /* The game's own sprite chunks, after everything else in the world
+           (the sprite bucket comes after the world's), then its HUD sprites. */
+        sprite_draw_frame(&projection,&modelView);
+#endif
 		return;
 	}
 

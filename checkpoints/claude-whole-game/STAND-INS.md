@@ -72,7 +72,24 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   after the Beach the game's own actor updates and draw tail.
   Still open within this item: other models' eyes, mercneric effects, animated textures,
   envmap passes, vertex-modifying effects (blerc, ripple), shadows, fog.
-- Enemies, sky, shadows, particles, water and music are still open.
+- Particles and sprites (item 8, and the port's own Eco dial): the game's
+  own `sprite-draw` now runs in the draw tail (`JAK_SPRITE`, off in
+  `build.sh` until its own test), `gs_ps2.c` keeps every sprite chunk as
+  VU1 holds it when the game starts the sprite program, and
+  `native-sprite.inc` draws particles, 2d and 3d sprites, the fake
+  shadows and the HUD sprites the way that program does, with the GS
+  settings each sprite's adgif sets. OpenGOAL's own particle helpers
+  (`JAK_MIPS2C`) launch and move the particles. When the game's HUD
+  sprites draw, the port's own Eco dial steps aside. Host-tested: the
+  VIF/VU1 capture, and the corner maths against the VU1 model (within
+  0.07 px). Still open within this item: fog on world sprites, mipmaps,
+  the distortion (heat haze) sprites, blend weights above 1.0, and the
+  draw hook's per-frame texture uploads (level pages, the start-menu HUD
+  page): sprites textured from the shared VRAM segments those fill are
+  skipped and counted, not drawn wrong. With both `JAK_SPRITE` and
+  `JAK_MIPS2C` on, the eco-vent and pickup-flash stand-in
+  (`native-source-training-eco-effects.inc`) steps aside too.
+- Enemies, sky, shadows, water and music are still open.
 
 ## What each remaining renderer needs (Dec 22)
 
@@ -88,7 +105,7 @@ merc path took:
 
 | Renderer | Stand-in items | Gap functions to port first |
 |---|---|---|
-| Sprites and particles | 8 | `particle-adgif`, `sp-launch-particles-var` |
+| Sprites and particles | 8 | done on the branch: `particle-adgif`, `sp-launch-particles-var`, `sp-process-block-2d/3d` (`JAK_MIPS2C`) |
 | Sky | 5 | `render-sky-tng`, `render-sky-quad`, `render-sky-tri`, `init-sky-regs`, `set-sky-vf23-value`, `set-sky-vf27` |
 | Water | 10 | `ocean-generate-verts`, `ocean-interp-wave`, `render-ocean-quad`, `init-ocean-far-regs` |
 | Shadows | 9 | `shadow-execute`, `shadow-xform-verts` |

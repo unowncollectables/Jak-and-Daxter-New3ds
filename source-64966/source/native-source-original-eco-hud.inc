@@ -88,6 +88,10 @@ static bool source_eco_hud_place(uint32_t actor,GkEcoMeterState *meter,int32_t *
 static void source_eco_hud_draw(uint32_t actor)
 {
     if(!source_eco_hud.ready)return;
+#if JAK_SPRITE
+    /* The game's own HUD sprites (hud-power among them) drew this frame. */
+    if(sprite_hud_owned())return;
+#endif
     GkEcoMeterState state;
     int32_t shift;
     if(!source_eco_hud_place(actor,&state,&shift))return;
