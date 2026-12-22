@@ -103,6 +103,12 @@ void gs_screen_offset(float* x, float* y);
 extern uint32_t gs_tex_uploads_seen, gs_tex_uploads_copied, gs_tex_uploads_kept, gs_tex_uploads_covered,
     gs_tex_uploads_dropped, gs_tex_uploads_bad;
 #endif
+#if defined(JAK_TIME_OF_DAY) && JAK_TIME_OF_DAY
+/* The display framebuffer's FRAME_1 FBP; prims drawn to any other frame
+ * (render to texture) are left out of the frame's draw list and counted. */
+void gs_set_display_fbp(uint32_t fbp);
+extern uint32_t gs_offscreen_prims;
+#endif
 /* VRAM the GS model draws textures from (lazily allocated). */
 uint8_t* gs_vram(void);
 extern uint32_t gs_vram_gen;               /* bumps on every VRAM upload */

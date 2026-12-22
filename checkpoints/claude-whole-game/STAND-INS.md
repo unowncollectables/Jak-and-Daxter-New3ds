@@ -43,21 +43,26 @@ every level and actor draws from the game's own data.
 
 ## Game functions the port leaves as stubs
 
-Found Dec 22. `gk_gapfns.h` lists 76 of the game's own functions that the
-port's compiler could not build. At boot each one still empty gets a stub
-that logs its name and hands back its first argument, so the game runs on
-without that code. I count each as skipped code. A handful have native
-versions in the port (`moving-sphere-triangle-intersect`,
-`load-level-text-files`, `service-cpads`, the thread and state entry
-points); the rest are stubs today. OpenGOAL has its own mips2c versions of
-52 of them, which `tools/mips2c-gk` can build for the 3DS:
+Found Dec 22. `gk_gapfns.h` names 76 of the game's own functions. At boot
+each one whose symbol is still empty gets a stub that logs its name and
+hands back its first argument, so the game runs on without that code (the
+B83 boot log bound 37 such stubs). 54 of the 76 are declared `def-mips2c`
+in the game source: they have no GOAL body, so they are always empty
+unless the port supplies them. The port supplies two natively
+(`moving-sphere-triangle-intersect`, `setup-blerc-chains-for-one-fragment`),
+and the game's background collision runs through the port's own C
+versions (`gk-native-background*.c`, `gk-native-primitive-sweep.c`,
+`sphere-primitive-response.c`), which take the place of the collide-cache
+path that would call the collision stubs below; I have not compared them
+with the game's. OpenGOAL has its own mips2c versions of all 52 others,
+which `tools/mips2c-gk` can build for the 3DS:
 
 | Group | Functions | Bridge |
 |---|---|---|
 | Particles | `particle-adgif`, `sp-launch-particles-var`, `sp-process-block-2d/3d` | built, `JAK_MIPS2C` |
 | Joint animation | `calc-animation-from-spr`, `cspace<-parented-transformq-joint!` | built, `JAK_MIPS2C_JOINT` |
 | Shader login | `adgif-shader<-texture-with-update!` | built, `JAK_MIPS2C_TEXTURE` |
-| Collision | `collide-do-primitives`, `collide-probe-node`, `collide-probe-instance-tie`, `__pc-upload-collide-frag` | not yet |
+| Collision | `collide-do-primitives`, `collide-probe-node`, `collide-probe-instance-tie`, `__pc-upload-collide-frag` | not bridged: the port's own C collision stands in for this path |
 | Time of day | `time-of-day-interp-colors-scratch` | not yet |
 | Bones (PS2 paths) | `bones-mtx-calc`, `draw-bones-merc`, `draw-bones-check-longest-edge-asm` | not needed: the PC path skips them |
 | Face blend shapes | `blerc-execute` | not yet |
@@ -67,13 +72,15 @@ points); the rest are stubs today. OpenGOAL has its own mips2c versions of
 | Mercneric | `generic-merc-init-asm`, `generic-merc-execute-asm`, `mercneric-convert`, `high-speed-reject`, the `generic-*` light, envmap and DMA helpers, `generic-tie-*` | not yet |
 | PS2 background | `draw-inline-array-tfrag`, `stats-tfrag-asm`, `draw-inline-array-instance-tie`, `draw-inline-array-prototype-tie-generic-asm` | replaced by BG3 |
 
-With no mips2c version: `update-math-camera`, `init-for-transform`,
-`render-sky-tng`, `draw-boundary-cap/side`, `get-language-name`, the
-`build-*-options` menu builders, `load-level-subtitle-files`,
-`subtitle-init-by-other`, `subtitle-start`, `setup-speedrun-post-blackout`.
-These are ordinary GOAL functions the compiler lost; the fix is in the
-port's compiler, not a bridge. I have not yet checked what each one's
-absence does in play.
+The other 22 are ordinary GOAL functions (`update-math-camera`,
+`init-for-transform`, `render-sky-tng`, `draw-boundary-cap/side`,
+`get-language-name`, the `build-*-options` menu builders, the subtitle
+functions, `setup-speedrun-post-blackout`, and the kernel entry points the
+port supplies natively). They get a stub only if the port's compiler lost
+them in the current build; the B72 ladder record has `sky-tng`,
+`subtitle`, `progress-pc`, `load-boundary` and `speedruns` with no gaps, so
+most of them are probably compiled now. The boot log's `GK GAP-FN` lines
+on a current build would settle it.
 
 ## Found while building the replacement
 
@@ -127,7 +134,13 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   the textures the PS2 would. With both `JAK_SPRITE` and
   `JAK_MIPS2C` on, the eco-vent and pickup-flash stand-in
   (`native-source-training-eco-effects.inc`) steps aside too.
-- Enemies, sky, shadows, water and music are still open.
+- Time of day: the port never ran the game's `update-time-of-day` (it sits
+  in the draw hook the port replaced), so every level's mood function,
+  the blended light groups that merc draws read, the fog and the sky
+  textures stood still. `JAK_TIME_OF_DAY` (off until tested) runs it in the
+  draw tail, in the hook's order, and keeps the sky textures'
+  render-to-texture draws off the picture.
+- Enemies, the sky dome, shadows, water and music are still open.
 
 ## What each remaining renderer needs (Dec 22)
 

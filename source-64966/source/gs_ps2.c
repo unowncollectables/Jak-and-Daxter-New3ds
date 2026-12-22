@@ -158,8 +158,25 @@ static void emit_vert(const gs_rawv* v, const gs_rawv* colsrc)
 	f->draws_buf[f->draws - 1].count++;
 }
 
+#if defined(JAK_TIME_OF_DAY) && JAK_TIME_OF_DAY
+/* Draws whose FRAME_1 is not the display framebuffer render into a
+ * texture (the sky textures update-time-of-day makes, the eye textures):
+ * they are not part of the picture on screen. */
+static uint32_t gs_display_fbp = 0xFFFFFFFFu;
+uint32_t gs_offscreen_prims;
+void gs_set_display_fbp(uint32_t fbp) { gs_display_fbp = fbp & 0x1FFu; }
+static int gs_offscreen(void)
+{
+	if (gs_display_fbp == 0xFFFFFFFFu || (uint32_t)(gs.frame & 0x1FFu) == gs_display_fbp) return 0;
+	gs_offscreen_prims++;
+	return 1;
+}
+#endif
 static void emit_tri(const gs_rawv* a, const gs_rawv* b, const gs_rawv* c)
 {
+#if defined(JAK_TIME_OF_DAY) && JAK_TIME_OF_DAY
+	if (gs_offscreen()) return;
+#endif
 	int gouraud = (int)((prim_bits() >> 3) & 1u);
 	draw_key_check();
 	if (gs.out->verts + 3 > GS_MAX_VERTS)
@@ -180,6 +197,9 @@ static void emit_sprite(const gs_rawv* a, const gs_rawv* b)
 {
 #ifndef GS_NO_GKLITE
     eye_sprite(a,b);
+#endif
+#if defined(JAK_TIME_OF_DAY) && JAK_TIME_OF_DAY
+	if (gs_offscreen()) return;
 #endif
 	gs_rawv c0 = *b, c1 = *b, c2 = *b, c3 = *b; /* colour/z from the 2nd vertex */
 	c0.x = a->x; c0.y = a->y; c0.u = a->u; c0.v = a->v; c0.s = a->s; c0.t = a->t; c0.q = a->q;

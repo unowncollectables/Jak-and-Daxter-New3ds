@@ -186,6 +186,37 @@ static void source_merc_foreground(uint32_t pp,uint32_t symtab)
 }
 #endif
 
+#if JAK_TIME_OF_DAY
+/* The time-of-day part of real-main-draw-hook (drawable.gc): the game's own
+ * update-time-of-day runs each level's mood function (lights, fog, sky
+ * colours, the mood times the ground's colours follow), blends the two
+ * levels' moods into *time-of-day-context* (the light groups merc draws
+ * use) and makes the sky textures. gs_ps2.c is told which framebuffer is
+ * the display, so the sky textures' render-to-texture draws stay off the
+ * picture. */
+static void source_time_of_day_step(uint32_t pp,uint32_t symtab)
+{
+    static uint32_t tod,ctx_t,display_t;
+    if(!tod){
+        tod=gk_func_value("update-time-of-day");
+        ctx_t=gk_type_offset("time-of-day-context");
+        display_t=gk_type_offset("display");
+    }
+    if(!tod||!ctx_t||!display_t)return;
+    const uint32_t ctx=gk_sym_value("*time-of-day-context*"),disp=gk_sym_value("*display*");
+    if(!source_vs_span(ctx,16)||source_vs_word(ctx-4)!=ctx_t||
+       !source_vs_span(disp,564u+6u*20u)||source_vs_word(disp-4)!=display_t)return;
+    const uint32_t on=source_vs_word(disp+556u);
+    if(on>5u)return;
+    /* virtual-frame: display, display-last, gif, draw, frame; draw-env
+       starts with FRAME_1 */
+    const uint32_t draw=source_vs_word(disp+564u+20u*on+12u);
+    if(source_vs_span(draw,8))gs_set_display_fbp(source_vs_word(draw)&0x1FFu);
+    const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
+    (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+tod),gk_ee_base,pp,symtab,ctx);
+}
+#endif
+
 #if JAK_TEX_UPLOAD
 /* The texture-upload part of real-main-draw-hook (drawable.gc), in its
  * order, with the enable mask it copies from *texture-enable-user-menu*:
@@ -269,6 +300,9 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
 #endif
 #if JAK_TEX_UPLOAD
     source_texture_upload_step(pp,symtab);
+#endif
+#if JAK_TIME_OF_DAY
+    source_time_of_day_step(pp,symtab);
 #endif
 #if JAK_SPRITE
     source_sprite_step(pp,symtab);
