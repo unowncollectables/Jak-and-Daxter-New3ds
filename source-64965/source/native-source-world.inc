@@ -923,10 +923,11 @@ static bool source_training_uv_shift(const j3d_chunk *ch,int *shift)
     }
     return false;
 }
+enum { SOURCE_PACK_LINEAR_RESERVE=16u<<20 };
 static void source_training_pack_vertices(void)
 {
     packed_verts_release();
-    unsigned packed=0,eligible=0,bytes=0;
+    unsigned packed=0,eligible=0,bytes=0,low_heap=0;
     for(int c=0;c<num_chunks&&c<MAX_CHUNKS;++c){
         const j3d_chunk *ch=chunks+c;
         /* Chunk 0's cloud UVs (source_training_cloud_tick) and the last
@@ -945,8 +946,14 @@ static void source_training_pack_vertices(void)
                 if(!(b>=0&&b<=255)||(float)b/255.f!=x){colours=false;break;}
             }
         if(!colours)continue;
-        packed_vertex *p=linearAlloc(sizeof(packed_vertex)*ch->vcount);
-        if(!p)continue;
+        /* Keep the float copy for collision and keep a large reserve for
+           the heroes, actors and effects that load after this point. A
+           tight heap (Azahar's smaller grant) skips packing and draws the
+           float buffers exactly as before. */
+        const size_t need=sizeof(packed_vertex)*ch->vcount;
+        if(linearSpaceFree()<need+SOURCE_PACK_LINEAR_RESERVE){++low_heap;continue;}
+        packed_vertex *p=linearAlloc(need);
+        if(!p){++low_heap;continue;}
         const float k=ldexpf(1.f,shift);
         for(u32 v=0;v<ch->vcount;++v){
             const vertex *src=ch->verts+v;
@@ -961,7 +968,8 @@ static void source_training_pack_vertices(void)
         ++packed;
         bytes+=sizeof(packed_vertex)*ch->vcount;
     }
-    gk_logf("SOURCE Training packed terrain chunks=%u/%u bytes=%u",packed,eligible,bytes);
+    gk_logf("SOURCE Training packed terrain chunks=%u/%u bytes=%u low_heap_skips=%u linear_free=%u",
+            packed,eligible,bytes,low_heap,(unsigned)linearSpaceFree());
 }
 #endif
 static u64 source_training_dispatch_work,source_training_previous_work;

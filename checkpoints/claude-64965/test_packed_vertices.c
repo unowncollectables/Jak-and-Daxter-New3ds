@@ -15,7 +15,9 @@ static j3d_chunk chunks[MAX_CHUNKS]; static int num_chunks;
 typedef struct { float position[3]; s16 texcoord[2]; u8 color[3]; u8 pad; } packed_vertex;
 static packed_vertex *packed_verts[MAX_CHUNKS]; static float packed_uv_scale[MAX_CHUNKS];
 static void packed_verts_release(void){for(int c=0;c<MAX_CHUNKS;++c){free(packed_verts[c]);packed_verts[c]=NULL;packed_uv_scale[c]=0;}}
-static void *linearAlloc(size_t n){return malloc(n);}
+static size_t fake_linear_free=64u<<20;
+static size_t linearSpaceFree(void){return fake_linear_free;}
+static void *linearAlloc(size_t n){if(n>fake_linear_free)return NULL;fake_linear_free-=n;return malloc(n);}
 static void GSPGPU_FlushDataCache(void*p,size_t n){(void)p;(void)n;}
 static void gk_logf(const char*f,...){(void)f;}
 #include "pack.inc"
@@ -51,5 +53,10 @@ int main(void){
         }
         printf("chunk %d packed, uv step 2^-%d\n",c,(int)lrintf(-log2f(packed_uv_scale[c])));
     }
+    /* Low heap: nothing may be packed and the float buffers stay in use. */
+    fake_linear_free=(16u<<20)+1000u;
+    source_training_pack_vertices();
+    for(int c=0;c<num_chunks;c++)if(packed_verts[c]){printf("chunk %d packed under the reserve\n",c);fails++;}
+    printf("low heap: no chunks packed\n");
     printf(fails?"FAIL %d\n":"ALL PASS\n",fails); return fails!=0;
 }
