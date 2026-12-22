@@ -973,6 +973,36 @@ static void source_training_pack_vertices(void)
 }
 #endif
 static u64 source_training_dispatch_work,source_training_previous_work;
+#if JAK_BG3
+/* The game's own ground inputs for this frame: *tfrag-work* frag-dists (the
+ * tfrag detail distances the game set for this level) and the level's mood
+ * itimes (time of day). Missing or non-finite values leave the frame off. */
+static void source_bg3_gather(u32 level)
+{
+    static unsigned reported;
+    unsigned why=0;
+    source_bg3_frame.valid=false;
+    const u32 work=gk_sym_value("*tfrag-work*");
+    if(!source_vs_span(work,96u)||!source_vs_span(level,392u))why=1;
+    else{
+        memcpy(source_bg3_frame.dists,gk_ee_base+work+80u,sizeof source_bg3_frame.dists);
+        for(unsigned i=0;i<4u;++i)
+            if(!isfinite(source_bg3_frame.dists[i])||source_bg3_frame.dists[i]>=0.f)why=2;
+        const u32 mood=source_vs_word(level+380u);       /* level mood */
+        if(!why&&!source_vs_span(mood,1852u+64u))why=3;
+        if(!why)memcpy(source_bg3_frame.itimes,gk_ee_base+mood+1852u,sizeof source_bg3_frame.itimes);
+    }
+    source_bg3_frame.valid=!why;
+    if(!(reported&(1u<<why))){
+        reported|=1u<<why;
+        gk_logf("BG3 inputs %s (dists %.1f %.1f %.1f %.1f m)",
+                why==0?"from the game":why==1?"missing: tfrag-work or level":
+                why==2?"missing: detail distances not set":"missing: level mood",
+                source_bg3_frame.dists[0]/4096.f,source_bg3_frame.dists[1]/4096.f,
+                source_bg3_frame.dists[2]/4096.f,source_bg3_frame.dists[3]/4096.f);
+    }
+}
+#endif
 static bool source_render_world(float t)
 {
     if(!gk_ee_base||!boot_target)return false;
@@ -1021,6 +1051,9 @@ static bool source_render_world(float t)
         if(stage==TRAIN){
 #if JAK_TERRAIN_PACKED_VERTS && JAK_TERRAIN_SPARSE
             source_training_pack_vertices();
+#endif
+#if JAK_BG3
+            (void)bg3_load("training");
 #endif
             const unsigned cells=source_training_background_bind();
             if(cells)gk_logf("SOURCE authored Geyser static geometry: %u spatial chunks",cells);
@@ -1114,6 +1147,10 @@ static bool source_render_world(float t)
        Daxter is not animated as if he were present. */
     walk_active=true;
     if(stage==TRAIN)guide_tick(level,actor,info,show);
+#if JAK_BG3
+    if(stage==TRAIN)source_bg3_gather(level);
+    else source_bg3_frame.valid=false;
+#endif
     const bool first=source_world_frames==0;
     if(first)gk_logf("SOURCE render stage %lu: try to acquire frame",(unsigned long)stage);
 #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE

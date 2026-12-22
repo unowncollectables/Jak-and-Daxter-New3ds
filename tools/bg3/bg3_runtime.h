@@ -54,4 +54,16 @@ float bg3_view_z(const float camera_rot[4][4], const float sphere[4]);
  * interp_time_of_day_slow. */
 void bg3_tod_blend(const uint8_t *tod, uint32_t colors, const int32_t itimes[4][4], uint8_t *out);
 
+/* Same culling for the port's own view: planes[i] = (a, b, c, d) with
+ * a unit normal, in meters, a point p being inside when a*x+b*y+c*z+d >= 0.
+ * Spheres are converted from game units to meters. */
+void bg3_planes_from_clip(const float clip[4][4], float planes[4][4]);
+int bg3_sphere_in_planes(const float sphere_game[4], const float planes[4][4]);
+void bg3_cull_nodes_planes(const uint8_t *file, const Bg3Tree *t, const float planes[4][4],
+                           const uint8_t *occlusion, uint8_t *vis);
+/* Distance along the view axis of a sphere centre (game units in, meters
+ * out) for a right-handed view matrix looking down -z, given its third row
+ * (x, y, z, w) in meters. */
+float bg3_view_dist(const float mv_row2[4], const float sphere_game[4]);
+
 #endif

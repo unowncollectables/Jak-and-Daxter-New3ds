@@ -408,6 +408,37 @@ int self_test() {
   }
   printf("detail rule matched the game on %d fragments\n", compared);
 
+  // planes from the port's own clip matrix: points (radius 0) must be inside
+  // exactly when the clip-space test -w <= x,y <= w passes.
+  int inside = 0;
+  for (int trial = 0; trial < 50; trial++) {
+    float clip[4][4];
+    for (auto& r : clip)
+      for (auto& v : r) v = (float)((int)rnd(2001) - 1000) / 250.f;
+    float planes[4][4];
+    bg3_planes_from_clip(clip, planes);
+    for (int k = 0; k < 2000; k++) {
+      float pm[3] = {(float)((int)rnd(2001) - 1000) / 10.f, (float)((int)rnd(2001) - 1000) / 10.f,
+                     (float)((int)rnd(2001) - 1000) / 10.f};
+      float c[4];
+      for (int i = 0; i < 4; i++)
+        c[i] = clip[i][0] * pm[0] + clip[i][1] * pm[1] + clip[i][2] * pm[2] + clip[i][3];
+      bool want = -c[3] <= c[0] && c[0] <= c[3] && -c[3] <= c[1] && c[1] <= c[3];
+      float margin = std::min(std::min(c[3] - c[0], c[3] + c[0]), std::min(c[3] - c[1], c[3] + c[1]));
+      if (std::fabs(margin) < 1e-2f) continue;  // too close to an edge to judge in floats
+      float sg[4] = {pm[0] * 4096.f, pm[1] * 4096.f, pm[2] * 4096.f, 0.f};
+      bool got = bg3_sphere_in_planes(sg, planes);
+      CHECK(got == want);
+      inside += want;
+    }
+  }
+  printf("clip planes agreed on 100000 points (%d inside)\n", inside);
+  {
+    float row2[4] = {0.3f, -0.2f, 0.9f, 5.f};
+    float sg[4] = {4096.f * 2, 4096.f * 3, 4096.f * -7, 0};
+    CHECK(std::fabs(bg3_view_dist(row2, sg) - -(0.6f - 0.6f - 6.3f + 5.f)) < 1e-4f);
+  }
+
   printf(g_fail ? "FAIL %d\n" : "ALL PASS\n", g_fail);
   return g_fail != 0;
 }

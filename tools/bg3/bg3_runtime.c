@@ -1,5 +1,6 @@
 /* BG3 runtime core; see bg3_runtime.h. */
 #include "bg3_runtime.h"
+#include <math.h>
 #include <string.h>
 
 static int span_ok(size_t size, uint32_t off, uint64_t bytes, uint32_t align)
@@ -149,4 +150,46 @@ void bg3_tod_blend(const uint8_t *tod, uint32_t colors, const int32_t itimes[4][
             o[3] = (uint8_t)(a > 128u ? 128u : a);
         }
     }
+}
+
+void bg3_planes_from_clip(const float m[4][4], float planes[4][4])
+{
+    static const int row[4] = {0, 0, 1, 1};
+    static const float sign[4] = {1.f, -1.f, 1.f, -1.f};
+    for (int i = 0; i < 4; ++i) {
+        float n = 0.f;
+        for (int k = 0; k < 4; ++k) planes[i][k] = m[3][k] + sign[i] * m[row[i]][k];
+        for (int k = 0; k < 3; ++k) n += planes[i][k] * planes[i][k];
+        n = n > 0.f ? 1.f / sqrtf(n) : 0.f;
+        for (int k = 0; k < 4; ++k) planes[i][k] *= n;
+    }
+}
+
+int bg3_sphere_in_planes(const float s[4], const float p[4][4])
+{
+    const float k = 1.f / 4096.f;
+    const float x = s[0] * k, y = s[1] * k, z = s[2] * k, r = s[3] * k;
+    for (int i = 0; i < 4; ++i)
+        if (!(p[i][0] * x + p[i][1] * y + p[i][2] * z + p[i][3] > -r)) return 0;
+    return 1;
+}
+
+void bg3_cull_nodes_planes(const uint8_t *f, const Bg3Tree *t, const float planes[4][4],
+                           const uint8_t *occlusion, uint8_t *vis)
+{
+    const Bg3Node *n = BG3_AT(f, Bg3Node, t->nodes);
+    for (uint32_t i = 0; i < t->num_nodes; ++i) {
+        int ok = 1;
+        if (occlusion) {
+            const uint16_t id = n[i].my_id;
+            ok = id != 0xffffu && (occlusion[id / 8] & (1u << (7 - (id & 7))));
+        }
+        vis[i] = (uint8_t)(ok && bg3_sphere_in_planes(n[i].sphere, planes));
+    }
+}
+
+float bg3_view_dist(const float r[4], const float s[4])
+{
+    const float k = 1.f / 4096.f;
+    return -(r[0] * s[0] * k + r[1] * s[1] * k + r[2] * s[2] * k + r[3]);
 }

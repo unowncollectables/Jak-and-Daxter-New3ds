@@ -1024,8 +1024,14 @@ static void tcProgressCb(void* ctx, u32 done, u32 total)
 // (900 m) when any real level is on the card, else the synthetic
 // scene's 200 m. Called once; sceneInitFlight() re-applies the
 // per-flight state on top of this.
+#if JAK_BG3
+static void bg3_gfx_init(void);
+#endif
 static void bootGfxInit(bool far900)
 {
+#if JAK_BG3
+    bg3_gfx_init();
+#endif
 #if JAK_TERRAIN_SPARSE
     terrain_sparse_dvlb=DVLB_ParseFile((u32*)terrain_sparse_shbin,terrain_sparse_shbin_size);
     if(terrain_sparse_dvlb){
@@ -7876,6 +7882,11 @@ static uint32_t source_money_level;
 typedef struct { unsigned first,n; } TrainingEndpointSpan;
 static bool source_training_endpoint_plan(unsigned,unsigned,const C3D_Mtx *,const SourceRangePlanes *,TrainingEndpointSpan *);
 #endif
+#if JAK_BG3
+#include "native-bg3.inc"
+/* Ground inputs gathered by source_render_world for this frame. */
+static struct { bool valid; float dists[4]; int32_t itimes[4][4]; } source_bg3_frame;
+#endif
 static void sceneRenderNative(int draws,float t,bool native_geyser);
 static void sceneRender(int draws,float t){sceneRenderNative(draws,t,false);}
 static void sceneRenderNative(int draws,float t,bool native_geyser)
@@ -8049,10 +8060,21 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
         const int c_begin=source_d2_layer==2?6:0;
         const int c_end=source_d2_layer==1?6:
             (source_d2_layer==2&&!source_d2_ground_active?9:num_chunks);
+#if JAK_BG3
+        /* The general ground replaces the Geyser Rock terrain chunks. The
+           sky (chunk 0) and the pond (last chunk) are not tfrag and stay. */
+        bool bg3_drawn=false;
+        if(source_training_cull&&source_bg3_frame.valid&&!source_d2_layer&&cfg_repeat==1&&num_chunks>2)
+            bg3_drawn=bg3_draw(&projection,&modelView,source_bg3_frame.dists,
+                               (const int32_t (*)[4])source_bg3_frame.itimes,NULL);
+#endif
 		for (int rep = 0; rep < cfg_repeat; rep++)
 		{
 			for (int c = c_begin; c < c_end; c++)
 			{
+#if JAK_BG3
+                if(bg3_drawn&&c>0&&c<num_chunks-1)continue;
+#endif
 				j3d_chunk* ch = &chunks[c];
                 const SourceTrainingSceneBox *box=source_training_boxes+c;
                 const bool authored_training_material=source_training_cull&&box->ready;
@@ -8819,6 +8841,9 @@ static void source_hero_motion_clear(void);
 static void guide_revoke(void);
 static void unloadLevel(void)
 {
+#if JAK_BG3
+    bg3_unload();
+#endif
 #if JAK_TERRAIN_PACKED_VERTS && JAK_TERRAIN_SPARSE
     packed_verts_release();
 #endif

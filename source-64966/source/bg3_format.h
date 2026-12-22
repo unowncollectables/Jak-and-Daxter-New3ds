@@ -1,0 +1,101 @@
+/* BG3: per-level background geometry for the New 3DS port.
+ *
+ * Built offline from OpenGOAL's own level extraction (the .fr3 file its
+ * decompiler writes for every level, tfrag3 format version 43 at the pinned
+ * jak-project commit). Nothing here is hand-authored: every vertex, strip,
+ * texture, visibility node and time-of-day palette comes from the level's
+ * own data through that extractor.
+ *
+ * All integers little-endian. All offsets are from the start of the file.
+ * The layout is shared by the host converter and the ARM runtime, so keep
+ * it plain C with fixed-size fields.
+ */
+#ifndef BG3_FORMAT_H
+#define BG3_FORMAT_H
+#include <stdint.h>
+
+#define BG3_MAGIC 0x00334742u /* "BG3\0" */
+#define BG3_VERSION 1u
+#define BG3_TFRAG3_VERSION 43u
+#define BG3_MAX_SEGMENT_VERTS 65535u /* PICA index buffers are 16-bit */
+
+/* tfrag3::TFragmentTreeKind */
+enum { BG3_KIND_NORMAL, BG3_KIND_TRANS, BG3_KIND_DIRT, BG3_KIND_ICE,
+       BG3_KIND_LOWRES, BG3_KIND_LOWRES_TRANS, BG3_KIND_WATER };
+
+/* Texture formats, laid out exactly as the PICA reads them (8x8 Morton
+ * tiles; level 0 then each smaller level, contiguous). */
+enum { BG3_TEX_RGBA8 = 0 };
+
+typedef struct {
+    uint32_t magic, version, tfrag3_version, flags;
+    char level[32];
+    uint32_t num_textures, texture_table;
+    uint32_t num_trees, tree_table;
+    uint32_t file_size;
+    uint32_t reserved[3];
+} Bg3Header;
+
+typedef struct {
+    uint16_t w, h;          /* level 0 size, powers of two, 8..1024 */
+    uint8_t fmt, levels;    /* levels = mip levels after level 0 */
+    uint8_t has_alpha, pad;
+    uint32_t data, size;    /* whole chain */
+    uint32_t combo_id;      /* OpenGOAL's texture id, for logs */
+} Bg3Texture;
+
+/* Static vertex, 16 bytes. Position in meters (game units / 4096).
+ * Texture coordinates are tfrag3's packed s16 values; multiply by 1/1024. */
+typedef struct {
+    float x, y, z;
+    int16_t s, t;
+} Bg3Vertex;
+
+/* Up to 65535 vertices drawn with 16-bit indices. color_index has one entry
+ * per vertex: the time-of-day palette entry the vertex takes its colour from. */
+typedef struct {
+    uint32_t num_verts, verts;        /* Bg3Vertex[num_verts] */
+    uint32_t color_index;             /* uint16_t[num_verts] */
+    uint32_t num_indices, indices;    /* uint16_t triangle list */
+} Bg3Segment;
+
+/* One draw: one texture and one draw mode, in one segment. Its triangles
+ * are split into visibility groups, each a contiguous run of indices. */
+typedef struct {
+    uint32_t mode;          /* OpenGOAL DrawMode bits, unchanged */
+    int32_t tex;            /* level texture index; <0 = animated slot */
+    uint32_t segment;
+    uint32_t first_index, num_indices;   /* within the segment */
+    uint32_t first_group, num_groups;    /* into the tree's group table */
+} Bg3Draw;
+
+typedef struct {
+    uint32_t num_inds;      /* triangle-list indices, multiple of 3 */
+    uint16_t vis_idx;       /* index into nodes; 0xffff = always visible */
+    uint16_t pad;
+} Bg3Group;
+
+/* tfrag3::VisNode. Sphere in game units, as the game's planes use. */
+typedef struct {
+    float sphere[4];
+    uint16_t child_id, my_id;
+    uint8_t num_kids, flags;
+    uint16_t pad;
+} Bg3Node;
+
+typedef struct {
+    uint8_t kind, geo;      /* geo: 0 = most detail (level1), 1 = level0, 2 = base */
+    uint8_t use_strips, pad;
+    uint32_t num_segments, segments;
+    uint32_t num_draws, draws;
+    uint32_t num_groups, groups;
+    uint32_t num_nodes, nodes;
+    uint16_t first_leaf, last_leaf, first_root, num_roots;
+    uint32_t only_children;
+    uint32_t tod_colors, tod;          /* tfrag3::PackedTimeOfDay bytes */
+    uint32_t tod_size;
+    uint32_t num_tris;
+    uint32_t reserved[2];
+} Bg3Tree;
+
+#endif
