@@ -59,6 +59,7 @@ static void source_training_end_native_draw_tail(uint32_t previous)
     if(previous&&gk_sym_value("*draw-hook*")==source_training_draw_hook_pointer())
         gk_set_sym_value("*draw-hook*",previous);
 }
+#if !JAK_ALL_EYES /* otherwise the game's own update-eyes draws every slot */
 static void source_training_eye_dma(uint32_t pp,uint32_t symtab)
 {
     const unsigned demand=source_hero_eye_demand();
@@ -145,6 +146,7 @@ static void source_training_eye_dma(uint32_t pp,uint32_t symtab)
         memcpy(gk_ee_base+layer_array[i],saved_shader[i],240);
     }
 }
+#endif
 
 #include "native-training-actor-feedback.inc"
 
@@ -443,6 +445,22 @@ static void source_sprite_step(uint32_t pp,uint32_t symtab)
 }
 #endif
 
+#if JAK_ALL_EYES
+/* The eyes part of real-main-draw-hook (after the shadows): the game's own
+ * update-eyes, which draws every eye slot's iris, pupil and lids into the
+ * eye page. gs_ps2.c keeps each slot's row (gs-hero-eyes.inc) and
+ * native-merc.inc gives merc eye draws those textures. */
+static void source_eyes_step(uint32_t pp,uint32_t symtab)
+{
+    static uint32_t fn;
+    if(!fn)fn=gk_func_value("update-eyes");
+    const uint32_t eyepage=gk_sym_value("*eyes-base-page*");
+    if(!fn||!eyepage||eyepage>=512u){gs_hero_eye_request(0,0);return;}
+    gs_hero_eye_request(0x7ffu,eyepage);
+    (void)gk_call1((const void *)(uintptr_t)((uint32_t)(uintptr_t)gk_ee_base+fn),gk_ee_base,pp,symtab,0);
+}
+#endif
+
 uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
 {
     const uint32_t level=source_training_draw_hook_level();
@@ -472,6 +490,9 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
 #if JAK_SHADOW
     source_shadow_step(pp,symtab);
 #endif
+#if JAK_ALL_EYES
+    source_eyes_step(pp,symtab);
+#endif
 #if JAK_SPRITE
     source_sprite_step(pp,symtab);
 #endif
@@ -479,7 +500,9 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
     /* Sandover gets only the same authored eye DMA submission. Never
      * run the extra Training/Beach contact or actor pass in Sandover. */
     if(source_vs_word(level)==source_lv_symbol("village1")){
+#if !JAK_ALL_EYES
         source_training_eye_dma(pp,symtab);
+#endif
         return GK_SYMTAB_OFF;
     }
 #endif
@@ -524,6 +547,8 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
     if(slot)source_training_end_feedback(slot,sample);
     if(beach)(void)gk_source_scope_beach_actor_births(scope);
     if(compact&&compact!=GK_SYMTAB_OFF)gk_set_sym_value("*compact-actors*",compact);
+#if !JAK_ALL_EYES
     source_training_eye_dma(pp,symtab);
+#endif
     return GK_SYMTAB_OFF;
 }

@@ -31,3 +31,11 @@ cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_OCEAN=1 -DJ
 "$out/ocean_upload_test"
 cc -std=gnu2x -O1 -Wall -Wextra -I"$src" "$here/ocean_math_test.c" -lm -o "$out/ocean_math_test"
 "$out/ocean_math_test"
+# eye sprites between the texture uploads: alone, and with the sky blends
+# and the ocean texture in the same chain-order replay
+cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_TEX_UPLOAD=1 -DJAK_MERC=1 -DJAK_WITNESS=0 \
+  "$here/eye_upload_test.c" "$src/gs_ps2.c" -lm -o "$out/eye_upload_test"
+"$out/eye_upload_test"
+cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_TEX_UPLOAD=1 -DJAK_MERC=1 -DJAK_SKY=1 -DJAK_OCEAN=1 -DJAK_TIME_OF_DAY=1 -DJAK_SPRITE=1 -DJAK_WITNESS=0 \
+  "$here/eye_upload_test.c" "$src/gs_ps2.c" -lm -o "$out/eye_upload_raster_test"
+"$out/eye_upload_raster_test"

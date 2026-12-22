@@ -18,6 +18,20 @@
 #define GS_VU1_V48 0
 #endif
 #include "texview_gs.h"
+#if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD && !defined(GS_NO_GKLITE)
+#define GS_EYE_OPS 1 /* eye sprites run between the chain's texture uploads */
+#else
+#define GS_EYE_OPS 0
+#endif
+#if GS_EYE_OPS
+/* The eye sprites (gs-hero-eyes.inc) run between the chain's texture uploads (see
+ * tex_uploads_apply), in chain order with the other draws into VRAM. */
+static uint32_t gs_tex_up_n; /* (defined with the texture uploads below) */
+static uint32_t eye_op_n, eye_op_done;
+static int eye_op_ready(uint32_t upto, uint32_t* seq);
+static void eye_op_run_next(void);
+static void eye_op_run_upto(uint32_t upto);
+#endif
 
 #ifndef GS_NO_GKLITE
 #include "gklite.h"
@@ -847,7 +861,20 @@ static void vram_ops_run_upto(uint32_t upto)
 #if defined(JAK_OCEAN) && JAK_OCEAN
 		if (gs_otex_batch_done < gs_otex_batch_n && gs_otex_batches[gs_otex_batch_done].after <= upto &&
 		    gs_otex_batches[gs_otex_batch_done].seq < best)
+		{
+			best = gs_otex_batches[gs_otex_batch_done].seq;
 			kind = 1;
+		}
+#endif
+#if GS_EYE_OPS
+		{
+			uint32_t es;
+			if (eye_op_ready(upto, &es) && es < best)
+			{
+				best = es;
+				kind = 2;
+			}
+		}
 #endif
 		if (kind < 0) return;
 #if defined(JAK_SKY) && JAK_SKY
@@ -855,6 +882,9 @@ static void vram_ops_run_upto(uint32_t upto)
 #endif
 #if defined(JAK_OCEAN) && JAK_OCEAN
 		if (kind == 1) otex_batch_run(gs_otex_batch_done++);
+#endif
+#if GS_EYE_OPS
+		if (kind == 2) eye_op_run_next();
 #endif
 		(void)best;
 	}
@@ -1632,6 +1662,33 @@ static int otex_final_vram_ok(void)
 }
 #endif
 
+#if GS_EYE_OPS
+/* Can the eye sprites read the VRAM as the last frame's uploads left it?
+ * Only when no upload at or after a sprite's place in the chain writes
+ * where it reads its texture or its CLUT. */
+static int eye_ops_final_vram_ok(void)
+{
+    for(uint32_t i=0;i<eye_op_n;++i){
+        const uint64_t t=eye_ops[i].s.tex0;
+        const uint32_t tbp=(uint32_t)(t&0x3FFF),tbw=(uint32_t)((t>>14)&0x3F);
+        const uint32_t th=1u<<((t>>30)&0xF),psm=(uint32_t)((t>>20)&0x3F),cbp=(uint32_t)((t>>37)&0x3FFF);
+        const uint32_t lo=tbp*256u,hi=lo+(tbw?tbw:1u)*64u*th*4u;
+        for(uint32_t k=eye_ops[i].after;k<gs_tex_up_n;++k){
+            if(gs_tex_up[k].lo<hi&&gs_tex_up[k].hi>lo)return 0;
+            if((psm==0x13||psm==0x14)&&gs_tex_up[k].lo<cbp*256u+1024u&&gs_tex_up[k].hi>cbp*256u)return 0;
+        }
+    }
+    return 1;
+}
+/* Does an eye sprite sit between upload i and upload j (i < j)? */
+static int eye_ops_between(uint32_t i, uint32_t j)
+{
+	for (uint32_t k = 0; k < eye_op_n; k++)
+		if (eye_ops[k].after > i && eye_ops[k].after <= j) return 1;
+	return 0;
+}
+#endif
+
 static void tex_uploads_apply(const uint8_t* ee, uint32_t ee_size)
 {
 	/* The same uploads as last frame, and nothing has written their VRAM
@@ -1643,6 +1700,9 @@ static void tex_uploads_apply(const uint8_t* ee, uint32_t ee_size)
 #if defined(JAK_OCEAN) && JAK_OCEAN
 	    otex_final_vram_ok() &&
 #endif
+#if GS_EYE_OPS
+	    eye_ops_final_vram_ok() &&
+#endif
 	    !memcmp(gs_tex_up, gs_tex_last, gs_tex_up_n * sizeof(gs_tex_upload)) &&
 	    tex_uploads_stamp() == gs_tex_last_stamp)
 	{
@@ -1650,6 +1710,8 @@ static void tex_uploads_apply(const uint8_t* ee, uint32_t ee_size)
 		gs_tex_up_n = 0;
 #if GS_RASTER
 		vram_ops_run_upto(0xFFFFFFFFu);
+#elif GS_EYE_OPS
+		eye_op_run_upto(0xFFFFFFFFu);
 #endif
 		return;
 	}
@@ -1658,12 +1720,17 @@ static void tex_uploads_apply(const uint8_t* ee, uint32_t ee_size)
 		const gs_tex_upload* u = &gs_tex_up[i];
 #if GS_RASTER
 		vram_ops_run_upto(i);
+#elif GS_EYE_OPS
+		eye_op_run_upto(i);
 #endif
 		int covered = 0;
 		for (uint32_t j = i + 1; j < gs_tex_up_n && !covered; j++)
 			covered = gs_tex_up[j].lo <= u->lo && gs_tex_up[j].hi >= u->hi
 #if GS_RASTER
 			          && !vram_ops_between(i, j)
+#endif
+#if GS_EYE_OPS
+			          && !eye_ops_between(i, j)
 #endif
 			          ;
 		if (covered) { gs_tex_uploads_covered++; continue; }
@@ -1689,6 +1756,8 @@ static void tex_uploads_apply(const uint8_t* ee, uint32_t ee_size)
 	}
 #if GS_RASTER
 	vram_ops_run_upto(gs_tex_up_n);
+#elif GS_EYE_OPS
+	eye_op_run_upto(gs_tex_up_n);
 #endif
 	memcpy(gs_tex_last, gs_tex_up, gs_tex_up_n * sizeof(gs_tex_upload));
 	gs_tex_last_n = gs_tex_up_n;

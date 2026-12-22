@@ -10,16 +10,18 @@
  *    which skins and lights each vertex with the request's lights;
  *  - effects the game sends to mercneric (generic) are not in enable-mask
  *    and are not drawn here.
- * Eye draws use the eye textures the game's own update-eyes draws, which
- * the port captures for Jak and Daxter. Face blend shapes: when the game
+ * Eye draws use the eye textures the game's own update-eyes draws: for every
+ * eye slot with JAK_TEX_UPLOAD (source_eyes_step, gs-hero-eyes.inc), else
+ * Jak's and Daxter's from the port's eye pass. Face blend shapes: when the game
  * sends blerc weights (pc-blerc, from its own pc-merc-blend-shape), the
  * effect is drawn as Merc2 does: fixed draws from the model's vertices,
  * mod draws from a copy of the effect's mod vertices with OpenGOAL's blerc
  * applied (bg3_merc_blerc); when it asks for vertex updates (texture
  * scroll, ripple), the mod vertices come from the game's own merc fragments
  * as Merc2 unpacks them (bg3_merc_update_verts). The envmap pass is drawn
- * after every base draw, as Merc2's emerc. Not drawn yet, and counted in
- * the log: other models' eyes, animated-slot textures and fog.
+ * after every base draw, as Merc2's emerc. Fog comes with JAK_FOG. Counted
+ * in the log: eyes with no texture this frame (a slot the game did not
+ * draw, or, without JAK_TEX_UPLOAD, any model but Jak and Daxter).
  * Included from main.c after native-bg3.inc.
  */
 #if JAK_MERC
@@ -237,6 +239,50 @@ static void merc_texenv(bool decal, bool fade, float fade_a, bool fog)
 #endif
 }
 
+#if JAK_ALL_EYES
+/* Eye textures: the rows the game's own update-eyes drew this frame
+ * (source_eyes_step), kept by gs_ps2.c, one 32x32 texture per eye.
+ * A merc eye draw's eye_id is slot * 2 + right, as Merc2 looks it up. */
+#define MERC_EYE_TEX 22u
+static C3D_Tex merc_eye_tex[MERC_EYE_TEX];
+static u32 merc_eye_seq[MERC_EYE_TEX], merc_eye_valid;
+static bool merc_eye_alloc[MERC_EYE_TEX];
+
+static void merc_eyes_update(void)
+{
+    merc_eye_valid = 0;
+    for (u32 i = 0; i < MERC_EYE_TEX; ++i) {
+        uint32_t seq = 0;
+        const uint32_t *p = gs_hero_eye_pixels(i >> 1, i & 1u, &seq);
+        if (!p) continue;
+        if (!merc_eye_alloc[i]) {
+            if (!C3D_TexInit(&merc_eye_tex[i], 32, 32, GPU_RGBA8)) continue;
+            C3D_TexSetWrap(&merc_eye_tex[i], GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
+            C3D_TexSetFilter(&merc_eye_tex[i], GPU_LINEAR, GPU_LINEAR);
+            merc_eye_alloc[i] = true;
+            merc_eye_seq[i] = 0;
+        }
+        if (merc_eye_seq[i] != seq) {
+            /* as source-hero-eyes.inc: PS2 alpha (0x80 = 1) to 0..255,
+               8x8 Morton tiles */
+            u8 *d = merc_eye_tex[i].data;
+            for (u32 y = 0; y < 32; ++y)
+                for (u32 x = 0; x < 32; ++x) {
+                    const uint32_t v = p[32 * y + x];
+                    const u32 a = v >> 24;
+                    const u32 at = 4u * (64u * ((y >> 3) * 4u + (x >> 3)) + source_hero_eye_morton(x, y));
+                    d[at] = (u8)(a >= 128 ? 255 : 2 * a);
+                    d[at + 1] = (u8)(v >> 16);
+                    d[at + 2] = (u8)(v >> 8);
+                    d[at + 3] = (u8)v;
+                }
+            C3D_TexFlush(&merc_eye_tex[i]);
+            merc_eye_seq[i] = seq;
+        }
+        merc_eye_valid |= 1u << i;
+    }
+}
+#else
 /* Which captured eye texture a model's eye draw uses: the port's eye path
  * captures Jak's and Daxter's pair. Other models' eyes are not captured
  * yet and are counted as skipped. */
@@ -246,6 +292,8 @@ static int merc_eye_texture(const char *model, u32 right)
     const int actor = !strcmp(model, "eichar-lod0") ? 0 : !strcmp(model, "sidekick-lod0") ? 1 : -1;
     return actor < 0 ? -1 : 2 * actor + (int)right;
 }
+
+#endif
 
 /* One draw's batches with the vertex buffer that is bound. */
 static bool merc_draw_one(const Bg3Level *L, const Bg3MercModel *m, const Bg3MercDraw *d,
@@ -257,6 +305,13 @@ static bool merc_draw_one(const Bg3Level *L, const Bg3MercModel *m, const Bg3Mer
     const u32 mode = d->mode;
     const u32 vw = ((mode >> 5) & 1u) | (((mode >> 23) & 1u) << 1);
     if (d->eye_id != 0xff) {
+#if JAK_ALL_EYES
+        /* Eyes: the texture the game's own update-eyes drew for this eye
+         * slot this frame (merc_eyes_update). eye_id = slot * 2 + right. */
+        const u32 eye = d->eye_id;
+        if (eye >= MERC_EYE_TEX || !(merc_eye_valid & (1u << eye))) { merc_stats.skipped_eye++; return false; }
+        C3D_TexBind(0, &merc_eye_tex[eye]);
+#else
         /* Eyes: the texture the game's own update-eyes draws, which the
          * port captures for Jak and Daxter (source-hero-eyes.inc).
          * eye_id = slot * 2 + right. */
@@ -265,6 +320,7 @@ static bool merc_draw_one(const Bg3Level *L, const Bg3MercModel *m, const Bg3Mer
         source_hero_eye_draws |= 1u << eye;  /* keep the game generating it */
         if (!(source_hero_eye_valid & (1u << eye))) { merc_stats.skipped_eye++; return false; }
         C3D_TexBind(0, &source_hero_eye_tex[eye]);
+#endif
     } else {
         if (d->tex < 0) { merc_stats.skipped_anim++; return false; }
         C3D_TexBind(0, &L->tex[(u32)d->tex * BG3_TEX_VIEWS + vw]);
@@ -401,6 +457,9 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
 {
     if (!merc_ready) return;
     merc_prepare_frame();
+#if JAK_ALL_EYES
+    merc_eyes_update();
+#endif
     merc_stats.frames++;
     merc_stats.dropped_requests += gs_merc_req_dropped;
     gs_merc_req_dropped = 0;

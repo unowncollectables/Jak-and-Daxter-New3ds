@@ -109,7 +109,17 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   (Geyser Rock, Sentinel Beach, Sandover) and draws every merc model the
   game asks for, from the level's own art groups and `GAME.bg3`. The
   older per-actor drawers step aside for any model the game draws.
-  Jak's and Daxter's eyes use the eye textures the game itself draws.
+  Eyes: with `JAK_TEX_UPLOAD` as well, the draw tail runs the game's own
+  `update-eyes` where `real-main-draw-hook` runs it (after the shadows),
+  `gs_ps2.c` keeps all 11 eye slots' rows, and each merc eye draw uses its
+  slot's row (eye id = slot × 2 + side, as Merc2 looks it up). The game
+  draws a level's eyes inside that level's pris-tex bucket, right after its
+  upload, and later uploads write over the same VRAM, so the eye sprites
+  now run in chain order between the uploads (host test
+  `tools/sprite/eye_upload_test.c`). Without `JAK_TEX_UPLOAD` the VRAM model
+  does not hold the textures `update-eyes` reads, so the port's older eye
+  pass for Jak and Daxter stays and other models' eyes are counted as
+  skipped. Neither has run on the 3DS.
   `JAK_LEVEL_ACTORS` (off until tested) gives Sandover and the levels
   after the Beach the game's own actor updates and draw tail.
   Face blend shapes (blerc) are drawn as Merc2 draws them: fixed draws
@@ -126,8 +136,8 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   envmap, ocean and sprites read back.
   The tie envmap second draw is in BG3 (normals and tints) and drawn as
   Tie3's etie with `JAK_BG3_ENVMAP` (off until tested).
-  Still open within this item: other models' eyes, mercneric effects, animated textures
-  (and envmaps on animated slots). Fog on ground, scenery and merc is
+  Still open within this item: mercneric effects. Jak 1 has no animated
+  texture slots (OpenGOAL makes none for jak 1), so none are missing. Fog on ground, scenery and merc is
   drawn as OpenGOAL applies it with `JAK_FOG` (off until tested), and so
   is the ocean's GS fog; sprites take no fog, as in OpenGOAL's sprite
   renderer. Vertex updates the game makes in

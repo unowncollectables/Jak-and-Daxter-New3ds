@@ -1,31 +1,55 @@
 /* Composite only sprite layers addressed to the original Jak1 eye framebuffer.
  * One in-flight guest chain writes this CPU buffer. Native rendering consumes it
  * after the frame begins and never aliases GS VRAM or shader draw records. */
-static uint32_t eye_scratch[2][2][1024], eye_ready[2][2][1024];
-static unsigned eye_pending, eye_active, eye_done, eye_layers[2], eye_invalid;
-static uint32_t eye_page, eye_seq, eye_tile_seq[2][2];
+/* With JAK_MERC and JAK_TEX_UPLOAD the game's own update-eyes draws every
+ * eye slot (the 11 of *eye-control-array*, one 64x32 row each in the eye
+ * page), so every row is kept; otherwise the two hero rows. */
+#if defined(JAK_MERC) && JAK_MERC && defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
+#define EYE_ALL_SLOTS 1
+#define EYE_ROWS 11u
+#else
+#define EYE_ALL_SLOTS 0
+#define EYE_ROWS 2u
+#endif
+static uint32_t eye_scratch[EYE_ROWS][2][1024], eye_ready[EYE_ROWS][2][1024];
+static unsigned eye_pending, eye_active, eye_done, eye_layers[EYE_ROWS], eye_invalid;
+static uint32_t eye_page, eye_seq, eye_tile_seq[EYE_ROWS][2];
 void gs_hero_eye_request(unsigned mask,uint32_t page)
 {
     if(mask==0){eye_pending=0;eye_done=0;return;}
-    eye_pending=mask&3u;eye_page=page;
+    eye_pending=mask&((1u<<EYE_ROWS)-1u);eye_page=page;
 }
 const uint32_t *gs_hero_eye_pixels(unsigned actor,unsigned side,uint32_t *seq)
 {
-    if(actor>=2||side>=2||!(eye_done&(1u<<actor)))return NULL;
+    if(actor>=EYE_ROWS||side>=2||!(eye_done&(1u<<actor)))return NULL;
     *seq=eye_tile_seq[actor][side];return eye_ready[actor][side];
 }
 static void eye_chain_begin(void)
 {
+#if GS_EYE_OPS
+    eye_op_n=eye_op_done=0;
+#endif
     eye_active=eye_pending;eye_pending=0;
+#if EYE_ALL_SLOTS
+    if(!eye_active){eye_done=0;return;} /* no eye pass in this chain: no rows */
+#else
     if(!eye_active)return;
+#endif
     memset(eye_scratch,0,sizeof eye_scratch);
+#if EYE_ALL_SLOTS
+    memset(eye_layers,0,sizeof eye_layers);eye_invalid=0;
+#else
     eye_layers[0]=eye_layers[1]=eye_invalid=0;
+#endif
 }
 static void eye_chain_end(void)
 {
     if(!eye_active)return;
+#if GS_EYE_OPS
+    eye_op_run_upto(0xFFFFFFFFu); /* tex_uploads_apply ran them all; none left */
+#endif
     unsigned ready=0;
-    for(unsigned i=0;i<2;++i){
+    for(unsigned i=0;i<EYE_ROWS;++i){
         if(!(eye_active&(1u<<i))||(eye_invalid&(1u<<i))||eye_layers[i]!=7)continue;
         for(unsigned j=0;j<2;++j)if(!eye_tile_seq[i][j]||
            memcmp(eye_ready[i][j],eye_scratch[i][j],sizeof eye_ready[i][j])){
@@ -51,21 +75,52 @@ static bool eye_alpha_test(unsigned a,unsigned mode,unsigned ref)
     case 4:return a==ref;case 5:return a>=ref;case 6:return a>ref;default:return a!=ref;
     }
 }
+#if GS_EYE_OPS
+/* With the draw hook's own texture uploads (JAK_TEX_UPLOAD), gs_ps2.c
+ * applies the uploads after the chain, but the game draws the eyes in the
+ * middle of it: a level's eyes in its pris-tex bucket, right after that
+ * bucket's upload, which later uploads into the shared common segment
+ * overwrite. So each eye sprite is kept with the GS state it was drawn with
+ * and run in chain order between the uploads (eye_op_run_upto), when the
+ * VRAM model holds what the PS2's VRAM held at that point. */
+typedef struct { uint64_t frame, scissor, xyoffset, prim, tex0, alpha, test, clamp; } eye_gs;
+#define ES_FRAME s->frame
+#define ES_SCISSOR s->scissor
+#define ES_XYOFFSET s->xyoffset
+#define ES_PRIM s->prim
+#define ES_TEX0 s->tex0
+#define ES_ALPHA s->alpha
+#define ES_TEST s->test
+#define ES_CLAMP s->clamp
+#else
+#define ES_FRAME gs.frame
+#define ES_SCISSOR gs.scissor
+#define ES_XYOFFSET gs.xyoffset
+#define ES_PRIM prim_bits()
+#define ES_TEX0 gs.tex0
+#define ES_ALPHA gs.alpha
+#define ES_TEST gs.test
+#define ES_CLAMP gs.clamp
+#endif
+#if GS_EYE_OPS
+static void eye_sprite_run(const eye_gs* s,const gs_rawv* a,const gs_rawv* b)
+#else
 static void eye_sprite(const gs_rawv* a,const gs_rawv* b)
+#endif
 {
-    if(!eye_active||(gs.frame&511u)!=eye_page||((gs.frame>>24)&63u))return;
-    const int sx=gs.scissor&2047, ex=(gs.scissor>>16)&2047;
-    const int sy=(gs.scissor>>32)&2047,ey=(gs.scissor>>48)&2047;
+    if(!eye_active||(ES_FRAME&511u)!=eye_page||((ES_FRAME>>24)&63u))return;
+    const int sx=ES_SCISSOR&2047, ex=(ES_SCISSOR>>16)&2047;
+    const int sy=(ES_SCISSOR>>32)&2047,ey=(ES_SCISSOR>>48)&2047;
     const unsigned row=sy/32;
-    if(row>=2||!(eye_active&(1u<<row)))return;
-    const uint64_t p=prim_bits(), t=gs.tex0, al=gs.alpha, test=gs.test,c=gs.clamp;
+    if(row>=EYE_ROWS||!(eye_active&(1u<<row)))return;
+    const uint64_t p=ES_PRIM, t=ES_TEX0, al=ES_ALPHA, test=ES_TEST,c=ES_CLAMP;
     if((sy&31)||ey!=sy+31||(sx!=0&&sx!=32)||(ex!=31&&ex!=63)||sx>ex||
        (p&0x110u)!=0x110u||((t>>20)&63u)!=0x13u||
        ((t>>26)&255u)!=0x44u||!((t>>34)&1u)||((t>>35)&3u)||
        ((test>>16)&1u&&((test>>17)&3u)!=1u)){
         eye_invalid|=1u<<row;return;
     }
-    const int offx=gs.xyoffset&65535u,offy=(gs.xyoffset>>32)&65535u;
+    const int offx=ES_XYOFFSET&65535u,offy=(ES_XYOFFSET>>32)&65535u;
     const int x0=(int)a->x-offx,y0=(int)a->y-offy,x1=(int)b->x-offx,y1=(int)b->y-offy;
     const int minx=x0<x1?x0:x1,maxx=x0>x1?x0:x1;
     const int miny=y0<y1?y0:y1,maxy=y0>y1?y0:y1;
@@ -142,7 +197,7 @@ static void eye_sprite(const gs_rawv* a,const gs_rawv* b)
                     }
                     val|=(uint32_t)result<<(8*k);
                 }
-                const uint32_t mask=gs.frame>>32;
+                const uint32_t mask=ES_FRAME>>32;
                 *dest=(val&~mask)|(old&mask);
             }
         }
@@ -189,8 +244,54 @@ static void eye_sprite(const gs_rawv* a,const gs_rawv* b)
                 }
                 val|=(uint32_t)result<<(8*k);
             }
-            const uint32_t mask=gs.frame>>32;
+            const uint32_t mask=ES_FRAME>>32;
             *dest=(val&~mask)|(old&mask);
         }
     }
 }
+#undef ES_FRAME
+#undef ES_SCISSOR
+#undef ES_XYOFFSET
+#undef ES_PRIM
+#undef ES_TEX0
+#undef ES_ALPHA
+#undef ES_TEST
+#undef ES_CLAMP
+#if GS_EYE_OPS
+/* Seven layers a row (iris, pupil and lid of each eye, and the clear);
+ * a row with more than that is refused by eye_sprite_run anyway. */
+#define EYE_MAX_OPS (EYE_ROWS*8u)
+typedef struct { eye_gs s; gs_rawv a, b; uint32_t after, seq; } eye_op;
+static eye_op eye_ops[EYE_MAX_OPS];
+static void eye_sprite(const gs_rawv* a,const gs_rawv* b)
+{
+    if(!eye_active||(gs.frame&511u)!=eye_page||((gs.frame>>24)&63u))return;
+    const unsigned row=((gs.scissor>>32)&2047)/32;
+    if(row>=EYE_ROWS||!(eye_active&(1u<<row)))return;
+    if(eye_op_n>=EYE_MAX_OPS){eye_invalid|=1u<<row;return;}
+    eye_op *o=&eye_ops[eye_op_n++];
+    o->s.frame=gs.frame;o->s.scissor=gs.scissor;o->s.xyoffset=gs.xyoffset;o->s.prim=prim_bits();
+    o->s.tex0=gs.tex0;o->s.alpha=gs.alpha;o->s.test=gs.test;o->s.clamp=gs.clamp;
+    o->a=*a;o->b=*b;o->after=gs_tex_up_n;
+#if GS_RASTER
+    o->seq=gs_vop_seq++;
+#else
+    o->seq=0;
+#endif
+}
+static int eye_op_ready(uint32_t upto,uint32_t *seq)
+{
+    if(eye_op_done>=eye_op_n||eye_ops[eye_op_done].after>upto)return 0;
+    *seq=eye_ops[eye_op_done].seq;return 1;
+}
+static void eye_op_run_next(void)
+{
+    const eye_op *o=&eye_ops[eye_op_done++];
+    eye_sprite_run(&o->s,&o->a,&o->b);
+}
+static void eye_op_run_upto(uint32_t upto)
+{
+    uint32_t seq;
+    while(eye_op_ready(upto,&seq))eye_op_run_next();
+}
+#endif

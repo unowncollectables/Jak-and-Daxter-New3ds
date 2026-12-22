@@ -16,6 +16,12 @@
   the draw hook's pc-port texture packets and checks that VRAM ends up
   holding the last upload of each region, that an upload a later one
   overwrites is skipped, and that unchanged uploads are not copied again.
+- `eye_upload_test.c` runs `gs_ps2.c` with `JAK_TEX_UPLOAD` on chains
+  where eye sprites sit between two uploads into the same VRAM, as a
+  level's eyes do in its pris-tex bucket, and checks that the eye row comes
+  out as the VRAM stood at the eye sprites: also when a later upload covers
+  the earlier one and when the upload list is the same as last frame's. It
+  runs again with the sky and ocean draws into VRAM in the same replay.
 
 Nothing here runs on the 3DS. The renderer itself (`native-sprite.inc`)
 and the draw-tail steps are compile-checked only.

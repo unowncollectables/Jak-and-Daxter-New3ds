@@ -1,3 +1,13 @@
+/* With the game's merc requests (JAK_MERC) and the draw hook's own texture
+ * uploads (JAK_TEX_UPLOAD), the game's own update-eyes draws every eye slot
+ * (source_eyes_step) and merc eye draws use those rows. The VRAM model only
+ * holds the textures update-eyes reads where the uploads come from the
+ * game, so without JAK_TEX_UPLOAD the port's Jak and Daxter eye pass stays. */
+#if JAK_MERC && JAK_TEX_UPLOAD
+#define JAK_ALL_EYES 1
+#else
+#define JAK_ALL_EYES 0
+#endif
 /* The previous native submission selects which original hero pairs need
  * generation. This is not process-presence gating: only actual eye material
  * draw calls set the mask. One existing FrameBegin fence orders texture writes. */
@@ -5,11 +15,13 @@ static bool source_hero_eye_active, source_hero_eye_allocated;
 static unsigned source_hero_eye_draws,source_hero_eye_previous,source_hero_eye_valid;
 static C3D_Tex source_hero_eye_tex[4];
 static uint32_t source_hero_eye_uploaded[4];
+#if !JAK_ALL_EYES /* only the hook's own eye pass asks which pairs to draw */
 static unsigned source_hero_eye_demand(void)
 {
     return ((source_hero_eye_previous&3u)==3u?1u:0u)|
            ((source_hero_eye_previous&12u)==12u?2u:0u);
 }
+#endif
 static unsigned source_hero_eye_morton(unsigned x,unsigned y)
 {
     x&=7u;y&=7u;
@@ -18,7 +30,12 @@ static unsigned source_hero_eye_morton(unsigned x,unsigned y)
 static void source_hero_eye_begin(bool active)
 {
     source_hero_eye_active=active;source_hero_eye_draws=0;source_hero_eye_valid=0;
+#if JAK_ALL_EYES
+    /* the eye rows belong to source_eyes_step, which asks for them each frame */
+    if(!active){source_hero_eye_previous=0;return;}
+#else
     if(!active){source_hero_eye_previous=0;gs_hero_eye_request(0,0);return;}
+#endif
     for(unsigned i=0;i<4;++i){
         uint32_t seq=0;
         const uint32_t *p=gs_hero_eye_pixels(i>>1,i&1,&seq);
