@@ -731,6 +731,66 @@ int merc_checks(const tfrag3::Level& lev, const std::vector<uint8_t>& bg) {
   return 0;
 }
 
+// A request laid out exactly as pc-merc-draw-request writes it (bones.gc).
+void merc_request_checks() {
+  std::vector<uint8_t> ee(1 << 16, 0);
+  const uint32_t mats = 0x4000, pkt = 0x8000;
+  uint8_t* p = ee.data() + pkt;
+  auto put32 = [&](uint8_t* at, uint32_t v) { memcpy(at, &v, 4); };
+  // dma tag (cnt) and vif tags: vif1 = pc-port
+  put32(p + 12, BG3_PC_PORT_VIFCMD << 24);
+  uint8_t* d = p + 16;
+  strcpy((char*)d, "sidekick-lod0");
+  d += 128;
+  for (int i = 0; i < 28; i++) {
+    float f = (float)i * 0.25f;
+    memcpy(d + 4 * i, &f, 4);
+  }
+  d += 112;
+  put32(d, 1);  // uses water
+  d += 16;
+  const uint8_t slots[5] = {4, 0, 9, 3, 127};
+  for (int i = 0; i < 128; i++) d[i] = i < 5 ? slots[i] : 0xff;
+  d += 128;
+  for (int i = 0; i < 5; i++, d += 16) put32(d, mats + 128u * slots[i]);
+  uint64_t en = 0x5, ia = 0x4;
+  memcpy(d, &en, 8);
+  memcpy(d + 8, &ia, 8);
+  d[16] = 3;     // effects
+  d[17] = 2;     // pc-blerc
+  d += 32;
+  for (int i = 0; i < 40; i++) {
+    float f = (float)i / 40.f;
+    memcpy(d + 4 * i, &f, 4);
+  }
+  d += 160;
+  for (int i = 0; i < 3; i++) put32(d + 4 * i, 0x80808080u + i);
+  d += 16;
+  for (int i = 0; i < 3; i++) put32(d + 4 * i, 0x1230u + 16u * i);
+  d += 16;
+  uint32_t qwc = (uint32_t)((d - (p + 16)) / 16);
+  put32(p, qwc | (1u << 28));
+  Bg3MercRequest r;
+  const char* why = bg3_merc_parse(ee.data(), (uint32_t)ee.size(), pkt + 16, qwc, &r);
+  CHECK(why == nullptr);
+  if (why) printf("merc request: %s\n", why);
+  CHECK(!strcmp(r.name, "sidekick-lod0"));
+  CHECK(r.lights[6][3] == 27 * 0.25f && r.lights[0][1] == 0.25f);
+  CHECK(r.uses_water == 1);
+  CHECK(r.num_mats == 5);
+  for (int i = 0; i < 5; i++) CHECK(r.slot[i] == slots[i] && r.mat_addr[i] == mats + 128u * slots[i]);
+  CHECK(r.enable_mask == 5 && r.ignore_alpha_mask == 4 && r.effect_count == 3 && r.bit_flags == 2);
+  CHECK(r.blerc[39] == 39 / 40.f);
+  CHECK(r.fade[2] == 0x80808082u);
+  // one quadword short, or long, is refused
+  CHECK(bg3_merc_parse(ee.data(), (uint32_t)ee.size(), pkt + 16, qwc - 1, &r) != nullptr);
+  CHECK(bg3_merc_parse(ee.data(), (uint32_t)ee.size(), pkt + 16, qwc + 1, &r) != nullptr);
+  // without blerc the weights are absent
+  ee[pkt + 16 + (128 + 112 + 16 + 128 + 80) + 17] = 0;
+  CHECK(bg3_merc_parse(ee.data(), (uint32_t)ee.size(), pkt + 16, qwc - 10, &r) == nullptr);
+  printf("merc request: parsed as bones.gc lays it out (%u quadwords)\n", qwc);
+}
+
 int self_test() {
   // --- level with textures and three detail levels, one tree past 65535 verts
   tfrag3::Level lev;
@@ -987,6 +1047,7 @@ int self_test() {
   }
 
   merc_checks(back, bg);
+  merc_request_checks();
 
   printf(g_fail ? "FAIL %d\n" : "ALL PASS\n", g_fail);
   return g_fail != 0;

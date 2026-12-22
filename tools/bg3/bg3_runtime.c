@@ -283,3 +283,51 @@ void bg3_expand_colors(const uint8_t *f, const Bg3Segment *sg, const uint8_t *pa
         out[4u * v + 3] = c[3];
     }
 }
+
+const char *bg3_merc_parse(const uint8_t *ee, uint32_t ee_size, uint32_t data, uint32_t qwc,
+                           Bg3MercRequest *r)
+{
+    if (data % 16 || (uint64_t)data + (uint64_t)qwc * 16u > ee_size) return "request outside memory";
+    const uint8_t *p = ee + data, *end = p + (size_t)qwc * 16u;
+    if (qwc < 8 + 7 + 1 + 8 + 2) return "request too short";
+    memset(r, 0, sizeof *r);
+    memcpy(r->name, p, 128);
+    if (!memchr(r->name, 0, 128) || !r->name[0]) return "model name";
+    p += 128;
+    memcpy(r->lights, p, sizeof r->lights);
+    p += 7 * 16;
+    memcpy(&r->uses_water, p, 4);
+    p += 16;
+    const uint8_t *slots = p;
+    p += 128;
+    uint32_t n = 0;
+    while (n < 128 && slots[n] != 0xff) n++;
+    if (p + (size_t)n * 16u + 32u > end) return "matrix list";
+    for (uint32_t i = 0; i < n; ++i) {
+        r->slot[i] = slots[i];
+        uint32_t a;
+        memcpy(&a, p + 16u * i, 4);
+        if (a % 16 || (uint64_t)a + 112u > ee_size) return "matrix address";
+        r->mat_addr[i] = a;
+        if (slots[i] >= 128) return "matrix slot";
+    }
+    r->num_mats = n;
+    p += (size_t)n * 16u;
+    memcpy(&r->enable_mask, p, 8);
+    memcpy(&r->ignore_alpha_mask, p + 8, 8);
+    r->effect_count = p[16];
+    r->bit_flags = p[17];
+    p += 32;
+    if (r->effect_count > 64) return "effect count";
+    if (r->bit_flags & 2u) {
+        if (p + 160 > end) return "blerc weights";
+        memcpy(r->blerc, p, 160);
+        p += 160;
+    }
+    const uint32_t f = (r->effect_count + 3u) / 4u;
+    if (p + (size_t)f * 32u > end) return "fades";
+    memcpy(r->fade, p, (size_t)r->effect_count * 4u);
+    p += (size_t)f * 32u;  /* fades, then effect pointers */
+    if (p != end) return "request size";
+    return 0;
+}

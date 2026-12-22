@@ -80,4 +80,38 @@ void bg3_cull_nodes_planes(const uint8_t *file, const Bg3Tree *t, const float pl
  * (x, y, z, w) in meters. */
 float bg3_view_dist(const float mv_row2[4], const float sphere_game[4]);
 
+/* ---- the game's merc draw request -----------------------------------------
+ * With PC_PORT, the game's draw-bones calls pc-merc-draw-request (bones.gc),
+ * which puts one DMA cnt packet whose VIF1 tag has cmd pc-port (8) into the
+ * merc bucket. Its payload, in quadwords:
+ *   8  model name (merc-ctrl name, NUL-terminated)
+ *   7  lights (*merc-bucket-info* light: 3 directions, 3 colours, ambient)
+ *   1  uses-water (u64)
+ *   8  matrix slot string: game matrix slot of each matrix, 0xff ends it
+ *   N  one per matrix: u32 EE address of its pris-mtx (filled in later by
+ *      bones-mtx-calc-execute, so read it when the frame is drawn)
+ *   2  flags: enable-mask u64, ignore-alpha-mask u64, effect-count u8,
+ *      bit-flags u8 (1 = update-verts, 2 = pc-blerc)
+ *  10  blerc weights (only with pc-blerc)
+ *   F  fades, u32 per effect, F = (effect-count + 3) / 4
+ *   F  merc-effect pointers, u32 per effect
+ * The EE addresses are offsets into the game's memory as the port holds it. */
+#define BG3_PC_PORT_VIFCMD 8u
+typedef struct {
+    char name[128];
+    float lights[7][4];
+    uint32_t uses_water;
+    uint32_t num_mats;
+    uint8_t slot[128];
+    uint32_t mat_addr[128];      /* EE address of each matrix (7 quadwords) */
+    uint64_t enable_mask, ignore_alpha_mask;
+    uint8_t effect_count, bit_flags;
+    float blerc[40];
+    uint32_t fade[64];
+} Bg3MercRequest;
+/* Reads one request from its payload (data = address of the first payload
+ * quadword, qwc = the packet's quadword count). Returns 0, or a reason. */
+const char *bg3_merc_parse(const uint8_t *ee, uint32_t ee_size, uint32_t data, uint32_t qwc,
+                           Bg3MercRequest *out);
+
 #endif
