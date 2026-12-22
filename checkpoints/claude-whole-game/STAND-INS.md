@@ -129,7 +129,8 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   Still open within this item: other models' eyes, mercneric effects, animated textures
   (and envmaps on animated slots). Fog on ground, scenery and merc is
   drawn as OpenGOAL applies it with `JAK_FOG` (off until tested), and so
-  is the ocean's GS fog; sprites have no fog yet. Vertex updates the game makes in
+  is the ocean's GS fog; sprites take no fog, as in OpenGOAL's sprite
+  renderer. Vertex updates the game makes in
   its own merc data (update-verts: texture scroll and ripple) are unpacked
   from the game's merc fragments as Merc2 does; texture scroll is the
   game's own GOAL code, and ripple runs the game's four `ripple-*` mips2c
@@ -144,7 +145,7 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   (`JAK_MIPS2C`) launch and move the particles. When the game's HUD
   sprites draw, the port's own Eco dial steps aside. Host-tested: the
   VIF/VU1 capture, and the corner maths against the VU1 model (within
-  0.07 px). Still open within this item: fog on world sprites, mipmaps,
+  0.07 px). Still open within this item (sprites take no fog, as in OpenGOAL): mipmaps,
   the distortion (heat haze) sprites, blend weights above 1.0, and the
   draw hook's per-frame texture uploads (level pages, the start-menu HUD
   page) when `JAK_TEX_UPLOAD` is off: sprites textured from the shared
@@ -223,7 +224,7 @@ merc path took:
 |---|---|---|
 | Sprites and particles | 8 | done on the branch: `particle-adgif`, `sp-launch-particles-var`, `sp-process-block-2d/3d` (`JAK_MIPS2C`) |
 | Sky | 5, and the baked roofs in play | done on the branch: the helpers (`JAK_MIPS2C_SKY`), `render-sky-tng` in the draw tail and its renderer (`JAK_SKY`) |
-| Water | 10 | done on the branch apart from fog and mipmaps: the helpers (`JAK_MIPS2C_OCEAN`), the three ocean VU1 programs and the renderer (`JAK_OCEAN`); the four `ripple-*` helpers are bridged (`JAK_MIPS2C_RIPPLE`) |
+| Water | 10 | done on the branch apart from the ocean texture's mipmaps (fog is in with `JAK_FOG`): the helpers (`JAK_MIPS2C_OCEAN`), the three ocean VU1 programs and the renderer (`JAK_OCEAN`); the four `ripple-*` helpers are bridged (`JAK_MIPS2C_RIPPLE`) |
 | Shadows | 9 | done on the branch: `shadow-execute`, `shadow-xform-verts` (`JAK_MIPS2C_SHADOW`), the VU1 program and its renderer (`JAK_SHADOW`) |
 | Mercneric (generic) | part of 7, 12, 13, 15 | `generic-merc-init-asm`, `generic-merc-execute-asm`, `mercneric-convert`, and the `generic-*` light and DMA helpers |
 
