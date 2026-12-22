@@ -144,10 +144,51 @@ static void source_training_eye_dma(uint32_t pp,uint32_t symtab)
 
 #include "native-training-actor-feedback.inc"
 
+#if JAK_MERC
+/* The foreground half of the game's real-main-draw-hook (drawable.gc), in
+ * its order: both level-default foreground engines, then
+ * bones-mtx-calc-execute. Each visible process-drawable's draw-bones then
+ * sends its pc-merc-draw-request, which native-merc.inc draws. Generic
+ * (mercneric), shadow and sprite execution are not run yet. */
+static void source_merc_foreground(uint32_t pp,uint32_t symtab)
+{
+    static uint32_t fe,bm,engine_t,frame_t,display_t,group_t;
+    if(!fe){
+        fe=gk_func_value("foreground-engine-execute");
+        bm=gk_func_value("bones-mtx-calc-execute");
+        engine_t=gk_type_offset("engine");
+        frame_t=gk_type_offset("display-frame");
+        display_t=gk_type_offset("display");
+        group_t=gk_type_offset("level-group");
+    }
+    if(!fe||!bm||!engine_t||!frame_t||!display_t||!group_t)return;
+    const uint32_t group=gk_sym_value("*level*"),disp=gk_sym_value("*display*");
+    if(!source_vs_span(group,0x60u+3u*0xa30u)||source_vs_word(group-4)!=group_t||
+       !source_vs_span(disp,564u+6u*20u)||source_vs_word(disp-4)!=display_t)return;
+    const uint32_t on=source_vs_word(disp+556u);
+    if(on>5u)return;
+    const uint32_t frame=source_vs_word(disp+564u+20u*on+16u);
+    if(!source_vs_span(frame,8)||source_vs_word(frame-4)!=frame_t)return;
+    /* level-default is the third inline level; foreground-draw-engine is
+       its engine array (layout offset 272, basic-relative 268). */
+    const uint32_t lev=group+0x60u+2u*0xa30u;
+    const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
+    for(uint32_t i=0;i<2u;++i){
+        const uint32_t engine=source_vs_word(lev+268u+4u*i);
+        if(!source_vs_span(engine,4)||source_vs_word(engine-4)!=engine_t)continue;
+        (void)gk_call4((const void *)(uintptr_t)(uint32_t)(ee+fe),gk_ee_base,pp,symtab,engine,frame,2u,i);
+    }
+    (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+bm),gk_ee_base,pp,symtab,0u);
+}
+#endif
+
 uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
 {
     const uint32_t level=source_training_draw_hook_level();
     if(!level||symtab!=GK_SYMTAB_OFF)return GK_SYMTAB_OFF;
+#if JAK_MERC
+    source_merc_foreground(pp,symtab);
+#endif
     /* Sandover gets only the same authored eye DMA submission. Never
      * run the extra Training/Beach contact or actor pass in Sandover. */
     if(source_vs_word(level)==source_lv_symbol("village1")){

@@ -49,6 +49,43 @@ static void merc_gfx_init(void)
     gk_logf("MERC shader ready=%u", (unsigned)merc_ready);
 }
 
+/* Names of the models this frame's requests will draw, so the port's
+ * older per-actor drawers step aside for them (merc_owns). */
+static char merc_frame_names[GS_MAX_MERC_REQ][64];
+static u32 merc_frame_name_count, merc_frame_seq = 0xffffffffu;
+
+static bool merc_find(const char *name, const Bg3Level **lev, const Bg3MercModel **model);
+
+static void merc_prepare_frame(void)
+{
+    const u32 seq = gs_frames_submitted();
+    if (seq == merc_frame_seq) return;
+    merc_frame_seq = seq;
+    merc_frame_name_count = 0;
+    if (!merc_ready) return;
+    if (!merc_common_tried) {
+        merc_common_tried = true;
+        (void)bg3_load_into(&bg3_common, "GAME", 8u << 20);
+    }
+    static Bg3MercRequest req;
+    for (u32 q = 0; q < gs_merc_req_count; ++q) {
+        const Bg3Level *L;
+        const Bg3MercModel *m;
+        if (bg3_merc_parse(gk_ee_base, GK_EE_SIZE, gs_merc_reqs[q].data, gs_merc_reqs[q].qwc, &req) ||
+            !merc_find(req.name, &L, &m) || !req.enable_mask)
+            continue;
+        snprintf(merc_frame_names[merc_frame_name_count++], 64, "%.63s", req.name);
+    }
+}
+
+static bool merc_owns(const char *model)
+{
+    merc_prepare_frame();
+    for (u32 i = 0; i < merc_frame_name_count; ++i)
+        if (!strcmp(merc_frame_names[i], model)) return true;
+    return false;
+}
+
 /* The model the game names: current level first, then GAME. */
 static bool merc_find(const char *name, const Bg3Level **lev, const Bg3MercModel **model)
 {
@@ -150,10 +187,7 @@ static void merc_texenv(bool decal, bool fade, float fade_a)
 static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
 {
     if (!merc_ready) return;
-    if (!merc_common_tried) {
-        merc_common_tried = true;
-        (void)bg3_load_into(&bg3_common, "GAME", 8u << 20);
-    }
+    merc_prepare_frame();
     merc_stats.frames++;
     merc_stats.dropped_requests += gs_merc_req_dropped;
     gs_merc_req_dropped = 0;

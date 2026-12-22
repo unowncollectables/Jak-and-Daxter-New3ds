@@ -8,7 +8,7 @@ scenery and grass. Each switch is its own commit and all are on in
 | --- | --- |
 | `JAK_BG3` | Geyser Rock's terrain chunks are drawn from `sdmc:/jak3ds/bg3/training.bg3` instead: tfrag ground at the detail level the game's own distance rule picks, tie scenery, shrub grass, time-of-day colour from the level's mood, textures the right way up. The sky and pond chunks stay. |
 | `JAK_BG3_LEVELS` | Jungle through Final Boss (18 levels): when `<level>.bg3` exists, the level draws its ground, scenery and grass with the game's camera, plus Jak, Daxter and the eco HUD. Without the file the level stays on the old path. |
-| `JAK_MERC` | Off in `build.sh` for now. Draws the game's own merc draw requests (characters and objects) from the BG3 files plus `GAME.bg3`, skinned on the GPU with the game's bone matrices. The game only sends those requests once its foreground and bone steps run each frame, which is the next piece; until then this switch draws nothing. Needs `JAK_BG3`. |
+| `JAK_MERC` | Off in `build.sh` until it has had its own test. Runs the foreground half of the game's own `real-main-draw-hook` (both foreground engines, then `bones-mtx-calc-execute`) where the port's draw tail runs (Geyser Rock, Sentinel Beach, Sandover), and draws the merc requests the game's `draw-bones` then sends: characters and objects from the level's BG3 file plus `GAME.bg3`, skinned on the GPU with the game's bone matrices and lit with its lights. The older per-actor drawers step aside for any model the game's request draws. Not done yet: levels after Sentinel Beach (no draw tail), mercneric (generic) effects, eyes, animated textures, envmap passes, vertex-modifying effects, shadows, fog. Needs `JAK_BG3`. |
 
 ## Build (owner PC)
 

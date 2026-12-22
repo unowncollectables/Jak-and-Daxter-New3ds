@@ -7515,8 +7515,15 @@ static u64 skin_frame_no = 0; // frames since boot (half-rate phase)
 #if defined(JAK_GPU_HEROES) && JAK_GPU_HEROES
 #include "native-hero-gpu.inc"
 #endif
+#if JAK_MERC
+static bool merc_owns(const char *model);
+#endif
 static void drawCharPalette(Char* ch, int idx, float t, const float* Wf, bool use_live_palette)
 {
+#if JAK_MERC
+	/* The game's own merc request draws this model this frame. */
+	if (ch->name && merc_owns(ch->name)) return;
+#endif
 	// Lane C half-rate evaluation for background cast (rate_div=2,
 	// assigned in drawAllChars): on off frames the character keeps the
 	// previously evaluated pose verbatim -- anim eval AND skinning are
