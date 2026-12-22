@@ -230,8 +230,8 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   PC-port game leaves that call out); the far, mid and near ocean
   triangles are taken back to world points with the game's camera and
   drawn with their GS state, in their bucket places. The baked
-  Beach/Sandover sea steps aside while the game's ocean draws. Not done
-  yet: the ocean texture's mipmaps (its fog is in with `JAK_FOG`). The four `ripple-*` helpers are
+  Beach/Sandover sea steps aside while the game's ocean draws. Fog is in
+  with `JAK_FOG`, the ocean texture's mipmaps with `JAK_OCEAN_MIPS`. The four `ripple-*` helpers are
   bridged (`JAK_MIPS2C_RIPPLE`); the port's own Geyser pond ripple stand-in
   still draws until that pond is checked against them.
 - Animated texture slots: OpenGOAL's extractor makes none for jak 1 (only
@@ -254,7 +254,7 @@ merc path took:
 |---|---|---|
 | Sprites and particles | 8 | done on the branch: `particle-adgif`, `sp-launch-particles-var`, `sp-process-block-2d/3d` (`JAK_MIPS2C`) |
 | Sky | 5, and the baked roofs in play | done on the branch: the helpers (`JAK_MIPS2C_SKY`), `render-sky-tng` in the draw tail and its renderer (`JAK_SKY`) |
-| Water | 10 | done on the branch apart from the ocean texture's mipmaps (fog is in with `JAK_FOG`): the helpers (`JAK_MIPS2C_OCEAN`), the three ocean VU1 programs and the renderer (`JAK_OCEAN`); the four `ripple-*` helpers are bridged (`JAK_MIPS2C_RIPPLE`) |
+| Water | 10 | done on the branch (fog with `JAK_FOG`, the ocean texture's mipmaps with `JAK_OCEAN_MIPS`): the helpers (`JAK_MIPS2C_OCEAN`), the three ocean VU1 programs and the renderer (`JAK_OCEAN`); the four `ripple-*` helpers are bridged (`JAK_MIPS2C_RIPPLE`) |
 | Shadows | 9 | done on the branch: `shadow-execute`, `shadow-xform-verts` (`JAK_MIPS2C_SHADOW`), the VU1 program and its renderer (`JAK_SHADOW`) |
 | Mercneric (generic) | part of 7, 12, 13, 15 | done on the branch apart from HUD-projection fragments: the helpers (`JAK_MIPS2C_GENERIC`), `generic-init-buffers` and `generic-merc-execute-all` in the draw tail, the fragment capture and the renderer (`JAK_GENERIC`) |
 

@@ -125,6 +125,14 @@ endif
 ifeq ($(JAK_BG3_ENVMAP),1)
 CFLAGS += -DJAK_BG3_ENVMAP=1
 endif
+# JAK_OCEAN_MIPS: the ocean texture's mipmaps, made as OpenGOAL's
+# make_texture_with_mipmaps makes them (needs JAK_OCEAN)
+ifeq ($(JAK_OCEAN_MIPS),1)
+ifneq ($(JAK_OCEAN),1)
+$(error JAK_OCEAN_MIPS=1 needs JAK_OCEAN=1)
+endif
+CFLAGS += -DJAK_OCEAN_MIPS=1
+endif
 # JAK_OCEAN: the game's own ocean (needs JAK_SPRITE, JAK_TIME_OF_DAY, JAK_MIPS2C_OCEAN)
 ifeq ($(JAK_OCEAN),1)
 CFLAGS += -DJAK_OCEAN=1

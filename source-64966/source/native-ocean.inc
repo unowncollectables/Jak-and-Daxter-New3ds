@@ -44,11 +44,15 @@
  * the port's far plane (the far ocean runs to the horizon) keeps its
  * place on screen and gets the far plane's depth.
  *
- * Not done yet, and counted in the log: fog (the port has none yet), the
- * texture's mipmaps (level 0 is drawn), alpha above 1.0 in blending.
+ * Fog comes with JAK_FOG; the texture's mipmaps with JAK_OCEAN_MIPS
+ * (without it level 0 alone is drawn). Not done yet, and counted in the
+ * log: alpha above 1.0 in blending.
  * While the game's ocean draws, the port's baked Beach and Sandover sea
  * (the 64-frame archive) steps aside.
  * Included from main.c after native-shadow.inc. */
+#ifndef JAK_OCEAN_MIPS
+#define JAK_OCEAN_MIPS 0
+#endif
 #if JAK_OCEAN
 #if !(JAK_SPRITE && JAK_TIME_OF_DAY && JAK_MIPS2C && JAK_MIPS2C_OCEAN)
 #error "JAK_OCEAN needs JAK_SPRITE, JAK_TIME_OF_DAY and JAK_MIPS2C_OCEAN (the ocean's mips2c helpers)"
@@ -153,6 +157,38 @@ static bool ocean_unproject(const OceanCamera *c, const gs_ocean_vert *v, double
     return ocean_unproject_window(c, v->x / 16.0, v->y / 16.0, (double)(v->z >> 8) + 0.5, out);
 }
 
+#if JAK_OCEAN_MIPS
+static int ocean_snap_levels[2][4];
+/* OpenGOAL's make_texture_with_mipmaps for the ocean texture: level i
+ * (w >> i by h >> i) samples level 0 bilinearly at each texel's centre,
+ * which for i >= 1 falls exactly between four level-0 texels, at
+ * (x * 2^i + 2^(i-1) - 1 .. + 1, the same for y), so it is their average;
+ * and it scales alpha by max(0, 1 - 0.51 i), so the ocean fades out with
+ * distance through texture filtering. The PICA's smallest level is 8x8;
+ * OpenGOAL's three smaller ones (alpha already 0) are left out. */
+static void ocean_mip_level(u8 *d, u32 w, u32 h, const uint32_t *px, u32 i)
+{
+    const u32 wi = w >> i, hi = h >> i, off = (1u << (i - 1u)) - 1u;
+    float ai = 1.f - 0.51f * (float)i;
+    if (ai < 0.f) ai = 0.f;
+    for (u32 y = 0; y < hi; ++y)
+        for (u32 x = 0; x < wi; ++x) {
+            const u32 x0 = (x << i) + off, y0 = (y << i) + off;
+            const u32 p[4] = {px[y0 * w + x0], px[y0 * w + x0 + 1], px[(y0 + 1) * w + x0],
+                              px[(y0 + 1) * w + x0 + 1]};
+            u32 sum[4] = {0, 0, 0, 0};
+            for (u32 k = 0; k < 4u; ++k)
+                for (u32 c = 0; c < 4u; ++c) sum[c] += (p[k] >> (8u * c)) & 0xFFu;
+            const u32 at = 4u * (64u * ((y >> 3) * (wi >> 3) + (x >> 3)) + sprite_morton(x, y));
+            const float a = (float)sum[3] * 0.25f * ai + 0.5f;
+            d[at] = (u8)(a >= 255.f ? 255u : (u32)a);
+            d[at + 1] = (u8)((sum[2] + 2u) >> 2);
+            d[at + 2] = (u8)((sum[1] + 2u) >> 2);
+            d[at + 3] = (u8)((sum[0] + 2u) >> 2);
+        }
+}
+#endif
+
 /* The ocean's page as texture batch `snap` left it, as a PICA texture. */
 static C3D_Tex *ocean_snapshot_tex(int snap, u32 tbp_want)
 {
@@ -167,7 +203,12 @@ static C3D_Tex *ocean_snapshot_tex(int snap, u32 tbp_want)
         ocean_snap_live[par][snap] = false;
     }
     if (!ocean_snap_live[par][snap]) {
+#if JAK_OCEAN_MIPS
+        if (!C3D_TexInitMipmap(t, (u16)w, (u16)h, GPU_RGBA8)) return NULL;
+        ocean_snap_levels[par][snap] = t->maxLevel;
+#else
         if (!C3D_TexInit(t, (u16)w, (u16)h, GPU_RGBA8)) return NULL;
+#endif
         ocean_snap_live[par][snap] = true;
         ocean_snap_frame[par][snap] = 0;
     }
@@ -180,6 +221,10 @@ static C3D_Tex *ocean_snapshot_tex(int snap, u32 tbp_want)
             const u32 at = 4u * (64u * ((y >> 3) * (w >> 3) + (x >> 3)) + sprite_morton(x, y));
             d[at] = (u8)(v >> 24); d[at + 1] = (u8)(v >> 16); d[at + 2] = (u8)(v >> 8); d[at + 3] = (u8)v;
         }
+#if JAK_OCEAN_MIPS
+    for (int i = 1; i <= ocean_snap_levels[par][snap]; ++i)
+        ocean_mip_level(C3D_Tex2DGetImagePtr(t, i, NULL), w, h, px, (u32)i);
+#endif
     C3D_TexFlush(t);
     ocean_stats.snap_tex++;
     return t;
@@ -346,11 +391,24 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
         if (tme) {
             const u32 tbp = (u32)(st->tex0 & 0x3FFF);
             C3D_Tex *tx = ocean_snapshot_tex(st->snap, tbp);
+#if JAK_OCEAN_MIPS
+            const bool snap_tx = tx != NULL;
+#endif
             if (!tx) tx = (C3D_Tex *)sprite_texture(st->tex0);
             if (!tx) { ocean_stats.no_tex += n; draw = false; }
             else {
                 const bool linear = (st->tex1 >> 5) & 1u;
                 C3D_TexSetFilter(tx, linear ? GPU_LINEAR : GPU_NEAREST, linear ? GPU_LINEAR : GPU_NEAREST);
+#if JAK_OCEAN_MIPS
+                if (snap_tx) {
+                    /* filtered: LINEAR_MIPMAP_LINEAR over the levels, as
+                     * OpenGOAL samples its ocean texture; unfiltered:
+                     * level 0 only, as its GL_NEAREST */
+                    const unsigned par = ocean_stats.frames & 1u;
+                    tx->maxLevel = linear ? (u8)ocean_snap_levels[par][st->snap] : 0;
+                    C3D_TexSetFilterMipmap(tx, GPU_LINEAR);
+                }
+#endif
                 C3D_TexSetWrap(tx, (st->clamp & 3u) ? GPU_CLAMP_TO_EDGE : GPU_REPEAT,
                                ((st->clamp >> 2) & 3u) ? GPU_CLAMP_TO_EDGE : GPU_REPEAT);
                 C3D_TexBind(0, tx);
@@ -451,7 +509,7 @@ static void ocean_frame_log(void)
             "tex_unsupported=%lu tex_dropped=%lu screen_tris=%lu screen_dropped=%lu mscals=%lu mid=%lu near=%lu "
             "other=%lu kicks=%lu bad_kicks=%lu unknown_calls=%lu tris=%lu drawn=%lu runs=%lu bad_vertex=%lu "
             "behind=%lu no_camera=%lu no_tex=%lu snap_tex=%lu blend_other=%lu mask_other=%lu test_other=%lu "
-            "tfx_other=%lu fog_not_drawn=%lu far_clamped=%lu (not drawn yet: fog, mipmaps)",
+            "tfx_other=%lu fog_not_drawn=%lu far_clamped=%lu (mipmaps: JAK_OCEAN_MIPS)",
             (unsigned long)ocean_stats.frames, (unsigned long)ocean_stats.tex_runs, (unsigned long)ocean_stats.tex_bad,
             (unsigned long)ocean_stats.tex_grid, (unsigned long)gs_ocean_tex_batches,
             (unsigned long)gs_ocean_tex_tris, (unsigned long)gs_ocean_tex_pixels,
