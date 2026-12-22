@@ -113,6 +113,10 @@ endif
 ifeq ($(JAK_SHADOW),1)
 CFLAGS += -DJAK_SHADOW=1
 endif
+# JAK_FOG: the game's fog on ground, scenery and merc, as OpenGOAL applies it (needs JAK_BG3)
+ifeq ($(JAK_FOG),1)
+CFLAGS += -DJAK_FOG=1
+endif
 # JAK_BG3_ENVMAP: the shine on envmapped tie scenery, as Tie3's second draw (needs JAK_BG3)
 ifeq ($(JAK_BG3_ENVMAP),1)
 CFLAGS += -DJAK_BG3_ENVMAP=1

@@ -2,11 +2,16 @@
 ; coordinates as tfrag3's s16 values (texScale = 1/1024), colour as the
 ; time-of-day palette entry in PS2 scale bytes (clrScale = 1/255; the
 ; texture combiner applies the PS2 doubling).
-.fvec projection[4], modelView[4], texScale, clrScale
-.constf myconst(0.0, 1.0, 0.0, 0.0)
+; Fog (used with JAK_FOG), as OpenGOAL's tfrag3.vert: D = the game's
+; -w + hvdf.w for this point, a linear function of its position (fogRow);
+; fogginess = 255 - clamp(D, fog-min, fog-max); texcoord1.x carries
+; fogginess / 255 to the combiner (fogClamp = fog-min, fog-max, -1/255).
+.fvec projection[4], modelView[4], texScale, clrScale, fogRow, fogClamp
+.constf myconst(0.0, 1.0, 0.5, 0.0)
 .alias ones myconst.yyyy
 .out outpos position
 .out outtc0 texcoord0
+.out outtc1 texcoord1
 .out outclr color
 .alias inpos v0
 .alias intex v1
@@ -24,5 +29,13 @@
     dp4 outpos.w, projection[3], r1
     mul outtc0, texScale, intex
     mul outclr, clrScale, inclr
+    dp4 r2.x, fogRow, r0
+    max r2.x, fogClamp.xxxx, r2.xxxx
+    min r2.x, fogClamp.yyyy, r2.xxxx
+    mul r2.x, fogClamp.zzzz, r2.xxxx
+    add r2.x, ones, r2.xxxx
+    mov r2.y, myconst.zzzz
+    mov r2.zw, myconst.xxxx
+    mov outtc1, r2
     end
 .end

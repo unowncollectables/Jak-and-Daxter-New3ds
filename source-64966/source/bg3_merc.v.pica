@@ -10,11 +10,16 @@
 ; Each bone takes six rows: X rows 0..2 then R rows 0..2. bone numbers are
 ; batch slot * 6. A slot with weight 0 holds slot 0, so no garbage matrix
 ; is ever read.
-.fvec clip[4], lightRow[3], lightCol[3], ambient, stScale, bones[78]
+; Fog (used with JAK_FOG), as merc2.vert: D = the game's -w + hvdf.w for
+; this camera-space point (fogRow), fogginess = 255 - clamp(D, fog-min,
+; fog-max), passed as texcoord1.x = fogginess / 255.
+.fvec clip[4], lightRow[3], lightCol[3], ambient, stScale, fogRow, fogClamp, bones[78]
 .constf k(1.0, 0.0, 0.00392156862745098, 0.007874015748031496)
+.constf kh(0.5, 0.5, 0.5, 0.5)
 .constf six(6.0, 6.0, 6.0, 6.0)
 .out outpos position
 .out outtc0 texcoord0
+.out outtc1 texcoord1
 .out outclr color
 .alias inpos v0
 .alias intex v1
@@ -69,6 +74,15 @@
     dp4 outpos.y, clip[1], r1
     dp4 outpos.z, clip[2], r1
     dp4 outpos.w, clip[3], r1
+    ; fog
+    dp4 r13.x, fogRow, r1
+    max r13.x, fogClamp.xxxx, r13.xxxx
+    min r13.x, fogClamp.yyyy, r13.xxxx
+    mul r13.x, fogClamp.zzzz, r13.xxxx
+    add r13.x, k.xxxx, r13.xxxx
+    mov r13.y, kh.xxxx
+    mov r13.zw, k.yyyy
+    mov outtc1, r13
     ; normal
     mov r2.w, k.y
     dp3 r8.x, r2, r2

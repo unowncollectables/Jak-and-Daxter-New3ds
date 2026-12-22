@@ -31,6 +31,9 @@ static bool merc_common_tried;
 static shaderProgram_s merc_program;
 static DVLB_s *merc_dvlb;
 static int merc_u_clip = -1, merc_u_lrow, merc_u_lcol, merc_u_amb, merc_u_st, merc_u_bones;
+#if JAK_FOG
+static int merc_u_fog_row = -1, merc_u_fog_clamp = -1;
+#endif
 static bool merc_ready;
 /* The envmap pass (bg3_emerc.v.pica). */
 static shaderProgram_s emerc_program;
@@ -71,6 +74,10 @@ static void merc_gfx_init(void)
     merc_u_amb = shaderInstanceGetUniformLocation(vs, "ambient");
     merc_u_st = shaderInstanceGetUniformLocation(vs, "stScale");
     merc_u_bones = shaderInstanceGetUniformLocation(vs, "bones");
+#if JAK_FOG
+    merc_u_fog_row = shaderInstanceGetUniformLocation(vs, "fogRow");
+    merc_u_fog_clamp = shaderInstanceGetUniformLocation(vs, "fogClamp");
+#endif
     merc_ready = merc_u_clip >= 0 && merc_u_lrow >= 0 && merc_u_lcol >= 0 && merc_u_amb >= 0 &&
                  merc_u_st >= 0 && merc_u_bones >= 0;
     emerc_dvlb = DVLB_ParseFile((u32 *)bg3_emerc_shbin, bg3_emerc_shbin_size);
@@ -201,7 +208,7 @@ static bool merc_upload_bones(const Bg3MercBatch *b, const u32 *addr_by_slot, in
 /* Merc2's texture combine: colour = vertex * texture * 2, alpha * 4
  * (vertex * texture * 2, then * 2). Decal draws take the texture alone.
  * With fade set, alpha is the fade (Merc2's jak 2/3 path; jak 1 never sets it). */
-static void merc_texenv(bool decal, bool fade, float fade_a)
+static void merc_texenv(bool decal, bool fade, float fade_a, bool fog)
 {
     C3D_TexEnv *e = C3D_GetTexEnv(0);
     C3D_TexEnvInit(e);
@@ -222,7 +229,12 @@ static void merc_texenv(bool decal, bool fade, float fade_a)
         C3D_TexEnvFunc(e, C3D_Alpha, GPU_REPLACE);
         C3D_TexEnvScale(e, C3D_Alpha, GPU_TEVSCALE_1);
     }
+#if JAK_FOG
+    fog_stage(fog);  /* Merc2 fogs a draw only when its mode enables fog */
+#else
+    (void)fog;
     C3D_TexEnvInit(C3D_GetTexEnv(1));
+#endif
 }
 
 /* Which captured eye texture a model's eye draw uses: the port's eye path
@@ -265,7 +277,11 @@ static bool merc_draw_one(const Bg3Level *L, const Bg3MercModel *m, const Bg3Mer
      * ignore-alpha; DrawMode's own test is unused. */
     if (ignore_alpha) C3D_AlphaTest(false, GPU_ALWAYS, 0);
     else C3D_AlphaTest(true, GPU_GEQUAL, 33);
-    merc_texenv(!(mode & (1u << 28)), fade, fade_a);
+#if JAK_FOG
+    merc_texenv(!(mode & (1u << 28)), fade, fade_a, (mode >> 29) & 1u);
+#else
+    merc_texenv(!(mode & (1u << 28)), fade, fade_a, false);
+#endif
     bool any = false;
     for (u32 bb = 0; bb < d->num_batches; ++bb) {
         const Bg3MercBatch *b = B + d->first_batch + bb;
@@ -397,6 +413,16 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
 
     C3D_BindProgram(&merc_program);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, merc_u_clip, &clip);
+#if JAK_FOG
+    fog_frame();
+    if (fog_now.valid && merc_u_fog_row >= 0 && merc_u_fog_clamp >= 0) {
+        C3D_FVUnifSet(GPU_VERTEX_SHADER, merc_u_fog_row, fog_now.cam_row[0], fog_now.cam_row[1],
+                      fog_now.cam_row[2], fog_now.cam_row[3]);
+        C3D_FVUnifSet(GPU_VERTEX_SHADER, merc_u_fog_clamp, fog_now.min, fog_now.max, -1.f / 255.f, 0.f);
+    } else {
+        fog_now.valid = false;
+    }
+#endif
     C3D_AttrInfo *ai = C3D_GetAttrInfo();
     AttrInfo_Init(ai);
     AttrInfo_AddLoader(ai, 0, GPU_FLOAT, 3);          /* position */

@@ -127,7 +127,9 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   The tie envmap second draw is in BG3 (normals and tints) and drawn as
   Tie3's etie with `JAK_BG3_ENVMAP` (off until tested).
   Still open within this item: other models' eyes, mercneric effects, animated textures
-  (and envmaps on animated slots), fog. Vertex updates the game makes in
+  (and envmaps on animated slots). Fog on ground, scenery and merc is
+  drawn as OpenGOAL applies it with `JAK_FOG` (off until tested); sprites
+  and the ocean have no fog yet. Vertex updates the game makes in
   its own merc data (update-verts: texture scroll and ripple) are unpacked
   from the game's merc fragments as Merc2 does; texture scroll is the
   game's own GOAL code, and ripple runs the game's four `ripple-*` mips2c
