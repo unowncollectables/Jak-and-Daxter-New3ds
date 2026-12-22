@@ -247,13 +247,29 @@ static void bg3_apply_mode(u32 mode)
     const bool at = mode & (1u << 18);
     const u32 atest = (mode >> 16) & 3u;
     const u32 aref = (mode >> 8) & 0xffu;
-    if (!ab || blend == 0)
+    /* OpenGOAL's setup_opengl_from_draw_mode (background_common.cpp), which
+     * tfrag3, tie3, shrub and merc2 all use. The alpha channel keeps the
+     * source alpha (ONE, ZERO) except in SRC_0_DST_DST, as there: later
+     * draws that blend with destination alpha (envmap, ocean, sprites)
+     * read it. */
+    if (!ab || blend == 0 || blend == 6) /* off, or (S - S) * a + S = S */
         C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ZERO, GPU_ONE, GPU_ZERO);
-    else if (blend == 2) /* SRC_0_SRC_DST: src * alpha + dst */
-        C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE, GPU_SRC_ALPHA, GPU_ONE);
-    else /* SRC_DST_SRC_DST and the rarer modes: ordinary alpha blend */
+    else if (blend == 1) /* SRC_DST_SRC_DST: (S - D) * As + D */
         C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA,
-                       GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA);
+                       GPU_ONE, GPU_ZERO);
+    else if (blend == 2) /* SRC_0_SRC_DST: S * As + D */
+        C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE, GPU_ONE, GPU_ZERO);
+    else if (blend == 3) /* SRC_0_FIX_DST: S + D */
+        C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ONE, GPU_ONE, GPU_ZERO);
+    else if (blend == 4) { /* SRC_DST_FIX_DST: (S - D) * 0.5 + D, OpenGOAL's 0.5 constant */
+        C3D_BlendingColor(0x80808080u);
+        C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_CONSTANT_COLOR, GPU_CONSTANT_COLOR,
+                       GPU_ONE, GPU_ZERO);
+    } else if (blend == 5) /* ZERO_SRC_SRC_DST: D - S * As */
+        C3D_AlphaBlend(GPU_BLEND_REVERSE_SUBTRACT, GPU_BLEND_REVERSE_SUBTRACT, GPU_SRC_ALPHA, GPU_ONE,
+                       GPU_ONE, GPU_ZERO);
+    else /* SRC_0_DST_DST: S * Ad + D, both channels */
+        C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_DST_ALPHA, GPU_ONE, GPU_DST_ALPHA, GPU_ONE);
     C3D_DepthTest(true, GPU_GREATER, zwrite ? GPU_WRITE_ALL : GPU_WRITE_COLOR);
     if (at && atest == 2u) {
         /* PS2 alpha 0x80 is opaque; the combiner maps it to 255. */

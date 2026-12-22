@@ -116,8 +116,15 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   effect's mod vertices with the game's blend weights applied. Before this,
   every request carrying blend weights was refused (the port read the
   wrong pc-merc-bits bit) and every effect with mod draws was skipped.
-  Still open within this item: other models' eyes, mercneric effects, animated textures,
-  envmap passes, vertex updates the game makes in its own merc data
+  The envmap (shiny) second pass is drawn as Merc2's emerc does, after
+  every base draw, with the game's own perspective for its texture
+  coordinates (`bg3_emerc.v.pica`). Models in a level's water bucket blend
+  and skip depth writes as in Merc2, and the light fade stays off for jak 1
+  as Merc2 has it. Blend modes for ground and merc now follow OpenGOAL's
+  `setup_opengl_from_draw_mode`, including the alpha channel that the
+  envmap, ocean and sprites read back.
+  Still open within this item: other models' eyes, mercneric effects, animated textures
+  (and envmaps on animated slots), tie envmap second draws, vertex updates the game makes in its own merc data
   (update-verts: texture scroll and ripple; those effects draw their base
   vertices), fog.
 - Particles and sprites (item 8, and the port's own Eco dial): the game's

@@ -1,0 +1,103 @@
+; Merc envmap (the shiny second pass), following OpenGOAL's emerc.vert:
+; the same skinning as bg3_merc.v.pica, then texture coordinates from the
+; view-space normal and the game's own perspective, as the merc VU1
+; program does it:
+;   t   = perspective * (-p_cam, -1)       (emerc.vert's transformed)
+;   v9  = t * unpersp, v9.z = v9.w         (unpersp = 1/P00, 1/P11, 0.5, 1/P23)
+;   n   = normalize(sum of w_k * (R_k * n)), with n.z - 1 in z
+;   q   = (v9.xyz . n) / (n.z - 1)
+;   r   = v9.xyz + n * q
+;   st  = 0.5 - r.xy * 0.5 / |r|           (emerc.vert's 1 - st for jak 1)
+; persp holds the rows of -perspective, so t = persp * (p_cam, 1).
+; Colour is the effect's fade; the combiner does texture * fade * 2 and
+; texture alpha * 2, as emerc.frag.
+.fvec clip[4], persp[4], unpersp, fade, bones[78]
+.constf k(1.0, 0.0, 0.00392156862745098, 0.007874015748031496)
+.constf six(6.0, 6.0, 6.0, 6.0)
+.constf m(-1.0, 0.5, 0.0, 0.0)
+.out outpos position
+.out outtc0 texcoord0
+.out outclr color
+.alias inpos v0
+.alias intex v1
+.alias inclr v2
+.alias innrm v3
+.alias inw v4
+.alias inbone v5
+.proc main
+    mov r0.xyz, inpos
+    mov r0.w, k.x
+    mul r5, k.wwww, innrm      ; normal, -1..1
+    mov r5.w, k.y
+    mul r6, k.zzzz, inw        ; weights, summing to 1
+    mul r4, six, inbone        ; first row of each slot's bone
+    ; slot 0
+    mova a0.x, r4.x
+    dp4 r1.x, bones[a0.x+0], r0
+    dp4 r1.y, bones[a0.x+1], r0
+    dp4 r1.z, bones[a0.x+2], r0
+    dp3 r2.x, bones[a0.x+3], r5
+    dp3 r2.y, bones[a0.x+4], r5
+    dp3 r2.z, bones[a0.x+5], r5
+    mul r1.xyz, r6.xxxx, r1
+    mul r2.xyz, r6.xxxx, r2
+    ; slot 1
+    mova a0.x, r4.y
+    dp4 r3.x, bones[a0.x+0], r0
+    dp4 r3.y, bones[a0.x+1], r0
+    dp4 r3.z, bones[a0.x+2], r0
+    dp3 r7.x, bones[a0.x+3], r5
+    dp3 r7.y, bones[a0.x+4], r5
+    dp3 r7.z, bones[a0.x+5], r5
+    mul r3.xyz, r6.yyyy, r3
+    mul r7.xyz, r6.yyyy, r7
+    add r1.xyz, r1, r3
+    add r2.xyz, r2, r7
+    ; slot 2
+    mova a0.x, r4.z
+    dp4 r3.x, bones[a0.x+0], r0
+    dp4 r3.y, bones[a0.x+1], r0
+    dp4 r3.z, bones[a0.x+2], r0
+    dp3 r7.x, bones[a0.x+3], r5
+    dp3 r7.y, bones[a0.x+4], r5
+    dp3 r7.z, bones[a0.x+5], r5
+    mul r3.xyz, r6.zzzz, r3
+    mul r7.xyz, r6.zzzz, r7
+    add r1.xyz, r1, r3
+    add r2.xyz, r2, r7
+    ; position
+    mov r1.w, k.x
+    dp4 outpos.x, clip[0], r1
+    dp4 outpos.y, clip[1], r1
+    dp4 outpos.z, clip[2], r1
+    dp4 outpos.w, clip[3], r1
+    ; the game's clip-space point, unperspected
+    dp4 r3.x, persp[0], r1
+    dp4 r3.y, persp[1], r1
+    dp4 r3.w, persp[3], r1
+    mul r3, unpersp, r3
+    mov r3.z, r3.w
+    ; normal, with 1 taken from z
+    mov r2.w, k.y
+    dp3 r8.x, r2, r2
+    rsq r8.x, r8.x
+    mul r2.xyz, r8.xxxx, r2
+    add r2.z, m.xxxx, r2.zzzz
+    ; q = (v9 . n) / (n.z - 1)
+    dp3 r9.x, r3, r2
+    rcp r9.y, r2.z
+    mul r9.x, r9.xxxx, r9.yyyy
+    ; r = v9 + n * q
+    mul r10.xyz, r9.xxxx, r2
+    add r10.xyz, r3, r10
+    mov r10.w, k.y
+    ; st = 0.5 - r.xy * 0.5 / |r|
+    dp3 r9.z, r10, r10
+    rsq r9.z, r9.zzzz
+    mul r9.z, m.yyyy, r9.zzzz
+    mul r11, r9.zzzz, r10
+    add r12, m.yyyy, -r11
+    mov outtc0, r12
+    mov outclr, fade
+    end
+.end

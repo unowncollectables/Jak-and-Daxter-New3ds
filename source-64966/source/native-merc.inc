@@ -23,6 +23,7 @@
  */
 #if JAK_MERC
 #include "bg3_merc_shbin.h"
+#include "bg3_emerc_shbin.h"
 
 static Bg3Level bg3_common;           /* GAME.bg3 */
 static bool merc_common_tried;
@@ -30,6 +31,16 @@ static shaderProgram_s merc_program;
 static DVLB_s *merc_dvlb;
 static int merc_u_clip = -1, merc_u_lrow, merc_u_lcol, merc_u_amb, merc_u_st, merc_u_bones;
 static bool merc_ready;
+/* The envmap pass (bg3_emerc.v.pica). */
+static shaderProgram_s emerc_program;
+static DVLB_s *emerc_dvlb;
+static int emerc_u_clip = -1, emerc_u_persp, emerc_u_unpersp, emerc_u_fade, emerc_u_bones;
+static bool emerc_ready;
+/* Envmap draws wait until every model's base pass is drawn, as Merc2 keeps
+ * them in their own list and draws it after the normal draws. */
+#define MERC_MAX_ENVMAP 256u
+static struct { u16 req, effect; s32 blerc_at; } merc_envmap[MERC_MAX_ENVMAP];
+static u32 merc_envmap_count;
 /* Per-frame copies of blerc'd mod vertices; two, so the GPU can still read
  * the last frame's while this one is written. */
 #define MERC_BLERC_VERTS 16384u
@@ -37,8 +48,8 @@ static Bg3MercVertex *merc_blerc_vb[2];
 static u32 merc_blerc_frame;
 static struct {
     u32 frames, requests, drawn_models, batches, tris, missing_model, bad_request,
-        skipped_anim, skipped_eye, skipped_envmap, base_vtx_update, blerc_effects,
-        blerc_overflow, dropped_requests;
+        skipped_anim, skipped_eye, envmap_effects, envmap_skipped, base_vtx_update,
+        blerc_effects, blerc_overflow, dropped_requests;
     char last_missing[64];
 } merc_stats;
 
@@ -61,7 +72,22 @@ static void merc_gfx_init(void)
     merc_u_bones = shaderInstanceGetUniformLocation(vs, "bones");
     merc_ready = merc_u_clip >= 0 && merc_u_lrow >= 0 && merc_u_lcol >= 0 && merc_u_amb >= 0 &&
                  merc_u_st >= 0 && merc_u_bones >= 0;
-    gk_logf("MERC shader ready=%u", (unsigned)merc_ready);
+    emerc_dvlb = DVLB_ParseFile((u32 *)bg3_emerc_shbin, bg3_emerc_shbin_size);
+    if (emerc_dvlb) {
+        shaderProgramInit(&emerc_program);
+        shaderProgramSetVsh(&emerc_program, &emerc_dvlb->DVLE[0]);
+        shaderInstance_s *es = emerc_program.vertexShader;
+        if (es) {
+            emerc_u_clip = shaderInstanceGetUniformLocation(es, "clip");
+            emerc_u_persp = shaderInstanceGetUniformLocation(es, "persp");
+            emerc_u_unpersp = shaderInstanceGetUniformLocation(es, "unpersp");
+            emerc_u_fade = shaderInstanceGetUniformLocation(es, "fade");
+            emerc_u_bones = shaderInstanceGetUniformLocation(es, "bones");
+            emerc_ready = emerc_u_clip >= 0 && emerc_u_persp >= 0 && emerc_u_unpersp >= 0 &&
+                          emerc_u_fade >= 0 && emerc_u_bones >= 0;
+        }
+    }
+    gk_logf("MERC shader ready=%u envmap=%u", (unsigned)merc_ready, (unsigned)emerc_ready);
 }
 
 /* Names of the models this frame's requests will draw, so the port's
@@ -154,9 +180,9 @@ static bool merc_clip_matrix(const C3D_Mtx *proj, const C3D_Mtx *view, const flo
 
 /* One batch's six rows per bone: X rows 0..2 and R rows 0..2. A pris-mtx
  * is t-mtx (4 quadwords, vector k = column k) then n-mtx (3 quadwords). */
-static bool merc_upload_bones(const Bg3MercBatch *b, const u32 *addr_by_slot)
+static bool merc_upload_bones(const Bg3MercBatch *b, const u32 *addr_by_slot, int loc)
 {
-    C3D_FVec *u = C3D_FVUnifWritePtr(GPU_VERTEX_SHADER, merc_u_bones, (int)b->num_bones * 6);
+    C3D_FVec *u = C3D_FVUnifWritePtr(GPU_VERTEX_SHADER, loc, (int)b->num_bones * 6);
     for (u32 j = 0; j < b->num_bones; ++j) {
         const u32 a = addr_by_slot[b->bone[j]];
         if (!a || !source_vs_span(a, 112)) return false;
@@ -173,7 +199,7 @@ static bool merc_upload_bones(const Bg3MercBatch *b, const u32 *addr_by_slot)
 
 /* Merc2's texture combine: colour = vertex * texture * 2, alpha * 4
  * (vertex * texture * 2, then * 2). Decal draws take the texture alone.
- * When the game fades the model (light w1 set), alpha is the fade. */
+ * With fade set, alpha is the fade (Merc2's jak 2/3 path; jak 1 never sets it). */
 static void merc_texenv(bool decal, bool fade, float fade_a)
 {
     C3D_TexEnv *e = C3D_GetTexEnv(0);
@@ -231,7 +257,9 @@ static bool merc_draw_one(const Bg3Level *L, const Bg3MercModel *m, const Bg3Mer
         C3D_TexBind(0, &L->tex[(u32)d->tex * BG3_TEX_VIEWS + vw]);
     }
     bound_tex_id = -1;
-    bg3_apply_mode(mode);
+    /* Merc2's jak 1 water mode: models in a level's water bucket blend and
+     * do not write depth. */
+    bg3_apply_mode(req->uses_water ? (mode | (1u << 20)) & ~1u : mode);
     /* merc2.frag discards alpha < 0.128 unless the game marks the effect
      * ignore-alpha; DrawMode's own test is unused. */
     if (ignore_alpha) C3D_AlphaTest(false, GPU_ALWAYS, 0);
@@ -240,7 +268,7 @@ static bool merc_draw_one(const Bg3Level *L, const Bg3MercModel *m, const Bg3Mer
     bool any = false;
     for (u32 bb = 0; bb < d->num_batches; ++bb) {
         const Bg3MercBatch *b = B + d->first_batch + bb;
-        if (!merc_upload_bones(b, addr_by_slot)) { merc_stats.bad_request++; continue; }
+        if (!merc_upload_bones(b, addr_by_slot, merc_u_bones)) { merc_stats.bad_request++; continue; }
         cmdbufGuard();
         C3D_DrawElements(GPU_TRIANGLES, (int)b->num_indices, C3D_UNSIGNED_SHORT, ix + b->first_index);
         merc_stats.batches++;
@@ -248,6 +276,107 @@ static bool merc_draw_one(const Bg3Level *L, const Bg3MercModel *m, const Bg3Mer
         any = true;
     }
     return any;
+}
+
+static void merc_queue_envmap(u32 req, u32 effect, s32 blerc_at)
+{
+    if (merc_envmap_count >= MERC_MAX_ENVMAP) { merc_stats.envmap_skipped++; return; }
+    merc_envmap[merc_envmap_count].req = (u16)req;
+    merc_envmap[merc_envmap_count].effect = (u16)effect;
+    merc_envmap[merc_envmap_count].blerc_at = blerc_at;
+    merc_envmap_count++;
+}
+
+/* One envmap draw: the draw's triangles again with the effect's envmap
+ * mode and texture (Merc2 try_alloc_envmap_draw). */
+static void emerc_draw_one(const Bg3Level *L, const Bg3MercModel *m, const Bg3MercDraw *d,
+                           u32 mode, int32_t tex, const u32 *addr_by_slot)
+{
+    const Bg3MercBatch *B = BG3_AT(L->file, Bg3MercBatch, m->batches);
+    const u16 *ix = BG3_AT(L->file, u16, m->indices);
+    const u32 vw = ((mode >> 5) & 1u) | (((mode >> 23) & 1u) << 1);
+    C3D_TexBind(0, &L->tex[(u32)tex * BG3_TEX_VIEWS + vw]);
+    for (u32 bb = 0; bb < d->num_batches; ++bb) {
+        const Bg3MercBatch *b = B + d->first_batch + bb;
+        if (!merc_upload_bones(b, addr_by_slot, emerc_u_bones)) { merc_stats.bad_request++; continue; }
+        cmdbufGuard();
+        C3D_DrawElements(GPU_TRIANGLES, (int)b->num_indices, C3D_UNSIGNED_SHORT, ix + b->first_index);
+        merc_stats.batches++;
+        merc_stats.tris += b->num_indices / 3u;
+    }
+}
+
+/* The envmap pass for every effect queued this frame, after all base
+ * draws. emerc.frag: colour = texture * fade * 2, alpha = texture alpha * 2,
+ * no alpha test; the envmap mode blends with destination alpha
+ * (SRC_0_DST_DST). */
+static void emerc_draw_queued(const C3D_Mtx *clip, const float persp[4][4])
+{
+    if (!merc_envmap_count) return;
+    if (!emerc_ready) { merc_stats.envmap_skipped += merc_envmap_count; return; }
+    C3D_BindProgram(&emerc_program);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, emerc_u_clip, clip);
+    /* rows of -perspective: GOAL's matrix vectors are emerc.vert's columns */
+    C3D_FVec *pr = C3D_FVUnifWritePtr(GPU_VERTEX_SHADER, emerc_u_persp, 4);
+    for (int r = 0; r < 4; ++r) {
+        pr[r].x = -persp[0][r]; pr[r].y = -persp[1][r];
+        pr[r].z = -persp[2][r]; pr[r].w = -persp[3][r];
+    }
+    C3D_FVUnifSet(GPU_VERTEX_SHADER, emerc_u_unpersp, 1.f / persp[0][0], 1.f / persp[1][1], 0.5f,
+                  1.f / persp[2][3]);
+    C3D_TexEnv *te = C3D_GetTexEnv(0);
+    C3D_TexEnvInit(te);
+    C3D_TexEnvSrc(te, C3D_RGB, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+    C3D_TexEnvFunc(te, C3D_RGB, GPU_MODULATE);
+    C3D_TexEnvScale(te, C3D_RGB, GPU_TEVSCALE_2);
+    C3D_TexEnvSrc(te, C3D_Alpha, GPU_TEXTURE0, 0, 0);
+    C3D_TexEnvFunc(te, C3D_Alpha, GPU_REPLACE);
+    C3D_TexEnvScale(te, C3D_Alpha, GPU_TEVSCALE_2);
+    C3D_TexEnvInit(C3D_GetTexEnv(1));
+    bound_tex_id = -1;
+    C3D_BufInfo *bi = C3D_GetBufInfo();
+    static Bg3MercRequest req;
+    u32 addr_by_slot[128];
+    for (u32 i = 0; i < merc_envmap_count; ++i) {
+        const u32 q = merc_envmap[i].req, e = merc_envmap[i].effect;
+        const Bg3Level *L;
+        const Bg3MercModel *m;
+        if (bg3_merc_parse(gk_ee_base, GK_EE_SIZE, gs_merc_reqs[q].data, gs_merc_reqs[q].qwc, &req) ||
+            !merc_find(req.name, &L, &m)) {
+            merc_stats.envmap_skipped++;
+            continue;
+        }
+        const Bg3MercEffect *ef = BG3_AT(L->file, Bg3MercEffect, m->effects) + e;
+        if (ef->envmap_tex < 0) { merc_stats.envmap_skipped++; continue; }  /* animated slot */
+        memset(addr_by_slot, 0, sizeof addr_by_slot);
+        for (u32 j = 0; j < req.num_mats; ++j) addr_by_slot[req.slot[j]] = req.mat_addr[j];
+        const u32 f = req.fade[e];
+        C3D_FVUnifSet(GPU_VERTEX_SHADER, emerc_u_fade, (float)(f & 0xffu) / 255.f,
+                      (float)((f >> 8) & 0xffu) / 255.f, (float)((f >> 16) & 0xffu) / 255.f,
+                      (float)(f >> 24) / 255.f);
+        u32 mode = ef->envmap_mode;
+        if (req.uses_water) mode = (mode | (1u << 20)) & ~1u;  /* Merc2 water mode */
+        bg3_apply_mode(mode);
+        C3D_AlphaTest(false, GPU_ALWAYS, 0);
+        const Bg3MercDraw *D = BG3_AT(L->file, Bg3MercDraw, m->draws);
+        BufInfo_Init(bi);
+        BufInfo_Add(bi, L->file + m->verts, sizeof(Bg3MercVertex), 6, 0x543210);
+        if (merc_envmap[i].blerc_at < 0) {
+            for (u32 k = 0; k < ef->num_draws; ++k)
+                emerc_draw_one(L, m, D + ef->first_draw + k, mode, ef->envmap_tex, addr_by_slot);
+        } else {
+            const u32 fix0 = ef->first_draw + ef->num_draws;
+            for (u32 k = 0; k < ef->num_fix_draws; ++k)
+                emerc_draw_one(L, m, D + fix0 + k, mode, ef->envmap_tex, addr_by_slot);
+            BufInfo_Init(bi);
+            BufInfo_Add(bi, merc_blerc_vb[merc_blerc_frame & 1u] + merc_envmap[i].blerc_at,
+                        sizeof(Bg3MercVertex), 6, 0x543210);
+            for (u32 k = 0; k < ef->num_mod_draws; ++k)
+                emerc_draw_one(L, m, D + fix0 + ef->num_fix_draws + k, mode, ef->envmap_tex,
+                               addr_by_slot);
+        }
+        merc_stats.envmap_effects++;
+    }
 }
 
 /* Draw every merc request of the last submitted frame. */
@@ -280,6 +409,7 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
     u32 addr_by_slot[128];
     u32 blerc_used = 0;
     merc_blerc_frame++;
+    merc_envmap_count = 0;
     for (u32 q = 0; q < gs_merc_req_count; ++q) {
         merc_stats.requests++;
         if (bg3_merc_parse(gk_ee_base, GK_EE_SIZE, gs_merc_reqs[q].data, gs_merc_reqs[q].qwc, &req)) {
@@ -311,11 +441,10 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
                       req.lights[6][2], req.lights[6][3]);
         const float st = 1.f / (float)(1u << m->st_shift);
         C3D_FVUnifSet(GPU_VERTEX_SHADER, merc_u_st, st, st, 0.f, 0.f);
-        u32 w1, w2;
-        memcpy(&w1, &req.lights[1][3], 4);
-        memcpy(&w2, &req.lights[2][3], 4);
-        const bool fade = w1 != 0;
-        const float fade_a = (float)w2 / 128.f;
+        /* Merc2 clears the light fade (w1) for jak 1 ("a bunch of stuff
+         * uses this"), so models never fade out by it on PC */
+        const bool fade = false;
+        const float fade_a = 1.f;
 
         const Bg3MercEffect *E = BG3_AT(L->file, Bg3MercEffect, m->effects);
         const Bg3MercDraw *D = BG3_AT(L->file, Bg3MercDraw, m->draws);
@@ -326,7 +455,9 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
         for (u32 e = 0; e < m->num_effects && e < req.effect_count && e < 64; ++e) {
             if (!(req.enable_mask & (1ull << e))) continue;  /* mercneric draws it */
             const Bg3MercEffect *ef = E + e;
-            if (ef->has_envmap) merc_stats.skipped_envmap++;  /* base pass still drawn */
+            /* Merc2 draws the envmap pass only with a nonzero fade */
+            const bool want_envmap = ef->has_envmap && req.fade[e] != 0u;
+            s32 blerc_at = -1;
             const bool ignore_alpha = (req.ignore_alpha_mask >> e) & 1u;
             const bool blerc = (req.bit_flags & 4u) && ef->has_mod_draw;
             if (!blerc) {
@@ -337,6 +468,7 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
                 for (u32 k = 0; k < ef->num_draws; ++k)
                     any |= merc_draw_one(L, m, D + ef->first_draw + k, &req, addr_by_slot,
                                          ignore_alpha, fade, fade_a);
+                if (want_envmap) merc_queue_envmap(q, e, -1);
                 continue;
             }
             /* blerc: fixed draws from the model's vertices ... */
@@ -347,6 +479,7 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
                 for (u32 k = 0; k < ef->num_draws; ++k)
                     any |= merc_draw_one(L, m, D + ef->first_draw + k, &req, addr_by_slot,
                                          ignore_alpha, fade, fade_a);
+                if (want_envmap) merc_queue_envmap(q, e, -1);
                 continue;
             }
             for (u32 k = 0; k < ef->num_fix_draws; ++k)
@@ -359,6 +492,7 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
                    sizeof(Bg3MercVertex) * ef->mod_num_verts);
             bg3_merc_blerc(L->file, ef, req.blerc, region);
             GSPGPU_FlushDataCache(region, sizeof(Bg3MercVertex) * ef->mod_num_verts);
+            blerc_at = (s32)blerc_used;
             blerc_used += ef->mod_num_verts;
             merc_stats.blerc_effects++;
             BufInfo_Init(bi);
@@ -368,19 +502,32 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
                                      ignore_alpha, fade, fade_a);
             BufInfo_Init(bi);
             BufInfo_Add(bi, L->file + m->verts, sizeof(Bg3MercVertex), 6, 0x543210);
+            if (want_envmap) merc_queue_envmap(q, e, blerc_at);
         }
         merc_stats.drawn_models += any;
     }
+    /* *math-camera* perspective (four quadwords, 208 bytes before camera-rot),
+     * which the game copies into merc's low memory for the envmap math */
+    float persp[4][4];
+    if (merc_envmap_count && source_vs_span(c + 156u, 64)) {
+        memcpy(persp, gk_ee_base + c + 156u, sizeof persp);
+        if (persp[0][0] != 0.f && persp[1][1] != 0.f && persp[2][3] != 0.f)
+            emerc_draw_queued(&clip, persp);
+        else
+            merc_stats.envmap_skipped += merc_envmap_count;
+    }
     if (merc_stats.frames % 120u == 0u) {
         gk_logf("MERC frames=%lu requests=%lu drawn=%lu batches=%lu tris=%lu missing=%lu (%s) bad=%lu "
-                "anim=%lu eye=%lu envmap=%lu blerc=%lu blerc_full=%lu base_vtx_update=%lu "
+                "anim=%lu eye=%lu envmap=%lu envmap_skipped=%lu blerc=%lu blerc_full=%lu "
+                "base_vtx_update=%lu "
                 "dropped=%lu common=%u",
                 (unsigned long)merc_stats.frames, (unsigned long)merc_stats.requests,
                 (unsigned long)merc_stats.drawn_models, (unsigned long)merc_stats.batches,
                 (unsigned long)merc_stats.tris, (unsigned long)merc_stats.missing_model,
                 merc_stats.last_missing, (unsigned long)merc_stats.bad_request,
                 (unsigned long)merc_stats.skipped_anim, (unsigned long)merc_stats.skipped_eye,
-                (unsigned long)merc_stats.skipped_envmap, (unsigned long)merc_stats.blerc_effects,
+                (unsigned long)merc_stats.envmap_effects, (unsigned long)merc_stats.envmap_skipped,
+                (unsigned long)merc_stats.blerc_effects,
                 (unsigned long)merc_stats.blerc_overflow, (unsigned long)merc_stats.base_vtx_update,
                 (unsigned long)merc_stats.dropped_requests, (unsigned)bg3_common.loaded);
         u32 frames = merc_stats.frames;
