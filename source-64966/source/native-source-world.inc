@@ -1002,6 +1002,43 @@ static void source_bg3_gather(u32 level)
                 source_bg3_frame.dists[2]/4096.f,source_bg3_frame.dists[3]/4096.f);
     }
 }
+#if JAK_BG3_LEVELS
+/* Jak 1 level names (engine/level/level-info.gc) that have no hand-built
+ * scene here. The index keeps each level its own stage number. */
+static const char *const source_bg3_levels[]={
+    "jungle","jungleb","misty","firecanyon","village2","sunken","sunkenb","swamp",
+    "rolling","ogre","village3","snow","maincave","darkcave","robocave","lavatube",
+    "citadel","finalboss"};
+enum { SOURCE_BG3_LEVELS=sizeof source_bg3_levels/sizeof *source_bg3_levels };
+static unsigned source_bg3_level_index(u32 sym)
+{
+    for(unsigned i=0;i<SOURCE_BG3_LEVELS;++i)
+        if(sym&&sym==source_lv_symbol(source_bg3_levels[i]))return i;
+    return SOURCE_BG3_LEVELS;
+}
+static const char *source_bg3_level_name(u32 sym)
+{
+    const unsigned i=source_bg3_level_index(sym);
+    return i<SOURCE_BG3_LEVELS?source_bg3_levels[i]:0;
+}
+/* Looked up once per level per boot. */
+static bool source_bg3_available(const char *name)
+{
+    static u32 checked,present;
+    unsigned i=0;
+    while(i<SOURCE_BG3_LEVELS&&strcmp(source_bg3_levels[i],name))++i;
+    if(i>=SOURCE_BG3_LEVELS)return false;
+    if(!(checked&(1u<<i))){
+        char path[96];
+        snprintf(path,sizeof path,"sdmc:/jak3ds/bg3/%s.bg3",name);
+        FILE *f=fopen(path,"rb");
+        if(f){fclose(f);present|=1u<<i;}
+        checked|=1u<<i;
+        gk_logf("BG3 %s file %s",name,f?"present":"absent");
+    }
+    return (present>>i)&1u;
+}
+#endif
 #endif
 static bool source_render_world(float t)
 {
@@ -1014,8 +1051,15 @@ static bool source_render_world(float t)
     if(!source_vs_span(level,48)||source_vs_word(level+16)!=source_lv_symbol("active"))return false;
     const u32 level_name=source_vs_word(level), village=source_lv_symbol("village1"),
         beach=source_lv_symbol("beach"), training=source_lv_symbol("training");
-    enum { TRAIN=1, VILLAGE=2, BEACH=3 };
+    enum { TRAIN=1, VILLAGE=2, BEACH=3, GENERIC=40 }; /* 4..29 belong to the opening and title */
     unsigned stage=level_name==village?VILLAGE:level_name==beach?BEACH:level_name==training?TRAIN:0;
+#if JAK_BG3_LEVELS && JAK_BG3
+    /* Every other level draws its own ground from its BG3 file (built from
+       the game's data), with no hand-built scene. */
+    const char *generic_name=0;
+    if(!stage&&(generic_name=source_bg3_level_name(level_name))&&source_bg3_available(generic_name))
+        stage=GENERIC+source_bg3_level_index(level_name);
+#endif
     if(!stage)return false;
     if(source_world_id!=(int)stage)
     {
@@ -1033,6 +1077,15 @@ static bool source_render_world(float t)
             unloadLevel();
         }
         source_world_id=0;
+#if JAK_BG3_LEVELS && JAK_BG3
+        if(stage>=GENERIC){
+            if(!bg3_load(generic_name)){source_world_rejected=(int)stage;return false;}
+            source_waves=false;
+            source_load_heroes();
+            source_eco_hud_load();
+            goto source_scene_ready;
+        }
+#endif
         const char *file=stage==VILLAGE?"village1-opening.j3dl":stage==BEACH?"sentinel-beach-live.j3dl":"training-full-tfrag.j3dl";
 #if JAK_VILLAGE_MIPS && JAK_TERRAIN_MIPS_RGBA8 && JAK_TERRAIN_MIPS && JAK_TRAINING_RGB8
         source_village_atlas_mips=stage==VILLAGE;
@@ -1068,6 +1121,9 @@ static bool source_render_world(float t)
 #endif
         if(stage==TRAIN){source_iris_load();source_money_load();source_crates_load();source_power_cell_load();source_pontoon_load();source_warp_switch_load();source_eco_lift_load();source_scout_load();guide_load();}
         else if(stage==BEACH){source_money_load();source_crates_load();}
+#if JAK_BG3_LEVELS && JAK_BG3
+source_scene_ready:
+#endif
         source_world_id=(int)stage;
         source_world_frames=0;
         Mtx_PerspTilt(&projection,C3D_AngleFromDegrees(60.f),C3D_AspectRatioTop,0.5f,900.0f,false);
@@ -1126,8 +1182,11 @@ static bool source_render_world(float t)
     for(unsigned j=0;j<3;++j){const float d=player[j]-walk_eye[j];distance+=d*d;}
     walk_tgt[0]=player[0];walk_tgt[1]=player[1]+1.25f;walk_tgt[2]=player[2];
     if(stage==TRAIN&&!victory_view)source_training_camera_clip(walk_eye,walk_tgt);
-    const bool native_training_view=victory_view||(stage==TRAIN&&use_native&&
-         source_training_native_view(c,native_fwd,native_up,&native_fovy));
+    const bool native_training_view=victory_view||((stage==TRAIN
+#if JAK_BG3_LEVELS && JAK_BG3
+         ||stage>=GENERIC
+#endif
+         )&&use_native&&source_training_native_view(c,native_fwd,native_up,&native_fovy));
 #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
     if(stage==TRAIN&&source_world_frames<608u&&source_world_frames%120u==2u)
         gk_logf("CAMLENS f=%u native=%u fov-h=%08lx x-slope=%08lx y-slope=%08lx fov-v-deg=%.3f fwd=%.4f/%.4f/%.4f up=%.4f/%.4f/%.4f",
@@ -1148,8 +1207,15 @@ static bool source_render_world(float t)
     walk_active=true;
     if(stage==TRAIN)guide_tick(level,actor,info,show);
 #if JAK_BG3
-    if(stage==TRAIN)source_bg3_gather(level);
+    if(stage==TRAIN
+#if JAK_BG3_LEVELS
+       ||stage>=GENERIC
+#endif
+       )source_bg3_gather(level);
     else source_bg3_frame.valid=false;
+#if JAK_BG3_LEVELS
+    source_bg3_generic=stage>=GENERIC;
+#endif
 #endif
     const bool first=source_world_frames==0;
     if(first)gk_logf("SOURCE render stage %lu: try to acquire frame",(unsigned long)stage);

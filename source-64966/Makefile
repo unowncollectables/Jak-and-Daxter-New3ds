@@ -84,6 +84,9 @@ endif
 ifeq ($(JAK_TERRAIN_PACKED_VERTS),1)
 CFLAGS += -DJAK_TERRAIN_PACKED_VERTS=1
 endif
+ifeq ($(JAK_BG3_LEVELS),1)
+CFLAGS += -DJAK_BG3_LEVELS=1
+endif
 ifeq ($(JAK_BG3),1)
 CFLAGS += -DJAK_BG3=1
 endif

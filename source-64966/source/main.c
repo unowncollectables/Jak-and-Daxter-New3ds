@@ -7886,6 +7886,9 @@ static bool source_training_endpoint_plan(unsigned,unsigned,const C3D_Mtx *,cons
 #include "native-bg3.inc"
 /* Ground inputs gathered by source_render_world for this frame. */
 static struct { bool valid; float dists[4]; int32_t itimes[4][4]; } source_bg3_frame;
+#if JAK_BG3_LEVELS
+static bool source_bg3_generic; /* this frame is a level with no hand-built scene */
+#endif
 #endif
 static void sceneRenderNative(int draws,float t,bool native_geyser);
 static void sceneRender(int draws,float t){sceneRenderNative(draws,t,false);}
@@ -8064,6 +8067,12 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
         /* The general ground replaces the Geyser Rock terrain chunks. The
            sky (chunk 0) and the pond (last chunk) are not tfrag and stay. */
         bool bg3_drawn=false;
+#if JAK_BG3_LEVELS
+        if(source_bg3_generic&&source_bg3_frame.valid&&!source_d2_layer)
+            bg3_drawn=bg3_draw(&projection,&modelView,source_bg3_frame.dists,
+                               (const int32_t (*)[4])source_bg3_frame.itimes,NULL);
+        else
+#endif
         if(source_training_cull&&source_bg3_frame.valid&&!source_d2_layer&&cfg_repeat==1&&num_chunks>2)
             bg3_drawn=bg3_draw(&projection,&modelView,source_bg3_frame.dists,
                                (const int32_t (*)[4])source_bg3_frame.itimes,NULL);
