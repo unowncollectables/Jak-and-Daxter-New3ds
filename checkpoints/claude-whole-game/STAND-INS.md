@@ -198,9 +198,12 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   triangles are taken back to world points with the game's camera and
   drawn with their GS state, in their bucket places. The baked
   Beach/Sandover sea steps aside while the game's ocean draws. Not done
-  yet: fog, the ocean texture's mipmaps, the four `ripple-*` helpers (the
-  Geyser pond ripple stand-in stays).
-- Enemies, the ripples and music are still open.
+  yet: fog, the ocean texture's mipmaps. The four `ripple-*` helpers are
+  bridged (`JAK_MIPS2C_RIPPLE`); the port's own Geyser pond ripple stand-in
+  still draws until that pond is checked against them.
+- Animated texture slots: OpenGOAL's extractor makes none for jak 1 (only
+  jak 2 and 3 have a texture animator), so no BG3 draw of jak 1 uses one.
+- Enemies and music are still open.
 
 ## What each remaining renderer needs (Dec 22)
 
