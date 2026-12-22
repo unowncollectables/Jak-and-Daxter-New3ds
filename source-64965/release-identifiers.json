@@ -1,0 +1,15 @@
+{
+  "build": 64964,
+  "code_inputs": 145,
+  "owner_local_inputs": {
+    "source/gkslice.s": "3cd02e78e25aeebadb89fef5033aac8916f4520f023248bedae8d93709d5d90e",
+    "source/goalc_training_iris_appendix.s": "0f741304b4b129860342ceb25f64a84af77e10c488cbc924de5f5a8ad70fffb2",
+    "source/goalc_training_pond_appendix.s": "4a047960c7865a943b3eeb0c6d0f8ff785dbc3b521f32677a0c6ca0facb3cce3",
+    "source/private-coast-authored.inc": "c14b1f12c5c8910766e57c12f647484732b27632d2ec4076145851c61e255aa4"
+  },
+  "linked_elf_sha256": "961c89fd10cf414b8f0760c46e67cbadcb0a1ab57a383fc74c9d4a907a4461f3",
+  "gameplay_tested": false,
+  "status": "source-only; compiled and linked",
+  "sd_files_required": 1135,
+  "sd_assets_changed_from_64963": false
+}
