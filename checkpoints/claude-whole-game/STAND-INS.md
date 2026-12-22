@@ -168,19 +168,20 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   buffer against the port's depth, then darkened with the mood's shadow
   colour. Host-tested: the bucket's VU1 data and the program's vertices
   back to world points (within 0.25 game units of 4096 to a metre).
-- Water, first part: `JAK_MIPS2C_OCEAN` (off until tested) binds the
-  ocean's mips2c helpers. `JAK_OCEAN` (off until tested; needs
-  `JAK_SPRITE`, `JAK_TIME_OF_DAY`, `JAK_MIPS2C_OCEAN`) runs the hook's
-  `update-ocean` and `draw-ocean`; the ocean texture VU1 program
-  (OpenGOAL's translation, compiled from the pinned checkout) runs on the
-  VU1 model and its strips are drawn into the ocean's page in VRAM by the
-  GS model, then the GS state `reset-display-gs-state` sets is put back
-  where the PS2 game does (the PC-port game leaves that call out). Not
-  drawn yet: the far, mid and near ocean on screen (the far ocean's
-  triangles are already kept), the mid and near VU1 programs, the
-  texture's mipmaps. The Beach/Sandover baked sea stays until the ocean
-  draws on screen.
-- Enemies, the rest of the water and music are still open.
+- Water: `JAK_MIPS2C_OCEAN` (off until tested) binds the ocean's mips2c
+  helpers. `JAK_OCEAN` (off until tested; needs `JAK_SPRITE`,
+  `JAK_TIME_OF_DAY`, `JAK_MIPS2C_OCEAN`) runs the hook's `update-ocean` and
+  `draw-ocean`. The game's three ocean VU1 programs (texture, mid, near;
+  OpenGOAL's translations, compiled from the pinned checkout) run on the
+  VU1 model; the ocean texture is drawn into VRAM by the GS model and
+  `reset-display-gs-state` is put back where the PS2 game does (the
+  PC-port game leaves that call out); the far, mid and near ocean
+  triangles are taken back to world points with the game's camera and
+  drawn with their GS state, in their bucket places. The baked
+  Beach/Sandover sea steps aside while the game's ocean draws. Not done
+  yet: fog, the ocean texture's mipmaps, the four `ripple-*` helpers (the
+  Geyser pond ripple stand-in stays).
+- Enemies, the ripples and music are still open.
 
 ## What each remaining renderer needs (Dec 22)
 
@@ -198,7 +199,7 @@ merc path took:
 |---|---|---|
 | Sprites and particles | 8 | done on the branch: `particle-adgif`, `sp-launch-particles-var`, `sp-process-block-2d/3d` (`JAK_MIPS2C`) |
 | Sky | 5, and the baked roofs in play | done on the branch: the helpers (`JAK_MIPS2C_SKY`), `render-sky-tng` in the draw tail and its renderer (`JAK_SKY`) |
-| Water | 10 | helpers built (`JAK_MIPS2C_OCEAN`); the ocean texture drawn into VRAM (`JAK_OCEAN`); the far, mid and near ocean on screen still to do |
+| Water | 10 | done on the branch apart from fog, mipmaps and ripples: the helpers (`JAK_MIPS2C_OCEAN`), the three ocean VU1 programs and the renderer (`JAK_OCEAN`); the four `ripple-*` helpers still to port |
 | Shadows | 9 | done on the branch: `shadow-execute`, `shadow-xform-verts` (`JAK_MIPS2C_SHADOW`), the VU1 program and its renderer (`JAK_SHADOW`) |
 | Mercneric (generic) | part of 7, 12, 13, 15 | `generic-merc-init-asm`, `generic-merc-execute-asm`, `mercneric-convert`, and the `generic-*` light and DMA helpers |
 

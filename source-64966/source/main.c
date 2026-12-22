@@ -8080,10 +8080,9 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
         const bool beach_sky_drawn=source_draw_beach_sky(&modelView);
 #endif
 #if JAK_OCEAN
-        /* The game's ocean buckets: the ocean texture is drawn into the
-           VRAM model in the chain walk; the ocean on screen is not drawn
-           yet (see native-ocean.inc). Bucket 4 comes right after the sky. */
-        ocean_frame_log();
+        /* The game's ocean, bucket 4 (the far and mid ocean): right after
+           the sky, before the world, its place in the bucket order. */
+        ocean_draw_mid_far(&projection,&modelView);
 #endif
 		cull_stat_frames++;
 		// Build 18: cell-culled submission only when the level
@@ -8341,6 +8340,9 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
 					for (u32 d = 0; d < ch->dcount; d++)
 					{
 						const j3d_draw* dr = &ch->draws[d];
+#if JAK_OCEAN
+						if (ocean_skip_draw(c, d)) continue;
+#endif
 						if (!ch->seg_first || ch->seg_first[d] == 0xFFFFFFFFu)
 						{
 							sourceBindTrainingMaterialTexture(dr->tex_id,dr->flags,authored_training_material);
@@ -8378,6 +8380,9 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
 						j3d_cell* cell = &ch->cells[ci];
 						if (!cellVisible(cell->bmin, cell->bmax))
 							continue;
+#if JAK_OCEAN
+						if (ocean_skip_draw(c, cell->draw)) continue;
+#endif
 						const j3d_draw* dr = &ch->draws[cell->draw];
 						sourceBindTrainingMaterialTexture(dr->tex_id,dr->flags,authored_training_material);
 						applyDrawState(dr->flags);
@@ -8393,6 +8398,9 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
 					{
                         if(d==0&&((c==source_beach_sky_chunk&&beach_sky_drawn)||
                            (c==0&&title_sky_drawn&&(ch->draws[d].flags&SOURCE_TITLE_HORIZON))))continue;
+#if JAK_OCEAN
+                        if(ocean_skip_draw(c,d))continue;
+#endif
                         if(source_draw_cull&&authored_training_material&&d<source_training_draw_count[c]){
                             const SourceTrainingSceneBox *db=source_training_draw_boxes[c]+d;
                             if(db->ready){
@@ -8508,6 +8516,12 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
         (void)source_eco_world_draw;
 #else
         source_eco_world_draw(source_money_level,&modelView);
+#endif
+#if JAK_OCEAN
+        /* The game's ocean, bucket 63 (the near ocean): after the world and
+           the characters, before the shadows and the sprites. */
+        ocean_draw_near(&projection,&modelView);
+        ocean_frame_log();
 #endif
 #if JAK_SHADOW
         /* The game's own shadow volumes (the shadow bucket comes after the

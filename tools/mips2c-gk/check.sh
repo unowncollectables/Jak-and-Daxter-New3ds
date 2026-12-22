@@ -23,6 +23,15 @@ cp "$J/game/graphics/opengl_renderer/ocean/OceanTexture_PC.cpp" "$out/ocean/Ocea
 g++ -std=c++20 -O1 -msse4.1 -DFMT_HEADER_ONLY -I"$here/shim/ocean" -I"$here/shim" -I"$J" -I"$J/third-party/fmt/include" \
   -I"$J/third-party" "$here/ocean_tex_test.cpp" "$here/ocean_tex_gk.cpp" "$out/ocean/OceanTexture_PC.cpp" \
   -o /tmp/gk_ocean_tex_test && /tmp/gk_ocean_tex_test
+# The mid and near ocean VU1 programs: OpenGOAL's OceanMid_PS2.cpp and
+# OceanNear_PS2.cpp, copied the same way, against the port's stand-ins;
+# the port's XGKICK for them, on the host
+for f in OceanMid_PS2 OceanNear_PS2; do
+  cp "$J/game/graphics/opengl_renderer/ocean/$f.cpp" "$out/ocean/$f.cpp"
+done
+g++ -std=c++20 -O1 -msse4.1 -DFMT_HEADER_ONLY -I"$here/shim/ocean" -I"$here/shim" -I"$J" -I"$J/third-party/fmt/include" \
+  -I"$J/third-party" "$here/ocean_vu1_test.cpp" "$here/ocean_vu1_gk.cpp" "$out/ocean/OceanMid_PS2.cpp" \
+  "$out/ocean/OceanNear_PS2.cpp" -o /tmp/gk_ocean_vu1_test && /tmp/gk_ocean_vu1_test
 out="$here/build"
 mkdir -p "$out/patched/game/mips2c" "$out/obj"
 sed -f "$here/jalr-arm.sed" "$J/game/mips2c/mips2c_private.h" > "$out/patched/game/mips2c/mips2c_private.h"
@@ -48,6 +57,11 @@ $CXXA $flags -c "$here/shadow_vu1_gk.cpp" -o "$out/obj/shadow_vu1_gk.o"
 $CXXA $flags -I"$here/shim/ocean" -c "$out/ocean/OceanTexture_PC.cpp" -o "$out/obj/ocean_texture_pc.o"
 echo "OceanTexture_PC.cpp: compiles for ARMv6"
 $CXXA $flags -I"$here/shim/ocean" -c "$here/ocean_tex_gk.cpp" -o "$out/obj/ocean_tex_gk.o"
+for f in OceanMid_PS2 OceanNear_PS2; do
+  $CXXA $flags -I"$here/shim/ocean" -c "$out/ocean/$f.cpp" -o "$out/obj/$f.o"
+  echo "$f.cpp: compiles for ARMv6"
+done
+$CXXA $flags -I"$here/shim/ocean" -c "$here/ocean_vu1_gk.cpp" -o "$out/obj/ocean_vu1_gk.o"
 arm-none-eabi-as -march=armv6k -mfpu=vfpv2 "$here/mips2c_gk_arm.s" -o "$out/obj/mips2c_gk_arm.o"
 rm -f "$out/libmips2c_gk.a"
 $ARA rcs "$out/libmips2c_gk.a" "$out"/obj/*.o

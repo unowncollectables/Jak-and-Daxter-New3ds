@@ -216,7 +216,7 @@ int main(void)
 	const uint64_t reset_xyoff = 0x7000u | ((uint64_t)(1936u * 16u) << 32);
 	const uint64_t reset_frame = frame_reg(0, 8, 0);
 	const uint64_t reset_test = (7u << 1) | (1u << 16) | (2u << 17);
-	gs_set_display_reset(reset_scissor, reset_xyoff, reset_frame, reset_test);
+	gs_set_display_reset(reset_scissor, reset_xyoff, reset_frame, reset_test, 0x1C0u | (1u << 24));
 	for (uint32_t y = 0; y < 8; y++)
 		for (uint32_t x = 0; x < 8; x++) vram_put(SRC, 1, x, y, texel(x, y, 0));
 	memset(gs_vram() + PAGE * 8192u, 0x11, 8u * 8192u); /* 128x128 CT32: 8 pages */
@@ -244,6 +244,7 @@ int main(void)
 		const gs_ocean_tri* t = &gs_ocean_tris[0];
 		const gs_ocean_state* s = &gs_ocean_states[t->state];
 		CHECK(s->bucket == 4 && s->snap == 0 && (s->frame & 0x1FFu) == 0);
+		CHECK(s->zbuf == (0x1C0u | (1u << 24))); /* the reset's ZBUF: depth written */
 		CHECK((s->prim & 7u) == 3u && ((s->prim >> 4) & 1u) && ((s->prim >> 6) & 1u));
 		CHECK(t->v[1].x == 2010u * 16u && t->v[2].y == 2040u * 16u && t->v[0].z == (1234u << 8));
 		CHECK(t->v[2].s == 0.2f && t->v[0].q == 0.5f && t->v[1].r == 52 && t->v[2].a == 0x80); /* flat: the last colour */

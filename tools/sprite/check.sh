@@ -29,3 +29,5 @@ cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_OCEAN=1 -DJ
 cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_OCEAN=1 -DJAK_TIME_OF_DAY=1 -DJAK_SPRITE=1 -DJAK_TEX_UPLOAD=1 -DJAK_WITNESS=0 \
   "$here/ocean_test.c" "$src/gs_ps2.c" -lm -o "$out/ocean_upload_test"
 "$out/ocean_upload_test"
+cc -std=gnu2x -O1 -Wall -Wextra -I"$src" "$here/ocean_math_test.c" -lm -o "$out/ocean_math_test"
+"$out/ocean_math_test"

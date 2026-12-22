@@ -356,7 +356,8 @@ static void source_texture_upload_step(uint32_t pp,uint32_t symtab)
  * sets for this frame (display.gc: SCISSOR_1 0..511 x 0..screen-masky,
  * XYOFFSET_1 0x7000 and screen-miny * 16 plus the half-line *oddeven*
  * offset, FRAME_1 the on-screen frame's FBP with FBW 8 in CT32, TEST_1
- * ZTST greater-or-equal), which native-ocean.inc puts back after the ocean
+ * ZTST greater-or-equal, ZBUF_1 at 0x1c0 in CT24 with depth written),
+ * which native-ocean.inc puts back after the ocean
  * texture as the PS2 game does. */
 static void source_ocean_step(uint32_t pp,uint32_t symtab)
 {
@@ -380,7 +381,8 @@ static void source_ocean_step(uint32_t pp,uint32_t symtab)
     const uint64_t xyoffset=0x7000u|((uint64_t)((miny*16u+oddeven*8u)&0xFFFFu)<<32);
     const uint64_t frame=(uint64_t)fbp|((uint64_t)8u<<16);
     const uint64_t test=(7u<<1)|(1u<<16)|(2u<<17);
-    gs_set_display_reset(scissor,xyoffset,frame,test);
+    const uint64_t zbuf=0x1C0u|((uint64_t)1u<<24); /* ZBP 0x1c0, CT24, depth written */
+    gs_set_display_reset(scissor,xyoffset,frame,test,zbuf);
     const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+update),gk_ee_base,pp,symtab,0u);
     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+draw),gk_ee_base,pp,symtab,0u);

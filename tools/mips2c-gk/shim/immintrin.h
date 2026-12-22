@@ -33,6 +33,23 @@ static inline gk_m128 gk_blend_ps(gk_m128 a, gk_m128 b, int imm) {
     return a;
 }
 
+/* scalar lane 0 (OceanMid_PS2.cpp's ERLENG) */
+static inline gk_m128 gk_set_ss(float v) { gk_m128 r = {{v, 0.f, 0.f, 0.f}}; return r; }
+static inline float gk_cvtss_f32(gk_m128 a) { return a.f[0]; }
+/* Intel's rsqrtss is an approximation (relative error at most 1.5 * 2^-12)
+ * of 1 / sqrt; here it is the exact value, which is inside that bound and
+ * closer to the VU's ERSQRT/ERLENG. Lanes 1 to 3 pass through. */
+#include <math.h>
+#include <float.h>
+/* (like rsqrtss, a denormal input counts as a zero of its sign; the VU has
+ * no denormals either) */
+static inline gk_m128 gk_rsqrt_ss(gk_m128 a) {
+    float x = a.f[0];
+    if (x != 0.0f && fabsf(x) < FLT_MIN) x = copysignf(0.0f, x);
+    a.f[0] = 1.0f / sqrtf(x);
+    return a;
+}
+
 #ifndef GK_SHIM_TEST
 #define __m128 gk_m128
 #define _mm_load_ps gk_load_ps
@@ -43,4 +60,7 @@ static inline gk_m128 gk_blend_ps(gk_m128 a, gk_m128 b, int imm) {
 #define _mm_min_ps gk_min_ps
 #define _mm_max_ps gk_max_ps
 #define _mm_blend_ps gk_blend_ps
+#define _mm_set_ss gk_set_ss
+#define _mm_cvtss_f32 gk_cvtss_f32
+#define _mm_rsqrt_ss gk_rsqrt_ss
 #endif

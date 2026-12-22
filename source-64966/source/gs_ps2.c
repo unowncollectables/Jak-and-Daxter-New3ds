@@ -550,11 +550,12 @@ uint32_t gs_ocean_tex_batches, gs_ocean_tex_tris, gs_ocean_tex_pixels, gs_ocean_
  * mipmap passes OpenGOAL's own renderer replaces), so the port sets it
  * where the game did, or every draw after the ocean texture would go to
  * the ocean's page. */
-static uint64_t gs_disp_reset[4];
+static uint64_t gs_disp_reset[5];
 static int gs_disp_reset_ok;
-void gs_set_display_reset(uint64_t scissor, uint64_t xyoffset, uint64_t frame, uint64_t test)
+void gs_set_display_reset(uint64_t scissor, uint64_t xyoffset, uint64_t frame, uint64_t test, uint64_t zbuf)
 {
 	gs_disp_reset[0] = scissor; gs_disp_reset[1] = xyoffset; gs_disp_reset[2] = frame; gs_disp_reset[3] = test;
+	gs_disp_reset[4] = zbuf;
 	gs_disp_reset_ok = 1;
 }
 void gs_display_reset(void)
@@ -564,6 +565,7 @@ void gs_display_reset(void)
 	gs_write(GS_XYOFFSET_1, gs_disp_reset[1]);
 	gs_write(GS_FRAME_1, gs_disp_reset[2]);
 	gs_write(GS_TEST_1, gs_disp_reset[3]);
+	gs_write(0x4E, gs_disp_reset[4]); /* ZBUF_1 */
 }
 
 /* ---- The ocean texture: triangles into the ocean's page -------------

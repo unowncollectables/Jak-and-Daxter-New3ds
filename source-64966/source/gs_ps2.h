@@ -168,9 +168,10 @@ void gs_set_ocean_hook(int (*hook)(int bucket, uint32_t ofst, void* vu_mem, uint
 void gs_gif_kick(const uint32_t (*qw)[4], uint32_t n);
 void gs_ocean_tex_begin(void);
 void gs_ocean_tex_end(void);
-/* reset-display-gs-state's SCISSOR_1, XYOFFSET_1, FRAME_1 and TEST_1 for
- * this frame, set again by gs_display_reset after the ocean texture */
-void gs_set_display_reset(uint64_t scissor, uint64_t xyoffset, uint64_t frame, uint64_t test);
+/* reset-display-gs-state's SCISSOR_1, XYOFFSET_1, FRAME_1, TEST_1 and
+ * ZBUF_1 for this frame, set again by gs_display_reset after the ocean
+ * texture */
+void gs_set_display_reset(uint64_t scissor, uint64_t xyoffset, uint64_t frame, uint64_t test, uint64_t zbuf);
 void gs_display_reset(void);
 /* The ocean page as batch `batch` left it (RGBA8, alpha 0..255), with the
  * TBP it sits at; NULL if that batch did not draw. */

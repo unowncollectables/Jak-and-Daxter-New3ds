@@ -52,6 +52,30 @@ int main() {
       if (x != y && !(both_nan && (op == 0 || op == 1))) bad++;
     }
   }
-  printf(bad ? "FAIL %d lanes\n" : "shim matches SSE on 800000 lanes\n", bad);
+  // rsqrt_ss: lane 0 within Intel's bound for rsqrtss (1.5 * 2^-12
+  // relative), the same class for zeros, infinities and NaN; lanes 1 to 3
+  // bit for bit; set_ss and cvtss_f32 exact
+  int bad_rsqrt = 0;
+  for (int t = 0; t < 200000; t++) {
+    alignas(16) float a[4], r1[4], r2[4];
+    for (int i = 0; i < 4; i++) a[i] = pick();
+    if (t % 3 == 0) a[0] = std::fabs(a[0]);
+    _mm_store_ps(r1, _mm_rsqrt_ss(_mm_load_ps(a)));
+    shim::gk_store_ps(r2, shim::gk_rsqrt_ss(shim::gk_load_ps(a)));
+    for (int i = 1; i < 4; i++)
+      if (memcmp(&r1[i], &r2[i], 4)) bad_rsqrt++;
+    const float x = r1[0], y = r2[0];
+    if (std::isnan(x) || std::isnan(y)) {
+      if (!(std::isnan(x) && std::isnan(y))) bad_rsqrt++;
+    } else if (std::isinf(x) || std::isinf(y) || x == 0.f || y == 0.f) {
+      if (x != y) bad_rsqrt++;
+    } else if (std::fabs((double)x - (double)y) > 1.5 / 4096.0 * std::fabs((double)y)) {
+      bad_rsqrt++;
+    }
+    if (_mm_cvtss_f32(_mm_set_ss(a[0])) != shim::gk_cvtss_f32(shim::gk_set_ss(a[0])) && !std::isnan(a[0]))
+      bad_rsqrt++;
+  }
+  bad += bad_rsqrt;
+  printf(bad ? "FAIL %d lanes\n" : "shim matches SSE on 800000 lanes, rsqrt_ss within its bound on 200000\n", bad);
   return bad != 0;
 }
