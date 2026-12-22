@@ -371,6 +371,9 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
     /* Hand the stock state back. */
     *C3D_GetAttrInfo() = saved_attrs;
     C3D_BindProgram(&program);
+    /* Vertex uniforms are shared between programs: restore the stock ones. */
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uLoc_projection, proj);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uLoc_modelView, view);
     C3D_TexEnvInit(env);
     C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
     C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
