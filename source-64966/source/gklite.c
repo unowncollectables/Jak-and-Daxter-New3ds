@@ -3880,6 +3880,39 @@ GK_GAPFN_STUBS(GK_GAPFN_DEF)
 #define GK_GAPFN_REF(k) gk_gapfn_##k,
 static uint32_t (*const gk_gapfn_fns[GK_GAPFN_COUNT + 1])(uint32_t) = { GK_GAPFN_STUBS(GK_GAPFN_REF) 0 };
 
+#if defined(JAK_MIPS2C) && JAK_MIPS2C
+/* OpenGOAL's own mips2c translations of the game's assembly helpers, run
+ * through tools/mips2c-gk (libmips2c_gk.a). Bound before the gap stubs, so
+ * the functions it registers take their place. */
+uint32_t gk_m2c_symbol_cell(const char* name)
+{
+	const int si = name ? gk_sym_index(name) : -1;
+	return si >= 0 ? sym_cell_off(si) : 0u;
+}
+extern int gk_m2c_init(void);
+extern const char* gk_m2c_name(int index);
+extern void gk_m2c_entry_0(void), gk_m2c_entry_1(void), gk_m2c_entry_2(void), gk_m2c_entry_3(void),
+	gk_m2c_entry_4(void), gk_m2c_entry_5(void), gk_m2c_entry_6(void), gk_m2c_entry_7(void);
+static void (*const gk_m2c_entries[8])(void) = {
+	gk_m2c_entry_0, gk_m2c_entry_1, gk_m2c_entry_2, gk_m2c_entry_3,
+	gk_m2c_entry_4, gk_m2c_entry_5, gk_m2c_entry_6, gk_m2c_entry_7};
+static void gk_bind_mips2c(void)
+{
+	const int n = gk_m2c_init();
+	int bound = 0;
+	for (int i = 0; i < n && i < 8; i++)
+	{
+		const char* name = gk_m2c_name(i);
+		const int si = name ? gk_sym_index(name) : -1;
+		if (si < 0) { gk_logf("MIPS2C %s has no symbol", name ? name : "?"); continue; }
+		if (*sym_cell(si) != 0u) { gk_logf("MIPS2C %s already bound, left as is", name); continue; }
+		*sym_cell(si) = (uint32_t)(uintptr_t)gk_m2c_entries[i] - (uint32_t)(uintptr_t)gk_ee_base;
+		bound++;
+	}
+	gk_logf("MIPS2C bound=%d of %d", bound, n);
+}
+#endif
+
 static void gk_bind_cstubs(void)
 {
 	/* Build 77: retail mode. *debug-segment* #f: no 2 x 16 MiB debug DMA
@@ -3889,6 +3922,9 @@ static void gk_bind_cstubs(void)
 		if (ds >= 0)
 			*sym_cell(ds) = GK_SYMTAB_OFF;
 	}
+#if defined(JAK_MIPS2C) && JAK_MIPS2C
+	gk_bind_mips2c();
+#endif
 	int gbound = 0;
 	for (int i = 0; i < GK_GAPFN_COUNT; i++)
 	{

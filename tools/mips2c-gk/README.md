@@ -39,10 +39,16 @@ objects):
 - `jalr-arm.sed`: adds the 32-bit ARM case to mips2c's `jalr` in a build
   copy of `mips2c_private.h`. The checkout itself is not changed.
 
-Still to do before any of it runs:
+The 3DS side is wired behind `JAK_MIPS2C` (off in `build.sh`):
 
-1. Add these files to the 3DS build (C++ next to the port's C) behind a
-   switch, `JAK_MIPS2C`, and have the port supply `gk_m2c_symbol_cell`.
-2. Bind `gk_m2c_entry_N` in place of the gap stubs for the functions
-   `gk_m2c_init` registers.
-3. Run the game's own sprite step in the draw tail and draw its sprites.
+- `check.sh` builds `build/libmips2c_gk.a` (set `ARM_CXX` and `ARM_AR` to
+  devkitARM's tools for a real build), and the 3DS Makefile links it with
+  `JAK_MIPS2C=1`, stopping with a message if it is missing.
+- `gklite.c` answers `gk_m2c_symbol_cell` from its symbol table and, before
+  binding the gap stubs, binds `gk_m2c_entry_N` for each function the
+  library registers (`particle-adgif`, `sp-launch-particles-var`), so the
+  game's own particle launcher runs instead of a stub.
+
+Still to do before particles show: run the game's own sprite step in the
+port's draw tail and draw the sprites it sends (OpenGOAL's Sprite3 reads
+that data on the PC).

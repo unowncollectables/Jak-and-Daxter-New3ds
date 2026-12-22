@@ -96,6 +96,16 @@ endif
 ifeq ($(JAK_LEVEL_ACTORS),1)
 CFLAGS += -DJAK_LEVEL_ACTORS=1
 endif
+# JAK_MIPS2C: OpenGOAL's own mips2c helpers, prebuilt by
+# ../tools/mips2c-gk/check.sh (ARM_CXX=devkitARM g++) into libmips2c_gk.a
+ifeq ($(JAK_MIPS2C),1)
+CFLAGS += -DJAK_MIPS2C=1
+MIPS2C_LIB := $(CURDIR)/../tools/mips2c-gk/build/libmips2c_gk.a
+ifeq ($(wildcard $(MIPS2C_LIB)),)
+$(error JAK_MIPS2C=1 needs $(MIPS2C_LIB): run tools/mips2c-gk/check.sh)
+endif
+MIPS2C_LIBS := $(MIPS2C_LIB) -lstdc++
+endif
 ifeq ($(JAK_NATIVE_D24),1)
 CFLAGS += -DJAK_NATIVE_D24=1
 endif
@@ -115,6 +125,7 @@ ASFLAGS	:=	-g $(ARCH)
 LDFLAGS	=	-specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map) -Wl,--wrap=__system_allocateHeaps
 
 LIBS	:= -lcitro3d -lctru -lm
+LIBS	+= $(MIPS2C_LIBS)
 
 #---------------------------------------------------------------------------------
 # list of directories containing libraries, this must be the top level containing

@@ -14,13 +14,18 @@ mkdir -p "$out/patched/game/mips2c" "$out/obj"
 sed -f "$here/jalr-arm.sed" "$J/game/mips2c/mips2c_private.h" > "$out/patched/game/mips2c/mips2c_private.h"
 grep -q "gk_m2c_call_goal8(addr" "$out/patched/game/mips2c/mips2c_private.h" ||
   { echo "jalr patch did not apply" >&2; exit 1; }
-flags="-std=gnu++20 -march=armv6k+fp -mfloat-abi=hard -O2 -Wall -fno-exceptions -fno-rtti
+# ARM_CXX / ARM_AR: devkitARM's arm-none-eabi-g++ / -ar for a real 3DS build
+CXXA=${ARM_CXX:-arm-none-eabi-g++}
+ARA=${ARM_AR:-arm-none-eabi-ar}
+flags="-std=gnu++20 -march=armv6k+fp -mtune=mpcore -mfloat-abi=hard -mtp=soft -O2 -Wall -fno-exceptions -fno-rtti
   -DGK_MIPS2C -DFMT_HEADER_ONLY -DFMT_EXCEPTIONS=0 -D__forceinline=__attribute__((always_inline))
   -I$out/patched -I$here/shim -I$J -I$J/third-party/fmt/include -I$J/third-party"
 for f in ${MIPS2C_FILES:-sparticle_launcher}; do
-  arm-none-eabi-g++ $flags -c "$J/game/mips2c/jak1_functions/$f.cpp" -o "$out/obj/$f.o"
+  $CXXA $flags -c "$J/game/mips2c/jak1_functions/$f.cpp" -o "$out/obj/$f.o"
   echo "$f.cpp: compiles for ARMv6"
 done
-arm-none-eabi-g++ $flags -c "$here/mips2c_gk.cpp" -o "$out/obj/mips2c_gk.o"
+$CXXA $flags -c "$here/mips2c_gk.cpp" -o "$out/obj/mips2c_gk.o"
 arm-none-eabi-as -march=armv6k -mfpu=vfpv2 "$here/mips2c_gk_arm.s" -o "$out/obj/mips2c_gk_arm.o"
-echo "bridge: compiles and assembles for ARMv6"
+rm -f "$out/libmips2c_gk.a"
+$ARA rcs "$out/libmips2c_gk.a" "$out"/obj/*.o
+echo "bridge: compiles and assembles for ARMv6; $out/libmips2c_gk.a"
