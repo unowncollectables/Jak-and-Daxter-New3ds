@@ -1,0 +1,25 @@
+; Prototype exact staged sparse perspective for finite Training terrain.
+.fvec projection[4], modelView[4], sparseScale
+.constf myconst(0.0, 1.0, 0.0, 0.0)
+.alias ones myconst.yyyy
+.out outpos position
+.out outtc0 texcoord0
+.out outclr color
+.alias inpos v0
+.alias intex v1
+.alias inclr v2
+.proc main
+    ; Positions have three authored lanes. DPH supplies an explicit 1
+    ; for the missing input W. Keep the same view then projection dots.
+    ; terrain_sparse_matrices admits only affine modelView row 3 = 0,0,0,1.
+    dph r1.x, inpos, modelView[0]
+    dph r1.y, inpos, modelView[1]
+    dph r1.z, inpos, modelView[2]
+    dph outpos.z, r1, projection[2]
+    ; Perspective X = Py*Y, Y = Px*X, W = -Z. One lane-masked multiply.
+    mul outpos.xyw, sparseScale, r1.yxxz
+    mov outtc0, intex
+    mov outclr.xyz, inclr
+    mov outclr.w, ones
+    end
+.end
