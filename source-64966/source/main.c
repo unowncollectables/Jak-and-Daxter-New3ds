@@ -1030,6 +1030,9 @@ static void bg3_gfx_init(void);
 #if JAK_MERC
 static void merc_gfx_init(void);
 #endif
+#if JAK_GENERIC
+static void generic_gfx_init(void);
+#endif
 #if JAK_SPRITE
 static void sprite_gfx_init(void);
 #endif
@@ -1049,6 +1052,9 @@ static void bootGfxInit(bool far900)
 #endif
 #if JAK_MERC
     merc_gfx_init();
+#endif
+#if JAK_GENERIC
+    generic_gfx_init();
 #endif
 #if JAK_SPRITE
     sprite_gfx_init();
@@ -7951,6 +7957,10 @@ static u32 source_vs_word(u32 p);
 #if JAK_MERC
 static bool source_vs_span(u32 p,size_t n);
 #include "native-merc.inc"
+#if JAK_GENERIC
+static u32 source_vs_word(u32 p);
+#endif
+#include "native-generic.inc"
 #endif
 /* Ground inputs gathered by source_render_world for this frame. */
 static struct { bool valid; float dists[4]; int32_t itimes[4][4]; } source_bg3_frame;
@@ -8166,6 +8176,14 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
             const C3D_AttrInfo merc_saved=*C3D_GetAttrInfo();
             merc_draw_frame(&projection,&modelView);
             bg3_restore_stock(&projection,&modelView,&merc_saved);
+        }
+#endif
+#if JAK_GENERIC
+        /* The game's generic fragments (mercneric) for this frame. */
+        if(gs_gen_frag_count){
+            const C3D_AttrInfo gen_saved=*C3D_GetAttrInfo();
+            generic_draw_frame(&projection,&modelView);
+            bg3_restore_stock(&projection,&modelView,&gen_saved);
         }
 #endif
 #endif

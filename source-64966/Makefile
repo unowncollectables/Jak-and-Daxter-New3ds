@@ -177,6 +177,14 @@ $(error JAK_MIPS2C_GENERIC=1 needs JAK_MIPS2C=1)
 endif
 CFLAGS += -DJAK_MIPS2C_GENERIC=1
 endif
+# JAK_GENERIC: the game's generic renderer for mercneric's output (needs JAK_MERC,
+# JAK_TEX_UPLOAD, JAK_MIPS2C and JAK_MIPS2C_GENERIC)
+ifeq ($(JAK_GENERIC),1)
+ifneq ($(JAK_MERC)$(JAK_TEX_UPLOAD)$(JAK_MIPS2C)$(JAK_MIPS2C_GENERIC),1111)
+$(error JAK_GENERIC=1 needs JAK_MERC=1 JAK_TEX_UPLOAD=1 JAK_MIPS2C=1 JAK_MIPS2C_GENERIC=1)
+endif
+CFLAGS += -DJAK_GENERIC=1
+endif
 # JAK_MIPS2C_OCEAN: also bind the ocean's helpers (needs JAK_MIPS2C)
 ifeq ($(JAK_MIPS2C_OCEAN),1)
 ifneq ($(JAK_MIPS2C),1)

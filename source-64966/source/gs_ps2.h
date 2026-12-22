@@ -64,6 +64,45 @@ extern gs_merc_req gs_merc_reqs[GS_MAX_MERC_REQ];
 extern uint32_t gs_merc_req_count, gs_merc_req_dropped;
 #endif
 
+#if defined(JAK_GENERIC) && JAK_GENERIC
+/* The generic renderer's DMA (the generic buckets: mercneric's output),
+ * kept fragment by fragment as the generic VU1 program would get it:
+ * each fragment's 7-quadword header (projection matrix, GIF tag, extra
+ * GS settings), its adgifs (five A+D quadwords each, whose address words
+ * carry the vertex range) and its vertices: camera-space positions
+ * (V3_32), colours (V4_8) and texture coordinates (V2_16, bit 0 of s is
+ * ADC). One gs_gen_bucket per generic bucket seen holds its constants. */
+#define GS_GEN_MAX_FRAGS 512
+#define GS_GEN_MAX_ADGIFS 2048
+#define GS_GEN_MAX_VERTS 16384
+#define GS_GEN_MAX_BUCKETS 16
+typedef struct { float xyz[3]; uint8_t rgba[4]; int16_t s, t; } gs_gen_vtx;
+typedef struct { uint32_t q[5][4]; } gs_gen_adgif;
+typedef struct {
+	uint32_t header[7][4];
+	uint32_t vtx_first, adgif_first;
+	uint16_t vtx_count, adgif_count;
+	uint8_t bucket, gbucket;  /* bucket id; index into gs_gen_buckets */
+	uint16_t tex_after;       /* texture uploads before it in the chain */
+} gs_gen_frag;
+typedef struct {
+	float pfog0, fog_min, fog_max, hvdf[4];
+	uint8_t bucket, zmsk, valid;
+} gs_gen_bucket;
+extern gs_gen_frag gs_gen_frags[GS_GEN_MAX_FRAGS];
+extern gs_gen_adgif gs_gen_adgifs[GS_GEN_MAX_ADGIFS];
+extern gs_gen_vtx gs_gen_verts[GS_GEN_MAX_VERTS];
+extern gs_gen_bucket gs_gen_buckets[GS_GEN_MAX_BUCKETS];
+extern uint32_t gs_gen_frag_count, gs_gen_adgif_count, gs_gen_vert_count, gs_gen_bucket_count;
+extern uint32_t gs_gen_dropped, gs_gen_bad, gs_gen_incomplete;
+#endif
+#if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
+/* The texture uploads of the last submitted chain, in chain order: the
+ * texture-page, the mode (gs_texture_page_upload's) and the VRAM bytes. */
+typedef struct { uint32_t page, lo, hi; int32_t mode; } gs_tex_up_rec;
+uint32_t gs_frame_tex_uploads(gs_tex_up_rec* out, uint32_t max);
+#endif
+
 #if (defined(JAK_SPRITE) && JAK_SPRITE) || (defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD)
 #define GS_PAGE_STAMPS 1
 /* Highest upload number that wrote any 8 KiB VRAM page in the range. */
@@ -109,7 +148,8 @@ extern uint32_t gs_tex_uploads_seen, gs_tex_uploads_copied, gs_tex_uploads_kept,
 void gs_set_display_fbp(uint32_t fbp);
 extern uint32_t gs_offscreen_prims;
 #endif
-#if (defined(JAK_SKY) && JAK_SKY) || (defined(JAK_SHADOW) && JAK_SHADOW) || (defined(JAK_OCEAN) && JAK_OCEAN)
+#if (defined(JAK_SKY) && JAK_SKY) || (defined(JAK_SHADOW) && JAK_SHADOW) || (defined(JAK_OCEAN) && JAK_OCEAN) || \
+    (defined(JAK_GENERIC) && JAK_GENERIC)
 #define GS_BUCKET_TAGS 1
 /* The EE address of the frame's bucket tags (display-frame bucket-group),
  * so the chain walk knows which bucket each packet belongs to. */

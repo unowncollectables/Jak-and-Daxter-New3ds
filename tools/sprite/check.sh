@@ -39,3 +39,7 @@ cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_TEX_UPLOAD=
 cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_TEX_UPLOAD=1 -DJAK_MERC=1 -DJAK_SKY=1 -DJAK_OCEAN=1 -DJAK_TIME_OF_DAY=1 -DJAK_SPRITE=1 -DJAK_WITNESS=0 \
   "$here/eye_upload_test.c" "$src/gs_ps2.c" -lm -o "$out/eye_upload_raster_test"
 "$out/eye_upload_raster_test"
+# the generic buckets kept fragment by fragment (JAK_GENERIC)
+cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_GENERIC=1 -DJAK_MERC=1 -DJAK_TEX_UPLOAD=1 -DJAK_WITNESS=0 \
+  "$here/generic_capture_test.c" "$src/gs_ps2.c" -lm -o "$out/generic_capture_test"
+"$out/generic_capture_test"

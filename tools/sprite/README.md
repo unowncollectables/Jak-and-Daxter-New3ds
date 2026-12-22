@@ -22,6 +22,11 @@
   out as the VRAM stood at the eye sprites: also when a later upload covers
   the earlier one and when the upload list is the same as last frame's. It
   runs again with the sky and ocean draws into VRAM in the same replay.
+- `generic_capture_test.c` runs `gs_ps2.c` with `JAK_GENERIC` on a generic
+  bucket: generic-init-buf's constants, an ordinary fragment, a fragment
+  whose positions come in the next transfer after its colours and texture
+  coordinates, and one that never gets its MSCAL, and checks every kept
+  fragment, adgif and vertex.
 
 Nothing here runs on the 3DS. The renderer itself (`native-sprite.inc`)
 and the draw-tail steps are compile-checked only.

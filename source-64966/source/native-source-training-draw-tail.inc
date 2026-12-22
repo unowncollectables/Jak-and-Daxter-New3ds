@@ -242,10 +242,11 @@ static void source_render_enables_step(void)
 }
 #endif
 
-#if JAK_SKY || JAK_SHADOW || JAK_OCEAN
+#if JAK_SKY || JAK_SHADOW || JAK_OCEAN || JAK_GENERIC
 /* gs_ps2.c is given this frame's bucket tags (display-frame bucket-group,
  * layout 44), so it knows which bucket each packet of the chain is in: the
- * sky-draw bucket and the sky blends, the shadow bucket. */
+ * sky-draw bucket and the sky blends, the shadow bucket, the generic
+ * buckets. */
 static void source_bucket_group_step(void)
 {
     static uint32_t display_t,frame_t;
@@ -391,6 +392,45 @@ static void source_ocean_step(uint32_t pp,uint32_t symtab)
 }
 #endif
 
+#if JAK_GENERIC
+/* The generic parts of real-main-draw-hook (drawable.gc). At its start,
+ * before the texture uploads, the game's own generic-init-buffers: each
+ * generic sink's bucket gets generic-init-buf's setup (GS test and zbuf,
+ * the VU1 constants: fog and hvdf) and the sink's state is reset. After the
+ * bones, generic-merc-execute-all on the frame's global buffer: mercneric
+ * (OpenGOAL's own mips2c, JAK_MIPS2C_GENERIC) turns every model draw-bones
+ * sent to generic into generic DMA in those buckets, which gs_ps2.c keeps
+ * fragment by fragment and native-generic.inc draws. */
+static void source_generic_init_step(uint32_t pp,uint32_t symtab)
+{
+    static uint32_t fn;
+    if(!fn)fn=gk_func_value("generic-init-buffers");
+    if(!fn)return;
+    const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
+    (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+fn),gk_ee_base,pp,symtab,0u);
+}
+static void source_generic_merc_step(uint32_t pp,uint32_t symtab)
+{
+    static uint32_t exec,display_t,frame_t;
+    if(!exec){
+        exec=gk_func_value("generic-merc-execute-all");
+        display_t=gk_type_offset("display");
+        frame_t=gk_type_offset("display-frame");
+    }
+    if(!exec||!display_t||!frame_t)return;
+    const uint32_t disp=gk_sym_value("*display*");
+    if(!source_vs_span(disp,564u+6u*20u)||source_vs_word(disp-4)!=display_t)return;
+    const uint32_t on=source_vs_word(disp+556u);
+    if(on>5u)return;
+    const uint32_t frame=source_vs_word(disp+564u+20u*on+16u);
+    if(!source_vs_span(frame,48)||source_vs_word(frame-4)!=frame_t)return;
+    const uint32_t buf=source_vs_word(frame+36u); /* global-buf, layout 40 */
+    if(!source_vs_span(buf,16))return;
+    const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
+    (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+exec),gk_ee_base,pp,symtab,buf);
+}
+#endif
+
 #if JAK_SHADOW
 /* The shadow part of real-main-draw-hook (drawable.gc), after the bones:
  * the game's own shadow-execute-all on the frame's global buffer and
@@ -469,8 +509,11 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
     /* real-main-draw-hook's steps, in its order */
     source_render_enables_step();
 #endif
-#if JAK_SKY || JAK_SHADOW || JAK_OCEAN
+#if JAK_SKY || JAK_SHADOW || JAK_OCEAN || JAK_GENERIC
     source_bucket_group_step();
+#endif
+#if JAK_GENERIC
+    source_generic_init_step(pp,symtab);
 #endif
 #if JAK_TEX_UPLOAD
     source_texture_upload_step(pp,symtab);
@@ -486,6 +529,9 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
 #endif
 #if JAK_MERC
     source_merc_foreground(pp,symtab);
+#endif
+#if JAK_GENERIC
+    source_generic_merc_step(pp,symtab);
 #endif
 #if JAK_SHADOW
     source_shadow_step(pp,symtab);

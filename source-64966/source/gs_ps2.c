@@ -23,6 +23,11 @@
 #else
 #define GS_EYE_OPS 0
 #endif
+#if defined(JAK_GENERIC) && JAK_GENERIC
+#define GS_GENERIC 1 /* generic buckets kept fragment by fragment */
+#else
+#define GS_GENERIC 0
+#endif
 #if GS_EYE_OPS
 /* The eye sprites (gs-hero-eyes.inc) run between the chain's texture uploads (see
  * tex_uploads_apply), in chain order with the other draws into VRAM. */
@@ -111,8 +116,10 @@ typedef struct {
 #if GS_RASTER
 	uint64_t tex1;
 #endif
-#if defined(JAK_OCEAN) && JAK_OCEAN
+#if (defined(JAK_OCEAN) && JAK_OCEAN) || (defined(JAK_GENERIC) && JAK_GENERIC)
 	uint64_t zbuf;
+#endif
+#if defined(JAK_OCEAN) && JAK_OCEAN
 	uint8_t f;
 #endif
 } gs_state;
@@ -1090,7 +1097,7 @@ static void gs_write(uint32_t reg, uint64_t d)
 #if GS_RASTER
 	case 0x14: gs.tex1 = d; break; /* TEX1_1 */
 #endif
-#if defined(JAK_OCEAN) && JAK_OCEAN
+#if (defined(JAK_OCEAN) && JAK_OCEAN) || (defined(JAK_GENERIC) && JAK_GENERIC)
 	case 0x4E: gs.zbuf = d; break; /* ZBUF_1 */
 #endif
 	case GS_CLAMP_1: gs.clamp = d; break;
@@ -1415,6 +1422,226 @@ static void b84_frame_rollup(void)
 	b84_seg_bytes = 0;
 }
 
+#if GS_GENERIC
+/* ------------------------------------------------------------------ */
+/* The generic buckets (mercneric's output), kept as the generic VU1   */
+/* program gets them (see gs_ps2.h). The unpacks of one fragment come  */
+/* in this order: V4_32 header and adgifs, V3_32 positions, V4_8       */
+/* colours, V2_16 texture coordinates, then MSCAL. A second fragment   */
+/* can start in the same transfer with its colours and coordinates and */
+/* get its positions in the next one, before its MSCAL. So: positions  */
+/* go to the oldest fragment still without them, colours and           */
+/* coordinates to the newest, and each MSCAL keeps every fragment that */
+/* has all four.                                                       */
+gs_gen_frag gs_gen_frags[GS_GEN_MAX_FRAGS];
+gs_gen_adgif gs_gen_adgifs[GS_GEN_MAX_ADGIFS];
+gs_gen_vtx gs_gen_verts[GS_GEN_MAX_VERTS];
+gs_gen_bucket gs_gen_buckets[GS_GEN_MAX_BUCKETS];
+uint32_t gs_gen_frag_count, gs_gen_adgif_count, gs_gen_vert_count, gs_gen_bucket_count;
+uint32_t gs_gen_dropped, gs_gen_bad, gs_gen_incomplete;
+#define GEN_MAX_FRAG_ADGIFS 16u
+#define GEN_RAW_WORDS (4u * (7u + 5u * GEN_MAX_FRAG_ADGIFS))
+typedef struct {
+	uint32_t header[7][4];
+	gs_gen_adgif adgif[GEN_MAX_FRAG_ADGIFS];
+	gs_gen_vtx vtx[256];
+	uint32_t n_adgif, n_vtx;
+	uint8_t have_pos, have_col, have_st, bucket;
+} gen_pending;
+static gen_pending gen_pend[2];
+static uint32_t gen_pend_n;
+static struct { uint32_t on, kind, num, n_words, wi; } gen_up;
+static uint32_t gen_raw[768]; /* the largest unpack: 256 V3_32 vertices */
+#if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
+static uint32_t gs_tex_up_n; /* (defined with the texture uploads below) */
+#endif
+
+static int gen_bucket_now(void)
+{
+	switch (gs_bucket)
+	{
+	case 11: case 18: case 30: case 46: case 50: case 53: case 56: case 59: case 62: return 1;
+	default: return 0;
+	}
+}
+static void gen_reset(void)
+{
+	gs_gen_frag_count = gs_gen_adgif_count = gs_gen_vert_count = gs_gen_bucket_count = 0;
+	gs_gen_dropped = gs_gen_bad = gs_gen_incomplete = 0;
+	gen_pend_n = 0;
+	gen_up.on = 0;
+}
+/* Fragments left over from another bucket, or at the end of the chain,
+ * never got their MSCAL: the VU1 program never drew them. */
+static void gen_drop_pending(void)
+{
+	gs_gen_incomplete += gen_pend_n;
+	gen_pend_n = 0;
+}
+static int gen_bucket_index(void)
+{
+	for (uint32_t i = 0; i < gs_gen_bucket_count; i++)
+		if (gs_gen_buckets[i].bucket == (uint8_t)gs_bucket) return (int)i;
+	return -1;
+}
+static void gen_unpack_begin(uint32_t cmd, uint32_t num)
+{
+	gen_up.on = 0;
+	if (!gen_bucket_now()) return;
+	if (gen_pend_n && gen_pend[0].bucket != (uint8_t)gs_bucket) gen_drop_pending();
+	if (cmd & 0x10u) { gs_gen_bad++; return; } /* masked: generic never masks */
+	if (vif.skip_words > sizeof gen_raw / sizeof gen_raw[0]) { gs_gen_bad++; gen_drop_pending(); return; }
+	gen_up.on = 1;
+	gen_up.kind = cmd & 0x0Fu;
+	gen_up.num = num;
+	gen_up.n_words = vif.skip_words;
+	gen_up.wi = 0;
+}
+static void gen_word(uint32_t w)
+{
+	if (gen_up.wi < gen_up.n_words) gen_raw[gen_up.wi++] = w;
+}
+static gen_pending* gen_need(int oldest, int what)
+{
+	for (uint32_t k = 0; k < gen_pend_n; k++)
+	{
+		gen_pending* p = &gen_pend[oldest ? k : gen_pend_n - 1u - k];
+		const uint8_t have = what == 0 ? p->have_pos : what == 1 ? p->have_col : p->have_st;
+		if (!have) return p;
+	}
+	return NULL;
+}
+static int gen_vtx_count(gen_pending* p, uint32_t n)
+{
+	if (!p->n_vtx) { p->n_vtx = n; return 1; }
+	return p->n_vtx == n;
+}
+static void gen_unpack_end(void)
+{
+	if (!gen_up.on) return;
+	gen_up.on = 0;
+	const uint32_t n = gen_up.num;
+	if (gen_up.wi != gen_up.n_words) { gs_gen_bad++; return; }
+	switch (gen_up.kind)
+	{
+	case 0x0Cu: /* V4_32 */
+		if (n == 10u)
+		{
+			/* generic-init-buf's constants: fog (pfog0, min, max), hvdf at qw 3 */
+			int bi = gen_bucket_index();
+			if (bi < 0)
+			{
+				if (gs_gen_bucket_count >= GS_GEN_MAX_BUCKETS) { gs_gen_bad++; return; }
+				bi = (int)gs_gen_bucket_count++;
+			}
+			gs_gen_bucket* b = &gs_gen_buckets[bi];
+			memcpy(&b->pfog0, &gen_raw[0], 4);
+			memcpy(&b->fog_min, &gen_raw[1], 4);
+			memcpy(&b->fog_max, &gen_raw[2], 4);
+			memcpy(b->hvdf, &gen_raw[12], 16);
+			b->bucket = (uint8_t)gs_bucket;
+			b->zmsk = (uint8_t)((gs.zbuf >> 32) & 1u);
+			b->valid = 1;
+			return;
+		}
+		if (n < 12u || (n - 7u) % 5u || (n - 7u) / 5u > GEN_MAX_FRAG_ADGIFS) { gs_gen_bad++; return; }
+		if (gen_pend_n == 2u)
+		{
+			/* the older one never got its MSCAL */
+			gen_pend[0] = gen_pend[1];
+			gen_pend_n = 1;
+			gs_gen_incomplete++;
+		}
+		{
+			gen_pending* p = &gen_pend[gen_pend_n++];
+			memcpy(p->header, gen_raw, sizeof p->header);
+			p->n_adgif = (n - 7u) / 5u;
+			memcpy(p->adgif, gen_raw + 28, p->n_adgif * sizeof(gs_gen_adgif));
+			p->n_vtx = 0;
+			p->have_pos = p->have_col = p->have_st = 0;
+			p->bucket = (uint8_t)gs_bucket;
+		}
+		return;
+	case 0x08u: /* V3_32: positions */
+	{
+		gen_pending* p = gen_need(1, 0);
+		if (!p || !gen_vtx_count(p, n)) { gs_gen_bad++; return; }
+		for (uint32_t i = 0; i < n; i++) memcpy(p->vtx[i].xyz, &gen_raw[3u * i], 12);
+		p->have_pos = 1;
+		return;
+	}
+	case 0x0Eu: /* V4_8: colours */
+	{
+		gen_pending* p = gen_need(0, 1);
+		if (!p || !gen_vtx_count(p, n)) { gs_gen_bad++; return; }
+		for (uint32_t i = 0; i < n; i++) memcpy(p->vtx[i].rgba, &gen_raw[i], 4);
+		p->have_col = 1;
+		return;
+	}
+	case 0x05u: /* V2_16: texture coordinates */
+	{
+		gen_pending* p = gen_need(0, 2);
+		if (!p || !gen_vtx_count(p, n)) { gs_gen_bad++; return; }
+		for (uint32_t i = 0; i < n; i++)
+		{
+			p->vtx[i].s = (int16_t)(gen_raw[i] & 0xFFFFu);
+			p->vtx[i].t = (int16_t)(gen_raw[i] >> 16);
+		}
+		p->have_st = 1;
+		return;
+	}
+	default: gs_gen_bad++; return;
+	}
+}
+static void gen_mscal(void)
+{
+	if (!gen_bucket_now()) return;
+	uint32_t keep = 0;
+	for (uint32_t k = 0; k < gen_pend_n; k++)
+	{
+		gen_pending* p = &gen_pend[k];
+		if (!(p->have_pos && p->have_col && p->have_st))
+		{
+			gen_pend[keep++] = *p;
+			continue;
+		}
+		/* each adgif's vertices must lie inside the fragment */
+		int ok = 1;
+		for (uint32_t a = 0; a < p->n_adgif && ok; a++)
+		{
+			const uint32_t first = (p->adgif[a].q[0][3] & 0xFFFFu) / 3u, count = p->adgif[a].q[1][3] & 0xFFFu;
+			ok = first + count <= p->n_vtx;
+		}
+		const int bi = gen_bucket_index();
+		if (!ok || bi < 0) { gs_gen_bad++; continue; }
+		if (gs_gen_frag_count >= GS_GEN_MAX_FRAGS || gs_gen_adgif_count + p->n_adgif > GS_GEN_MAX_ADGIFS ||
+		    gs_gen_vert_count + p->n_vtx > GS_GEN_MAX_VERTS)
+		{
+			gs_gen_dropped++;
+			continue;
+		}
+		gs_gen_frag* f = &gs_gen_frags[gs_gen_frag_count++];
+		memcpy(f->header, p->header, sizeof f->header);
+		f->vtx_first = gs_gen_vert_count;
+		f->vtx_count = (uint16_t)p->n_vtx;
+		f->adgif_first = gs_gen_adgif_count;
+		f->adgif_count = (uint16_t)p->n_adgif;
+		f->bucket = p->bucket;
+		f->gbucket = (uint8_t)bi;
+#if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
+		f->tex_after = (uint16_t)gs_tex_up_n;
+#else
+		f->tex_after = 0;
+#endif
+		memcpy(&gs_gen_adgifs[gs_gen_adgif_count], p->adgif, p->n_adgif * sizeof(gs_gen_adgif));
+		gs_gen_adgif_count += p->n_adgif;
+		memcpy(&gs_gen_verts[gs_gen_vert_count], p->vtx, p->n_vtx * sizeof(gs_gen_vtx));
+		gs_gen_vert_count += p->n_vtx;
+	}
+	gen_pend_n = keep;
+}
+#endif
+
 static void vif_word(uint32_t w)
 {
 	gs_frame* f = gs.out;
@@ -1439,11 +1666,17 @@ static void vif_word(uint32_t w)
 #endif
 		if (vif.up_on) vu1_unpack_word(w);
 #endif
+#if GS_GENERIC
+		if (gen_up.on) gen_word(w);
+#endif
 		vif.skip_words--;
 		if (!vif.skip_words)
 		{
 #if defined(JAK_SPRITE) && JAK_SPRITE
 			vif.up_on = 0;
+#endif
+#if GS_GENERIC
+			gen_unpack_end();
 #endif
 			b84_close_batch();
 		}
@@ -1463,6 +1696,9 @@ static void vif_word(uint32_t w)
 		return;
 	}
 	uint32_t cmd = (w >> 24) & 0x7F, imm = w & 0xFFFF, num = (w >> 16) & 0xFF;
+#if GS_GENERIC
+	if (cmd == 0x14 || cmd == 0x15 || cmd == 0x17) gen_mscal();
+#endif
 	if (cmd == 0x50 || cmd == 0x51) /* DIRECT / DIRECTHL */
 	{
 		vif.direct_qw = imm ? imm : 65536u;
@@ -1477,6 +1713,9 @@ static void vif_word(uint32_t w)
 		uint32_t bits = (vn == 3 && vl == 3) ? 16u : (32u >> vl) * (vn + 1u);
 		vif.skip_words = (n * bits + 31u) / 32u;
 		f->vif_unpack++;
+#if GS_GENERIC
+		gen_unpack_begin(cmd, n);
+#endif
 		vif.batch_class = 1; vif.batch_dest = imm; vif.batch_words = 0; vif.batch_hash = 1469598103934665603ULL;
 #if defined(JAK_SPRITE) && JAK_SPRITE
 		vif.up_on = 0;
@@ -1766,6 +2005,19 @@ static void tex_uploads_apply(const uint8_t* ee, uint32_t ee_size)
 }
 #endif
 
+#if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
+uint32_t gs_frame_tex_uploads(gs_tex_up_rec* out, uint32_t max)
+{
+	uint32_t n = gs_tex_last_n < max ? gs_tex_last_n : max;
+	for (uint32_t i = 0; i < n; i++)
+	{
+		out[i].page = gs_tex_last[i].page; out[i].lo = gs_tex_last[i].lo; out[i].hi = gs_tex_last[i].hi;
+		out[i].mode = gs_tex_last[i].mode;
+	}
+	return n;
+}
+#endif
+
 void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_frame* out)
 {
 #if defined(JAK_MERC) && JAK_MERC
@@ -1773,6 +2025,9 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 #endif
 #if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
 	gs_tex_up_n = 0;
+#endif
+#if GS_GENERIC
+	gen_reset();
 #endif
 #if defined(JAK_SPRITE) && JAK_SPRITE
 	gs_sprite_count = gs_sprite_chunk_count = gs_sprite_ctx_count = 0;
@@ -1896,6 +2151,9 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 		}
 		tag = next;
 	}
+#if GS_GENERIC
+	gen_drop_pending();
+#endif
 #if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
 	tex_uploads_apply(ee, ee_size);
 #endif

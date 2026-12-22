@@ -70,7 +70,8 @@ which `tools/mips2c-gk` can build for the 3DS:
 | Water | `init-ocean-far-regs`, `render-ocean-quad`, `ocean-generate-verts`, `ocean-interp-wave` | built, `JAK_MIPS2C_OCEAN` |
 | Ripples | `ripple-execute-init`, `ripple-create-wave-table`, `ripple-apply-wave-table`, `ripple-matrix-scale` | built, `JAK_MIPS2C_RIPPLE` |
 | Shadows | `shadow-execute`, `shadow-xform-verts` | not yet |
-| Mercneric | `generic-merc-init-asm`, `generic-merc-execute-asm`, `mercneric-convert`, `high-speed-reject`, the `generic-*` light, envmap and DMA helpers, `generic-tie-*` | not yet |
+| Mercneric | `generic-merc-init-asm`, `generic-merc-execute-asm`, `mercneric-convert`, `high-speed-reject`, `generic-prepare-dma-single/-double`, `generic-light-proc`, `generic-envmap-proc` | built, `JAK_MIPS2C_GENERIC` |
+| Generic tie | `generic-envmap-dproc`, `generic-interp-dproc`, `generic-no-light-dproc` | not needed: the PC game draws ties with Tie3 (BG3 here), not generic |
 | PS2 background | `draw-inline-array-tfrag`, `stats-tfrag-asm`, `draw-inline-array-instance-tie`, `draw-inline-array-prototype-tie-generic-asm` | replaced by BG3 |
 
 The other 22 are ordinary GOAL functions (`update-math-camera`,
@@ -136,7 +137,21 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   envmap, ocean and sprites read back.
   The tie envmap second draw is in BG3 (normals and tints) and drawn as
   Tie3's etie with `JAK_BG3_ENVMAP` (off until tested).
-  Still open within this item: mercneric effects. Jak 1 has no animated
+  Models the PC game sends to generic instead of merc (a dying enemy's
+  dissolve, models with a queried ripple) were not drawn at all. With
+  `JAK_GENERIC` (needs `JAK_MERC`, `JAK_TEX_UPLOAD` and
+  `JAK_MIPS2C_GENERIC`, off until tested) the draw tail runs the game's
+  own `generic-init-buffers` and `generic-merc-execute-all`, `gs_ps2.c`
+  keeps every generic bucket fragment by fragment (host test
+  `tools/sprite/generic_capture_test.c`), and `native-generic.inc` draws
+  them as the generic VU1 program and the GS would, with OpenGOAL's
+  Generic2 as the model: GS state carried adgif to adgif, strips from the
+  ADC bits, camera-space vertices through the merc clip matrix, the GS
+  texture functions, blending from the GIF tag's PRIM and ALPHA_1, fog from
+  the bucket's constants. Textures are found through the frame's uploads
+  at the fragment's place in the chain, then the texture-page, then the
+  same texture in BG3. Still open within this item: generic fragments with
+  a HUD projection are counted, not drawn. Jak 1 has no animated
   texture slots (OpenGOAL makes none for jak 1), so none are missing. Fog on ground, scenery and merc is
   drawn as OpenGOAL applies it with `JAK_FOG` (off until tested), and so
   is the ocean's GS fog; sprites take no fog, as in OpenGOAL's sprite
@@ -236,7 +251,7 @@ merc path took:
 | Sky | 5, and the baked roofs in play | done on the branch: the helpers (`JAK_MIPS2C_SKY`), `render-sky-tng` in the draw tail and its renderer (`JAK_SKY`) |
 | Water | 10 | done on the branch apart from the ocean texture's mipmaps (fog is in with `JAK_FOG`): the helpers (`JAK_MIPS2C_OCEAN`), the three ocean VU1 programs and the renderer (`JAK_OCEAN`); the four `ripple-*` helpers are bridged (`JAK_MIPS2C_RIPPLE`) |
 | Shadows | 9 | done on the branch: `shadow-execute`, `shadow-xform-verts` (`JAK_MIPS2C_SHADOW`), the VU1 program and its renderer (`JAK_SHADOW`) |
-| Mercneric (generic) | part of 7, 12, 13, 15 | `generic-merc-init-asm`, `generic-merc-execute-asm`, `mercneric-convert`, and the `generic-*` light and DMA helpers |
+| Mercneric (generic) | part of 7, 12, 13, 15 | done on the branch apart from HUD-projection fragments: the helpers (`JAK_MIPS2C_GENERIC`), `generic-init-buffers` and `generic-merc-execute-all` in the draw tail, the fragment capture and the renderer (`JAK_GENERIC`) |
 
 Music (11) is separate: the IOP sound sequencer.
 
