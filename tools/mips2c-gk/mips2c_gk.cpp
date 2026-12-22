@@ -76,6 +76,9 @@ namespace particle_adgif { void link(); }
 namespace sp_launch_particles_var { void link(); }
 namespace sp_process_block_2d { void link(); }
 namespace sp_process_block_3d { void link(); }
+namespace calc_animation_from_spr { void link(); }
+namespace cspace_parented_transformq_joint { void link(); }
+namespace adgif_shader_texture_with_update { void link(); }
 }  // namespace Mips2C::jak1
 
 extern "C" int gk_m2c_init(void) {
@@ -91,6 +94,9 @@ extern "C" int gk_m2c_init(void) {
   Mips2C::jak1::sp_launch_particles_var::link();
   Mips2C::jak1::sp_process_block_2d::link();
   Mips2C::jak1::sp_process_block_3d::link();
+  Mips2C::jak1::calc_animation_from_spr::link();
+  Mips2C::jak1::cspace_parented_transformq_joint::link();
+  Mips2C::jak1::adgif_shader_texture_with_update::link();
   gk_logf("MIPS2C ready functions=%d stack=%08lx", g_nfuncs, (unsigned long)g_stack_base);
   return g_nfuncs;
 }

@@ -3896,6 +3896,25 @@ extern void gk_m2c_entry_0(void), gk_m2c_entry_1(void), gk_m2c_entry_2(void), gk
 static void (*const gk_m2c_entries[8])(void) = {
 	gk_m2c_entry_0, gk_m2c_entry_1, gk_m2c_entry_2, gk_m2c_entry_3,
 	gk_m2c_entry_4, gk_m2c_entry_5, gk_m2c_entry_6, gk_m2c_entry_7};
+#ifndef JAK_MIPS2C_JOINT
+#define JAK_MIPS2C_JOINT 0
+#endif
+#ifndef JAK_MIPS2C_TEXTURE
+#define JAK_MIPS2C_TEXTURE 0
+#endif
+/* Each group of the game's mips2c functions has its own switch:
+ * JAK_MIPS2C the particle system, JAK_MIPS2C_JOINT the joint animation
+ * (calc-animation-from-spr, cspace<-parented-transformq-joint!),
+ * JAK_MIPS2C_TEXTURE adgif-shader<-texture-with-update! (what the art
+ * login uses to point each shader at its texture). */
+static int gk_m2c_enabled(const char* name)
+{
+	if (!strcmp(name, "calc-animation-from-spr") || !strcmp(name, "cspace<-parented-transformq-joint!"))
+		return JAK_MIPS2C_JOINT;
+	if (!strcmp(name, "adgif-shader<-texture-with-update!"))
+		return JAK_MIPS2C_TEXTURE;
+	return 1;
+}
 static void gk_bind_mips2c(void)
 {
 	const int n = gk_m2c_init();
@@ -3903,6 +3922,7 @@ static void gk_bind_mips2c(void)
 	for (int i = 0; i < n && i < 8; i++)
 	{
 		const char* name = gk_m2c_name(i);
+		if (name && !gk_m2c_enabled(name)) { gk_logf("MIPS2C %s left to its stub (switch off)", name); continue; }
 		const int si = name ? gk_sym_index(name) : -1;
 		if (si < 0) { gk_logf("MIPS2C %s has no symbol", name ? name : "?"); continue; }
 		if (*sym_cell(si) != 0u) { gk_logf("MIPS2C %s already bound, left as is", name); continue; }

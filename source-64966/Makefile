@@ -112,6 +112,20 @@ $(error JAK_MIPS2C=1 needs $(MIPS2C_LIB): run tools/mips2c-gk/check.sh)
 endif
 MIPS2C_LIBS := $(MIPS2C_LIB) -lstdc++
 endif
+# JAK_MIPS2C_JOINT: also bind the game's joint animation functions (needs JAK_MIPS2C)
+ifeq ($(JAK_MIPS2C_JOINT),1)
+ifneq ($(JAK_MIPS2C),1)
+$(error JAK_MIPS2C_JOINT=1 needs JAK_MIPS2C=1)
+endif
+CFLAGS += -DJAK_MIPS2C_JOINT=1
+endif
+# JAK_MIPS2C_TEXTURE: also bind adgif-shader<-texture-with-update! (needs JAK_MIPS2C)
+ifeq ($(JAK_MIPS2C_TEXTURE),1)
+ifneq ($(JAK_MIPS2C),1)
+$(error JAK_MIPS2C_TEXTURE=1 needs JAK_MIPS2C=1)
+endif
+CFLAGS += -DJAK_MIPS2C_TEXTURE=1
+endif
 ifeq ($(JAK_NATIVE_D24),1)
 CFLAGS += -DJAK_NATIVE_D24=1
 endif

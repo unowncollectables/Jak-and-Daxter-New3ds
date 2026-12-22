@@ -41,6 +41,40 @@ every level and actor draws from the game's own data.
 | 16 | Bottom screen | Field Journal and progress panel mirrored there | A port addition; the PS2 has one screen | Fine to keep; it does not replace anything |
 | 17 | Saves | Native card reader with two banks, driven by the original Load/Save screens | No PS2 memory card | Fine to keep |
 
+## Game functions the port leaves as stubs
+
+Found Dec 22. `gk_gapfns.h` lists 76 of the game's own functions that the
+port's compiler could not build. At boot each one still empty gets a stub
+that logs its name and hands back its first argument, so the game runs on
+without that code. I count each as skipped code. A handful have native
+versions in the port (`moving-sphere-triangle-intersect`,
+`load-level-text-files`, `service-cpads`, the thread and state entry
+points); the rest are stubs today. OpenGOAL has its own mips2c versions of
+52 of them, which `tools/mips2c-gk` can build for the 3DS:
+
+| Group | Functions | Bridge |
+|---|---|---|
+| Particles | `particle-adgif`, `sp-launch-particles-var`, `sp-process-block-2d/3d` | built, `JAK_MIPS2C` |
+| Joint animation | `calc-animation-from-spr`, `cspace<-parented-transformq-joint!` | built, `JAK_MIPS2C_JOINT` |
+| Shader login | `adgif-shader<-texture-with-update!` | built, `JAK_MIPS2C_TEXTURE` |
+| Collision | `collide-do-primitives`, `collide-probe-node`, `collide-probe-instance-tie`, `__pc-upload-collide-frag` | not yet |
+| Time of day | `time-of-day-interp-colors-scratch` | not yet |
+| Bones (PS2 paths) | `bones-mtx-calc`, `draw-bones-merc`, `draw-bones-check-longest-edge-asm` | not needed: the PC path skips them |
+| Face blend shapes | `blerc-execute` | not yet |
+| Sky and boundaries | `init-sky-regs`, `render-sky-quad/tri`, `set-sky-vf23-value`, `set-sky-vf27`, `set-tex-offset`, `init-boundary-regs`, `render-boundary-quad/tri` | not yet |
+| Water | `init-ocean-far-regs`, `render-ocean-quad`, `ocean-generate-verts`, `ocean-interp-wave`, the four `ripple-*` | not yet |
+| Shadows | `shadow-execute`, `shadow-xform-verts` | not yet |
+| Mercneric | `generic-merc-init-asm`, `generic-merc-execute-asm`, `mercneric-convert`, `high-speed-reject`, the `generic-*` light, envmap and DMA helpers, `generic-tie-*` | not yet |
+| PS2 background | `draw-inline-array-tfrag`, `stats-tfrag-asm`, `draw-inline-array-instance-tie`, `draw-inline-array-prototype-tie-generic-asm` | replaced by BG3 |
+
+With no mips2c version: `update-math-camera`, `init-for-transform`,
+`render-sky-tng`, `draw-boundary-cap/side`, `get-language-name`, the
+`build-*-options` menu builders, `load-level-subtitle-files`,
+`subtitle-init-by-other`, `subtitle-start`, `setup-speedrun-post-blackout`.
+These are ordinary GOAL functions the compiler lost; the fix is in the
+port's compiler, not a bridge. I have not yet checked what each one's
+absence does in play.
+
 ## Found while building the replacement
 
 - **Upside-down terrain textures.** The PICA reads texture rows bottom-up

@@ -46,10 +46,18 @@ The 3DS side is wired behind `JAK_MIPS2C` (off in `build.sh`):
   `JAK_MIPS2C=1`, stopping with a message if it is missing.
 - `gklite.c` answers `gk_m2c_symbol_cell` from its symbol table and, before
   binding the gap stubs, binds `gk_m2c_entry_N` for each function the
-  library registers (`particle-adgif`, `sp-launch-particles-var`,
-  `sp-process-block-2d`, `sp-process-block-3d`), so the
-  game's own particle launcher runs instead of a stub.
+  library registers whose group's switch is on, so the game's own code
+  runs instead of a stub:
+  - `JAK_MIPS2C`: the particle system (`particle-adgif`,
+    `sp-launch-particles-var`, `sp-process-block-2d`, `sp-process-block-3d`,
+    from `sparticle_launcher.cpp` and `sparticle.cpp`);
+  - `JAK_MIPS2C_JOINT`: the joint animation (`calc-animation-from-spr`
+    with the decompression helpers it calls, and
+    `cspace<-parented-transformq-joint!`, from `joint.cpp`);
+  - `JAK_MIPS2C_TEXTURE`: `adgif-shader<-texture-with-update!`, which the
+    game's art login uses to point every shader at its texture
+    (`texture.cpp`).
+  Eight entry stubs exist; seven are used.
 
-Still to do before particles show: run the game's own sprite step in the
-port's draw tail and draw the sprites it sends (OpenGOAL's Sprite3 reads
-that data on the PC).
+The sprite step and its renderer, which make the particles show, are
+`JAK_SPRITE` (see `../sprite`).
