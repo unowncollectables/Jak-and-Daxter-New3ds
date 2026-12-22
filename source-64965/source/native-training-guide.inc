@@ -78,8 +78,10 @@ static void guide_load(void)
     if(guide_slot>=0)return;
     guide_leave();
     const unsigned base=tex_count_loaded;
-    const int expected=15+(source_cell_victory_slot_reserved?1:0);
-    if(num_chars!=expected||num_chars>=MAX_CHARS||base>MAX_TEXTURES-7||
+    /* The speaker takes the next free slot after every other Training
+       actor (the count depends on which optional props loaded); it must
+       stay the last slot, which guide_tick checks. */
+    if(num_chars<2||num_chars>=MAX_CHARS||base>MAX_TEXTURES-7||
        !base||!textures_loaded)return;
     int slot=num_chars;
     Char *c=chars+slot;
@@ -237,8 +239,7 @@ static void guide_touch(u32 level,u32 list)
 }
 static void guide_tick(u32 level,u32 actor,u32 info,unsigned show)
 {
-    const int expected=15+(source_cell_victory_slot_reserved?1:0);
-    if(guide_slot!=expected||num_chars!=guide_slot+1||!chars[guide_slot].loaded||
+    if(guide_slot<2||guide_slot>=MAX_CHARS||num_chars!=guide_slot+1||!chars[guide_slot].loaded||
        !chars[guide_slot].anim_loaded){guide_leave();return;}
     unsigned prior=guide.orb_frames;guide.orb_frames=0;
     u32 list=source_vs_word(level+280),pid=source_vs_word(actor+36);

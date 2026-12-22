@@ -5415,7 +5415,11 @@ typedef struct {
 	float prev_Wf[16];                  // last skinned world matrix
 } Char;
 
-#define MAX_CHARS 16 // Build 18: citadel cast is 14 (village1's 13 still fits)
+#define MAX_CHARS 24 // Build 18: citadel cast is 14 (village1's 13 still fits)
+// 64965: native Training now loads 20 actors (2 heroes, iris, Orb, 2 crates,
+// Cell + held-Cell prop, pontoon, warp switch, 2 lift rigs, 7 Scout Flies,
+// tutorial speaker). At 16 the last three Scout Flies and the speaker got
+// no slot and were silently never drawn.
 static bool skin_rate_init = false; // Lane C: reset per cast setup
 static Char chars[MAX_CHARS];
 static int num_chars = 0;
