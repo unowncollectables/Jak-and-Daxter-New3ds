@@ -1,6 +1,11 @@
 /* Private 64953 test. Slabs are immutable and pinned until exit, even
  * when a frame fails or a scene unloads. Never replace bundle_tex owners. */
+#if JAK_TERRAIN_MIPS_RGBA8 && JAK_TERRAIN_MIPS && JAK_TRAINING_RGB8
+/* 64965: the 35 RGBA8 atlas textures other than slot 34 carry mip chains. */
+enum { EX_N=69, EX_A=2213120, EX_B=1251840 };
+#else
 enum { EX_N=69, EX_A=1673216, EX_B=1251840 };
+#endif
 static struct { const void *owner; C3D_Tex view[4]; } ex_tex[EX_N];
 static u8 *ex_stage,*ex_check,*ex_bank[2];
 static unsigned ex_state;

@@ -129,6 +129,59 @@ static bool source_training_make_mips(C3D_Tex *t,unsigned *added)
     return true;
 }
 #endif
+#if JAK_TERRAIN_MIPS_RGBA8 && JAK_TERRAIN_MIPS && JAK_TRAINING_RGB8
+/* Atlas slot 34 already gets Astra's verified one-level cutout mip in
+   astra64953.inc; leave it to that path. */
+enum { SOURCE_TRAINING_ASTRA_CUT_SLOT=34 };
+/* PICA 8x8 tiles, Morton order inside a tile, 4 bytes per RGBA8 texel. */
+static unsigned source_rgba8_texel(unsigned x,unsigned y,unsigned w)
+{
+    unsigned m=0;
+    for(unsigned b=0;b<3u;++b)m|=((x>>b)&1u)<<(2u*b)|((y>>b)&1u)<<(2u*b+1u);
+    return 4u*((y/8u*(w/8u)+x/8u)*64u+m);
+}
+/* Full mip chain for a Training terrain texture that stays RGBA8 (bytes
+   A,B,G,R). Each level averages 2x2 texels: alpha is the plain mean, and
+   colour is weighted by alpha so transparent texels cannot tint cutout
+   edges. Fully transparent blocks keep the plain colour mean. On any
+   failure the single-level texture is kept as it was. */
+static bool source_training_make_rgba8_mips(C3D_Tex *t,unsigned *added)
+{
+    if(!t->data||t->maxLevel||t->fmt!=GPU_RGBA8)return false;
+    const int levels=C3D_TexCalcMaxLevel(t->width,t->height);
+    if(levels<1)return false;
+    C3D_Tex m={0};
+    if(!C3D_TexInitMipmap(&m,t->width,t->height,GPU_RGBA8))return false;
+    if(m.size!=t->size||m.maxLevel!=levels||!m.data){
+        C3D_TexDelete(&m);
+        return false;
+    }
+    memcpy(m.data,t->data,t->size);
+    const u8 *src=m.data;
+    unsigned sw=t->width,sh=t->height;
+    for(int level=1;level<=levels;++level){
+        u8 *dst=(u8*)src+4u*sw*sh;
+        const unsigned dw=sw/2u,dh=sh/2u;
+        for(unsigned y=0;y<dh;++y)for(unsigned x=0;x<dw;++x){
+            unsigned alpha=0,weighted[3]={0},plain[3]={0};
+            for(unsigned k=0;k<4u;++k){
+                const u8 *p=src+source_rgba8_texel(2u*x+(k&1u),2u*y+(k>>1),sw);
+                alpha+=p[0];
+                for(unsigned c=0;c<3u;++c){weighted[c]+=p[0]*p[c+1u];plain[c]+=p[c+1u];}
+            }
+            u8 *q=dst+source_rgba8_texel(x,y,dw);
+            q[0]=(u8)((alpha+2u)/4u);
+            for(unsigned c=0;c<3u;++c)
+                q[c+1u]=(u8)(alpha?(weighted[c]+alpha/2u)/alpha:(plain[c]+2u)/4u);
+        }
+        src=dst;sw=dw;sh=dh;
+    }
+    *added+=C3D_TexCalcTotalSize(m.size,m.maxLevel)-m.size;
+    C3D_TexDelete(t);
+    *t=m;
+    return true;
+}
+#endif
 static bool source_world_atlas_load(const char *name,Char *model,FILE *view)
 {
     char path[96];
@@ -147,6 +200,9 @@ static bool source_world_atlas_load(const char *name,Char *model,FILE *view)
 #endif
 #if JAK_TERRAIN_MIPS && JAK_TRAINING_RGB8
     unsigned mip_count=0,mip_added=0;
+#endif
+#if JAK_TERRAIN_MIPS_RGBA8 && JAK_TERRAIN_MIPS && JAK_TRAINING_RGB8
+    unsigned rgba_mip_count=0,rgba_mip_added=0;
 #endif
     unsigned bytes=0;
     if(ok)for(unsigned i=0;i<count;++i)
@@ -179,6 +235,14 @@ static bool source_world_atlas_load(const char *name,Char *model,FILE *view)
         if(rgb_atlas&&source_training_make_mips(t,&mip_added)){
             mipped=true;
             ++mip_count;
+        }
+#endif
+#if JAK_TERRAIN_MIPS_RGBA8 && JAK_TERRAIN_MIPS && JAK_TRAINING_RGB8
+        /* Textures that kept alpha (cutouts, blends) after the RGB8 pass. */
+        if(rgb_atlas&&!mipped&&i!=SOURCE_TRAINING_ASTRA_CUT_SLOT&&
+           source_training_make_rgba8_mips(t,&rgba_mip_added)){
+            mipped=true;
+            ++rgba_mip_count;
         }
 #endif
         C3D_TexSetWrap(t,GPU_REPEAT,GPU_REPEAT);
@@ -217,6 +281,9 @@ static bool source_world_atlas_load(const char *name,Char *model,FILE *view)
 #endif
 #if JAK_TERRAIN_MIPS && JAK_TRAINING_RGB8
     if(rgb_atlas)gk_logf("SOURCE Training terrain mips textures=%u bytes_added=%u",mip_count,mip_added);
+#endif
+#if JAK_TERRAIN_MIPS_RGBA8 && JAK_TERRAIN_MIPS && JAK_TRAINING_RGB8
+    if(rgb_atlas)gk_logf("SOURCE Training RGBA8 terrain mips textures=%u bytes_added=%u",rgba_mip_count,rgba_mip_added);
 #endif
     textures_loaded=true;
     return true;
