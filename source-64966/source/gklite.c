@@ -96,7 +96,7 @@ extern int gk_quiet;
 extern uint32_t gk_quiet_count;
 void gk_logf(const char* fmt, ...)
 {
-	char buf[256];
+	char buf[512];
 	va_list ap;
 	va_start(ap, fmt);
 	vsnprintf(buf, sizeof(buf), fmt, ap);
@@ -109,6 +109,8 @@ void gk_logf(const char* fmt, ...)
 			buf[n] = '\n';
 			buf[n + 1] = 0;
 		}
+		else
+			buf[sizeof(buf) - 2] = '\n'; /* a cut line still ends its line (run 3: lines ran together) */
 	}
 	/* Build 40: quiet mode (the soak) drops the per-operation GK
 	 * lines -- B39's soak pushed ~240 KB of them through the 64 KiB

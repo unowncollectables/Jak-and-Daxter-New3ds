@@ -461,7 +461,10 @@ static void source_shadow_step(uint32_t pp,uint32_t symtab)
     {
         static unsigned shown;
         const uint32_t gsf=gk_sym_value("*gsf-buffer*"),cam=gk_sym_value("*math-camera*");
-        const bool ok=source_vs_span(gsf,9216u)&&!(gsf&15u)&&source_vs_span(cam,428u)&&!(cam&15u);
+        /* *gsf-buffer* is a kmalloc'd block (16-aligned); *math-camera* is a
+         * basic, whose quadword fields sit at offsets that are 12 mod 16, so
+         * the object itself is 4 mod 16 */
+        const bool ok=source_vs_span(gsf,9216u)&&!(gsf&15u)&&source_vs_span(cam,428u)&&(cam&15u)==4u;
         if(shown<2u&&(!shown||!ok)){
             shown++;
             extern uint32_t gk_m2c_stack_room(void);

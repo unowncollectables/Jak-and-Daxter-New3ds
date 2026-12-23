@@ -1166,6 +1166,11 @@ static bool source_render_world(float t)
             source_waves=false;
             source_load_heroes();
             source_eco_hud_load();
+            /* sceneRenderNative draws the level's own scene only with real_mode
+             * set, which the hand-built scene loads set; a level reached with
+             * none loaded before (Jungle from a save, or Sandover and the Beach
+             * with JAK_BG3_HUB) otherwise got the boot test strips (run 3) */
+            real_mode=true;
             goto source_scene_ready;
         }
 #endif

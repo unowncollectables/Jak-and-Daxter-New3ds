@@ -91,14 +91,21 @@ gk_m2c_entry_\n:
 gk_m2c_entry_common:
 	push {r4-r11, lr}
 	vpush {d8-d15}
+	@ 36 + 64 + 32 bytes would leave sp 4 off the 8 bytes the C++ side
+	@ needs (AAPCS), and its 16-byte vector temporaries then overwrite the
+	@ caller's saved registers (run 3: shadow-execute's context pointer
+	@ zeroed in vmadda_bc, the fault in shadow-init-vars): keep the entry sp
+	@ in r8 (saved above) and round down.
+	mov r8, sp
 	sub sp, sp, #32          @ args[8]
+	bic sp, sp, #7
 	stmia sp, {r0-r7}
 	mov r0, r12              @ index
 	mov r1, sp               @ args
 	mov r2, r9               @ process
 	mov r3, r11              @ symbol table
 	bl gk_m2c_dispatch
-	add sp, sp, #32
+	mov sp, r8
 	vpop {d8-d15}
 	pop {r4-r11, lr}
 	bx lr
