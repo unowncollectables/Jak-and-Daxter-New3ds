@@ -163,6 +163,19 @@ endif
 ifeq ($(JAK_OCEAN_TEX_GPU),1)
 CFLAGS += -DJAK_OCEAN_TEX_GPU=1
 endif
+# JAK_FAST_CHAIN: the draw chain walk, the ocean programs' packets, sky blends
+# and texture decodes a run at a time; the same output (tools/speed/check.sh)
+ifeq ($(JAK_FAST_CHAIN),1)
+CFLAGS += -DJAK_FAST_CHAIN=1
+endif
+# JAK_LAZY_UPLOAD: the frame's texture page uploads copied only where
+# something reads or draws; the same texels (needs JAK_TEX_UPLOAD)
+ifeq ($(JAK_LAZY_UPLOAD),1)
+ifneq ($(JAK_TEX_UPLOAD),1)
+$(error JAK_LAZY_UPLOAD=1 needs JAK_TEX_UPLOAD=1)
+endif
+CFLAGS += -DJAK_LAZY_UPLOAD=1
+endif
 ifeq ($(JAK_ONE_SYMBOL),1)
 CFLAGS += -DJAK_ONE_SYMBOL=1
 endif
