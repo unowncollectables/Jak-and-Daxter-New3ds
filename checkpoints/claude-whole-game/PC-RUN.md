@@ -1,8 +1,23 @@
 # PC run of the whole-game branch (Natespc, Azahar only)
 
-**Source commit to build:** `707d10b` on `claude/jak-whole-game-renderer`,
+**Source commit to build:** `9cfe2fb` on `claude/jak-whole-game-renderer`,
 tree `source-64966`. If the branch head has moved past it, build this commit
 anyway unless this file says otherwise.
+
+**Changed after the third run (Dec 23, 15:44Z, `E:\jak-64966-run3\REPORT.md`).**
+Run 3 built `707d10b`. These commits act on what it found, so the next run
+builds `9cfe2fb`, with the same builds A to O (no extra builds are needed:
+run 3's F-camfix, F-align and O-real changes are now in the source):
+
+| Commit | Fixes or adds |
+|---|---|
+| `f6b295e` | the shadow stop in F: the mips2c entry stub now aligns sp to 8 bytes before C++ runs; the draw tail's shadow check takes `*math-camera*` at 4 mod 16 (a basic); `real_mode` is set for a level drawn only from its level file (O's Sandover, every build's Jungle); `gk_logf` lines up to 511 characters, and a cut line still ends in a newline |
+| `67f596f` | `GSPERF` after each `TAILPERF`: the chain walk (`send-gfx-dma-chain`, which runs the ocean's VU1 programs) and each ocean program, in us per frame |
+| `9cfe2fb` | 1-quadword pc-port packets are no longer taken as merc requests (`pcport_other=`); the `MERC` line adds `submits`, `chain_hero`, `chain_nohero`, `nohero_same_chain` |
+
+Lines to bring back as well as run 3's: `GSPERF`, the whole `MERC` line,
+`SHADOW frames` (front and back counts). Pictures to look at: F to O at
+Geyser Rock for Jak's shadow; O at Sandover, Beach and Jungle for colour.
 
 **Changed after the second run (Dec 23, 06:23Z, `RUN2\REPORT.md`).** Run 2
 built `d81aef5`. These commits act on what it found, so the next run builds
