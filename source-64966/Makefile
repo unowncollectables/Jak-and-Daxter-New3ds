@@ -146,6 +146,11 @@ endif
 ifeq ($(JAK_NO_LOADING_BAR),1)
 CFLAGS += -DJAK_NO_LOADING_BAR=1
 endif
+# JAK_LINEAR_EXTRA_MB=N: N MiB moved from the app heap to the linear heap at
+# boot (the heap keeps the 64 MiB EE block plus 16 MiB)
+ifneq ($(JAK_LINEAR_EXTRA_MB),)
+CFLAGS += -DJAK_LINEAR_EXTRA_MB=$(JAK_LINEAR_EXTRA_MB)
+endif
 # JAK_BG3_PREFETCH: the next level's BG3 file is read on the second core
 # while the game loads that level, so entering it does not freeze
 ifeq ($(JAK_BG3_PREFETCH),1)

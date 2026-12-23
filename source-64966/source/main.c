@@ -13296,6 +13296,17 @@ void __wrap___system_allocateHeaps(void)
 			lin += hp - (96u << 20);
 			hp = 96u << 20;
 		}
+#if defined(JAK_LINEAR_EXTRA_MB) && JAK_LINEAR_EXTRA_MB > 0
+		/* Move this many MiB from the app heap to the linear heap, for the
+		 * game's own renderers' files (BG3 levels, merc models) when a run's
+		 * "BG3 memory" lines show the heap with that much never used. The
+		 * heap keeps at least the 64 MiB EE block plus 16 MiB. */
+		if (hp >= (uint32_t)(JAK_LINEAR_EXTRA_MB << 20) + (80u << 20))
+		{
+			hp -= (uint32_t)JAK_LINEAR_EXTRA_MB << 20;
+			lin += (uint32_t)JAK_LINEAR_EXTRA_MB << 20;
+		}
+#endif
 		__ctru_heap_size = hp;
 		__ctru_linear_heap_size = lin;
 	}
