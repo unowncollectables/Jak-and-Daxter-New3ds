@@ -175,6 +175,83 @@ static bool bg3_same_nodes(const u8 *f, const Bg3Tree *a, const Bg3Tree *b)
 
 static void bg3_unload(void) { bg3_unload_level(&bg3_level); }
 
+#ifndef JAK_BG3_PREFETCH
+#define JAK_BG3_PREFETCH 0
+#endif
+#if JAK_BG3_PREFETCH
+/* Stand-in #3, the freeze at level entry: the next level's BG3 file is
+ * read on the second core (the loader probe's grant) while the game is
+ * still loading that level's DGO, so the frame the level turns active
+ * only wraps what is already in memory. One file at a time; it starts
+ * only when the file plus the usual 12 MiB reserve fits beside the level
+ * still on screen, so it never takes memory the game would need; without
+ * room, or with no second core, the level loads as before. */
+static struct {
+    char name[32];
+    u8 *buf;
+    size_t size;
+    volatile int state; /* 0 idle, 1 reading, 2 read, 3 failed */
+    Thread thread;
+    u32 started, adopted, no_room, failed;
+} bg3_pf;
+
+static void bg3_pf_worker(void *arg)
+{
+    (void)arg;
+    char path[96];
+    snprintf(path, sizeof path, "sdmc:/jak3ds/bg3/%s.bg3", bg3_pf.name);
+    FILE *f = fopen(path, "rb");
+    bool ok = f && fread(bg3_pf.buf, 1, bg3_pf.size, f) == bg3_pf.size;
+    if (f) fclose(f);
+    __atomic_store_n(&bg3_pf.state, ok ? 2 : 3, __ATOMIC_RELEASE);
+}
+
+static void bg3_pf_drop(void)
+{
+    if (bg3_pf.thread) {
+        threadJoin(bg3_pf.thread, U64_MAX);
+        threadFree(bg3_pf.thread);
+        bg3_pf.thread = NULL;
+    }
+    if (bg3_pf.buf) linearFree(bg3_pf.buf);
+    bg3_pf.buf = NULL;
+    bg3_pf.state = 0;
+    bg3_pf.name[0] = 0;
+}
+
+/* Start reading level's file, if it is not the one on screen or already
+ * being read, and there is room and a second core. */
+static void bg3_prefetch(const char *level, int core)
+{
+    if (!bg3_ready || core < 0) return;
+    if (bg3_level.loaded && !strcmp(bg3_level.name, level)) return;
+    if (bg3_pf.state && !strcmp(bg3_pf.name, level)) return;
+    if (bg3_pf.state == 1) return; /* finish the read in flight first */
+    bg3_pf_drop();
+    char path[96];
+    snprintf(path, sizeof path, "sdmc:/jak3ds/bg3/%s.bg3", level);
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    long n = -1;
+    if (!fseek(f, 0, SEEK_END)) n = ftell(f);
+    fclose(f);
+    if (n <= 0) return;
+    if (linearSpaceFree() < (u32)n + (12u << 20)) { bg3_pf.no_room++; return; }
+    bg3_pf.buf = linearMemAlign((size_t)n, 128);
+    if (!bg3_pf.buf) { bg3_pf.no_room++; return; }
+    snprintf(bg3_pf.name, sizeof bg3_pf.name, "%s", level);
+    bg3_pf.size = (size_t)n;
+    bg3_pf.state = 1;
+    s32 prio = 0x30;
+    svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+    bg3_pf.thread = threadCreate(bg3_pf_worker, NULL, 8 * 1024, prio + 1 <= 0x3F ? prio + 1 : 0x3F, core, false);
+    if (!bg3_pf.thread) { bg3_pf.failed++; linearFree(bg3_pf.buf); bg3_pf.buf = NULL; bg3_pf.state = 0; bg3_pf.name[0] = 0; return; }
+    bg3_pf.started++;
+    gk_logf("BG3 %s prefetch started bytes=%ld core=%d linear_free=%lu", level, n, core,
+            (unsigned long)linearSpaceFree());
+}
+#endif
+
 /* Loads sdmc:/jak3ds/bg3/<level>.bg3 into L, keeping reserve bytes of
  * linear memory free for everything that loads after it. */
 static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
@@ -182,11 +259,29 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
     if (L->loaded && !strcmp(L->name, level)) return true;
     bg3_unload_level(L);
     if (!bg3_ready) return false;
+    long n = -1;
+    bool read_ok = false;
+#if JAK_BG3_PREFETCH
+    if (L == &bg3_level && bg3_pf.state && !strcmp(bg3_pf.name, level)) {
+        /* the read in flight (or done): wait for it, then take its buffer */
+        if (bg3_pf.thread) { threadJoin(bg3_pf.thread, U64_MAX); threadFree(bg3_pf.thread); bg3_pf.thread = NULL; }
+        if (__atomic_load_n(&bg3_pf.state, __ATOMIC_ACQUIRE) == 2) {
+            L->file = bg3_pf.buf;
+            n = (long)bg3_pf.size;
+            read_ok = true;
+            bg3_pf.buf = NULL;
+            bg3_pf.adopted++;
+        } else bg3_pf.failed++;
+        bg3_pf_drop();
+    } else if (bg3_pf.state && L == &bg3_level) {
+        bg3_pf_drop(); /* a different level after all: give the memory back */
+    }
+    if (!read_ok) {
+#endif
     char path[96];
     snprintf(path, sizeof path, "sdmc:/jak3ds/bg3/%s.bg3", level);
     FILE *f = fopen(path, "rb");
     if (!f) return false;
-    long n = -1;
     if (!fseek(f, 0, SEEK_END)) n = ftell(f);
     if (n <= 0 || fseek(f, 0, SEEK_SET)) { fclose(f); return false; }
     /* Keep a reserve for everything that loads after the ground. */
@@ -198,8 +293,11 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
     }
     L->file = linearMemAlign((size_t)n, 128);
     if (!L->file) { fclose(f); return false; }
-    const bool read_ok = fread(L->file, 1, (size_t)n, f) == (size_t)n;
+    read_ok = fread(L->file, 1, (size_t)n, f) == (size_t)n;
     fclose(f);
+#if JAK_BG3_PREFETCH
+    }
+#endif
     L->size = (size_t)n;
     const char *why = read_ok ? bg3_validate(L->file, L->size) : "read failed";
     if (why || strcmp(bg3_header(L->file)->level, level)) {
@@ -278,10 +376,19 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
     L->loaded = true;
     unsigned unlinked = 0;
     for (u32 i = 0; i < L->num_trees; ++i) unlinked += !L->tree[i].drawable;
-    gk_logf("BG3 %s loaded bytes=%lu textures=%lu trees=%lu colour_bytes=%lu unlinked_detail_trees=%u linear_free=%lu",
+    gk_logf("BG3 %s loaded bytes=%lu textures=%lu trees=%lu colour_bytes=%lu unlinked_detail_trees=%u linear_free=%lu"
+#if JAK_BG3_PREFETCH
+            " prefetch(started=%lu adopted=%lu no_room=%lu failed=%lu)"
+#endif
+            ,
             level, (unsigned long)L->size, (unsigned long)h->num_textures,
             (unsigned long)h->num_trees, (unsigned long)color_bytes, unlinked,
-            (unsigned long)linearSpaceFree());
+            (unsigned long)linearSpaceFree()
+#if JAK_BG3_PREFETCH
+            , (unsigned long)bg3_pf.started, (unsigned long)bg3_pf.adopted, (unsigned long)bg3_pf.no_room,
+            (unsigned long)bg3_pf.failed
+#endif
+            );
     return true;
 }
 

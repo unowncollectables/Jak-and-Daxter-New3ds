@@ -146,6 +146,11 @@ endif
 ifeq ($(JAK_NO_LOADING_BAR),1)
 CFLAGS += -DJAK_NO_LOADING_BAR=1
 endif
+# JAK_BG3_PREFETCH: the next level's BG3 file is read on the second core
+# while the game loads that level, so entering it does not freeze
+ifeq ($(JAK_BG3_PREFETCH),1)
+CFLAGS += -DJAK_BG3_PREFETCH=1
+endif
 # JAK_MUSIC: the game's music (.MUS files from sdmc:/jak3ds/ or its MUS/
 # folder) played by the port's own player, as the overlord drives it
 ifeq ($(JAK_MUSIC),1)

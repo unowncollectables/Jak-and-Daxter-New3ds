@@ -1040,6 +1040,29 @@ static bool source_bg3_available(const char *name)
 }
 #endif
 #endif
+#if JAK_BG3_LEVELS && JAK_BG3 && JAK_BG3_PREFETCH
+/* A level the game is loading (status loading or loaded, not yet active)
+ * that draws from a BG3 file: start reading that file now. *level* holds
+ * up to three levels at group + 0x60 + 0xa30 j (name +0, status +16). */
+static void source_bg3_prefetch_poll(void)
+{
+    static u32 frame;
+    if ((++frame & 7u) != 0u) return; /* every 8th frame is enough */
+    const u32 group = gk_sym_value("*level*"), lt = gk_type_offset("level");
+    if (!lt || !source_vs_span(group, 4)) return;
+    const u32 n = source_vs_word(group);
+    if (!n || n > 3u) return;
+    const u32 loading = source_lv_symbol("loading"), loaded = source_lv_symbol("loaded");
+    for (u32 j = 0; j < n; ++j) {
+        const u32 lv = group + 0x60u + 0xa30u * j;
+        if (!source_vs_span(lv, 20u) || source_vs_word(lv - 4u) != lt) continue;
+        const u32 st = source_vs_word(lv + 16u);
+        if (st != loading && st != loaded) continue;
+        const char *name = source_bg3_level_name(source_vs_word(lv));
+        if (name && source_bg3_available(name)) bg3_prefetch(name, aff_loader_core);
+    }
+}
+#endif
 static bool source_render_world(float t)
 {
     if(!gk_ee_base||!boot_target)return false;
@@ -1047,6 +1070,9 @@ static bool source_render_world(float t)
     const u32 info=gk_sym_value("*game-info*");
     /* Stay out of the original title and cinematic camera path. */
     if(!source_vs_span(actor,476)||source_vs_word(info)!=source_lv_symbol("play"))return false;
+#if JAK_BG3_LEVELS && JAK_BG3 && JAK_BG3_PREFETCH
+    source_bg3_prefetch_poll();
+#endif
     const u32 level=source_vs_word(actor+472);
     if(!source_vs_span(level,48)||source_vs_word(level+16)!=source_lv_symbol("active"))return false;
     const u32 level_name=source_vs_word(level), village=source_lv_symbol("village1"),
