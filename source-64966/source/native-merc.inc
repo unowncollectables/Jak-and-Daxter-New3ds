@@ -542,6 +542,48 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
         }
         memset(addr_by_slot, 0, sizeof addr_by_slot);
         for (u32 i = 0; i < req.num_mats; ++i) addr_by_slot[req.slot[i]] = req.mat_addr[i];
+        if (is_hero) {
+            /* Run 4 (O-fix): with Jak requested every frame he was not seen at
+             * Geyser Rock, though his batches were drawn. Where his skinning
+             * matrices put him: each matrix's t-mtx column 3 is a bone's origin
+             * in camera space (bones-mtx-calc-execute multiplies by
+             * camera-rot), so clip * origin is where that bone lands on the
+             * port's screen. A zero or wildly large matrix, or every origin
+             * outside -1..1, says which part is wrong. */
+            static u32 hero_logged;
+            if (hero_logged++ % 120u == 0u) {
+                u32 zero = 0, bad = 0, inside = 0, behind = 0, n = 0;
+                float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f}, scale_max = 0.f;
+                for (u32 i = 0; i < req.num_mats && i < 128u; ++i) {
+                    const u32 a = req.mat_addr[i];
+                    if (!a || !source_vs_span(a, 112)) { bad++; continue; }
+                    float mm[4][4];
+                    memcpy(mm, gk_ee_base + a, sizeof mm);
+                    float sum = 0.f, sc = 0.f;
+                    bool fin = true;
+                    for (int r = 0; r < 4; ++r)
+                        for (int k = 0; k < 4; ++k) { fin &= isfinite(mm[r][k]); sum += fabsf(mm[r][k]); }
+                    if (!fin) { bad++; continue; }
+                    if (sum == 0.f) { zero++; continue; }
+                    for (int r = 0; r < 3; ++r) sc = fmaxf(sc, sqrtf(mm[r][0] * mm[r][0] + mm[r][1] * mm[r][1] + mm[r][2] * mm[r][2]));
+                    scale_max = fmaxf(scale_max, sc);
+                    /* citro3d rows store w, z, y, x */
+                    float cl[4];
+                    for (int r = 0; r < 4; ++r)
+                        cl[r] = clip.r[r].x * mm[3][0] + clip.r[r].y * mm[3][1] + clip.r[r].z * mm[3][2] + clip.r[r].w;
+                    n++;
+                    if (!(cl[3] > 0.f)) { behind++; continue; }
+                    float nd[3];
+                    for (int k = 0; k < 3; ++k) { nd[k] = cl[k] / cl[3]; lo[k] = fminf(lo[k], nd[k]); hi[k] = fmaxf(hi[k], nd[k]); }
+                    inside += fabsf(nd[0]) <= 1.f && fabsf(nd[1]) <= 1.f;
+                }
+                gk_logf("MERC hero matrices frame=%lu %s mats=%lu zero=%lu bad=%lu behind=%lu on_screen=%lu of %lu "
+                        "screen x %.2f..%.2f y %.2f..%.2f depth %.3f..%.3f largest axis %.3f",
+                        (unsigned long)merc_stats.frames, req.name, (unsigned long)req.num_mats, (unsigned long)zero,
+                        (unsigned long)bad, (unsigned long)behind, (unsigned long)inside, (unsigned long)n,
+                        lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], scale_max);
+            }
+        }
         /* lights: rows for the shader's dot products, as merc2.vert sums
          * dir0 * n.x + dir1 * n.y + dir2 * n.z */
         C3D_FVec *lr = C3D_FVUnifWritePtr(GPU_VERTEX_SHADER, merc_u_lrow, 3);
