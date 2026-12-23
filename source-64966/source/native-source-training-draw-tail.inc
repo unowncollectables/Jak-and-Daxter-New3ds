@@ -40,6 +40,65 @@ static uint32_t source_training_draw_hook_pointer(void)
 static void money_feedback_begin(uint32_t level);
 static void money_feedback_end(void);
 #endif
+#ifndef JAK_QA_PICKUPS
+#define JAK_QA_PICKUPS 0
+#endif
+#if JAK_QA_PICKUPS
+/* JAK_QA_PICKUPS (test builds only): the nearest pickup of each kind that is
+ * still there, and the stick that walks Jak straight to it, so a run can be
+ * steered from the log with ordinary input. Reads only. */
+static void source_log_nearest_pickups(uint32_t actor)
+{
+    static const char *const kinds[]={"crate","money","fuel-cell","eco-yellow","eco-red","eco-blue","health",
+                                      "ventblue","ventyellow","ventred","warp-gate-switch","water-vol"};
+    enum { KINDS=sizeof kinds/sizeof kinds[0] };
+    const uint32_t group=gk_sym_value("*level*"),cam=gk_sym_value("*math-camera*");
+    const uint32_t root=source_vs_word(actor+108);
+    if(!source_vs_span(group,4)||!source_vs_span(cam,860)||!source_vs_span(root,24))return;
+    float jak[3],eye[3];
+    memcpy(jak,gk_ee_base+root+12,12);
+    memcpy(eye,gk_ee_base+cam+844,12);
+    float f[2]={jak[0]-eye[0],jak[2]-eye[2]};
+    const float fl=sqrtf(f[0]*f[0]+f[1]*f[1]);
+    if(!(fl>1.f))return;
+    f[0]/=fl;f[1]/=fl;
+    float best[KINDS];
+    uint32_t aid[KINDS];
+    for(unsigned k=0;k<KINDS;++k)best[k]=1e30f;
+    for(unsigned s=0;s<3u&&s<source_vs_word(group);++s){
+        const uint32_t level=group+0x60u+0xa30u*s;
+        if(!source_vs_span(level,284)||source_vs_word(level+16)!=source_lv_symbol("active"))continue;
+        const uint32_t list=source_vs_word(level+280),n=source_vs_span(list,12)?source_vs_word(list):0;
+        if(!n||n>2048u||!source_vs_span(list,12+n*64))continue;
+        for(uint32_t i=0;i<n;++i){
+            const uint32_t link=list+12+i*64,e=source_vs_word(link+8);
+            if((source_vs_word(link+56)&4u)||!source_vs_span(e,56))continue;
+            const uint32_t type=source_vs_word(e+52);
+            for(unsigned k=0;k<KINDS;++k){
+                if(type!=gk_type_offset(kinds[k]))continue;
+                float at[3];
+                memcpy(at,gk_ee_base+link+32,12);
+                const float dx=at[0]-jak[0],dz=at[2]-jak[2],dy=at[1]-jak[1],d=dx*dx+dy*dy+dz*dz;
+                if(d<best[k]){best[k]=d;aid[k]=link;}
+            }
+        }
+    }
+    gk_logf("QASEEK jak=(%.1f,%.1f,%.1f)m",(double)(jak[0]/4096.f),(double)(jak[1]/4096.f),(double)(jak[2]/4096.f));
+    for(unsigned k=0;k<KINDS;++k){
+        if(best[k]>1e29f)continue;
+        const uint32_t link=aid[k];
+        float at[3];
+        memcpy(at,gk_ee_base+link+32,12);
+        const float dx=at[0]-jak[0],dz=at[2]-jak[2],flat=sqrtf(dx*dx+dz*dz);
+        const float ahead=flat>1.f?(dx*f[0]+dz*f[1])/flat:0.f,right=flat>1.f?(dz*f[0]-dx*f[1])/flat:0.f;
+        gk_logf("QASEEK %s aid=%lu %.1fm away %+.1fm up born=%u axis=%d %d",kinds[k],
+                (unsigned long)source_vs_word(link+60),(double)(sqrtf(best[k])/4096.f),
+                (double)((at[1]-jak[1])/4096.f),source_vs_word(link+12)!=GK_SYMTAB_OFF,
+                (int)(right*32000.f),(int)(-ahead*32000.f));
+    }
+}
+#endif
+
 /* What the player picked up and broke, read from the game's own counts, for
  * the log: the wallet, the Orbs, Scout Flies and Power Cells of the save, the
  * eco Jak carries, and each active level's crates by the dead bit of their
@@ -74,6 +133,10 @@ static void source_log_pickups(void)
     }
     static unsigned turn;
     if(++turn&7u)return;
+#if JAK_QA_PICKUPS
+    if(!(turn&31u)&&source_vs_span(actor,144)&&source_vs_word(actor-4)==gk_type_offset("target"))
+        source_log_nearest_pickups(actor);
+#endif
     const uint32_t group=gk_sym_value("*level*"),crate=gk_type_offset("crate");
     if(!source_vs_span(group,4)||source_vs_word(group-4)!=gk_type_offset("level-group"))return;
     for(unsigned s=0;s<3u&&s<source_vs_word(group);++s){

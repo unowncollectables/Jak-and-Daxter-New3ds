@@ -4,6 +4,9 @@
 tree `source-64966`. If the branch head has moved past it, build this commit
 anyway unless this file says otherwise.
 
+**Music, crates, Orbs, Scout Flies, eco, the HUD counts and the warp** have their own tests in
+`PICKUPS-MUSIC-RUN.md`, with a build of their own (S + `JAK_DIRECT=1 JAK_QA_PICKUPS=1`).
+
 **Changed after the fourth run (Dec 23, 17:06Z, `E:\jak-64966-run4\REPORT.md`).**
 Run 4 built `8082c0b` (with the gs_submits rename in its copy). These commits act on what it found, so the next run builds
 the branch head, with builds A to Q as below and two more:

@@ -186,6 +186,30 @@ gk_catch_new_wrap:
 	pop {r4, r5, pc}
 	.size gk_catch_new_wrap, .-gk_catch_new_wrap
 
+@ State handlers that run the game's own handler, then give the handle it
+@ keeps its process id back (gk_source_keep_target in gklite.c). GOAL calls
+@ them with the process in r9 and the handle's lower word in r0; sp may be
+@ 4-aligned there, C wants 8.
+	.global gk_notice_blue_enter
+	.type gk_notice_blue_enter, %function
+gk_notice_blue_enter:
+	push {r4, r5, r6, lr}
+	mov r4, r0
+	mov r6, sp
+	bic sp, sp, #7
+	mov r0, r9
+	bl gk_source_target_stock_handler	@ EE offset of the game's handler
+	add r5, r10, r0
+	mov r0, r4
+	blx r5
+	mov r5, r0
+	mov r0, r9
+	bl gk_source_keep_target
+	mov r0, r5
+	mov sp, r6
+	pop {r4, r5, r6, pc}
+	.size gk_notice_blue_enter, .-gk_notice_blue_enter
+
 @ gk_format_real_wrap -- PROPER-2 (Build 39). GOAL's calling
 @ convention passes up to 8 arguments in r0..r7; AAPCS C takes
 @ only r0..r3 in registers and the rest on the stack. format is

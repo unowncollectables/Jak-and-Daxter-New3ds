@@ -4606,6 +4606,68 @@ static uint32_t source_find_state(const char *type, const char *name)
 	return 0;
 }
 
+/* Blue eco pulls Orbs, eco and crates to Jak through a handle in their target
+ * field. notice-blue gets that handle as an argument, a call carries only its
+ * lower word (tools/opengoal/armv6-goalc-target.patch), and without the
+ * process id the game finds no one to fly to. Put the id back right after the
+ * game's own handler: enter for the collectables, which store it there, and
+ * trans for crates, whose code stores it before its first suspend. */
+extern void gk_notice_blue_enter(void);
+static uint32_t source_notice_eco, source_notice_crate;
+
+uint32_t gk_source_target_stock_handler(uint32_t self)
+{
+	return type_is_a(source_actor_word(self - 4u), gk_type_offset("crate")) ?
+	       source_notice_crate : source_notice_eco;
+}
+
+void gk_source_keep_target(uint32_t self)
+{
+	if (!source_actor_span(self, 356u))
+		return;
+	/* offsets of (-> crate target) and (-> eco-collectable target) */
+	const uint32_t at = self + (type_is_a(source_actor_word(self - 4u), gk_type_offset("crate")) ? 236u : 348u);
+	const uint32_t slot = source_actor_word(at);
+	if (source_actor_word(at + 4u))
+		return;
+	const uint32_t pid = gk_source_handle_pid(slot);
+	if (!pid)
+		return;
+	memcpy(gk_ee_base + at + 4u, &pid, sizeof pid);
+	static unsigned told;
+	if (told < 8u)
+	{
+		++told;
+		gk_logf("SOURCE blue eco pulls %s aid=%lu",
+		        gk_type_names[(source_actor_word(self - 4u) - GK_TYPE_OFF) / GK_TYPE_OBJSZ],
+		        (unsigned long)source_actor_word(source_actor_word(self + 48u) + 44u));
+	}
+}
+
+static void source_link_notice_blue(void)
+{
+	const uint32_t mine = (uint32_t)(uintptr_t)gk_notice_blue_enter - (uint32_t)(uintptr_t)gk_ee_base;
+	const uint32_t eco = source_find_state("eco-collectable", "notice-blue");
+	const uint32_t money = source_find_state("money", "notice-blue");
+	const uint32_t crate = source_find_state("crate", "notice-blue");
+	if (!eco || !money || !crate ||
+	    !source_linked_state_handler(source_actor_word(eco + 24u)) ||
+	    source_actor_word(eco + 24u) != source_actor_word(money + 24u) ||
+	    !source_linked_state_handler(source_actor_word(crate + 16u)) ||
+	    source_actor_word(eco + 24u) == GK_SYMTAB_OFF || source_actor_word(crate + 16u) == GK_SYMTAB_OFF)
+	{
+		gk_logf("SOURCE blue eco pull not linked: eco 0x%lx money 0x%lx crate 0x%lx",
+		        (unsigned long)eco, (unsigned long)money, (unsigned long)crate);
+		return;
+	}
+	source_notice_eco = source_actor_word(eco + 24u);
+	source_notice_crate = source_actor_word(crate + 16u);
+	memcpy(gk_ee_base + eco + 24u, &mine, sizeof mine);
+	memcpy(gk_ee_base + money + 24u, &mine, sizeof mine);
+	memcpy(gk_ee_base + crate + 16u, &mine, sizeof mine);
+	gk_logf("SOURCE blue eco pull linked: Orbs, eco and crates keep who pulls them");
+}
+
 static void source_link_late_parent_states(void)
 {
 	unsigned changed = 0, same = 0, bad = 0;
@@ -4676,6 +4738,7 @@ void gk_run_top_level(void)
 	else
 		gk_logf("SOURCE original special-contents-die transition failed validation");
 	source_link_late_parent_states();
+	source_link_notice_blue();
 	gk_logf("GK top-level ran fv=0x%lx", (unsigned long)fv);
 }
 
