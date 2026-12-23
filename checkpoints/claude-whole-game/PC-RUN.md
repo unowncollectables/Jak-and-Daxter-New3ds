@@ -1,8 +1,36 @@
 # PC run of the whole-game branch (Natespc, Azahar only)
 
-**Source commit to build:** `d81aef5` on `claude/jak-whole-game-renderer`,
+**Source commit to build:** `707d10b` on `claude/jak-whole-game-renderer`,
 tree `source-64966`. If the branch head has moved past it, build this commit
 anyway unless this file says otherwise.
+
+**Changed after the second run (Dec 23, 06:23Z, `RUN2\REPORT.md`).** Run 2
+built `d81aef5`. These commits act on what it found, so the next run builds
+`707d10b`:
+
+| Commit | Fixes or adds |
+|---|---|
+| `05e43a3` | `build-inputs.sha256` matches the branch again (run 2 had to refresh 8 lines in its copy) |
+| `514efbc` | the black ground in A to C: `build.sh` turns on the game's time of day with the ground (`JAK_BG3` now needs it), and moves 8 MB from the heap to linear memory (`JAK_LINEAR_EXTRA_MB=8`), as run 2's extra L build did |
+| `39d93a9` | `JAK_BG3_VIS` (off): the ground culled with the level's own visibility data |
+| `e9f2b5b`, `541b63b` | the shadow stop in F: `SHADOW inputs ...` and `MIPS2C stack low ...` lines |
+| `4b887c9` | `TAILPERF` and `MIPS2CPERF` lines after each `TRAINPERF`: where G's ~148 ms of game code goes |
+| `f534d62` | the `MERC` line splits `bad` into `bad_parse` and `bad_bones`, adds `hero_bits`; `MERC request ...` lines name each request of the first six frames |
+| `19c69a0` | `JAK_BG3_HUB` (off): Sandover and the Beach from `village1.bg3` and `beach.bg3` with the game's own actors |
+| `f672ee4` | `JAK_DIRECT` (off): the game's HUD text, menus and subtitles in the native picture |
+
+Builds A to L stay as in section 5 (A now includes the two `build.sh`
+changes). Then three more, each on top of L:
+
+| Build | Switches added to L | What it should show |
+|---|---|---|
+| M | `JAK_DIRECT=1` | the HUD's numbers, pause menu text and subtitles over the picture |
+| N | `JAK_BG3_VIS=1` | the same picture with fewer ground triangles (`BG3 ... tris_per_frame=`) |
+| O | `JAK_BG3_HUB=1` | Sandover and the Beach from their level files, with the game's villagers and objects |
+
+Lines to bring back as well as section 7's: `TAILPERF`, `MIPS2CPERF`,
+`SHADOW inputs`, `MIPS2C stack low`, `MERC` (with `bad_parse`, `bad_bones`,
+`hero_bits`), `MERC request`, `BG3 vis`, `DIRECT`.
 
 **Changed after the first run (Dec 23, 03:00Z).** The first run built
 `2d2a2bd`; its report is `RUN\REPORT.md`. These commits fix what stopped it,
