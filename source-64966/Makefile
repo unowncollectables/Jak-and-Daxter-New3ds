@@ -171,6 +171,10 @@ endif
 ifeq ($(JAK_JOINT_MATH),1)
 CFLAGS += -DJAK_JOINT_MATH=1
 endif
+# JAK_TITLE_GAME: the title from the game's own levels, camera and actors
+ifeq ($(JAK_TITLE_GAME),1)
+CFLAGS += -DJAK_TITLE_GAME=1
+endif
 # JAK_BG3_BOTH: both levels the game holds are loaded and drawn
 ifeq ($(JAK_BG3_BOTH),1)
 CFLAGS += -DJAK_BG3_BOTH=1

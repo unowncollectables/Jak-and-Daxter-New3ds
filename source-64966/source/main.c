@@ -12218,7 +12218,12 @@ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
 			bottomUiPresent();
 		}
 #endif
-		if (hud && !title_presented)
+#if JAK_TITLE_GAME
+		static bool title_drawn; /* the title's own picture is up: no boot text over it */
+#else
+		const bool title_drawn=false;
+#endif
+		if (hud && !title_presented && !title_drawn)
 			gk_call1((const void*)(gk_ee_base + hud), ee, 0, symtab, 0);
         const u64 dispatch_tick=svcGetSystemTick();
 		if(title_presented){
@@ -12231,7 +12236,16 @@ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
             source_opening_end_c_release();
             source_open_restore_target_post(scoped,pid,old_post);
         }
+#if JAK_TITLE_GAME
+		else{
+            /* the draw hook from the title's first frame on */
+            const uint32_t native_draw_hook=source_training_begin_native_draw_tail();
+            gk_call1(kdisp, ee, 0, symtab, 0);
+            source_training_end_native_draw_tail(native_draw_hook);
+        }
+#else
 		else gk_call1(kdisp, ee, 0, symtab, 0);
+#endif
         const u64 dispatch_elapsed=svcGetSystemTick()-dispatch_tick;
         source_training_dispatch_work=title_presented?dispatch_elapsed:0;
         if (!source_card_installed && title_presented && gk_install_native_card_reader())
@@ -12271,7 +12285,13 @@ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
        place of the track-file cameras and baked stages; the B/C path's
        idle clean-up still runs. The opening's voice waits for a first
        picture of its part, which the general path's frame now is. */
+#if JAK_TITLE_GAME
+    const bool authored=false;
+    source_title_game_tick(atwait,ee,symtab);
+    (void)source_render_startup_picture;
+#else
     const bool authored=source_render_startup_picture(atwait,ee,symtab);
+#endif
     (void)source_render_opening_a;(void)source_render_opening_bc;
     if(!authored){
         source_d2_async_reap(!gk_source_intro_owns_level_boundaries());
@@ -12289,6 +12309,10 @@ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
 #if JAK_OPENING_GAME
         if(gameplay&&gk_source_intro_owns_level_boundaries())
             for(unsigned part=0;part<6u;++part)gk_source_opening_picture_submitted(part,0u);
+#endif
+#if JAK_TITLE_GAME
+        title_drawn=gameplay;
+        if(gameplay)source_title_game_drawn();
 #endif
         if(!gameplay||source_world_id!=1){source_training_previous_work=0;guide_leave();}
 #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE

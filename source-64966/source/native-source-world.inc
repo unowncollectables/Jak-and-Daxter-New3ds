@@ -1080,6 +1080,9 @@ static const char *const source_bg3_levels[]={
 #if JAK_BG3_HUB
     ,"village1","beach"
 #endif
+#if JAK_TITLE_GAME
+    ,"title"
+#endif
     };
 enum { SOURCE_BG3_LEVELS=sizeof source_bg3_levels/sizeof *source_bg3_levels };
 static unsigned source_bg3_level_index(u32 sym)
@@ -1137,6 +1140,12 @@ static void source_bg3_prefetch_poll(void)
 #endif
 #ifndef JAK_OPENING_GAME
 #define JAK_OPENING_GAME 0
+#endif
+#ifndef JAK_TITLE_GAME
+#define JAK_TITLE_GAME 0
+#endif
+#if JAK_TITLE_GAME && !(JAK_OPENING_GAME && JAK_BG3_BOTH && JAK_DIRECT)
+#error JAK_TITLE_GAME needs JAK_OPENING_GAME, JAK_BG3_BOTH and JAK_DIRECT
 #endif
 #if JAK_OPENING_GAME
 bool gk_source_intro_owns_level_boundaries(void);
@@ -1244,6 +1253,25 @@ static void source_target_continue_watch(u32 actor,u32 level)
             source_vs_span(group,40u)&&source_vs_word(group+20u)!=GK_SYMTAB_OFF?"#t":"#f",
             source_vs_span(group,40u)&&source_vs_word(group+36u)!=GK_SYMTAB_OFF?"#t":"#f");
 }
+#if JAK_TITLE_GAME
+static bool source_title_level(u32 lv)
+{
+    return source_vs_span(lv,20u)&&source_vs_word(lv)==source_lv_symbol("title")&&
+           source_vs_word(lv+16u)==source_lv_symbol("active");
+}
+/* Before the title's camera has put the target in a level its
+ * current-level is #f or 0; the title is then the one level there is. */
+static u32 source_title_or_own_level(u32 own)
+{
+    if(source_vs_span(own,48u)&&own!=GK_SYMTAB_OFF)return own;
+    const u32 group=gk_sym_value("*level*"),lt=gk_type_offset("level");
+    for(u32 j=0;lt&&j<2u;++j){
+        const u32 lv=group+0x60u+0xa30u*j;
+        if(source_vs_span(lv,48u)&&source_vs_word(lv-4u)==lt&&source_title_level(lv))return lv;
+    }
+    return own;
+}
+#endif
 #if JAK_BG3_BOTH
 /* The other of the game's two levels (level0, level1), when it is active
  * and the port has its BG3 file; both are in the game's own order in
@@ -1287,6 +1315,11 @@ static bool source_render_world(float t)
 {
     if(!gk_ee_base||!boot_target)return false;
     const u32 actor=gk_sym_value("*target*");
+#if JAK_TITLE_GAME
+    const u32 own_level=source_title_or_own_level(source_vs_word(actor+472));
+#else
+    const u32 own_level=source_vs_word(actor+472);
+#endif
     const u32 info=gk_sym_value("*game-info*");
     /* Stay out of the original title and cinematic camera path. */
     if(!source_vs_span(actor,476)||source_vs_word(info)!=source_lv_symbol("play"))return false;
@@ -1294,9 +1327,9 @@ static bool source_render_world(float t)
     source_bg3_prefetch_poll();
 #endif
 #if JAK_OPENING_GAME
-    const u32 level=source_camera_level(source_vs_word(actor+472));
+    const u32 level=source_camera_level(own_level);
 #else
-    const u32 level=source_vs_word(actor+472);
+    const u32 level=own_level;
 #endif
     source_target_continue_watch(actor,source_vs_word(actor+472));
 #if JAK_BG3_BOTH
@@ -1556,6 +1589,9 @@ source_scene_ready:
             native_training_view?native_up[1]:0.f,native_training_view?native_up[2]:0.f);
 #endif
     unsigned show=source_hero_state(actor);
+#if JAK_TITLE_GAME
+    if(source_title_level(level))show=0; /* the title's own Jak and Daxter are merc requests */
+#endif
     uint32_t warp_draw=0;
     if(source_original_warp_draw(actor,&warp_draw)&&(source_vs_word(warp_draw)&SOURCE_WARP_DRAW_HIDDEN))show=0;
     source_hero_motion_live(show,player,actor);

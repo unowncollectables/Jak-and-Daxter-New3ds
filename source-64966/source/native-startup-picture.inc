@@ -317,6 +317,32 @@ static bool source_render_startup_pose(unsigned seq,uint32_t tick,bool title_wai
     return true;
 }
 
+#if JAK_TITLE_GAME
+/* Stand-in 1: the title, from the company logo to the flyover behind PRESS
+ * START, is the game's own: its spooled animations' camera joint, its logo
+ * and character models (title.bg3), Sandover's ground when the game
+ * displays it, its text and menu (JAK_DIRECT), all through
+ * source_render_world. What stays here is the port's bottom-screen copy of
+ * the menu and the start of each animation's sound with its first picture. */
+static void source_title_game_tick(uint32_t atwait,const void *ee,uint32_t symtab)
+{
+    const uint32_t progress=gk_sym_value("*progress-process*");
+    if(!progress||progress==GK_SYMTAB_OFF||!atwait)return;
+    if(gk_call1((const void*)(gk_ee_base+atwait),ee,0,symtab,0))(void)gk_source_title_progress_panel();
+}
+static void source_title_game_drawn(void)
+{
+    static unsigned last=~0u;
+    unsigned seq;uint32_t tick;
+    if(!gk_source_startup_position(&seq,&tick))return;
+    gk_source_startup_audio_frame_submitted(seq);
+    if(seq!=last){
+        last=seq;
+        gk_logf("TITLE %s drawn from the game's own levels, tick=%lu",startup_scene_names[seq],(unsigned long)tick);
+    }
+}
+#endif
+
 static bool source_render_startup_picture(uint32_t atwait,const void *ee,uint32_t symtab)
 {
     if(source_coast_ahead.discard)source_coast_prefetch_discard(false);
