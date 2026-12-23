@@ -1183,6 +1183,34 @@ static u32 source_camera_level(u32 own)
     return own;
 }
 #endif
+/* Jak held in the game's target-continue state (target-death.gc), which
+ * waits after a load for each continue level to turn active and then,
+ * while the level has vis data and *level* vis? is set, for its
+ * all-visible? to leave 'loading, which only the camera's update-vis!
+ * does once the VIS string for the camera's leaf has been read. Run 3's
+ * Beach (a jump save) never let Jak move; this says which wait holds him:
+ * every 300 frames he spends in that state, his level's all-visible?,
+ * inside-boxes? and vis-info, and *level* vis? and play?. */
+static void source_target_continue_watch(u32 actor,u32 level)
+{
+    static u32 resume,frames;
+    if(!resume)resume=gk_sym_value("target-continue");
+    if(!resume||resume==GK_SYMTAB_OFF)return;
+    if(source_vs_word(actor+52u)!=resume&&source_vs_word(actor+72u)!=resume){frames=0;return;}
+    if(frames++%300u!=0u||!source_vs_span(level,440u))return;
+    const u32 group=gk_sym_value("*level*");
+    const u32 av=source_vs_word(level+392u);
+    const char *avs=av==source_lv_symbol("loading")?"loading":av==GK_SYMTAB_OFF?"#f":"#t";
+    gk_logf("TARGET in target-continue frames=%lu level=%08lx status=%s all-visible=%s inside-boxes=%s "
+            "force-all-visible=%s vis-info0=%08lx vis-self=%ld level-vis=%s level-play=%s",
+            (unsigned long)frames,(unsigned long)level,
+            source_vs_word(level+16u)==source_lv_symbol("active")?"active":"not-active",avs,
+            source_vs_word(level+368u)==GK_SYMTAB_OFF?"#f":"#t",
+            source_vs_word(level+396u)==GK_SYMTAB_OFF?"#f":"#t",
+            (unsigned long)source_vs_word(level+404u),(long)(int32_t)source_vs_word(level+436u),
+            source_vs_span(group,40u)&&source_vs_word(group+20u)!=GK_SYMTAB_OFF?"#t":"#f",
+            source_vs_span(group,40u)&&source_vs_word(group+36u)!=GK_SYMTAB_OFF?"#t":"#f");
+}
 static bool source_render_world(float t)
 {
     if(!gk_ee_base||!boot_target)return false;
@@ -1198,6 +1226,7 @@ static bool source_render_world(float t)
 #else
     const u32 level=source_vs_word(actor+472);
 #endif
+    source_target_continue_watch(actor,source_vs_word(actor+472));
     if(!source_vs_span(level,48)||source_vs_word(level+16)!=source_lv_symbol("active"))return false;
     const u32 level_name=source_vs_word(level), village=source_lv_symbol("village1"),
         beach=source_lv_symbol("beach"), training=source_lv_symbol("training");

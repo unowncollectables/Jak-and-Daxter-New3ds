@@ -620,7 +620,14 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
         gk_logf("SOURCE Training original draw context pp=%lx actors=%lx send=%lx free=%lx",
                 (unsigned long)pp,(unsigned long)actors,(unsigned long)send,(unsigned long)release);
     }
+#if JAK_BG3_HUB
+    /* With the Beach drawn as every later level is (its file, the game's
+       actors), its births are the game's too, as at Sandover and Jungle:
+       not only crates, Orbs and eco. */
+    const bool beach=false;
+#else
     const bool beach=source_vs_word(level)==source_lv_symbol("beach");
+#endif
     if(training)guide_touch(level,list);
     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+send),gk_ee_base,pp,symtab,list);
     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+release),gk_ee_base,pp,symtab,list);
