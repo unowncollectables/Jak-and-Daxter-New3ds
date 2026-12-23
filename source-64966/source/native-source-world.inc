@@ -1152,13 +1152,22 @@ bool gk_source_intro_owns_level_boundaries(void);
 #if !JAK_GAME_CAMERA || !JAK_BG3_HUB
 #error JAK_OPENING_GAME needs JAK_GAME_CAMERA and JAK_BG3_HUB
 #endif
-/* The level whose ground to draw: the game draws every active level, the
- * port one level file at a time (misty.bg3 alone is 47.5 MB). Jak's own
- * level while the game's camera is inside its bsp's bounding sphere;
- * otherwise the other active level whose sphere holds the camera (the
- * opening's Misty shots, with Jak still in Sandover); otherwise Jak's. The
- * spheres and the camera are the game's (bsp-header bsphere, drawable +16,
- * and *math-camera* trans, both in game units). */
+/* The level whose ground comes first when the game's two levels are not both
+ * in memory. The game draws a level only while its display? (+372) is not #f,
+ * special or special-vis (drawable-tree-array's draw method), so a level it
+ * shows goes before one it only holds: through the first part of the opening
+ * Jak already stands at Misty, which is loaded and not shown yet, and the
+ * picture is Sandover. Of two shown levels it is Jak's own while the game's
+ * camera is inside its bsp's bounding sphere, otherwise the one whose sphere
+ * holds the camera, otherwise Jak's. The spheres and the camera are the
+ * game's (bsp-header bsphere, drawable +16, and *math-camera* trans, both in
+ * game units). */
+static bool source_level_displayed(u32 lv)
+{
+    if(!source_vs_span(lv,440u))return false;
+    const u32 d=source_vs_word(lv+372u);
+    return d&&d!=GK_SYMTAB_OFF&&d!=source_lv_symbol("special")&&d!=source_lv_symbol("special-vis");
+}
 static bool source_level_holds_camera(u32 lv,const float cam[3])
 {
     if(!source_vs_span(lv,48u))return false;
@@ -1173,23 +1182,27 @@ static bool source_level_holds_camera(u32 lv,const float cam[3])
 }
 static u32 source_camera_level(u32 own)
 {
+    const u32 group=gk_sym_value("*level*"),lt=gk_type_offset("level"),active=source_lv_symbol("active");
     const u32 c=gk_sym_value("*math-camera*");
     float cam[3];
-    if(!source_vs_span(c,860u)||!source_vs_vector(c+844u,cam))return own;
-    if(source_level_holds_camera(own,cam))return own;
-    const u32 group=gk_sym_value("*level*"),lt=gk_type_offset("level"),active=source_lv_symbol("active");
+    const bool have_cam=source_vs_span(c,860u)&&source_vs_vector(c+844u,cam);
+    const bool own_shown=source_level_displayed(own);
     if(!lt||!source_vs_span(group,4u))return own;
+    if(own_shown&&(!have_cam||source_level_holds_camera(own,cam)))return own;
     const u32 n=source_vs_word(group);
     if(!n||n>3u)return own;
-    for(u32 j=0;j<n;++j){
+    for(u32 j=0;j<n&&j<2u;++j){
         const u32 lv=group+0x60u+0xa30u*j;
         if(lv==own||!source_vs_span(lv,48u)||source_vs_word(lv-4u)!=lt||source_vs_word(lv+16u)!=active)continue;
-        if(source_level_holds_camera(lv,cam)){
-            static u32 logged;
-            if(logged!=lv){logged=lv;gk_logf("SOURCE camera level %08lx (Jak's %08lx): the camera is inside its bounds",
-                                             (unsigned long)lv,(unsigned long)own);}
-            return lv;
+        if(!source_level_displayed(lv)||(own_shown&&!source_level_holds_camera(lv,cam)))continue;
+        static u32 logged;
+        if(logged!=lv){
+            logged=lv;
+            gk_logf("SOURCE camera level %s (Jak's %s, %s)",gk_symbol_name(source_vs_word(lv)),
+                    source_vs_span(own,4u)?gk_symbol_name(source_vs_word(own)):"none",
+                    own_shown?"shown, but the camera is in the other":"not shown");
         }
+        return lv;
     }
     return own;
 }
@@ -1289,6 +1302,7 @@ static u32 source_other_level(u32 own,const char **name)
     }
     return 0;
 }
+#if !JAK_OPENING_GAME
 /* The game draws a level's ground unless its display? (+372) is #f,
  * special or special-vis (drawable-tree-array's draw method). */
 static bool source_level_displayed(u32 lv)
@@ -1297,6 +1311,7 @@ static bool source_level_displayed(u32 lv)
     const u32 d=source_vs_word(lv+372u);
     return d&&d!=GK_SYMTAB_OFF&&d!=source_lv_symbol("special")&&d!=source_lv_symbol("special-vis");
 }
+#endif
 /* Which level's file has the ground Jak stands on: logged when the pair of
  * levels changes and every 1800 frames. */
 static void source_ground_watch(const float player[3])
@@ -1591,6 +1606,11 @@ source_scene_ready:
     unsigned show=source_hero_state(actor);
 #if JAK_TITLE_GAME
     if(source_title_level(level))show=0; /* the title's own Jak and Daxter are merc requests */
+#endif
+#if JAK_OPENING_GAME && JAK_MERC
+    /* The opening's people, Jak among them, are the game's merc requests;
+       where the game does not ask for him he is not in the shot. */
+    if(gk_source_intro_owns_level_boundaries())show=0;
 #endif
     uint32_t warp_draw=0;
     if(source_original_warp_draw(actor,&warp_draw)&&(source_vs_word(warp_draw)&SOURCE_WARP_DRAW_HIDDEN))show=0;

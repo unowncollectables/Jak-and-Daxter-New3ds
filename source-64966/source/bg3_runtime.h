@@ -8,7 +8,8 @@
 #include "bg3_format.h"
 
 /* Checks every table and offset in a whole file held in memory. Returns 0 on
- * success, or a short reason. Nothing is trusted until this passes. */
+ * success, or a short reason. Nothing is trusted until this passes. Only the
+ * first front_size bytes are read; size is the whole file's. */
 const char *bg3_validate(const uint8_t *file, size_t size);
 
 /* Bits a texel in a BG3_TEX_ format. */

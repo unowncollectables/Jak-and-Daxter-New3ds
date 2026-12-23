@@ -2,19 +2,23 @@
 
 **Run 7: build the branch head (the merge of the levels, pickups and music, and speed branches, after run 6) on
 `claude/jak-whole-game-renderer`, tree `source-64966`.** First remake every level file with the new converter
-(`tools/bg3/make-bg3.sh`, which passes `--report`): BG3 version 8 (`394aa08`) keeps the game's own texels unless two
-levels would not fit in memory together, and the loader refuses older `.bg3` files. Set `FREE_MB` to the linear
-memory free before the first level, in MB: the `linear_free=` figure of the first `BG3 memory` line in run 6's log
-(60 if there is none). Keep the script's whole output in `logs/`: each changed texture with its format, size and
+(`tools/bg3/make-bg3.sh`, which passes `--report`): BG3 version 9 keeps the game's own texels unless two
+levels would not fit in memory together, and the loader refuses older `.bg3` files. Leave `FREE_MB`
+unset: its default, 58, is in MiB and already comes from run 6's log (60,507,776 bytes free after GAME.bg3 is 57.7 MiB, plus the
+2 MiB more that V and W move to linear memory, less what else loads). Keep the script's whole output in `logs/`: each changed texture with its format, size and
 difference, and whether each pair of levels fits.
 
 | Build | Switches | Places | What it should show |
 |---|---|---|---|
-| V | T + `JAK_BG3_BOTH=1 JAK_BG3_PREFETCH=1 JAK_BG3_VIS=1 JAK_LINEAR_EXTRA_MB=12` | Beach, Sandover, Jungle, New Game to Geyser Rock | both levels the game holds loaded and drawn (`BG3 both`), the Beach's ground under its sea (`BG3 ground under`), Jak free to move |
+| V | T + `JAK_BG3_BOTH=1 JAK_BG3_PREFETCH=1 JAK_BG3_VIS=1 JAK_LINEAR_EXTRA_MB=10` | Beach, Sandover, Jungle, New Game to Geyser Rock | both levels the game holds loaded and drawn (`BG3 both`), the Beach's ground under its sea (`BG3 ground under`), Jak free to move |
 | W | V + `JAK_GAME_CAMERA=1 JAK_OPENING_GAME=1 JAK_DIRECT=1 JAK_TITLE_GAME=1` | the title (idle), New Game (the whole opening) | the title from the game's own levels, camera, actors and menu (`TITLE`); the opening with its actors, light and sea (`LEVELS`, no `SOURCE opening camera empty`) |
 | X | T + `JAK_DIRECT=1 JAK_QA_PICKUPS=1` | as `PICKUPS-MUSIC-RUN.md` says | crates, Orbs, Scout Flies, eco and the HUD counts outside Geyser Rock, the warp at its own speed, music; `JAK_QA_PICKUPS` is a test switch and never goes in the final build |
 | R | L + `JAK_OCEAN_TEX_GPU=1` (as before) | New Game to Geyser Rock, Sandover, Beach | the sea texture from the GPU no longer black: `OCEANGPU check` near 0 the right way up |
 | Y | R + `JAK_FAST_CHAIN=1 JAK_LAZY_UPLOAD=1` | the same as R | the same pictures as R, with a lower frame time (`TAILPERF`, `GSPERF`) |
+
+`JAK_LINEAR_EXTRA_MB` is 10 in V and W, not 12: in run 6's opening the app heap had 4.8 MB it never used, and 12 would have taken 4.2 of it.
+If the last lines of `make-bg3.sh` say a pair does not fit, or is not held together, run anyway: that pair is drawn one level at a time (`BG3 both: ... is NOT drawn beside ...`).
+
 
 Two more builds for the levels' own code (`JAK_LEVEL_CODE`, merged in `4f3d4b7`, see `LEVEL-CODE-RUN.md`). First, once,
 on the PC: `OUT=<the SD card's jak3ds folder> ARM_AS=$DEVKITARM/bin/arm-none-eabi-as sh tools/level-code/make-level-code.sh`,
@@ -27,8 +31,14 @@ which writes `LEVELS.GKM` (about 5 MB; the game's code, never committed). It nee
 
 For a console later: making the loaded code runnable uses `svcControlProcessMemory` (in the title's allowed calls) and svc 0x94, which is Luma3DS's (and Azahar's) own instruction-cache call, not the stock kernel's; check it on a console with Luma before the final build turns `JAK_LEVEL_CODE` on.
 
-Lines to bring back as well as run 6's: `LEVELCODE`, `SOURCE level actor born`, `SOURCE actor type not in this build`, `BG3 both`, `BG3 ground under`, `TITLE`, `LEVELS`, `SOURCE opening camera empty`,
-`SKY render-sky-tng bytes=`, `JOINTS`, `MERC hero matrices`, `SHADOW frames`, and those `PICKUPS-MUSIC-RUN.md` names; for R and Y,
+In the emulator the `LEVELCODE loaded code runs` line says `executable=emulator`; only a console says `executable=yes`, and the final build's console run has to show that before `JAK_LEVEL_CODE` stays on. `JAK_LINEAR_EXTRA_MB=10` fits Z1 too: the levels' code goes into the game's own memory, and while a level loads it takes one object's size of app heap at a time.
+
+Video memory: with `JAK_BG3_BOTH` the loader keeps 1.25 MB of VRAM free for what is made later (the sea's GPU texture, at most 8 targets of 128 by 128 with their smaller levels, about 0.7 MB, and the heat haze's 0.5 MB copy of the picture). Geyser Rock's own textures (`ASTRAEXP`) take 3.4 MB of VRAM and keep it after you leave, so by the New Game path little VRAM may be left for the next levels: compare the `in VRAM` and `stay in linear memory` lines at Sandover and the Beach in V (by New Game) with W (by the title).
+
+Close pictures in every build that reaches them: the place beside Jak where the pale wedge was (Sandover and the Beach), Jak's and Daxter's faces, and Jak in the middle of a jump.
+
+Lines to bring back as well as run 6's: `SOURCE camera level`, every `BG3 memory` line, `BG3 ... in VRAM, vram_free=`, `BG3 ... stay in linear memory`, `ASTRAEXP`, `BG3 both` (with any `is NOT drawn beside`), `BG3 ground under`, `TITLE`, `LEVELS`, `SOURCE opening camera empty`,
+`LEVELCODE`, `SOURCE level actor born`, `SOURCE actor type not in this build`, `SKY render-sky-tng bytes=`, `JOINTS`, `MERC hero matrices`, `SHADOW frames`, and those `PICKUPS-MUSIC-RUN.md` names; for R and Y,
 `GSPERF`, `TRAINPERF`, `TAILPERF`, `OCEANGPU check` (near 0) and `screen_dropped` (0).
 Pictures: the Beach and Sandover in V, the title and the opening's shots in W; in R and Y side by side, the sea, the sky,
 the HUD text and Jak's eyes.

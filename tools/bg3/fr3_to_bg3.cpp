@@ -36,7 +36,7 @@ extern "C" {
 #include "bg3_runtime.h"
 }
 
-static_assert(sizeof(Bg3Header) == 80, "header layout");
+static_assert(sizeof(Bg3Header) == 84, "header layout");
 static_assert(sizeof(Bg3Texture) == 20, "texture layout");
 static_assert(sizeof(Bg3Vertex) == 16, "vertex layout");
 static_assert(sizeof(Bg3Segment) == 28, "segment layout");
@@ -1228,13 +1228,13 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
   o.put(&h, sizeof h);
 
   std::vector<Bg3Texture> texs;
+  std::vector<TexChoices> made(lev.textures.size());
   uint64_t tex_bytes = 0;
   const auto uses = texture_uses(lev, tie_geos);
   {
     // the block search is slow, so textures are done side by side
     const size_t n = lev.textures.size();
     const bool compress = g_texture_bytes != UINT64_MAX;
-    std::vector<TexChoices> made(n);
     std::vector<std::string> error(n);
     std::atomic<size_t> next{0};
     auto work = [&] {
@@ -1258,8 +1258,7 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
       t.fmt = way.fmt;
       t.alpha_max = way.alpha_max;
       t.combo_id = lev.textures[i].combo_id;
-      t.data = o.put_vec(way.data, 128);
-      t.size = (uint32_t)way.data.size();
+      t.size = (uint32_t)way.data.size();  // its data goes last, below
       texs.push_back(t);
       tex_bytes += t.size;
     }
@@ -1408,6 +1407,14 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
   hp->num_merc_models = (uint32_t)mercs.size();
   hp->merc_model_table = mt;
   hp->wind_table = wst;
+  o.align(128);
+  const uint32_t front = o.pos();
+  for (size_t i = 0; i < made.size(); i++) {
+    const uint32_t at = o.put_vec(made[i].way[made[i].pick].data, 128);
+    reinterpret_cast<Bg3Texture*>(o.b.data() + tt)[i].data = at;
+  }
+  hp = reinterpret_cast<Bg3Header*>(o.b.data());
+  hp->front_size = front;
   hp->file_size = o.pos();
   if (report)
     printf("level=%s textures=%zu texture_bytes=%llu trees=%zu file_bytes=%u\n", name.c_str(),
@@ -1440,7 +1447,7 @@ int main(int argc, char** argv) {
                       "in.fr3 --sizes | --self-test\n");
       return 2;
     }
-    // for budget.py: what the level takes with the game's own texels
+    // for budget.py: what the level takes, with the game's own texels
     const bool sizes = !strcmp(argv[2], "--sizes");
     bool report = false;
     for (int i = 3; i < argc; i++) {
@@ -1468,8 +1475,11 @@ int main(int argc, char** argv) {
         for (uint32_t i = 0; i < ws->num_trees; i++)
           colours += BG3_AT(out.data(), Bg3WindTree, ws->trees)[i].num_verts * 4u;
       }
-      printf("%s %llu %llu %llu\n", h->level, (unsigned long long)(out.size() - tex), (unsigned long long)colours,
-             (unsigned long long)tex);
+      g_texture_bytes = 0;  // and the least its textures can be brought to
+      const auto small = convert_level(lev, lev.level_name.empty() ? name : lev.level_name, false, 1);
+      const uint64_t least = tex - (out.size() - small.size());
+      printf("%s %llu %llu %llu %llu\n", h->level, (unsigned long long)(out.size() - tex),
+             (unsigned long long)colours, (unsigned long long)tex, (unsigned long long)least);
       return 0;
     }
     FILE* f = fopen(argv[2], "wb");

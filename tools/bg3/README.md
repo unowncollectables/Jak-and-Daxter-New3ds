@@ -26,7 +26,7 @@ ISO=/path/to/jak1.iso OUT=/path/to/sd/jak3ds/bg3 sh tools/bg3/make-bg3.sh
 
 It builds jak-project at the pinned commit, runs OpenGOAL's extractor on the
 disc, runs the self-test, then converts every level. Never commit `.fr3` or
-`.bg3` files. The format is at version 8; files from an older converter are
+`.bg3` files. The format is at version 9; files from an older converter are
 refused by the game and have to be made again.
 
 ## Texture sizes
@@ -47,8 +47,8 @@ glows, textures under or in a shiny pass, and blended character textures.
 `--report` lists every texture that changed (name, format, size before and
 after, decibels from the original) and the totals for the ground, for
 characters and for both; the last lines of `make-bg3.sh` say for each pair
-whether it fits and by how much. `FREE_MB` is the memory the game logs as
-free before its first level; more of it means fewer changed textures.
+whether it fits and by how much. `FREE_MB` (58 MiB, see `budget.py`)
+is the memory the levels have; more of it means fewer changed textures.
 Vertices listed more than once with every value equal are stored once; no
 triangle changes.
 

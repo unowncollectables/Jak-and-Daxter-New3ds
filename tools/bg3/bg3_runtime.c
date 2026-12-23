@@ -23,11 +23,17 @@ const char *bg3_validate(const uint8_t *f, size_t size)
     if (h->tfrag3_version != BG3_TFRAG3_VERSION) return "built from another tfrag3 version";
     if (h->file_size != size) return "size mismatch";
     if (memchr(h->level, 0, sizeof h->level) == NULL) return "level name not terminated";
+    /* the textures' data comes last and is not read here, so that a level can
+       be checked with some of it elsewhere (the 3DS's VRAM) */
+    const size_t whole = size;
+    if (h->front_size < sizeof(Bg3Header) || h->front_size > size || h->front_size % 128u) return "front size";
+    size = h->front_size;
     if (!span_ok(size, h->texture_table, (uint64_t)h->num_textures * sizeof(Bg3Texture), 4))
         return "texture table";
     if (!span_ok(size, h->tree_table, (uint64_t)h->num_trees * sizeof(Bg3Tree), 4))
         return "tree table";
     const Bg3Texture *tx = bg3_textures(f);
+    uint64_t tex_end = size;
     for (uint32_t i = 0; i < h->num_textures; ++i) {
         const Bg3Texture *t = tx + i;
         if (t->fmt >= BG3_TEX_FORMATS || !t->alpha_max || t->w < 8 || t->h < 8 || t->w > 1024 || t->h > 1024 ||
@@ -40,7 +46,8 @@ const char *bg3_validate(const uint8_t *f, size_t size)
             want += (uint64_t)w * hh * bg3_tex_bits(t->fmt) / 8u;
             w /= 2; hh /= 2;
         }
-        if (want != t->size || !span_ok(size, t->data, t->size, 128)) return "texture data";
+        if (want != t->size || t->data < tex_end || !span_ok(whole, t->data, t->size, 128)) return "texture data";
+        tex_end = (uint64_t)t->data + t->size;
     }
     const Bg3Tree *tr = bg3_trees(f);
     for (uint32_t i = 0; i < h->num_trees; ++i) {
