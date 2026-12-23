@@ -1891,6 +1891,21 @@ int self_test() {
 
   merc_checks(back, bg);
   {
+    // a level checks out with its textures' data gone (the 3DS puts some of
+    // it in VRAM), and nothing else may lie past the front
+    const uint32_t front = bg3_header(bg.data())->front_size;
+    std::vector<uint8_t> cut(bg.begin(), bg.begin() + front);
+    CHECK(bg3_validate(cut.data(), bg.size()) == nullptr);
+    auto bad = cut;
+    reinterpret_cast<Bg3Header*>(bad.data())->front_size = front - 128;
+    CHECK(bg3_validate(bad.data(), bg.size()) != nullptr);
+    bad = bg;
+    auto* t = reinterpret_cast<Bg3Texture*>(bad.data() + bg3_header(bg.data())->texture_table);
+    std::swap(t[0].data, t[1].data);
+    const char* w = bg3_validate(bad.data(), bad.size());
+    CHECK(w && !strcmp(w, "texture data"));
+  }
+  {
     // a damaged mod table is refused before anything reads it
     const Bg3MercModel* mm = bg3_merc_models(bg.data());
     const Bg3MercModel& sm = mm[2];

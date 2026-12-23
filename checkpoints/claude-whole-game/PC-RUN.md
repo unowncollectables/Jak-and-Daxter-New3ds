@@ -2,7 +2,7 @@
 
 **Run 7: build the branch head (the merge of the levels, pickups and music, and speed branches, after run 6) on
 `claude/jak-whole-game-renderer`, tree `source-64966`.** First remake every level file with the new converter
-(`tools/bg3/make-bg3.sh`, which passes `--report`): BG3 version 8 (`394aa08`) keeps the game's own texels unless two
+(`tools/bg3/make-bg3.sh`, which passes `--report`): BG3 version 9 keeps the game's own texels unless two
 levels would not fit in memory together, and the loader refuses older `.bg3` files. Leave `FREE_MB`
 unset: its default, 58, is in MiB and already comes from run 6's log (60,507,776 bytes free after GAME.bg3 is 57.7 MiB, plus the
 2 MiB more that V and W move to linear memory, less what else loads). Keep the script's whole output in `logs/`: each changed texture with its format, size and
@@ -19,7 +19,7 @@ difference, and whether each pair of levels fits.
 `JAK_LINEAR_EXTRA_MB` is 10 in V and W, not 12: in run 6's opening the app heap had 4.8 MB it never used, and 12 would have taken 4.2 of it.
 If the last lines of `make-bg3.sh` say a pair does not fit, or is not held together, run anyway: that pair is drawn one level at a time (`BG3 both: ... is NOT drawn beside ...`).
 
-Lines to bring back as well as run 6's: `SOURCE camera level`, every `BG3 memory` line, `BG3 both`, `BG3 ground under`, `TITLE`, `LEVELS`, `SOURCE opening camera empty`,
+Lines to bring back as well as run 6's: `SOURCE camera level`, every `BG3 memory` line, `BG3 ... in VRAM, vram_free=`, `BG3 both`, `BG3 ground under`, `TITLE`, `LEVELS`, `SOURCE opening camera empty`,
 `SKY render-sky-tng bytes=`, `JOINTS`, `MERC hero matrices`, `SHADOW frames`, and those `PICKUPS-MUSIC-RUN.md` names; for R and Y,
 `GSPERF`, `TRAINPERF`, `TAILPERF`, `OCEANGPU check` (near 0) and `screen_dropped` (0).
 Pictures: the Beach and Sandover in V, the title and the opening's shots in W; in R and Y side by side, the sea, the sky,

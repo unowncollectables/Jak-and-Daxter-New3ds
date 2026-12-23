@@ -45,9 +45,15 @@ pairs.add(frozenset(('title', 'village1')))
 if len(pairs) < 19: sys.exit('budget.py: the level tables were not read')
 pairs = sorted(tuple(sorted(p)) for p in pairs if len(p) == 2 and p <= set(level))
 
+# With JAK_BG3_BOTH native-bg3.inc keeps textures in VRAM too: 6 MiB less the
+# screen's 0.75 and the 1.25 it leaves alone, less a little lost at the ends.
+VRAM = float(os.environ.get('VRAM_MB', '3.75')) * MB
+def alone(n):
+    """bytes one level's file may take (Geyser Rock uses VRAM for itself)"""
+    return free - 12 * MB + (0 if n == 'training' else VRAM)
 def room(a, b):
     """bytes the two files may take together, whichever loads first"""
-    return free - 6 * MB - max(level[a][2], level[b][2])
+    return free + VRAM - 6 * MB - max(level[a][2], level[b][2])
 
 for n in ('village1', 'beach', 'jungle', 'training', 'misty'):
     if n not in level: print(f'budget.py: no {n} among the levels', file=sys.stderr)
@@ -56,9 +62,9 @@ if check:
     size = {n: os.path.getsize(f'{check}/{level[n][0]}.bg3') for n in level}
     short = 0
     for n in sorted(level):
-        if size[n] > free - 12 * MB:
+        if size[n] > alone(n):
             short += 1
-            print(f'DOES NOT FIT alone: {n} {size[n] / MB:.1f} MiB of {free / MB - 12:.1f}')
+            print(f'DOES NOT FIT alone: {n} {size[n] / MB:.1f} MiB of {alone(n) / MB:.1f}')
     for a, b in pairs:
         left = room(a, b) - size[a] - size[b]
         short += left < 0
@@ -76,7 +82,7 @@ for p, left in spare.items():
         print(f'{p[0]} + {p[1]}: {-left / MB:.1f} MiB too large with everything compressed, not held together',
               file=sys.stderr)
 for n, (f, fixed, colours, tex, least) in sorted(level.items()):
-    may = free - 12 * MB - fixed
+    may = alone(n) - fixed
     for p, left in spare.items():
         if n in p and left >= 0:
             # each gets its least, then the rest by how much more it could use

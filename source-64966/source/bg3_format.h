@@ -15,7 +15,7 @@
 #include <stdint.h>
 
 #define BG3_MAGIC 0x00334742u /* "BG3\0" */
-#define BG3_VERSION 8u
+#define BG3_VERSION 9u
 #define BG3_MERC_MAX_BONES 13u /* bone slots one merc batch may use (PICA uniform budget) */
 #define BG3_TFRAG3_VERSION 43u
 #define BG3_MAX_SEGMENT_VERTS 65535u /* PICA index buffers are 16-bit */
@@ -65,6 +65,8 @@ typedef struct {
     uint32_t file_size;
     uint32_t num_merc_models, merc_model_table;  /* version 4: characters and objects */
     uint32_t wind_table;    /* version 5: Bg3WindSet, 0 = none */
+    uint32_t front_size;    /* version 9: everything but the textures' data ends
+                             * here; that data follows, in the table's order */
 } Bg3Header;
 
 typedef struct {
