@@ -150,6 +150,14 @@ uint32_t gk_dgo_find_linked_type(const char *name)
     return 0;
 }
 
+/* The name of a type that only a level's data named, for logs. */
+const char *gk_dgo_type_name(uint32_t off)
+{
+    for(int i=0;i<intern_type_count;++i)
+        if(intern_types[i].type_off==off)return intern_types[i].name;
+    return "?";
+}
+
 static uint32_t type_off_intern(const char* name, int* created)
 {
 	*created = 0;

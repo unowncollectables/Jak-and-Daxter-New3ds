@@ -47,8 +47,8 @@ typedef struct GkMusTrack {
     const uint8_t *start, *ptr, *end;
     uint8_t status;
     uint32_t tempo, ppq;
-    uint64_t due;       /* sum of delta * tempo * 240, the next event's time */
-    uint64_t now;       /* ticks * 1000000 * ppq */
+    uint32_t countdown; /* 240 Hz ticks to the next event */
+    int32_t tick_error; /* carried rounding, in hundredths of a MIDI tick */
     int8_t repeats;
     uint8_t program[16];
     int8_t chanvol[16];
@@ -91,7 +91,7 @@ typedef struct {
 
 typedef struct {
     uint32_t notes, reverb_only, voices_peak, steals, bad_events, controllers_other, ame_ops, segments_started,
-        loops, decode_errors, ticks;
+        loops, decode_errors, ticks, cut;
 } GkMusStats;
 
 typedef struct {
@@ -118,7 +118,7 @@ void gk_mus_init(GkMusPlayer *p);
 /* snd_PlaySoundVolPanPMPB(bank, sound, vol, pan, 0, 0). False if the
  * sound is not a MIDI or adaptive-music sound of this bank. */
 bool gk_mus_play(GkMusPlayer *p, const GkMusBank *bank, unsigned sound, int vol, int pan);
-void gk_mus_stop(GkMusPlayer *p);   /* key every voice off, end every track */
+void gk_mus_stop(GkMusPlayer *p);   /* end every track and its voices */
 void gk_mus_kill(GkMusPlayer *p);   /* silence at once (bank going away) */
 void gk_mus_set_volpan(GkMusPlayer *p, int vol, int pan);
 void gk_mus_set_register(GkMusPlayer *p, unsigned reg, uint8_t value);

@@ -27,6 +27,21 @@ static void source_original_warp_draw_tick(uint32_t actor)
     /* Only the timer initialized by the retained original warp effect. */
     if(!remaining||remaining>authored||source_vs_word(draw+76)!=0x29u||
        (source_vs_word(draw)&SOURCE_WARP_DRAW_HIDDEN))return;
+#if JAK_MERC
+    /* The game's own draw-bones counts this timer down when the merc step
+     * runs it, and sends death-end itself. Counting here as well ended the
+     * warp in half its time. Only count for a frame it didn't. */
+    static uint32_t seen_draw;
+    static uint8_t seen_remaining;
+    const bool counted=seen_draw!=draw||remaining!=seen_remaining;
+    seen_draw=draw;
+    seen_remaining=remaining;
+    if(counted){
+        if(remaining==authored)
+            gk_logf("SOURCE warp draw timer=%u, counted down by the game's own draw",(unsigned)authored);
+        return;
+    }
+#endif
     static uint32_t pause_pc,send_pc,end_symbol;
     /* These are live GOAL identities. The manifest has both the original
        definition and a later process-safe redefinition of event dispatch. */
@@ -49,6 +64,9 @@ static void source_original_warp_draw_tick(uint32_t actor)
                 (unsigned)authored,(unsigned)next,(unsigned)(source_vs_word(draw)&255u),(unsigned long)response);
     }else{
         gk_ee_base[draw+72]=next;
+#if JAK_MERC
+        seen_remaining=next;
+#endif
         if(remaining==authored)
             gk_logf("SOURCE native warp draw started original timer=%u",(unsigned)authored);
     }

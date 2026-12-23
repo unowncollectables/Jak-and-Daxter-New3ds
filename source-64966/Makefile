@@ -93,6 +93,10 @@ endif
 ifeq ($(JAK_MERC),1)
 CFLAGS += -DJAK_MERC=1
 endif
+# test builds only: logs the way to the nearest pickups (QASEEK)
+ifeq ($(JAK_QA_PICKUPS),1)
+CFLAGS += -DJAK_QA_PICKUPS=1
+endif
 ifeq ($(JAK_LEVEL_ACTORS),1)
 CFLAGS += -DJAK_LEVEL_ACTORS=1
 endif

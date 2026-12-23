@@ -97,15 +97,23 @@ uint16_t gk_mus_note_pitch(int center_note, int center_fine, int note, int fine)
     return (uint16_t)v;
 }
 
-/* Equal-power pan over 0..179 half-degrees, as the library's table. */
-static int16_t pan_l[180], pan_r[180];
+/* The pan table the game's own overlord hands the library at start
+ * (InitSound_Overlord, snd_SetPanTable), not the library's equal-power
+ * default: from hard left (0) to the centre (90) the left side stays at
+ * full and the right rises from 0xc00 to full, and the other way round up
+ * to 180. A centred sound is at full volume on both sides. The table's
+ * second half (behind the listener) is never read: past 180 the library
+ * reads the first half with the sides swapped. */
+static int16_t pan_l[181], pan_r[181];
 static void pan_init(void)
 {
     if (pan_l[0]) return;
-    for (int i = 0; i < 180; ++i) {
-        const double a = (double)i * 3.14159265358979323846 / 360.0;
-        pan_l[i] = (int16_t)floor(16383.0 * cos(a) + 1e-9);
-        pan_r[i] = (int16_t)floor(16383.0 * sin(a) + 1e-9);
+    for (int i = 0; i <= 90; ++i) {
+        const int16_t rise = (int16_t)(i * 0x33ff / 0x5a + 0xc00);
+        pan_l[90 - i] = 0x3fff;
+        pan_l[180 - i] = rise;
+        pan_r[i] = rise;
+        pan_r[90 + i] = 0x3fff;
     }
 }
 
@@ -521,11 +529,21 @@ static bool read_vlq(const uint8_t **sp, const uint8_t *end, uint32_t *out)
     return false;
 }
 
+/* The library's own integer clock: a tick is 4166 us (1000000 / 240), the
+ * wait to the next event is rounded up to whole ticks and what that
+ * overshoots (in hundredths of a MIDI tick) is carried to the next one. */
 static void track_delta(GkMusTrack *t)
 {
+    enum { TICK_US = 1000000 / 240 };
     uint32_t d;
     if (!read_vlq(&t->ptr, t->end, &d)) { t->complete = true; return; }
-    t->due += (uint64_t)d * t->tempo * 240u;
+    uint32_t per = t->tempo / t->ppq; /* us per MIDI tick */
+    if (!per) per = 1;
+    const int64_t ppt = 100u * TICK_US / per;
+    int64_t td = 100ll * d + t->tick_error;
+    if (td < ppt / 2) { t->tick_error = (int32_t)td; return; }
+    t->countdown = (uint32_t)(((uint64_t)(td / 100) * t->tempo / t->ppq + TICK_US - 1u) / TICK_US);
+    t->tick_error = (int32_t)(td - ppt * t->countdown);
 }
 
 static int16_t midi_pan(uint8_t v)
@@ -610,11 +628,21 @@ static void track_tick(GkMusPlayer *p, int ti)
     GkMusTrack *t = &p->tracks[ti];
     if (t->paused || t->complete) return;
     if (t->ptr == NULL) { t->ptr = t->start; track_delta(t); }
-    while (!t->complete && t->due <= t->now) {
+    else if (t->countdown) t->countdown--;
+    while (!t->complete && !t->countdown) {
         track_event(p, ti);
         if (!t->complete) track_delta(t);
     }
-    t->now += 1000000ull * t->ppq;
+}
+
+/* A track that has ended takes its voices with it, as the library's
+ * handler does when it goes away: a note the segment left on must not
+ * sound on (a looping sample would hold for good). */
+static void track_end(GkMusPlayer *p, int ti)
+{
+    p->tracks[ti].live = false;
+    for (unsigned i = 0; i < GK_MUS_VOICES; ++i)
+        if (p->voices[i].on && p->voices[i].track == ti) { voice_off(&p->voices[i]); p->stats.cut++; }
 }
 
 static bool start_segment(GkMusPlayer *p, unsigned seg)
@@ -632,9 +660,6 @@ static bool start_segment(GkMusPlayer *p, unsigned seg)
     for (int i = 0; i < GK_MUS_TRACKS; ++i)
         if (!p->tracks[i].live) { slot = i; break; }
     if (slot < 0) { p->stats.bad_events++; return false; }
-    /* a slot may still own releasing voices from an ended track */
-    for (unsigned i = 0; i < GK_MUS_VOICES; ++i)
-        if (p->voices[i].on && p->voices[i].track == slot) p->voices[i].track = -1;
     const size_t base = (size_t)(m - b->midi);
     const uint32_t ds = rd32(m + 24);
     GkMusTrack *t = &p->tracks[slot];
@@ -667,6 +692,7 @@ void gk_mus_init(GkMusPlayer *p)
 bool gk_mus_play(GkMusPlayer *p, const GkMusBank *b, unsigned sound, int vol, int pan)
 {
     gk_mus_kill(p);
+    p->paused = false; /* a pause ends with the sound it paused */
     if (!b || sound >= b->sounds) return false;
     const uint8_t *s = b->bank + b->first_sound + 28u * sound;
     const int32_t type = (int32_t)rd32(s);
@@ -694,7 +720,7 @@ bool gk_mus_play(GkMusPlayer *p, const GkMusBank *b, unsigned sound, int vol, in
 void gk_mus_stop(GkMusPlayer *p)
 {
     for (int i = 0; i < GK_MUS_TRACKS; ++i)
-        if (p->tracks[i].live) { track_stop(p, i); p->tracks[i].live = false; }
+        if (p->tracks[i].live) track_end(p, i);
     p->playing = false;
 }
 
@@ -756,7 +782,7 @@ static void seq_tick(GkMusPlayer *p)
             GkMusTrack *t = &p->tracks[i];
             if (!t->live || t->segment != seg) continue;
             track_tick(p, i);
-            if (t->complete) t->live = false;
+            if (t->complete) track_end(p, i);
             break;
         }
     bool any = false;
