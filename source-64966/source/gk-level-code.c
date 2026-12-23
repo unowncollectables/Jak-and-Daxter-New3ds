@@ -212,6 +212,19 @@ int gk_level_code_link(const char* name, uint32_t* current, uint32_t ceiling)
 			free(buf);
 			return 0;
 		}
+		/* every fix-up inside the body, naming a name the file has */
+		why = "fix-ups";
+		{
+			const uint32_t words = h->body / 4u, n = h->code + h->stat + h->tref + h->host;
+			for (uint32_t i = 0; i < n; i++)
+			{
+				const uint32_t k = row[i] & 4095u;
+				if ((row[i] >> 12) >= words || (i < h->code + h->stat + h->tref ? k >= h->names : !lc_host(k)))
+				{ free(text); goto fail; }
+			}
+			for (uint32_t i = 0; i < h->base; i++)
+				if (row[n + i] >= words) { free(text); goto fail; }
+		}
 		memcpy(w, body, h->body);
 		for (uint32_t i = 0; i < h->code; i++, row++) w[*row >> 12] = cells[*row & 4095u] - GK_SYMTAB_OFF;
 		for (uint32_t i = 0; i < h->stat; i++, row++) w[*row >> 12] = cells[*row & 4095u];

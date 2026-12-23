@@ -138,6 +138,18 @@ uint32_t gk_quiet_count = 0;
 #define GK_TYPE_BOUND GK_TYPE_COUNT
 #endif
 
+/* A type's name for a log or a method lookup, for the slice's own types and,
+ * with JAK_LEVEL_CODE, those a level's code or data defines (which lie past
+ * the slice's name table). */
+extern const char *gk_dgo_type_name(uint32_t off);
+static const char *gk_type_name_any(uint32_t kind)
+{
+	if (kind >= GK_TYPE_OFF && kind < GK_TYPE_OFF + GK_TYPE_COUNT * GK_TYPE_OBJSZ &&
+	    !((kind - GK_TYPE_OFF) % GK_TYPE_OBJSZ))
+		return gk_type_names[(kind - GK_TYPE_OFF) / GK_TYPE_OBJSZ];
+	return gk_dgo_type_name(kind);
+}
+
 /* ---------------- symbol table ---------------- */
 
 static uint32_t* sym_cell(int idx)
@@ -698,7 +710,7 @@ static uint32_t new_object_sized(uint32_t type_off,uint32_t req,uint32_t allocat
 
 	gk_logf("GK new-method size=%lu -> off=0x%lx alloc=0x%lx type=%s",
 	        (unsigned long)size, (unsigned long)obj + 4u, (unsigned long)allocation,
-	        gk_type_names[(type_off - GK_TYPE_OFF) / GK_TYPE_OBJSZ]);
+	        gk_type_name_any(type_off));
 	return obj + 4u;
 }
 
@@ -755,7 +767,7 @@ uint32_t gk_qa_report_fg_primitive(uint32_t prim,uint32_t cache,uint32_t pp,uint
 	if(report){
 		const char *name="?";
 		if(tag>=GK_TYPE_OFF&&tag<GK_TYPE_OFF+GK_TYPE_BOUND*GK_TYPE_OBJSZ&&!( (tag-GK_TYPE_OFF)%GK_TYPE_OBJSZ ))
-			name=gk_type_names[(tag-GK_TYPE_OFF)/GK_TYPE_OBJSZ];
+			name=gk_type_name_any(tag);
 		gk_logf("QA FG illegal primitive count=%lu obj=%lx type=%s:%lx shape=%lx cache=%lx pp=%lx caller=%lx core=%lx/%lx",
 		    (unsigned long)calls,(unsigned long)prim,name,(unsigned long)tag,
 		    (unsigned long)source_actor_word(prim),(unsigned long)cache,(unsigned long)pp,(unsigned long)caller,
@@ -816,7 +828,7 @@ uint32_t gk_source_actor_deactivate(uint32_t proc,uint32_t ent)
 			   kind>=GK_TYPE_OFF+GK_TYPE_BOUND*GK_TYPE_OBJSZ||
 			   (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ||
 			   source_actor_word(kind-4u)!=type||!type_is_a(kind,process))break;
-			const char *class_name=gk_type_names[(kind-GK_TYPE_OFF)/GK_TYPE_OBJSZ];
+			const char *class_name=gk_type_name_any(kind);
 			char name[128];
 			const int n=snprintf(name,sizeof name,"(method deactivate %s)",class_name);
 			if(n>0&&(size_t)n<sizeof name)result=gk_func_value(name);
@@ -4736,7 +4748,7 @@ void gk_source_keep_target(uint32_t self)
 	{
 		++told;
 		gk_logf("SOURCE blue eco pulls %s aid=%lu",
-		        gk_type_names[(source_actor_word(self - 4u) - GK_TYPE_OFF) / GK_TYPE_OBJSZ],
+		        gk_type_name_any(source_actor_word(self - 4u)),
 		        (unsigned long)source_actor_word(source_actor_word(self + 48u) + 44u));
 	}
 }
