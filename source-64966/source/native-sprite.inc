@@ -135,6 +135,12 @@ static u32 sprite_tex_stamp(u64 tex0)
     const u32 tbp = (u32)(tex0 & 0x3FFF), tbw = (u32)((tex0 >> 14) & 0x3F), psm = (u32)((tex0 >> 20) & 0x3F);
     const u32 tw = 1u << ((tex0 >> 26) & 0xF), th = 1u << ((tex0 >> 30) & 0xF);
     const u32 cbp = (u32)((tex0 >> 37) & 0x3FFF);
+#if defined(JAK_LAZY_UPLOAD) && JAK_LAZY_UPLOAD
+    /* what the pages hold, not when they were written: the uploads that
+       take turns in the shared pages each frame bring the same texels */
+    (void)tbp; (void)tbw; (void)tw; (void)th; (void)cbp; (void)psm;
+    return gs_tex0_stamp(tex0);
+#endif
     if (psm == 0x24 || psm == 0x2C) return gs_vram_gen; /* relocated (font) textures */
     u32 pw = 64, ph = 32;                                 /* 32-bit page */
     if (psm == 0x02 || psm == 0x0A) { pw = 64; ph = 64; }
@@ -214,11 +220,24 @@ static const C3D_Tex *sprite_texture(u64 tex0)
             e->live = true; e->w = (u16)pw; e->h = (u16)ph;
         }
         u8 *d = e->tex.data;
-        /* PS2 row y is PICA row y: the PS2's t runs the same way as the
-           port's texture rows (see the eye textures). */
+        /* The PICA takes its first row in memory as the one at t = 1, the
+           GS its first at t = 0: stored bottom row first, the game's own t
+           is right as it is (as tools/bg3 stores the level textures, and as
+           run 5's OCEANGPU check measured: the other way up, every sprite,
+           sky and ocean texture was upside down). */
+        if (pw == w && ph == h) { /* every texture but the ones under 8 texels a side */
+            u32 *t = (u32 *)d;
+            for (u32 ty = 0; ty < h; ty += 8u)
+                for (u32 tx = 0; tx < w; tx += 8u) {
+                    const u32 *s = sprite_rgba + (h - 1u - ty) * w + tx;
+                    for (u32 k = 0; k < 64u; ++k) /* k: x and y bits interleaved, x first */
+                        *t++ = __builtin_bswap32(*(s + ((k & 1u) | ((k >> 1) & 2u) | ((k >> 2) & 4u)) -
+                                                   w * (((k >> 1) & 1u) | ((k >> 2) & 2u) | ((k >> 3) & 4u))));
+                }
+        } else
         for (u32 y = 0; y < ph; ++y)
             for (u32 x = 0; x < pw; ++x) {
-                const u32 v = sprite_rgba[(y * h / ph) * w + x * w / pw];
+                const u32 v = sprite_rgba[((ph - 1u - y) * h / ph) * w + x * w / pw];
                 const u32 at = 4u * (64u * ((y >> 3) * (pw >> 3) + (x >> 3)) + sprite_morton(x, y));
                 d[at] = (u8)(v >> 24); d[at + 1] = (u8)(v >> 16); d[at + 2] = (u8)(v >> 8); d[at + 3] = (u8)v;
             }
@@ -613,7 +632,9 @@ static void sprite_distort_draw(const C3D_Mtx *clip, float ox, float oy, u32 fra
             if (!(c4[3] > 0.f)) { ok = false; break; }
             /* framebuffer pixel of that point, as a coordinate in the copy */
             v->t[0] = (c4[0] / c4[3] * 0.5f + 0.5f) * fbw / 256.f;
-            v->t[1] = (c4[1] / c4[3] * 0.5f + 0.5f) * fbh / 512.f;
+            /* the buffer's first row is the window's y = +1, and a texture's
+               first row is at t = 1 */
+            v->t[1] = 1.f - (0.5f - c4[1] / c4[3] * 0.5f) * fbh / 512.f;
             memcpy(v->c, col, 4);
         }
         if (!ok) { distort_stats.no_camera++; continue; }

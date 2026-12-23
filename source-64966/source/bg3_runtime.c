@@ -8,6 +8,12 @@ static int span_ok(size_t size, uint32_t off, uint64_t bytes, uint32_t align)
     return (off % align) == 0 && (uint64_t)off + bytes <= size;
 }
 
+uint32_t bg3_tex_bits(uint8_t fmt)
+{
+    static const uint8_t bits[BG3_TEX_FORMATS] = {32, 4, 8, 16, 24};
+    return fmt < BG3_TEX_FORMATS ? bits[fmt] : 0u;
+}
+
 const char *bg3_validate(const uint8_t *f, size_t size)
 {
     if (!f || size < sizeof(Bg3Header)) return "short file";
@@ -24,14 +30,14 @@ const char *bg3_validate(const uint8_t *f, size_t size)
     const Bg3Texture *tx = bg3_textures(f);
     for (uint32_t i = 0; i < h->num_textures; ++i) {
         const Bg3Texture *t = tx + i;
-        if (t->fmt != BG3_TEX_RGBA8 || t->w < 8 || t->h < 8 || t->w > 1024 || t->h > 1024 ||
+        if (t->fmt >= BG3_TEX_FORMATS || !t->alpha_max || t->w < 8 || t->h < 8 || t->w > 1024 || t->h > 1024 ||
             (t->w & (t->w - 1)) || (t->h & (t->h - 1)))
             return "texture shape";
         uint64_t want = 0;
         uint32_t w = t->w, hh = t->h;
         for (uint32_t l = 0; l <= t->levels; ++l) {
             if (w < 8 || hh < 8) return "texture levels";
-            want += (uint64_t)w * hh * 4;
+            want += (uint64_t)w * hh * bg3_tex_bits(t->fmt) / 8u;
             w /= 2; hh /= 2;
         }
         if (want != t->size || !span_ok(size, t->data, t->size, 128)) return "texture data";

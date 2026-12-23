@@ -15,6 +15,10 @@
 #include "common/util/Assert.h"
 #include "game/common/vu.h"
 
+#ifndef GK_VU_INLINE
+#define GK_VU_INLINE __attribute__((always_inline)) inline  // (the mask is a constant at every call)
+#endif
+
 class OceanMid {
  public:
   OceanMid() { vu.vf25 = Vf(1, 1, 1, 1); }  // as OpenGOAL's constructor
@@ -44,18 +48,20 @@ class OceanMid {
   Vf* m_vu_data = nullptr;
   u16 m_top = 0;
   static bool in_range(u16 addr) { return addr < 1024; }
-  void lq_buffer(Mask mask, Vf& dest, u16 addr) {
+  GK_VU_INLINE void lq_buffer(Mask mask, Vf& dest, u16 addr) {
     ASSERT(in_range(addr));
+#pragma GCC unroll 4
     for (int i = 0; i < 4; i++)
       if ((u32)mask & (1u << i)) dest[i] = m_vu_data[addr].data[i];
   }
-  void sq_buffer(Mask mask, const Vf& val, u16 addr) {
+  GK_VU_INLINE void sq_buffer(Mask mask, const Vf& val, u16 addr) {
     ASSERT(in_range(addr));
+#pragma GCC unroll 4
     for (int i = 0; i < 4; i++)
       if ((u32)mask & (1u << i)) m_vu_data[addr].data[i] = val[i];
   }
   // ilw / isw: the low 16 bits of one field
-  void ilw_buffer(Mask mask, u16& dest, u16 addr) {
+  GK_VU_INLINE void ilw_buffer(Mask mask, u16& dest, u16 addr) {
     ASSERT(in_range(addr));
     int f = mask == Mask::x ? 0 : mask == Mask::y ? 1 : mask == Mask::z ? 2 : mask == Mask::w ? 3 : -1;
     ASSERT(f >= 0);
@@ -63,7 +69,7 @@ class OceanMid {
     memcpy(&word, &m_vu_data[addr].data[f], 4);
     dest = (u16)word;
   }
-  void isw_buffer(Mask mask, u16 src, u16 addr) {
+  GK_VU_INLINE void isw_buffer(Mask mask, u16 src, u16 addr) {
     ASSERT(in_range(addr));
     int f = mask == Mask::x ? 0 : mask == Mask::y ? 1 : mask == Mask::z ? 2 : mask == Mask::w ? 3 : -1;
     ASSERT(f >= 0);

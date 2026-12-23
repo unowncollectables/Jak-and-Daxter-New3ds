@@ -15,10 +15,11 @@
 #include <stdint.h>
 
 #define BG3_MAGIC 0x00334742u /* "BG3\0" */
-#define BG3_VERSION 6u
+#define BG3_VERSION 8u
 #define BG3_MERC_MAX_BONES 13u /* bone slots one merc batch may use (PICA uniform budget) */
 #define BG3_TFRAG3_VERSION 43u
 #define BG3_MAX_SEGMENT_VERTS 65535u /* PICA index buffers are 16-bit */
+#define BG3_MAX_WIND_TREES 16u /* Bg3WindTree entries native-bg3.inc keeps */
 
 /* tfrag3::TFragmentTreeKind */
 enum { BG3_KIND_NORMAL, BG3_KIND_TRANS, BG3_KIND_DIRT, BG3_KIND_ICE,
@@ -37,8 +38,24 @@ enum { BG3_KIND_TIE_ENVMAP_SECOND_TRANS = 21, BG3_KIND_TIE_ENVMAP_SECOND_WATER =
 enum { BG3_KIND_SHRUB = 20 };
 
 /* Texture formats, laid out exactly as the PICA reads them (8x8 Morton
- * tiles; level 0 then each smaller level, contiguous). */
-enum { BG3_TEX_RGBA8 = 0 };
+ * tiles; level 0 then each smaller level, contiguous). The game's own
+ * texels are kept (RGBA8, or RGB8 where every texel has the same alpha)
+ * unless the level is given a texture size it has to fit (fr3_to_bg3
+ * --texture-bytes, set per level by budget.py so that two neighbouring
+ * levels fit in memory at once, as the game has them); then the textures
+ * that change least are compressed first, and no more than needed.
+ *   RGB8    24 bits a texel, the game's own colours, no alpha (version 8)
+ *   ETC1    4 bits a texel, no alpha: the sampler returns 1
+ *   ETC1A4  8 bits a texel, 4 of them alpha
+ *   RGB565  16 bits a texel, no alpha
+ * The game's alpha of a sampled texel is sample * alpha_max / 255: for ETC1,
+ * RGB565 and RGB8 alpha_max is the one alpha every texel has; for ETC1A4 it is
+ * the texture's highest alpha, which the 4 bits are scaled to; RGBA8 holds
+ * the alpha itself and has 255. A texture that a merc model uses has 255
+ * always (its alpha is stored as it is), so only the ground's drawing needs
+ * to know. */
+enum { BG3_TEX_RGBA8 = 0, BG3_TEX_ETC1 = 1, BG3_TEX_ETC1A4 = 2, BG3_TEX_RGB565 = 3, BG3_TEX_RGB8 = 4 };
+#define BG3_TEX_FORMATS 5u
 
 typedef struct {
     uint32_t magic, version, tfrag3_version, flags;
@@ -53,7 +70,8 @@ typedef struct {
 typedef struct {
     uint16_t w, h;          /* level 0 size, powers of two, 8..1024 */
     uint8_t fmt, levels;    /* levels = mip levels after level 0 */
-    uint8_t has_alpha, pad;
+    uint8_t has_alpha;
+    uint8_t alpha_max;      /* version 7: see the formats above */
     uint32_t data, size;    /* whole chain */
     uint32_t combo_id;      /* OpenGOAL's texture id, for logs */
 } Bg3Texture;

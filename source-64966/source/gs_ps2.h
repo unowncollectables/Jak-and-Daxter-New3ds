@@ -113,6 +113,13 @@ uint32_t gs_frame_tex_uploads(gs_tex_up_rec* out, uint32_t max);
 #define GS_PAGE_STAMPS 1
 /* Highest upload number that wrote any 8 KiB VRAM page in the range. */
 uint32_t gs_vram_range_stamp(uint32_t byte_addr, uint32_t bytes);
+#if defined(JAK_LAZY_UPLOAD) && JAK_LAZY_UPLOAD
+/* (With JAK_LAZY_UPLOAD the range stamp is a hash: compare it for equality
+ * only.) A stamp for the texels TEX0 reads; the 8 KiB pages copied into
+ * the VRAM model so far, and those whose data was gone by then. */
+uint32_t gs_tex0_stamp(uint64_t tex0);
+extern uint32_t gs_tex_pages_filled, gs_tex_pages_lost;
+#endif
 #else
 #define GS_PAGE_STAMPS 0
 #endif
@@ -276,6 +283,8 @@ typedef struct {
 	const uint32_t* check;  /* the CPU model's own result for the same batch, while checking; else NULL */
 } gs_otex_gpu;
 int gs_ocean_tex_gpu(uint32_t batch, gs_otex_gpu* out);
+/* The renderer has taken a batch's `check` picture. */
+void gs_ocean_tex_checked(void);
 extern uint32_t gs_ocean_tex_gpu_batches, gs_ocean_tex_cpu_batches;
 #endif
 #endif

@@ -1,6 +1,28 @@
 # PC run of the whole-game branch (Natespc, Azahar only)
 
-**Run 6 (short): build the branch head (`d081c23` or later: `JAK_JOINT_MATH` merged in `7a97e93`, the shadow fix in `d081c23`) on
+**Run 7: build the branch head (the merge of the levels, pickups and music, and speed branches, after run 6) on
+`claude/jak-whole-game-renderer`, tree `source-64966`.** First remake every level file with the new converter
+(`tools/bg3/make-bg3.sh`, which passes `--report`): BG3 version 8 (`394aa08`) keeps the game's own texels unless two
+levels would not fit in memory together, and the loader refuses older `.bg3` files. Set `FREE_MB` to the linear
+memory free before the first level, in MB: the `linear_free=` figure of the first `BG3 memory` line in run 6's log
+(60 if there is none). Keep the script's whole output in `logs/`: each changed texture with its format, size and
+difference, and whether each pair of levels fits.
+
+| Build | Switches | Places | What it should show |
+|---|---|---|---|
+| V | T + `JAK_BG3_BOTH=1 JAK_BG3_PREFETCH=1 JAK_BG3_VIS=1 JAK_LINEAR_EXTRA_MB=12` | Beach, Sandover, Jungle, New Game to Geyser Rock | both levels the game holds loaded and drawn (`BG3 both`), the Beach's ground under its sea (`BG3 ground under`), Jak free to move |
+| W | V + `JAK_GAME_CAMERA=1 JAK_OPENING_GAME=1 JAK_DIRECT=1 JAK_TITLE_GAME=1` | the title (idle), New Game (the whole opening) | the title from the game's own levels, camera, actors and menu (`TITLE`); the opening with its actors, light and sea (`LEVELS`, no `SOURCE opening camera empty`) |
+| X | T + `JAK_DIRECT=1 JAK_QA_PICKUPS=1` | as `PICKUPS-MUSIC-RUN.md` says | crates, Orbs, Scout Flies, eco and the HUD counts outside Geyser Rock, the warp at its own speed, music; `JAK_QA_PICKUPS` is a test switch and never goes in the final build |
+| R | L + `JAK_OCEAN_TEX_GPU=1` (as before) | New Game to Geyser Rock, Sandover, Beach | the sea texture from the GPU no longer black: `OCEANGPU check` near 0 the right way up |
+| Y | R + `JAK_FAST_CHAIN=1 JAK_LAZY_UPLOAD=1` | the same as R | the same pictures as R, with a lower frame time (`TAILPERF`, `GSPERF`) |
+
+Lines to bring back as well as run 6's: `BG3 both`, `BG3 ground under`, `TITLE`, `LEVELS`, `SOURCE opening camera empty`,
+`SKY render-sky-tng bytes=`, `JOINTS`, `MERC hero matrices`, `SHADOW frames`, and those `PICKUPS-MUSIC-RUN.md` names; for R and Y,
+`GSPERF`, `TRAINPERF`, `TAILPERF`, `OCEANGPU check` (near 0) and `screen_dropped` (0).
+Pictures: the Beach and Sandover in V, the title and the opening's shots in W; in R and Y side by side, the sea, the sky,
+the HUD text and Jak's eyes.
+
+**Run 6 (short): build the branch head (`129ffad` or later: `JAK_JOINT_MATH` merged in `7a97e93`, the shadow fix in `d081c23`, Daxter's bones and the shine pass in `129ffad`) on
 `claude/jak-whole-game-renderer`, tree `source-64966`, with only the two builds below.** If the branch head has moved
 past it, build this commit anyway unless this file says otherwise. Run 5 (`191a7dd`, `E:\jak-64966-run5`) found
 Jak's 79 skinning matrices all zero and the opening's camera joint at 0,0,0: the game's `do-joint-math!` is not in the
@@ -13,7 +35,7 @@ compiled game code, so no animated actor's bones were ever worked out. `64d4160`
 | U | Q + `JAK_ONE_SYMBOL=1 JAK_JOINT_MATH=1` (O + `JAK_GAME_CAMERA=1 JAK_OPENING_GAME=1 JAK_ONE_SYMBOL=1 JAK_JOINT_MATH=1`) | New Game (the whole opening), Sandover | the opening drawn from the sequence's own camera joint, with no `SOURCE opening camera empty` lines; the game's camera at Sandover |
 
 `JAK_OCEAN_TEX_GPU` stays off here: run 5 drew the sea black with it (being fixed separately). Lines to bring
-back: `JOINTS` (calls, joints, skipped, no_fn, bad, us), `MERC hero matrices`, the whole `MERC` line, `SHADOW frames`,
+back: `JOINTS` (calls, joints, skipped, no_fn, bad, zero_scale, us), `MERC hero matrices` (for eichar and sidekick), the whole `MERC` line, `SHADOW frames`,
 `SOURCE opening camera empty`, `TARGET in target-continue`, `LEVELS`, `TAILPERF`, `GSPERF`, and the frame time.
 Pictures: Jak at Geyser Rock and Sandover in T, the opening's shots in U.
 
@@ -23,6 +45,13 @@ branch): without bones there is nothing to draw or to cast a shadow. No new buil
 
 - `MERC hero matrices`: `zero=0` (or only the first matrix or two), `on_screen` above 0 and a `largest axis` near 1.
 - `MERC request ... bucket=`: Jak and Daxter in a pris bucket (49, 52 or 55), so they are drawn after the shadows.
+- Run 5's bones-on test copy showed a pale wedge beside Jak and Daxter in pieces. Most likely cause (not logged there): its own bones step left out every joint the
+  old native maths refused (mostly joints under one scaled to nothing), so parts of Daxter hung on zero matrices at the camera. The
+  shine pass drew those stretched triangles (the wedge); the first pass lost them to a NaN colour. `JAK_JOINT_MATH` refuses none,
+  and now takes 1/0 as the PS2 does. To check it: `MERC hero matrices` is also logged for `sidekick-lod0`, and both must have
+  `zero=0 bad=0` (`flat` counts bones scaled to nothing, which is allowed); `JOINTS ... zero_scale=` says how often that happens.
+  No wedge, and Daxter whole on Jak's left shoulder.
+- Draws use their own depth test (GEQUAL), so the shine on Jak's and Daxter's metal parts and on shiny scenery can show at all.
 - `SHADOW frames`: `front` and `back` both above 0, `dropped=0`, `bad_vertex=0`.
 - Pictures: Jak standing still at Geyser Rock in B (Jak), F, G and L (Jak with a shadow on the ground under him, moving with
   him, and not darkened by it himself), and an enemy or villager with its shadow in O.

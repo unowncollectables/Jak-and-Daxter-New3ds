@@ -12,7 +12,7 @@ The 3DS side (`source-64966/source/native-bg3.inc` plus the shared core
 | Placed scenery (tie) | static draws, placed by OpenGOAL's `TieTree::unpack` | yes, most detailed level |
 | Grass and bushes (shrub) | placed by `ShrubTree::unpack` | yes |
 | Time of day | the trees' palettes | yes, blended each frame from the level's mood |
-| Textures | the level's textures | RGBA8 with mip chains, rows stored for the PICA |
+| Textures | the level's textures | with mip chains, rows stored for the PICA; compressed only where two levels would not fit in memory otherwise (below) |
 
 Tie wind sway and the shiny second draw of envmapped tie (with each vertex's
 normal and tint) are in BG3 too. Not in BG3 yet: animated-slot textures, the tie distance rule, sky, fog,
@@ -25,10 +25,32 @@ ISO=/path/to/jak1.iso OUT=/path/to/sd/jak3ds/bg3 sh tools/bg3/make-bg3.sh
 ```
 
 It builds jak-project at the pinned commit, runs OpenGOAL's extractor on the
-disc, runs the self-test, then converts every level. Not run yet: there is
-no disc image in the cloud. Never commit `.fr3` or `.bg3` files. The format
-is at version 6 (merc mod draws and blerc); files from an older converter are
+disc, runs the self-test, then converts every level. Never commit `.fr3` or
+`.bg3` files. The format is at version 8; files from an older converter are
 refused by the game and have to be made again.
+
+## Texture sizes
+
+A texture keeps the game's own texels: RGBA8, or RGB8 where every texel has
+the same alpha (nearly all ground), which is a quarter smaller and loses
+nothing. The game holds two levels at once, though, and two neighbouring
+levels may not fit in the New 3DS's memory that way. So `make-bg3.sh` measures
+every level first and `budget.py` gives each one the most texture bytes that
+let it fit beside every neighbour the game's own level tables pair it with. A
+level that fits as it is stays untouched. For one that does not,
+`fr3_to_bg3 --texture-bytes` compresses only as much as is needed: it picks
+between the original, RGB565, ETC1 and ETC1A4 so that the texture furthest
+from its original is as close to it as the size allows, and never goes under
+31 dB (`--texture-psnr`). Never compressed at all: soft blended edges and
+glows, textures under or in a shiny pass, and blended character textures.
+
+`--report` lists every texture that changed (name, format, size before and
+after, decibels from the original) and the totals for the ground, for
+characters and for both; the last lines of `make-bg3.sh` say for each pair
+whether it fits and by how much. `FREE_MB` is the memory the game logs as
+free before its first level; more of it means fewer changed textures.
+Vertices listed more than once with every value equal are stored once; no
+triangle changes.
 
 ## Checks (cloud, no game data)
 
@@ -44,7 +66,10 @@ zstd, converts them, and checks against OpenGOAL's own code:
 - triangles of every tfrag, tie and shrub tree against `TfragTree::unpack`,
   `TieTree::unpack` and `ShrubTree::unpack` read with OpenGL strip rules,
   including a tree split over five 16-bit segments;
-- textures decoded back from PICA tiles, rows and mip level 1;
+- textures decoded back from PICA tiles, rows and mip level 1; compressed
+  ones at every level with a decoder written from Azahar's, and the format
+  each kind of use gets; exactly the original texels when there is no size
+  limit, and the limit kept with the least loss when there is one;
 - time of day against a verbatim copy of `interp_time_of_day_slow`;
 - shrub colour against `shrub.vert` (within half a byte step);
 - culling against `sphere_in_view_ref`, and planes from the port's own

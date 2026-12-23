@@ -23,19 +23,20 @@ uint32_t gk_ocean_vu1_kicks, gk_ocean_vu1_bad_kicks, gk_ocean_vu1_unknown_calls;
 namespace {
 // One GIF packet from VU1 memory at addr: its quadwords up to the end of
 // its EOP tag's data, read as the VU1's XGKICK does (addresses wrap at the
-// end of its 1024 quadwords).
+// end of its 1024 quadwords). Handed over where it lies in VU1 memory; only
+// one that wraps is copied first.
 void kick_from_vu(const Vf* vu, u16 addr) {
   static uint32_t pkt[1024][4];
-  uint32_t n = 0, at = addr & 1023u;
+  const uint32_t first = addr & 1023u;
+  uint32_t n = 0;
   for (;;) {
     if (n >= 1024u) {
       gk_ocean_vu1_bad_kicks++;
       return;
     }
-    uint32_t tag[4];
-    memcpy(tag, &vu[at], 16);
-    memcpy(pkt[n++], tag, 16);
-    at = (at + 1u) & 1023u;
+    uint32_t tag[2];
+    memcpy(tag, &vu[(first + n) & 1023u], 8);
+    n++;
     const uint32_t nloop = tag[0] & 0x7FFFu, eop = (tag[0] >> 15) & 1u;
     const uint32_t flg = (tag[1] >> 26) & 3u;
     uint32_t nreg = (tag[1] >> 28) & 0xFu;
@@ -45,13 +46,15 @@ void kick_from_vu(const Vf* vu, u16 addr) {
       gk_ocean_vu1_bad_kicks++;
       return;
     }
-    for (uint32_t i = 0; i < data; i++) {
-      memcpy(pkt[n++], &vu[at], 16);
-      at = (at + 1u) & 1023u;
-    }
+    n += data;
     if (eop) break;
   }
-  gs_gif_kick((const uint32_t(*)[4])pkt, n);
+  if (first + n <= 1024u) {
+    gs_gif_kick((const uint32_t(*)[4])(const void*)&vu[first], n);
+  } else {
+    for (uint32_t i = 0; i < n; i++) memcpy(pkt[i], &vu[(first + i) & 1023u], 16);
+    gs_gif_kick((const uint32_t(*)[4])pkt, n);
+  }
   gk_ocean_vu1_kicks++;
 }
 }  // namespace

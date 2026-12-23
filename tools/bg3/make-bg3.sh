@@ -10,7 +10,11 @@
 #     (tools/opengoal/UPSTREAM_COMMIT) and build its extractor;
 #  2. run OpenGOAL's own extractor on the ISO (it checks the disc itself and
 #     writes one .fr3 per level to jak-project/out/jak1/fr3/);
-#  3. convert every .fr3 to .bg3 with fr3_to_bg3, printing per-tree counts.
+#  3. work out how large each level's textures may be so that neighbouring
+#     levels fit in memory together (budget.py; FREE_MB, default 60, is the
+#     memory the game logs as free before the first level);
+#  4. convert every .fr3 to .bg3 with fr3_to_bg3, printing per-tree counts and
+#     every texture that had to be compressed, then check each pair again.
 # Needs git, cmake, a C++20 compiler, and about 15 GB of free space.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -30,11 +34,23 @@ cmake --build "$WORK/jak-project/build" --target extractor decompiler -j"$(nproc
 "$WORK/jak-project/build/decompiler/extractor" "$ISO" --proj-path "$WORK/jak-project" -e -d
 JAK_PROJECT="$WORK/jak-project" sh "$here/build.sh"
 "$here/build/fr3_to_bg3" --self-test
-n=0
-for f in "$WORK/jak-project/out/jak1/fr3/"*.fr3; do
-  name=$(basename "$f" .fr3)
-  echo "== $name"
-  "$here/build/fr3_to_bg3" "$f" "$OUT/$name.bg3" --report
-  n=$((n + 1))
+fr3="$WORK/jak-project/out/jak1/fr3"
+: > "$WORK/sizes.txt"
+for f in "$fr3/"*.fr3; do
+  sizes=$("$here/build/fr3_to_bg3" "$f" --sizes)
+  echo "$(basename "$f" .fr3) $sizes" >> "$WORK/sizes.txt"
 done
+python3 "$here/budget.py" "$WORK/jak-project" "$WORK/sizes.txt" > "$WORK/budget.txt"
+echo "== level, bytes without textures, vertex colours, the game's own textures"
+cat "$WORK/sizes.txt"
+echo "== texture bytes each level may take"
+cat "$WORK/budget.txt"
+n=0
+while read -r name bytes; do
+  echo "== $name"
+  if [ "$bytes" = all ]; then set --; else set -- --texture-bytes "$bytes"; fi
+  "$here/build/fr3_to_bg3" "$fr3/$name.fr3" "$OUT/$name.bg3" --report "$@"
+  n=$((n + 1))
+done < "$WORK/budget.txt"
 echo "wrote $n BG3 files to $OUT"
+python3 "$here/budget.py" "$WORK/jak-project" "$WORK/sizes.txt" --check "$OUT"

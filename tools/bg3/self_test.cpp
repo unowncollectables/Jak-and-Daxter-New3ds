@@ -30,6 +30,7 @@ extern "C" {
 #include "bg3_runtime.h"
 }
 
+extern uint64_t g_texture_bytes;
 std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& name, bool report,
                                    int tie_geos);
 tfrag3::Level load_fr3(const std::string& path);
@@ -1358,6 +1359,237 @@ void split_checks() {
   }
 }
 
+// ---- compressed textures ----------------------------------------------------
+// One texel as the PICA samples it, from Azahar's texture_decode.cpp (tile and
+// subtile order, the ETC1 block's fields, 4-bit alpha), written apart from
+// the encoder. x, y are memory coordinates.
+void pica_sample(const uint8_t* level, uint32_t w, uint8_t fmt, uint32_t x, uint32_t y, int out[4]) {
+  const uint32_t tile = (y / 8) * (w / 8) + x / 8, tx = x % 8, ty = y % 8;
+  if (fmt == BG3_TEX_ETC1 || fmt == BG3_TEX_ETC1A4) {
+    static const int mod[8][2] = {{2, 8}, {5, 17}, {9, 29}, {13, 42}, {18, 60}, {24, 80}, {33, 106}, {47, 183}};
+    const uint32_t each = fmt == BG3_TEX_ETC1 ? 8 : 16;
+    const uint8_t* p = level + tile * 4 * each + (tx / 4 + 2 * (ty / 4)) * each;
+    uint32_t sx = tx % 4, sy = ty % 4;
+    out[3] = 255;
+    if (fmt == BG3_TEX_ETC1A4) {
+      uint64_t a;
+      memcpy(&a, p, 8);
+      out[3] = (int)((a >> (4 * (sx * 4 + sy))) & 15) * 17;
+      p += 8;
+    }
+    uint64_t v;
+    memcpy(&v, p, 8);
+    const uint32_t texel = 4 * sx + sy;
+    if ((v >> 32) & 1) std::swap(sx, sy);
+    const bool second = sx >= 2;
+    const int table = (int)(second ? (v >> 34) & 7 : (v >> 37) & 7);
+    int m = mod[table][(v >> texel) & 1];
+    if ((v >> (16 + texel)) & 1) m = -m;
+    for (int c = 0; c < 3; c++) {
+      const int byte = (int)((v >> (56 - 8 * c)) & 255);
+      int base;
+      if ((v >> 33) & 1) {
+        int five = byte >> 3, d = byte & 7;
+        if (second) five += d >= 4 ? d - 8 : d;
+        CHECK(five >= 0 && five < 32);
+        base = five << 3 | five >> 2;
+      } else {
+        const int four = second ? byte & 15 : byte >> 4;
+        base = four * 17;
+      }
+      out[c] = std::min(255, std::max(0, base + m));
+    }
+    return;
+  }
+  uint32_t morton = 0;
+  for (int j = 0; j < 3; j++) morton |= (((tx >> j) & 1) | (((ty >> j) & 1) << 1)) << (2 * j);
+  if (fmt == BG3_TEX_RGB8) {
+    const uint8_t* p = level + (tile * 64 + morton) * 3;
+    out[0] = p[2];
+    out[1] = p[1];
+    out[2] = p[0];
+    out[3] = 255;
+    return;
+  }
+  if (fmt == BG3_TEX_RGB565) {
+    uint16_t v;
+    memcpy(&v, level + (tile * 64 + morton) * 2, 2);
+    const int r = v >> 11, g = (v >> 5) & 63, b = v & 31;
+    out[0] = r << 3 | r >> 2;
+    out[1] = g << 2 | g >> 4;
+    out[2] = b << 3 | b >> 2;
+    out[3] = 255;
+    return;
+  }
+  const uint8_t* q = level + (tile * 64 + morton) * 4;
+  out[0] = q[3];
+  out[1] = q[2];
+  out[2] = q[1];
+  out[3] = q[0];
+}
+
+void texture_checks() {
+  tfrag3::Level lev;
+  lev.level_name = "beach";
+  // smooth colours with some grain, as painted textures are
+  auto painted = [&](int w, int h, auto&& alpha, int grain) {
+    tfrag3::Texture t = make_texture(w, h, false);
+    for (int y = 0; y < h; y++)
+      for (int x = 0; x < w; x++) {
+        const int g = grain ? (int)rnd(grain) : 0;
+        const int r = 60 + 100 * x / w + g, gg = 80 + 90 * y / h + g, b = 40 + 60 * (x + y) / (w + h) + g;
+        t.data[y * w + x] = (uint32_t)r | (uint32_t)gg << 8 | (uint32_t)b << 16 | (uint32_t)alpha(x, y) << 24;
+      }
+    return t;
+  };
+  auto solid = [](int, int) { return 0x80; };
+  auto half = [](int, int) { return 0x40; };
+  auto cut = [](int x, int y) { return (x / 5 + y / 3) % 2 ? 0x80 : 0; };
+  auto fade = [](int x, int) { return x * 2; };
+  struct Want {
+    uint8_t fmt, alpha_max;
+    const char* what;
+  };
+  std::vector<Want> want;
+  auto tex = [&](tfrag3::Texture t, Want w) {
+    lev.textures.push_back(std::move(t));
+    want.push_back(w);
+    return (int)lev.textures.size() - 1;
+  };
+  tfrag3::TfragTree t = make_tree(3000, 8, 8, 30, 300, tfrag3::TFragmentTreeKind::NORMAL);
+  auto use = [&](size_t d, int tx, bool blend) {
+    t.draws[d].tree_tex_id = tx;
+    u32& m = t.draws[d].mode.as_int();
+    m = (m & ~(1u << 20)) | (blend ? 1u << 20 : 0);
+  };
+  use(0, tex(painted(64, 32, solid, 12), {BG3_TEX_ETC1, 0x80, "opaque"}), false);
+  use(1, tex(painted(128, 128, cut, 12), {BG3_TEX_ETC1A4, 0x80, "cutout"}), true);
+  use(2, tex(painted(16, 64, half, 12), {BG3_TEX_ETC1, 0x40, "even half alpha"}), true);
+  use(3, tex(painted(64, 64, fade, 12), {BG3_TEX_RGBA8, 255, "blended fade"}), true);
+  use(4, tex(make_texture(32, 32, false), {BG3_TEX_RGB565, 0x80, "noise"}), false);
+  use(5, tex(make_texture(32, 32, true), {BG3_TEX_RGBA8, 255, "noisy cutout"}), false);
+  use(6, tex(painted(8, 8, solid, 0), {BG3_TEX_ETC1, 0x80, "smallest"}), false);
+  use(7, tex(painted(64, 64, fade, 12), {BG3_TEX_ETC1A4, 126, "unblended fade"}), false);
+  lev.tfrag_trees[0].push_back(t);
+  auto model = [&](const char* name, int tx, bool envmap, bool blend) {
+    auto m = make_merc_model(lev.merc_data, name, 200, 4, 3, envmap);
+    for (auto& e : m.effects) {
+      e.envmap_texture = (u32)tx;
+      for (auto& d : e.all_draws) {
+        d.tree_tex_id = tx;
+        d.mode.as_int() = (d.mode.as_int() & ~(1u << 20)) | (blend ? 1u << 20 : 0);
+      }
+    }
+    lev.merc_data.models.push_back(m);
+  };
+  model("plain-lod0", tex(painted(64, 64, cut, 12), {BG3_TEX_ETC1A4, 255, "character"}), false, false);
+  model("shiny-lod0", tex(painted(64, 64, solid, 12), {BG3_TEX_RGBA8, 255, "shiny character"}), true, false);
+  model("glass-lod0", tex(painted(64, 64, half, 12), {BG3_TEX_RGBA8, 255, "blended character"}), false, true);
+  tex(painted(64, 64, solid, 12), {BG3_TEX_RGBA8, 255, "used by nothing here"});
+
+  // With no limit every texel comes back exactly; with one, the textures
+  // take no more than it, and a larger one never leaves the worst texture
+  // further from the original.
+  uint64_t own = 0;
+  double before = 100.0;
+  for (int pass = 0; pass < 12; pass++) {
+    g_texture_bytes = pass ? own * (12 - pass) / 12 : UINT64_MAX;
+    auto bg = convert_level(lev, lev.level_name, false, 1);
+    CHECK(bg3_validate(bg.data(), bg.size()) == nullptr);
+    uint64_t sum = 0;
+    double low = 100.0;
+    for (size_t i = 0; i < want.size(); i++) {
+      const Bg3Texture& t = bg3_textures(bg.data())[i];
+      const auto& src = lev.textures[i];
+      sum += (t.size + 127) & ~127u;
+      double err = 0, n = 0;
+      bool same = t.w == src.w && t.h == src.h;
+      for (uint32_t y = 0; y < t.h; y++)
+        for (uint32_t x = 0; x < t.w; x++) {
+          int s[4];
+          pica_sample(bg.data() + t.data, t.w, t.fmt, x, t.h - 1 - y, s);
+          const uint32_t c = src.data[y * t.w + x];
+          const int a = (s[3] * t.alpha_max + 127) / 255;
+          if (s[0] != (int)(c & 255) || s[1] != (int)(c >> 8 & 255) || s[2] != (int)(c >> 16 & 255) || a != (int)(c >> 24))
+            same = false;
+          if (!(c >> 24)) continue;
+          for (int q = 0; q < 3; q++) err += (s[q] - (int)(c >> (8 * q) & 255)) * (s[q] - (int)(c >> (8 * q) & 255));
+          n += 3;
+        }
+      const bool kept = t.fmt == BG3_TEX_RGBA8 || t.fmt == BG3_TEX_RGB8;
+      CHECK(!kept || same);
+      CHECK(pass || kept);
+      if (err > 0) low = std::min(low, 10 * std::log10(255.0 * 255.0 * n / err));
+    }
+    if (!pass) own = sum;
+    CHECK(sum <= g_texture_bytes || low < 100.0);
+    if (sum <= g_texture_bytes) CHECK(low <= before + 0.7);  // (level 0 only; the choice counts every level)
+    before = std::min(before, low);
+    printf("textures limit %2d/12: %llu of %llu bytes, worst %.1f dB\n", 12 - pass, (unsigned long long)sum,
+           (unsigned long long)own, low);
+  }
+
+  g_texture_bytes = 0;  // the smallest form of each
+  auto bg = convert_level(lev, lev.level_name, true, 1);
+  g_texture_bytes = UINT64_MAX;
+  const char* why = bg3_validate(bg.data(), bg.size());
+  CHECK(why == nullptr);
+  if (why) {
+    printf("validate: %s\n", why);
+    return;
+  }
+  const Bg3Texture* tx = bg3_textures(bg.data());
+  double worst_psnr = 100, worst_alpha = 0;
+  for (size_t i = 0; i < want.size(); i++) {
+    CHECK(tx[i].fmt == want[i].fmt && tx[i].alpha_max == want[i].alpha_max);
+    if (tx[i].fmt != want[i].fmt || tx[i].alpha_max != want[i].alpha_max)
+      printf("%s: format %u alpha_max %u\n", want[i].what, tx[i].fmt, tx[i].alpha_max);
+    // every level against a box-filtered copy of the source
+    std::vector<std::array<double, 4>> img(lev.textures[i].data.size());
+    for (size_t k = 0; k < img.size(); k++)
+      for (int c = 0; c < 4; c++) img[k][c] = (lev.textures[i].data[k] >> (8 * c)) & 255;
+    uint32_t w = tx[i].w, h = tx[i].h, at = tx[i].data;
+    for (uint32_t l = 0; l <= tx[i].levels; l++) {
+      double err = 0, n = 0;
+      for (uint32_t y = 0; y < h; y++)
+        for (uint32_t x = 0; x < w; x++) {
+          int s[4];
+          pica_sample(bg.data() + at, w, tx[i].fmt, x, h - 1 - y, s);
+          const auto& c = img[y * w + x];
+          const double a = s[3] * (double)tx[i].alpha_max / 255.0;
+          worst_alpha = std::max(worst_alpha, std::fabs(a - c[3]));
+          if (c[3] < 1.0) continue;
+          for (int q = 0; q < 3; q++) err += (s[q] - c[q]) * (s[q] - c[q]);
+          n += 3;
+        }
+      const double db = err > 0 ? 10 * std::log10(255.0 * 255.0 * n / err) : 100;
+      worst_psnr = std::min(worst_psnr, db);
+      CHECK(db > 30);
+      if (db <= 30) printf("%s level %u: %.1f dB\n", want[i].what, l, db);
+      std::vector<std::array<double, 4>> next(w / 2 * (h / 2));
+      for (uint32_t y = 0; y < h / 2; y++)
+        for (uint32_t x = 0; x < w / 2; x++) {
+          double as = 0, cs[3] = {0, 0, 0}, ps[3] = {0, 0, 0};
+          for (int k = 0; k < 4; k++) {
+            const auto& c = img[(2 * y + k / 2) * w + 2 * x + k % 2];
+            as += c[3];
+            for (int q = 0; q < 3; q++) cs[q] += c[q] * c[3], ps[q] += c[q];
+          }
+          for (int q = 0; q < 3; q++) next[y * (w / 2) + x][q] = as > 0 ? cs[q] / as : ps[q] / 4;
+          next[y * (w / 2) + x][3] = as / 4;
+        }
+      at += w * h * bg3_tex_bits(tx[i].fmt) / 8;
+      img.swap(next);
+      w /= 2;
+      h /= 2;
+    }
+    CHECK(at == tx[i].data + tx[i].size);
+  }
+  CHECK(worst_alpha < 9.5);
+  printf("textures: %zu in the expected formats; every level at least %.1f dB from the source, alpha within %.1f of 128\n",
+         want.size(), worst_psnr, worst_alpha);
+}
+
 int self_test() {
   // --- level with textures and three detail levels, one tree past 65535 verts
   tfrag3::Level lev;
@@ -1691,6 +1923,7 @@ int self_test() {
   wind_checks(back, bg);
   wind_math_checks();
   split_checks();
+  texture_checks();
 
   printf(g_fail ? "FAIL %d\n" : "ALL PASS\n", g_fail);
   return g_fail != 0;

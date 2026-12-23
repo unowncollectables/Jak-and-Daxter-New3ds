@@ -23,10 +23,10 @@ every level and actor draws from the game's own data.
 
 | # | Where | What the port does | Cause | Real fix |
 |---|---|---|---|---|
-| 1 | Boot, title | Title flyover drawn by `native-startup-picture.inc` / `native-startup-coast.inc` from owner-prepared assets, camera and actors read from the live pre-menu STR | No tfrag/merc renderer | General renderer draws the title scene the game itself sets up Plan, Dec 23: title-start (level-info.gc) holds lev0 title (display special) and lev1 village1 (loaded, not displayed), with Jak in target-title. Which of them the game shows during the flyover, and *game-info*'s mode then, decide whether the general path can draw it; `LEVELS ...` lines (53322b2 onward) log each change of the levels' names and states, the mode and Jak's level, so the next run answers that before any switch is written. |
+| 1 | Boot, title | Title flyover drawn by `native-startup-picture.inc` / `native-startup-coast.inc` from owner-prepared assets, camera and actors read from the live pre-menu STR | No tfrag/merc renderer | General renderer draws the title scene the game itself sets up Plan, Dec 23: title-start (level-info.gc) holds lev0 title (display special) and lev1 village1 (loaded, not displayed), with Jak in target-title. Which of them the game shows during the flyover, and *game-info*'s mode then, decide whether the general path can draw it; `LEVELS ...` lines (53322b2 onward) log each change of the levels' names and states, the mode and Jak's level, so the next run answers that before any switch is written. Written Dec 23 as `JAK_TITLE_GAME` (off, not run): the draw hook from the title's first frame, the title animations' own camera joint, `title.bg3` for the logo and character models, Sandover beside it when the game displays it (`JAK_BG3_BOTH`), text and menu by `JAK_DIRECT`. |
 | 2 | Level loads | `loadProgress()` draws a port-made "LOADING" bar on both screens. Every native scene load (title, opening, Geyser Rock, Sandover, Beach) goes through `source_load_original_scene_data`, which suppresses it, so I found no normal-play path that shows it | Bring-up harness code left in | Done on the branch with `JAK_NO_LOADING_BAR`: the bar is never drawn, loads still log |
 | 3 | Level entry | Native scene data (terrain, every actor model) loads in one blocking call on the frame the level turns active, so the picture freezes | Assets are separate files read at entry, not part of the game's own DGO stream | Load them while GOAL loads the DGO, or draw from the DGO data itself (#4). On the branch, `JAK_BG3_PREFETCH` reads a BG3 level's file on the second core while the game loads that level; the hand-built Geyser Rock, Sandover and Beach scenes still load at entry |
-| 4 | Opening, Sequences A, B and C | Each shot's camera comes from an owner-prepared camera track file (`saisa-camera.j3ca` for A, one `.j3ca` per part for B and C), and the stage from baked `.j3dl` exports | The port does not read the live game camera or draw the shot with the game's own renderers | Draw the opening with the general path (BG3 ground, merc cast) from the game's own math-camera, once those have run. Corrected Dec 22: an earlier version of this row said B and C already read the game's camera; they read track files too. Plan, Dec 23: New Game starts the intro at village1's `intro-start` continue point (level-info.gc), with Jak spawned there, so with `JAK_GAME_CAMERA` and `JAK_BG3_HUB` the general path already draws Sequence A from `village1.bg3`, the game's actors and the game's camera, once the track-file renderers (`source_render_opening_a/_bc`) step aside. Sequences B and C are at Misty with village1 still active (lev0 village1, lev1 misty): the game draws every active level, but `misty.bg3` alone is 47.5 MB of linear memory, so both levels' files cannot be loaded at once as the files stand. Written behind `JAK_OPENING_GAME` (off until tested): the track-file renderers step aside, and the level drawn is Jak's while the game's camera is inside its bsp sphere, otherwise the other active level that holds the camera. Run 4 (build Q): the opening was black, as *math-camera* stayed at 0,0,0 through the intro while the camera combiner moved; c566911 took the shot from the combiner, which was wrong: the intro's camera is not the combiner (sequence-a-village1 puts it in cam-fixed) but the sequence's own camera joint, which its othercam copies into *camera-other-trans* while the spooled anim sage-intro-sequence-a plays, and update-camera then fills math-camera from that. 5c3f20b takes the combiner out. Exactly 0,0,0 fits a camera joint whose bone was never computed (OpenGOAL's vector<-cspace! returns zeros for a bone with w = 0; do-joint-math! skips a hidden or no-anim process); `SOURCE opening camera empty` now logs which. Still to see in a run: whether each shot's ground is the level the game shows, and the Beach shots inside part D. |
+| 4 | Opening, Sequences A, B and C | Each shot's camera comes from an owner-prepared camera track file (`saisa-camera.j3ca` for A, one `.j3ca` per part for B and C), and the stage from baked `.j3dl` exports | The port does not read the live game camera or draw the shot with the game's own renderers | Draw the opening with the general path (BG3 ground, merc cast) from the game's own math-camera, once those have run. Corrected Dec 22: an earlier version of this row said B and C already read the game's camera; they read track files too. Plan, Dec 23: New Game starts the intro at village1's `intro-start` continue point (level-info.gc), with Jak spawned there, so with `JAK_GAME_CAMERA` and `JAK_BG3_HUB` the general path already draws Sequence A from `village1.bg3`, the game's actors and the game's camera, once the track-file renderers (`source_render_opening_a/_bc`) step aside. Sequences B and C are at Misty with village1 still active (lev0 village1, lev1 misty): the game draws every active level, but `misty.bg3` alone is 47.5 MB of linear memory, so both levels' files cannot be loaded at once as the files stand. Written behind `JAK_OPENING_GAME` (off until tested): the track-file renderers step aside, and the level drawn is Jak's while the game's camera is inside its bsp sphere, otherwise the other active level that holds the camera. Run 4 (build Q): the opening was black, as *math-camera* stayed at 0,0,0 through the intro while the camera combiner moved; c566911 took the shot from the combiner, which was wrong: the intro's camera is not the combiner (sequence-a-village1 puts it in cam-fixed) but the sequence's own camera joint, which its othercam copies into *camera-other-trans* while the spooled anim sage-intro-sequence-a plays, and update-camera then fills math-camera from that. 5c3f20b takes the combiner out. Exactly 0,0,0 fits a camera joint whose bone was never computed (OpenGOAL's vector<-cspace! returns zeros for a bone with w = 0; do-joint-math! skips a hidden or no-anim process); `SOURCE opening camera empty` now logs which. Still to see in a run: whether each shot's ground is the level the game shows, and the Beach shots inside part D. Dec 23: the black opening was the missing `do-joint-math!` (`JAK_JOINT_MATH`; run 5's own copy of it showed part of the opening), and the draw hook was off during the opening, now on with this switch (not run). |
 | 5 | Opening, Misty sky | `native-source-opening-misty-sky.inc` picks baked sky snapshots by mood weight | No sky renderer | Port the sky renderer |
 | 6 | Geyser Rock terrain | One baked export, `training-full-tfrag.j3dl`, drawn at full detail at every distance | No tfrag renderer, so none of its distance levels | tfrag port with its own LOD; this is also the largest remaining frame-time cost |
 | 7 | Geyser Rock actors | Separate drawers for Jak, Daxter, the iris door, Orbs, wood and iron crates, Scout Flies, Power Cells, pontoons, warp switch, lift and the tutorial speaker | No merc renderer | merc/generic port; until then, any other actor type at Geyser Rock is invisible |
@@ -83,7 +83,8 @@ port supplies natively). They get a stub only if the port's compiler lost
 them in the current build; the B72 ladder record has `sky-tng`,
 `subtitle`, `progress-pc`, `load-boundary` and `speedruns` with no gaps, so
 most of them are probably compiled now. The boot log's `GK GAP-FN` lines
-on a current build would settle it.
+on a current build would settle it. `render-sky-tng` is one of the lost
+ones: the port has its own C version of it now (see Sky below).
 
 ## Found while building the replacement
 
@@ -197,8 +198,12 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   render-to-texture draws off the picture.
 - Sky: `JAK_SKY` (off until tested; needs `JAK_SPRITE`, `JAK_TIME_OF_DAY`
   and `JAK_MIPS2C_SKY`) runs the hook's sky step in the draw tail: the
-  game's own `render-sky-tng` (dome, two cloud layers, the colour below
-  the horizon) or its erase-colour fill. `gs_ps2.c` draws
+  game's `render-sky-tng` (dome, two cloud layers, the colour below
+  the horizon) or its erase-colour fill. The compiled game code lacks
+  `render-sky-tng`, so the step did nothing at all in runs 1 to 6;
+  `gk-native-sky-tng.c` is the function in C, and `tools/sky/check.sh`
+  runs the game's own source of it beside it: the same calls and the same
+  DMA, word for word. Not run in the emulator yet. `gs_ps2.c` draws
   `make-sky-textures`' blends into its VRAM model in chain order with the
   texture uploads, and keeps the sky-draw bucket's triangles, which
   `native-sky.inc` draws behind the world, each vertex taken back to its
@@ -300,7 +305,7 @@ merc path took:
 | Renderer | Stand-in items | Gap functions to port first |
 |---|---|---|
 | Sprites and particles | 8 | done on the branch: `particle-adgif`, `sp-launch-particles-var`, `sp-process-block-2d/3d` (`JAK_MIPS2C`) |
-| Sky | 5, and the baked roofs in play | done on the branch: the helpers (`JAK_MIPS2C_SKY`), `render-sky-tng` in the draw tail and its renderer (`JAK_SKY`) |
+| Sky | 5, and the baked roofs in play | done on the branch: the helpers (`JAK_MIPS2C_SKY`), `render-sky-tng` (`gk-native-sky-tng.c`) in the draw tail and its renderer (`JAK_SKY`) |
 | Water | 10 | done on the branch (fog with `JAK_FOG`, the ocean texture's mipmaps with `JAK_OCEAN_MIPS`): the helpers (`JAK_MIPS2C_OCEAN`), the three ocean VU1 programs and the renderer (`JAK_OCEAN`); the four `ripple-*` helpers are bridged (`JAK_MIPS2C_RIPPLE`) |
 | Shadows | 9 | done on the branch: `shadow-execute`, `shadow-xform-verts` (`JAK_MIPS2C_SHADOW`), the VU1 program and its renderer (`JAK_SHADOW`) |
 | Mercneric (generic) | part of 7, 12, 13, 15 | done on the branch, HUD-projection fragments included (with `JAK_SPRITE`): the helpers (`JAK_MIPS2C_GENERIC`), `generic-init-buffers` and `generic-merc-execute-all` in the draw tail, the fragment capture and the renderer (`JAK_GENERIC`) |
@@ -346,4 +351,11 @@ enough before activation for the read to finish (the `BG3 ... loaded` line's
 `adopted` count), that the second core's SD reads do not slow the game's own
 DGO reads, and the frame time of the activation frame with and without the
 switch.
+
+## Open after the pickups and music branch (Dec 23, that helper's report, not yet run)
+
+- Sound effects still go through a simplified player, not the game's own.
+- Eco vents, periscopes and some cutscenes can still lose the process that owns them.
+- The pause menu's code was only partly read.
+- `JAK_QA_PICKUPS` is a test switch: off in the final build.
 

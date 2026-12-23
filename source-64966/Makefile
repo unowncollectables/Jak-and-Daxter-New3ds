@@ -167,6 +167,19 @@ endif
 ifeq ($(JAK_OCEAN_TEX_GPU),1)
 CFLAGS += -DJAK_OCEAN_TEX_GPU=1
 endif
+# JAK_FAST_CHAIN: the draw chain walk, the ocean programs' packets, sky blends
+# and texture decodes a run at a time; the same output (tools/speed/check.sh)
+ifeq ($(JAK_FAST_CHAIN),1)
+CFLAGS += -DJAK_FAST_CHAIN=1
+endif
+# JAK_LAZY_UPLOAD: the frame's texture page uploads copied only where
+# something reads or draws; the same texels (needs JAK_TEX_UPLOAD)
+ifeq ($(JAK_LAZY_UPLOAD),1)
+ifneq ($(JAK_TEX_UPLOAD),1)
+$(error JAK_LAZY_UPLOAD=1 needs JAK_TEX_UPLOAD=1)
+endif
+CFLAGS += -DJAK_LAZY_UPLOAD=1
+endif
 ifeq ($(JAK_ONE_SYMBOL),1)
 CFLAGS += -DJAK_ONE_SYMBOL=1
 endif
@@ -180,6 +193,14 @@ endif
 # (tools/level-code). Needs JAK_ONE_SYMBOL and JAK_LEVEL_ACTORS.
 ifeq ($(JAK_LEVEL_CODE),1)
 CFLAGS += -DJAK_LEVEL_CODE=1
+endif
+# JAK_TITLE_GAME: the title from the game's own levels, camera and actors
+ifeq ($(JAK_TITLE_GAME),1)
+CFLAGS += -DJAK_TITLE_GAME=1
+endif
+# JAK_BG3_BOTH: both levels the game holds are loaded and drawn
+ifeq ($(JAK_BG3_BOTH),1)
+CFLAGS += -DJAK_BG3_BOTH=1
 endif
 ifeq ($(JAK_BG3_VIS),1)
 CFLAGS += -DJAK_BG3_VIS=1
