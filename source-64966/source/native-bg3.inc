@@ -187,15 +187,24 @@ static void bg3_plan(FILE *f, size_t n, bool use, Bg3Plan *p)
         if (t && block && !fseek(f, (long)h.texture_table, SEEK_SET) &&
             fread(t, sizeof *t, h.num_textures, f) == h.num_textures) {
             size_t end = n;
+            const char *stop = NULL;
             while (first) {
                 const Bg3Texture *q = t + first - 1u;
-                if (q->data < h.front_size || q->data % 128u || !q->size || (u64)q->data + q->size > end ||
-                    vramSpaceFree() < q->size + BG3_VRAM_KEEP) break;
+                if (q->data < h.front_size || q->data % 128u || !q->size || (u64)q->data + q->size > end) {
+                    stop = "layout";
+                    break;
+                }
+                if (vramSpaceFree() < q->size + BG3_VRAM_KEEP) { stop = "vram_free"; break; }
                 u8 *v = vramAlloc(q->size);
-                if (!v) break;
+                if (!v) { stop = "vram_alloc"; break; }
                 block[--first] = v;
                 end = q->data;
             }
+            /* the rest stays in linear memory and is drawn from there */
+            if (stop)
+                gk_logf("BG3 %.*s: %lu of %lu textures stay in linear memory (%s, vram_free=%lu)",
+                        (int)sizeof h.level, h.level, (unsigned long)first, (unsigned long)h.num_textures, stop,
+                        (unsigned long)vramSpaceFree());
             if (first < h.num_textures) {
                 p->keep = end;
                 p->vram_first = first;
