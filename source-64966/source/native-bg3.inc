@@ -570,9 +570,10 @@ static void bg3_restore_stock(const C3D_Mtx *proj, const C3D_Mtx *view, const C3
     C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
     C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
     C3D_TexEnvInit(C3D_GetTexEnv(1));
-#if JAK_FOG
-    C3D_TexBind(1, NULL);
-#endif
+    /* (unit 1 keeps the fog ramp bound: stage 1 is a pass-through now,
+       and citro3d's C3D_TexBind reads the texture's type before storing
+       it, so binding NULL to unit 1 reads address 0xC; the PC run showed
+       that fault with JAK_FOG) */
     source_original_rgb_active = false;
     source_lake_color_active = false;
     applied_state = 0xFFFFFFFFu;
