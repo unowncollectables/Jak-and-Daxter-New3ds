@@ -1,12 +1,12 @@
 # PC run of the whole-game branch (Natespc, Azahar only)
 
-**Source commit to build:** `5b4a2c1` on `claude/jak-whole-game-renderer`,
+**Source commit to build:** `d81aef5` on `claude/jak-whole-game-renderer`,
 tree `source-64966`. If the branch head has moved past it, build this commit
 anyway unless this file says otherwise.
 
 **Changed after the first run (Dec 23, 03:00Z).** The first run built
 `2d2a2bd`; its report is `RUN\REPORT.md`. These commits fix what stopped it,
-so the next run builds `5b4a2c1`:
+so the next run builds `d81aef5`:
 
 | Commit | Fixes |
 |---|---|
@@ -20,6 +20,7 @@ so the next run builds `5b4a2c1`:
 | `70b076e` | the `MERC` line counts frames with no request, with Jak requested and with Jak drawn (the Sandover flicker) |
 | `5b4a2c1` | texture pages are copied into the VRAM model a block at a time (build C's frame time) |
 | (bridge) | each mips2c function's first call is logged with its arguments (`MIPS2C first call ...`), for the shadow fault |
+| `9abe4ef` | `JAK_LINEAR_EXTRA_MB=N` (unset by default): if a run's `BG3 memory` lines show the heap with `never_used` of 16 MB or more while a level file is skipped, one more build of L with `JAK_LINEAR_EXTRA_MB=16` shows whether that room is enough |
 
 Rebuild the mips2c library (section 2) and the converter (section 3) from
 this commit, and remake all 25 level files.
