@@ -1863,6 +1863,9 @@ void gs_screen_offset(float* x, float* y)
 #if defined(JAK_MERC) && JAK_MERC
 gs_merc_req gs_merc_reqs[GS_MAX_MERC_REQ];
 uint32_t gs_merc_req_count, gs_merc_req_dropped;
+/* The chain the game last sent and how many it has sent: the merc report
+ * pairs these with frames that have or lack Jak's request. */
+uint32_t gs_last_chain, gs_submits, gs_pcport_other;
 #endif
 
 #if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
@@ -2182,6 +2185,12 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 				next = tag + 16 + qwc * 16;
 				break;
 #else
+				/* pc-merc-draw-request writes at least 26 quadwords (name 8,
+				 * lights 7, water 1, matrix slots 8, flags 2). Shorter
+				 * pc-port packets are other renderers' data (tie envmap
+				 * colour, an inactive level's vis-bits, the distorter's
+				 * aspect): skipped, not merc requests. */
+				if (qwc < 26u) { gs_pcport_other++; next = tag + 16 + qwc * 16; break; }
 				if (gs_merc_req_count < GS_MAX_MERC_REQ)
 				{
 					gs_merc_reqs[gs_merc_req_count].data = tag + 16;
@@ -2550,6 +2559,10 @@ uint32_t bridge_send_gfx_dma_chain(uint32_t bank, uint32_t chain)
 #endif
 #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
 	const uint64_t submit_t0 = gs_perf_now();
+#endif
+#if defined(JAK_MERC) && JAK_MERC
+	gs_last_chain = chain;
+	gs_submits++;
 #endif
 	eye_chain_begin();
 	gs_frame_submit(gk_ee_base, GK_EE_SIZE, chain, f);

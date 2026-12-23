@@ -60,13 +60,19 @@ static struct {
        frames whose requests held Jak (eichar) / drew him: a gap between the
        three is the flicker the PC run saw at Sandover */
     u32 empty_frames, hero_req_frames, hero_drawn_frames;
+    u32 chain_hero, chain_nohero, nohero_frames_same_chain;
     /* bad_request split: a request that does not parse, and a batch skipped
        for a bone with no matrix; the hero's request, one bit a frame
        (newest lowest), and the last parse failure with its request size */
     u32 bad_parse, bad_bones, hero_bits;
     char last_missing[64], last_bad[48];
 } merc_stats;
-static void merc_note_empty_frame(void) { merc_stats.empty_frames++; }
+static void merc_note_no_hero(void)
+{
+    if (gs_last_chain == merc_stats.chain_hero) merc_stats.nohero_frames_same_chain++;
+    merc_stats.chain_nohero = gs_last_chain;
+}
+static void merc_note_empty_frame(void) { merc_stats.empty_frames++; merc_stats.hero_bits <<= 1; merc_note_no_hero(); }
 
 static void merc_gfx_init(void)
 {
@@ -625,6 +631,8 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
         hero_drawn |= is_hero && any;
     }
     merc_stats.hero_req_frames += hero_req;
+    if (hero_req) merc_stats.chain_hero = gs_last_chain;
+    else merc_note_no_hero();
     merc_stats.hero_bits = (merc_stats.hero_bits << 1) | (hero_req ? 1u : 0u);
     merc_stats.hero_drawn_frames += hero_drawn;
     /* *math-camera* perspective (four quadwords, 208 bytes before camera-rot),
@@ -642,7 +650,8 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
                 "anim=%lu eye=%lu envmap=%lu envmap_skipped=%lu blerc=%lu blerc_full=%lu "
                 "vtx_update=%lu vtx_update_bad=%lu "
                 "dropped=%lu common=%u empty_frames=%lu hero_requested=%lu hero_drawn=%lu "
-                "bad_parse=%lu (%s) bad_bones=%lu hero_bits=%08lx",
+                "bad_parse=%lu (%s) bad_bones=%lu hero_bits=%08lx submits=%lu chain_hero=%08lx "
+                "chain_nohero=%08lx nohero_same_chain=%lu pcport_other=%lu",
                 (unsigned long)merc_stats.frames, (unsigned long)merc_stats.requests,
                 (unsigned long)merc_stats.drawn_models, (unsigned long)merc_stats.batches,
                 (unsigned long)merc_stats.tris, (unsigned long)merc_stats.missing_model,
@@ -656,7 +665,9 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
                 (unsigned long)merc_stats.empty_frames, (unsigned long)merc_stats.hero_req_frames,
                 (unsigned long)merc_stats.hero_drawn_frames, (unsigned long)merc_stats.bad_parse,
                 merc_stats.last_bad, (unsigned long)merc_stats.bad_bones,
-                (unsigned long)merc_stats.hero_bits);
+                (unsigned long)merc_stats.hero_bits, (unsigned long)gs_submits,
+                (unsigned long)merc_stats.chain_hero, (unsigned long)merc_stats.chain_nohero,
+                (unsigned long)merc_stats.nohero_frames_same_chain, (unsigned long)gs_pcport_other);
         u32 frames = merc_stats.frames;
         memset(&merc_stats, 0, sizeof merc_stats);
         merc_stats.frames = frames;
