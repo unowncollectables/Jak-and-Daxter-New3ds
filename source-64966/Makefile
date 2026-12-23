@@ -188,6 +188,12 @@ endif
 ifeq ($(JAK_JOINT_MATH),1)
 CFLAGS += -DJAK_JOINT_MATH=1
 endif
+# JAK_LEVEL_CODE: every level's own villagers, enemies, moving scenery and
+# water, from the game's level source compiled into sdmc:/jak3ds/LEVELS.GKM
+# (tools/level-code). Needs JAK_ONE_SYMBOL and JAK_LEVEL_ACTORS.
+ifeq ($(JAK_LEVEL_CODE),1)
+CFLAGS += -DJAK_LEVEL_CODE=1
+endif
 # JAK_TITLE_GAME: the title from the game's own levels, camera and actors
 ifeq ($(JAK_TITLE_GAME),1)
 CFLAGS += -DJAK_TITLE_GAME=1

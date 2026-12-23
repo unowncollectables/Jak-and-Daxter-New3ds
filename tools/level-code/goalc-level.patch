@@ -1,0 +1,258 @@
+diff --git a/goalc/CMakeLists.txt b/goalc/CMakeLists.txt
+index a81711e9..c0c33239 100644
+--- a/goalc/CMakeLists.txt
++++ b/goalc/CMakeLists.txt
+@@ -99,6 +99,7 @@ add_executable(goalc-simple simple_main.cpp)
+ # ARMv6 slice driver (AI-assisted); separate target, the stock
+ # goalc target is unchanged
+ add_executable(goalc-armv6-slice armv6_slice_main.cpp)
++add_executable(goalc-armv6-level armv6_level_main.cpp)
+ 
+ add_executable(build_level build_level/main.cpp)
+ add_executable(build_actor build_actor/main.cpp)
+@@ -106,5 +107,6 @@ add_executable(build_actor build_actor/main.cpp)
+ target_link_libraries(goalc common Zydis capstone compiler)
+ target_link_libraries(goalc-simple common Zydis capstone compiler)
+ target_link_libraries(goalc-armv6-slice common Zydis capstone compiler)
++target_link_libraries(goalc-armv6-level common Zydis capstone compiler)
+ target_link_libraries(build_level common Zydis capstone compiler)
+ target_link_libraries(build_actor common Zydis capstone compiler)
+diff --git a/goalc/compiler/CodeGenerator_armv6.cpp b/goalc/compiler/CodeGenerator_armv6.cpp
+index 40262d7f..afd25c06 100644
+--- a/goalc/compiler/CodeGenerator_armv6.cpp
++++ b/goalc/compiler/CodeGenerator_armv6.cpp
+@@ -221,6 +221,13 @@ void CodeGenerator::run_armv6(const TypeSystem* ts) {
+       if (!dest_place || !dest_place->in_image) {
+         throw std::runtime_error("run_armv6: pointer record to a non-image static");
+       }
++      if (g_armv6_module_mode) {
++        // image-relative; the loader adds the image's EE address
++        m_armv6_output.statics.fixups.push_back({(off + rec.offset_in_this) / 4, 4, ""});
++        write_u32(image, size_t(off + rec.offset_in_this),
++                  u32(dest_place->image_offset + rec.offset_in_dest));
++        continue;
++      }
+       write_u32(image, size_t(off + rec.offset_in_this),
+                 u32(kStaticOff + dest_place->image_offset + rec.offset_in_dest));
+     }
+@@ -261,6 +268,9 @@ void CodeGenerator::run_armv6(const TypeSystem* ts) {
+   std::string out;
+   out += "\t.arch armv6k\n\t.fpu vfpv2\n\t.syntax unified\n\t.arm\n\t.text\n";
+   for (const auto& name : m_armv6_output.symbols) {
++    if (g_armv6_module_mode) {
++      break;  // undefined on purpose: the module loader fills them by name
++    }
+     out += fmt::format("\t.set {}, {}\n", IGenARMv6Text::sym_equate_name(name),
+                        (int(gen.sym_offset(name))));
+   }
+@@ -274,12 +284,16 @@ void CodeGenerator::run_armv6(const TypeSystem* ts) {
+       u32 bits;
+       float v = f->value;
+       std::memcpy(&bits, &v, 4);
+-      out += "\t.balign 16\n\t.global gk_static_" + std::to_string(idx) + "\n";
++      out += std::string(g_armv6_module_mode ? "\t.balign 4\n" : "\t.balign 16\n") +
++             "\t.global gk_static_" + std::to_string(idx) + "\n";
+       out += "gk_static_" + std::to_string(idx) + ":\n";
+       out += fmt::format("\t.word 0x{:x}\n", bits);
+     }
+     if (!image.empty()) {
+       out += "\t.balign 16\n\t.global gk_static_image\ngk_static_image:\n";
++      if (g_armv6_module_mode) {
++        out += "gk_module_image:\n";
++      }
+       for (size_t i = 0; i < image.size(); i += 4) {
+         u32 w = 0;
+         for (int k = 0; k < 4 && i + k < image.size(); k++) {
+@@ -292,6 +306,11 @@ void CodeGenerator::run_armv6(const TypeSystem* ts) {
+     out += "\t.text\n";
+   }
+ 
++  if (g_armv6_module_mode) {
++    m_armv6_output.asm_text = out;
++    return;
++  }
++
+   // function tables: every function in the main table; the second
+   // table stays as an empty table (a single zero word) for the
+   // kernel's extern declaration.
+@@ -318,6 +337,11 @@ void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv
+   gen->set_func_index(f_idx);
+   std::string label = IGenARMv6Text::func_label(env->name());
+ 
++  if (g_armv6_module_mode) {
++    // GOAL's own function object: a basic (8n + 4) whose type word sits
++    // before the code; the loader writes the `function` type there
++    gen->raw("\n\t.balign 8\n\t.word __gk_type_function\n");
++  }
+   gen->raw("\n\t.global " + label + "\n\t.type " + label + ", %function\n");
+   gen->label(label);
+ 
+diff --git a/goalc/compiler/Compiler.h b/goalc/compiler/Compiler.h
+index 1144f271..73f48ba8 100644
+--- a/goalc/compiler/Compiler.h
++++ b/goalc/compiler/Compiler.h
+@@ -65,6 +65,9 @@ class Compiler {
+   //! Register-allocate and codegen a compiled file (AI-assisted;
+   //! public wrapper for the slice driver).
+   void color_and_codegen_object_file(FileEnv* env);
++  // ARMv6: runtime types whose deftype was compiled (the slice target emits no
++  // type-new call; the level module driver writes them into the module)
++  std::vector<std::string> armv6_deftypes;
+   std::unique_ptr<FunctionEnv> compile_top_level_function(const std::string& name,
+                                                           const goos::Object& code,
+                                                           Env* env);
+diff --git a/goalc/compiler/IR_armv6.cpp b/goalc/compiler/IR_armv6.cpp
+index 91c31359..02f32efe 100644
+--- a/goalc/compiler/IR_armv6.cpp
++++ b/goalc/compiler/IR_armv6.cpp
+@@ -453,11 +453,12 @@ void IR_StaticVarAddr::do_codegen_armv6(IGenARMv6Text* gen,
+     // the GOAL address of an EE static is its EE offset, plus the
+     // object's address offset (Build 78: basics +4, pairs +2 -- GOAL's
+     // own; until B77 this was dropped and static pairs read wrong)
+-    gen->ins(fmt::format("ldr {}, =0x{:x}", G(dr),
+-                         0xC000 + place->image_offset + m_src->get_addr_offset()));
++    gen->ins(fmt::format("ldr {}, ={}", G(dr), armv6_static_ref(place->image_offset + m_src->get_addr_offset())));
+   } else {
+     gen->ins(fmt::format("ldr {}, =gk_static_{}", G(dr), place->host_idx));
+-    gen->ins(fmt::format("sub {}, {}, r10", G(dr), G(dr)));
++    if (!emitter::g_armv6_module_mode) {
++      gen->ins(fmt::format("sub {}, {}, r10", G(dr), G(dr)));
++    }
+   }
+ }
+ 
+@@ -474,21 +475,25 @@ void IR_StaticVarLoad::do_codegen_armv6(IGenARMv6Text* gen,
+   }
+   if (m_dest->ireg().reg_class == RegClass::FLOAT) {
+     if (place->in_image) {
+-      gen->ins(fmt::format("ldr r12, =0x{:x}",
+-                           0xC000 + place->image_offset + m_src->get_addr_offset()));
++      gen->ins(fmt::format("ldr r12, ={}", armv6_static_ref(place->image_offset + m_src->get_addr_offset())));
+       gen->ins("add r12, r12, r10");
+       gen->ins(fmt::format("vldr {}, [r12]", S(dst_reg)));
+     } else {
+       gen->ins(fmt::format("ldr r12, =gk_static_{}", place->host_idx));
++      if (emitter::g_armv6_module_mode) {
++        gen->ins("add r12, r12, r10");
++      }
+       gen->ins(fmt::format("vldr {}, [r12]", S(dst_reg)));
+     }
+   } else if (m_dest->ireg().reg_class == RegClass::VECTOR_FLOAT) {
+     if (place->in_image) {
+-      gen->ins(fmt::format("ldr r12, =0x{:x}",
+-                           0xC000 + place->image_offset + m_src->get_addr_offset()));
++      gen->ins(fmt::format("ldr r12, ={}", armv6_static_ref(place->image_offset + m_src->get_addr_offset())));
+       gen->ins("add r12, r12, r10");
+     } else {
+       gen->ins(fmt::format("ldr r12, =gk_static_{}", place->host_idx));
++      if (emitter::g_armv6_module_mode) {
++        gen->ins("add r12, r12, r10");
++      }
+     }
+     gen->ins(fmt::format("vldmia r12, {{{}-{}}}", SL(dst_reg, 0), SL(dst_reg, 3)));
+   } else {
+@@ -503,6 +508,12 @@ void IR_FunctionAddr::do_codegen_armv6(IGenARMv6Text* gen,
+                                        const AllocationResult& allocs,
+                                        int ir_idx) {
+   auto dr = get_reg(m_dest, allocs, ir_idx);
++  if (emitter::g_armv6_module_mode) {
++    // the module sits inside the EE block: the loader relocates the word to
++    // the function's EE offset (gk_module_fn+...), no host arithmetic
++    gen->ins(fmt::format("ldr {}, ={}", G(dr), IGenARMv6Text::func_label(m_src->name())));
++    return;
++  }
+   // function values are EE offsets: host address - EE base
+   gen->ins(fmt::format("ldr {}, ={}", G(dr), IGenARMv6Text::func_label(m_src->name())));
+   gen->ins(fmt::format("sub {}, {}, r10", G(dr), G(dr)));
+diff --git a/goalc/compiler/StaticObject.cpp b/goalc/compiler/StaticObject.cpp
+index af7eb119..7afa3d55 100644
+--- a/goalc/compiler/StaticObject.cpp
++++ b/goalc/compiler/StaticObject.cpp
+@@ -174,16 +174,19 @@ int StaticBasic::get_addr_offset() const {
+ ///////////////////
+ 
+ StaticPair::StaticPair(StaticResult car, StaticResult cdr, int _seg)
+-    : StaticStructure(_seg), m_car(std::move(car)), m_cdr(std::move(cdr)) {}
++    : StaticStructure(_seg), m_car(std::move(car)), m_cdr(std::move(cdr)) {
++  // Both backends need the storage and relocation records. ARM lays out
++  // EE statics directly, without calling the x86 object-generator path.
++  data.resize(2 * POINTER_SIZE);
++  generate_item(m_car, 0);
++  generate_item(m_cdr, 4);
++}
+ 
+ int StaticPair::get_addr_offset() const {
+   return PAIR_OFFSET;
+ }
+ 
+ void StaticPair::generate(emitter::ObjectGenerator* gen) {
+-  data.resize(2 * POINTER_SIZE);  // size of pair
+-  generate_item(m_car, 0);
+-  generate_item(m_cdr, 4);
+   generate_structure(gen);
+ }
+ 
+diff --git a/goalc/compiler/compilation/Type.cpp b/goalc/compiler/compilation/Type.cpp
+index 56f47094..ebf5aaee 100644
+--- a/goalc/compiler/compilation/Type.cpp
++++ b/goalc/compiler/compilation/Type.cpp
+@@ -469,6 +469,9 @@ Val* Compiler::compile_deftype(const goos::Object& form, const goos::Object& res
+   // are not emitted. Rung 3 (the game's own sources) replaces
+   // this with a real 32-bit type-new.
+   const bool armv6_types_from_manifest = m_instr_set == emitter::InstructionSet::ARMV6;
++  if (result.create_runtime_type && armv6_types_from_manifest) {
++    armv6_deftypes.push_back(result.type.base_type());
++  }
+   if (result.create_runtime_type && !armv6_types_from_manifest) {
+     // get the new method of type object. this is new_type in kscheme.cpp
+     auto new_type_method = compile_get_method_of_type(form, m_ts.make_typespec("type"), "new", env);
+diff --git a/goalc/emitter/IGenARMv6Text.cpp b/goalc/emitter/IGenARMv6Text.cpp
+index ef39422a..f2056578 100644
+--- a/goalc/emitter/IGenARMv6Text.cpp
++++ b/goalc/emitter/IGenARMv6Text.cpp
+@@ -11,6 +11,17 @@
+ namespace emitter {
+ 
+ std::vector<std::string> g_armv6_symbol_seed;
++bool g_armv6_module_mode = false;
++
++std::string armv6_static_ref(int image_offset) {
++  char buf[48];
++  if (g_armv6_module_mode) {
++    snprintf(buf, sizeof(buf), "gk_module_image+0x%x", (unsigned)image_offset);
++  } else {
++    snprintf(buf, sizeof(buf), "0x%x", 0xC000u + (unsigned)image_offset);
++  }
++  return buf;
++}
+ 
+ void IGenARMv6Text::maybe_pool_island() {
+   if (m_ins_since_pool < 600) {
+diff --git a/goalc/emitter/IGenARMv6Text.h b/goalc/emitter/IGenARMv6Text.h
+index b856b692..2e798c8a 100644
+--- a/goalc/emitter/IGenARMv6Text.h
++++ b/goalc/emitter/IGenARMv6Text.h
+@@ -32,7 +32,7 @@ namespace emitter {
+ //! One record-fixing entry for the kernel manifest's fixup table.
+ struct Armv6Fixup {
+   int word = -1;        // word index into the statics image
+-  int kind = 0;         // 1 = SYM, 2 = FN, 3 = TYPE (gklite.h)
++  int kind = 0;         // 1 = SYM, 2 = FN, 3 = TYPE (gklite.h); modules: 4 = image pointer
+   std::string target;   // symbol / function / type name
+ };
+ 
+@@ -145,6 +145,14 @@ class IGenARMv6Text {
+ //! symbol list is baked into the compiler.
+ extern std::vector<std::string> g_armv6_symbol_seed;
+ 
++//! Level code modules (goalc-armv6-level): one relocatable object per
++//! source file. Symbol offsets stay undefined assembler symbols
++//! (__gk_symoff_*), and an image static is addressed through the label
++//! gk_module_image instead of the fixed EE address 0xC000 + offset.
++extern bool g_armv6_module_mode;
++//! "0x<EE address>" of an image static, or its module-relative expression.
++std::string armv6_static_ref(int image_offset);
++
+ //! "r<n>" for an ARMV6 GPR register.
+ std::string armv6_gpr(Register r);
+ //! First s-reg of an ARMV6 SIMD quad ("s<4n>"): where scalar

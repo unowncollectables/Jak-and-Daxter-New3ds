@@ -45,7 +45,11 @@ void gk_dgo_startup_str_prime(void);
 void gk_dgo_startup_str_clear(void);
 
 #define GK_DGO_LEVEL_OFF  0x2D00000u /* Build 77: above the 40 MiB global heap (arena stays 19 MiB) */
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+#define GK_DGO_LEVEL_SIZE (GK_LEVEL_CODE_OFF - GK_DGO_LEVEL_OFF) /* the level code's symbols and types above it */
+#else
 #define GK_DGO_LEVEL_SIZE (GK_SCRATCH_OFF - GK_DGO_LEVEL_OFF) /* 19 MiB - 128 KiB (Build 77: scratchpad + dram stack at the top) */
+#endif
 
 /* link-flag bitfield (goal_src/jak1/engine/load/load-dgo.gc) */
 #define GK_DGO_FLAG_OUTPUT_LOAD       0x1u
