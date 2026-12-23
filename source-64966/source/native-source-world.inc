@@ -1138,6 +1138,7 @@ static void source_bg3_prefetch_poll(void)
 #define JAK_OPENING_GAME 0
 #endif
 #if JAK_OPENING_GAME
+bool gk_source_intro_owns_level_boundaries(void);
 #if !JAK_GAME_CAMERA || !JAK_BG3_HUB
 #error JAK_OPENING_GAME needs JAK_GAME_CAMERA and JAK_BG3_HUB
 #endif
@@ -1374,8 +1375,43 @@ source_scene_ready:
     GkEyeResult path=source_visible_camera(actor,c,walk_eye,player);
     float native_fwd[3],native_up[3],native_fovy;
     float ceremony_eye[3];
+#if JAK_OPENING_GAME
+    /* Run 4's opening (build Q): *math-camera* stayed at 0,0,0 through the
+     * whole intro while *camera-combiner* moved, so every shot was refused.
+     * update-camera (cam-update.gc) fills math-camera from the combiner:
+     * its trans, its inv-camera-rot and its fov (x-ratio tan(fov / 2),
+     * y-ratio 3/4 of it for 4:3). While the intro runs and math-camera has
+     * not been filled, the shot is taken from the combiner the same way.
+     * Why math-camera is not filled there is still open. */
+    bool combiner_view=false;
+    if(gk_source_intro_owns_level_boundaries()&&source_vs_span(c,860u)){
+        float mt[3];
+        const u32 com=gk_sym_value("*camera-combiner*");
+        if(source_vs_vector(c+844u,mt)&&mt[0]==0.f&&mt[1]==0.f&&mt[2]==0.f&&source_vs_span(com,192u)){
+            float ct[3],up[3],fw[3],fov;
+            memcpy(&fov,gk_ee_base+com+188u,4);
+            if(source_vs_vector(com+108u,ct)&&source_vs_vector(com+140u,up)&&source_vs_vector(com+156u,fw)&&
+               isfinite(fov)&&fov>0.f&&fov<65536.f){
+                float nf=0.f,nu=0.f;
+                for(unsigned i=0;i<3u;++i){nf+=fw[i]*fw[i];nu+=up[i]*up[i];}
+                const float half_x=tanf(0.5f*fov*(6.28318531f/65536.f)),half_y=0.75f*half_x;
+                if(nf>.98f&&nf<1.02f&&nu>.98f&&nu<1.02f&&half_y>0.05f&&half_y<4.f){
+                    for(unsigned i=0;i<3u;++i){ceremony_eye[i]=ct[i]/4096.f;native_fwd[i]=fw[i];native_up[i]=up[i];}
+                    native_fovy=2.f*atanf(half_y);
+                    combiner_view=true;
+                    static u32 used;
+                    if(used++%600u==0u)gk_logf("SOURCE opening camera from the camera combiner: math-camera not filled (%lu)",
+                                               (unsigned long)used);
+                }
+            }
+        }
+    }
+    const bool victory_view=combiner_view||(stage==TRAIN&&
+        source_victory_native_view(level,info,c,ceremony_eye,native_fwd,native_up,&native_fovy));
+#else
     const bool victory_view=stage==TRAIN&&
         source_victory_native_view(level,info,c,ceremony_eye,native_fwd,native_up,&native_fovy);
+#endif
     if(victory_view){
         const u32 root=source_vs_word(actor+108u);
         if(!source_vs_vector(root+12u,player))return false;
