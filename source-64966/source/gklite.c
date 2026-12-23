@@ -1417,6 +1417,11 @@ uint32_t gk_find_static_data_symbol(const char *name)
     return 0;
 }
 
+/* Slots the static-data symbols took after the manifest's table: DGO
+ * interning (gklite_dgo.c) starts after them, so that one name is one
+ * symbol whoever interns it first. */
+uint32_t gk_static_data_symbol_count(void) { return (uint32_t)gk_dyn_sym_count; }
+
 static const char* gk_sym_name_for_cell(uint32_t cell)
 {
 	for (int i = 0; i < gk_dyn_sym_count; i++)
@@ -4176,6 +4181,12 @@ void gk_init(void)
 		gk_symstr_set(GK_SYMTAB_OFF + GK_SYM_SLOT, "#t");
 		for (int i = 0; i < GK_SYM_COUNT; i++)
 			gk_symstr_set(sym_cell_off(i), gk_sym_names[i]);
+		/* the symbols only static data names ('bea, 'village1-vis ...):
+		   symbol->string reads them as well */
+#if defined(JAK_ONE_SYMBOL) && JAK_ONE_SYMBOL
+		for (int i = 0; i < gk_dyn_sym_count; i++)
+			gk_symstr_set(gk_dyn_syms[i].cell, gk_dyn_syms[i].name);
+#endif
 		gk_logf("GK symstr names=%lu bytes=%lu delta=0x%lx overflow=%lu",
 		        (unsigned long)(GK_SYM_COUNT + 2), (unsigned long)(symstr_cur - GK_SYMSTR_STR_OFF),
 		        (unsigned long)GK_SYMSTR_DELTA, (unsigned long)symstr_overflow);

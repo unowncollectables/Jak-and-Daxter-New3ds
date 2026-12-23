@@ -195,7 +195,9 @@ extern uint32_t gk_quiet_count;   /* lines suppressed while quiet */
 void gk_init(void);
 int  gk_sym_index(const char* name);              /* -1 if absent */
 uint32_t gk_sym_value(const char* name);          /* 0 if absent */
-const char* gk_symbol_name(uint32_t value);     /* for logs; "?" if no symbol */
+const char* gk_symbol_name(uint32_t value);
+uint32_t gk_find_static_data_symbol(const char *name); /* 0 if not interned by static data */
+uint32_t gk_static_data_symbol_count(void);     /* for logs; "?" if no symbol */
 void gk_set_sym_value(const char* name, uint32_t v);
 uint32_t gk_func_value(const char* name);
 uint32_t gk_b84_fix_infos(void);                  /* Build 84 attempt 2: level-info continues repair */

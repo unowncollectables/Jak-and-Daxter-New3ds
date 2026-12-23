@@ -90,8 +90,27 @@ static uint32_t sym_cell_intern(const char* name, int* created)
 	for (int i = 0; i < intern_sym_count; i++)
 		if (strcmp(intern_syms[i].name, name) == 0)
 			return intern_syms[i].cell_off;
+	/* A name the static data already interned (level nicknames and VIS
+	 * names, 'bea, 'village1-vis ...) is that symbol, not a second one:
+	 * run 4 found the Beach's and Jungle's continue points naming one
+	 * cell and their levels another, so the game never loaded their VIS
+	 * strings and held Jak in target-continue. And the DGO's own cells
+	 * start after the static ones: both tables used to start at the
+	 * same slot, so the first DGO symbols shared cells with them. */
+#if defined(JAK_ONE_SYMBOL) && JAK_ONE_SYMBOL
+	{
+		const uint32_t st = gk_find_static_data_symbol(name);
+		if (st) return st;
+	}
+	{
+		const uint32_t first = GK_SYM_COUNT + GK_SYM_RESERVED + gk_static_data_symbol_count();
+		if (intern_sym_next_slot < first)
+			intern_sym_next_slot = first;
+	}
+#else
 	if (!intern_sym_next_slot)
 		intern_sym_next_slot = GK_SYM_COUNT + GK_SYM_RESERVED;
+#endif
 	uint32_t max_slot = (GK_STATIC_OFF - GK_SYMTAB_OFF) / GK_SYM_SLOT;
 	if (intern_sym_next_slot >= max_slot || intern_sym_count >= DGO_MAX_INTERN_SYMS)
 		return 0;
