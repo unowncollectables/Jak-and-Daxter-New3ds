@@ -1,8 +1,29 @@
 # PC run of the whole-game branch (Natespc, Azahar only)
 
-**Source commit to build:** `2d2a2bd9390984a87cdd2246b79a30dd98727fe4` on
-`claude/jak-whole-game-renderer`, tree `source-64966`. If the branch head
-has moved past it, build this commit anyway unless this file says otherwise.
+**Source commit to build:** `1534d18` on `claude/jak-whole-game-renderer`,
+tree `source-64966`. If the branch head has moved past it, build this commit
+anyway unless this file says otherwise.
+
+**Changed after the first run (Dec 23, 03:00Z).** The first run built
+`2d2a2bd`; its report is `RUN\REPORT.md`. These commits fix what stopped it,
+so the next run builds `1534d18`:
+
+| Commit | Fixes |
+|---|---|
+| `cb16320` | the mips2c functions' stack started 8 bytes off a quadword (title-menu stop from build D on) |
+| `d312917` | game structures from the kernel's heaps now start on a quadword with `JAK_MIPS2C` (the `sp-process-block-2d` stop); a quadword access still off one is logged as `MIPS2C quadword access off alignment` and no longer stops the game |
+| `cb0f16d` | the level ground never drew: the game's `update-subdivide-settings!` is now run before the detail distances are read |
+| `0af2c64` | the null read at `0xC` from build H on (fog bound NULL to texture unit 1) |
+| `194c7b7` | the converter now makes `finalboss`, `sunken` and `firecanyon` too |
+| `1534d18` | builds D to L link without `MIPS2C_LIB=` on the command line |
+
+Rebuild the mips2c library (section 2) and the converter (section 3) from
+this commit, and remake all 25 level files.
+
+Still open after these, so expected in the next run: the shadow fault from
+build G on at Sandover, Jak and Daxter flickering at Sandover from build B
+on, the Geyser Rock level file skipped for memory from build B on, and the
+frame time of build C.
 
 **Scope.** Nathan said yes on Dec 23 to a build of this branch on his PC and a
 run in the Azahar emulator there, for our own checking. He is not being asked
@@ -85,6 +106,10 @@ C++20 compiler in WSL.
    if Azahar wrote to its usual `%APPDATA%` folder instead, stop and report.
 2. Copy the 64965 SD set into `RUN\azahar\user\sdmc\jak3ds\` (copy from where
    the 64965 runs read it, never move). 64965 notes say 1,135 files.
+   That set has only the first levels' disc files. Also copy every `*.DGO`,
+   `*.CGO`, `*.VIS`, `*.MUS` and `SBK\*.SBK` from the extractor's copy of
+   the disc (`RUN\bg3-work\jak-project\iso_data\jak1\`) that the set
+   lacks, without overwriting any file the set has, so later levels load.
 3. Copy `RUN\bg3\*.bg3` into `RUN\azahar\user\sdmc\jak3ds\bg3\`.
 4. For build K (music): check that the disc's `*.MUS` files and
    `TWEAKVAL.MUS` are in `sdmc\jak3ds\` or `sdmc\jak3ds\MUS\`; if the SD set
