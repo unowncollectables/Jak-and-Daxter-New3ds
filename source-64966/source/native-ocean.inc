@@ -196,7 +196,8 @@ static void ocean_mip_level(u8 *d, u32 w, u32 h, const uint32_t *px, u32 i)
             u32 sum[4] = {0, 0, 0, 0};
             for (u32 k = 0; k < 4u; ++k)
                 for (u32 c = 0; c < 4u; ++c) sum[c] += (p[k] >> (8u * c)) & 0xFFu;
-            const u32 at = 4u * (64u * ((y >> 3) * (wi >> 3) + (x >> 3)) + sprite_morton(x, y));
+            const u32 my = hi - 1u - y;
+            const u32 at = 4u * (64u * ((my >> 3) * (wi >> 3) + (x >> 3)) + sprite_morton(x, my));
             const float a = (float)sum[3] * 0.25f * ai + 0.5f;
             d[at] = (u8)(a >= 255.f ? 255u : (u32)a);
             d[at + 1] = (u8)((sum[2] + 2u) >> 2);
@@ -255,7 +256,8 @@ static void otex_compare(void)
     unsigned long long same = 0, flip = 0;
     for (u32 y = 0; y < h; ++y)
         for (u32 x = 0; x < w; ++x) {
-            const u32 at = 4u * (64u * ((y >> 3) * (w >> 3) + (x >> 3)) + sprite_morton(x, y));
+            const u32 my = h - 1u - y; /* the PICA's row 0 is the picture's last */
+            const u32 at = 4u * (64u * ((my >> 3) * (w >> 3) + (x >> 3)) + sprite_morton(x, my));
             const u32 g = (u32)d[at + 3] | ((u32)d[at + 2] << 8) | ((u32)d[at + 1] << 16) | ((u32)d[at] << 24);
             const u32 a = otex_check_px[y * w + x], f = otex_check_px[(h - 1u - y) * w + x];
             for (u32 k = 0; k < 32u; k += 8u) {
@@ -319,7 +321,7 @@ static C3D_Tex *ocean_tex_gpu(int snap, u32 tbp_want)
         u8 *d = src->data;
         for (u32 y = 0; y < g.th; ++y)
             for (u32 x = 0; x < g.tw; ++x) {
-                const u32 v = g.src[y * g.tw + x];
+                const u32 v = g.src[(g.th - 1u - y) * g.tw + x]; /* bottom row first (sprite_texture) */
                 const u32 at = 4u * (64u * ((y >> 3) * (g.tw >> 3) + (x >> 3)) + sprite_morton(x, y));
                 d[at] = (u8)(v >> 24); d[at + 1] = (u8)(v >> 16); d[at + 2] = (u8)(v >> 8); d[at + 3] = (u8)v;
             }
@@ -352,7 +354,7 @@ static C3D_Tex *ocean_tex_gpu(int snap, u32 tbp_want)
             }
             o[k].p[0] = (2.f * px / (float)g.w - 1.f) * w;
             o[k].p[1] = (2.f * py / (float)g.h - 1.f) * w;
-            o[k].p[2] = 0.5f * w;
+            o[k].p[2] = -0.5f * w; /* the PICA keeps -w <= z <= 0 */
             o[k].p[3] = w;
             o[k].t[0] = s; o[k].t[1] = tt;
             /* flat shading takes the last vertex's colour (otex_record
@@ -398,7 +400,7 @@ static C3D_Tex *ocean_tex_gpu(int snap, u32 tbp_want)
         if (otex_quad) {
             static const float cx[6] = {-1.f, 1.f, -1.f, 1.f, 1.f, -1.f}, cy[6] = {-1.f, -1.f, 1.f, -1.f, 1.f, 1.f};
             for (int i = 0; i < 6; ++i) {
-                otex_quad[i].p[0] = cx[i]; otex_quad[i].p[1] = cy[i]; otex_quad[i].p[2] = 0.5f; otex_quad[i].p[3] = 1.f;
+                otex_quad[i].p[0] = cx[i]; otex_quad[i].p[1] = cy[i]; otex_quad[i].p[2] = -0.5f; otex_quad[i].p[3] = 1.f;
                 otex_quad[i].t[0] = (cx[i] + 1.f) * 0.5f; otex_quad[i].t[1] = (cy[i] + 1.f) * 0.5f;
                 otex_quad[i].c[0] = otex_quad[i].c[1] = otex_quad[i].c[2] = otex_quad[i].c[3] = 255;
             }
@@ -416,6 +418,8 @@ static C3D_Tex *ocean_tex_gpu(int snap, u32 tbp_want)
             if (!otex_mip_target[par][snap][i])
                 otex_mip_target[par][snap][i] = C3D_RenderTargetCreateFromTex(rt, GPU_TEXFACE_2D, i, -1);
             if (!otex_mip_target[par][snap][i]) { otex_stats.refused++; break; }
+            /* citro3d gives a level's target the size of level 0 */
+            C3D_FrameBufAttrib(&otex_mip_target[par][snap][i]->frameBuf, (u16)(g.w >> i), (u16)(g.h >> i), false);
             C3D_FrameDrawOn(otex_mip_target[par][snap][i]);
             C3D_TexBind(0, &level0);
             float ai = 1.f - 0.51f * (float)i;
@@ -440,6 +444,7 @@ static C3D_Tex *ocean_tex_gpu(int snap, u32 tbp_want)
     otex_stats.drawn++;
     if (g.check && otex_check_par < 0 && g.w * g.h <= 128u * 128u) {
         memcpy(otex_check_px, g.check, 4u * g.w * g.h);
+        gs_ocean_tex_checked();
         otex_check_par = (int)par; otex_check_snap = snap;
         otex_check_w = g.w; otex_check_h = g.h; otex_check_frame = ocean_stats.frames;
     }
@@ -482,7 +487,7 @@ static C3D_Tex *ocean_snapshot_tex(int snap, u32 tbp_want)
     u8 *d = t->data;
     for (u32 y = 0; y < h; ++y)
         for (u32 x = 0; x < w; ++x) {
-            const u32 v = px[y * w + x];
+            const u32 v = px[(h - 1u - y) * w + x]; /* bottom row first (sprite_texture) */
             const u32 at = 4u * (64u * ((y >> 3) * (w >> 3) + (x >> 3)) + sprite_morton(x, y));
             d[at] = (u8)(v >> 24); d[at + 1] = (u8)(v >> 16); d[at + 2] = (u8)(v >> 8); d[at + 3] = (u8)v;
         }
@@ -592,6 +597,12 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
     const bool far_is_less = zfar < znear;
 
     u32 out = 0;
+#if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
+    /* the last vertices worked out, by window position: a strip's or fan's
+       next triangle shares two of them, so most need no second solve */
+    struct { u32 xy, z; float c4[4]; bool live, clamped; } seen[4] = {0};
+    u32 seen_at = 0;
+#endif
     for (u32 i = 0; i < gs_ocean_tri_count && out < cap; ++i) {
         const gs_ocean_tri *t = &gs_ocean_tris[i];
         const gs_ocean_state *st = &gs_ocean_states[t->state];
@@ -600,6 +611,17 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
         OceanVtx *o = vb + 3u * out;
         bool ok = true;
         for (int k = 0; k < 3 && ok; ++k) {
+#if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
+            const u32 vxy = (u32)t->v[k].x | ((u32)t->v[k].y << 16), vz = t->v[k].z;
+            int hit = -1;
+            for (int c = 0; c < 4; ++c)
+                if (seen[c].live && seen[c].xy == vxy && seen[c].z == vz) { hit = c; break; }
+            if (hit >= 0) {
+                memcpy(o[k].p, seen[hit].c4, sizeof o[k].p);
+                if (seen[hit].clamped) ocean_stats.far_clamped++;
+            } else
+#endif
+            {
             double p[3];
             if (!ocean_unproject(&cam, &t->v[k], p)) { ok = false; ocean_stats.bad_vertex++; break; }
             const float x = (float)p[0], y = (float)p[1], z = (float)p[2];
@@ -608,8 +630,15 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
                 c4[r] = clip.r[r].x * x + clip.r[r].y * y + clip.r[r].z * z + clip.r[r].w;
             if (!(c4[3] > 0.f)) { ok = false; ocean_stats.behind++; break; }
             const float zw = c4[2] / c4[3];
-            if (far_is_less ? zw < zfar : zw > zfar) { c4[2] = zfar * c4[3]; ocean_stats.far_clamped++; }
+            const bool clamped = far_is_less ? zw < zfar : zw > zfar;
+            if (clamped) { c4[2] = zfar * c4[3]; ocean_stats.far_clamped++; }
             memcpy(o[k].p, c4, sizeof c4);
+#if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
+            const u32 c = seen_at++ & 3u;
+            seen[c].xy = vxy; seen[c].z = vz; seen[c].live = true; seen[c].clamped = clamped;
+            memcpy(seen[c].c4, c4, sizeof c4);
+#endif
+            }
             const gs_ocean_vert *v = &t->v[k];
             const float q = v->q != 0.f ? v->q : 1.f;
             o[k].t[0] = v->s / q;

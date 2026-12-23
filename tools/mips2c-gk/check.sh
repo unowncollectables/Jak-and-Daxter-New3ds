@@ -59,6 +59,17 @@ g++ -std=c++20 -O1 -msse4.1 -DFMT_HEADER_ONLY -I"$here/shim/ocean" -I"$here/shim
 out="$here/build"
 mkdir -p "$out/patched/game/mips2c" "$out/obj"
 sed -f "$here/jalr-arm.sed" "$J/game/mips2c/mips2c_private.h" > "$out/patched/game/mips2c/mips2c_private.h"
+# vu.h and mips2c_private.h with their lane loops inlined and unrolled (see
+# inline-vu.sed); GK_VU_OUTLINE=1 leaves them as they are
+if [ "${GK_VU_OUTLINE:-0}" = 1 ]; then
+  rm -f "$out/patched/game/common/vu.h"
+else
+  mkdir -p "$out/patched/game/common"
+  sed -f "$here/inline-vu.sed" "$J/game/common/vu.h" > "$out/patched/game/common/vu.h"
+  sed -i -f "$here/inline-vu.sed" "$out/patched/game/mips2c/mips2c_private.h"
+  [ "$(grep -c "always_inline)) inline" "$out/patched/game/common/vu.h")" -ge 25 ] ||
+    { echo "inline-vu.sed did not apply to vu.h" >&2; exit 1; }
+fi
 grep -q "gk_m2c_call_goal8(addr" "$out/patched/game/mips2c/mips2c_private.h" ||
   { echo "jalr patch did not apply" >&2; exit 1; }
 [ "$(grep -c "gk_m2c_misaligned(g" "$out/patched/game/mips2c/mips2c_private.h")" = 2 ] ||

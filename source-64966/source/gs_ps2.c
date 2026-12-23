@@ -12,12 +12,37 @@
 #else
 #define GS_RASTER 0
 #endif
+/* JAK_FAST_CHAIN: the same chain walk with its unpacks, skips and the
+ * ocean programs' GIF packets taken a run at a time instead of a word at a
+ * time, and without Build 84's payload hash (BATCHSTAT, a measurement
+ * nothing uses). What it draws and keeps is the same, byte for byte
+ * (tools/speed/check.sh). */
+#if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
+#define GS_FAST_CHAIN 1
+#else
+#define GS_FAST_CHAIN 0
+#endif
+/* JAK_LAZY_UPLOAD: the frame's texture page uploads are put in place page by
+ * page when something reads or draws into that part of the GS memory,
+ * instead of all being copied every frame (the pages share memory, so they
+ * overwrite each other from bucket to bucket). What is read is the same. */
+#if defined(JAK_LAZY_UPLOAD) && JAK_LAZY_UPLOAD
+#if !(defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD)
+#error "JAK_LAZY_UPLOAD needs JAK_TEX_UPLOAD (the draw hook's texture uploads)"
+#endif
+#define GS_LAZY_UPLOAD 1
+#else
+#define GS_LAZY_UPLOAD 0
+#endif
 #if (defined(JAK_SHADOW) && JAK_SHADOW) || (defined(JAK_OCEAN) && JAK_OCEAN)
 #define GS_VU1_V48 1 /* UNPACK V4_8 into the VU1 model */
 #else
 #define GS_VU1_V48 0
 #endif
 #include "texview_gs.h"
+#if GS_FAST_CHAIN && defined(__arm__) && defined(__ARM_FEATURE_SIMD32)
+#include <arm_acle.h>
+#endif
 #if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD && !defined(GS_NO_GKLITE)
 #define GS_EYE_OPS 1 /* eye sprites run between the chain's texture uploads */
 #else
@@ -51,6 +76,18 @@ uint32_t gs_vram_gen;
 static uint32_t vram_page_stamp[GS_VRAM_BYTES / 8192u];
 uint32_t gs_vram_range_stamp(uint32_t byte_addr, uint32_t bytes)
 {
+#if GS_LAZY_UPLOAD
+	/* a page takes back its old stamp when its old contents come back, so
+	 * the highest stamp does not tell the range's contents apart: a hash
+	 * of them all does */
+	uint32_t h = 0x811C9DC5u;
+	for (uint32_t p = byte_addr / 8192u; p < GS_VRAM_BYTES / 8192u && p * 8192u < byte_addr + bytes; p++)
+	{
+		h = (h ^ vram_page_stamp[p]) * 0x9E3779B1u;
+		h ^= h >> 15;
+	}
+	return h;
+#endif
 	uint32_t s = 0;
 	for (uint32_t p = byte_addr / 8192u; p < GS_VRAM_BYTES / 8192u && p * 8192u < byte_addr + bytes; p++)
 		if (vram_page_stamp[p] > s) s = vram_page_stamp[p];
@@ -74,6 +111,66 @@ uint8_t* gs_vram(void)
 	if (!vram)
 		vram = (uint8_t*)calloc(1, GS_VRAM_BYTES);
 	return vram;
+}
+/* The texels of 32-bit rows of 8 (EE order) into one 8x8 block. */
+static inline void vram_put_block32(uint8_t* d0, const uint8_t* s0, uint32_t stride)
+{
+	for (uint32_t y = 0; y < 8u; y++)
+	{
+		const uint8_t* sr = s0 + y * stride;
+		uint8_t* d = d0 + ((y & 1u) << 3) + ((y & 6u) << 5);
+		memcpy(d, sr, 8);
+		memcpy(d + 16, sr + 8, 8);
+		memcpy(d + 32, sr + 16, 8);
+		memcpy(d + 48, sr + 24, 8);
+	}
+}
+#if GS_LAZY_UPLOAD
+/* 8 KiB pages whose last upload has not been copied yet: where in the EE
+ * memory the page's 64x32 texels stand (rows of 128), and the texture page
+ * they belong to. */
+typedef struct { uint32_t src, page, id, data, seen; } vram_pend;
+static vram_pend vram_pending[GS_VRAM_BYTES / 8192u];
+static uint32_t vram_pending_n, vram_submit;
+static const uint8_t* vram_ee;
+static uint32_t vram_ee_size;
+uint32_t gs_tex_pages_filled, gs_tex_pages_lost;
+static void vram_page_fill(uint32_t p)
+{
+	vram_pend* q = &vram_pending[p];
+	uint32_t id = 0;
+	/* the texture page still stands where its upload found it */
+	if (q->page + 12u <= vram_ee_size) memcpy(&id, vram_ee + q->page + 8u, 4);
+	if (id == q->id && gs_vram())
+	{
+		for (uint32_t by = 0; by < 32u; by += 8u)
+			for (uint32_t bx = 0; bx < 64u; bx += 8u)
+				vram_put_block32(vram + p * 8192u + gs_blk32[by / 8u][bx / 8u] * 256u,
+				                 vram_ee + q->src + (by * 128u + bx) * 4u, 512u);
+		gs_tex_pages_filled++;
+	}
+	else gs_tex_pages_lost++;
+	q->src = 0;
+	vram_pending_n--;
+}
+/* The VRAM bytes [lo, lo + bytes) are about to be read or drawn into. */
+static void vram_need(uint32_t lo, uint32_t bytes)
+{
+	if (!vram_pending_n) return;
+	for (uint32_t p = lo / 8192u; p < GS_VRAM_BYTES / 8192u && p * 8192u < lo + bytes; p++)
+		if (vram_pending[p].src) vram_page_fill(p);
+}
+#else
+static inline void vram_need(uint32_t lo, uint32_t bytes) { (void)lo; (void)bytes; }
+#endif
+/* The bytes w x h texels of a buffer `width` wide reach from its start (a
+ * whole page over, for a start inside a page). */
+static inline uint32_t vram_span(uint32_t psm, uint32_t width, uint32_t h)
+{
+	const uint32_t pw = psm == 0x13 || psm == 0x14 ? 128u : 64u;
+	const uint32_t ph = psm == 0x14 ? 128u : psm == 0x13 || psm == 0x02 || psm == 0x0A ? 64u : 32u;
+	const uint32_t cols = width < pw ? 1u : width / pw;
+	return ((h + ph - 1u) / ph) * cols * 8192u;
 }
 
 /* ------------------------------------------------------------------ */
@@ -327,6 +424,7 @@ static int rs_setup(gs_rs* r, uint64_t frame, uint64_t prim, uint64_t tex0, uint
 	if (!fbw || (r->fpsm != 0u && r->fpsm != 1u)) return 0;
 	r->width = fbw * 64u;
 	r->base = fbp * 8192u;
+	vram_need(r->base, vram_span(0, r->width, (uint32_t)((scissor >> 48) & 0x7FF) + 1u));
 	r->tme = (unsigned)((prim >> 4) & 1u);
 	r->abe = (unsigned)((prim >> 6) & 1u);
 	r->tw = r->th = 0;
@@ -496,6 +594,143 @@ static void sky_op_record(const gs_rawv* a, const gs_rawv* b)
 #endif
 }
 
+#if GS_FAST_CHAIN
+/* sky_op_run's pixels for the sprites make-sky-textures sends (one texel
+ * step a pixel, the sprite colour at most 1.0, and either no blending or
+ * Cs * 1.0 + Cd): the same integers as rs_sample and rs_pixel, whole rows
+ * at a time with two channels in a word. 0 when the sprite is another
+ * kind. */
+#define SKY_RUN_W 128
+/* Per byte a + b, held at 255. */
+static inline uint32_t px_addsat(uint32_t a, uint32_t b)
+{
+#if defined(__arm__) && defined(__ARM_FEATURE_SIMD32)
+	return __uqadd8(a, b);
+#else
+	uint32_t o = 0;
+	for (unsigned k = 0; k < 32u; k += 8u)
+	{
+		const uint32_t c = ((a >> k) & 0xFFu) + ((b >> k) & 0xFFu);
+		o |= (c > 255u ? 255u : c) << k;
+	}
+	return o;
+#endif
+}
+/* One row: d holds the 8-pixel pieces of VRAM it lies in, c the first
+ * pixel's place in the first. */
+static inline __attribute__((always_inline)) void sky_row(uint8_t* const* d, int c, int w, const uint32_t* r0,
+                                                         const uint32_t* r1, int half, int abe, uint32_t rgb,
+                                                         uint32_t fa, uint32_t tcc, uint32_t keep)
+{
+	const uint32_t M = 0x00FF00FFu;
+	uint32_t* p = (uint32_t*)(void*)*d++;
+	for (; w--; r0 += 2, r1 += 2)
+	{
+		uint32_t rb = r0[0], ga = r0[1];
+		if (half)
+		{
+			rb = ((rb + r1[0]) >> 2) & M;
+			ga = ((ga + r1[1]) >> 2) & M;
+		}
+		rb = ((rb * rgb) >> 7) & M;
+		const uint32_t al = tcc ? ((ga >> 16) * fa) >> 7 : fa;
+		uint32_t nw = rb | ((((ga & 0xFFu) * rgb) >> 7) << 8);
+		uint32_t* q = p + ((c & 1) | ((c & 6) << 1)); /* gs_col32, row 0 */
+		const uint32_t old = *q;
+		if (abe) nw = px_addsat(nw, old & 0x00FFFFFFu);
+		nw |= al << 24;
+		*q = (nw & ~keep) | (old & keep);
+		if (++c == 8 && w) { c = 0; p = (uint32_t*)(void*)*d++; }
+	}
+}
+static int sky_op_rows(const gs_rs* r, const gs_sky_op* o, int px0, int px1, int py0, int py1, float x0, float y0,
+                       float x1, float y1)
+{
+	const gs_rawv *a = &o->a, *b = &o->b;
+	const int w = px1 - px0;
+	if (!r->tme || r->tfx != 0u || w > SKY_RUN_W || b->r != b->g || b->r != b->b || b->r > 128u || b->a > 128u ||
+	    (r->ate && r->atst != 1u))
+		return 0;
+	if (r->abe && (r->sa != 0u || r->sb < 2u || r->sc < 2u || r->fix != 0x80 || r->sd != 1u)) return 0;
+	/* the column texels, and whether every column falls on one (step 0) or
+	 * halfway between two (step 1) */
+	int cx[SKY_RUN_W], half = -1;
+	for (int i = 0; i < w; i++)
+	{
+		const float tx = ((float)(px0 + i) - x0) / (x1 - x0);
+		const float u = ((float)a->u + ((float)b->u - (float)a->u) * tx) / 16.0f;
+		const float fu = r->linear ? u - 0.5f : u;
+		cx[i] = (int)floorf(fu);
+		const float f = fu - (float)cx[i];
+		const int h = !r->linear || f == 0.0f ? 0 : f == 0.5f ? 1 : 2;
+		if (h == 2 || (half >= 0 && h != half)) return 0;
+		half = h;
+	}
+	/* every row the same, looked at before anything is drawn */
+	for (int py = py0; py < py1; py++)
+	{
+		const float ty = ((float)py - y0) / (y1 - y0);
+		const float v = ((float)a->v + ((float)b->v - (float)a->v) * ty) / 16.0f, fv = r->linear ? v - 0.5f : v;
+		const float f = fv - floorf(fv);
+		if (r->linear && f != (half ? 0.5f : 0.0f)) return 0;
+		if (r->base + gs_addr32((uint32_t)px1 - 1u, (uint32_t)py, r->width) + 256u > GS_VRAM_BYTES ||
+		    r->base + gs_addr32((uint32_t)px0, (uint32_t)py, r->width) + 256u > GS_VRAM_BYTES)
+			return 0;
+	}
+	uint32_t keep = r->fbmsk;
+	if (r->fpsm == 1u) keep |= 0xFF000000u;
+	/* the columns' texels, wrapped or clamped as rs_texel does */
+	int c0[SKY_RUN_W], c1[SKY_RUN_W];
+	for (int i = 0; i < w; i++)
+	{
+		c0[i] = r->wms == 0u ? cx[i] & (r->tw - 1) : rs_clampi(cx[i], 0, r->tw - 1);
+		c1[i] = r->wms == 0u ? (cx[i] + 1) & (r->tw - 1) : rs_clampi(cx[i] + 1, 0, r->tw - 1);
+	}
+	uint32_t row[2][2 * SKY_RUN_W]; /* a texel row's column pairs: red/blue and green/alpha sums in turn */
+	int have[2] = {-0x7FFFFFFF, -0x7FFFFFFF};
+	for (int py = py0; py < py1; py++)
+	{
+		const float ty = ((float)py - y0) / (y1 - y0);
+		const float v = ((float)a->v + ((float)b->v - (float)a->v) * ty) / 16.0f;
+		const int y = (int)floorf(r->linear ? v - 0.5f : v);
+		const uint32_t* rs[2] = {row[0], row[0]};
+		for (int k = 0; k <= half; k++)
+		{
+			const int slot = (y + k) & 1;
+			rs[k] = row[slot];
+			if (have[slot] == y + k) continue;
+			have[slot] = y + k;
+			const int ry = r->wmt == 0u ? (y + k) & (r->th - 1) : rs_clampi(y + k, 0, r->th - 1);
+			const uint32_t* src = rs_src + ry * r->tw;
+			uint32_t* o2 = row[slot];
+			for (int i = 0; i < w; i++, o2 += 2)
+			{
+				uint32_t c = src[c0[i]];
+				uint32_t rb = c & 0x00FF00FFu, ga = (c >> 8) & 0x00FF00FFu;
+				if (half)
+				{
+					c = src[c1[i]];
+					rb += c & 0x00FF00FFu; ga += (c >> 8) & 0x00FF00FFu;
+				}
+				o2[0] = rb; o2[1] = ga;
+			}
+		}
+		uint8_t* d[SKY_RUN_W / 8 + 1];
+		for (int i = px0 & ~7, k = 0; i < px1; i += 8, k++)
+		{
+			const uint32_t at = r->base + gs_addr32((uint32_t)i, (uint32_t)py, r->width);
+			vram_mark(at);
+			d[k] = r->m + at;
+		}
+		if (half && r->abe) sky_row(d, px0 & 7, w, rs[0], rs[1], 1, 1, b->r, b->a, r->tcc, keep);
+		else if (half) sky_row(d, px0 & 7, w, rs[0], rs[1], 1, 0, b->r, b->a, r->tcc, keep);
+		else sky_row(d, px0 & 7, w, rs[0], rs[1], 0, r->abe, b->r, b->a, r->tcc, keep);
+	}
+	gs_sky_pixels += (uint32_t)(w * (py1 - py0));
+	return 1;
+}
+#endif
+
 /* One GS sprite drawn into the VRAM model: the pixels whose integer
  * position lies inside it (top-left rule) and inside SCISSOR_1, texture
  * function TEX0 TFX/TCC, alpha test TEST_1, blending ALPHA_1
@@ -530,6 +765,9 @@ static void sky_op_run(const gs_sky_op* o)
 	const int fr = b->r, fg = b->g, fb = b->b, fa = b->a;
 	gs_vram_gen++;
 	gs_sky_ops_run++;
+#if GS_FAST_CHAIN
+	if (fst && sky_op_rows(&r, o, px0, px1, py0, py1, x0, y0, x1, y1)) return;
+#endif
 	for (int py = py0; py < py1; py++)
 	{
 		const float ty = ((float)py - y0) / (y1 - y0);
@@ -660,15 +898,25 @@ static void otex_vert(gs_otex_vert* o, const gs_rawv* v, const gs_rawv* col)
 	o->s = v->s; o->t = v->t; o->q = v->q;
 	o->r = col->r; o->g = col->g; o->b = col->b; o->a = col->a;
 }
-static void otex_record(const gs_rawv* a, const gs_rawv* b, const gs_rawv* c, int gouraud)
+/* The GS state as it stands is the last entry of gs_otex_states; -1 when
+ * the table is full. */
+static int otex_state_index(void)
 {
-	if (gs_otex_open < 0 || gs_otex_tri_n >= GS_MAX_OTEX_TRIS) { gs_ocean_tex_dropped++; return; }
 	const gs_otex_state st = {gs.frame, prim_bits(), gs.tex0, gs.tex1, gs.clamp, gs.alpha, gs.test, gs.scissor,
 	                          gs.xyoffset};
 	if (!gs_otex_state_n || memcmp(&gs_otex_states[gs_otex_state_n - 1], &st, sizeof st))
 	{
-		if (gs_otex_state_n >= GS_MAX_OTEX_STATES) { gs_ocean_tex_dropped++; return; }
+		if (gs_otex_state_n >= GS_MAX_OTEX_STATES) return -1;
 		gs_otex_states[gs_otex_state_n++] = st;
+	}
+	return (int)gs_otex_state_n - 1;
+}
+static void otex_record(const gs_rawv* a, const gs_rawv* b, const gs_rawv* c, int gouraud)
+{
+	if (gs_otex_open < 0 || gs_otex_tri_n >= GS_MAX_OTEX_TRIS || otex_state_index() < 0)
+	{
+		gs_ocean_tex_dropped++;
+		return;
 	}
 	gs_otex_tri* t = &gs_otex_tris[gs_otex_tri_n++];
 	/* flat shading takes the last vertex's colour, as emit_tri */
@@ -790,7 +1038,12 @@ static uint32_t gs_otex_gpu_src_px[GS_MAX_OTEX_BATCHES], gs_otex_gpu_tw[GS_MAX_O
     gs_otex_gpu_th[GS_MAX_OTEX_BATCHES];
 /* The first batches the GPU takes are also drawn by the VRAM model, so the
  * port can compare the two pictures (OCEANGPU check). */
-static uint32_t gs_otex_check_left = 2;
+/* Batches still to be drawn both ways: one is counted when the renderer has
+ * taken its comparison picture, not when it is made (run 5 made two before
+ * the sea first drew and so compared none); the second number bounds the
+ * tries. */
+static uint32_t gs_otex_check_left = 2, gs_otex_check_tries = 240;
+void gs_ocean_tex_checked(void) { if (gs_otex_check_left) gs_otex_check_left--; }
 static uint8_t gs_otex_checking[GS_MAX_OTEX_BATCHES];
 static int otex_gpu_eligible(const gs_otex_batch* b)
 {
@@ -846,8 +1099,8 @@ static void otex_batch_run(uint32_t bi)
 				gs_ocean_tex_gpu_batches++;
 				gs_ocean_snap_ok[bi] = 0;
 				gs_ocean_snap_tbp[bi] = (b->frame & 0x1FFu) * 32u;
-				if (!gs_otex_check_left) { gs_ocean_tex_tris += b->count; return; }
-				gs_otex_check_left--;
+				if (!gs_otex_check_left || !gs_otex_check_tries) { gs_ocean_tex_tris += b->count; return; }
+				gs_otex_check_tries--;
 				gs_otex_checking[bi] = 1; /* and the VRAM model as well, this once */
 			}
 		}
@@ -916,20 +1169,35 @@ const uint32_t* gs_ocean_snapshot(uint32_t batch, uint32_t* tbp, uint32_t* w, ui
 }
 
 /* ---- The ocean on screen: triangles kept for the port to draw ------- */
-static void ocean_capture(const gs_rawv* a, const gs_rawv* b, const gs_rawv* c, int gouraud)
+/* The GS state as it stands, as an entry of gs_ocean_states: one entry for
+ * each different state of the frame. (The mid and near programs go back and
+ * forth between the ocean's texture and the envmap for every strip, so an
+ * entry for each change ran out of the 64 within a few tiles, and the
+ * triangles after that were dropped.) -1 when the table is full. */
+static int ocean_state_index(void)
 {
-	if (gs_ocean_tri_count >= GS_MAX_OCEAN_TRIS) { gs_ocean_dropped++; return; }
-	const uint64_t p = prim_bits();
 	gs_ocean_state st;
 	memset(&st, 0, sizeof st);
 	st.tex0 = gs.tex0; st.tex1 = gs.tex1; st.clamp = gs.clamp; st.alpha = gs.alpha; st.test = gs.test;
-	st.frame = gs.frame; st.zbuf = gs.zbuf; st.prim = (uint16_t)p; st.bucket = (uint8_t)gs_bucket;
+	st.frame = gs.frame; st.zbuf = gs.zbuf; st.prim = (uint16_t)prim_bits(); st.bucket = (uint8_t)gs_bucket;
 	st.snap = (int8_t)((int)gs_otex_batch_n - 1);
-	if (!gs_ocean_state_count || memcmp(&gs_ocean_states[gs_ocean_state_count - 1], &st, sizeof st))
+	for (uint32_t i = gs_ocean_state_count; i-- > 0;)
 	{
-		if (gs_ocean_state_count >= GS_MAX_OCEAN_STATES) { gs_ocean_dropped++; return; }
-		gs_ocean_states[gs_ocean_state_count++] = st;
+		const gs_ocean_state* o = &gs_ocean_states[i];
+		if (o->tex0 == st.tex0 && o->frame == st.frame && o->alpha == st.alpha && o->prim == st.prim &&
+		    o->test == st.test && o->tex1 == st.tex1 && o->clamp == st.clamp && o->zbuf == st.zbuf &&
+		    o->bucket == st.bucket && o->snap == st.snap)
+			return (int)i;
 	}
+	if (gs_ocean_state_count >= GS_MAX_OCEAN_STATES) return -1;
+	gs_ocean_states[gs_ocean_state_count] = st;
+	return (int)gs_ocean_state_count++;
+}
+static void ocean_capture(const gs_rawv* a, const gs_rawv* b, const gs_rawv* c, int gouraud)
+{
+	if (gs_ocean_tri_count >= GS_MAX_OCEAN_TRIS) { gs_ocean_dropped++; return; }
+	const int sid = ocean_state_index();
+	if (sid < 0) { gs_ocean_dropped++; return; }
 	gs_ocean_tri* t = &gs_ocean_tris[gs_ocean_tri_count++];
 	const gs_rawv* in[3] = {a, b, c};
 	for (int i = 0; i < 3; i++)
@@ -940,7 +1208,7 @@ static void ocean_capture(const gs_rawv* a, const gs_rawv* b, const gs_rawv* c, 
 		o->s = in[i]->s; o->t = in[i]->t; o->q = in[i]->q;
 		o->r = col->r; o->g = col->g; o->b = col->b; o->a = col->a; o->f = in[i]->f;
 	}
-	t->state = (uint16_t)(gs_ocean_state_count - 1u);
+	t->state = (uint16_t)sid;
 }
 
 /* A triangle in an ocean bucket: to the ocean's page (offscreen) or on
@@ -1226,7 +1494,14 @@ static void gs_write(uint32_t reg, uint64_t d)
 	case GS_TRXREG: gs.trxreg = d; break;
 	case GS_TRXDIR:
 		gs.xfer_on = ((d & 3u) == 0); gs.xfer_x = 0; gs.xfer_y = 0;
-		if (gs.xfer_on) { gs.out->tex_uploads++; gs_vram_gen++; }
+		if (gs.xfer_on)
+		{
+			gs.out->tex_uploads++; gs_vram_gen++;
+			const uint32_t psm = (uint32_t)((gs.bitbltbuf >> 56) & 0x3F);
+			vram_need((uint32_t)((gs.bitbltbuf >> 32) & 0x3FFF) * 256u,
+			          vram_span(psm, (uint32_t)((gs.bitbltbuf >> 48) & 0x3F) * 64u,
+			                    (uint32_t)((gs.trxpos >> 48) & 0x7FF) + (uint32_t)((gs.trxreg >> 32) & 0xFFF)) + 8192u);
+		}
 		break;
 	default: break;
 	}
@@ -1321,6 +1596,100 @@ static void gif_qword(const uint32_t* w)
 	}
 }
 
+#if GS_FAST_CHAIN
+#if defined(JAK_OCEAN) && JAK_OCEAN
+/* A whole PACKED tag of one shaded strip or fan in an ocean bucket (ST,
+ * RGBAQ, XYZF2 or XYZ2 for each vertex: all the ocean's VU1 programs kick),
+ * with its vertices taken in one pass. Leaves the GS and GIF models as
+ * gif_qword, vertex_kick and ocean_tri would. Returns the quadwords used, 0
+ * when the tag is another kind. */
+#define OCEAN_RUN_VERTS 72u
+static uint32_t ocean_gif_run(const uint32_t* w, uint32_t avail)
+{
+	const uint32_t nloop = w[0] & 0x7FFFu, prim = (w[1] >> 15) & 0x7FFu, kind = prim & 7u, regs = w[2] & 0xFFFu;
+	/* PRE, PACKED, three registers */
+	if ((w[1] & 0xFC004000u) != 0x30004000u || !nloop || nloop > OCEAN_RUN_VERTS || avail < 1u + 3u * nloop) return 0;
+	if ((regs != 0x412u && regs != 0x512u) || (kind != 4u && kind != 5u) || !((prim >> 3) & 1u) || !gs.prmodecont ||
+	    !gs_ocean_bucket())
+		return 0;
+	gs_frame* f = gs.out;
+	gif.nloop = 0; gif.eop = (w[0] >> 15) & 1u; gif.flg = 0; gif.nreg = 3; gif.reg_i = 0; gif.active = 0;
+	gif.regs = (uint64_t)w[2] | ((uint64_t)w[3] << 32);
+	f->gif_tags++; f->gif_packed++;
+	gs.prim = prim; gs.nq = 0; gs.strip_n = 0;
+	const int fogged = regs == 0x412u;
+	const int offscreen = gs_display_fbp != 0xFFFFFFFFu && (uint32_t)(gs.frame & 0x1FFu) != gs_display_fbp;
+	const uint32_t* q = w + 4;
+	uint32_t kicked = 0;
+	if (offscreen)
+	{
+		static gs_otex_vert v[OCEAN_RUN_VERTS];
+		int sid = -2;
+		for (uint32_t i = 0; i < nloop; i++, q += 12)
+		{
+			gs_otex_vert* o = &v[i];
+			memcpy(&o->s, q, 12);
+			o->r = (uint8_t)q[4]; o->g = (uint8_t)q[5]; o->b = (uint8_t)q[6]; o->a = (uint8_t)q[7];
+			o->x = (uint16_t)q[8]; o->y = (uint16_t)q[9];
+			o->u = (uint16_t)gs.u; o->v = (uint16_t)gs.v;
+			if (i < 2u || ((q[11] >> 15) & 1u)) continue;
+			kicked++;
+			if (gs_otex_open < 0 || gs_otex_tri_n >= GS_MAX_OTEX_TRIS || (sid == -2 && (sid = otex_state_index()) < 0) || sid < 0)
+			{
+				gs_ocean_tex_dropped++;
+				continue;
+			}
+			gs_otex_tri* t = &gs_otex_tris[gs_otex_tri_n++];
+			t->v[0] = v[kind == 4u ? i - 2u : 0u]; t->v[1] = v[i - 1u]; t->v[2] = *o;
+			t->state = (uint8_t)sid;
+			t->gouraud = 1;
+		}
+	}
+	else
+	{
+		static gs_ocean_vert v[OCEAN_RUN_VERTS];
+		int sid = -2;
+		for (uint32_t i = 0; i < nloop; i++, q += 12)
+		{
+			gs_ocean_vert* o = &v[i];
+			memcpy(&o->s, q, 12);
+			o->r = (uint8_t)q[4]; o->g = (uint8_t)q[5]; o->b = (uint8_t)q[6]; o->a = (uint8_t)q[7];
+			o->x = (uint16_t)q[8]; o->y = (uint16_t)q[9];
+			if (fogged) { o->z = ((q[10] >> 4) & 0xFFFFFFu) << 8; o->f = (uint8_t)(q[11] >> 4); }
+			else { o->z = q[10]; o->f = gs.f; }
+			if (i < 2u || ((q[11] >> 15) & 1u)) continue;
+			kicked++;
+			if (gs_ocean_tri_count >= GS_MAX_OCEAN_TRIS) { gs_ocean_dropped++; continue; }
+			if (sid == -2) sid = ocean_state_index();
+			if (sid < 0) { gs_ocean_dropped++; continue; }
+			gs_ocean_tri* t = &gs_ocean_tris[gs_ocean_tri_count++];
+			t->v[0] = v[kind == 4u ? i - 2u : 0u]; t->v[1] = v[i - 1u]; t->v[2] = *o;
+			t->state = (uint16_t)sid;
+		}
+	}
+	f->prims += kicked; f->prim_kind[kind] += kicked;
+	/* the registers and the vertex queue as the last vertices leave them */
+	const uint32_t n3 = nloop < 3u ? nloop : 3u;
+	for (uint32_t k = 0; k < n3; k++)
+	{
+		const uint32_t i = nloop <= 3u ? k : kind == 5u && k == 0u ? 0u : nloop - 3u + k;
+		const uint32_t* p = w + 4u + 12u * i;
+		gs_rawv* r = &gs.q3[k];
+		memcpy(&r->s, p, 12);
+		r->r = (uint8_t)p[4]; r->g = (uint8_t)p[5]; r->b = (uint8_t)p[6]; r->a = (uint8_t)p[7];
+		r->x = p[8] & 0xFFFFu; r->y = p[9] & 0xFFFFu;
+		r->z = fogged ? ((p[10] >> 4) & 0xFFFFFFu) << 8 : p[10];
+		r->f = fogged ? (uint8_t)(p[11] >> 4) : gs.f;
+		r->u = gs.u; r->v = gs.v;
+	}
+	gs.nq = (int)n3;
+	const gs_rawv* l = &gs.q3[n3 - 1u];
+	gs.r = l->r; gs.g = l->g; gs.b = l->b; gs.a = l->a; gs.s = l->s; gs.t = l->t; gs.q = l->q; gs.f = l->f;
+	return 1u + 3u * nloop;
+}
+#endif
+#endif
+
 #if defined(JAK_OCEAN) && JAK_OCEAN
 /* A GIF packet a VU1 program kicks (PATH1): n quadwords from its tag to
  * the end of its EOP tag's data. The GIF state of the PATH2 stream around
@@ -1330,9 +1699,14 @@ void gs_gif_kick(const uint32_t (*qw)[4], uint32_t n)
 	if (!gs.out) return;
 	const gif_state saved = gif;
 	memset(&gif, 0, sizeof gif);
-	for (uint32_t i = 0; i < n; i++)
+	for (uint32_t i = 0; i < n;)
 	{
-		gif_qword(qw[i]);
+#if GS_FAST_CHAIN
+		const uint32_t used = gif.active ? 0u : ocean_gif_run(qw[i], n - i);
+		if (used) i += used;
+		else
+#endif
+		gif_qword(qw[i++]);
 		if (!gif.active && gif.eop) break;
 	}
 	gif = saved;
@@ -1497,6 +1871,7 @@ static void vu1_mscal(uint32_t prog)
 /* behaviour change to the stream path.                               */
 
 static uint32_t frame_count; /* defined with the frame buffers below */
+#if !GS_FAST_CHAIN
 #define B84_MAX_BATCHES 256
 typedef struct { uint32_t cls, dest, words; uint64_t hash; } b84_batch;
 static b84_batch b84_cur[B84_MAX_BATCHES], b84_p1[B84_MAX_BATCHES], b84_p2[B84_MAX_BATCHES];
@@ -1559,6 +1934,7 @@ static void b84_frame_rollup(void)
 	b84_seg_hash = 1469598103934665603ULL;
 	b84_seg_bytes = 0;
 }
+#endif
 
 #if GS_GENERIC
 /* ------------------------------------------------------------------ */
@@ -1780,6 +2156,20 @@ static void gen_mscal(void)
 }
 #endif
 
+/* The last data word of an UNPACK, an MPG or another skipped command. */
+static void vif_skip_done(void)
+{
+#if defined(JAK_SPRITE) && JAK_SPRITE
+	vif.up_on = 0;
+#endif
+#if GS_GENERIC
+	gen_unpack_end();
+#endif
+#if !GS_FAST_CHAIN
+	b84_close_batch();
+#endif
+}
+
 static void vif_word(uint32_t w)
 {
 	gs_frame* f = gs.out;
@@ -1787,11 +2177,13 @@ static void vif_word(uint32_t w)
 	vif.wpos = (vif.wpos + 1u) & 3u;
 	if (vif.skip_words)
 	{
+#if !GS_FAST_CHAIN
 		if (vif.batch_class)
 		{
 			vif.batch_hash = b84_fnv_word(vif.batch_hash, w);
 			vif.batch_words++;
 		}
+#endif
 #if defined(JAK_SPRITE) && JAK_SPRITE
 #if GS_VU1_V48
 		if (vif.up_on == 2u) /* V4_8: one word is a quadword of four bytes */
@@ -1808,16 +2200,7 @@ static void vif_word(uint32_t w)
 		if (gen_up.on) gen_word(w);
 #endif
 		vif.skip_words--;
-		if (!vif.skip_words)
-		{
-#if defined(JAK_SPRITE) && JAK_SPRITE
-			vif.up_on = 0;
-#endif
-#if GS_GENERIC
-			gen_unpack_end();
-#endif
-			b84_close_batch();
-		}
+		if (!vif.skip_words) vif_skip_done();
 		return;
 	}
 	if (vif.direct_qw)
@@ -1844,7 +2227,13 @@ static void vif_word(uint32_t w)
 	}
 	else if (cmd == 0x20) vif.skip_words = 1;       /* STMASK */
 	else if (cmd == 0x30 || cmd == 0x31) vif.skip_words = 4; /* STROW / STCOL */
-	else if (cmd == 0x4A) { vif.skip_words = (num ? num : 256u) * 2u; f->vif_mpg++; vif.batch_class = 2; vif.batch_dest = imm; vif.batch_words = 0; vif.batch_hash = 1469598103934665603ULL; }
+	else if (cmd == 0x4A)
+	{
+		vif.skip_words = (num ? num : 256u) * 2u; f->vif_mpg++;
+#if !GS_FAST_CHAIN
+		vif.batch_class = 2; vif.batch_dest = imm; vif.batch_words = 0; vif.batch_hash = 1469598103934665603ULL;
+#endif
+	}
 	else if (cmd >= 0x60)
 	{
 		uint32_t vn = (cmd >> 2) & 3u, vl = cmd & 3u, n = num ? num : 256u;
@@ -1854,7 +2243,9 @@ static void vif_word(uint32_t w)
 #if GS_GENERIC
 		gen_unpack_begin(cmd, n);
 #endif
+#if !GS_FAST_CHAIN
 		vif.batch_class = 1; vif.batch_dest = imm; vif.batch_words = 0; vif.batch_hash = 1469598103934665603ULL;
+#endif
 #if defined(JAK_SPRITE) && JAK_SPRITE
 		vif.up_on = 0;
 		if ((cmd & 0x0Fu) == 0x0Cu) /* V4_32 */
@@ -1884,7 +2275,9 @@ static void vif_word(uint32_t w)
 	else if (cmd == 0x14 || cmd == 0x15 || cmd == 0x17)
 	{
 		f->vif_mscal++;
+#if !GS_FAST_CHAIN
 		b84_close_batch();
+#endif
 		/* MSCNT continues at the last address; sprite.gc never uses it. */
 		vu1_mscal(cmd == 0x17 ? 0xFFFFu : imm);
 	}
@@ -1892,7 +2285,13 @@ static void vif_word(uint32_t w)
 	else if (cmd == 0x02) { vu1.ofst = imm & 0x3FFu; vu1.dbf = 0; vu1.tops = vu1.base; f->vif_other++; } /* OFFSET */
 	else if (cmd == 0x03) { vu1.base = imm & 0x3FFu; f->vif_other++; } /* BASE */
 #else
-	else if (cmd == 0x14 || cmd == 0x15 || cmd == 0x17) { f->vif_mscal++; b84_close_batch(); }
+	else if (cmd == 0x14 || cmd == 0x15 || cmd == 0x17)
+	{
+		f->vif_mscal++;
+#if !GS_FAST_CHAIN
+		b84_close_batch();
+#endif
+	}
 #endif
 	else if (cmd != 0) f->vif_other++;
 }
@@ -1908,6 +2307,106 @@ static uint32_t ee_word(const uint8_t* ee, uint32_t ee_size, uint32_t a)
 	return v;
 }
 
+#if GS_FAST_CHAIN
+/* n words (1 or more, no more than vif.skip_words) of an UNPACK or a
+ * skipped command's data, at p: what vif_word does for each of them. */
+static void vif_skip_run(const uint8_t* p, uint32_t n)
+{
+#if defined(JAK_SPRITE) && JAK_SPRITE
+	if (vif.up_on == 1u) /* V4_32 */
+	{
+		uint32_t i = 0;
+		while (i < n)
+		{
+			if (vif.up_wi || n - i < 4u)
+			{
+				uint32_t w;
+				memcpy(&w, p + 4u * i++, 4);
+				vu1_unpack_word(w);
+				continue;
+			}
+			uint32_t qw = (n - i) / 4u;
+			const uint32_t at = vif.up_addr & 1023u;
+			if (vu1.wl && vu1.cl > vu1.wl) qw = 1; /* a skipping write: a quadword at a time */
+			else if (qw > 1024u - at) qw = 1024u - at;
+			memcpy(vu1.mem[at], p + 4u * i, 16u * qw);
+			if (at + qw > 800u) vu1.ctx_dirty = 1;
+			vif.up_addr += qw;
+			i += 4u * qw;
+			if (vu1.wl && vu1.cl > vu1.wl && ++vif.up_cyc == vu1.wl)
+			{
+				vif.up_cyc = 0;
+				vif.up_addr += vu1.cl - vu1.wl;
+			}
+		}
+	}
+#if GS_VU1_V48
+	else if (vif.up_on == 2u) /* V4_8: one word is a quadword of four bytes */
+	{
+		const uint32_t skip = vu1.wl && vu1.cl > vu1.wl ? vu1.cl - vu1.wl : 0u;
+		for (uint32_t i = 0; i < n; i++, p += 4)
+		{
+			const uint32_t at = vif.up_addr & 1023u;
+			uint32_t* o = vu1.mem[at];
+			if (vif.up_usn) { o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; o[3] = p[3]; }
+			else for (unsigned k = 0; k < 4u; k++) o[k] = (uint32_t)(int32_t)(int8_t)p[k];
+			if (at >= 800u) vu1.ctx_dirty = 1;
+			vif.up_addr++;
+			if (skip && ++vif.up_cyc == vu1.wl) { vif.up_cyc = 0; vif.up_addr += skip; }
+		}
+		p -= 4u * n;
+	}
+#endif
+#endif
+#if GS_GENERIC
+	if (gen_up.on)
+	{
+		uint32_t k = gen_up.n_words - gen_up.wi;
+		if (k > n) k = n;
+		memcpy(&gen_raw[gen_up.wi], p, 4u * k);
+		gen_up.wi += k;
+	}
+#endif
+	(void)p;
+	vif.wpos = (vif.wpos + n) & 3u;
+	vif.skip_words -= n;
+	if (!vif.skip_words) vif_skip_done();
+}
+
+static int feed_qwords(const uint8_t* ee, uint32_t ee_size, uint32_t a, uint32_t qwc)
+{
+	gs_frame* f = gs.out;
+	if ((uint64_t)a + (uint64_t)qwc * 16u > ee_size) { f->dma_bad++; return 0; }
+	const uint32_t words = qwc * 4u;
+	const uint8_t* p = ee + a; /* (every DMA address is a quadword's) */
+	for (uint32_t i = 0; i < words;)
+	{
+		if (vif.skip_words)
+		{
+			const uint32_t n = vif.skip_words < words - i ? vif.skip_words : words - i;
+			vif_skip_run(p + 4u * i, n);
+			i += n;
+		}
+		else if (vif.direct_qw && !vif.qn && !vif.wpos && words - i >= 4u)
+		{
+			uint32_t n = (words - i) / 4u;
+			if (n > vif.direct_qw) n = vif.direct_qw;
+			for (uint32_t k = 0; k < n; k++) gif_qword((const uint32_t*)(const void*)(p + 4u * i + 16u * k));
+			f->vif_direct_qw += n;
+			vif.direct_qw -= n;
+			i += 4u * n;
+		}
+		else
+		{
+			uint32_t w;
+			memcpy(&w, p + 4u * i++, 4);
+			vif_word(w);
+		}
+	}
+	f->dma_qw += qwc;
+	return 1;
+}
+#else
 static int feed_qwords(const uint8_t* ee, uint32_t ee_size, uint32_t a, uint32_t qwc)
 {
 	gs_frame* f = gs.out;
@@ -1939,6 +2438,7 @@ static int feed_qwords(const uint8_t* ee, uint32_t ee_size, uint32_t a, uint32_t
 	f->dma_qw += qwc;
 	return 1;
 }
+#endif
 
 static gs_frame frames[2];
 gs_frame* gs_last_frame(void) { return frame_count ? &frames[(frame_count - 1) & 1] : NULL; }
@@ -2012,7 +2512,7 @@ static uint32_t tex_uploads_stamp(void)
 	return st;
 }
 
-#if defined(JAK_OCEAN) && JAK_OCEAN
+#if defined(JAK_OCEAN) && JAK_OCEAN && !GS_LAZY_UPLOAD
 /* Can the ocean texture batches use the VRAM as the last frame's uploads
  * left it? Only when no upload at or after a batch's place in the chain
  * writes where that batch reads its texture (or its CLUT). */
@@ -2043,6 +2543,7 @@ static int otex_final_vram_ok(void)
 #endif
 
 #if GS_EYE_OPS
+#if !GS_LAZY_UPLOAD
 /* Can the eye sprites read the VRAM as the last frame's uploads left it?
  * Only when no upload at or after a sprite's place in the chain writes
  * where it reads its texture or its CLUT. */
@@ -2060,6 +2561,7 @@ static int eye_ops_final_vram_ok(void)
     }
     return 1;
 }
+#endif
 /* Does an eye sprite sit between upload i and upload j (i < j)? */
 static int eye_ops_between(uint32_t i, uint32_t j)
 {
@@ -2069,8 +2571,54 @@ static int eye_ops_between(uint32_t i, uint32_t j)
 }
 #endif
 
+#if GS_LAZY_UPLOAD
+static void note_page_textures(const uint8_t* ee, uint32_t ee_size, uint32_t page);
+/* Upload u takes its place: its 8 KiB pages hold it from here, copied when
+ * something needs them. Each 32 rows of its 128-wide data are two pages.
+ * Returns 0 when it has to be copied at once (it does not start on a page
+ * or runs past the EE memory). */
+static int tex_upload_place(const gs_tex_upload* u, gs_tex_resident* r)
+{
+	const uint32_t rows = (u->hi - u->lo) / 512u;
+	if ((u->lo & 8191u) || u->hi > GS_VRAM_BYTES || !u->data || (uint64_t)u->data + rows * 512u > vram_ee_size) return 0;
+	if (!r->stamp)
+	{
+		r->stamp = ++gs_vram_gen;
+		gs_vram_gen++; /* the stamp is this content's alone */
+	}
+	int changed = 0;
+	for (uint32_t p = u->lo / 8192u, k = 0; p < u->hi / 8192u; p++, k++)
+	{
+		vram_pend* q = &vram_pending[p];
+		if (vram_page_stamp[p] == r->stamp)
+		{
+			q->seen = vram_submit; /* in place, or still waiting */
+			continue;
+		}
+		if (!q->src) vram_pending_n++;
+		q->src = u->data + (k >> 1) * 32u * 512u + (k & 1u) * 256u;
+		q->page = u->page; q->id = u->id; q->data = u->data; q->seen = vram_submit;
+		vram_page_stamp[p] = r->stamp;
+		vram_page_written[p] = 1;
+		changed = 1;
+	}
+	if (changed)
+	{
+		gs_vram_gen++;
+		note_page_textures(vram_ee, vram_ee_size, u->page);
+		gs_tex_uploads_copied++;
+	}
+	else gs_tex_uploads_kept++;
+	return 1;
+}
+#endif
+
 static void tex_uploads_apply(const uint8_t* ee, uint32_t ee_size)
 {
+#if GS_LAZY_UPLOAD
+	vram_ee = ee; vram_ee_size = ee_size;
+	vram_submit++;
+#else
 	/* The same uploads as last frame, and nothing has written their VRAM
 	 * since: it already holds what they would put there. */
 	if (gs_tex_up_n && gs_tex_up_n == gs_tex_last_n &&
@@ -2095,6 +2643,7 @@ static void tex_uploads_apply(const uint8_t* ee, uint32_t ee_size)
 #endif
 		return;
 	}
+#endif
 	for (uint32_t i = 0; i < gs_tex_up_n; i++)
 	{
 		const gs_tex_upload* u = &gs_tex_up[i];
@@ -2119,6 +2668,16 @@ static void tex_uploads_apply(const uint8_t* ee, uint32_t ee_size)
 			if (gs_tex_res[k].page == u->page && gs_tex_res[k].mode == u->mode && gs_tex_res[k].id == u->id &&
 			    gs_tex_res[k].data == u->data && gs_tex_res[k].lo == u->lo && gs_tex_res[k].hi == u->hi)
 				r = &gs_tex_res[k];
+#if GS_LAZY_UPLOAD
+		if (!r)
+		{
+			r = &gs_tex_res[gs_tex_res_next];
+			gs_tex_res_next = (gs_tex_res_next + 1u) % GS_TEX_RESIDENT;
+			r->page = u->page; r->mode = u->mode; r->id = u->id; r->data = u->data; r->lo = u->lo; r->hi = u->hi;
+			r->stamp = 0;
+		}
+		if (tex_upload_place(u, r)) continue;
+#endif
 		if (r && r->stamp && gs_vram_range_stamp(u->lo, u->hi - u->lo) == r->stamp)
 		{
 			gs_tex_uploads_kept++;
@@ -2138,6 +2697,12 @@ static void tex_uploads_apply(const uint8_t* ee, uint32_t ee_size)
 	vram_ops_run_upto(gs_tex_up_n);
 #elif GS_EYE_OPS
 	eye_op_run_upto(gs_tex_up_n);
+#endif
+#if GS_LAZY_UPLOAD
+	/* pages this frame did not upload again keep what they hold on the
+	 * PS2: copied now, while their texture page still stands */
+	for (uint32_t p = 0; vram_pending_n && p < GS_VRAM_BYTES / 8192u; p++)
+		if (vram_pending[p].src && vram_pending[p].seen != vram_submit) vram_page_fill(p);
 #endif
 	memcpy(gs_tex_last, gs_tex_up, gs_tex_up_n * sizeof(gs_tex_upload));
 	gs_tex_last_n = gs_tex_up_n;
@@ -2362,12 +2927,24 @@ typedef struct { uint16_t dest, clutdest; uint8_t width, psm, clutpsm, used; uin
 #define TEX_RECS 4096
 static tex_rec tex_recs[TEX_RECS];
 static int tex_rec_n;
+#if GS_FAST_CHAIN
+/* The records by VRAM block, newest first (index + 1, 0 ends a list): a
+ * level's pages note over a thousand textures, every time one is uploaded. */
+#define TEX_REC_HASH(d) (((d) ^ ((d) >> 8)) & 255u)
+static uint16_t tex_rec_head[256], tex_rec_next[TEX_RECS];
+#endif
 typedef struct { uint32_t dst; uint32_t fmt; uint32_t src; } reloc_rec;
 static reloc_rec relocs[16];
 static int reloc_n;
 
 static const tex_rec* tex_rec_find(uint32_t dest)
 {
+#if GS_FAST_CHAIN
+	for (uint32_t i = tex_rec_head[TEX_REC_HASH(dest)]; i; i = tex_rec_next[i - 1u])
+		if (tex_recs[i - 1u].dest == dest)
+			return &tex_recs[i - 1u];
+	return NULL;
+#endif
 	for (int i = tex_rec_n - 1; i >= 0; i--)
 		if (tex_recs[i].dest == dest)
 			return &tex_recs[i];
@@ -2383,13 +2960,22 @@ void gs_note_texture(uint32_t dest, uint32_t width, uint32_t psm, uint32_t clutp
 	 * upload wiped the ones before -- including the font page's, and the
 	 * font relocate found "known=0" (text stayed a bar). */
 	tex_rec* r = NULL;
+#if GS_FAST_CHAIN
+	for (uint32_t i = tex_rec_head[TEX_REC_HASH(dest)]; i && !r; i = tex_rec_next[i - 1u])
+		if (tex_recs[i - 1u].dest == dest && tex_recs[i - 1u].psm == psm) r = &tex_recs[i - 1u];
+#else
 	for (int i = 0; i < tex_rec_n; i++)
 		if (tex_recs[i].dest == dest && tex_recs[i].psm == psm) { r = &tex_recs[i]; break; }
+#endif
 	if (!r)
 	{
 		if (tex_rec_n >= TEX_RECS)
 			return;
 		r = &tex_recs[tex_rec_n++];
+#if GS_FAST_CHAIN
+		tex_rec_next[tex_rec_n - 1] = tex_rec_head[TEX_REC_HASH(dest)];
+		tex_rec_head[TEX_REC_HASH(dest)] = (uint16_t)tex_rec_n;
+#endif
 	}
 	r->dest = (uint16_t)dest; r->width = (uint8_t)width; r->psm = (uint8_t)psm;
 	r->clutpsm = (uint8_t)clutpsm; r->clutdest = (uint16_t)clutdest;
@@ -2442,6 +3028,7 @@ uint32_t gs_texture_page_upload(const uint8_t* ee, uint32_t ee_size, uint32_t pa
 	uint32_t rows = ((total / 64u + 63u) / 64u) * 32u;
 	uint32_t base = (dest_words >> 6) * 256u;
 	uint32_t n = 0;
+	vram_need(base, rows * 512u);
 	gs_vram_gen++;
 	note_page_textures(ee, ee_size, page);
 #if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
@@ -2459,15 +3046,7 @@ uint32_t gs_texture_page_upload(const uint8_t* ee, uint32_t ee_size, uint32_t pa
 			const uint32_t s_last = data + ((by + 7u) * 128u + bx + 7u) * 4u;
 			if (by + 8u <= rows && s_last >= data && s_last + 4u <= ee_size && a0 + 256u <= GS_VRAM_BYTES)
 			{
-				for (uint32_t y = 0; y < 8u; y++)
-				{
-					const uint8_t* sr = ee + data + ((by + y) * 128u + bx) * 4u;
-					uint8_t* d = m + a0 + ((y & 1u) << 3) + ((y & 6u) << 5);
-					memcpy(d, sr, 8);
-					memcpy(d + 16, sr + 8, 8);
-					memcpy(d + 32, sr + 16, 8);
-					memcpy(d + 48, sr + 24, 8);
-				}
+				vram_put_block32(m + a0, ee + data + (by * 128u + bx) * 4u, 512u);
 				vram_mark(a0);
 				n += 256u;
 				continue;
@@ -2555,6 +3134,99 @@ int gs_tex0_available(uint64_t tex0)
 	return gs_vram_page_written(tbp * 256u);
 }
 
+#if GS_FAST_CHAIN
+static inline uint32_t tex_alpha(uint32_t c, int raw)
+{
+	if (raw) return c;
+	const uint32_t a = c >> 24;
+	return (c & 0x00FFFFFFu) | ((a >= 0x80u ? 255u : a * 2u) << 24);
+}
+/* The texel loop below a GS block at a time, with the palette read once:
+ * the same texels. 0 when a block lies past the end of the VRAM or the
+ * format is another one (the texel loop takes those). */
+static int tex_decode_blocks(uint32_t* dst, const uint8_t* m, uint32_t base, uint32_t width, uint32_t tw, uint32_t th,
+                             uint32_t psm, uint32_t cbp, uint32_t cpsm, uint32_t csa, int raw)
+{
+	static uint8_t at8[16][16];
+	static uint16_t at4[16][32];
+	static uint8_t at16[8][16], at32[8][8];
+	if (!at32[0][1])
+	{
+		for (uint32_t y = 0; y < 16u; y++)
+		{
+			for (uint32_t x = 0; x < 16u; x++) at8[y][x] = (uint8_t)gs_addr8(x, y, 128u);
+			for (uint32_t x = 0; x < 32u; x++) at4[y][x] = (uint16_t)gs_addr4(x, y, 128u);
+		}
+		for (uint32_t y = 0; y < 8u; y++)
+		{
+			for (uint32_t x = 0; x < 16u; x++) at16[y][x] = (uint8_t)(gs_addr16(x, y, 64u) / 2u);
+			for (uint32_t x = 0; x < 8u; x++) at32[y][x] = (uint8_t)(gs_addr32(x, y, 64u) / 4u);
+		}
+	}
+	uint32_t bw, bh;
+	switch (psm)
+	{
+	case 0x00: case 0x01: bw = 8; bh = 8; break;
+	case 0x02: case 0x0A: bw = 16; bh = 8; break;
+	case 0x13: bw = 16; bh = 16; if (width < 128u) width = 128u; break;
+	case 0x14: bw = 32; bh = 16; if (width < 128u) width = 128u; break;
+	default: return 0;
+	}
+	uint32_t pal[256];
+	if (psm == 0x13)
+	{
+		for (uint32_t i = 0; i < 256u; i++) pal[i] = tex_alpha(clut_lookup(i, cbp, cpsm, csa, 0), raw);
+	}
+	else if (psm == 0x14)
+		for (uint32_t i = 0; i < 16u; i++) pal[i] = tex_alpha(clut_lookup(i, cbp, cpsm, csa, 1), raw);
+	for (uint32_t by = 0; by < th; by += bh)
+		for (uint32_t bx = 0; bx < tw; bx += bw)
+		{
+			const uint32_t a0 = base + (bw == 8u ? gs_addr32(bx, by, width) : psm == 0x13 ? gs_addr8(bx, by, width) :
+			                            psm == 0x14 ? gs_addr4(bx, by, width) / 2u : gs_addr16(bx, by, width));
+			if (a0 + 256u > GS_VRAM_BYTES) return 0;
+			const uint8_t* b = m + a0;
+			const uint32_t ex = tw - bx < bw ? tw - bx : bw, ey = th - by < bh ? th - by : bh;
+			for (uint32_t y = 0; y < ey; y++)
+			{
+				uint32_t* d = dst + (by + y) * tw + bx;
+				if (psm == 0x13)
+				{
+					const uint8_t* o = at8[y];
+					for (uint32_t x = 0; x < ex; x++) d[x] = pal[b[o[x]]];
+				}
+				else if (psm == 0x14)
+				{
+					const uint16_t* o = at4[y];
+					for (uint32_t x = 0; x < ex; x++) d[x] = pal[(b[o[x] >> 1] >> ((o[x] & 1u) * 4u)) & 0xFu];
+				}
+				else if (bw == 8u)
+				{
+					const uint8_t* o = at32[y];
+					for (uint32_t x = 0; x < ex; x++)
+					{
+						uint32_t c;
+						memcpy(&c, b + 4u * o[x], 4);
+						if (psm == 0x01) c |= 0x80000000u;
+						d[x] = tex_alpha(c, raw);
+					}
+				}
+				else
+				{
+					const uint8_t* o = at16[y];
+					for (uint32_t x = 0; x < ex; x++)
+					{
+						uint16_t h;
+						memcpy(&h, b + 2u * o[x], 2);
+						d[x] = tex_alpha(c16to32(h), raw);
+					}
+				}
+			}
+		}
+	return 1;
+}
+#endif
+
 static int eye_decode(uint64_t tex0,uint32_t* dst,uint32_t* w_out,uint32_t* h_out,int raw_alpha)
 {
 	uint8_t* m = gs_vram();
@@ -2585,6 +3257,11 @@ static int eye_decode(uint64_t tex0,uint32_t* dst,uint32_t* w_out,uint32_t* h_ou
 	if (!width) width = 64;
 	uint32_t base = tbp * 256u;
 	*w_out = tw; *h_out = th;
+	vram_need(base, vram_span(psm, width < tw ? tw : width, th) + 8192u);
+	if (psm == 0x13 || psm == 0x14) vram_need(cbp * 256u, 8192u + 8192u);
+#if GS_FAST_CHAIN
+	if (tex_decode_blocks(dst, m, base, width, tw, th, psm, cbp, cpsm, csa, raw_alpha)) return 1;
+#endif
 	for (uint32_t y = 0; y < th; y++)
 		for (uint32_t x = 0; x < tw; x++)
 		{
@@ -2622,6 +3299,31 @@ static int eye_decode(uint64_t tex0,uint32_t* dst,uint32_t* w_out,uint32_t* h_ou
 	return 1;
 }
 
+#if GS_LAZY_UPLOAD
+/* Tells the texels of tex0 (and its CLUT) apart: the same while the VRAM
+ * they are read from holds the same. A relocated texture's follow its
+ * original. */
+uint32_t gs_tex0_stamp(uint64_t tex0)
+{
+	uint32_t tbp = (uint32_t)(tex0 & 0x3FFF), tbw = (uint32_t)((tex0 >> 14) & 0x3F), psm = (uint32_t)((tex0 >> 20) & 0x3F);
+	uint32_t cbp = (uint32_t)((tex0 >> 37) & 0x3FFF), mix = 0;
+	const uint32_t tw = 1u << ((tex0 >> 26) & 0xF), th = 1u << ((tex0 >> 30) & 0xF);
+	if (psm == 0x24 || psm == 0x2C)
+	{
+		const tex_rec* r = NULL;
+		for (int i = 0; i < reloc_n && !r; i++)
+			if (relocs[i].dst == tbp && relocs[i].fmt == psm) r = tex_rec_find(relocs[i].src);
+		if (!r) return gs_vram_gen;
+		tbp = r->dest; tbw = r->width; psm = r->psm; cbp = r->clutdest;
+		mix = ((uint32_t)r->clutpsm << 24) ^ ((uint32_t)r->psm << 16) ^ ((uint32_t)r->width << 8) ^ ((uint32_t)r->dest << 4) ^ cbp;
+	}
+	uint32_t width = tbw * 64u;
+	if (width < tw) width = tw;
+	uint32_t h = gs_vram_range_stamp(tbp * 256u, vram_span(psm, width, th) + 8192u) + mix * 0x9E3779B1u;
+	if (psm == 0x13 || psm == 0x14) h = (h ^ gs_vram_range_stamp(cbp * 256u, 8192u)) * 0x01000193u;
+	return h;
+}
+#endif
 /* ------------------------------------------------------------------ */
 int gs_decode_tex0(uint64_t t,uint32_t* d,uint32_t* w,uint32_t* h){return eye_decode(t,d,w,h,0);}
 /* GOAL bridges                                                         */
@@ -2667,8 +3369,10 @@ uint32_t bridge_send_gfx_dma_chain(uint32_t bank, uint32_t chain)
 	gs_submit_ticks += gs_perf_now() - submit_t0;
 #endif
 	frame_count++;
+#if !GS_FAST_CHAIN
 	b84_close_batch();
 	b84_frame_rollup(); /* Build 84 lane 2: BATCHSTAT receipts (sampled) */
+#endif
 	if (frame_count <= 3 || (frame_count % 60u) == 0)
 		gk_logf("GS frame=%lu tags=%lu qw=%lu bad=%lu direct=%lu mscal=%lu unpack=%lu gif=%lu/%lu/%lu prims=%lu tri=%lu strip=%lu fan=%lu sprite=%lu verts=%lu draws=%lu xfer=%lu drop=%lu fb=%lux%lu",
 		        (unsigned long)frame_count, (unsigned long)f->dma_tags, (unsigned long)f->dma_qw,
