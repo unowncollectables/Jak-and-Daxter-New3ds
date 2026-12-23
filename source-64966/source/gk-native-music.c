@@ -339,11 +339,12 @@ void gk_native_music_pump(void)
     if (++mus.log_frames % 600u == 0u && mus.loaded) {
         const GkMusStats *s = &mus.player.stats;
         gk_logf("MUSIC %s playing=%d fade=%ld vol=%ld flava=%u notes=%lu peak=%lu steals=%lu loops=%lu segments=%lu "
-                "ame_ops=%lu bad=%lu cc_other=%lu decode_err=%lu underruns=%lu",
+                "ame_ops=%lu bad=%lu cc_other=%lu decode_err=%lu reverb_only=%lu underruns=%lu",
                 mus.name, mus.player.playing, (long)mus.fade, (long)mus.music_vol, mus.flava, (unsigned long)s->notes,
                 (unsigned long)s->voices_peak, (unsigned long)s->steals, (unsigned long)s->loops,
                 (unsigned long)s->segments_started, (unsigned long)s->ame_ops, (unsigned long)s->bad_events,
-                (unsigned long)s->controllers_other, (unsigned long)s->decode_errors, (unsigned long)mus.underruns);
+                (unsigned long)s->controllers_other, (unsigned long)s->decode_errors, (unsigned long)s->reverb_only,
+                (unsigned long)mus.underruns);
     }
 }
 

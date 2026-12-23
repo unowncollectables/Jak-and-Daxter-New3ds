@@ -352,7 +352,10 @@ static void note_on(GkMusPlayer *p, int ti, uint8_t ch, uint8_t note, uint8_t ve
         GkMusTone tone;
         if (!tone_at(b, prog, i, &tone)) break;
         if ((int)note < (int8_t)tone.tone[6] || (int)note > (int8_t)tone.tone[7]) continue;
-        if (rd16(tone.tone + 14) & 0x10u) { p->stats.bad_events++; continue; } /* reverb-only tone */
+        /* a reverb-only tone feeds only the effect path, which the game
+         * keeps off (its overlord sets both cores' reverb off at start and
+         * never turns it on), so on the PS2 it is silent too */
+        if (rd16(tone.tone + 14) & 0x10u) { p->stats.reverb_only++; continue; }
         GkMusVoice *v = voice_alloc(p, tone.priority);
         if (!v) continue;
         memset(v, 0, sizeof *v);

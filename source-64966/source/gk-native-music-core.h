@@ -90,7 +90,7 @@ typedef struct {
 } GkMusGroup;
 
 typedef struct {
-    uint32_t notes, voices_peak, steals, bad_events, controllers_other, ame_ops, segments_started,
+    uint32_t notes, reverb_only, voices_peak, steals, bad_events, controllers_other, ame_ops, segments_started,
         loops, decode_errors, ticks;
 } GkMusStats;
 
