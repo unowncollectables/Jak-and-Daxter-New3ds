@@ -1011,6 +1011,29 @@ static void source_bg3_gather(u32 level,u32 pp)
         if(!why&&!source_vs_span(mood,1852u+64u))why=3;
         if(!why)memcpy(source_bg3_frame.itimes,gk_ee_base+mood+1852u,sizeof source_bg3_frame.itimes);
     }
+    /* What lights the ground, once per level and every 600 frames: the
+     * game clock (*time-of-day-context* time, hours), its erase colour and
+     * sky flag, and the eight palette weights of the level's mood itimes
+     * (red channel), so a dark level reads as night, as a mood that is not
+     * updated (all zero) or as something else. */
+    {
+        static u32 last_level,calls;
+        if(!why&&(level!=last_level||++calls%600u==0u)){
+            last_level=level;calls=0;
+            const u32 ctx=gk_sym_value("*time-of-day-context*");
+            float hours=-1.f;u32 erase=0,sky=0;
+            if(source_vs_span(ctx,2108u)){
+                memcpy(&hours,gk_ee_base+ctx+2076u,4);
+                erase=source_vs_word(ctx+2084u);
+                sky=source_vs_word(ctx+2104u);
+            }
+            unsigned w[8];
+            for(unsigned c=0;c<8u;++c)w[c]=(unsigned)((u32)source_bg3_frame.itimes[c/2u][(c%2u)*2u]&0xFFu);
+            gk_logf("BG3 light level=%08lx time=%.2f erase=%08lx sky=%s weights=%u %u %u %u %u %u %u %u",
+                    (unsigned long)level,hours,(unsigned long)erase,sky==GK_SYMTAB_OFF||!sky?"#f":"#t",
+                    w[0],w[1],w[2],w[3],w[4],w[5],w[6],w[7]);
+        }
+    }
 #if JAK_BG3_VIS
     /* The level's vis-bits, kept by the game's own camera update from the
      * level's VIS file (cam-update.gc, update-vis!) or copied from the bsp's
