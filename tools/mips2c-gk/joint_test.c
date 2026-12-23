@@ -128,6 +128,20 @@ int main(void)
         CHECK(!memcmp(o,mine+24*33+12,12)&&o[3]==1.f);
     }
     CHECK(worst<1e-4);
+    /* a joint scaled to nothing: the joints under it shrink into its place
+     * (the PS2's 1/0 is a number), none of them infinite or NaN */
+    build();
+    {
+        const uint32_t pb=SKELETON+12+96*5,cb=SKELETON+12+96*6,cs=NODES+12+32*6,tq=SPAD+2544;
+        const float gone[20]={0,0,0,0, 0,0,0,0, 0,0,0,0, 40,50,60,1, 0,0,0,1};
+        put(pb,gone,20);w32(cs,NODES+12+32*5);
+        for(int i=0;i<100;++i){
+            float o[20];
+            rand_tq(tq);gk_cspace_parented_transformq(cs,tq);memcpy(o,gk_ee_base+cb,sizeof o);
+            for(int k=0;k<12;++k)CHECK(o[k]==0.f);
+            CHECK(o[12]==40.f&&o[13]==50.f&&o[14]==60.f&&o[15]==1.f);
+        }
+    }
     /* hidden or no-anim: nothing runs */
     build();ncalls=0;gk_ee_base[DRAW]=4;gk_do_joint_math(WHO,PP);CHECK(ncalls==0);
     build();ncalls=0;gk_ee_base[DRAW]=0x82;gk_do_joint_math(WHO,PP);CHECK(ncalls==0);

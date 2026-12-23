@@ -452,7 +452,13 @@ static void bg3_apply_mode(u32 mode)
                        GPU_ONE, GPU_ZERO);
     else /* SRC_0_DST_DST: S * Ad + D, both channels */
         C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_DST_ALPHA, GPU_ONE, GPU_DST_ALPHA, GPU_ONE);
-    C3D_DepthTest(true, GPU_GREATER, zwrite ? GPU_WRITE_ALL : GPU_WRITE_COLOR);
+    /* The draw's own depth test. GEQUAL is what the game uses nearly
+     * everywhere, and what a second pass over the same triangles (the
+     * envmap shine on characters and scenery) needs: its depth is equal to
+     * the first pass's, so GREATER hides all of it. */
+    const u32 ztest = (mode >> 1) & 3u;
+    C3D_DepthTest(true, ztest == 3u ? GPU_GREATER : ztest == 1u ? GPU_ALWAYS : GPU_GEQUAL,
+                  zwrite ? GPU_WRITE_ALL : GPU_WRITE_COLOR);
     if (at && atest == 2u) {
         /* PS2 alpha 0x80 is opaque; the combiner maps it to 255. */
         int ref = (int)aref * 2 - 1;
