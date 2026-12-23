@@ -177,7 +177,7 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   (`JAK_MIPS2C`) launch and move the particles. When the game's HUD
   sprites draw, the port's own Eco dial steps aside. Host-tested: the
   VIF/VU1 capture, and the corner maths against the VU1 model (within
-  0.07 px). Still open within this item (sprites take no fog, as in OpenGOAL): mipmaps,
+  0.07 px). Mipmaps come with `JAK_SPRITE_MIPS`. Still open within this item (sprites take no fog, as in OpenGOAL):
   the distortion (heat haze) sprites, blend weights above 1.0, and the
   draw hook's per-frame texture uploads (level pages, the start-menu HUD
   page) when `JAK_TEX_UPLOAD` is off: sprites textured from the shared

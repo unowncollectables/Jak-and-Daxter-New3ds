@@ -18,11 +18,14 @@
  * Sprites draw in the game's order, in runs of sprites that share state.
  * World sprites test against the port's depth buffer; HUD sprites draw on
  * top, in the same 4:3 window the port's GS raster path uses for the
- * game's 2D. Not done yet, and counted in the log: fog on world sprites,
- * mipmaps, the distortion (heat haze) sprites, and alpha above 1.0 in
+ * game's 2D. Mipmaps with JAK_SPRITE_MIPS. Not done yet, and counted in
+ * the log: fog on world sprites (OpenGOAL applies none either), the distortion (heat haze) sprites, and alpha above 1.0 in
  * blending (the PICA clamps where the GS goes up to 2.0).
  * Included from main.c after native-merc.inc (or native-bg3.inc).
  */
+#ifndef JAK_SPRITE_MIPS
+#define JAK_SPRITE_MIPS 0
+#endif
 #if JAK_SPRITE
 #ifndef JAK_TEX_UPLOAD
 #define JAK_TEX_UPLOAD 0
@@ -78,7 +81,11 @@ static void sprite_gfx_init(void)
 
 /* ---- textures from the GS VRAM model ---- */
 #define SPRITE_TEX_N 64
+#if JAK_SPRITE_MIPS
+typedef struct { u64 key; u32 stamp, used; u16 w, h; bool live; u8 levels; C3D_Tex tex; } SpriteTex;
+#else
 typedef struct { u64 key; u32 stamp, used; u16 w, h; bool live; C3D_Tex tex; } SpriteTex;
+#endif
 static SpriteTex sprite_tex[SPRITE_TEX_N];
 /* used counts lookups; now and prev are its value when this frame and the
  * previous frame started building. A texture the GPU may still read (this
@@ -122,6 +129,29 @@ static u32 sprite_tex_stamp(u64 tex0)
     return s;
 }
 
+#if JAK_SPRITE_MIPS
+/* Level lv of a sprite texture as OpenGOAL's texture pool makes its levels
+ * (glGenerateMipmap: each texel the average of the 2x2 below it), read
+ * from level lv-1 in the PICA's tiled order. */
+static void sprite_mip_level(C3D_Tex *t, u32 lv, u32 w0, u32 h0)
+{
+    const u8 *src = C3D_Tex2DGetImagePtr(t, (int)lv - 1, NULL);
+    u8 *dst = C3D_Tex2DGetImagePtr(t, (int)lv, NULL);
+    const u32 sw = w0 >> (lv - 1u), dw = w0 >> lv, dh = h0 >> lv;
+    for (u32 y = 0; y < dh; ++y)
+        for (u32 x = 0; x < dw; ++x) {
+            u32 sum[4] = {0, 0, 0, 0};
+            for (u32 k = 0; k < 4u; ++k) {
+                const u32 sx = 2u * x + (k & 1u), sy = 2u * y + (k >> 1);
+                const u8 *sp = src + 4u * (64u * ((sy >> 3) * (sw >> 3) + (sx >> 3)) + sprite_morton(sx, sy));
+                for (u32 c = 0; c < 4u; ++c) sum[c] += sp[c];
+            }
+            u8 *dp = dst + 4u * (64u * ((y >> 3) * (dw >> 3) + (x >> 3)) + sprite_morton(x, y));
+            for (u32 c = 0; c < 4u; ++c) dp[c] = (u8)((sum[c] + 2u) >> 2);
+        }
+}
+#endif
+
 static const C3D_Tex *sprite_texture(u64 tex0)
 {
     /* TCC, TFX and CLD do not change the texels */
@@ -154,7 +184,12 @@ static const C3D_Tex *sprite_texture(u64 tex0)
         e = slot;
         if (e->live && (e->w != pw || e->h != ph)) { C3D_TexDelete(&e->tex); e->live = false; }
         if (!e->live) {
+#if JAK_SPRITE_MIPS
+            if (!C3D_TexInitMipmap(&e->tex, (u16)pw, (u16)ph, GPU_RGBA8)) { sprite_stats.bad_tex++; return NULL; }
+            e->levels = e->tex.maxLevel;
+#else
             if (!C3D_TexInit(&e->tex, (u16)pw, (u16)ph, GPU_RGBA8)) { sprite_stats.bad_tex++; return NULL; }
+#endif
             e->live = true; e->w = (u16)pw; e->h = (u16)ph;
         }
         u8 *d = e->tex.data;
@@ -166,6 +201,10 @@ static const C3D_Tex *sprite_texture(u64 tex0)
                 const u32 at = 4u * (64u * ((y >> 3) * (pw >> 3) + (x >> 3)) + sprite_morton(x, y));
                 d[at] = (u8)(v >> 24); d[at + 1] = (u8)(v >> 16); d[at + 2] = (u8)(v >> 8); d[at + 3] = (u8)v;
             }
+#if JAK_SPRITE_MIPS
+        for (u32 lv = 1; lv <= e->levels; ++lv)
+            sprite_mip_level(&e->tex, lv, pw, ph);
+#endif
         C3D_TexFlush(&e->tex);
         e->key = key;
         e->stamp = stamp;
@@ -396,6 +435,15 @@ static void sprite_draw_runs(bool hud, const C3D_Mtx *clip)
         C3D_Tex *t = (C3D_Tex *)r->tex;
         /* filter and wrap go to the GPU when the texture is bound */
         C3D_TexSetFilter(t, r->linear ? GPU_LINEAR : GPU_NEAREST, r->linear ? GPU_LINEAR : GPU_NEAREST);
+#if JAK_SPRITE_MIPS
+        {
+            /* filtered: linear-mipmap-linear over the levels, as OpenGOAL
+             * samples them; unfiltered: level 0, as its GL_NEAREST */
+            const SpriteTex *st = (const SpriteTex *)((const u8 *)t - offsetof(SpriteTex, tex));
+            t->maxLevel = r->linear ? st->levels : 0;
+            C3D_TexSetFilterMipmap(t, GPU_LINEAR);
+        }
+#endif
         C3D_TexSetWrap(t, r->clamp_s ? GPU_CLAMP_TO_EDGE : GPU_REPEAT, r->clamp_t ? GPU_CLAMP_TO_EDGE : GPU_REPEAT);
         C3D_TexBind(0, t);
         const u16 *idx = sprite_ib + 6u * r->first;

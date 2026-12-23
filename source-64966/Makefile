@@ -125,6 +125,14 @@ endif
 ifeq ($(JAK_BG3_ENVMAP),1)
 CFLAGS += -DJAK_BG3_ENVMAP=1
 endif
+# JAK_SPRITE_MIPS: sprite textures with mipmaps, made and sampled as
+# OpenGOAL's texture pool does (needs JAK_SPRITE)
+ifeq ($(JAK_SPRITE_MIPS),1)
+ifneq ($(JAK_SPRITE),1)
+$(error JAK_SPRITE_MIPS=1 needs JAK_SPRITE=1)
+endif
+CFLAGS += -DJAK_SPRITE_MIPS=1
+endif
 # JAK_MUSIC: the game's music (.MUS files from sdmc:/jak3ds/ or its MUS/
 # folder) played by the port's own player, as the overlord drives it
 ifeq ($(JAK_MUSIC),1)
