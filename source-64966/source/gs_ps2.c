@@ -1865,7 +1865,7 @@ gs_merc_req gs_merc_reqs[GS_MAX_MERC_REQ];
 uint32_t gs_merc_req_count, gs_merc_req_dropped;
 /* The chain the game last sent and how many it has sent: the merc report
  * pairs these with frames that have or lack Jak's request. */
-uint32_t gs_last_chain, gs_submits, gs_pcport_other;
+uint32_t gs_last_chain, gs_chain_sends, gs_pcport_other;
 #endif
 
 #if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
@@ -2562,7 +2562,7 @@ uint32_t bridge_send_gfx_dma_chain(uint32_t bank, uint32_t chain)
 #endif
 #if defined(JAK_MERC) && JAK_MERC
 	gs_last_chain = chain;
-	gs_submits++;
+	gs_chain_sends++;
 #endif
 	eye_chain_begin();
 	gs_frame_submit(gk_ee_base, GK_EE_SIZE, chain, f);

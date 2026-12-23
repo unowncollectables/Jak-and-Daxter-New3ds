@@ -66,7 +66,7 @@ typedef struct {
 typedef struct { uint32_t data, qwc; } gs_merc_req;
 extern gs_merc_req gs_merc_reqs[GS_MAX_MERC_REQ];
 extern uint32_t gs_merc_req_count, gs_merc_req_dropped;
-extern uint32_t gs_last_chain, gs_submits, gs_pcport_other;
+extern uint32_t gs_last_chain, gs_chain_sends, gs_pcport_other;
 #endif
 
 #if defined(JAK_GENERIC) && JAK_GENERIC

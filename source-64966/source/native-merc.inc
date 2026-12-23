@@ -665,7 +665,7 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
                 (unsigned long)merc_stats.empty_frames, (unsigned long)merc_stats.hero_req_frames,
                 (unsigned long)merc_stats.hero_drawn_frames, (unsigned long)merc_stats.bad_parse,
                 merc_stats.last_bad, (unsigned long)merc_stats.bad_bones,
-                (unsigned long)merc_stats.hero_bits, (unsigned long)gs_submits,
+                (unsigned long)merc_stats.hero_bits, (unsigned long)gs_chain_sends,
                 (unsigned long)merc_stats.chain_hero, (unsigned long)merc_stats.chain_nohero,
                 (unsigned long)merc_stats.nohero_frames_same_chain, (unsigned long)gs_pcport_other);
         u32 frames = merc_stats.frames;
