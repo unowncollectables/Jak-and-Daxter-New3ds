@@ -8207,7 +8207,12 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
         /* The game's own merc draw requests for this frame. */
         if(gs_merc_req_count){
             const C3D_AttrInfo merc_saved=*C3D_GetAttrInfo();
-            merc_draw_frame(&projection,&modelView);
+#if JAK_SHADOW
+            /* the buckets before the shadow bucket; the rest after it */
+            merc_draw_frame(&projection,&modelView,0u,MERC_SHADOW_BUCKET-1u);
+#else
+            merc_draw_frame(&projection,&modelView,0u,255u);
+#endif
             bg3_restore_stock(&projection,&modelView,&merc_saved);
         }
         else merc_note_empty_frame();
@@ -8216,7 +8221,11 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
         /* The game's generic fragments (mercneric) for this frame. */
         if(gs_gen_frag_count){
             const C3D_AttrInfo gen_saved=*C3D_GetAttrInfo();
-            generic_draw_frame(&projection,&modelView);
+#if JAK_SHADOW
+            generic_draw_frame(&projection,&modelView,0u,MERC_SHADOW_BUCKET-1u);
+#else
+            generic_draw_frame(&projection,&modelView,0u,255u);
+#endif
             bg3_restore_stock(&projection,&modelView,&gen_saved);
         }
 #endif
@@ -8573,16 +8582,30 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
 #else
         source_eco_world_draw(source_money_level,&modelView);
 #endif
+#if JAK_SHADOW
+        /* The game's own shadow volumes, in the shadow bucket's place (47):
+           after the world's buckets and before the characters' (pris and
+           water merc and generic, 48 to 62), so shadows fall on the world
+           and never on the characters. */
+        shadow_draw_frame(&projection,&modelView);
+        if(gs_merc_req_count){
+            const C3D_AttrInfo merc_saved=*C3D_GetAttrInfo();
+            merc_draw_frame(&projection,&modelView,MERC_SHADOW_BUCKET,255u);
+            bg3_restore_stock(&projection,&modelView,&merc_saved);
+        }
+#if JAK_GENERIC
+        if(gs_gen_frag_count){
+            const C3D_AttrInfo gen_saved=*C3D_GetAttrInfo();
+            generic_draw_frame(&projection,&modelView,MERC_SHADOW_BUCKET,255u);
+            bg3_restore_stock(&projection,&modelView,&gen_saved);
+        }
+#endif
+#endif
 #if JAK_OCEAN
-        /* The game's ocean, bucket 63 (the near ocean): after the world and
-           the characters, before the shadows and the sprites. */
+        /* The game's ocean, bucket 63 (the near ocean): after the world, the
+           shadows and the characters, before the sprites. */
         ocean_draw_near(&projection,&modelView);
         ocean_frame_log();
-#endif
-#if JAK_SHADOW
-        /* The game's own shadow volumes (the shadow bucket comes after the
-           world's and the characters', before the sprites'). */
-        shadow_draw_frame(&projection,&modelView);
 #endif
 #if JAK_SPRITE
         /* The game's own sprite chunks, after everything else in the world

@@ -61,9 +61,10 @@ typedef struct {
 
 #if defined(JAK_MERC) && JAK_MERC
 /* The game's merc draw requests (pc-merc-draw-request) seen in the last
- * submitted chain: EE address of each payload and its quadword count. */
+ * submitted chain: EE address of each payload, its quadword count, and the
+ * bucket it is in (255 when the chain's bucket tags are not known). */
 #define GS_MAX_MERC_REQ 256
-typedef struct { uint32_t data, qwc; } gs_merc_req;
+typedef struct { uint32_t data, qwc, bucket; } gs_merc_req;
 extern gs_merc_req gs_merc_reqs[GS_MAX_MERC_REQ];
 extern uint32_t gs_merc_req_count, gs_merc_req_dropped;
 extern uint32_t gs_last_chain, gs_chain_sends, gs_pcport_other;

@@ -410,39 +410,38 @@ static float gen_header_f(const gs_gen_frag *f, u32 i)
     return v;
 }
 
-/* Draw the generic fragments of the last submitted frame. */
-static void generic_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
+/* The runs built for this frame, and what drawing them needs. */
+static C3D_Mtx gen_clip;
+static GenVtx *gen_vb_now;
+static u16 *gen_ib_now;
+static float gen_m23[GS_GEN_MAX_BUCKETS], gen_m33[GS_GEN_MAX_BUCKETS];
+
+/* The last submitted frame's generic fragments, as runs of triangles. */
+static void generic_build_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
 {
-    if (!gen_ready) return;
-    gen_stats.frames++;
-    gen_stats.captured_bad += gs_gen_bad;
-    gen_stats.dropped += gs_gen_dropped;
-    gen_stats.incomplete += gs_gen_incomplete;
+    gen_run_count = 0;
     const u32 nf = gs_gen_frag_count;
     const u32 c = gk_sym_value("*math-camera*");
     float cr[4][4];
-    C3D_Mtx clip;
     if (nf && source_vs_span(c + 364u, 64) && (c + 364u) % 16u == 0u) {
         memcpy(cr, gk_ee_base + c + 364u, sizeof cr);
-        if (merc_clip_matrix(proj, view, cr, &clip)) {
+        if (merc_clip_matrix(proj, view, cr, &gen_clip)) {
             gen_ups_n = gs_frame_tex_uploads(gen_ups, sizeof gen_ups / sizeof gen_ups[0]);
             gen_tex_cache_n = 0;
             const u32 buf = gen_frame++ & 1u;
-            GenVtx *vb = gen_vb[buf];
-            u16 *ib = gen_ib[buf];
+            GenVtx *vb = gen_vb_now = gen_vb[buf];
+            u16 *ib = gen_ib_now = gen_ib[buf];
             /* vertices as captured, with s's ADC bit cleared */
             const u32 nv = gs_gen_vert_count;
             memcpy(vb, gs_gen_verts, nv * sizeof(GenVtx));
             for (u32 i = 0; i < nv; ++i) vb[i].st[0] = (s16)(vb[i].st[0] & ~1);
             /* per bucket: its GS state, and the first projection fragment's
              * m23 and m33 for fog */
-            float m23[GS_GEN_MAX_BUCKETS], m33[GS_GEN_MAX_BUCKETS];
             bool have_proj[GS_GEN_MAX_BUCKETS];
             memset(have_proj, 0, sizeof have_proj);
             GenGs gs_state;
             int state_bucket = -1;
             u32 ni = 0;
-            gen_run_count = 0;
             for (u32 fi = 0; fi < nf; ++fi) {
                 const gs_gen_frag *f = &gs_gen_frags[fi];
                 const gs_gen_bucket *b = &gs_gen_buckets[f->gbucket];
@@ -452,8 +451,8 @@ static void generic_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
                 }
                 const bool hud = gen_header_f(f, 15) != 0.f;
                 if (!hud && !have_proj[f->gbucket]) {
-                    m23[f->gbucket] = gen_header_f(f, 11);
-                    m33[f->gbucket] = gen_header_f(f, 15);
+                    gen_m23[f->gbucket] = gen_header_f(f, 11);
+                    gen_m33[f->gbucket] = gen_header_f(f, 15);
                     have_proj[f->gbucket] = true;
                 }
                 if (hud) gen_stats.hud_frags++;
@@ -515,88 +514,112 @@ static void generic_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
             if (gen_run_count) {
                 GSPGPU_FlushDataCache(vb, nv * sizeof(GenVtx));
                 GSPGPU_FlushDataCache(ib, ni * sizeof(u16));
-                C3D_BindProgram(&gen_program);
-                C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, gen_u_clip, &clip);
-                C3D_AttrInfo *ai = C3D_GetAttrInfo();
-                AttrInfo_Init(ai);
-                AttrInfo_AddLoader(ai, 0, GPU_FLOAT, 3);          /* position */
-                AttrInfo_AddLoader(ai, 1, GPU_UNSIGNED_BYTE, 4);  /* rgba */
-                AttrInfo_AddLoader(ai, 2, GPU_SHORT, 2);          /* st */
-                C3D_BufInfo *bi = C3D_GetBufInfo();
-                BufInfo_Init(bi);
-                BufInfo_Add(bi, vb, sizeof(GenVtx), 3, 0x210);
-                C3D_CullFace(GPU_CULL_NONE);
-#if JAK_FOG
-                fog_frame();
-#endif
-                int fog_bucket = -1;
-#if GEN_HUD
-                bool hud_bound = false;
-                int hud_frag = -1;
-                float hox = 0.f, hoy = 0.f, hsx = 1.f, hsy = 1.f;
-                {
-                    gs_screen_offset(&hox, &hoy);
-                    const gs_frame *gf = gs_last_frame();
-                    const float fw = gf && gf->frame_w ? (float)gf->frame_w : 512.f;
-                    const float fh = gf && gf->frame_h ? (float)gf->frame_h : 224.f;
-                    hsx = 320.f / fw;
-                    hsy = 240.f / fh;
-                }
-#endif
-                for (u32 ri = 0; ri < gen_run_count; ++ri) {
-                    const GenRun *r = &gen_runs[ri];
-#if GEN_HUD
-                    if (r->hud != hud_bound) {
-                        hud_bound = r->hud;
-                        C3D_BindProgram(hud_bound ? &gen_hud_program : &gen_program);
-                        if (hud_bound) {
-                            C3D_Mtx pixel;
-                            Mtx_OrthoTilt(&pixel, 0.f, 400.f, 240.f, 0.f, 0.f, 1.f, true);
-                            C3D_FVUnifMtxNx4(GPU_VERTEX_SHADER, gen_hu_pix, &pixel, 2);
-                            C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_hu_map, hox, hoy, hsx, hsy);
-                        } else {
-                            C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, gen_u_clip, &clip);
-                        }
-                        hud_frag = -1;
-                        fog_bucket = -1;
-                    }
-                    if (r->hud) {
-                        if ((int)r->frag != hud_frag) {
-                            const gs_gen_frag *hf = &gs_gen_frags[r->frag];
-                            const gs_gen_bucket *b = &gs_gen_buckets[hf->gbucket];
-                            C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_hu_s, gen_header_f(hf, 0), gen_header_f(hf, 5),
-                                          gen_header_f(hf, 10), gen_header_f(hf, 14));
-                            C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_hu_w, gen_header_f(hf, 11), gen_header_f(hf, 15),
-                                          b->pfog0, 0.f);
-                            C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_hu_hvdf, b->hvdf[0], b->hvdf[1], b->hvdf[2], b->hvdf[3]);
-                            C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_hu_fog, b->fog_min, b->fog_max, -1.f / 255.f, 0.f);
-                            hud_frag = r->frag;
-                        }
-                    } else
-#endif
-                    if ((int)r->gbucket != fog_bucket) {
-                        const gs_gen_bucket *b = &gs_gen_buckets[r->gbucket];
-                        C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_u_fog_row, 0.f, 0.f, m23[r->gbucket],
-                                      m33[r->gbucket] + b->hvdf[3]);
-                        C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_u_fog_clamp, b->fog_min, b->fog_max,
-                                      -1.f / 255.f, 0.f);
-                        fog_bucket = r->gbucket;
-                    }
-                    bg3_apply_mode(r->mode);
-                    if (((r->mode >> 20) & 1u) && ((r->mode >> 24) & 7u) == 4u) {
-                        /* SRC_DST_FIX_DST with the ALPHA_1 FIX the game set */
-                        const u32 fx = r->fix >= 128u ? 255u : r->fix * 2u;
-                        C3D_BlendingColor(fx * 0x01010101u);
-                    }
-                    gen_texenv(r->tcc, r->decal, r->fog);
-                    C3D_TexBind(0, (C3D_Tex *)r->tex);
-                    C3D_DrawElements(GPU_TRIANGLES, (int)r->count, C3D_UNSIGNED_SHORT, ib + r->first);
-                    gen_stats.runs++;
-                }
             }
         }
     }
-    if (gen_stats.frames % 120u == 0u) {
+}
+
+/* Draw the frame's generic fragments that are in buckets lo..hi: in two
+ * parts with JAK_SHADOW, as merc_draw_frame. The first (lo 0) builds the
+ * runs for both. */
+static void generic_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u32 hi)
+{
+    if (!gen_ready) return;
+    if (!lo) {
+        gen_stats.frames++;
+        gen_stats.captured_bad += gs_gen_bad;
+        gen_stats.dropped += gs_gen_dropped;
+        gen_stats.incomplete += gs_gen_incomplete;
+        generic_build_frame(proj, view);
+    }
+    u32 in_part = 0;
+    for (u32 ri = 0; ri < gen_run_count; ++ri) {
+        const u32 bk = gs_gen_buckets[gen_runs[ri].gbucket].bucket;
+        in_part += bk >= lo && bk <= hi;
+    }
+    if (in_part) {
+        C3D_BindProgram(&gen_program);
+        C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, gen_u_clip, &gen_clip);
+        C3D_AttrInfo *ai = C3D_GetAttrInfo();
+        AttrInfo_Init(ai);
+        AttrInfo_AddLoader(ai, 0, GPU_FLOAT, 3);          /* position */
+        AttrInfo_AddLoader(ai, 1, GPU_UNSIGNED_BYTE, 4);  /* rgba */
+        AttrInfo_AddLoader(ai, 2, GPU_SHORT, 2);          /* st */
+        C3D_BufInfo *bi = C3D_GetBufInfo();
+        BufInfo_Init(bi);
+        BufInfo_Add(bi, gen_vb_now, sizeof(GenVtx), 3, 0x210);
+        C3D_CullFace(GPU_CULL_NONE);
+#if JAK_FOG
+        fog_frame();
+#endif
+        int fog_bucket = -1;
+#if GEN_HUD
+        bool hud_bound = false;
+        int hud_frag = -1;
+        float hox = 0.f, hoy = 0.f, hsx = 1.f, hsy = 1.f;
+        {
+            gs_screen_offset(&hox, &hoy);
+            const gs_frame *gf = gs_last_frame();
+            const float fw = gf && gf->frame_w ? (float)gf->frame_w : 512.f;
+            const float fh = gf && gf->frame_h ? (float)gf->frame_h : 224.f;
+            hsx = 320.f / fw;
+            hsy = 240.f / fh;
+        }
+#endif
+        for (u32 ri = 0; ri < gen_run_count; ++ri) {
+            const GenRun *r = &gen_runs[ri];
+            const u32 bk = gs_gen_buckets[r->gbucket].bucket;
+            if (bk < lo || bk > hi) continue;
+#if GEN_HUD
+            if (r->hud != hud_bound) {
+                hud_bound = r->hud;
+                C3D_BindProgram(hud_bound ? &gen_hud_program : &gen_program);
+                if (hud_bound) {
+                    C3D_Mtx pixel;
+                    Mtx_OrthoTilt(&pixel, 0.f, 400.f, 240.f, 0.f, 0.f, 1.f, true);
+                    C3D_FVUnifMtxNx4(GPU_VERTEX_SHADER, gen_hu_pix, &pixel, 2);
+                    C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_hu_map, hox, hoy, hsx, hsy);
+                } else {
+                    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, gen_u_clip, &gen_clip);
+                }
+                hud_frag = -1;
+                fog_bucket = -1;
+            }
+            if (r->hud) {
+                if ((int)r->frag != hud_frag) {
+                    const gs_gen_frag *hf = &gs_gen_frags[r->frag];
+                    const gs_gen_bucket *b = &gs_gen_buckets[hf->gbucket];
+                    C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_hu_s, gen_header_f(hf, 0), gen_header_f(hf, 5),
+                                  gen_header_f(hf, 10), gen_header_f(hf, 14));
+                    C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_hu_w, gen_header_f(hf, 11), gen_header_f(hf, 15),
+                                  b->pfog0, 0.f);
+                    C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_hu_hvdf, b->hvdf[0], b->hvdf[1], b->hvdf[2], b->hvdf[3]);
+                    C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_hu_fog, b->fog_min, b->fog_max, -1.f / 255.f, 0.f);
+                    hud_frag = r->frag;
+                }
+            } else
+#endif
+            if ((int)r->gbucket != fog_bucket) {
+                const gs_gen_bucket *b = &gs_gen_buckets[r->gbucket];
+                C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_u_fog_row, 0.f, 0.f, gen_m23[r->gbucket],
+                              gen_m33[r->gbucket] + b->hvdf[3]);
+                C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_u_fog_clamp, b->fog_min, b->fog_max,
+                              -1.f / 255.f, 0.f);
+                fog_bucket = r->gbucket;
+            }
+            bg3_apply_mode(r->mode);
+            if (((r->mode >> 20) & 1u) && ((r->mode >> 24) & 7u) == 4u) {
+                /* SRC_DST_FIX_DST with the ALPHA_1 FIX the game set */
+                const u32 fx = r->fix >= 128u ? 255u : r->fix * 2u;
+                C3D_BlendingColor(fx * 0x01010101u);
+            }
+            gen_texenv(r->tcc, r->decal, r->fog);
+            C3D_TexBind(0, (C3D_Tex *)r->tex);
+            C3D_DrawElements(GPU_TRIANGLES, (int)r->count, C3D_UNSIGNED_SHORT, gen_ib_now + r->first);
+            gen_stats.runs++;
+        }
+    }
+    if (hi == 255u && gen_stats.frames % 120u == 0u) {
         gk_logf("GENERIC frames=%lu frags=%lu adgifs=%lu tris=%lu runs=%lu hud=%lu hud_tris=%lu no_tex=%lu dir_pages=%lu dir_ambiguous=%lu "
                 "bad_adgif=%lu blend?=%lu test?=%lu tfx?=%lu capture_bad=%lu dropped=%lu incomplete=%lu",
                 (unsigned long)gen_stats.frames, (unsigned long)gen_stats.frags,

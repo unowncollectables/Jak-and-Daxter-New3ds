@@ -4,6 +4,16 @@
 tree `source-64966`. If the branch head has moved past it, build this commit
 anyway unless this file says otherwise.
 
+**Changed after the fifth run: characters and shadows (branch
+`claude/jak-wg-characters-cojv8w`).** Needs `JAK_JOINT_MATH=1` in every build with `JAK_MERC` (from the levels
+branch): without bones there is nothing to draw or to cast a shadow. No new builds or switches.
+
+- `MERC hero matrices`: `zero=0` (or only the first matrix or two), `on_screen` above 0 and a `largest axis` near 1.
+- `MERC request ... bucket=`: Jak and Daxter in a pris bucket (49, 52 or 55), so they are drawn after the shadows.
+- `SHADOW frames`: `front` and `back` both above 0, `dropped=0`, `bad_vertex=0`.
+- Pictures: Jak standing still at Geyser Rock in B (Jak), F, G and L (Jak with a shadow on the ground under him, moving with
+  him, and not darkened by it himself), and an enemy or villager with its shadow in O.
+
 **Changed after the fourth run (Dec 23, 17:06Z, `E:\jak-64966-run4\REPORT.md`).**
 Run 4 built `8082c0b` (with the gs_submits rename in its copy). These commits act on what it found, so the next run builds
 the branch head, with builds A to Q as below and two more:

@@ -2,7 +2,9 @@
  * the shadow bucket (47), UNPACK V4_32 and V4_8 (unsigned, as the shadow
  * DMA sends its indices) land in the VU1 model, each MSCAL calls the hook
  * with that memory and the program address, and the bucket's last RGBAQ
- * is kept. An MSCAL in another bucket does not call the hook. */
+ * is kept. An MSCAL in another bucket does not call the hook. Each merc
+ * request is kept with the bucket it is in, so the characters' ones can be
+ * drawn after the shadows. */
 #include <stdio.h>
 #include <string.h>
 #include "gs_ps2.h"
@@ -67,7 +69,14 @@ static void shadow_body(void)
 	put(at, 1u | (1u << 15)); put(at + 4, 1u << 28); put(at + 8, 0xE); put(at + 12, 0); at += 16;
 	put(at, 0x80202428u); put(at + 4, 0x3F800000u); put(at + 8, 0x01); put(at + 12, 0); at += 16;
 }
-static void other_body(void) { cnt(0, 0x15000000u | 3u, 0); }
+static void merc_request(void)
+{
+	/* pc-merc-draw-request: a pc-port VIF tag and its 26 quadwords */
+	cnt(26, 0, 8u << 24);
+	at += 26u * 16u;
+}
+static void other_body(void) { cnt(0, 0x15000000u | 3u, 0); merc_request(); }
+static void pris_body(void) { merc_request(); merc_request(); }
 
 int main(void)
 {
@@ -78,6 +87,7 @@ int main(void)
 	at = 0x40000;
 	bucket(20, other_body);
 	bucket(47, shadow_body);
+	bucket(49, pris_body);
 	gs_frame_submit(ee, sizeof(ee), GROUP, &out);
 	CHECK(calls == 2);
 	CHECK(gs_shadow_mscals == 2);
@@ -85,6 +95,8 @@ int main(void)
 	CHECK(seen[0][0] == 1000 && seen[3][3] == 1015);
 	CHECK(seen8[0][0] == 1 && seen8[0][3] == 4 && seen8[1][0] == 200 && seen8[2][3] == 255);
 	CHECK(gs_shadow_rgba == 0x80202428u);
+	CHECK(gs_merc_req_count == 3 && gs_merc_reqs[0].bucket == 20);
+	CHECK(gs_merc_reqs[1].bucket == 49 && gs_merc_reqs[2].bucket == 49 && gs_merc_reqs[2].qwc == 26);
 	printf("shadow capture: %s\n", fails ? "FAIL" : "ALL PASS");
 	return fails ? 1 : 0;
 }
