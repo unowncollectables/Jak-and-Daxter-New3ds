@@ -7987,16 +7987,36 @@ static u32 source_vs_word(u32 p);
 #ifndef JAK_BG3_VIS
 #define JAK_BG3_VIS 0
 #endif
-static struct { bool valid; float dists[4]; int32_t itimes[4][4];
+typedef struct { bool valid; float dists[4]; int32_t itimes[4][4];
 #if JAK_BG3_VIS
     bool vis_valid; u8 vis[2048]; /* the level's vis-bits (precomputed visibility) */
 #endif
-} source_bg3_frame;
-#if JAK_BG3_VIS
-#define SOURCE_BG3_OCCLUSION (source_bg3_frame.vis_valid?source_bg3_frame.vis:NULL)
-#else
-#define SOURCE_BG3_OCCLUSION NULL
+} SourceBg3Frame;
+static SourceBg3Frame source_bg3_frame;
+#if JAK_BG3_BOTH
+static SourceBg3Frame source_bg3_frame2; /* the game's other level */
+static bool source_bg3_second_first;     /* it comes first in *level* */
 #endif
+static bool source_bg3_draw(const C3D_Mtx *proj,const C3D_Mtx *view)
+{
+    Bg3View v[2];
+    u32 n=0;
+#if JAK_BG3_VIS
+#define SOURCE_BG3_VIEW(l,f) (Bg3View){&(l),(f).dists,(const int32_t (*)[4])(f).itimes,(f).vis_valid?(f).vis:NULL}
+#else
+#define SOURCE_BG3_VIEW(l,f) (Bg3View){&(l),(f).dists,(const int32_t (*)[4])(f).itimes,NULL}
+#endif
+#if JAK_BG3_BOTH
+    const bool two=source_bg3_frame2.valid&&bg3_second.loaded;
+    if(two&&source_bg3_second_first)v[n++]=SOURCE_BG3_VIEW(bg3_second,source_bg3_frame2);
+    if(source_bg3_frame.valid)v[n++]=SOURCE_BG3_VIEW(bg3_level,source_bg3_frame);
+    if(two&&!source_bg3_second_first)v[n++]=SOURCE_BG3_VIEW(bg3_second,source_bg3_frame2);
+#else
+    if(source_bg3_frame.valid)v[n++]=SOURCE_BG3_VIEW(bg3_level,source_bg3_frame);
+#endif
+#undef SOURCE_BG3_VIEW
+    return bg3_draw(proj,view,v,n);
+}
 #if JAK_BG3_LEVELS
 static bool source_bg3_generic; /* this frame is a level with no hand-built scene */
 #endif
@@ -8195,14 +8215,12 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
            sky (chunk 0) and the pond (last chunk) are not tfrag and stay. */
         bool bg3_drawn=false;
 #if JAK_BG3_LEVELS
-        if(source_bg3_generic&&source_bg3_frame.valid&&!source_d2_layer)
-            bg3_drawn=bg3_draw(&projection,&modelView,source_bg3_frame.dists,
-                               (const int32_t (*)[4])source_bg3_frame.itimes,SOURCE_BG3_OCCLUSION);
+        if(source_bg3_generic&&!source_d2_layer)
+            bg3_drawn=source_bg3_draw(&projection,&modelView);
         else
 #endif
         if(source_training_cull&&source_bg3_frame.valid&&!source_d2_layer&&cfg_repeat==1&&num_chunks>2)
-            bg3_drawn=bg3_draw(&projection,&modelView,source_bg3_frame.dists,
-                               (const int32_t (*)[4])source_bg3_frame.itimes,SOURCE_BG3_OCCLUSION);
+            bg3_drawn=source_bg3_draw(&projection,&modelView);
 #if JAK_MERC
         /* The game's own merc draw requests for this frame. */
         if(gs_merc_req_count){
@@ -12223,7 +12241,12 @@ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
 			bottomUiPresent();
 		}
 #endif
-		if (hud && !title_presented)
+#if JAK_TITLE_GAME
+		static bool title_drawn; /* the title's own picture is up: no boot text over it */
+#else
+		const bool title_drawn=false;
+#endif
+		if (hud && !title_presented && !title_drawn)
 			gk_call1((const void*)(gk_ee_base + hud), ee, 0, symtab, 0);
         const u64 dispatch_tick=svcGetSystemTick();
 		if(title_presented){
@@ -12236,7 +12259,16 @@ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
             source_opening_end_c_release();
             source_open_restore_target_post(scoped,pid,old_post);
         }
+#if JAK_TITLE_GAME
+		else{
+            /* the draw hook from the title's first frame on */
+            const uint32_t native_draw_hook=source_training_begin_native_draw_tail();
+            gk_call1(kdisp, ee, 0, symtab, 0);
+            source_training_end_native_draw_tail(native_draw_hook);
+        }
+#else
 		else gk_call1(kdisp, ee, 0, symtab, 0);
+#endif
         const u64 dispatch_elapsed=svcGetSystemTick()-dispatch_tick;
         source_training_dispatch_work=title_presented?dispatch_elapsed:0;
         if (!source_card_installed && title_presented && gk_install_native_card_reader())
@@ -12276,7 +12308,13 @@ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
        place of the track-file cameras and baked stages; the B/C path's
        idle clean-up still runs. The opening's voice waits for a first
        picture of its part, which the general path's frame now is. */
+#if JAK_TITLE_GAME
+    const bool authored=false;
+    source_title_game_tick(atwait,ee,symtab);
+    (void)source_render_startup_picture;
+#else
     const bool authored=source_render_startup_picture(atwait,ee,symtab);
+#endif
     (void)source_render_opening_a;(void)source_render_opening_bc;
     if(!authored){
         source_d2_async_reap(!gk_source_intro_owns_level_boundaries());
@@ -12294,6 +12332,10 @@ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
 #if JAK_OPENING_GAME
         if(gameplay&&gk_source_intro_owns_level_boundaries())
             for(unsigned part=0;part<6u;++part)gk_source_opening_picture_submitted(part,0u);
+#endif
+#if JAK_TITLE_GAME
+        title_drawn=gameplay;
+        if(gameplay)source_title_game_drawn();
 #endif
         if(!gameplay||source_world_id!=1){source_training_previous_work=0;guide_leave();}
 #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE

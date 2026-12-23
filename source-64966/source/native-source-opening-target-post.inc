@@ -5,6 +5,11 @@
  * handlers and the transition itself entirely owned by the original game. */
 static uint32_t source_open_scoped_target_post(uint32_t *id,uint32_t *old)
 {
+#if JAK_OPENING_GAME
+    /* no authored shot: Jak keeps the post the game gave him */
+    (void)id;(void)old;
+    return 0;
+#endif
     if(!gk_source_intro_owns_level_boundaries())return 0;
     const uint32_t t=gk_sym_value("*target*"),typ=gk_type_offset("target");
     const uint32_t old_post=gk_func_value("target-post");

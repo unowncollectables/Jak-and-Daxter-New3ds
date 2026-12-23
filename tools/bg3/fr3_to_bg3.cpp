@@ -5,7 +5,7 @@
 // extracts levels from the owner's disc. This tool only changes layout for
 // the PICA: it does not invent, simplify or re-author any geometry.
 //
-// Usage: fr3_to_bg3 in.fr3 out.bg3 [--report]
+// Usage: fr3_to_bg3 in.fr3 out.bg3 [--report] [--texture-psnr DB]
 //        fr3_to_bg3 --self-test
 //
 // Build: see build.sh in this directory (needs a jak-project checkout at the
@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -20,12 +21,15 @@
 #include <map>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
 #include "common/custom_data/Tfrag3Data.h"
 #include "common/util/Serializer.h"
 #include "common/util/compress.h"
+
+#include "etc1.h"
 
 extern "C" {
 #include "bg3_format.h"
@@ -109,18 +113,20 @@ struct Rgba {
   uint8_t r, g, b, a;
 };
 
-// Converts one tfrag3 texture (RGBA8, red in the low byte, PS2 alpha scale)
-// to a PICA RGBA8 mip chain, rows flipped for the PICA (see below). Smaller levels average 2x2 texels; colour is
-// weighted by alpha so clear texels can't tint cutout edges. Images smaller
-// than 8 in a dimension are repeated up to 8, which samples identically
-// under repeat wrapping.
-std::vector<uint8_t> convert_texture(const tfrag3::Texture& t, int* levels_out, bool* alpha_out) {
+using Image = std::vector<Rgba>;
+
+// One tfrag3 texture (RGBA8, red in the low byte, PS2 alpha scale) and its
+// smaller levels, rows in the game's order. Smaller levels average 2x2
+// texels; colour is weighted by alpha so clear texels can't tint cutout
+// edges. Images smaller than 8 in a dimension are repeated up to 8, which
+// samples identically under repeat wrapping.
+std::vector<Image> mip_chain(const tfrag3::Texture& t, uint32_t* w_out, uint32_t* h_out, bool* alpha_out) {
   uint32_t w = t.w, h = t.h;
   if (!pow2(w) || !pow2(h) || w > 1024 || h > 1024)
     fail("texture " + t.debug_name + " is not a power of two up to 1024");
   if (t.data.size() != (size_t)w * h) fail("texture " + t.debug_name + " has the wrong size");
   uint32_t W = std::max(w, 8u), H = std::max(h, 8u);
-  std::vector<Rgba> img(W * H);
+  Image img(W * H);
   bool alpha = false;
   for (uint32_t y = 0; y < H; y++)
     for (uint32_t x = 0; x < W; x++) {
@@ -130,27 +136,13 @@ std::vector<uint8_t> convert_texture(const tfrag3::Texture& t, int* levels_out, 
       img[y * W + x] = c;
     }
   int levels = mip_levels(W, H);
-  std::vector<uint8_t> out;
+  std::vector<Image> out;
   uint32_t lw = W, lh = H;
   for (int l = 0;; l++) {
-    size_t base = out.size();
-    out.resize(base + (size_t)lw * lh * 4);
-    // The PICA reads texture rows bottom-up: memory row m is sampled at
-    // t = 1 - (m + 0.5) / h (Azahar's sw_rasterizer inverts t the same way).
-    // PS2 and OpenGOAL put image row 0 at t = 0, so rows are stored flipped
-    // and the game's own texture coordinates are used unchanged.
-    for (uint32_t y = 0; y < lh; y++)
-      for (uint32_t x = 0; x < lw; x++) {
-        const Rgba& c = img[(lh - 1 - y) * lw + x];
-        uint8_t* q = out.data() + base + pica_texel(x, y, lw);
-        q[0] = c.a;  // PICA RGBA8 byte order: A, B, G, R
-        q[1] = c.b;
-        q[2] = c.g;
-        q[3] = c.r;
-      }
+    out.push_back(img);
     if (l == levels) break;
     uint32_t nw = lw / 2, nh = lh / 2;
-    std::vector<Rgba> next(nw * nh);
+    Image next(nw * nh);
     for (uint32_t y = 0; y < nh; y++)
       for (uint32_t x = 0; x < nw; x++) {
         uint32_t asum = 0, wsum[3] = {0, 0, 0}, psum[3] = {0, 0, 0};
@@ -174,8 +166,190 @@ std::vector<uint8_t> convert_texture(const tfrag3::Texture& t, int* levels_out, 
     lw = nw;
     lh = nh;
   }
-  *levels_out = levels;
+  *w_out = W;
+  *h_out = H;
   *alpha_out = alpha;
+  return out;
+}
+
+// What the level's draws do with a texture, which decides how it may be
+// compressed.
+struct TexUse {
+  bool tree = false;    // ground, scenery or grass draws, first pass
+  bool merc = false;    // a character or object draw
+  bool blend = false;   // a blended ground draw: graded alpha keeps 8 bits
+  bool exact = false;   // a draw that shows the texture's alpha exactly and
+                        // has no place to correct it: the shiny second pass,
+                        // the pass under it (its alpha is the shine's mask)
+                        // and blended merc draws
+};
+
+std::vector<TexUse> texture_uses(const tfrag3::Level& lev, int tie_geos) {
+  std::vector<TexUse> use(lev.textures.size());
+  auto at = [&](int64_t i) -> TexUse* { return i >= 0 && (size_t)i < use.size() ? &use[i] : nullptr; };
+  auto tree = [](TexUse* u, DrawMode mode) {
+    u->tree = true;
+    if (mode.get_ab_enable()) u->blend = true;
+  };
+  for (const auto& geo : lev.tfrag_trees)
+    for (const auto& t : geo)
+      for (const auto& d : t.draws)
+        if (auto* u = at(d.tree_tex_id)) tree(u, d.mode);
+  for (int g = 0; g < tie_geos; g++)
+    for (const auto& t : lev.tie_trees[g]) {
+      for (int c = 0; c < tfrag3::kNumTieCategories; c++)
+        for (size_t i = t.category_draw_indices[c]; i < t.category_draw_indices[c + 1]; i++)
+          if (auto* u = at(t.static_draws.at(i).tree_tex_id)) {
+            tree(u, t.static_draws[i].mode);
+            if (c >= 3) u->exact = true;  // the envmap categories, both passes
+          }
+      for (const auto& d : t.instanced_wind_draws)
+        if (auto* u = at(d.tree_tex_id)) tree(u, d.mode);
+    }
+  for (const auto& t : lev.shrub_trees)
+    for (const auto& d : t.static_draws)
+      if (auto* u = at(d.tree_tex_id)) tree(u, d.mode);
+  auto merc = [&](const std::vector<tfrag3::MercDraw>& draws, bool envmap) {
+    for (const auto& d : draws)
+      if (auto* u = at(d.tree_tex_id)) {
+        u->merc = true;
+        if (envmap || d.mode.get_ab_enable()) u->exact = true;
+      }
+  };
+  for (const auto& m : lev.merc_data.models)
+    for (const auto& e : m.effects) {
+      merc(e.all_draws, e.has_envmap);
+      merc(e.mod.fix_draw, e.has_envmap);
+      merc(e.mod.mod_draw, e.has_envmap);
+      if (e.has_envmap)
+        if (auto* u = at(e.envmap_texture)) u->merc = u->exact = true;
+    }
+  return use;
+}
+
+// Lowest peak signal-to-noise ratio (dB, over the texels that show) a
+// compressed texture may have; --texture-psnr. 100 keeps every texture RGBA8.
+double g_texture_psnr = 31.0;
+
+struct TexStats {
+  uint32_t count[BG3_TEX_FORMATS] = {}, bytes[BG3_TEX_FORMATS] = {};
+  double worst = 100.0, sum = 0.0;  // of the compressed ones
+};
+
+double psnr(double err, double texels) {
+  return err <= 0.0 || texels <= 0.0 ? 100.0 : 10.0 * std::log10(255.0 * 255.0 * 3.0 * texels / err);
+}
+
+// Lays one texture out for the PICA. Memory rows run bottom-up: the PICA
+// samples row m at t = 1 - (m + 0.5) / h (Azahar's sw_rasterizer inverts t
+// the same way). PS2 and OpenGOAL put image row 0 at t = 0, so rows are
+// stored flipped and the game's own texture coordinates are used unchanged.
+std::vector<uint8_t> convert_texture(const tfrag3::Texture& t, const TexUse& use, Bg3Texture* bt,
+                                     TexStats* st) {
+  uint32_t W, H;
+  bool alpha = false;
+  auto chain = mip_chain(t, &W, &H, &alpha);
+  bt->w = (uint16_t)W;
+  bt->h = (uint16_t)H;
+  bt->levels = (uint8_t)(chain.size() - 1);
+  bt->has_alpha = alpha;
+  bt->fmt = BG3_TEX_RGBA8;
+  bt->alpha_max = 255;
+
+  std::vector<uint8_t> out;
+  auto levels = [&](auto&& each) {
+    for (size_t l = 0; l < chain.size(); l++) each(chain[l], W >> l, H >> l);
+  };
+  uint8_t amin = 255, amax = 0;
+  for (const auto& img : chain)
+    for (const auto& c : img) {
+      amin = std::min(amin, c.a);
+      amax = std::max(amax, c.a);
+    }
+  // A soft edge or glow that is blended would show steps in 4 bits; a cutout
+  // (nearly every texel clear or full) does not.
+  size_t between = 0;
+  for (const auto& c : chain[0]) between += c.a > amax / 16 && c.a < amax - amax / 16;
+  const bool graded = between * 10 > chain[0].size() && amin != amax;
+  const bool may = (use.tree || use.merc) && !use.exact && !(use.blend && graded) && amax > 0;
+  if (may) {
+    // no alpha to store when every texel has the same one and the draws
+    // that use it can apply it (see bg3_format.h)
+    const bool flat = amin == amax && !use.merc;
+    double err = 0, seen = 0;
+    levels([&](const Image& img, uint32_t w, uint32_t h) {
+      for (uint32_t ty = 0; ty < h; ty += 8)
+        for (uint32_t tx = 0; tx < w; tx += 8)
+          for (uint32_t sub = 0; sub < 4; sub++) {
+            uint8_t px[16][3], weight[16];
+            uint64_t a4 = 0;
+            for (uint32_t x = 0; x < 4; x++)
+              for (uint32_t y = 0; y < 4; y++) {
+                const Rgba& c = img[(h - 1 - (ty + 4 * (sub >> 1) + y)) * w + tx + 4 * (sub & 1) + x];
+                const uint32_t n = 4 * x + y;
+                px[n][0] = c.r;
+                px[n][1] = c.g;
+                px[n][2] = c.b;
+                weight[n] = c.a != 0;
+                seen += weight[n];
+                const uint32_t top = use.merc ? 255u : amax;
+                a4 |= (uint64_t)std::min(15u, (c.a * 15u + top / 2) / top) << (4 * n);
+              }
+            uint64_t block;
+            err += etc1::encode(px, weight, &block);
+            const size_t at = out.size();
+            out.resize(at + (flat ? 8 : 16));
+            if (!flat) memcpy(out.data() + at, &a4, 8);
+            memcpy(out.data() + at + (flat ? 0 : 8), &block, 8);
+          }
+    });
+    double db = psnr(err, seen);
+    if (db >= g_texture_psnr) {
+      bt->fmt = flat ? BG3_TEX_ETC1 : BG3_TEX_ETC1A4;
+    } else if (flat) {
+      out.clear();
+      err = seen = 0;
+      levels([&](const Image& img, uint32_t w, uint32_t h) {
+        const size_t base = out.size();
+        out.resize(base + (size_t)w * h * 2);
+        for (uint32_t y = 0; y < h; y++)
+          for (uint32_t x = 0; x < w; x++) {
+            const Rgba& c = img[(h - 1 - y) * w + x];
+            const int r = (c.r * 31 + 127) / 255, g = (c.g * 63 + 127) / 255, b = (c.b * 31 + 127) / 255;
+            const int d[3] = {(r << 3 | r >> 2) - c.r, (g << 2 | g >> 4) - c.g, (b << 3 | b >> 2) - c.b};
+            err += d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+            seen += 1;
+            const uint16_t v = (uint16_t)(r << 11 | g << 5 | b);
+            memcpy(out.data() + base + pica_texel(x, y, w) / 2, &v, 2);
+          }
+      });
+      db = psnr(err, seen);
+      if (db >= g_texture_psnr) bt->fmt = BG3_TEX_RGB565;
+    }
+    if (bt->fmt != BG3_TEX_RGBA8) {
+      if (!use.merc) bt->alpha_max = amax;
+      st->worst = std::min(st->worst, db);
+      st->sum += db;
+    }
+  }
+  if (bt->fmt == BG3_TEX_RGBA8) {
+    out.clear();
+    levels([&](const Image& img, uint32_t w, uint32_t h) {
+      const size_t base = out.size();
+      out.resize(base + (size_t)w * h * 4);
+      for (uint32_t y = 0; y < h; y++)
+        for (uint32_t x = 0; x < w; x++) {
+          const Rgba& c = img[(h - 1 - y) * w + x];
+          uint8_t* q = out.data() + base + pica_texel(x, y, w);
+          q[0] = c.a;  // PICA RGBA8 byte order: A, B, G, R
+          q[1] = c.b;
+          q[2] = c.g;
+          q[3] = c.r;
+        }
+    });
+  }
+  st->count[bt->fmt]++;
+  st->bytes[bt->fmt] += (uint32_t)out.size();
   return out;
 }
 
@@ -296,6 +470,52 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
     std::unordered_map<uint32_t, uint16_t> remap;
   };
   std::vector<Seg> segs(1);
+  // Vertices the source lists more than once with every attribute equal
+  // (neighbouring strips, repeated scenery) are kept once: canon[v] is the
+  // first vertex equal to v.
+  auto packed_st = [&](uint32_t v, int16_t* s, int16_t* t) {
+    if (in.tfrag_packed) {
+      *s = (*in.tfrag_packed)[v].s;
+      *t = (*in.tfrag_packed)[v].t;
+    } else {
+      const float k = (float)(1 << shift);
+      *s = (int16_t)std::lrint(V[v].s * k);
+      *t = (int16_t)std::lrint(V[v].t * k);
+    }
+  };
+  std::vector<uint32_t> canon(V.size());
+  {
+    struct Key {
+      uint32_t w[9];
+      bool operator==(const Key& o) const { return !memcmp(w, o.w, sizeof w); }
+    };
+    struct Hash {
+      size_t operator()(const Key& k) const {
+        uint64_t h = 1469598103934665603ull;
+        for (uint32_t x : k.w) h = (h ^ x) * 1099511628211ull, h ^= h >> 29;
+        return (size_t)h;
+      }
+    };
+    std::unordered_map<Key, uint32_t, Hash> first;
+    first.reserve(V.size());
+    for (uint32_t v = 0; v < V.size(); v++) {
+      Key k{};
+      memcpy(k.w, &V[v].x, 12);
+      int16_t ss, tt;
+      packed_st(v, &ss, &tt);
+      k.w[3] = (uint16_t)ss | (uint32_t)(uint16_t)tt << 16;
+      k.w[4] = V[v].color_index;
+      if (in.base_rgb) {
+        const auto& b = (*in.base_rgb)[v];
+        k.w[5] = b[0] | b[1] << 8 | b[2] << 16;
+      }
+      if (in.envmap) {
+        const Bg3EnvVertex e = env_vertex(V[v]);
+        memcpy(k.w + 6, &e, sizeof e);
+      }
+      canon[v] = first.emplace(k, v).first->second;
+    }
+  }
   for (size_t di = in.draw_begin; di < in.draw_end; di++) {
     const auto& d = (*in.draws)[di];
     if (d.tree_tex_id < 0) st->anim_draws++;
@@ -310,6 +530,11 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
       group_triangles(s, at, at + g.num_inds, in.use_strips, tris);
       at += g.num_inds;
       if (tris.empty()) continue;
+      for (Tri& tr : tris)
+        for (uint32_t& v : tr.v) {
+          if (v >= V.size()) fail("index past the tree's vertices");
+          v = canon[v];
+        }
       // Triangles go into the current segment while its vertices fit in
       // 16-bit indices. A group that does not fit starts a new segment (and
       // draw); a group that alone needs more than one segment is split
@@ -324,7 +549,6 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
       };
       auto add_tri = [&](Seg* sg, const Tri& tr) {
         for (uint32_t v : tr.v) {
-          if (v >= V.size()) fail("index past the tree's vertices");
           auto it = sg->remap.find(v);
           uint16_t local;
           if (it == sg->remap.end()) {
@@ -333,13 +557,9 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
             sg->remap[v] = local;
             const auto& pv = V[v];
             int16_t ss, tt;
-            if (in.tfrag_packed) {
-              ss = (*in.tfrag_packed)[v].s;
-              tt = (*in.tfrag_packed)[v].t;
-            } else {
+            packed_st(v, &ss, &tt);
+            if (!in.tfrag_packed) {
               const float k = (float)(1 << shift);
-              ss = (int16_t)std::lrint(pv.s * k);
-              tt = (int16_t)std::lrint(pv.t * k);
               st->st_max_err = std::max(st->st_max_err, (double)std::fabs(ss / k - pv.s));
               st->st_max_err = std::max(st->st_max_err, (double)std::fabs(tt / k - pv.t));
             }
@@ -917,21 +1137,50 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
 
   std::vector<Bg3Texture> texs;
   uint64_t tex_bytes = 0;
-  for (const auto& t : lev.textures) {
-    int levels = 0;
-    bool alpha = false;
-    auto data = convert_texture(t, &levels, &alpha);
-    Bg3Texture bt{};
-    bt.w = std::max<uint16_t>(t.w, 8);
-    bt.h = std::max<uint16_t>(t.h, 8);
-    bt.fmt = BG3_TEX_RGBA8;
-    bt.levels = (uint8_t)levels;
-    bt.has_alpha = alpha;
-    bt.combo_id = t.combo_id;
-    bt.data = o.put_vec(data, 128);
-    bt.size = (uint32_t)data.size();
-    tex_bytes += data.size();
-    texs.push_back(bt);
+  const auto uses = texture_uses(lev, tie_geos);
+  TexStats ts;
+  {
+    // the block search is slow, so textures are done side by side
+    const size_t n = lev.textures.size();
+    std::vector<Bg3Texture> made(n);
+    std::vector<std::vector<uint8_t>> data(n);
+    std::vector<TexStats> stats(n);
+    std::vector<std::string> error(n);
+    std::atomic<size_t> next{0};
+    auto work = [&] {
+      for (size_t i; (i = next++) < n;) try {
+          data[i] = convert_texture(lev.textures[i], uses[i], &made[i], &stats[i]);
+        } catch (const std::exception& e) {
+          error[i] = e.what();
+        }
+    };
+    std::vector<std::thread> pool;
+    for (unsigned k = 1; k < std::thread::hardware_concurrency(); k++) pool.emplace_back(work);
+    work();
+    for (auto& th : pool) th.join();
+    for (size_t i = 0; i < n; i++) {
+      if (!error[i].empty()) fail(error[i]);
+      made[i].combo_id = lev.textures[i].combo_id;
+      made[i].data = o.put_vec(data[i], 128);
+      made[i].size = (uint32_t)data[i].size();
+      tex_bytes += data[i].size();
+      texs.push_back(made[i]);
+      for (unsigned f = 0; f < BG3_TEX_FORMATS; f++) {
+        ts.count[f] += stats[i].count[f];
+        ts.bytes[f] += stats[i].bytes[f];
+      }
+      ts.worst = std::min(ts.worst, stats[i].worst);
+      ts.sum += stats[i].sum;
+    }
+  }
+  if (report) {
+    const uint32_t packed = (uint32_t)texs.size() - ts.count[BG3_TEX_RGBA8];
+    printf("textures rgba8=%u (%u bytes) etc1=%u (%u) etc1a4=%u (%u) rgb565=%u (%u) "
+           "psnr worst=%.1f mean=%.1f\n",
+           ts.count[BG3_TEX_RGBA8], ts.bytes[BG3_TEX_RGBA8], ts.count[BG3_TEX_ETC1],
+           ts.bytes[BG3_TEX_ETC1], ts.count[BG3_TEX_ETC1A4], ts.bytes[BG3_TEX_ETC1A4],
+           ts.count[BG3_TEX_RGB565], ts.bytes[BG3_TEX_RGB565], packed ? ts.worst : 0.0,
+           packed ? ts.sum / packed : 0.0);
   }
 
   std::vector<Bg3Tree> trees;
@@ -1105,10 +1354,15 @@ int main(int argc, char** argv) {
   try {
     if (argc == 2 && !strcmp(argv[1], "--self-test")) return self_test();
     if (argc < 3) {
-      fprintf(stderr, "usage: fr3_to_bg3 in.fr3 out.bg3 [--report] | --self-test\n");
+      fprintf(stderr, "usage: fr3_to_bg3 in.fr3 out.bg3 [--report] [--texture-psnr DB] | --self-test\n");
       return 2;
     }
-    bool report = argc > 3 && !strcmp(argv[3], "--report");
+    bool report = false;
+    for (int i = 3; i < argc; i++) {
+      if (!strcmp(argv[i], "--report")) report = true;
+      else if (!strcmp(argv[i], "--texture-psnr") && i + 1 < argc) g_texture_psnr = atof(argv[++i]);
+      else fail(std::string("unknown option ") + argv[i]);
+    }
     std::string in = argv[1];
     std::string name = in.substr(in.find_last_of("/\\") + 1);
     name = name.substr(0, name.find('.'));

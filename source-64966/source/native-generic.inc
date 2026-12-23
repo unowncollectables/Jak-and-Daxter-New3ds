@@ -144,8 +144,8 @@ static u32 gen_page_for(u32 tbp, u32 after)
 /* The BG3 texture with OpenGOAL id combo, as a view with the clamping. */
 static const C3D_Tex *gen_bg3_tex(u32 combo, u32 view)
 {
-    const Bg3Level *ls[2] = {&bg3_level, &bg3_common};
-    for (u32 l = 0; l < 2u; ++l) {
+    const Bg3Level *ls[] = {BG3_GROUND_LEVELS, &bg3_common};
+    for (u32 l = 0; l < sizeof ls / sizeof *ls; ++l) {
         const Bg3Level *L = ls[l];
         if (!L->loaded || !L->tex) continue;
         const Bg3Header *h = bg3_header(L->file);

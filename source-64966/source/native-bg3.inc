@@ -70,6 +70,23 @@ typedef struct {
 } Bg3Level;
 
 static Bg3Level bg3_level;
+#ifndef JAK_BG3_BOTH
+#define JAK_BG3_BOTH 0
+#endif
+#if JAK_BG3_BOTH
+#if !JAK_BG3_LEVELS
+#error JAK_BG3_BOTH needs JAK_BG3_LEVELS
+#endif
+/* The game holds two levels and draws both; this is the one Jak is not
+ * in. It is loaded after his, and only while it leaves the room below. */
+static Bg3Level bg3_second;
+enum { BG3_SECOND_RESERVE = 6 << 20 };
+#define BG3_GROUND_LEVELS &bg3_level, &bg3_second
+#define BG3_IS_GROUND(L) ((L) == &bg3_level || (L) == &bg3_second)
+#else
+#define BG3_GROUND_LEVELS &bg3_level
+#define BG3_IS_GROUND(L) ((L) == &bg3_level)
+#endif
 static shaderProgram_s bg3_program;
 static DVLB_s *bg3_dvlb;
 static int bg3_u_proj = -1, bg3_u_view, bg3_u_tex, bg3_u_clr;
@@ -154,8 +171,9 @@ static void bg3_tex_view(C3D_Tex *t, const Bg3Texture *bt, u8 *data, u32 view)
 {
     memset(t, 0, sizeof *t);
     t->data = data;
-    t->fmt = GPU_RGBA8;
-    t->size = (size_t)bt->w * bt->h * 4u;
+    static const u8 fmt[BG3_TEX_FORMATS] = {GPU_RGBA8, GPU_ETC1, GPU_ETC1A4, GPU_RGB565};
+    t->fmt = fmt[bt->fmt];
+    t->size = (size_t)bt->w * bt->h * bg3_tex_bits(bt->fmt) / 8u;
     t->width = bt->w;
     t->height = bt->h;
     t->param = GPU_TEXTURE_MODE(GPU_TEX_2D);
@@ -173,7 +191,18 @@ static bool bg3_same_nodes(const u8 *f, const Bg3Tree *a, const Bg3Tree *b)
     return !memcmp(f + a->nodes, f + b->nodes, (size_t)a->num_nodes * sizeof(Bg3Node));
 }
 
+#if JAK_BG3_BOTH
+static bool bg3_keep; /* a change between levels that draw from BG3 files:
+                         bg3_load and bg3_second_update sort them out */
+static void bg3_unload(void)
+{
+    if (bg3_keep) return;
+    bg3_unload_level(&bg3_level);
+    bg3_unload_level(&bg3_second);
+}
+#else
 static void bg3_unload(void) { bg3_unload_level(&bg3_level); }
+#endif
 
 /* The app heap beside the linear figure: the split between the two is
  * fixed at boot (main.c's __wrap___system_allocateHeaps), so a run that
@@ -239,6 +268,12 @@ static void bg3_prefetch(const char *level, int core)
 {
     if (!bg3_ready || core < 0) return;
     if (bg3_level.loaded && !strcmp(bg3_level.name, level)) return;
+#if JAK_BG3_BOTH
+    if (bg3_second.loaded && !strcmp(bg3_second.name, level)) return;
+    const u32 reserve = BG3_SECOND_RESERVE;
+#else
+    const u32 reserve = 12u << 20;
+#endif
     if (bg3_pf.state && !strcmp(bg3_pf.name, level)) return;
     if (bg3_pf.state == 1) return; /* finish the read in flight first */
     bg3_pf_drop();
@@ -250,7 +285,7 @@ static void bg3_prefetch(const char *level, int core)
     if (!fseek(f, 0, SEEK_END)) n = ftell(f);
     fclose(f);
     if (n <= 0) return;
-    if (linearSpaceFree() < (u32)n + (12u << 20)) { bg3_pf.no_room++; return; }
+    if (linearSpaceFree() < (u32)n + reserve) { bg3_pf.no_room++; return; }
     bg3_pf.buf = linearMemAlign((size_t)n, 128);
     if (!bg3_pf.buf) { bg3_pf.no_room++; return; }
     snprintf(bg3_pf.name, sizeof bg3_pf.name, "%s", level);
@@ -276,7 +311,7 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
     long n = -1;
     bool read_ok = false;
 #if JAK_BG3_PREFETCH
-    if (L == &bg3_level && bg3_pf.state && !strcmp(bg3_pf.name, level)) {
+    if (BG3_IS_GROUND(L) && bg3_pf.state && !strcmp(bg3_pf.name, level)) {
         /* the read in flight (or done): wait for it, then take its buffer */
         if (bg3_pf.thread) { threadJoin(bg3_pf.thread, U64_MAX); threadFree(bg3_pf.thread); bg3_pf.thread = NULL; }
         if (__atomic_load_n(&bg3_pf.state, __ATOMIC_ACQUIRE) == 2) {
@@ -287,7 +322,7 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
             bg3_pf.adopted++;
         } else bg3_pf.failed++;
         bg3_pf_drop();
-    } else if (bg3_pf.state && L == &bg3_level) {
+    } else if (bg3_pf.state && BG3_IS_GROUND(L)) {
         bg3_pf_drop(); /* a different level after all: give the memory back */
     }
     if (!read_ok) {
@@ -401,6 +436,13 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
     L->loaded = true;
     unsigned unlinked = 0;
     for (u32 i = 0; i < L->num_trees; ++i) unlinked += !L->tree[i].drawable;
+    u32 tex_rgba8 = 0, tex_bytes = 0;
+    for (u32 i = 0; i < h->num_textures; ++i) {
+        tex_rgba8 += bt[i].fmt == BG3_TEX_RGBA8;
+        tex_bytes += bt[i].size;
+    }
+    gk_logf("BG3 %s textures: %lu bytes, %lu of %lu compressed", level, (unsigned long)tex_bytes,
+            (unsigned long)(h->num_textures - tex_rgba8), (unsigned long)h->num_textures);
     gk_logf("BG3 %s loaded bytes=%lu textures=%lu trees=%lu colour_bytes=%lu unlinked_detail_trees=%u linear_free=%lu"
 #if JAK_BG3_PREFETCH
             " prefetch(started=%lu adopted=%lu no_room=%lu failed=%lu)"
@@ -418,7 +460,94 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
     return true;
 }
 
+#if JAK_BG3_BOTH
+/* The level Jak is in. Crossing a border, it is already here as the
+ * second one, and the two change places with nothing read. */
+static bool bg3_load(const char *level)
+{
+    if (bg3_level.loaded && !strcmp(bg3_level.name, level)) return true;
+    if (bg3_second.loaded && !strcmp(bg3_second.name, level)) {
+        static Bg3Level t;
+        t = bg3_level;
+        bg3_level = bg3_second;
+        bg3_second = t;
+        memset(&t, 0, sizeof t);
+        gk_logf("BG3 %s was the second level: no load", level);
+        return true;
+    }
+    if (bg3_load_into(&bg3_level, level, 12u << 20)) return true;
+    if (!bg3_second.loaded) return false;
+    bg3_unload_level(&bg3_second);
+    return bg3_load_into(&bg3_level, level, 12u << 20);
+}
+
+/* The other level the game holds (NULL: none). Called every frame before
+ * the frame begins. With JAK_BG3_PREFETCH and a second core the file is
+ * read there and taken up when it is all in; otherwise it is read here. */
+static void bg3_second_update(const char *other, int core)
+{
+    static char refused[32];
+    static u32 refused_free;
+    if (bg3_second.loaded && (!other || strcmp(bg3_second.name, other))) {
+        C3D_FrameSync(); /* the last frame may still be drawing from it */
+        gk_logf("BG3 %s: second level let go", bg3_second.name);
+        bg3_unload_level(&bg3_second);
+    }
+    if (!other || bg3_second.loaded || !bg3_level.loaded || !strcmp(other, bg3_level.name)) return;
+    if (!strcmp(refused, other) && linearSpaceFree() < refused_free + (1u << 20)) return;
+#if JAK_BG3_PREFETCH
+    if (core >= 0) {
+        if (!bg3_pf.state || strcmp(bg3_pf.name, other)) bg3_prefetch(other, core);
+        if (bg3_pf.state && !strcmp(bg3_pf.name, other) &&
+            __atomic_load_n(&bg3_pf.state, __ATOMIC_ACQUIRE) == 1) return;
+    }
+#else
+    (void)core;
+#endif
+    if (bg3_load_into(&bg3_second, other, BG3_SECOND_RESERVE)) {
+        refused[0] = 0;
+        return;
+    }
+    snprintf(refused, sizeof refused, "%s", other);
+    refused_free = linearSpaceFree();
+    gk_logf("BG3 both: %s is NOT drawn beside %s (linear_free=%lu)", other, bg3_level.name,
+            (unsigned long)refused_free);
+}
+
+/* Which level's file holds the ground under a point (meters): the height
+ * of the nearest most-detailed ground triangle at or below it. */
+static void bg3_log_ground_under(const Bg3Level *L, const float p[3])
+{
+    if (!L->loaded) return;
+    float best = -1e9f;
+    for (u32 i = 0; i < L->num_trees; ++i) {
+        const Bg3Tree *t = L->tree[i].t;
+        if (t->geo != 0 || t->kind > BG3_KIND_ICE) continue;
+        const Bg3Segment *sg = BG3_AT(L->file, Bg3Segment, t->segments);
+        for (u32 s = 0; s < t->num_segments; ++s) {
+            const Bg3Vertex *v = BG3_AT(L->file, Bg3Vertex, sg[s].verts);
+            const u16 *ix = BG3_AT(L->file, u16, sg[s].indices);
+            for (u32 k = 0; k + 2u < sg[s].num_indices; k += 3u) {
+                const Bg3Vertex *a = v + ix[k], *b = v + ix[k + 1u], *c = v + ix[k + 2u];
+                const float ax = a->x - p[0], az = a->z - p[2], bx = b->x - p[0], bz = b->z - p[2],
+                            cx = c->x - p[0], cz = c->z - p[2];
+                const float wa = bx * cz - bz * cx, wb = cx * az - cz * ax, wc = ax * bz - az * bx;
+                if ((wa < 0.f || wb < 0.f || wc < 0.f) && (wa > 0.f || wb > 0.f || wc > 0.f)) continue;
+                const float w = wa + wb + wc;
+                if (w == 0.f) continue;
+                const float y = (wa * a->y + wb * b->y + wc * c->y) / w;
+                if (y <= p[1] + 1.f && y > best) best = y;
+            }
+        }
+    }
+    if (best > -1e8f)
+        gk_logf("BG3 ground under %.1f/%.1f/%.1f: %s has it at %.2f", p[0], p[1], p[2], L->name, best);
+    else
+        gk_logf("BG3 ground under %.1f/%.1f/%.1f: none in %s", p[0], p[1], p[2], L->name);
+}
+#else
 static bool bg3_load(const char *level) { return bg3_load_into(&bg3_level, level, 12u << 20); }
+#endif
 
 /* One draw's state, from OpenGOAL's DrawMode bits (common/dma/gs.h). */
 static void bg3_apply_mode(u32 mode)
@@ -470,17 +599,30 @@ static void bg3_apply_mode(u32 mode)
     }
 }
 
+/* Bind one of the level's textures for the ground program. A compressed
+ * texture's sampled alpha times alpha_max / 255 is the game's
+ * (bg3_format.h); the factor goes on the vertex alpha it is multiplied
+ * with, so the combiner's result is unchanged. */
+static u8 bg3_alpha_max;
+static void bg3_ground_scale(u8 alpha_max)
+{
+    if (bg3_alpha_max == alpha_max) return;
+    bg3_alpha_max = alpha_max;
+    C3D_FVUnifSet(GPU_VERTEX_SHADER, bg3_u_clr, 1.f / 255.f, 1.f / 255.f, 1.f / 255.f,
+                  (float)alpha_max / (255.f * 255.f));
+}
+
 /* Recompute a tree's palette and, only when it changed, its vertex colours.
  * Called after FrameBegin, so the previous frame's reads have finished. */
-static void bg3_update_colors(Bg3TreeRt *r, const int32_t itimes[4][4])
+static void bg3_update_colors(const Bg3Level *L, Bg3TreeRt *r, const int32_t itimes[4][4])
 {
     const Bg3Tree *t = r->t;
     if (!t->tod_colors) return;
-    bg3_tod_blend(bg3_level.file + t->tod, t->tod_colors, itimes, r->pal);  /* trees: current level only */
+    bg3_tod_blend(L->file + t->tod, t->tod_colors, itimes, r->pal);
     if (r->colors_valid && !memcmp(r->pal, r->pal_drawn, t->tod_colors * 4u)) return;
-    const Bg3Segment *sg = BG3_AT(bg3_level.file, Bg3Segment, t->segments);
+    const Bg3Segment *sg = BG3_AT(L->file, Bg3Segment, t->segments);
     for (u32 s = 0; s < t->num_segments; ++s) {
-        bg3_expand_colors(bg3_level.file, sg + s, r->pal, r->seg_colors[s]);
+        bg3_expand_colors(L->file, sg + s, r->pal, r->seg_colors[s]);
         GSPGPU_FlushDataCache(r->seg_colors[s], sg[s].num_verts * 4u);
     }
     memcpy(r->pal_drawn, r->pal, t->tod_colors * 4u);
@@ -549,6 +691,7 @@ static void bg3_draw_wind(Bg3Level *L, const C3D_Mtx *view, const float planes[4
             if (d[k].tex < 0) { L->skipped_anim++; continue; }
             const u32 vw = ((mode >> 5) & 1u) | (((mode >> 23) & 1u) << 1);
             C3D_TexBind(0, &L->tex[(u32)d[k].tex * BG3_TEX_VIEWS + vw]);
+            bg3_ground_scale(bg3_textures(L->file)[d[k].tex].alpha_max);
             bg3_apply_mode(mode);
             for (u32 j = 0; j < d[k].num_groups; ++j) {
                 const Bg3WindGroup *gg = g + d[k].first_group + j;
@@ -657,6 +800,8 @@ static void bg3_draw_tree_runs(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool
                     C3D_Tex *tx = &L->tex[(u32)d[k].tex * BG3_TEX_VIEWS + vw];
                     C3D_TexSetFilter(tx, (mode & (1u << 6)) ? GPU_LINEAR : GPU_NEAREST, GPU_NEAREST);
                     C3D_TexBind(0, tx);
+                    /* (textures of the shiny passes keep their own alpha) */
+                    if (!env) bg3_ground_scale(bg3_textures(L->file)[d[k].tex].alpha_max);
                     bg3_apply_mode(mode);
                     any = true;
                 }
@@ -733,36 +878,47 @@ static bool bg3_draw_envmap_second(Bg3Level *L, u8 kind, const C3D_Mtx *proj, co
 }
 #endif
 
-/* Draw the loaded level's ground. dists: *tfrag-work* frag-dists in game
+/* One level to draw this frame. dists: *tfrag-work* frag-dists in game
  * units (game's own values); itimes: the level's mood itimes. */
-static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists_game[4],
-                     const int32_t itimes[4][4], const u8 *occlusion)
+typedef struct {
+    Bg3Level *L;
+    const float *dists;
+    const int32_t (*itimes)[4];
+    const u8 *occlusion;
+} Bg3View;
+
+/* The ground of the levels in v, in the order the game holds them. */
+static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const Bg3View *v, u32 n)
 {
-    Bg3Level *L = &bg3_level;
-    if (!L->loaded || !bg3_ready) return false;
+    if (!n || !bg3_ready) return false;
+    for (u32 q = 0; q < n; ++q) if (!v[q].L->loaded) return false;
     C3D_Mtx clip;
     Mtx_Multiply(&clip, proj, view);
-    float clip_rows[4][4], view_rows[4][4], planes[4][4], dists_m[4];
+    float clip_rows[4][4], view_rows[4][4], planes[4][4];
     bg3_mtx_rows(&clip, clip_rows);
     bg3_mtx_rows(view, view_rows);
     bg3_planes_from_clip(clip_rows, planes);
-    for (int i = 0; i < 4; ++i) dists_m[i] = dists_game[i] / 4096.f;
 
     /* Per most-detailed tree: node visibility and detail choice. */
-    for (u32 i = 0; i < L->num_trees; ++i) {
-        Bg3TreeRt *r = &L->tree[i];
-        if (r->t->geo != 0) continue;
-        u8 *choice = L->choice + (size_t)i * L->max_nodes;
-        bg3_cull_nodes_planes(L->file, r->t, planes, occlusion, L->vis);
-        const Bg3Node *n = BG3_AT(L->file, Bg3Node, r->t->nodes);
-        const bool tie = r->t->kind >= BG3_KIND_TIE_NORMAL; /* tie and shrub */
-        for (u32 k = 0; k < r->t->num_nodes; ++k) {
-            /* 3 = not visible. tfrag follows the game's detail rule; tie is
-               drawn at its most detailed level, as Tie3 with lod-force-tie 0. */
-            if (!L->vis[k]) choice[k] = 3u;
-            else if (tie) choice[k] = 0u;
-            else choice[k] = (u8)bg3_pick_geo(bg3_view_dist(view_rows[2], n[k].sphere),
-                                              n[k].sphere[3] / 4096.f, dists_m);
+    for (u32 q = 0; q < n; ++q) {
+        Bg3Level *L = v[q].L;
+        float dists_m[4];
+        for (int i = 0; i < 4; ++i) dists_m[i] = v[q].dists[i] / 4096.f;
+        for (u32 i = 0; i < L->num_trees; ++i) {
+            Bg3TreeRt *r = &L->tree[i];
+            if (r->t->geo != 0) continue;
+            u8 *choice = L->choice + (size_t)i * L->max_nodes;
+            bg3_cull_nodes_planes(L->file, r->t, planes, v[q].occlusion, L->vis);
+            const Bg3Node *nd = BG3_AT(L->file, Bg3Node, r->t->nodes);
+            const bool tie = r->t->kind >= BG3_KIND_TIE_NORMAL; /* tie and shrub */
+            for (u32 k = 0; k < r->t->num_nodes; ++k) {
+                /* 3 = not visible. tfrag follows the game's detail rule; tie is
+                   drawn at its most detailed level, as Tie3 with lod-force-tie 0. */
+                if (!L->vis[k]) choice[k] = 3u;
+                else if (tie) choice[k] = 0u;
+                else choice[k] = (u8)bg3_pick_geo(bg3_view_dist(view_rows[2], nd[k].sphere),
+                                                  nd[k].sphere[3] / 4096.f, dists_m);
+            }
         }
     }
 
@@ -770,7 +926,8 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
     C3D_BindProgram(&bg3_program);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, bg3_u_proj, proj);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, bg3_u_view, view);
-    C3D_FVUnifSet(GPU_VERTEX_SHADER, bg3_u_clr, 1.f / 255.f, 1.f / 255.f, 1.f / 255.f, 1.f / 255.f);
+    bg3_alpha_max = 0;
+    bg3_ground_scale(255);
     C3D_AttrInfo *ai = C3D_GetAttrInfo();
     AttrInfo_Init(ai);
     AttrInfo_AddLoader(ai, 0, GPU_FLOAT, 3);
@@ -807,7 +964,14 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
 #if JAK_BG3_LOWRES
     static const u8 also[] = {BG3_KIND_LOWRES, 0xff, 0xff, 0xff, 0xff, BG3_KIND_LOWRES_TRANS, 0xff, 0xff, 0xff};
 #endif
-    for (u32 pass = 0; pass < sizeof order; ++pass) {
+    /* and its bucket order over the levels: each one's ground and scenery,
+     * each one's grass, then each one's blended draws */
+    static const u8 group_end[] = {4, 5, 9};
+    for (u32 group = 0, begin = 0; group < sizeof group_end; begin = group_end[group++])
+    for (u32 q = 0; q < n; ++q)
+    for (u32 pass = begin; pass < group_end[group]; ++pass) {
+        Bg3Level *L = v[q].L;
+        const int32_t (*itimes)[4] = v[q].itimes;
         for (u32 i = 0; i < L->num_trees; ++i) {
             Bg3TreeRt *r = &L->tree[i];
             const Bg3Tree *t = r->t;
@@ -817,7 +981,7 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
             if (t->kind != order[pass] || !r->drawable) continue;
 #endif
             const u8 *choice = L->choice + (size_t)r->lod_owner * L->max_nodes;
-            bg3_update_colors(r, itimes);
+            bg3_update_colors(L, r, itimes);
             const float st = 1.f / (float)(1u << t->st_shift);
             C3D_FVUnifSet(GPU_VERTEX_SHADER, bg3_u_tex, st, st, 0.f, 0.f);
             bg3_draw_tree_runs(L, r, choice, false);
@@ -834,7 +998,8 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
             C3D_BindProgram(&bg3_program);
             C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, bg3_u_proj, proj);
             C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, bg3_u_view, view);
-            C3D_FVUnifSet(GPU_VERTEX_SHADER, bg3_u_clr, 1.f / 255.f, 1.f / 255.f, 1.f / 255.f, 1.f / 255.f);
+            bg3_alpha_max = 0;
+            bg3_ground_scale(255);
             AttrInfo_Init(ai);
             AttrInfo_AddLoader(ai, 0, GPU_FLOAT, 3);
             AttrInfo_AddLoader(ai, 1, GPU_SHORT, 2);
@@ -860,15 +1025,16 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
                 L->skipped_envmap += L->tree[i].t->kind == second;
 #endif
     }
+    bg3_restore_stock(proj, view, &saved_attrs);
+    (void)env;
+    for (u32 q = 0; q < n; ++q) {
+        Bg3Level *L = v[q].L;
 #if !JAK_BG3_LOWRES
     for (u32 i = 0; i < L->num_trees; ++i) {
         const u8 k = L->tree[i].t->kind;
         if (k == BG3_KIND_LOWRES || k == BG3_KIND_LOWRES_TRANS) L->skipped_lowres++;
     }
 #endif
-
-    bg3_restore_stock(proj, view, &saved_attrs);
-    (void)env;
     if (++L->frames == 120u) {
 #if JAK_BG3_ENVMAP
         gk_logf("BG3 %s envmap_trees_drawn=%lu", L->name, (unsigned long)(L->envmap_trees / 120u));
@@ -889,6 +1055,7 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
 #else
         L->frames = L->tris = L->calls = L->skipped_anim = L->skipped_lowres = L->skipped_envmap = 0;
 #endif
+    }
     }
     return true;
 }

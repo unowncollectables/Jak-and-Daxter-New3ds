@@ -4,10 +4,19 @@ extern void gk_source_training_native_draw_hook(void);
 extern uint32_t gk_source_scope_beach_actor_births(uint32_t level);
 static uint32_t source_training_draw_hook_level(void)
 {
+#if !JAK_OPENING_GAME
     if(gk_source_intro_owns_level_boundaries())return 0;
+#endif
+    /* (with JAK_OPENING_GAME the opening is drawn from the game itself, so
+       its frames need the draw hook as any other: its actors, light, sky,
+       sea, textures and births) */
     const uint32_t gi=gk_sym_value("*game-info*"),target=gk_sym_value("*target*");
     const uint32_t target_t=gk_type_offset("target"),level_t=gk_type_offset("level");
+#if JAK_TITLE_GAME
+    const uint32_t level=source_title_or_own_level(source_vs_word(target+472));
+#else
     const uint32_t level=source_vs_word(target+472);
+#endif
     if(!target_t||!level_t||!source_vs_span(target,476)||source_vs_word(target-4)!=target_t||
         source_vs_word(gi)!=source_lv_symbol("play")||!source_vs_span(level,48)||
         source_vs_word(level-4)!=level_t||

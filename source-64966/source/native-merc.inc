@@ -152,11 +152,11 @@ static bool merc_owns(const char *model)
     return false;
 }
 
-/* The model the game names: current level first, then GAME. */
+/* The model the game names: the levels the port holds, then GAME. */
 static bool merc_find(const char *name, const Bg3Level **lev, const Bg3MercModel **model)
 {
-    const Bg3Level *ls[2] = {&bg3_level, &bg3_common};
-    for (int i = 0; i < 2; ++i) {
+    const Bg3Level *ls[] = {BG3_GROUND_LEVELS, &bg3_common};
+    for (u32 i = 0; i < sizeof ls / sizeof *ls; ++i) {
         if (!ls[i]->loaded) continue;
         const int k = bg3_merc_find(ls[i]->file, name);
         if (k >= 0) {
