@@ -19,10 +19,14 @@
  * World sprites test against the port's depth buffer; HUD sprites draw on
  * top, in the same 4:3 window the port's GS raster path uses for the
  * game's 2D. Mipmaps with JAK_SPRITE_MIPS. Not done yet, and counted in
- * the log: fog on world sprites (OpenGOAL applies none either), the distortion (heat haze) sprites, and alpha above 1.0 in
+ * the log: fog on world sprites (OpenGOAL applies none either), the
+ * distortion (heat haze) sprites without JAK_SPRITE_DISTORT, and alpha above 1.0 in
  * blending (the PICA clamps where the GS goes up to 2.0).
  * Included from main.c after native-merc.inc (or native-bg3.inc).
  */
+#ifndef JAK_SPRITE_DISTORT
+#define JAK_SPRITE_DISTORT 0
+#endif
 #ifndef JAK_SPRITE_MIPS
 #define JAK_SPRITE_MIPS 0
 #endif
@@ -465,11 +469,178 @@ static void sprite_draw_runs(bool hud, const C3D_Mtx *clip)
     }
 }
 
+#if JAK_SPRITE_DISTORT
+#include "ocean_math.h"
+/* The distortion (heat haze) sprites: each is a fan of slices around a
+ * window point, drawn as one strip of outer, outer, inner, inner, centre
+ * per slice (the sprite-distort VU1 program's order); the outer ring
+ * samples the picture where it is drawn and the inner ring samples it at
+ * another radius, which bends what is behind. The PS2 samples its own
+ * framebuffer; the port copies the picture drawn so far (GX texture copy
+ * after a command-list split) and samples that. Window points and sample
+ * points go back to world points with the game's camera (as the ocean's
+ * do, ocean_math.h), then through the port's camera, so the haze stands
+ * where the world under it is drawn. */
+#define DISTORT_MAX_VERTS (GS_MAX_DISTORT * 45u)
+#define DISTORT_MAX_IDX (GS_MAX_DISTORT * 159u)
+static SpriteVtx *distort_vb[2];
+static u16 *distort_ib[2];
+static C3D_Tex distort_fb;
+static bool distort_fb_ok, distort_init_done;
+static struct { u32 frames, sprites, tris, no_camera, bad_shape, no_tex, copies, dropped, bad; } distort_stats;
+
+static bool distort_camera(OceanCamera *c)
+{
+    static u32 cam_t;
+    if (!cam_t) cam_t = gk_type_offset("math-camera");
+    const u32 cam = gk_sym_value("*math-camera*");
+    if (!cam_t || !source_vs_span(cam, 760u) || source_vs_word(cam - 4u) != cam_t) return false;
+    float v[4][4], hmge[4], ihmge[4], hvdf[4];
+    memcpy(v, gk_ee_base + cam + 572u, sizeof v);
+    memcpy(hmge, gk_ee_base + cam + 700u, sizeof hmge);
+    memcpy(ihmge, gk_ee_base + cam + 716u, sizeof ihmge);
+    memcpy(hvdf, gk_ee_base + cam + 732u, sizeof hvdf);
+    return ocean_camera_from(c, v, hmge, ihmge, hvdf);
+}
+
+static void distort_xform(const C3D_Mtx *m, const double p[3], float out[4])
+{
+    for (int i = 0; i < 4; ++i)
+        out[i] = m->r[i].x * (float)p[0] + m->r[i].y * (float)p[1] + m->r[i].z * (float)p[2] + m->r[i].w;
+}
+
+static void sprite_distort_draw(const C3D_Mtx *clip, float ox, float oy, u32 frame)
+{
+    distort_stats.dropped += gs_distort_dropped;
+    distort_stats.bad += gs_distort_bad;
+    if (!gs_distort_count) return;
+    distort_stats.frames++;
+    if (!distort_init_done) {
+        distort_init_done = true;
+        distort_vb[0] = linearAlloc(sizeof(SpriteVtx) * DISTORT_MAX_VERTS);
+        distort_vb[1] = linearAlloc(sizeof(SpriteVtx) * DISTORT_MAX_VERTS);
+        distort_ib[0] = linearAlloc(sizeof(u16) * DISTORT_MAX_IDX);
+        distort_ib[1] = linearAlloc(sizeof(u16) * DISTORT_MAX_IDX);
+        distort_fb_ok = distort_vb[0] && distort_vb[1] && distort_ib[0] && distort_ib[1] &&
+                        C3D_TexInitVRAM(&distort_fb, 256, 512, GPU_RGBA8);
+    }
+    C3D_FrameBuf *fb = C3D_GetFrameBuf();
+    if (!distort_fb_ok || !fb || !fb->colorBuf || fb->colorFmt != GPU_RB_RGBA8 || fb->width > 256u ||
+        fb->height > 512u) {
+        distort_stats.no_tex += gs_distort_count;
+        return;
+    }
+    OceanCamera cam;
+    if (!distort_camera(&cam)) { distort_stats.no_camera += gs_distort_count; return; }
+    SpriteVtx *vb = distort_vb[frame & 1u];
+    u16 *ib = distort_ib[frame & 1u];
+    u32 nv = 0, ni = 0;
+    const float fbw = (float)fb->width, fbh = (float)fb->height;
+    u8 col[4];
+    for (int c = 0; c < 4; ++c) col[c] = (u8)(gs_distort_color[c] > 255u ? 255u : gs_distort_color[c]);
+    for (u32 i = 0; i < gs_distort_count; ++i) {
+        const gs_distort_rec *d = &gs_distorts[i];
+        const u32 flag = d->flag;
+        if (flag < 3u || flag > 11u) { distort_stats.bad_shape++; continue; }
+        const int ei0 = (int)gs_distort_ientry[flag - 3u] - 352;
+        if (ei0 < 0 || ei0 + 2 * (int)flag + 2 > 128) { distort_stats.bad_shape++; continue; }
+        /* the strip's points: window position and sample point */
+        float pos[45][3], st[45][2];
+        u32 strip[55], np = 0, ns = 0;
+        pos[0][0] = d->xyz[0]; pos[0][1] = d->xyz[1]; pos[0][2] = d->xyz[2];
+        st[0][0] = d->st[0]; st[0][1] = d->st[1];
+        np = 1;
+        int ei = ei0;
+        for (u32 k = 0; k < flag; ++k) {
+            const float *e6 = gs_distort_entry[ei], *e7 = gs_distort_entry[ei + 1];
+            const float *e8 = gs_distort_entry[ei + 2], *e9 = gs_distort_entry[ei + 3];
+            ei += 2;
+            const float rad[4] = {d->r[0], d->r[0], d->r[1], d->r[1]};
+            const float srad[4] = {d->r[0], d->r[0], d->r[2], d->r[2]};
+            const float *pe[4] = {e6, e8, e6, e8}, *se[4] = {e7, e9, e7, e9};
+            for (u32 j = 0; j < 4u; ++j) {
+                for (u32 a = 0; a < 3u; ++a) pos[np][a] = pe[j][a] * rad[j] + d->xyz[a];
+                for (u32 a = 0; a < 2u; ++a) st[np][a] = se[j][a] * srad[j] + d->st[a];
+                strip[ns++] = np++;
+            }
+            strip[ns++] = 0;
+        }
+        if (nv + np > DISTORT_MAX_VERTS || ni + 3u * (ns - 2u) > DISTORT_MAX_IDX) { distort_stats.dropped++; break; }
+        bool ok = true;
+        for (u32 j = 0; j < np && ok; ++j) {
+            double w[3], sw[3];
+            /* the sample point: texel (s * 512, t * 256) of the 512-wide
+               framebuffer is window (that + XYOFFSET), at the point's depth */
+            ok = ocean_unproject_window(&cam, pos[j][0], pos[j][1], pos[j][2], w) &&
+                 ocean_unproject_window(&cam, st[j][0] * 512.0 + ox, st[j][1] * 256.0 + oy, pos[j][2], sw);
+            if (!ok) break;
+            SpriteVtx *v = &vb[nv + j];
+            v->p[0] = (float)w[0]; v->p[1] = (float)w[1]; v->p[2] = (float)w[2];
+            float c4[4];
+            distort_xform(clip, sw, c4);
+            if (!(c4[3] > 0.f)) { ok = false; break; }
+            /* framebuffer pixel of that point, as a coordinate in the copy */
+            v->t[0] = (c4[0] / c4[3] * 0.5f + 0.5f) * fbw / 256.f;
+            v->t[1] = (c4[1] / c4[3] * 0.5f + 0.5f) * fbh / 512.f;
+            memcpy(v->c, col, 4);
+        }
+        if (!ok) { distort_stats.no_camera++; continue; }
+        for (u32 j = 2; j < ns; ++j) {
+            ib[ni++] = (u16)(nv + strip[j - 2]);
+            ib[ni++] = (u16)(nv + strip[j - 1]);
+            ib[ni++] = (u16)(nv + strip[j]);
+            distort_stats.tris++;
+        }
+        nv += np;
+        distort_stats.sprites++;
+    }
+    if (!ni) return;
+    /* the picture so far into the copy: finish the queued drawing, then a
+       texture copy of the colour buffer (rows of 8-pixel tiles, padded
+       from the buffer's width to the copy's 256) */
+    C3D_FrameSplit(0);
+    const u32 row = fb->width * 8u * 4u;
+    GX_TextureCopy((u32 *)fb->colorBuf, GX_BUFFER_DIM(row >> 4, 0), (u32 *)distort_fb.data,
+                   GX_BUFFER_DIM(row >> 4, (256u * 8u * 4u - row) >> 4), row * (fb->height / 8u), 8);
+    distort_stats.copies++;
+    GSPGPU_FlushDataCache(vb, nv * sizeof(SpriteVtx));
+    GSPGPU_FlushDataCache(ib, ni * sizeof(u16));
+    C3D_BufInfo *bi = C3D_GetBufInfo();
+    BufInfo_Init(bi);
+    BufInfo_Add(bi, vb, sizeof(SpriteVtx), 3, 0x210);
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, sprite_u_clip, clip);
+    sprite_texenv(false);
+    if (!sprite_blend(gs_distort_alpha)) sprite_stats.blend_other++;
+    C3D_TexSetFilter(&distort_fb, GPU_LINEAR, GPU_LINEAR);
+    C3D_TexSetWrap(&distort_fb, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
+    C3D_TexBind(0, &distort_fb);
+    C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_COLOR); /* ZBUF zmsk: no depth write */
+    C3D_AlphaTest(false, GPU_ALWAYS, 0);
+    C3D_DrawElements(GPU_TRIANGLES, (int)ni, C3D_UNSIGNED_SHORT, ib);
+    if (distort_stats.frames % 120u == 0u) {
+        gk_logf("DISTORT frames=%lu sprites=%lu tris=%lu copies=%lu no_camera=%lu bad_shape=%lu no_tex=%lu "
+                "dropped=%lu bad=%lu",
+                (unsigned long)distort_stats.frames, (unsigned long)distort_stats.sprites,
+                (unsigned long)distort_stats.tris, (unsigned long)distort_stats.copies,
+                (unsigned long)distort_stats.no_camera, (unsigned long)distort_stats.bad_shape,
+                (unsigned long)distort_stats.no_tex, (unsigned long)distort_stats.dropped,
+                (unsigned long)distort_stats.bad);
+        const u32 frames = distort_stats.frames;
+        memset(&distort_stats, 0, sizeof distort_stats);
+        distort_stats.frames = frames;
+    }
+}
+#endif
+
 /* Draw this frame's sprites: world sprites against the depth buffer, then
  * the HUD. proj and view are the port's; world sprites are in game units. */
 static void sprite_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
 {
+#if JAK_SPRITE_DISTORT
+    if (!sprite_ready || (!gs_sprite_chunk_count && !gs_distort_count)) return;
+#else
     if (!sprite_ready || !gs_sprite_chunk_count) return;
+#endif
     sprite_stats.frames++;
     sprite_stats.dropped += gs_sprite_dropped;
     sprite_stats.bad_header += gs_sprite_bad_header;
@@ -480,7 +651,11 @@ static void sprite_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
     const float fw = f && f->frame_w ? (float)f->frame_w : 512.f, fh = f && f->frame_h ? (float)f->frame_h : 224.f;
     SpriteVtx *vb = sprite_vb[sprite_stats.frames & 1u];
     sprite_build(vb, ox, oy, 320.f / fw, 240.f / fh);
+#if JAK_SPRITE_DISTORT
+    if (!sprite_run_count && !gs_distort_count) return;
+#else
     if (!sprite_run_count) return;
+#endif
     const C3D_AttrInfo saved_attrs = *C3D_GetAttrInfo();
 
     C3D_BindProgram(&sprite_program);
@@ -499,6 +674,12 @@ static void sprite_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
     Mtx_Scale(&s, 1.f / 4096.f, 1.f / 4096.f, 1.f / 4096.f);
     Mtx_Multiply(&pv, proj, view);
     Mtx_Multiply(&clip, &pv, &s);
+#if JAK_SPRITE_DISTORT
+    /* the sprite bucket draws its distortion sprites first */
+    sprite_distort_draw(&clip, ox, oy, sprite_stats.frames);
+    BufInfo_Init(bi);
+    BufInfo_Add(bi, vb, sizeof(SpriteVtx), 3, 0x210);
+#endif
     sprite_draw_runs(false, &clip);
     C3D_Mtx pixel;
     Mtx_OrthoTilt(&pixel, 0.f, 400.f, 240.f, 0.f, 0.f, 1.f, true);

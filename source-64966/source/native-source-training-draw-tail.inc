@@ -242,7 +242,7 @@ static void source_render_enables_step(void)
 }
 #endif
 
-#if JAK_SKY || JAK_SHADOW || JAK_OCEAN || JAK_GENERIC
+#if JAK_SKY || JAK_SHADOW || JAK_OCEAN || JAK_GENERIC || JAK_SPRITE_DISTORT
 /* gs_ps2.c is given this frame's bucket tags (display-frame bucket-group,
  * layout 44), so it knows which bucket each packet of the chain is in: the
  * sky-draw bucket and the sky blends, the shadow bucket, the generic
@@ -509,7 +509,7 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
     /* real-main-draw-hook's steps, in its order */
     source_render_enables_step();
 #endif
-#if JAK_SKY || JAK_SHADOW || JAK_OCEAN || JAK_GENERIC
+#if JAK_SKY || JAK_SHADOW || JAK_OCEAN || JAK_GENERIC || JAK_SPRITE_DISTORT
     source_bucket_group_step();
 #endif
 #if JAK_GENERIC

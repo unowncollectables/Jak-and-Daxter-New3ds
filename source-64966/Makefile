@@ -133,6 +133,14 @@ $(error JAK_SPRITE_MIPS=1 needs JAK_SPRITE=1)
 endif
 CFLAGS += -DJAK_SPRITE_MIPS=1
 endif
+# JAK_SPRITE_DISTORT: the distortion (heat haze) sprites, sampling a copy of
+# the picture drawn so far (needs JAK_SPRITE)
+ifeq ($(JAK_SPRITE_DISTORT),1)
+ifneq ($(JAK_SPRITE),1)
+$(error JAK_SPRITE_DISTORT=1 needs JAK_SPRITE=1)
+endif
+CFLAGS += -DJAK_SPRITE_DISTORT=1
+endif
 # JAK_MUSIC: the game's music (.MUS files from sdmc:/jak3ds/ or its MUS/
 # folder) played by the port's own player, as the overlord drives it
 ifeq ($(JAK_MUSIC),1)

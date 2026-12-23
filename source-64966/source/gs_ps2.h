@@ -131,6 +131,19 @@ extern gs_sprite_chunk gs_sprite_chunks[GS_MAX_SPRITE_CHUNKS];
 extern gs_sprite_ctx gs_sprite_ctxs[GS_MAX_SPRITE_CTX];
 extern uint32_t gs_sprite_count, gs_sprite_chunk_count, gs_sprite_ctx_count;
 extern uint32_t gs_sprite_dropped, gs_sprite_bad_header, gs_sprite_masked_unpacks;
+#if defined(JAK_SPRITE_DISTORT) && JAK_SPRITE_DISTORT
+/* The distortion (heat haze) sprites as the sprite bucket hands them to
+ * their VU1 program (MSCALF at 0): 3 quadwords each from VU1 512 (window
+ * x, y, z; s, t, flag; three radii), the count at 511, the shape table at
+ * 352 (128 offsets, 9 start indices, the GIF tag, the colour). */
+#define GS_MAX_DISTORT 256u
+typedef struct { float xyz[3]; float st[2]; uint32_t flag; float r[3]; } gs_distort_rec;
+extern gs_distort_rec gs_distorts[GS_MAX_DISTORT];
+extern uint32_t gs_distort_count, gs_distort_dropped, gs_distort_bad;
+extern float gs_distort_entry[128][4];
+extern uint32_t gs_distort_ientry[9], gs_distort_color[4];
+extern uint64_t gs_distort_alpha; /* the GS ALPHA_1 its setup set */
+#endif
 /* The GS XYOFFSET in pixels: window position of the frame's top left. */
 void gs_screen_offset(float* x, float* y);
 #endif
@@ -149,7 +162,7 @@ void gs_set_display_fbp(uint32_t fbp);
 extern uint32_t gs_offscreen_prims;
 #endif
 #if (defined(JAK_SKY) && JAK_SKY) || (defined(JAK_SHADOW) && JAK_SHADOW) || (defined(JAK_OCEAN) && JAK_OCEAN) || \
-    (defined(JAK_GENERIC) && JAK_GENERIC)
+    (defined(JAK_GENERIC) && JAK_GENERIC) || (defined(JAK_SPRITE_DISTORT) && JAK_SPRITE_DISTORT)
 #define GS_BUCKET_TAGS 1
 /* The EE address of the frame's bucket tags (display-frame bucket-group),
  * so the chain walk knows which bucket each packet belongs to. */

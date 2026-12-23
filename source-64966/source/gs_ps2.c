@@ -1266,6 +1266,13 @@ static struct {
 	uint32_t cl, wl, base, ofst, tops, dbf;
 	uint32_t ctx_dirty;
 } vu1;
+#if defined(JAK_SPRITE_DISTORT) && JAK_SPRITE_DISTORT
+gs_distort_rec gs_distorts[GS_MAX_DISTORT];
+uint32_t gs_distort_count, gs_distort_dropped, gs_distort_bad;
+float gs_distort_entry[128][4];
+uint32_t gs_distort_ientry[9], gs_distort_color[4];
+uint64_t gs_distort_alpha;
+#endif
 gs_sprite_rec gs_sprites[GS_MAX_SPRITES];
 gs_sprite_chunk gs_sprite_chunks[GS_MAX_SPRITE_CHUNKS];
 gs_sprite_ctx gs_sprite_ctxs[GS_MAX_SPRITE_CTX];
@@ -1302,6 +1309,31 @@ static void vu1_mscal(uint32_t prog)
 	{
 		gs_ocean_mscals++;
 		if (gs_ocean_hook) (void)gs_ocean_hook(gs_bucket, vu1.ofst, vu1.mem, prog, vu1.tops & 1023u);
+	}
+	else
+#endif
+#if defined(JAK_SPRITE_DISTORT) && JAK_SPRITE_DISTORT
+	if (prog == 0u && gs_bucket == 66)
+	{
+		const uint32_t n = vu1.mem[511][0];
+		if (!n || n > 170u) gs_distort_bad++;
+		else
+		{
+			memcpy(gs_distort_entry, &vu1.mem[352][0], sizeof gs_distort_entry);
+			for (uint32_t k = 0; k < 9u; ++k) gs_distort_ientry[k] = vu1.mem[480u + k][0];
+			memcpy(gs_distort_color, &vu1.mem[490][0], sizeof gs_distort_color);
+			gs_distort_alpha = gs.alpha;
+			for (uint32_t i = 0; i < n; ++i)
+			{
+				if (gs_distort_count >= GS_MAX_DISTORT) { gs_distort_dropped += n - i; break; }
+				const uint32_t (*q)[4] = &vu1.mem[512u + 3u * i];
+				gs_distort_rec* d = &gs_distorts[gs_distort_count++];
+				memcpy(d->xyz, q[0], 12);
+				memcpy(d->st, q[1], 8);
+				d->flag = q[1][3];
+				memcpy(d->r, q[2], 12);
+			}
+		}
 	}
 	else
 #endif
@@ -2033,6 +2065,9 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 	gs_sprite_count = gs_sprite_chunk_count = gs_sprite_ctx_count = 0;
 	gs_sprite_dropped = gs_sprite_bad_header = gs_sprite_masked_unpacks = 0;
 	vu1.ctx_dirty = 1; /* each frame starts its own matrix snapshot */
+#endif
+#if defined(JAK_SPRITE_DISTORT) && JAK_SPRITE_DISTORT
+	gs_distort_count = gs_distort_dropped = gs_distort_bad = 0;
 #endif
 #if GS_BUCKET_TAGS
 	gs_bucket = -1;

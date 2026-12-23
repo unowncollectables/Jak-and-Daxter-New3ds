@@ -43,3 +43,7 @@ cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_TEX_UPLOAD=
 cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_GENERIC=1 -DJAK_MERC=1 -DJAK_TEX_UPLOAD=1 -DJAK_WITNESS=0 \
   "$here/generic_capture_test.c" "$src/gs_ps2.c" -lm -o "$out/generic_capture_test"
 "$out/generic_capture_test"
+# the distortion sprites kept from the sprite bucket (JAK_SPRITE_DISTORT)
+cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_SPRITE=1 -DJAK_SPRITE_DISTORT=1 -DJAK_WITNESS=0 \
+  "$here/distort_capture_test.c" "$src/gs_ps2.c" -lm -o "$out/distort_capture_test"
+"$out/distort_capture_test"
