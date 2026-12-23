@@ -34,8 +34,8 @@ every level and actor draws from the game's own data.
 | 9 | Shadows | None drawn anywhere | No shadow renderer | Port it |
 | 10 | Water | Geyser pond ripple re-done in C; Beach/Sandover sea is a 64-frame baked archive | No ocean renderer | Port the ocean renderer |
 | 11 | Music | No music playback found | The IOP sound sequencer (989snd) is not ported | Done on the branch with `JAK_MUSIC` (the port's own player for the disc's `.MUS` files, driven as the overlord drives it); no reverb, as the game keeps it off |
-| 12 | Sandover | Terrain, Jak and Daxter only. No Samos, Keira, other villagers, Orbs, crates, Power Cells, Scout Flies, birds or fish | Only TRAIN and BEACH load actor drawers (`native-source-world.inc`) | merc port (#7); a per-actor drawer for each is the stopgap |
-| 13 | Sentinel Beach | Terrain, Orbs and crates only | Same | Same |
+| 12 | Sandover | Terrain, Jak and Daxter only. No Samos, Keira, other villagers, Orbs, crates, Power Cells, Scout Flies, birds or fish | Only TRAIN and BEACH load actor drawers (`native-source-world.inc`) | merc port (#7); a per-actor drawer for each is the stopgap  On the branch, `JAK_BG3_HUB` (off) draws Sandover from `village1.bg3` with the game's own actors, sky and sea |
+| 13 | Sentinel Beach | Terrain, Orbs and crates only | Same | Same. On the branch, `JAK_BG3_HUB` (off) does the same for the Beach from `beach.bg3` |
 | 14 | Every other level (Forbidden Jungle onward) | No 3D world drawn: `source_render_world` knows only training, village1 and beach, so the top screen falls back to the GS raster path, which shows 2D only | No general renderer, no per-level exports | The general renderer; per-level exports would repeat #6 to #13 for every level |
 | 15 | Enemies | No enemy drawer exists | Same | Same |
 | 16 | Bottom screen | Field Journal and progress panel mirrored there | A port addition; the PS2 has one screen | Fine to keep; it does not replace anything |

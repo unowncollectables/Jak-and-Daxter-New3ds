@@ -1052,7 +1052,11 @@ static void source_bg3_gather(u32 level,u32 pp)
 static const char *const source_bg3_levels[]={
     "jungle","jungleb","misty","firecanyon","village2","sunken","sunkenb","swamp",
     "rolling","ogre","village3","snow","maincave","darkcave","robocave","lavatube",
-    "citadel","finalboss"};
+    "citadel","finalboss"
+#if JAK_BG3_HUB
+    ,"village1","beach"
+#endif
+    };
 enum { SOURCE_BG3_LEVELS=sizeof source_bg3_levels/sizeof *source_bg3_levels };
 static unsigned source_bg3_level_index(u32 sym)
 {
@@ -1129,6 +1133,15 @@ static bool source_render_world(float t)
     const char *generic_name=0;
     if(!stage&&(generic_name=source_bg3_level_name(level_name))&&source_bg3_available(generic_name))
         stage=GENERIC+source_bg3_level_index(level_name);
+#if JAK_BG3_HUB
+    /* Sandover and the Beach the same way as every later level: the ground
+     * from their BG3 files and everything on it from the game itself (its
+     * own actors, merc models, sky and sea), in place of the hand-built
+     * scenes and their drawers. Without a file the hand-built scene stays. */
+    if((stage==VILLAGE||stage==BEACH)&&(generic_name=source_bg3_level_name(level_name))&&
+       source_bg3_available(generic_name))
+        stage=GENERIC+source_bg3_level_index(level_name);
+#endif
 #endif
     if(!stage)return false;
     if(source_world_id!=(int)stage)

@@ -7951,6 +7951,12 @@ static bool source_vs_span(u32 p,size_t n);
 static u32 source_vs_word(u32 p);
 #include "native-sprite.inc"
 #endif
+#ifndef JAK_BG3_HUB
+#define JAK_BG3_HUB 0
+#endif
+#if JAK_BG3_HUB && !(JAK_BG3_LEVELS && JAK_MERC && JAK_LEVEL_ACTORS && JAK_SKY && JAK_OCEAN)
+#error JAK_BG3_HUB needs JAK_BG3_LEVELS, JAK_MERC, JAK_LEVEL_ACTORS, JAK_SKY and JAK_OCEAN (the game draws all of Sandover and the Beach then)
+#endif
 #if JAK_BG3 && !JAK_TIME_OF_DAY
 #error JAK_BG3 needs JAK_TIME_OF_DAY (the colours of the ground follow the mood itimes that update-time-of-day sets; without it they stay zero and the ground draws black)
 #endif
