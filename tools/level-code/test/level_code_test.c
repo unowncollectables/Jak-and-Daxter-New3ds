@@ -8,7 +8,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/mman.h>
 #include <sys/wait.h>
 #include <ucontext.h>
 #include <unistd.h>
@@ -19,7 +18,6 @@
 #define W(a) (*(uint32_t*)(gk_ee_base + (a)))
 #define HEAP 0x2D10000u            /* in the level data area */
 #define ROOM (11000u * 1024u)      /* the game's level heap */
-#define NPROT (PROT_READ | PROT_WRITE | PROT_EXEC)
 
 extern void (*gk_log_sink)(const char*);
 extern char skeleton_init[] __asm__("gkfn__x28method_x20initialize_skeleton_x20process_drawable_x29");
@@ -114,7 +112,6 @@ int main(int argc, char** argv)
 	if (argc < 3) return 2;
 	gk_log_sink = sink;
 	gk_init();
-	mprotect(gk_ee_base, GK_EE_SIZE, NPROT);
 	where = "engine";
 	gk_run_top_level();
 

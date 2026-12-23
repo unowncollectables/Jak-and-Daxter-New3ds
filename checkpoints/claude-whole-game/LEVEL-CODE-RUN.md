@@ -22,7 +22,7 @@ console.
 | --- | --- | --- |
 | the file | `LEVELCODE LEVELS.GKM objects=183` | |
 | each level's pieces | `LEVELCODE <name> place=... ran`, no `FAILED` | |
-| the pages may run | no `LEVELCODE memory permission` | no crash at the first level load |
+| the pages may run | `LEVELCODE loaded code runs: ... executable=emulator` (Azahar) or `executable=yes` (console), no `LEVELCODE REFUSED` | no crash at the first level load |
 | births | `SOURCE level actor born: <level> ... <type>`; `SOURCE actor type not in this build` should name no type of the level | Sandover: the farmer, the explorer, the yakows, the windmill. Beach: the mayor, the sculptor, the bird lady, the pelican, seagulls, crab, worm and puppy lurkers. Jungle: the fisherman, lurkers, elevators, mirrors |
 | room on the level heap | no `FAILED at level heap` | |
 | cost | the frame times beside the build without it | |
@@ -31,3 +31,28 @@ Not known until then: how much time the added actors take each frame, whether
 each actor behaves once it has its art, and the first four rows on a console.
 Known to be left out on purpose: nine files the engine code already holds
 whole (`lc_in_slice` in `gk-level-code.c`).
+
+## Running loaded code on a New 3DS
+
+New for this port: until now all game code was linked into the application
+(`gkslice.s`), and the level files gave only data. What the source shows:
+
+- **Permission.** The EE block is on the app heap, which the system maps
+  read-write and never executable. `gk-level-code.c` opens it once, before the
+  first level's code, with `svcControlProcessMemory` (0x70, operation 6), the
+  one call that can. `jak-178.rsf` already grants it (`SystemCallAccess` 112,
+  with 39, 84, 2 and 42, which it also uses), and Luma3DS's handler runs any
+  call in its table without looking at that list. ScummVM's 3DS plugins are
+  opened by the same call on the same kind of memory.
+- **Caches.** After each file is placed and relocated its bytes are written
+  back (`svcFlushProcessDataCache`), then the whole instruction cache is
+  dropped (0x94, Luma3DS's own call), and only then does its code run. The
+  loading and the running are both on the main thread.
+- **Proof at run time.** Before the first file the port asks the kernel whether
+  every page may run, then runs a two-word function there and rewrites it eight
+  times. A refused permission, a page that may not run or a stale answer gives
+  `LEVELCODE REFUSED`, no level code runs, and each file left out is named.
+
+Azahar does not have call 0x70 and runs code from any page, so a run there
+proves neither the permission nor the caches. Only a console can show
+`executable=yes`.

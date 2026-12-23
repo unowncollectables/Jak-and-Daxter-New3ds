@@ -6,6 +6,8 @@
 #include <string.h>
 #ifdef __3DS__
 #include <3ds.h>
+#else
+#include <sys/mman.h>
 #endif
 #include "gklite.h"
 #include "gk-level-code.h"
@@ -105,33 +107,107 @@ static int lc_open(void)
 	return 1;
 }
 
-/* The code was written as data: write it back from the data cache, drop what
- * the instruction cache holds of the level it replaces, and allow the pages
- * to run (heap pages start read-write). ScummVM's 3DS plugins are loaded the
- * same way. */
-static void lc_make_runnable(uint32_t at, uint32_t bytes)
+/* Memory that code is written to, then run.
+ *
+ * The app heap (where the EE block lies) is mapped read-write and execute
+ * never; svcControlMemory cannot change that. svcControlProcessMemory can, on
+ * a real handle of this process (not the alias). The CIA's rsf grants it
+ * (SystemCallAccess 112, with 84 and 39), and Luma3DS lets every process make
+ * any call. All of the block a level heap can lie in is opened in one go: a
+ * call per object would cut the heap's memory into dozens of small blocks. */
+#define LC_SPAN_FROM GK_GLOBAL_OFF
+#define LC_SPAN_TO   GK_LEVEL_CODE_OFF
+_Static_assert(!(LC_SPAN_FROM & 0xfffu) && !(LC_SPAN_TO & 0xfffu), "whole pages");
+
+static long lc_open_pages(void)
+{
+	const uint32_t from = (uint32_t)(uintptr_t)gk_ee_base + LC_SPAN_FROM, bytes = LC_SPAN_TO - LC_SPAN_FROM;
+#ifdef __3DS__
+	Handle self = 0;
+	if (from & 0xfffu) return -1;
+	Result rc = svcDuplicateHandle(&self, CUR_PROCESS_HANDLE);
+	if (R_FAILED(rc)) return rc;
+	rc = svcControlProcessMemory(self, from, 0, bytes, MEMOP_PROT, MEMPERM_READ | MEMPERM_WRITE | MEMPERM_EXECUTE);
+	svcCloseHandle(self);
+	return R_FAILED(rc) ? rc : 0;
+#else
+	return mprotect((void*)(uintptr_t)from, bytes, PROT_READ | PROT_WRITE | PROT_EXEC);
+#endif
+}
+
+/* 1: the kernel says all of it may run; 0: it says not. The emulator does not
+ * have svcControlProcessMemory and runs code from any page: -1. */
+static int lc_pages_run(void)
 {
 #ifdef __3DS__
-	const uint32_t from = (uint32_t)(uintptr_t)(gk_ee_base + at);
-	const uint32_t page = from & ~0xfffu, len = ((from + bytes + 0xfffu) & ~0xfffu) - page;
-	Handle self = 0;
-	Result rc = svcDuplicateHandle(&self, CUR_PROCESS_HANDLE);
-	if (R_SUCCEEDED(rc))
+	s64 emulator = 0;
+	if (R_SUCCEEDED(svcGetSystemInfo(&emulator, 0x20000, 0)) && emulator) return -1;
+	uint32_t p = (uint32_t)(uintptr_t)gk_ee_base + LC_SPAN_FROM;
+	const uint32_t end = (uint32_t)(uintptr_t)gk_ee_base + LC_SPAN_TO;
+	while (p < end)
 	{
-		rc = svcControlProcessMemory(self, page, 0, len, MEMOP_PROT,
-		                             MEMPERM_READ | MEMPERM_WRITE | MEMPERM_EXECUTE);
-		svcFlushProcessDataCache(self, page, len);
-		svcCloseHandle(self);
+		MemInfo info = { 0 };
+		PageInfo page;
+		if (R_FAILED(svcQueryMemory(&info, &page, p)) || !(info.perm & MEMPERM_EXECUTE) ||
+		    info.base_addr + info.size <= p) return 0;
+		p = info.base_addr + info.size;
 	}
-	/* svcInvalidateEntireInstructionCache (Luma3DS, Azahar) */
+#endif
+	return 1;
+}
+
+/* What was written as data becomes what the processor fetches: write the data
+ * cache back to memory, then drop the whole instruction cache, which may still
+ * hold the level that lay here before. The second call is Luma3DS's own
+ * (svcInvalidateEntireInstructionCache, also in Azahar); it returns nothing. */
+static long lc_sync(uint32_t at, uint32_t bytes)
+{
+#ifdef __3DS__
+	const Result rc = svcFlushProcessDataCache(CUR_PROCESS_HANDLE, (uint32_t)(uintptr_t)(gk_ee_base + at), bytes);
 	__asm__ volatile("svc 0x94" ::: "r0", "r1", "r2", "r3", "r12", "lr", "cc", "memory");
-	static unsigned shown;
-	if (R_FAILED(rc) && shown++ < 4u)
-		gk_logf("LEVELCODE memory permission rc=0x%lx page=0x%lx bytes=%lu",
-		        (unsigned long)rc, (unsigned long)page, (unsigned long)len);
+	return R_FAILED(rc) ? rc : 0;
 #else
 	__builtin___clear_cache((char*)gk_ee_base + at, (char*)gk_ee_base + at + bytes);
+	return 0;
 #endif
+}
+
+/* Once, before the first level's code: open the pages, ask the kernel whether
+ * they may run, then run a two-word function here and rewrite it in place a
+ * few times. A stale answer means the caches are not kept in step, and level
+ * code would run whatever the last level left. `at` is where the first object
+ * is about to go. */
+static int lc_ready(uint32_t at)
+{
+	static int ready; /* 0 not tried, 1 yes, -1 no */
+	if (ready) return ready > 0;
+	ready = -1;
+	const long rc = lc_open_pages();
+	const int runs = lc_pages_run();
+	if (!runs || (rc && runs > 0))
+	{
+		gk_logf("LEVELCODE REFUSED: the system does not let loaded code run (rc=0x%lx, executable=%d)",
+		        (unsigned long)rc, runs);
+		return 0;
+	}
+	volatile uint32_t* w = (volatile uint32_t*)(gk_ee_base + at);
+	for (uint32_t i = 1; i <= 8u; i++)
+	{
+		w[0] = 0xe3a00000u | i; /* mov r0, #i */
+		w[1] = 0xe12fff1eu;     /* bx lr */
+		const long flush = lc_sync(at, 8);
+		const uint32_t got = ((uint32_t(*)(void))(uintptr_t)(gk_ee_base + at))();
+		if (flush || got != i)
+		{
+			gk_logf("LEVELCODE REFUSED: rewritten code runs stale (wrote %lu, ran %lu, flush=0x%lx)",
+			        (unsigned long)i, (unsigned long)got, (unsigned long)flush);
+			return 0;
+		}
+	}
+	gk_logf("LEVELCODE loaded code runs: rc=0x%lx executable=%s, rewritten 8 times", (unsigned long)rc,
+	        runs > 0 ? "yes" : "emulator");
+	ready = 1;
+	return 1;
 }
 
 int gk_level_code_link(const char* name, uint32_t* current, uint32_t ceiling)
@@ -173,6 +249,8 @@ int gk_level_code_link(const char* name, uint32_t* current, uint32_t ceiling)
 		const uint32_t at = (*current + 15u) & ~15u;
 		why = "level heap";
 		if (!held && (at < *current || at + h->body > ceiling || at + h->body > GK_EE_SIZE)) goto fail;
+		why = "permission to run loaded code";
+		if (!held && (at < LC_SPAN_FROM || at + h->body > LC_SPAN_TO || !lc_ready(at))) goto fail;
 
 		/* names[] -> symbol, and -> type for the ones used as one */
 		why = "symbols";
@@ -239,10 +317,11 @@ int gk_level_code_link(const char* name, uint32_t* current, uint32_t ceiling)
 		for (uint32_t i = 0; i < h->host; i++, row++) w[*row >> 12] = lc_host(*row & 4095u);
 		for (uint32_t i = 0; i < h->base; i++, row++) w[*row] += at;
 		const uint32_t body_bytes = h->body, top = at + 4u * h->top;
+		why = "writing back the caches";
+		if (lc_sync(at, body_bytes)) goto fail;
 		free(cells);
 		free(buf);
 		*current = at + body_bytes;
-		lc_make_runnable(at, body_bytes);
 		gk_call1((const void*)(gk_ee_base + top), gk_ee_base, 0, GK_SYMTAB_OFF, 0);
 		gk_logf("LEVELCODE %s place=0x%lx bytes=%lu types=%lu ran", name, (unsigned long)at,
 		        (unsigned long)body_bytes, (unsigned long)made);

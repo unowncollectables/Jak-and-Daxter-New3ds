@@ -16,7 +16,18 @@ difference, and whether each pair of levels fits.
 | R | L + `JAK_OCEAN_TEX_GPU=1` (as before) | New Game to Geyser Rock, Sandover, Beach | the sea texture from the GPU no longer black: `OCEANGPU check` near 0 the right way up |
 | Y | R + `JAK_FAST_CHAIN=1 JAK_LAZY_UPLOAD=1` | the same as R | the same pictures as R, with a lower frame time (`TAILPERF`, `GSPERF`) |
 
-Lines to bring back as well as run 6's: `BG3 both`, `BG3 ground under`, `TITLE`, `LEVELS`, `SOURCE opening camera empty`,
+Two more builds for the levels' own code (`JAK_LEVEL_CODE`, merged in `4f3d4b7`, see `LEVEL-CODE-RUN.md`). First, once,
+on the PC: `OUT=<the SD card's jak3ds folder> ARM_AS=$DEVKITARM/bin/arm-none-eabi-as sh tools/level-code/make-level-code.sh`,
+which writes `LEVELS.GKM` (about 5 MB; the game's code, never committed). It needs no disc image.
+
+| Build | Switches | Places | What it should show |
+|---|---|---|---|
+| Z0 | W (run 7's fullest build) | Geyser Rock, Sandover, Beach, Jungle | the comparison for Z1 |
+| Z1 | W + `JAK_LEVEL_CODE=1` (W already has `JAK_ONE_SYMBOL` and `JAK_LEVEL_ACTORS`) | the same, in that order | `LEVELCODE LEVELS.GKM objects=183`, each level's `LEVELCODE <name> place=... ran` with no `FAILED` and no `memory permission` line; `SOURCE level actor born` for each level's villagers, enemies and moving scenery; `SOURCE actor type not in this build` naming no type of the level; frame times beside Z0's |
+
+For a console later: making the loaded code runnable uses `svcControlProcessMemory` (in the title's allowed calls) and svc 0x94, which is Luma3DS's (and Azahar's) own instruction-cache call, not the stock kernel's; check it on a console with Luma before the final build turns `JAK_LEVEL_CODE` on.
+
+Lines to bring back as well as run 6's: `LEVELCODE`, `SOURCE level actor born`, `SOURCE actor type not in this build`, `BG3 both`, `BG3 ground under`, `TITLE`, `LEVELS`, `SOURCE opening camera empty`,
 `SKY render-sky-tng bytes=`, `JOINTS`, `MERC hero matrices`, `SHADOW frames`, and those `PICKUPS-MUSIC-RUN.md` names; for R and Y,
 `GSPERF`, `TRAINPERF`, `TAILPERF`, `OCEANGPU check` (near 0) and `screen_dropped` (0).
 Pictures: the Beach and Sandover in V, the title and the opening's shots in W; in R and Y side by side, the sea, the sky,
