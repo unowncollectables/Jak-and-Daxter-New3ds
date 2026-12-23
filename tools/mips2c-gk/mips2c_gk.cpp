@@ -139,11 +139,15 @@ extern "C" int gk_m2c_init(void) {
   g_ee_main_mem = gk_ee_base;
   g_ee_main_mem_exec = gk_ee_base;
   g_stack_size = 64u * 1024u;
-  g_stack_base = gk_kmalloc_common(g_stack_size);
-  if (!g_stack_base) {
+  // The common heap only aligns to 8 bytes, but the functions store whole
+  // quadwords to their stack frames (sqc2 to sp asserts 16-byte alignment),
+  // as the PS2's stacks always are: take 16 more and round the base up.
+  const u32 raw = gk_kmalloc_common(g_stack_size + 16u);
+  if (!raw) {
     gk_logf("MIPS2C no game memory for its stack");
     return 0;
   }
+  g_stack_base = (raw + 15u) & ~15u;
   Mips2C::jak1::particle_adgif::link();
   Mips2C::jak1::sp_launch_particles_var::link();
   Mips2C::jak1::sp_process_block_2d::link();
