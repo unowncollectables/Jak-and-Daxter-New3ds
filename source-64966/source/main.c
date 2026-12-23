@@ -7967,9 +7967,6 @@ static u32 source_vs_word(u32 p);
 #if JAK_SKY
 #include "native-sky.inc"
 #endif
-#if JAK_SHADOW
-#include "native-shadow.inc"
-#endif
 #if JAK_OCEAN
 #include "native-ocean.inc"
 #endif
@@ -7982,6 +7979,9 @@ static bool source_vs_span(u32 p,size_t n);
 static u32 source_vs_word(u32 p);
 #endif
 #include "native-generic.inc"
+#if JAK_SHADOW
+#include "native-shadow.inc" /* uses merc_clip_matrix */
+#endif
 #endif
 /* Ground inputs gathered by source_render_world for this frame. */
 #ifndef JAK_BG3_VIS

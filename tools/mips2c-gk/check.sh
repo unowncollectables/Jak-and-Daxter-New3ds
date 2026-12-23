@@ -13,6 +13,22 @@ g++ -std=c++20 -O1 -msse4.1 -I"$here" "$here/test_shim.cpp" -o /tmp/gk_test_shim
 g++ -std=c++20 -O1 -msse4.1 -DFMT_HEADER_ONLY -I"$here/shim" -I"$J" -I"$J/third-party/fmt/include" -I"$J/third-party" \
   "$here/shadow_test.cpp" "$here/shadow_vu1_gk.cpp" "$J/game/graphics/opengl_renderer/Shadow_PS2.cpp" -o /tmp/gk_shadow_test &&
   /tmp/gk_shadow_test
+# a whole shadow: OpenGOAL's shadow functions, the port's DMA walk
+# (gs_ps2.c), the VU1 program and the port's clip matrix, against where the
+# shadow of a box has to be
+ps="$here/../../source-64966/source"
+sf=$(mktemp -d)
+sed -n '/^static bool merc_clip_matrix/,/^}/p' "$ps/native-merc.inc" > "$sf/merc_clip_matrix.h"
+sd="-DJAK_SHADOW=1 -DJAK_SPRITE=1 -DJAK_MERC=1 -DJAK_WITNESS=0"
+hi="-DFMT_HEADER_ONLY -I$J -I$J/third-party/fmt/include -I$J/third-party"
+gcc -std=gnu2x -O1 -w $sd -I"$ps" -c "$ps/gs_ps2.c" -o "$sf/gs.o"
+g++ -std=c++20 -O1 -msse4.1 $hi $sd -I"$ps" -I"$sf" -c "$here/shadow_frame_test.cpp" -o "$sf/test.o"
+g++ -std=c++20 -O1 -msse4.1 -w $hi -c "$J/game/mips2c/jak1_functions/shadow.cpp" -o "$sf/shadow.o"
+for f in "$here/shadow_vu1_gk.cpp" "$J/game/graphics/opengl_renderer/Shadow_PS2.cpp"; do
+  g++ -std=c++20 -O1 -msse4.1 -I"$here/shim" $hi -c "$f" -o "$sf/$(basename "$f" .cpp).o"
+done
+g++ "$sf"/*.o -lm -o /tmp/gk_shadow_frame_test && /tmp/gk_shadow_frame_test
+rm -r "$sf"
 # The ocean texture VU1 program: OpenGOAL's OceanTexture_PC.cpp, copied
 # from the checkout into the build folder (so that its #include
 # "OceanTexture.h" finds the port's stand-in, shim/ocean/), never into the
