@@ -1,8 +1,21 @@
 # PC run of the whole-game branch (Natespc, Azahar only)
 
-**Source commit to build:** the branch head (`3c078ed` or later; 19 builds A to S) on `claude/jak-whole-game-renderer`,
-tree `source-64966`. If the branch head has moved past it, build this commit
-anyway unless this file says otherwise.
+**Run 6 (short): build the branch head (`7a97e93` or later, the merge of `JAK_JOINT_MATH`) on
+`claude/jak-whole-game-renderer`, tree `source-64966`, with only the two builds below.** If the branch head has moved
+past it, build this commit anyway unless this file says otherwise. Run 5 (`191a7dd`, `E:\jak-64966-run5`) found
+Jak's 79 skinning matrices all zero and the opening's camera joint at 0,0,0: the game's `do-joint-math!` is not in the
+compiled game code, so no animated actor's bones were ever worked out. `64d4160` (merged in `7a97e93`) adds it behind
+`JAK_JOINT_MATH`; its host test matches OpenGOAL's joint.cpp exactly, and it has never run in the emulator.
+
+| Build | Switches | Places | What it should show |
+|---|---|---|---|
+| T | S + `JAK_JOINT_MATH=1` (O + `JAK_ONE_SYMBOL=1 JAK_JOINT_MATH=1`) | New Game to Geyser Rock, Sandover, Beach, Jungle | Jak drawn by the game's own merc request on every frame (`MERC hero matrices` with zero=0 and bones on screen), shadows (`SHADOW frames` front and back above 0), and at the Beach and in Jungle Jak free to move with that level's ground |
+| U | Q + `JAK_ONE_SYMBOL=1 JAK_JOINT_MATH=1` (O + `JAK_GAME_CAMERA=1 JAK_OPENING_GAME=1 JAK_ONE_SYMBOL=1 JAK_JOINT_MATH=1`) | New Game (the whole opening), Sandover | the opening drawn from the sequence's own camera joint, with no `SOURCE opening camera empty` lines; the game's camera at Sandover |
+
+`JAK_OCEAN_TEX_GPU` stays off here: run 5 drew the sea black with it (being fixed separately). Lines to bring
+back: `JOINTS` (calls, joints, skipped, no_fn, bad, us), `MERC hero matrices`, the whole `MERC` line, `SHADOW frames`,
+`SOURCE opening camera empty`, `TARGET in target-continue`, `LEVELS`, `TAILPERF`, `GSPERF`, and the frame time.
+Pictures: Jak at Geyser Rock and Sandover in T, the opening's shots in U.
 
 **Changed after the fourth run (Dec 23, 17:06Z, `E:\jak-64966-run4\REPORT.md`).**
 Run 4 built `8082c0b` (with the gs_submits rename in its copy). These commits act on what it found, so the next run builds
