@@ -306,3 +306,20 @@ stand-in, and there are about 16 more levels after them. The path that ends
 with the game drawing itself is the renderer port, starting with tfrag
 (terrain) and merc (characters), which also gives the frame rate the
 distance levels it is missing now.
+
+## Level-entry load (stand-in #3): memory and what a run must show
+
+`JAK_BG3_PREFETCH` (off) reads a level's BG3 file on the second core while the
+game is still loading that level's DGO. Memory: during the hand-over the old
+level's file and the new one are both in linear memory, so the read starts only
+when `linearSpaceFree() >= file size + 12 MiB`, the same reserve `bg3_load`
+keeps. The largest BG3 files are a few MiB, so on the 48 MiB heap profile this
+is expected to fit beside most levels; where it does not, the level loads at
+entry as before and `no_room` counts it.
+
+Only a run can confirm: that the `*level*` slot reads `loading`/`loaded` long
+enough before activation for the read to finish (the `BG3 ... loaded` line's
+`adopted` count), that the second core's SD reads do not slow the game's own
+DGO reads, and the frame time of the activation frame with and without the
+switch.
+
