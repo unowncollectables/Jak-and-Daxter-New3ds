@@ -412,6 +412,7 @@ static C3D_Tex *ocean_tex_gpu(int snap, u32 tbp_want)
         level0.maxLevel = 0;
         C3D_TexSetFilter(&level0, GPU_LINEAR, GPU_LINEAR);
         C3D_TexSetWrap(&level0, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
+        bi = C3D_GetBufInfo(); /* again: citro3d sends it only after a fresh get */
         BufInfo_Init(bi);
         BufInfo_Add(bi, otex_quad, sizeof(OtexVtx), 3, 0x210);
         for (int i = 1; i <= otex_levels[par][snap]; ++i) {

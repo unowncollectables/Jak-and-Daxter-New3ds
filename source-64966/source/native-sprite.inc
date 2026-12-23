@@ -731,6 +731,7 @@ static void sprite_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
 #if JAK_SPRITE_DISTORT
     /* the sprite bucket draws its distortion sprites first */
     sprite_distort_draw(&clip, ox, oy, sprite_stats.frames);
+    bi = C3D_GetBufInfo(); /* again: citro3d sends it only after a fresh get */
     BufInfo_Init(bi);
     BufInfo_Add(bi, vb, sizeof(SpriteVtx), 3, 0x210);
 #endif

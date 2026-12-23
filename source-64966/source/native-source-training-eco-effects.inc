@@ -313,12 +313,14 @@ static void source_eco_world_draw(uint32_t level,const C3D_Mtx *camera)
         C3D_BufInfo *bi=C3D_GetBufInfo();
         BufInfo_Init(bi);
         BufInfo_Add(bi,p,sizeof(vertex),3,0x210);
+        alpha=C3D_GetTexEnv(1); /* again: citro3d sends it only after a fresh get */
         C3D_TexEnvColor(alpha,((unsigned)fminf(255.f,s->alpha*2.f)<<24)|0xffffffu);
         C3D_AlphaBlend(GPU_BLEND_ADD,GPU_BLEND_ADD,GPU_SRC_ALPHA,
                        s->additive?GPU_ONE:GPU_ONE_MINUS_SRC_ALPHA,GPU_ONE,GPU_ONE_MINUS_SRC_ALPHA);
         C3D_TexBind(0,&source_eco_fx.art[s->tex]);
         C3D_DrawArrays(GPU_TRIANGLES,0,count[i]*6u);
     }
+    alpha=C3D_GetTexEnv(1);
     C3D_TexEnvInit(alpha);
     source_original_rgb_active=source_lake_color_active=false;
     bound_tex_id=-2;
