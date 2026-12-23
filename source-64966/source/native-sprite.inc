@@ -98,6 +98,23 @@ static u32 sprite_tex_clock, sprite_tex_now, sprite_tex_prev;
 static u32 *sprite_rgba;
 static u32 sprite_rgba_px;
 
+/* Frees the textures neither this frame nor the previous one used (the
+ * same test as for reusing a slot, so none the GPU may still read), for a
+ * caller short of linear memory: a level's ground file. Returns the bytes
+ * given back. The cache refills itself from the GS VRAM model on next use. */
+static size_t sprite_tex_release_idle(void)
+{
+    size_t freed = 0;
+    for (u32 i = 0; i < SPRITE_TEX_N; ++i) {
+        SpriteTex *t = &sprite_tex[i];
+        if (!t->live || t->used > sprite_tex_prev) continue;
+        freed += t->tex.size;
+        C3D_TexDelete(&t->tex);
+        t->live = false;
+    }
+    return freed;
+}
+
 /* Once at the start of each render frame (main.c), before the sky and the
  * sprites look textures up. */
 static void sprite_tex_begin_frame(void)

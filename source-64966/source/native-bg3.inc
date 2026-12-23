@@ -299,6 +299,16 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
     if (!fseek(f, 0, SEEK_END)) n = ftell(f);
     if (n <= 0 || fseek(f, 0, SEEK_SET)) { fclose(f); return false; }
     /* Keep a reserve for everything that loads after the ground. */
+#if JAK_SPRITE
+    if (linearSpaceFree() < (u32)n + reserve) {
+        /* textures the sprite and HUD renderers cached and have not used
+           for two frames (the title's and menus' text, say) go first */
+        const size_t freed = sprite_tex_release_idle();
+        if (freed)
+            gk_logf("BG3 %s released %lu KiB of idle sprite textures, linear_free=%lu", level,
+                    (unsigned long)(freed >> 10), (unsigned long)linearSpaceFree());
+    }
+#endif
     if (linearSpaceFree() < (u32)n + reserve) {
         fclose(f);
         bg3_log_heaps(level);

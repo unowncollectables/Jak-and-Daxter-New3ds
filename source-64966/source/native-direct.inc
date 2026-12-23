@@ -40,9 +40,24 @@ static void direct_draw_frame(void)
     const gs_frame *f = gs_last_frame();
     if (!f || !sprite_ready) return;
     if (!direct_vb[0]) {
+        /* the buffers (0.6 MB of linear memory) only once the game first
+           draws in these buckets */
+        u32 i = 0;
+        while (i < f->draws && !(direct_bucket(f->draws_buf[i].bucket) && f->draws_buf[i].count)) ++i;
+        if (i == f->draws) return;
+        static bool failed;
+        if (failed) return;
         direct_vb[0] = linearAlloc(sizeof(SpriteVtx) * DIRECT_MAX_VERTS);
         direct_vb[1] = linearAlloc(sizeof(SpriteVtx) * DIRECT_MAX_VERTS);
-        if (!direct_vb[0] || !direct_vb[1]) return;
+        if (!direct_vb[0] || !direct_vb[1]) {
+            /* never one buffer without the other: the frames alternate */
+            if (direct_vb[0]) linearFree(direct_vb[0]);
+            if (direct_vb[1]) linearFree(direct_vb[1]);
+            direct_vb[0] = direct_vb[1] = NULL;
+            failed = true;
+            gk_logf("DIRECT no linear memory for its vertex buffers: not drawn");
+            return;
+        }
     }
     SpriteVtx *vb = direct_vb[direct_stats.frames & 1u];
     const float fw = f->frame_w ? (float)f->frame_w : 512.f, fh = f->frame_h ? (float)f->frame_h : 224.f;
