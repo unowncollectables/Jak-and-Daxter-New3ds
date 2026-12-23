@@ -33,7 +33,11 @@ For a console later: making the loaded code runnable uses `svcControlProcessMemo
 
 In the emulator the `LEVELCODE loaded code runs` line says `executable=emulator`; only a console says `executable=yes`, and the final build's console run has to show that before `JAK_LEVEL_CODE` stays on. `JAK_LINEAR_EXTRA_MB=10` fits Z1 too: the levels' code goes into the game's own memory, and while a level loads it takes one object's size of app heap at a time.
 
-Video memory: with `JAK_BG3_BOTH` the loader keeps 1.25 MB of VRAM free for what is made later (the sea's GPU texture, at most 8 targets of 128 by 128 with their smaller levels, about 0.7 MB, and the heat haze's 0.5 MB copy of the picture). Geyser Rock's own textures (`ASTRAEXP`) take 3.4 MB of VRAM and keep it after you leave, so by the New Game path little VRAM may be left for the next levels: compare the `in VRAM` and `stay in linear memory` lines at Sandover and the Beach in V (by New Game) with W (by the title).
+Video memory: with `JAK_BG3_BOTH` the loader keeps 1.25 MB of VRAM free for what is made later (the sea's GPU texture, at most 8 targets of 128 by 128 with their smaller levels, about 0.7 MB, and the heat haze's 0.5 MB copy of the picture). Geyser Rock's own textures (`ASTRAEXP`) take 3.4 MB of VRAM; in run 7 (`0e4682f`) they keep it after you leave, so by the New Game path little VRAM is left for the next levels: compare the `in VRAM` and `stay in linear memory` lines at Sandover and the Beach in V (by New Game) with W (by the title).
+
+**After run 7:** with `JAK_BG3_BOTH` Geyser Rock gives that VRAM back when it unloads and takes it again when Jak returns. To check in
+the next run: go from Geyser Rock to Sandover, the Beach and back. `ASTRAEXP 64959 VRAM given back at scene unload, vram_free=` shows about
+3.4 MB more, the next level's `in VRAM` line has as much there as by the title, and `ASTRAEXP 64959 VRAM active` comes again at Geyser Rock.
 
 Close pictures in every build that reaches them: the place beside Jak where the pale wedge was (Sandover and the Beach), Jak's and Daxter's faces, and Jak in the middle of a jump.
 

@@ -1,5 +1,17 @@
 /* Private 64953 test. Slabs are immutable and pinned until exit, even
- * when a frame fails or a scene unloads. Never replace bundle_tex owners. */
+ * when a frame fails or a scene unloads. Never replace bundle_tex owners.
+ * With JAK_BG3_BOTH other levels' textures need the VRAM (native-bg3.inc),
+ * so there the slabs (3.4 MB) are given back when Geyser Rock unloads, after
+ * gpu_drain, and uploaded again the same way when it is next loaded. */
+#if defined(JAK_BG3_BOTH) && JAK_BG3_BOTH
+/* Waits until the GPU has finished everything it was given; C3D_FrameSync
+ * alone waits for one vertical blank, and a frame can take longer. Not
+ * during a frame. citro3d's own (renderqueue.c), used by C3D_Fini. */
+extern void C3Di_RenderQueueWaitDone(void);
+static void gpu_drain(void){C3Di_RenderQueueWaitDone();}
+#else
+static void gpu_drain(void){}
+#endif
 #if JAK_TERRAIN_MIPS_RGBA8 && JAK_TERRAIN_MIPS && JAK_TRAINING_RGB8
 /* 64965: the 35 RGBA8 atlas textures other than slot 34 carry mip chains. */
 enum { EX_N=69, EX_A=2213120, EX_B=1251840 };
@@ -106,6 +118,23 @@ static void ex_tick(unsigned f)
 }
 static void ex_revoke(void)
 {
+#if defined(JAK_BG3_BOTH) && JAK_BG3_BOTH
+    /* Scenes change between frames, so the GPU can be waited for here; not
+     * once the app is closing, when it may never answer and nothing needs the
+     * room. An upload that was refused or cut short gives its staging copies
+     * back too. */
+    if(ex_state&&!aptShouldClose()){
+        gpu_drain();
+        for(unsigned b=0;b<2;b++){if(ex_bank[b])vramFree(ex_bank[b]);ex_bank[b]=NULL;}
+        if(ex_stage)linearFree(ex_stage);
+        if(ex_check)linearFree(ex_check);
+        ex_stage=ex_check=NULL;
+        memset(ex_tex,0,sizeof ex_tex);
+        ex_state=0;ex_scope=false;bound_tex_id=-2;
+        gk_logf("ASTRAEXP 64959 VRAM given back at scene unload, vram_free=%lu",(unsigned long)vramSpaceFree());
+        return;
+    }
+#endif
     if(ex_state){
         ex_state=99;ex_scope=false;bound_tex_id=-2;
         gk_logf("ASTRAEXP 64959 VRAM retired at scene unload; slabs pinned to exit");

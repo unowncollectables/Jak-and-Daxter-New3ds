@@ -153,7 +153,7 @@ static FILE *source_startup_coast_fopen(const char *path)
 static void source_startup_picture_release(void)
 {
     if(source_world_id==(int)startup_stage){
-        C3D_FrameSync();source_title_sky_release();unloadLevel();source_world_id=0;
+        C3D_FrameSync();gpu_drain();source_title_sky_release();unloadLevel();source_world_id=0;
         startup_picture.ready=false;startup_picture.sequence=-1;
     }
 }
@@ -165,7 +165,7 @@ static bool source_startup_picture_setup(unsigned s)
     if(!source_startup_camera_load(s))goto fail;
     const bool same_stage=source_world_id==(int)startup_stage&&startup_picture.sequence>0&&s>0;
     if(!same_stage){
-        if(source_world_id){C3D_FrameSync();source_title_sky_release();unloadLevel();source_world_id=0;}
+        if(source_world_id){C3D_FrameSync();gpu_drain();source_title_sky_release();unloadLevel();source_world_id=0;}
         const char *asset;
         /* This is the real coast consumer. If read-ahead is still
          * running, join it before ordinary IO so only one large copy
