@@ -175,6 +175,20 @@ static bool bg3_same_nodes(const u8 *f, const Bg3Tree *a, const Bg3Tree *b)
 
 static void bg3_unload(void) { bg3_unload_level(&bg3_level); }
 
+/* The app heap beside the linear figure: the split between the two is
+ * fixed at boot (main.c's __wrap___system_allocateHeaps), so a run that
+ * shows linear memory short and the heap with room tells how far the
+ * split could move. */
+static void bg3_log_heaps(const char *what)
+{
+    extern u32 __ctru_heap_size;
+    const struct mallinfo mi = mallinfo();
+    gk_logf("BG3 memory %s: linear_free=%lu heap=%lu arena=%lu in_use=%lu free_in_arena=%lu never_used=%lu",
+            what, (unsigned long)linearSpaceFree(), (unsigned long)__ctru_heap_size,
+            (unsigned long)mi.arena, (unsigned long)mi.uordblks, (unsigned long)mi.fordblks,
+            (unsigned long)(__ctru_heap_size > mi.arena ? __ctru_heap_size - mi.arena : 0u));
+}
+
 #ifndef JAK_BG3_PREFETCH
 #define JAK_BG3_PREFETCH 0
 #endif
@@ -287,6 +301,7 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
     /* Keep a reserve for everything that loads after the ground. */
     if (linearSpaceFree() < (u32)n + reserve) {
         fclose(f);
+        bg3_log_heaps(level);
         gk_logf("BG3 %s skipped: %ld bytes would leave less than %lu KiB linear", level, n,
                 (unsigned long)(reserve >> 10));
         return false;
@@ -389,6 +404,7 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
             (unsigned long)bg3_pf.failed
 #endif
             );
+    bg3_log_heaps(level);
     return true;
 }
 

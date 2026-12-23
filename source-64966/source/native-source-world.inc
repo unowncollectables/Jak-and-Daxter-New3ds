@@ -1147,12 +1147,19 @@ static bool source_render_world(float t)
         source_waves=false;
         if(stage==BEACH)source_world_bind_waves();
         if(stage==TRAIN){
-#if JAK_TERRAIN_PACKED_VERTS && JAK_TERRAIN_SPARSE
-            source_training_pack_vertices();
-#endif
+            /* The game's own ground (BG3) first: when it loads it draws the
+               middle chunks, so their packed copy (5 MB of linear memory,
+               which on the PC run left too little room for training.bg3
+               once GAME.bg3 was in) is not made. */
 #if JAK_BG3
-            (void)bg3_load("training");
+            const bool bg3_ground=bg3_load("training");
+#else
+            const bool bg3_ground=false;
 #endif
+#if JAK_TERRAIN_PACKED_VERTS && JAK_TERRAIN_SPARSE
+            if(!bg3_ground)source_training_pack_vertices();
+#endif
+            (void)bg3_ground;
             const unsigned cells=source_training_background_bind();
             if(cells)gk_logf("SOURCE authored Geyser static geometry: %u spatial chunks",cells);
             source_training_effects_bind();
