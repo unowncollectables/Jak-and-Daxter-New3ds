@@ -278,12 +278,12 @@ static void merc_eyes_update(void)
             merc_eye_seq[i] = 0;
         }
         if (merc_eye_seq[i] != seq) {
-            /* as source-hero-eyes.inc: PS2 alpha (0x80 = 1) to 0..255,
+            /* PS2 alpha (0x80 = 1) to 0..255,
                8x8 Morton tiles */
             u8 *d = merc_eye_tex[i].data;
             for (u32 y = 0; y < 32; ++y)
                 for (u32 x = 0; x < 32; ++x) {
-                    const uint32_t v = p[32 * y + x];
+                    const uint32_t v = p[32 * (31 - y) + x]; /* bottom row first (sprite_texture) */
                     const u32 a = v >> 24;
                     const u32 at = 4u * (64u * ((y >> 3) * 4u + (x >> 3)) + source_hero_eye_morton(x, y));
                     d[at] = (u8)(a >= 128 ? 255 : 2 * a);
