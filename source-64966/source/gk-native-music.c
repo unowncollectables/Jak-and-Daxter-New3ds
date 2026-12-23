@@ -55,6 +55,9 @@ static struct {
     uint32_t log_frames, underruns;
 } mus;
 
+static int mixer_core = -1;
+void gk_native_music_set_core(int core) { mixer_core = core; }
+
 static void set_music_volume(void)
 {
     const int32_t v = ((mus.music_vol * mus.fade) >> 16) * mus.tweak >> 7;
@@ -166,7 +169,10 @@ static bool setup(void)
     s32 prio = 0x30;
     svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
     mus.quit = false;
-    mus.thread = threadCreate(mixer, NULL, 16 * 1024, prio > 0x19 ? prio - 1 : 0x18, -2, false);
+    const s32 mprio = prio > 0x19 ? prio - 1 : 0x18;
+    int core = mixer_core;
+    mus.thread = core >= 0 ? threadCreate(mixer, NULL, 16 * 1024, mprio, core, false) : NULL;
+    if (!mus.thread) { core = -2; mus.thread = threadCreate(mixer, NULL, 16 * 1024, mprio, -2, false); }
     if (!mus.thread) {
         linearFree(mus.pcm);
         mus.pcm = NULL;
@@ -175,7 +181,8 @@ static bool setup(void)
         return false;
     }
     mus.setup = true;
-    gk_logf("MUSIC player ready: NDSP channel %d, 48 kHz, %d voices", MUS_CHANNEL, GK_MUS_VOICES);
+    gk_logf("MUSIC player ready: NDSP channel %d, 48 kHz, %d voices, mixer on core %d", MUS_CHANNEL, GK_MUS_VOICES,
+            core);
     return true;
 }
 

@@ -13,4 +13,7 @@
 void gk_native_music_rpc(unsigned port, const void *bytes, size_t len);
 void gk_native_music_pump(void);
 void gk_native_music_exit(void);
+/* A core other than the game's own that this process was granted (-1:
+ * none): the mixer runs there, so the music costs the game's core nothing. */
+void gk_native_music_set_core(int core);
 #endif

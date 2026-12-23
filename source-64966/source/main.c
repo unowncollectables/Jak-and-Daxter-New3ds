@@ -12128,6 +12128,9 @@ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
     extern bool gk_source_journal_load_packaged_assets(void);
     gk_native_camera_input_init();
     gk_dgo_tail_set_core(aff_loader_core);
+#if JAK_MUSIC
+    gk_native_music_set_core(aff_loader_core);
+#endif
     gk_dgo_startup_str_prime();
     (void)gk_source_journal_load_packaged_assets();
 #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
