@@ -12115,6 +12115,10 @@ bool gk_source_intro_owns_level_boundaries(void);
 #include "native-source-opening-camera.inc"
 #include "native-source-opening-misty-sky.inc"
 #include "native-source-training-draw-tail.inc"
+#if JAK_MIPS2C
+extern void gk_m2c_perf_report(unsigned n);
+extern void gk_m2c_perf_clear(void);
+#endif
 #include "native-source-opening-bc-camera.inc"
 #include "native-startup-picture.inc"
 #include "native-source-opening-b-admission.inc"
@@ -12264,10 +12268,18 @@ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
                     (unsigned long long)((wait-blank)*1000000ULL/268123480ULL/n),
                     (unsigned long long)(queue/n),(unsigned long long)(tris/n),
                     (unsigned long long)(draws/n),(unsigned long long)(words/n));
+                source_tail_report(n);
+#if JAK_MIPS2C
+                gk_m2c_perf_report(n);
+#endif
                 n=over=0;cadence=worst=cpu=audio=render=wait=blank=queue=tris=draws=words=0;
             }
         }else{
             n=over=0;cadence=worst=cpu=audio=render=wait=blank=queue=tris=draws=words=0;
+            memset(source_tail_ticks,0,sizeof source_tail_ticks);
+#if JAK_MIPS2C
+            gk_m2c_perf_clear();
+#endif
         }
         previous=begin_tick;was_training=training;
 #endif

@@ -517,6 +517,29 @@ static void source_eyes_step(uint32_t pp,uint32_t symtab)
 }
 #endif
 
+#if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+/* Time spent in each of the draw tail's steps (the game's own functions
+ * they run, and any mips2c helpers and VU1 models those call), summed until
+ * the frame report prints and clears them. */
+enum { SOURCE_TAIL_STEPS=10 };
+static const char *const source_tail_names[SOURCE_TAIL_STEPS]={"generic_init","texture_upload","sky","time_of_day","ocean","merc_foreground","generic_merc","shadow","eyes","sprite"};
+static u64 source_tail_ticks[SOURCE_TAIL_STEPS];
+#define SOURCE_TAIL_TIME(i,call) do{const u64 t0_=svcGetSystemTick();call;source_tail_ticks[i]+=svcGetSystemTick()-t0_;}while(0)
+static void source_tail_report(unsigned n)
+{
+    char line[256];
+    int k=0;
+    for(unsigned i=0;i<SOURCE_TAIL_STEPS&&k<(int)sizeof line-24;++i){
+        k+=snprintf(line+k,sizeof line-(size_t)k," %s=%llu",source_tail_names[i],
+                    (unsigned long long)(source_tail_ticks[i]*1000000ULL/268123480ULL/(n?n:1u)));
+        source_tail_ticks[i]=0;
+    }
+    gk_logf("TAILPERF us per frame:%s",line);
+}
+#else
+#define SOURCE_TAIL_TIME(i,call) call
+#endif
+
 uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
 {
     const uint32_t level=source_training_draw_hook_level();
@@ -529,34 +552,34 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
     source_bucket_group_step();
 #endif
 #if JAK_GENERIC
-    source_generic_init_step(pp,symtab);
+    SOURCE_TAIL_TIME(0,source_generic_init_step(pp,symtab));
 #endif
 #if JAK_TEX_UPLOAD
-    source_texture_upload_step(pp,symtab);
+    SOURCE_TAIL_TIME(1,source_texture_upload_step(pp,symtab));
 #endif
 #if JAK_SKY
-    source_sky_step(pp,symtab);
+    SOURCE_TAIL_TIME(2,source_sky_step(pp,symtab));
 #endif
 #if JAK_TIME_OF_DAY
-    source_time_of_day_step(pp,symtab);
+    SOURCE_TAIL_TIME(3,source_time_of_day_step(pp,symtab));
 #endif
 #if JAK_OCEAN
-    source_ocean_step(pp,symtab);
+    SOURCE_TAIL_TIME(4,source_ocean_step(pp,symtab));
 #endif
 #if JAK_MERC
-    source_merc_foreground(pp,symtab);
+    SOURCE_TAIL_TIME(5,source_merc_foreground(pp,symtab));
 #endif
 #if JAK_GENERIC
-    source_generic_merc_step(pp,symtab);
+    SOURCE_TAIL_TIME(6,source_generic_merc_step(pp,symtab));
 #endif
 #if JAK_SHADOW
-    source_shadow_step(pp,symtab);
+    SOURCE_TAIL_TIME(7,source_shadow_step(pp,symtab));
 #endif
 #if JAK_ALL_EYES
-    source_eyes_step(pp,symtab);
+    SOURCE_TAIL_TIME(8,source_eyes_step(pp,symtab));
 #endif
 #if JAK_SPRITE
-    source_sprite_step(pp,symtab);
+    SOURCE_TAIL_TIME(9,source_sprite_step(pp,symtab));
 #endif
 #if !JAK_LEVEL_ACTORS
     /* Sandover gets only the same authored eye DMA submission. Never

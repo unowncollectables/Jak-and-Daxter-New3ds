@@ -7,6 +7,7 @@
 // ExecutionContext the translated function expects (a0..a3, t0..t3, s6,
 // s7, a stack in game memory) and runs it. Calls back into GOAL go through
 // gk_m2c_call_goal8 with the same register mapping.
+#include <cstdio>
 #include "game/mips2c/mips2c_private.h"
 #include "game/kernel/jak1/kscheme.h"
 
@@ -206,6 +207,41 @@ extern "C" void gk_m2c_misaligned(unsigned addr, void* from) {
     gk_logf("MIPS2C quadword access off alignment addr=%08x from=%p (%u so far)", addr, from, n);
   }
 }
+#ifdef __arm__
+// the 3DS system tick (268,123,480 a second): svcGetSystemTick, svc 0x28
+static inline u64 gk_m2c_ticks() {
+  register u32 lo asm("r0");
+  register u32 hi asm("r1");
+  asm volatile("svc 0x28" : "=r"(lo), "=r"(hi) : : "memory");
+  return ((u64)hi << 32) | lo;
+}
+static u64 g_perf_ticks[64];
+static u32 g_perf_calls[64];
+// The helpers that took the most time since the last report, per frame
+// over n frames, then cleared: "MIPS2CPERF us per frame: name=us/calls ...".
+extern "C" void gk_m2c_perf_report(unsigned n) {
+  if (!n) n = 1;
+  int order[64], k = 0;
+  for (int i = 0; i < g_nfuncs && i < 64; i++)
+    if (g_perf_calls[i]) order[k++] = i;
+  for (int a = 0; a < k; a++)
+    for (int b = a + 1; b < k; b++)
+      if (g_perf_ticks[order[b]] > g_perf_ticks[order[a]]) { int t = order[a]; order[a] = order[b]; order[b] = t; }
+  char line[320];
+  int w = 0;
+  for (int a = 0; a < k && a < 8 && w < (int)sizeof line - 48; a++) {
+    const int i = order[a];
+    w += snprintf(line + w, sizeof line - (size_t)w, " %s=%llu/%lu", g_funcs[i].name,
+                  (unsigned long long)(g_perf_ticks[i] * 1000000ULL / 268123480ULL / n),
+                  (unsigned long)(g_perf_calls[i] / n));
+  }
+  if (k) gk_logf("MIPS2CPERF us/calls per frame:%s", line);
+  for (int i = 0; i < 64; i++) { g_perf_ticks[i] = 0; g_perf_calls[i] = 0; }
+}
+extern "C" void gk_m2c_perf_clear(void) {
+  for (int i = 0; i < 64; i++) { g_perf_ticks[i] = 0; g_perf_calls[i] = 0; }
+}
+#endif
 extern "C" int gk_m2c_count(void) { return g_nfuncs; }
 extern "C" const char* gk_m2c_name(int i) { return i >= 0 && i < g_nfuncs ? g_funcs[i].name : nullptr; }
 
@@ -239,7 +275,21 @@ extern "C" uint32_t gk_m2c_dispatch(uint32_t index, const uint32_t* args, uint32
     }
   }
   depth++;
+#ifdef __arm__
+  // self time per function: a nested call's time goes to the callee only
+  static u64 child[5];
+  child[depth] = 0;
+  const u64 t0 = gk_m2c_ticks();
+#endif
   const u64 r = g_funcs[index].exec(&ctx);
+#ifdef __arm__
+  const u64 spent = gk_m2c_ticks() - t0;
+  if (index < 64u) {
+    g_perf_ticks[index] += spent - child[depth];
+    g_perf_calls[index]++;
+  }
+  child[depth - 1] += spent;
+#endif
   depth--;
   (void)r;
   return ctx.gprs[Mips2C::v0].du32[0];
