@@ -99,9 +99,13 @@ static void mixer(void *arg)
             ndspWaveBuf *w = &mus.wave[i];
             if (w->status != NDSP_WBUF_DONE && w->status != NDSP_WBUF_FREE) continue;
             if (w->status == NDSP_WBUF_DONE && !ndspChnIsPlaying(MUS_CHANNEL)) mus.underruns++;
-            LightLock_Lock(&mus.lock);
-            render((int16_t *)w->data_pcm16, MUS_FRAMES);
-            LightLock_Unlock(&mus.lock);
+            /* a few milliseconds of sound at a time, so the game's own
+               calls never wait long for the lock */
+            for (unsigned f = 0; f < MUS_FRAMES; f += GK_MUS_TICK_SAMPLES) {
+                LightLock_Lock(&mus.lock);
+                render((int16_t *)w->data_pcm16 + 2u * f, GK_MUS_TICK_SAMPLES);
+                LightLock_Unlock(&mus.lock);
+            }
             DSP_FlushDataCache(w->data_pcm16, MUS_FRAMES * 4u);
             ndspChnWaveBufAdd(MUS_CHANNEL, w);
         }
