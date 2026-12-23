@@ -347,3 +347,10 @@ enough before activation for the read to finish (the `BG3 ... loaded` line's
 DGO reads, and the frame time of the activation frame with and without the
 switch.
 
+## Open after the pickups and music branch (Dec 23, that helper's report, not yet run)
+
+- Sound effects still go through a simplified player, not the game's own.
+- Eco vents, periscopes and some cutscenes can still lose the process that owns them.
+- The pause menu's code was only partly read.
+- `JAK_QA_PICKUPS` is a test switch: off in the final build.
+

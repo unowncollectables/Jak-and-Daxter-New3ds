@@ -1,5 +1,22 @@
 # PC run of the whole-game branch (Natespc, Azahar only)
 
+**Run 7: build the branch head (the merge of the levels, pickups and music, and speed branches, after run 6) on
+`claude/jak-whole-game-renderer`, tree `source-64966`.** First remake every level file with the new converter
+(`tools/bg3/make-bg3.sh`, which passes `--report`): BG3 version 7 (`89b6d17`) compresses textures for the PICA, and
+the loader refuses older `.bg3` files. Keep the converter's report in `logs/`.
+
+| Build | Switches | Places | What it should show |
+|---|---|---|---|
+| V | T + `JAK_BG3_BOTH=1 JAK_BG3_PREFETCH=1 JAK_BG3_VIS=1 JAK_LINEAR_EXTRA_MB=12` | Beach, Sandover, Jungle, New Game to Geyser Rock | both levels the game holds loaded and drawn (`BG3 both`), the Beach's ground under its sea (`BG3 ground under`), Jak free to move |
+| W | V + `JAK_GAME_CAMERA=1 JAK_OPENING_GAME=1 JAK_DIRECT=1 JAK_TITLE_GAME=1` | the title (idle), New Game (the whole opening) | the title from the game's own levels, camera, actors and menu (`TITLE`); the opening with its actors, light and sea (`LEVELS`, no `SOURCE opening camera empty`) |
+| X | T + `JAK_DIRECT=1 JAK_QA_PICKUPS=1` | as `PICKUPS-MUSIC-RUN.md` says | crates, Orbs, Scout Flies, eco and the HUD counts outside Geyser Rock, the warp at its own speed, music; `JAK_QA_PICKUPS` is a test switch and never goes in the final build |
+| R | L + `JAK_OCEAN_TEX_GPU=1` (as before) | New Game to Geyser Rock, Sandover, Beach | the sea texture from the GPU no longer black: `OCEANGPU check` near 0 the right way up |
+| Y | R + `JAK_FAST_CHAIN=1 JAK_LAZY_UPLOAD=1` | the same as R | the same pictures as R, with a lower frame time (`TAILPERF`, `GSPERF`) |
+
+Lines to bring back as well as run 6's: `BG3 both`, `BG3 ground under`, `TITLE`, `LEVELS`, `SOURCE opening camera empty`,
+`OCEANGPU`, `TAILPERF`, `GSPERF`, `JOINTS`, `MERC hero matrices`, `SHADOW frames`, and those `PICKUPS-MUSIC-RUN.md` names.
+Pictures: the Beach and Sandover in V, the title and the opening's shots in W, the sea in R and Y side by side.
+
 **Run 6 (short): build the branch head (`129ffad` or later: `JAK_JOINT_MATH` merged in `7a97e93`, the shadow fix in `d081c23`, Daxter's bones and the shine pass in `129ffad`) on
 `claude/jak-whole-game-renderer`, tree `source-64966`, with only the two builds below.** If the branch head has moved
 past it, build this commit anyway unless this file says otherwise. Run 5 (`191a7dd`, `E:\jak-64966-run5`) found
