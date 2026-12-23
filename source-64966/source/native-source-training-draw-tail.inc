@@ -170,10 +170,10 @@ static void source_merc_foreground(uint32_t pp,uint32_t symtab)
     if(!fe||!bm||!engine_t||!frame_t||!display_t||!group_t)return;
     const uint32_t group=gk_sym_value("*level*"),disp=gk_sym_value("*display*");
     if(!source_vs_span(group,0x60u+3u*0xa30u)||source_vs_word(group-4)!=group_t||
-       !source_vs_span(disp,564u+6u*20u)||source_vs_word(disp-4)!=display_t)return;
+       !source_vs_span(disp,564u+6u*32u)||source_vs_word(disp-4)!=display_t)return;
     const uint32_t on=source_vs_word(disp+556u);
     if(on>5u)return;
-    const uint32_t frame=source_vs_word(disp+564u+20u*on+16u);
+    const uint32_t frame=source_vs_word(disp+564u+32u*on+16u);
     if(!source_vs_span(frame,8)||source_vs_word(frame-4)!=frame_t)return;
     /* The hook's merc reset, before the foreground: *merc-global-array*
        count 0 and *merc-globals* back to its first entry (its globals at
@@ -217,12 +217,13 @@ static void source_time_of_day_step(uint32_t pp,uint32_t symtab)
     if(!tod||!ctx_t||!display_t)return;
     const uint32_t ctx=gk_sym_value("*time-of-day-context*"),disp=gk_sym_value("*display*");
     if(!source_vs_span(ctx,16)||source_vs_word(ctx-4)!=ctx_t||
-       !source_vs_span(disp,564u+6u*20u)||source_vs_word(disp-4)!=display_t)return;
+       !source_vs_span(disp,564u+6u*32u)||source_vs_word(disp-4)!=display_t)return;
     const uint32_t on=source_vs_word(disp+556u);
     if(on>5u)return;
-    /* virtual-frame: display, display-last, gif, draw, frame; draw-env
+    /* virtual-frame (20 bytes, 32 apart in display frames, as bg-clear-color
+       at 760 shows): display, display-last, gif, draw, frame; draw-env
        starts with FRAME_1 */
-    const uint32_t draw=source_vs_word(disp+564u+20u*on+12u);
+    const uint32_t draw=source_vs_word(disp+564u+32u*on+12u);
     if(source_vs_span(draw,8))gs_set_display_fbp(source_vs_word(draw)&0x1FFu);
     const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+tod),gk_ee_base,pp,symtab,ctx);
@@ -256,10 +257,10 @@ static void source_bucket_group_step(void)
     }
     if(!display_t||!frame_t)return;
     const uint32_t disp=gk_sym_value("*display*");
-    if(!source_vs_span(disp,564u+6u*20u)||source_vs_word(disp-4)!=display_t)return;
+    if(!source_vs_span(disp,564u+6u*32u)||source_vs_word(disp-4)!=display_t)return;
     const uint32_t on=source_vs_word(disp+556u);
     if(on>5u)return;
-    const uint32_t frame=source_vs_word(disp+564u+20u*on+16u);
+    const uint32_t frame=source_vs_word(disp+564u+32u*on+16u);
     if(!source_vs_span(frame,48)||source_vs_word(frame-4)!=frame_t)return;
     const uint32_t buckets=source_vs_word(frame+40u);
     if(source_vs_span(buckets,16u*70u))gs_set_bucket_group(buckets);
@@ -372,10 +373,10 @@ static void source_ocean_step(uint32_t pp,uint32_t symtab)
     }
     if(!update||!draw||!display_t)return;
     const uint32_t disp=gk_sym_value("*display*"),vp=gk_sym_value("*video-parms*");
-    if(!source_vs_span(disp,564u+6u*20u)||source_vs_word(disp-4)!=display_t||!source_vs_span(vp,28u))return;
+    if(!source_vs_span(disp,564u+6u*32u)||source_vs_word(disp-4)!=display_t||!source_vs_span(vp,28u))return;
     const uint32_t on=source_vs_word(disp+556u);
     if(on>5u)return;
-    const uint32_t drawenv=source_vs_word(disp+564u+20u*on+12u);
+    const uint32_t drawenv=source_vs_word(disp+564u+32u*on+12u);
     if(!source_vs_span(drawenv,8))return;
     const uint32_t fbp=source_vs_word(drawenv)&0x1FFu;
     const uint32_t miny=source_vs_word(vp+16u),masky=source_vs_word(vp+24u)&0x7FFu;
@@ -419,10 +420,10 @@ static void source_generic_merc_step(uint32_t pp,uint32_t symtab)
     }
     if(!exec||!display_t||!frame_t)return;
     const uint32_t disp=gk_sym_value("*display*");
-    if(!source_vs_span(disp,564u+6u*20u)||source_vs_word(disp-4)!=display_t)return;
+    if(!source_vs_span(disp,564u+6u*32u)||source_vs_word(disp-4)!=display_t)return;
     const uint32_t on=source_vs_word(disp+556u);
     if(on>5u)return;
-    const uint32_t frame=source_vs_word(disp+564u+20u*on+16u);
+    const uint32_t frame=source_vs_word(disp+564u+32u*on+16u);
     if(!source_vs_span(frame,48)||source_vs_word(frame-4)!=frame_t)return;
     const uint32_t buf=source_vs_word(frame+36u); /* global-buf, layout 40 */
     if(!source_vs_span(buf,16))return;
@@ -447,10 +448,10 @@ static void source_shadow_step(uint32_t pp,uint32_t symtab)
     }
     if(!exec||!display_t||!frame_t)return;
     const uint32_t disp=gk_sym_value("*display*"),sq=gk_sym_value("*shadow-queue*");
-    if(!source_vs_span(disp,564u+6u*20u)||source_vs_word(disp-4)!=display_t||!source_vs_span(sq,0xf8u))return;
+    if(!source_vs_span(disp,564u+6u*32u)||source_vs_word(disp-4)!=display_t||!source_vs_span(sq,0xf8u))return;
     const uint32_t on=source_vs_word(disp+556u);
     if(on>5u)return;
-    const uint32_t frame=source_vs_word(disp+564u+20u*on+16u);
+    const uint32_t frame=source_vs_word(disp+564u+32u*on+16u);
     if(!source_vs_span(frame,48)||source_vs_word(frame-4)!=frame_t)return;
     const uint32_t buf=source_vs_word(frame+36u); /* global-buf, layout 40 */
     if(!source_vs_span(buf,16))return;
@@ -498,7 +499,7 @@ static void source_sprite_step(uint32_t pp,uint32_t symtab)
     if(!swap||!draw||!display_t)return;
     if(!(gk_sym_value("*vu1-enable-user-menu*")&(1u<<16)))return; /* vu1-renderer-mask sprite */
     const uint32_t disp=gk_sym_value("*display*");
-    if(!source_vs_span(disp,564u+6u*20u)||source_vs_word(disp-4)!=display_t)return;
+    if(!source_vs_span(disp,564u+6u*32u)||source_vs_word(disp-4)!=display_t)return;
     if(source_vs_word(disp+556u)>5u)return;
     const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+swap),gk_ee_base,pp,symtab,0u);
