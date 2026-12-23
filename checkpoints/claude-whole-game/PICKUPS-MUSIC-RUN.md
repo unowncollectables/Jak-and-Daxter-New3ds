@@ -1,0 +1,95 @@
+# Emulator tests for music, crates, Orbs, Scout Flies, eco, the HUD counts and the warp
+
+For the PC runs in `PC-RUN.md`: same folders, SD set and harness
+(`tools/title-replay-qa/play.c`). Everything is ordinary input from a New
+Game; no save is edited. Not one of these has run yet.
+
+## Builds
+
+- **T+** = build T (`PC-RUN.md`, it has the characters' bones) + `JAK_DIRECT=1 JAK_QA_PICKUPS=1`. Used for every pickup test.
+- The music tests use T+ too: `JAK_MUSIC=1` is already in it.
+- **A+** = build A + `JAK_QA_PICKUPS=1`, only when a pickup fails in T+: the port's old path at Geyser Rock, to tell a new fault from an old one.
+
+`JAK_QA_PICKUPS` is for test builds only. Every 32 frames of play it logs,
+for each kind of pickup, the nearest one still there and the stick that walks
+Jak straight to it:
+
+    QASEEK jak=(-335.2,16.1,1104.7)m
+    QASEEK crate aid=17621 12.3m away +0.4m up born=1 axis=-11000 -30000
+
+## Steering
+
+1. Start with `new-game-fast.keys` as the button file and a frame cap of
+   11700, without `QA_AUTOCLOSE`, so the harness then waits on its `control`
+   pipe with Jak at Geyser Rock (if a cutscene still plays, send `0 300 0`
+   until `QASEEK` lines come).
+2. Walk: send `0 60 0 AXISX AXISY` with the two numbers of the last `QASEEK`
+   line for the pickup you want; read the log; repeat until it is under 2 m.
+   The log is written within a few milliseconds.
+   If the distance grows at the first step, the camera's left and right are
+   the other way round: negate AXISX from then on and say so in the report.
+3. Stuck against something for three steps: add a jump, `100 8 40 AXISX AXISY`.
+4. Buttons (`gk-native-cpad.c`, first number of a `control` line): `100` jump
+   (A), `2` punch (Y), `1` spin (B), `200` look or talk (X), `8` pause
+   (START). A punch is `2 6 40`. An iron crate wants a dive: jump, then punch
+   in the air (`100 6 6`, then `2 6 60`).
+
+## Tests
+
+At the start of every log, once: `SOURCE late states: N handlers linked, M
+already right, 0 not found, of 54` and `SOURCE blue eco pull linked`. Any
+`not linked` or `not found` line: bring it back, the test after it can fail
+for that reason.
+
+| # | Do | Passes when the log and picture show |
+|---|---|---|
+| 1 Orb | Walk to the nearest `money` | `PICKUP orbs=1 (+1) all-time=1`; the `QASEEK money` aid changes; the Orb is gone; the HUD slides in with 1. Again with a second Orb: `orbs=2` once, not twice |
+| 2 Crate | Walk to the nearest `crate`, punch it | `PICKUP crates in training: 1 broken of N`; the crate bursts, its contents show; walking on them changes the Orb, eco or Scout Fly count |
+| 3 Scout Fly | Break an iron crate (dive; at Geyser Rock AIDs 17627 to 17633 hold them) and touch the fly | `scout-flies=1 (+1)`; the HUD counts it; the fly model showed |
+| 4 Eco | Touch a blue eco, then a yellow or red one, then green | `PICKUP eco now blue`, then `yellow` or `red`; Jak does the short power-up move when he picks it up standing; the dial shows. `eco now none` when it runs out |
+| 5 Blue pull | With blue eco, stand 3 to 6 m from an Orb and from a crate, and wait 3 s | `SOURCE blue eco pulls money aid=...` and `... crate aid=...`; the Orb flies to Jak and counts; the crate shakes, then breaks close up |
+| 6 HUD text | Press the pause button, take a picture, go back | the game's own menu with its text and the counts of tests 1 to 3; `DIRECT ... no_tex=0 dropped=0`; the menu opens and closes without a jump in the picture |
+| 7 Warp | Finish Geyser Rock (4 cells) or use the save a run made there; walk to `warp-gate-switch`, press it, step in the gate | `SOURCE warp draw timer=..., counted down by the game's own draw` or `native warp draw started`; Jak stretches away, comes out at Sandover; `LEVELS` shows village1 active |
+| 8 Sandover | Tests 1 to 4 again there | `SOURCE level actor born: village1 ...` for crate, money and others; `PICKUP crates in village1`; counts keep going from Geyser Rock's |
+| 9 On foot | Walk from the hut down to the Beach, then back and to the Jungle | `SOURCE level actor born: beach ...`, `... jungle ...`, `PICKUP crates in beach`; the first Orb there counts; no hold in `TARGET in target-continue` |
+| 10 Saved counts | Save, quit, load | the same `PICKUP` line after loading |
+
+`SOURCE actor type not in this build: NAME` is expected until the levels' own
+code is compiled in: bring the whole list back. The `(+N)` numbers after a
+load or a New Game are the jump from the old game, not pickups.
+
+## Music
+
+The emulator's sound: Azahar's own DSP (HLE) needs no real firmware, but the
+3DS library first looks for `sdmc:/3ds/dspfirm.cdc`. Without that file the
+port now plays its music through CSND, so both ways can be heard:
+
+- **M1, CSND:** no `dspfirm.cdc` in the profile. Run T+ from boot to the title
+  and into Geyser Rock with `QA_WAV=RUN/logs/T/music-csnd.wav`.
+- **M2, DSP:** put an empty 1 KB file of zeros at `sdmc/3ds/dspfirm.cdc` in
+  the test profile only (Azahar's HLE should ignore what is in it; not
+  checked yet), same run, other file name.
+
+Pass, both: `MUSIC player ready`, `MUSIC ... loaded`, `MUSIC ... started`; every
+ten seconds a `MUSIC <name> playing=1 ... out_rms=` line above 0 with
+`underruns` not growing after the first; the harness prints `QA AUDIO to N s:
+rms` above 0; the WAV sounds like the game. Then: pause menu (volume drops,
+comes back after), walk Geyser Rock to Sandover (`MUSIC load village1`, one
+fades out before the other starts), stand by the Sage's hut and the dock
+(`flava` changes). `MUSIC ... missing on the SD card` = the set lacks that file.
+
+**On the PC without the emulator** (WSL, about 3 minutes, needs g++ and the
+OpenGOAL checkout of section 2):
+
+    sh tools/music/check.sh
+    JAK_PROJECT=<checkout> sh tools/music/compare.sh RUN/bg3-work/jak-project/iso_data/jak1 40 RUN/logs/music
+
+The first tests the port's player and the code that feeds the console's sound
+chip. The second plays each of the disc's own `.MUS` files through the port's
+player and through OpenGOAL's, and says where they differ. Pass: every line
+`ok`. The WAV files hold the game's music: they stay on the PC, never in Git.
+
+## Bring back
+
+The whole log, the `QA AUDIO` lines, pictures of each test named by its
+number, `compare.sh`'s output.

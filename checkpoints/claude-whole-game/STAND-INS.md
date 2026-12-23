@@ -262,9 +262,27 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   one NDSP channel from a mixer thread. Two differences from the PS2,
   said plainly: samples are resampled with 4-point cubic interpolation,
   not the SPU2's own Gaussian table, and there is no reverb, as in the game itself: its overlord sets reverb
-  off on both SPU2 cores at start and the game never sends a reverb command. Music needs the DSP; on a
-  console without dspfirm.cdc the port's sound runs on CSND and music
-  logs that it is not played. Host test: `tools/music/check.sh`.
+  off on both SPU2 cores at start and the game never sends a reverb command. It plays through NDSP,
+  or through CSND on a console without dspfirm.cdc. Host tests:
+  `tools/music/check.sh`, and `tools/music/compare.sh` against OpenGOAL's
+  player. Dec 23: nine faults fixed (volume set before the first song, pan
+  table, held notes, pause across a song change and others). Never run.
+- Sound effects (not in the list of 17, found Dec 23): `gk-native-gameplay-audio.c`
+  is a simplified stand-in for the game's effects player. It plays 8 sounds
+  and 6 loops at once, fades with distance in a straight line instead of by
+  the game's falloff curves, ignores the effects volume in the options, and
+  has no pitch or volume ramps. Still open.
+- Pickups (Dec 23): crates, Orbs, Scout Flies, eco and Power Cells are the
+  game's own code. Fixed: no actor was let in outside Geyser Rock, coloured
+  eco and the blue eco pull lost who they belong to, 54 state handlers were
+  never linked. Tests: `PICKUPS-MUSIC-RUN.md`. Never run.
+- Handles (Dec 23): the compiler passes only the lower word of a 64-bit
+  argument, so a handle given to a function or a state loses its process id
+  and the game finds no one. Repaired one by one so far. Still open: the
+  sparkle that follows an eco vent's pickup, the poles' and periscopes'
+  partner in `target2.gc`, `target-play-anim`, `clone-anim`, and any level
+  code that is still to be compiled in. The lasting fix is in the compiler.
+- Level code (Dec 23): about 37 of 530 level types are compiled in.
 - Enemies are still open.
 
 ## What each remaining renderer needs (Dec 22)

@@ -34,6 +34,9 @@ branch): without bones there is nothing to draw or to cast a shadow. No new buil
 - Pictures: Jak standing still at Geyser Rock in B (Jak), F, G and L (Jak with a shadow on the ground under him, moving with
   him, and not darkened by it himself), and an enemy or villager with its shadow in O.
 
+**Music, crates, Orbs, Scout Flies, eco, the HUD counts and the warp** have their own tests in
+`PICKUPS-MUSIC-RUN.md`, with a build of their own (T + `JAK_DIRECT=1 JAK_QA_PICKUPS=1`).
+
 **Changed after the fourth run (Dec 23, 17:06Z, `E:\jak-64966-run4\REPORT.md`).**
 Run 4 built `8082c0b` (with the gs_submits rename in its copy). These commits act on what it found, so the next run builds
 the branch head, with builds A to Q as below and two more:
