@@ -1134,6 +1134,55 @@ static void source_bg3_prefetch_poll(void)
     }
 }
 #endif
+#ifndef JAK_OPENING_GAME
+#define JAK_OPENING_GAME 0
+#endif
+#if JAK_OPENING_GAME
+#if !JAK_GAME_CAMERA || !JAK_BG3_HUB
+#error JAK_OPENING_GAME needs JAK_GAME_CAMERA and JAK_BG3_HUB
+#endif
+/* The level whose ground to draw: the game draws every active level, the
+ * port one level file at a time (misty.bg3 alone is 47.5 MB). Jak's own
+ * level while the game's camera is inside its bsp's bounding sphere;
+ * otherwise the other active level whose sphere holds the camera (the
+ * opening's Misty shots, with Jak still in Sandover); otherwise Jak's. The
+ * spheres and the camera are the game's (bsp-header bsphere, drawable +16,
+ * and *math-camera* trans, both in game units). */
+static bool source_level_holds_camera(u32 lv,const float cam[3])
+{
+    if(!source_vs_span(lv,48u))return false;
+    const u32 bsp=source_vs_word(lv+44u);
+    float sph[4];
+    if(!source_vs_span(bsp,28u))return false;
+    memcpy(sph,gk_ee_base+bsp+12u,sizeof sph);
+    if(!isfinite(sph[0])||!isfinite(sph[1])||!isfinite(sph[2])||!(sph[3]>0.f))return false;
+    float d=0.f;
+    for(unsigned i=0;i<3u;++i){const float e=cam[i]-sph[i];d+=e*e;}
+    return d<=sph[3]*sph[3];
+}
+static u32 source_camera_level(u32 own)
+{
+    const u32 c=gk_sym_value("*math-camera*");
+    float cam[3];
+    if(!source_vs_span(c,860u)||!source_vs_vector(c+844u,cam))return own;
+    if(source_level_holds_camera(own,cam))return own;
+    const u32 group=gk_sym_value("*level*"),lt=gk_type_offset("level"),active=source_lv_symbol("active");
+    if(!lt||!source_vs_span(group,4u))return own;
+    const u32 n=source_vs_word(group);
+    if(!n||n>3u)return own;
+    for(u32 j=0;j<n;++j){
+        const u32 lv=group+0x60u+0xa30u*j;
+        if(lv==own||!source_vs_span(lv,48u)||source_vs_word(lv-4u)!=lt||source_vs_word(lv+16u)!=active)continue;
+        if(source_level_holds_camera(lv,cam)){
+            static u32 logged;
+            if(logged!=lv){logged=lv;gk_logf("SOURCE camera level %08lx (Jak's %08lx): the camera is inside its bounds",
+                                             (unsigned long)lv,(unsigned long)own);}
+            return lv;
+        }
+    }
+    return own;
+}
+#endif
 static bool source_render_world(float t)
 {
     if(!gk_ee_base||!boot_target)return false;
@@ -1144,7 +1193,11 @@ static bool source_render_world(float t)
 #if JAK_BG3_LEVELS && JAK_BG3 && JAK_BG3_PREFETCH
     source_bg3_prefetch_poll();
 #endif
+#if JAK_OPENING_GAME
+    const u32 level=source_camera_level(source_vs_word(actor+472));
+#else
     const u32 level=source_vs_word(actor+472);
+#endif
     if(!source_vs_span(level,48)||source_vs_word(level+16)!=source_lv_symbol("active"))return false;
     const u32 level_name=source_vs_word(level), village=source_lv_symbol("village1"),
         beach=source_lv_symbol("beach"), training=source_lv_symbol("training");

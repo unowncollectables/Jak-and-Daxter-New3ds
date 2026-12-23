@@ -157,6 +157,9 @@ endif
 ifeq ($(JAK_GAME_CAMERA),1)
 CFLAGS += -DJAK_GAME_CAMERA=1
 endif
+ifeq ($(JAK_OPENING_GAME),1)
+CFLAGS += -DJAK_OPENING_GAME=1
+endif
 ifeq ($(JAK_BG3_VIS),1)
 CFLAGS += -DJAK_BG3_VIS=1
 endif

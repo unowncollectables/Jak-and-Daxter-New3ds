@@ -12246,12 +12246,31 @@ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
         extern bool gk_source_journal_prompt_active(void);
         const float film_time=(float)frames/60.0f;
         source_d2_async_reap(false);
+#if JAK_OPENING_GAME
+    /* Stand-in 4: the opening's shots from the game itself (its camera,
+       its actors, the levels' own ground) through the general path, in
+       place of the track-file cameras and baked stages; the B/C path's
+       idle clean-up still runs. The opening's voice waits for a first
+       picture of its part, which the general path's frame now is. */
+    const bool authored=source_render_startup_picture(atwait,ee,symtab);
+    (void)source_render_opening_a;(void)source_render_opening_bc;
+    if(!authored){
+        source_d2_async_reap(!gk_source_intro_owns_level_boundaries());
+        source_d2_ground_reap(!gk_source_intro_owns_level_boundaries());
+        if(!gk_source_intro_owns_level_boundaries())source_opening_eyes_clear();
+    }
+#else
     const bool authored=source_render_startup_picture(atwait,ee,symtab)||source_render_opening_a(film_time)||source_render_opening_bc(film_time);
+#endif
 #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
         const u64 render_tick=svcGetSystemTick();
         const u64 terrain_tris_before=cull_stat_tris, terrain_draws_before=cull_stat_draws;
 #endif
         const bool gameplay=!authored&&source_render_world(film_time);
+#if JAK_OPENING_GAME
+        if(gameplay&&gk_source_intro_owns_level_boundaries())
+            for(unsigned part=0;part<6u;++part)gk_source_opening_picture_submitted(part,0u);
+#endif
         if(!gameplay||source_world_id!=1){source_training_previous_work=0;guide_leave();}
 #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
         const u64 render_elapsed=svcGetSystemTick()-render_tick;
