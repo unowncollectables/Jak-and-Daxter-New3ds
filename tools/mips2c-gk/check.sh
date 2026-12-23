@@ -37,6 +37,8 @@ mkdir -p "$out/patched/game/mips2c" "$out/obj"
 sed -f "$here/jalr-arm.sed" "$J/game/mips2c/mips2c_private.h" > "$out/patched/game/mips2c/mips2c_private.h"
 grep -q "gk_m2c_call_goal8(addr" "$out/patched/game/mips2c/mips2c_private.h" ||
   { echo "jalr patch did not apply" >&2; exit 1; }
+[ "$(grep -c "gk_m2c_misaligned(g" "$out/patched/game/mips2c/mips2c_private.h")" = 2 ] ||
+  { echo "lqc2/sqc2 alignment patch did not apply" >&2; exit 1; }
 # ARM_CXX / ARM_AR: devkitARM's arm-none-eabi-g++ / -ar for a real 3DS build
 CXXA=${ARM_CXX:-arm-none-eabi-g++}
 ARA=${ARM_AR:-arm-none-eabi-ar}

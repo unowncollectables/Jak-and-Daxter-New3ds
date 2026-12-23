@@ -199,6 +199,13 @@ extern "C" int gk_m2c_init(void) {
   gk_logf("MIPS2C ready functions=%d stack=%08lx", g_nfuncs, (unsigned long)g_stack_base);
   return g_nfuncs;
 }
+extern "C" void gk_m2c_misaligned(unsigned addr, void* from) {
+  static unsigned n;
+  if (n < 32u) {
+    n++;
+    gk_logf("MIPS2C quadword access off alignment addr=%08x from=%p (%u so far)", addr, from, n);
+  }
+}
 extern "C" int gk_m2c_count(void) { return g_nfuncs; }
 extern "C" const char* gk_m2c_name(int i) { return i >= 0 && i < g_nfuncs ? g_funcs[i].name : nullptr; }
 

@@ -562,6 +562,23 @@ static uint32_t new_object_sized(uint32_t type_off,uint32_t req,uint32_t allocat
 				    (unsigned long)owner,(unsigned long)size,(unsigned long)(top-cur));
 				return 0;
 			}
+#if JAK_MIPS2C
+			/* A structure starts on a quadword, as the PS2 kernel's heaps
+			 * place it: the mips2c functions load and store whole quadwords
+			 * of it (lqc2/sqc2, and lq/sq, which drop the low four address
+			 * bits). The port's tag word stays just before it. */
+			static uint32_t basic_t;
+			if(!basic_t)basic_t=gk_type_offset("basic");
+			if(basic_t&&!type_is_a(type_off,basic_t)){
+				const uint32_t at=(cur+4u+15u)&~15u;
+				if(at+span<at||at+span>top)return 0;
+				const uint32_t end=at+span;
+				memset(gk_ee_base+cur,0,end-cur);
+				memcpy(gk_ee_base+at-4u,&type_off,4);
+				memcpy(gk_ee_base+owner+84u,&end,4);
+				return at;
+			}
+#endif
 			const uint32_t end=cur+span;
 			memset(gk_ee_base+cur,0,span);
 			memcpy(gk_ee_base+cur,&type_off,4);
@@ -608,16 +625,32 @@ static uint32_t new_object_sized(uint32_t type_off,uint32_t req,uint32_t allocat
 	if (!texpool_type)
 		texpool_type = gk_type_offset("texture-pool");
 	uint32_t pad = (type_off == texpool_type) ? 144u : 0u;
+#if JAK_MIPS2C
+	/* A structure lands on a quadword, as the PS2 kernel's malloc places
+	 * it, with the port's tag word just before it: the block (16-aligned
+	 * here) gets 12 more bytes and the object starts 16 in. The mips2c
+	 * functions read and write such structures (*sp-frame-time*, the
+	 * particle and sky work areas) a quadword at a time; at block + 4
+	 * their lqc2/sqc2 fail and lq/sq, which drop the low four address
+	 * bits, would read the wrong bytes. */
+	static uint32_t basic_t;
+	if (!basic_t)
+		basic_t = gk_type_offset("basic");
+	const uint32_t lead = basic_t && !type_is_a(type_off, basic_t) ? 12u : 0u;
+#else
+	const uint32_t lead = 0u;
+#endif
 	HEAP_CHECK("new", 0, 0, 0);
-	uint32_t obj = gk_heap_alloc(&global_heap, size + 4u + pad);
-	HEAP_CHECK("new-post", obj, size + 4u + pad, type_off);
+	uint32_t obj = gk_heap_alloc(&global_heap, size + 4u + pad + lead);
+	HEAP_CHECK("new-post", obj, size + 4u + pad + lead, type_off);
 	if (!obj)
 	{
 		gk_logf("GK new-method OOM size=%lu",
 		        (unsigned long)size);
 		return 0;
 	}
-	memset(gk_ee_base + obj, 0, size + 4u + pad);
+	memset(gk_ee_base + obj, 0, size + 4u + pad + lead);
+	obj += lead;
 	*(uint32_t*)(gk_ee_base + obj) = type_off;
 	/* Build 75: also fill the object's own `type` field (ptr+0). Under
 	 * header addressing goalc reads (-> x type) / rtype-of / type? at
@@ -632,6 +665,7 @@ static uint32_t new_object_sized(uint32_t type_off,uint32_t req,uint32_t allocat
 		basic_type = gk_type_offset("basic");
 	if (!GK_STD_LAYOUT && basic_type && type_is_a(type_off, basic_type))
 		*(uint32_t*)(gk_ee_base + obj + 4u) = type_off;
+
 	gk_logf("GK new-method size=%lu -> off=0x%lx alloc=0x%lx type=%s",
 	        (unsigned long)size, (unsigned long)obj + 4u, (unsigned long)allocation,
 	        gk_type_names[(type_off - GK_TYPE_OFF) / GK_TYPE_OBJSZ]);
