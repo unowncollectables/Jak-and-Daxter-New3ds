@@ -83,7 +83,8 @@ port supplies natively). They get a stub only if the port's compiler lost
 them in the current build; the B72 ladder record has `sky-tng`,
 `subtitle`, `progress-pc`, `load-boundary` and `speedruns` with no gaps, so
 most of them are probably compiled now. The boot log's `GK GAP-FN` lines
-on a current build would settle it.
+on a current build would settle it. `render-sky-tng` is one of the lost
+ones: the port has its own C version of it now (see Sky below).
 
 ## Found while building the replacement
 
@@ -197,8 +198,12 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   render-to-texture draws off the picture.
 - Sky: `JAK_SKY` (off until tested; needs `JAK_SPRITE`, `JAK_TIME_OF_DAY`
   and `JAK_MIPS2C_SKY`) runs the hook's sky step in the draw tail: the
-  game's own `render-sky-tng` (dome, two cloud layers, the colour below
-  the horizon) or its erase-colour fill. `gs_ps2.c` draws
+  game's `render-sky-tng` (dome, two cloud layers, the colour below
+  the horizon) or its erase-colour fill. The compiled game code lacks
+  `render-sky-tng`, so the step did nothing at all in runs 1 to 6;
+  `gk-native-sky-tng.c` is the function in C, and `tools/sky/check.sh`
+  runs the game's own source of it beside it: the same calls and the same
+  DMA, word for word. Not run in the emulator yet. `gs_ps2.c` draws
   `make-sky-textures`' blends into its VRAM model in chain order with the
   texture uploads, and keeps the sky-draw bucket's triangles, which
   `native-sky.inc` draws behind the world, each vertex taken back to its
@@ -300,7 +305,7 @@ merc path took:
 | Renderer | Stand-in items | Gap functions to port first |
 |---|---|---|
 | Sprites and particles | 8 | done on the branch: `particle-adgif`, `sp-launch-particles-var`, `sp-process-block-2d/3d` (`JAK_MIPS2C`) |
-| Sky | 5, and the baked roofs in play | done on the branch: the helpers (`JAK_MIPS2C_SKY`), `render-sky-tng` in the draw tail and its renderer (`JAK_SKY`) |
+| Sky | 5, and the baked roofs in play | done on the branch: the helpers (`JAK_MIPS2C_SKY`), `render-sky-tng` (`gk-native-sky-tng.c`) in the draw tail and its renderer (`JAK_SKY`) |
 | Water | 10 | done on the branch (fog with `JAK_FOG`, the ocean texture's mipmaps with `JAK_OCEAN_MIPS`): the helpers (`JAK_MIPS2C_OCEAN`), the three ocean VU1 programs and the renderer (`JAK_OCEAN`); the four `ripple-*` helpers are bridged (`JAK_MIPS2C_RIPPLE`) |
 | Shadows | 9 | done on the branch: `shadow-execute`, `shadow-xform-verts` (`JAK_MIPS2C_SHADOW`), the VU1 program and its renderer (`JAK_SHADOW`) |
 | Mercneric (generic) | part of 7, 12, 13, 15 | done on the branch, HUD-projection fragments included (with `JAK_SPRITE`): the helpers (`JAK_MIPS2C_GENERIC`), `generic-init-buffers` and `generic-merc-execute-all` in the draw tail, the fragment capture and the renderer (`JAK_GENERIC`) |

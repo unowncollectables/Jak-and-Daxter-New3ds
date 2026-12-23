@@ -173,7 +173,7 @@ static void bg3_tex_view(C3D_Tex *t, const Bg3Texture *bt, u8 *data, u32 view)
 {
     memset(t, 0, sizeof *t);
     t->data = data;
-    static const u8 fmt[BG3_TEX_FORMATS] = {GPU_RGBA8, GPU_ETC1, GPU_ETC1A4, GPU_RGB565};
+    static const u8 fmt[BG3_TEX_FORMATS] = {GPU_RGBA8, GPU_ETC1, GPU_ETC1A4, GPU_RGB565, GPU_RGB8};
     t->fmt = fmt[bt->fmt];
     t->size = (size_t)bt->w * bt->h * bg3_tex_bits(bt->fmt) / 8u;
     t->width = bt->w;
@@ -440,7 +440,7 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
     for (u32 i = 0; i < L->num_trees; ++i) unlinked += !L->tree[i].drawable;
     u32 tex_rgba8 = 0, tex_bytes = 0;
     for (u32 i = 0; i < h->num_textures; ++i) {
-        tex_rgba8 += bt[i].fmt == BG3_TEX_RGBA8;
+        tex_rgba8 += bt[i].fmt == BG3_TEX_RGBA8 || bt[i].fmt == BG3_TEX_RGB8; /* the game's own texels */
         tex_bytes += bt[i].size;
     }
     gk_logf("BG3 %s textures: %lu bytes, %lu of %lu compressed", level, (unsigned long)tex_bytes,

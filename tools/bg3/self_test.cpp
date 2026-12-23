@@ -30,6 +30,7 @@ extern "C" {
 #include "bg3_runtime.h"
 }
 
+extern uint64_t g_texture_bytes;
 std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& name, bool report,
                                    int tie_geos);
 tfrag3::Level load_fr3(const std::string& path);
@@ -1402,6 +1403,14 @@ void pica_sample(const uint8_t* level, uint32_t w, uint8_t fmt, uint32_t x, uint
   }
   uint32_t morton = 0;
   for (int j = 0; j < 3; j++) morton |= (((tx >> j) & 1) | (((ty >> j) & 1) << 1)) << (2 * j);
+  if (fmt == BG3_TEX_RGB8) {
+    const uint8_t* p = level + (tile * 64 + morton) * 3;
+    out[0] = p[2];
+    out[1] = p[1];
+    out[2] = p[0];
+    out[3] = 255;
+    return;
+  }
   if (fmt == BG3_TEX_RGB565) {
     uint16_t v;
     memcpy(&v, level + (tile * 64 + morton) * 2, 2);
@@ -1478,7 +1487,51 @@ void texture_checks() {
   model("glass-lod0", tex(painted(64, 64, half, 12), {BG3_TEX_RGBA8, 255, "blended character"}), false, true);
   tex(painted(64, 64, solid, 12), {BG3_TEX_RGBA8, 255, "used by nothing here"});
 
+  // With no limit every texel comes back exactly; with one, the textures
+  // take no more than it, and a larger one never leaves the worst texture
+  // further from the original.
+  uint64_t own = 0;
+  double before = 100.0;
+  for (int pass = 0; pass < 12; pass++) {
+    g_texture_bytes = pass ? own * (12 - pass) / 12 : UINT64_MAX;
+    auto bg = convert_level(lev, lev.level_name, false, 1);
+    CHECK(bg3_validate(bg.data(), bg.size()) == nullptr);
+    uint64_t sum = 0;
+    double low = 100.0;
+    for (size_t i = 0; i < want.size(); i++) {
+      const Bg3Texture& t = bg3_textures(bg.data())[i];
+      const auto& src = lev.textures[i];
+      sum += (t.size + 127) & ~127u;
+      double err = 0, n = 0;
+      bool same = t.w == src.w && t.h == src.h;
+      for (uint32_t y = 0; y < t.h; y++)
+        for (uint32_t x = 0; x < t.w; x++) {
+          int s[4];
+          pica_sample(bg.data() + t.data, t.w, t.fmt, x, t.h - 1 - y, s);
+          const uint32_t c = src.data[y * t.w + x];
+          const int a = (s[3] * t.alpha_max + 127) / 255;
+          if (s[0] != (int)(c & 255) || s[1] != (int)(c >> 8 & 255) || s[2] != (int)(c >> 16 & 255) || a != (int)(c >> 24))
+            same = false;
+          if (!(c >> 24)) continue;
+          for (int q = 0; q < 3; q++) err += (s[q] - (int)(c >> (8 * q) & 255)) * (s[q] - (int)(c >> (8 * q) & 255));
+          n += 3;
+        }
+      const bool kept = t.fmt == BG3_TEX_RGBA8 || t.fmt == BG3_TEX_RGB8;
+      CHECK(!kept || same);
+      CHECK(pass || kept);
+      if (err > 0) low = std::min(low, 10 * std::log10(255.0 * 255.0 * n / err));
+    }
+    if (!pass) own = sum;
+    CHECK(sum <= g_texture_bytes || low < 100.0);
+    if (sum <= g_texture_bytes) CHECK(low <= before + 0.7);  // (level 0 only; the choice counts every level)
+    before = std::min(before, low);
+    printf("textures limit %2d/12: %llu of %llu bytes, worst %.1f dB\n", 12 - pass, (unsigned long long)sum,
+           (unsigned long long)own, low);
+  }
+
+  g_texture_bytes = 0;  // the smallest form of each
   auto bg = convert_level(lev, lev.level_name, true, 1);
+  g_texture_bytes = UINT64_MAX;
   const char* why = bg3_validate(bg.data(), bg.size());
   CHECK(why == nullptr);
   if (why) {

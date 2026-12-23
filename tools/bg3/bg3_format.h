@@ -15,7 +15,7 @@
 #include <stdint.h>
 
 #define BG3_MAGIC 0x00334742u /* "BG3\0" */
-#define BG3_VERSION 7u
+#define BG3_VERSION 8u
 #define BG3_MERC_MAX_BONES 13u /* bone slots one merc batch may use (PICA uniform budget) */
 #define BG3_TFRAG3_VERSION 43u
 #define BG3_MAX_SEGMENT_VERTS 65535u /* PICA index buffers are 16-bit */
@@ -38,21 +38,24 @@ enum { BG3_KIND_TIE_ENVMAP_SECOND_TRANS = 21, BG3_KIND_TIE_ENVMAP_SECOND_WATER =
 enum { BG3_KIND_SHRUB = 20 };
 
 /* Texture formats, laid out exactly as the PICA reads them (8x8 Morton
- * tiles; level 0 then each smaller level, contiguous). Version 7: the
- * converter compresses a texture when the result stays close to the game's
- * (fr3_to_bg3 --texture-psnr) and leaves the rest RGBA8, so two levels fit
- * in memory at once, as the game has them.
+ * tiles; level 0 then each smaller level, contiguous). The game's own
+ * texels are kept (RGBA8, or RGB8 where every texel has the same alpha)
+ * unless the level is given a texture size it has to fit (fr3_to_bg3
+ * --texture-bytes, set per level by budget.py so that two neighbouring
+ * levels fit in memory at once, as the game has them); then the textures
+ * that change least are compressed first, and no more than needed.
+ *   RGB8    24 bits a texel, the game's own colours, no alpha (version 8)
  *   ETC1    4 bits a texel, no alpha: the sampler returns 1
  *   ETC1A4  8 bits a texel, 4 of them alpha
  *   RGB565  16 bits a texel, no alpha
- * The game's alpha of a sampled texel is sample * alpha_max / 255: for ETC1
- * and RGB565 alpha_max is the one alpha every texel has; for ETC1A4 it is
+ * The game's alpha of a sampled texel is sample * alpha_max / 255: for ETC1,
+ * RGB565 and RGB8 alpha_max is the one alpha every texel has; for ETC1A4 it is
  * the texture's highest alpha, which the 4 bits are scaled to; RGBA8 holds
  * the alpha itself and has 255. A texture that a merc model uses has 255
  * always (its alpha is stored as it is), so only the ground's drawing needs
  * to know. */
-enum { BG3_TEX_RGBA8 = 0, BG3_TEX_ETC1 = 1, BG3_TEX_ETC1A4 = 2, BG3_TEX_RGB565 = 3 };
-#define BG3_TEX_FORMATS 4u
+enum { BG3_TEX_RGBA8 = 0, BG3_TEX_ETC1 = 1, BG3_TEX_ETC1A4 = 2, BG3_TEX_RGB565 = 3, BG3_TEX_RGB8 = 4 };
+#define BG3_TEX_FORMATS 5u
 
 typedef struct {
     uint32_t magic, version, tfrag3_version, flags;
