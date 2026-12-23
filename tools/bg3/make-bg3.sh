@@ -11,8 +11,8 @@
 #  2. run OpenGOAL's own extractor on the ISO (it checks the disc itself and
 #     writes one .fr3 per level to jak-project/out/jak1/fr3/);
 #  3. work out how large each level's textures may be so that neighbouring
-#     levels fit in memory together (budget.py; FREE_MB, default 60, is the
-#     memory the game logs as free before the first level);
+#     levels fit in memory together (budget.py says what FREE_MB, default 58
+#     MiB, stands for; leave it unset unless the memory changed);
 #  4. convert every .fr3 to .bg3 with fr3_to_bg3, printing per-tree counts and
 #     every texture that had to be compressed, then check each pair again.
 # Needs git, cmake, a C++20 compiler, and about 15 GB of free space.
@@ -40,8 +40,9 @@ for f in "$fr3/"*.fr3; do
   sizes=$("$here/build/fr3_to_bg3" "$f" --sizes)
   echo "$(basename "$f" .fr3) $sizes" >> "$WORK/sizes.txt"
 done
-python3 "$here/budget.py" "$WORK/jak-project" "$WORK/sizes.txt" > "$WORK/budget.txt"
-echo "== level, bytes without textures, vertex colours, the game's own textures"
+python3 "$here/budget.py" "$WORK/jak-project" "$WORK/sizes.txt" > "$WORK/budget.txt" 2> "$WORK/pairs.txt"
+cat "$WORK/pairs.txt"
+echo "== file, level, bytes without textures, vertex colours, the game's own textures, the least they can be"
 cat "$WORK/sizes.txt"
 echo "== texture bytes each level may take"
 cat "$WORK/budget.txt"

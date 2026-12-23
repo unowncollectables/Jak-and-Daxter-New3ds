@@ -1440,7 +1440,7 @@ int main(int argc, char** argv) {
                       "in.fr3 --sizes | --self-test\n");
       return 2;
     }
-    // for budget.py: what the level takes with the game's own texels
+    // for budget.py: what the level takes, with the game's own texels
     const bool sizes = !strcmp(argv[2], "--sizes");
     bool report = false;
     for (int i = 3; i < argc; i++) {
@@ -1468,8 +1468,11 @@ int main(int argc, char** argv) {
         for (uint32_t i = 0; i < ws->num_trees; i++)
           colours += BG3_AT(out.data(), Bg3WindTree, ws->trees)[i].num_verts * 4u;
       }
-      printf("%s %llu %llu %llu\n", h->level, (unsigned long long)(out.size() - tex), (unsigned long long)colours,
-             (unsigned long long)tex);
+      g_texture_bytes = 0;  // and the least its textures can be brought to
+      const auto small = convert_level(lev, lev.level_name.empty() ? name : lev.level_name, false, 1);
+      const uint64_t least = tex - (out.size() - small.size());
+      printf("%s %llu %llu %llu %llu\n", h->level, (unsigned long long)(out.size() - tex),
+             (unsigned long long)colours, (unsigned long long)tex, (unsigned long long)least);
       return 0;
     }
     FILE* f = fopen(argv[2], "wb");
