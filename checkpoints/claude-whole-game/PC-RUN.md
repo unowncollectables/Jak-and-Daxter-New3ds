@@ -1,12 +1,12 @@
 # PC run of the whole-game branch (Natespc, Azahar only)
 
-**Source commit to build:** `9cfe2fb` on `claude/jak-whole-game-renderer`,
+**Source commit to build:** the branch head (`9089209` or later) on `claude/jak-whole-game-renderer`,
 tree `source-64966`. If the branch head has moved past it, build this commit
 anyway unless this file says otherwise.
 
 **Changed after the third run (Dec 23, 15:44Z, `E:\jak-64966-run3\REPORT.md`).**
 Run 3 built `707d10b`. These commits act on what it found, so the next run
-builds `9cfe2fb`, with the same builds A to O (no extra builds are needed:
+builds the branch head, with builds A to O and P below (no extra builds are needed:
 run 3's F-camfix, F-align and O-real changes are now in the source):
 
 | Commit | Fixes or adds |
@@ -14,6 +14,15 @@ run 3's F-camfix, F-align and O-real changes are now in the source):
 | `f6b295e` | the shadow stop in F: the mips2c entry stub now aligns sp to 8 bytes before C++ runs; the draw tail's shadow check takes `*math-camera*` at 4 mod 16 (a basic); `real_mode` is set for a level drawn only from its level file (O's Sandover, every build's Jungle); `gk_logf` lines up to 511 characters, and a cut line still ends in a newline |
 | `67f596f` | `GSPERF` after each `TAILPERF`: the chain walk (`send-gfx-dma-chain`, which runs the ocean's VU1 programs) and each ocean program, in us per frame |
 | `9cfe2fb` | 1-quadword pc-port packets are no longer taken as merc requests (`pcport_other=`); the `MERC` line adds `submits`, `chain_hero`, `chain_nohero`, `nohero_same_chain` |
+| `aa7b460` | the HUD build (M) skipped Geyser Rock's ground for 1.5 MB of linear memory: idle sprite textures are freed first (`BG3 <level> released N KiB of idle sprite textures`), and the HUD's vertex buffers are made only once it draws |
+| `2568e15` | `BG3 light ...`: the game clock, erase colour, sky flag and mood weights, for the dark Jungle and Beach |
+| `9089209` | `JAK_GAME_CAMERA` (off, stand-in 18): the game's own camera on every stage, none of the port's follow camera, look-at or wall pull-in |
+
+One more build after O, on top of O (so the hub levels come from their files):
+
+| Build | Switches added to O | What it should show |
+|---|---|---|
+| P | `JAK_GAME_CAMERA=1` | the game's own camera everywhere, including shots the port used to replace; no `SOURCE game camera refused` lines in play |
 
 Lines to bring back as well as run 3's: `GSPERF`, the whole `MERC` line,
 `SHADOW frames` (front and back counts). Pictures to look at: F to O at
