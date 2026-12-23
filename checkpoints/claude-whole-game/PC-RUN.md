@@ -17,6 +17,9 @@ run 3's F-camfix, F-align and O-real changes are now in the source):
 | `aa7b460` | the HUD build (M) skipped Geyser Rock's ground for 1.5 MB of linear memory: idle sprite textures are freed first (`BG3 <level> released N KiB of idle sprite textures`), and the HUD's vertex buffers are made only once it draws |
 | `2568e15` | `BG3 light ...`: the game clock, erase colour, sky flag and mood weights, for the dark Jungle and Beach |
 | `9089209` | `JAK_GAME_CAMERA` (off, stand-in 18): the game's own camera on every stage, none of the port's follow camera, look-at or wall pull-in |
+| `f5f8e2f` | `JAK_OPENING_GAME` (off, stand-in 4): the opening from the game's camera, actors and level ground |
+| `53322b2` | `TARGET in target-continue ...`: what holds Jak still after a load (the Beach); with `JAK_BG3_HUB` the Beach's births are the game's own |
+| `5e67999` | `LEVELS ...` on each change of the game's levels, mode or Jak's level (title, opening, Beach) |
 
 Two more builds after O, each on top of O (so the hub levels come from their files):
 
@@ -26,7 +29,8 @@ Two more builds after O, each on top of O (so the hub levels come from their fil
 | Q | `JAK_GAME_CAMERA=1 JAK_OPENING_GAME=1` | the opening from the game's own camera, actors and level ground, in place of the track-file shots (New Game run; `SOURCE camera level` lines at the Misty shots) |
 
 Lines to bring back as well as run 3's: `GSPERF`, the whole `MERC` line,
-`SHADOW frames` (front and back counts). Pictures to look at: F to O at
+`SHADOW frames` (front and back counts), `BG3 light`, `BG3 ... released`, `TARGET in target-continue`,
+`LEVELS`, `SOURCE camera level`, `SOURCE game camera refused`. Pictures to look at: F to O at
 Geyser Rock for Jak's shadow; O at Sandover, Beach and Jungle for colour.
 
 **Changed after the second run (Dec 23, 06:23Z, `RUN2\REPORT.md`).** Run 2
