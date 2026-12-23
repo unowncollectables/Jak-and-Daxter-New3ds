@@ -148,6 +148,9 @@ CFLAGS += -DJAK_NO_LOADING_BAR=1
 endif
 # JAK_LINEAR_EXTRA_MB=N: N MiB moved from the app heap to the linear heap at
 # boot (the heap keeps the 64 MiB EE block plus 16 MiB)
+ifeq ($(JAK_BG3_VIS),1)
+CFLAGS += -DJAK_BG3_VIS=1
+endif
 ifneq ($(JAK_LINEAR_EXTRA_MB),)
 CFLAGS += -DJAK_LINEAR_EXTRA_MB=$(JAK_LINEAR_EXTRA_MB)
 endif

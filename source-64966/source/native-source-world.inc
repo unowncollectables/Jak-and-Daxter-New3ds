@@ -1011,6 +1011,31 @@ static void source_bg3_gather(u32 level,u32 pp)
         if(!why&&!source_vs_span(mood,1852u+64u))why=3;
         if(!why)memcpy(source_bg3_frame.itimes,gk_ee_base+mood+1852u,sizeof source_bg3_frame.itimes);
     }
+#if JAK_BG3_VIS
+    /* The level's vis-bits, kept by the game's own camera update from the
+     * level's VIS file (cam-update.gc, update-vis!) or copied from the bsp's
+     * all-visible list when it has none; OpenGOAL's renderers cull the
+     * ground's nodes with it (add-pc-port-background-data, the occlusion
+     * string). A string of all zeros means the game has not filled it yet
+     * (vis-clear at load): then nothing is culled by it. */
+    {
+        static unsigned vis_reported;
+        source_bg3_frame.vis_valid=false;
+        const u32 bits=!why?source_vs_word(level+388u):0u;
+        unsigned state=1; /* 1 no string, 2 empty, 0 used */
+        if(bits&&source_vs_span(bits,2048u)){
+            memcpy(source_bg3_frame.vis,gk_ee_base+bits,2048u);
+            u32 any=0;
+            for(unsigned i=0;i<2048u&&!any;i+=4){u32 w;memcpy(&w,source_bg3_frame.vis+i,4);any|=w;}
+            source_bg3_frame.vis_valid=any!=0;
+            state=any?0:2;
+        }
+        if(!(vis_reported&(1u<<state))){
+            vis_reported|=1u<<state;
+            gk_logf("BG3 vis %s",state==0?"from the game's vis-bits":state==1?"missing: no vis-bits":"empty: vis-bits all clear");
+        }
+    }
+#endif
     source_bg3_frame.valid=!why;
     if(!(reported&(1u<<why))){
         reported|=1u<<why;

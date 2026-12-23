@@ -7974,7 +7974,19 @@ static u32 source_vs_word(u32 p);
 #include "native-generic.inc"
 #endif
 /* Ground inputs gathered by source_render_world for this frame. */
-static struct { bool valid; float dists[4]; int32_t itimes[4][4]; } source_bg3_frame;
+#ifndef JAK_BG3_VIS
+#define JAK_BG3_VIS 0
+#endif
+static struct { bool valid; float dists[4]; int32_t itimes[4][4];
+#if JAK_BG3_VIS
+    bool vis_valid; u8 vis[2048]; /* the level's vis-bits (precomputed visibility) */
+#endif
+} source_bg3_frame;
+#if JAK_BG3_VIS
+#define SOURCE_BG3_OCCLUSION (source_bg3_frame.vis_valid?source_bg3_frame.vis:NULL)
+#else
+#define SOURCE_BG3_OCCLUSION NULL
+#endif
 #if JAK_BG3_LEVELS
 static bool source_bg3_generic; /* this frame is a level with no hand-built scene */
 #endif
@@ -8175,12 +8187,12 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
 #if JAK_BG3_LEVELS
         if(source_bg3_generic&&source_bg3_frame.valid&&!source_d2_layer)
             bg3_drawn=bg3_draw(&projection,&modelView,source_bg3_frame.dists,
-                               (const int32_t (*)[4])source_bg3_frame.itimes,NULL);
+                               (const int32_t (*)[4])source_bg3_frame.itimes,SOURCE_BG3_OCCLUSION);
         else
 #endif
         if(source_training_cull&&source_bg3_frame.valid&&!source_d2_layer&&cfg_repeat==1&&num_chunks>2)
             bg3_drawn=bg3_draw(&projection,&modelView,source_bg3_frame.dists,
-                               (const int32_t (*)[4])source_bg3_frame.itimes,NULL);
+                               (const int32_t (*)[4])source_bg3_frame.itimes,SOURCE_BG3_OCCLUSION);
 #if JAK_MERC
         /* The game's own merc draw requests for this frame. */
         if(gs_merc_req_count){
