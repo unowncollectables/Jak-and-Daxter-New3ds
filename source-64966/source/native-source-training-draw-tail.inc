@@ -454,6 +454,22 @@ static void source_shadow_step(uint32_t pp,uint32_t symtab)
     if(!source_vs_span(frame,48)||source_vs_word(frame-4)!=frame_t)return;
     const uint32_t buf=source_vs_word(frame+36u); /* global-buf, layout 40 */
     if(!source_vs_span(buf,16))return;
+    /* shadow-execute (mips2c) works in *gsf-buffer* (9216 bytes, the
+     * shadow-dcache) and reads the camera matrix from *math-camera*; run 2's
+     * build F faulted in shadow-init-vars reading host address 0x314, so
+     * both are checked and logged once before the first call. */
+    {
+        static unsigned shown;
+        const uint32_t gsf=gk_sym_value("*gsf-buffer*"),cam=gk_sym_value("*math-camera*");
+        const bool ok=source_vs_span(gsf,9216u)&&!(gsf&15u)&&source_vs_span(cam,428u)&&!(cam&15u);
+        if(shown<2u&&(!shown||!ok)){
+            shown++;
+            gk_logf("SHADOW inputs gsf-buffer=%08lx math-camera=%08lx ee=%p queue=%08lx buf=%08lx %s",
+                    (unsigned long)gsf,(unsigned long)cam,(void *)gk_ee_base,(unsigned long)sq,
+                    (unsigned long)buf,ok?"ok":"outside game memory: shadows not run");
+        }
+        if(!ok)return;
+    }
     const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
     (void)gk_call2((const void *)(uintptr_t)(uint32_t)(ee+exec),gk_ee_base,pp,symtab,buf,sq);
 }
