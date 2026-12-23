@@ -194,6 +194,181 @@ uint32_t gk_world_original_joints(uint32_t who)
     active=false;
     return GK_SYMTAB_OFF;
 }
+#if defined(JAK_JOINT_MATH) && JAK_JOINT_MATH
+/* The game's do-joint-math! for process-drawable (process-drawable.gc), whole.
+ * The game code this port was compiled from has no such method (it was
+ * lost when the slice was built; build73-worklog.md), so methods[17] of every
+ * actor was the unset-method stub and no animated actor's bones were ever
+ * computed: Jak's skinning matrices were all zero (run 5, MERC hero
+ * matrices) and so was the camera joint the opening is shot from. Every
+ * step below is the method's own, in its order; what it calls
+ * (generate-frame-function, prebind and postbind functions, each cspace's
+ * param0) is the game's own compiled code. The Geyser Rock stand-ins above
+ * covered three actor types; with this they are not installed. */
+#if defined(__3DS__)
+#include <3ds/svc.h>
+#define JOINT_TICK() svcGetSystemTick()
+#else
+#define JOINT_TICK() 0ull
+#endif
+extern void gk_do_joint_math_arm(void);
+extern void gk_cspace_parented_transformq_arm(void);
+static struct {
+    uint32_t calls,joints,skipped,no_skel,no_fn,bad;
+    uint64_t ticks;
+} jm;
+static uint32_t jm_type_lift;
+/* cspace<-parented-transformq-joint! (joint.gc is def-mips2c): the same
+ * arithmetic as OpenGOAL's joint.cpp, compared with it on the host by
+ * tools/mips2c-gk/joint_test.cpp. */
+void gk_cspace_parented_transformq(uint32_t cs,uint32_t src)
+{
+    const uint32_t parent=rd(cs),bone=rd(cs+16u);
+    if(!span(bone,80)||!span(src,48)||!span(parent,32)){++jm.bad;return;}
+    const uint32_t pb=rd(parent+16u);
+    if(!span(pb,80)){++jm.bad;return;}
+    float *const out=(float*)(void*)(gk_ee_base+bone);
+    const float *const tq=(const float*)(const void*)(gk_ee_base+src);
+    const float *const p=(const float*)(const void*)(gk_ee_base+pb);
+    const float x=tq[4],y=tq[5],z=tq[6],w=tq[7],tx=tq[0],ty=tq[1],tz=tq[2];
+    const float x2=x+x,y2=y+y,z2=z+z;
+    const float sx=tq[8],sy=tq[9],sz=tq[10],sw=tq[11];
+    float r[3][3]={
+        {((y2*-y)-(z*z2))+1.f,(z2*w)-(-y*x2),(x2*z)-(w*y2)},
+        {(y2*x)-(w*z2),((z2*-z)-(x*x2))+1.f,(x2*w)-(-z*y2)},
+        {(y2*w)-(-x*z2),(z2*y)-(w*x2),((x2*-x)-(y*y2))+1.f}
+    };
+    for(unsigned k=0;k<3u;++k){r[0][k]*=sx;r[1][k]*=sy;r[2][k]*=sz;}
+    uint32_t pw;memcpy(&pw,p+19,4);
+    if(pw){ /* the parent's scale is not passed on to this joint */
+        const float ix=1.f/p[16],iy=1.f/p[17],iz=1.f/p[18];
+        for(unsigned c=0;c<3u;++c){r[c][0]*=ix;r[c][1]*=iy;r[c][2]*=iz;}
+    }
+    float m[16];
+    for(unsigned k=0;k<4u;++k){
+        const float a=p[k],b=p[4u+k],c=p[8u+k];
+        for(unsigned j=0;j<3u;++j)m[4u*j+k]=(a*r[j][0]+b*r[j][1])+c*r[j][2];
+        m[12u+k]=((a*tx+b*ty)+c*tz)+p[12u+k];
+    }
+    memcpy(out,m,sizeof m);
+    out[16]=sx;out[17]=sy;out[18]=sz;out[19]=sw;
+}
+static const void *goal(uint32_t v)
+{
+    return (const void*)(uintptr_t)(uint32_t)((uintptr_t)gk_ee_base+v);
+}
+/* A cspace's param0: #f for none; an empty cell would be a jump to memory
+ * offset 0, which only a function missing from the build can leave. */
+static uint32_t node_fn(uint32_t node)
+{
+    const uint32_t f=rd(node+20u);
+    if(f==GK_SYMTAB_OFF)return 0;
+    if(!f||(uint32_t)((uintptr_t)gk_ee_base+f)&3u){
+        if(jm.no_fn++<8u)gk_logf("JOINTS node %08lx has no function (%08lx)",(unsigned long)node,(unsigned long)f);
+        return 0;
+    }
+    return f;
+}
+uint32_t gk_do_joint_math(uint32_t who,uint32_t pp)
+{
+    if(!span(who,124)){++jm.bad;return 0;}
+    const uint32_t draw=rd(who+116u),skel=rd(who+120u);
+    if(!span(draw,184)){++jm.bad;return 0;}
+    const uint64_t t0=JOINT_TICK();
+    ++jm.calls;
+    if(rd(draw)&6u){ /* draw-status hidden, no-anim */
+        ++jm.skipped;
+        /* the lift's collision mesh rides on its root node: the port
+         * already published it while the lift is not animated */
+        if(jm_type_lift&&rd(who-4u)==jm_type_lift&&live_training_entity(who))
+            (void)publish_training_lift_root(who,rd(who+112u));
+        return 0;
+    }
+    const uint32_t bones=rd(draw+20u)+12u; /* skeleton bones, 96 bytes each */
+    if(!skel){
+        /* no joint-control: matrix<-transformq+trans! of the root into bone 3,
+         * offset by bone 0's position, and the draw origin from there */
+        static uint32_t to_matrix;
+        if(!to_matrix)to_matrix=gk_func_value("matrix<-transformq+trans!");
+        ++jm.no_skel;
+        if(to_matrix&&span(bones,4u*96u)&&span(rd(who+108u),60)){
+            (void)gk_call3(goal(to_matrix),gk_ee_base,pp,GK_SYMTAB_OFF,bones+3u*96u,rd(who+108u)+12u,bones+48u);
+            memcpy(gk_ee_base+draw+108u,gk_ee_base+bones+3u*96u+48u,16);
+        }
+        return 0;
+    }
+    const uint32_t mgeo=rd(draw+12u),nodes=rd(who+112u),spad=gk_sym_value("*fake-scratchpad-data*");
+    if(!span(mgeo,20)||!span(nodes,12)||!span(skel,36)||!span(spad,16384)){++jm.bad;return 0;}
+    const uint32_t nj=rd(mgeo+16u),n0=nodes+12u;
+    if(nj>256u||rd(nodes)<nj+3u||!span(n0,32u*(nj+3u))){++jm.bad;return 0;}
+    const uint32_t frame=spad+2416u,gen=rd(skel+24u),pre=rd(skel+28u),post=rd(skel+32u);
+    if(!gen||gen==GK_SYMTAB_OFF){++jm.bad;return 0;}
+    (void)gk_call3(goal(gen),gk_ee_base,pp,GK_SYMTAB_OFF,frame,nj+2u,who);
+    if(pre&&pre!=GK_SYMTAB_OFF)(void)gk_call3(goal(pre),gk_ee_base,pp,GK_SYMTAB_OFF,frame,nj+2u,who);
+    /* node 0, the root: its own function with its two parameters */
+    uint32_t f=node_fn(n0);
+    if(f)(void)gk_call3(goal(f),gk_ee_base,pp,GK_SYMTAB_OFF,n0,rd(n0+24u),rd(n0+28u));
+    /* nodes 1 and 2, align and prejoint: whole matrices */
+    for(uint32_t i=0;i<2u;++i){
+        const uint32_t n=n0+32u*(i+1u);
+        f=node_fn(n);
+        if(f)(void)gk_call2(goal(f),gk_ee_base,pp,GK_SYMTAB_OFF,n,frame+64u*i);
+    }
+    /* the other joints: a transformq each, parented unless the node has a
+     * function of its own (joint mods) */
+    for(uint32_t i=0;i<nj;++i){
+        const uint32_t n=n0+32u*(i+3u),tq=spad+2544u+48u*i;
+        f=node_fn(n);
+        if(f)(void)gk_call2(goal(f),gk_ee_base,pp,GK_SYMTAB_OFF,n,tq);
+        else gk_cspace_parented_transformq(n,tq);
+    }
+    jm.joints+=nj;
+    if(post&&post!=GK_SYMTAB_OFF)(void)gk_call1(goal(post),gk_ee_base,pp,GK_SYMTAB_OFF,who);
+    /* draw origin: bone 0's position, or vector<-cspace! of the origin joint */
+    const uint32_t oj=gk_ee_base[draw+182u];
+    if(!oj){
+        if(span(bones,96))memcpy(gk_ee_base+draw+108u,gk_ee_base+bones+48u,16);
+    }else if(oj<nj+3u){
+        const uint32_t bone=rd(n0+32u*oj+16u);
+        if(span(bone,64)){
+            float v[4],o[4]={0.f,0.f,0.f,1.f};
+            memcpy(v,gk_ee_base+bone+48u,16);
+            if(v[3]!=0.f){const float k=1.f/v[3];for(unsigned i=0;i<3u;++i)o[i]=v[i]*k;}
+            memcpy(gk_ee_base+draw+108u,o,16);
+        }
+    }
+    jm.ticks+=JOINT_TICK()-t0;
+    if(jm.calls%4096u==1u)
+        gk_logf("JOINTS calls=%lu joints=%lu skipped=%lu no_skel=%lu no_fn=%lu bad=%lu us=%lu",
+                (unsigned long)jm.calls,(unsigned long)jm.joints,(unsigned long)jm.skipped,
+                (unsigned long)jm.no_skel,(unsigned long)jm.no_fn,(unsigned long)jm.bad,
+                (unsigned long)(jm.ticks/268u));
+    return 0;
+}
+static bool install_do_joint_math(uint32_t pd)
+{
+    const uint32_t entry=(uint32_t)((uintptr_t)gk_do_joint_math_arm-(uintptr_t)gk_ee_base);
+    unsigned n=0;
+    for(unsigned i=0;i<GK_TYPE_COUNT;++i){
+        const uint32_t off=GK_TYPE_OFF+i*GK_TYPE_OBJSZ;
+        gk_type_obj *t=(gk_type_obj*)(gk_ee_base+off);
+        uint32_t up=off;
+        for(unsigned d=0;d<64u&&up&&up!=pd;++d){
+            const uint32_t p=((const gk_type_obj*)(gk_ee_base+up))->parent;
+            if(p==up)break;
+            up=p;
+        }
+        if(up!=pd||t->methods[17]!=legacy)continue;
+        t->methods[17]=entry;
+        ++n;
+    }
+    gk_set_sym_value("cspace<-parented-transformq-joint!",
+        (uint32_t)((uintptr_t)gk_cspace_parented_transformq_arm-(uintptr_t)gk_ee_base));
+    jm_type_lift=kind[2];
+    gk_logf("JOINTS do-joint-math! installed for %u types",n);
+    return n!=0u;
+}
+#endif
 bool gk_install_native_world_joints(void)
 {
     const uint32_t pd=gk_type_offset("process-drawable"),meta=gk_type_offset("type");
@@ -215,6 +390,9 @@ bool gk_install_native_world_joints(void)
     if(!entity_kind||!level_kind||training<0||active_id<0)return false;
     training_name=GK_SYMTAB_OFF+(GK_SYM_RESERVED+(uint32_t)training)*GK_SYM_SLOT;
     active_name=GK_SYMTAB_OFF+(GK_SYM_RESERVED+(uint32_t)active_id)*GK_SYM_SLOT;
+#if defined(JAK_JOINT_MATH) && JAK_JOINT_MATH
+    return install_do_joint_math(pd);
+#endif
     const uint32_t entry=(uint32_t)((uintptr_t)gk_world_joint_dispatch_arm-(uintptr_t)gk_ee_base);
     bool ok=false;
     for(unsigned i=0;i<JOINT_KIND_COUNT;++i){

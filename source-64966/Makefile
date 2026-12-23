@@ -166,6 +166,11 @@ endif
 ifeq ($(JAK_ONE_SYMBOL),1)
 CFLAGS += -DJAK_ONE_SYMBOL=1
 endif
+# JAK_JOINT_MATH: the game's do-joint-math! (every animated actor's bones),
+# which the compiled game code lacks
+ifeq ($(JAK_JOINT_MATH),1)
+CFLAGS += -DJAK_JOINT_MATH=1
+endif
 ifeq ($(JAK_BG3_VIS),1)
 CFLAGS += -DJAK_BG3_VIS=1
 endif
