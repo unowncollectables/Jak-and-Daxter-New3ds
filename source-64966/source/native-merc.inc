@@ -67,8 +67,42 @@ static struct {
     u32 bad_parse, bad_bones, hero_bits;
     char last_missing[64], last_bad[48];
 } merc_stats;
+static u32 source_vs_word(u32 p);
+static const char *merc_state_name(u32 at)  /* a process's state or next-state */
+{
+    const u32 st = source_vs_word(at);
+    return source_vs_span(st, 4u) && st != GK_SYMTAB_OFF ? gk_symbol_name(source_vs_word(st)) : "none";
+}
+/* Frames with no request for Jak once he has been drawn (run 6, Beach: three
+ * in 120): what the game's own test (dma-add-process-drawable) sees. status:
+ * 2 hidden, 4 no animation, 8 drawn, 16 no skeleton, 32 skip bones; origin in
+ * the game's camera space (z ahead of the camera). */
+static void merc_log_no_hero(void)
+{
+    static u32 logged, seen;
+    const u32 a = gk_sym_value("*target*"), c = gk_sym_value("*math-camera*");
+    if (logged >= 24u || (seen++ % 7u && logged >= 6u)) return;
+    if (!source_vs_span(a, 212u) || source_vs_word(a - 4u) != gk_type_offset("target") || !source_vs_span(c, 860u)) return;
+    const u32 d = source_vs_word(a + 116u);
+    if (!source_vs_span(d, 184u)) return;
+    float o[4], b[4], m[4][4], t[4], v[3];
+    memcpy(o, gk_ee_base + d + 108u, 16);
+    memcpy(b, gk_ee_base + d + 124u, 16);
+    memcpy(m, gk_ee_base + c + 364u, 64);
+    memcpy(t, gk_ee_base + c + 844u, 16);
+    for (int i = 0; i < 3; ++i)
+        v[i] = (m[0][i] * (o[0] + b[0]) + m[1][i] * (o[1] + b[1]) + m[2][i] * (o[2] + b[2]) + m[3][i]) / 4096.f;
+    logged++;
+    gk_logf("MERC no Jak: frame=%lu requests=%lu status=%02x lod=%d/%d level-index=%u origin %.1f %.1f %.1f radius %.1f "
+            "camera at %.1f %.1f %.1f sees him at %.1f %.1f %.1f state=%s next=%s",
+            (unsigned long)merc_stats.frames, (unsigned long)gs_merc_req_count, (unsigned)gk_ee_base[d],
+            (int)(s8)gk_ee_base[d + 58u], (int)(s8)gk_ee_base[d + 57u], (unsigned)gk_ee_base[d + 181u],
+            o[0] / 4096.f, o[1] / 4096.f, o[2] / 4096.f, b[3] / 4096.f, t[0] / 4096.f, t[1] / 4096.f, t[2] / 4096.f,
+            v[0], v[1], v[2], merc_state_name(a + 52u), merc_state_name(a + 72u));
+}
 static void merc_note_no_hero(void)
 {
+    if (merc_stats.chain_hero) merc_log_no_hero();
     if (gs_last_chain == merc_stats.chain_hero) merc_stats.nohero_frames_same_chain++;
     merc_stats.chain_nohero = gs_last_chain;
 }
@@ -572,6 +606,31 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
         }
         memset(addr_by_slot, 0, sizeof addr_by_slot);
         for (u32 i = 0; i < req.num_mats; ++i) addr_by_slot[req.slot[i]] = req.mat_addr[i];
+        if (is_hero) {
+            /* Jak looked long in some jump pictures of run 6. A squash and
+             * stretch the animator made keeps a bone's volume near 1 (long one
+             * way, thin the others); a fault in the joint step would not. */
+            static u32 stretch_logged, stretch_wait;
+            float most = 1.35f, ax[3] = {0.f, 0.f, 0.f};
+            u32 bone = 0;
+            for (u32 i = 0; stretch_logged < 16u && !stretch_wait && i < req.num_mats && i < 128u; ++i) {
+                const u32 a = req.mat_addr[i];
+                if (!a || !source_vs_span(a, 112)) continue;
+                float mm[3][4], l[3];
+                memcpy(mm, gk_ee_base + a, sizeof mm);
+                for (int r = 0; r < 3; ++r) l[r] = sqrtf(mm[r][0] * mm[r][0] + mm[r][1] * mm[r][1] + mm[r][2] * mm[r][2]);
+                const float big = fmaxf(l[0], fmaxf(l[1], l[2]));
+                if (big > most) { most = big; bone = req.slot[i]; memcpy(ax, l, sizeof ax); }
+            }
+            if (ax[0] + ax[1] + ax[2] > 0.f) {
+                stretch_logged++;
+                stretch_wait = 5u;
+                const u32 a = gk_sym_value("*target*");
+                gk_logf("MERC Jak stretched: frame=%lu bone=%lu axes %.2f %.2f %.2f volume %.2f state=%s",
+                        (unsigned long)merc_stats.frames, (unsigned long)bone, ax[0], ax[1], ax[2], ax[0] * ax[1] * ax[2],
+                        source_vs_span(a, 76u) ? merc_state_name(a + 52u) : "?");
+            } else if (stretch_wait) stretch_wait--;
+        }
         if (is_hero || is_daxter) {
             /* (Daxter's too: run 5's bones-on test had him in pieces.)
              * Run 4 (O-fix): with Jak requested every frame he was not seen at

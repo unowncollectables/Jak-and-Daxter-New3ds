@@ -180,11 +180,30 @@ static void shadow_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
     bound_tex_id = -2;
     C3D_DepthTest(true, GPU_GREATER, GPU_WRITE_ALL);
     C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ZERO, GPU_ONE, GPU_ZERO);
-    if (shadow_stats.frames % 120u == 1u)
+    if (shadow_stats.frames % 120u == 1u) {
+        /* where the volumes are on the port's screen (x, y each -1..1), next
+           to MERC hero matrices' own range: run 6 could not say whether the
+           Geyser Rock shadow was missing or below the picture. The far ends,
+           under the ground, are the back faces' */
+        float lo[2][2] = {{1e30f, 1e30f}, {1e30f, 1e30f}}, hi[2][2] = {{-1e30f, -1e30f}, {-1e30f, -1e30f}};
+        for (u32 i = 0; i < n; ++i)
+            for (int k = 0; k < 3; ++k) {
+                const float *p = gk_shadow_tris[i].p[k];
+                const int f = gk_shadow_tris[i].back != 0;
+                const float w = clip.r[3].x * p[0] + clip.r[3].y * p[1] + clip.r[3].z * p[2] + clip.r[3].w;
+                if (!(w > 0.f)) continue;
+                for (int r = 0; r < 2; ++r) {
+                    const float s = (clip.r[r].x * p[0] + clip.r[r].y * p[1] + clip.r[r].z * p[2] + clip.r[r].w) / w;
+                    lo[f][r] = fminf(lo[f][r], s); hi[f][r] = fmaxf(hi[f][r], s);
+                }
+            }
+        gk_logf("SHADOW screen front x %.2f..%.2f y %.2f..%.2f back x %.2f..%.2f y %.2f..%.2f", lo[0][0], hi[0][0],
+                lo[0][1], hi[0][1], lo[1][0], hi[1][0], lo[1][1], hi[1][1]);
         gk_logf("SHADOW frames=%lu front=%lu back=%lu dropped=%lu bad_vertex=%lu kicks=%lu runs=%lu",
                 (unsigned long)shadow_stats.frames, (unsigned long)shadow_stats.front,
                 (unsigned long)shadow_stats.back, (unsigned long)shadow_stats.dropped,
                 (unsigned long)shadow_stats.bad_vertex, (unsigned long)shadow_stats.kicks,
                 (unsigned long)gk_shadow_runs);
+    }
 }
 #endif

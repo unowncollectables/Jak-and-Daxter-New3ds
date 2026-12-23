@@ -52,6 +52,11 @@ branch): without bones there is nothing to draw or to cast a shadow. No new buil
   Look for: no wedge with the shine on, Jak's face and body whole in jumps.
 - `MERC hero matrices` is logged for `eichar` and `sidekick-lod0`; both must have `zero=0 bad=0` (`flat` counts bones scaled to nothing,
   which is allowed); `JOINTS ... zero_scale=` says how often that happens.
+- `MERC no Jak:` (at most 24): a frame where the game did not ask for Jak, with his draw status, where the camera saw him and his state.
+  Run 6 had three such frames in 120 at the Beach. Send all of them.
+- `MERC Jak stretched:` (at most 16): his longest bone in a jump. Volume near 1 means the animation's own squash and stretch.
+- `SHADOW screen`: where the shadow volumes are, against Jak's own `screen` range. Shadows of anyone but Jak and Daxter need
+  characters in the level: run 6 had no request for any other character.
 - Draws use their own depth test (GEQUAL), so the shine on Jak's and Daxter's metal parts and on shiny scenery can show at all.
 - `SHADOW frames`: `front` and `back` both above 0, `dropped=0`, `bad_vertex=0`.
 - Pictures: Jak standing still at Geyser Rock in B (Jak), F, G and L (Jak with a shadow on the ground under him, moving with
