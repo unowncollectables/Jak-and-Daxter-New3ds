@@ -1389,6 +1389,7 @@ static bool source_render_world(float t)
         {
             gk_logf("SOURCE hot scene: drain prior GPU frame");
             C3D_FrameSync();
+            gpu_drain();
             gk_logf("SOURCE hot scene: prior GPU frame drained");
             source_hero_eye_begin(false); /* Do not carry a previous level eye pair. */
 #if JAK_BG3_BOTH

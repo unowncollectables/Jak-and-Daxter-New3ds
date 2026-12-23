@@ -150,7 +150,8 @@ static void bg3_gfx_init(void)
  * last, so whole textures from its end go there while VRAM has more than
  * BG3_VRAM_KEEP free, which stays for the sea's texture and the heat haze's
  * copy of the picture. The texels are the same; only where they lie differs.
- * Geyser Rock keeps its own use of VRAM (astra64953.inc). */
+ * Geyser Rock has its own use of VRAM (astra64953.inc), which it gives back
+ * when it unloads. */
 #ifndef JAK_BG3_VRAM
 #define JAK_BG3_VRAM JAK_BG3_BOTH
 #endif
@@ -617,6 +618,7 @@ static void bg3_second_update(const char *other, int core)
     static u32 refused_free;
     if (bg3_second.loaded && (!other || strcmp(bg3_second.name, other))) {
         C3D_FrameSync(); /* the last frame may still be drawing from it */
+        gpu_drain();
         gk_logf("BG3 %s: second level let go", bg3_second.name);
         bg3_unload_level(&bg3_second);
     }
