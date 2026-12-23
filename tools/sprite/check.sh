@@ -54,3 +54,7 @@ cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_GENERIC=1 -
 cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_SPRITE=1 -DJAK_SPRITE_DISTORT=1 -DJAK_WITNESS=0 \
   "$here/distort_capture_test.c" "$src/gs_ps2.c" -lm -o "$out/distort_capture_test"
 "$out/distort_capture_test"
+# the debug, debug-no-zbuf and subtitle buckets' draws kept with their bucket (JAK_DIRECT)
+cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_SPRITE=1 -DJAK_DIRECT=1 -DJAK_WITNESS=0 \
+  "$here/direct_capture_test.c" "$src/gs_ps2.c" -lm -o "$out/direct_capture_test"
+"$out/direct_capture_test"

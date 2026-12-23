@@ -113,7 +113,7 @@ typedef struct {
 	int xfer_on;
 	uint32_t xfer_x, xfer_y;
 	gs_frame* out;
-#if GS_RASTER
+#if GS_RASTER || (defined(JAK_DIRECT) && JAK_DIRECT)
 	uint64_t tex1;
 #endif
 #if (defined(JAK_OCEAN) && JAK_OCEAN) || (defined(JAK_GENERIC) && JAK_GENERIC)
@@ -132,6 +132,9 @@ static uint64_t prim_bits(void)
 	return gs.prmodecont ? gs.prim : ((gs.prim & 7u) | (gs.prmode & ~7ull));
 }
 
+#if defined(JAK_DIRECT) && JAK_DIRECT
+static int gs_bucket; /* defined with the bucket tags below */
+#endif
 static void draw_key_check(void)
 {
 	gs_frame* f = gs.out;
@@ -141,11 +144,19 @@ static void draw_key_check(void)
 	uint64_t alpha = abe ? gs.alpha : 0;
 	uint8_t zte = (uint8_t)((gs.test >> 16) & 1u);
 	uint16_t clamp = (uint16_t)(gs.clamp & 0xF);
+#if defined(JAK_DIRECT) && JAK_DIRECT
+	const uint8_t bucket = (uint8_t)(gs_bucket < 0 ? 255 : gs_bucket);
+	const uint8_t linear = (uint8_t)((gs.tex1 >> 5) & 1u);
+#endif
 	if (f->draws)
 	{
 		gs_draw* d = &f->draws_buf[f->draws - 1];
 		if (d->tex0 == tex0 && d->alpha == alpha && d->abe == abe && d->tme == tme &&
-		    d->zte == zte && d->fst == fst && d->clamp == clamp)
+		    d->zte == zte && d->fst == fst && d->clamp == clamp
+#if defined(JAK_DIRECT) && JAK_DIRECT
+		    && d->bucket == bucket && d->linear == linear
+#endif
+		    )
 			return;
 		if (d->count == 0)
 		{
@@ -167,6 +178,10 @@ static void draw_key_check(void)
 	d->zte = zte;
 	d->fst = fst;
 	d->clamp = clamp;
+#if defined(JAK_DIRECT) && JAK_DIRECT
+	d->bucket = bucket;
+	d->linear = linear;
+#endif
 }
 
 static void emit_vert(const gs_rawv* v, const gs_rawv* colsrc)
@@ -1094,7 +1109,7 @@ static void gs_write(uint32_t reg, uint64_t d)
 	case GS_XYZF3: vertex_kick((uint32_t)(d & 0xFFFF), (uint32_t)((d >> 16) & 0xFFFF), (uint32_t)((d >> 32) & 0xFFFFFF) << 8, 0); break;
 	case GS_XYZ3: vertex_kick((uint32_t)(d & 0xFFFF), (uint32_t)((d >> 16) & 0xFFFF), (uint32_t)(d >> 32), 0); break;
 	case GS_TEX0_1: gs.tex0 = d; break;
-#if GS_RASTER
+#if GS_RASTER || (defined(JAK_DIRECT) && JAK_DIRECT)
 	case 0x14: gs.tex1 = d; break; /* TEX1_1 */
 #endif
 #if (defined(JAK_OCEAN) && JAK_OCEAN) || (defined(JAK_GENERIC) && JAK_GENERIC)

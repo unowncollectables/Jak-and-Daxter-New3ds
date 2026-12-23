@@ -40,6 +40,10 @@ typedef struct {
 	uint64_t alpha;        /* ALPHA_1 when blending, else 0 */
 	uint8_t  abe, tme, zte, fst;
 	uint16_t clamp;        /* CLAMP_1 wms/wmt */
+#if defined(JAK_DIRECT) && JAK_DIRECT
+	uint8_t  bucket;       /* the chain bucket it was drawn from */
+	uint8_t  linear;       /* TEX1_1 MMAG */
+#endif
 } gs_draw;
 
 typedef struct {
@@ -162,7 +166,8 @@ void gs_set_display_fbp(uint32_t fbp);
 extern uint32_t gs_offscreen_prims;
 #endif
 #if (defined(JAK_SKY) && JAK_SKY) || (defined(JAK_SHADOW) && JAK_SHADOW) || (defined(JAK_OCEAN) && JAK_OCEAN) || \
-    (defined(JAK_GENERIC) && JAK_GENERIC) || (defined(JAK_SPRITE_DISTORT) && JAK_SPRITE_DISTORT)
+    (defined(JAK_GENERIC) && JAK_GENERIC) || (defined(JAK_SPRITE_DISTORT) && JAK_SPRITE_DISTORT) || \
+    (defined(JAK_DIRECT) && JAK_DIRECT)
 #define GS_BUCKET_TAGS 1
 /* The EE address of the frame's bucket tags (display-frame bucket-group),
  * so the chain walk knows which bucket each packet belongs to. */

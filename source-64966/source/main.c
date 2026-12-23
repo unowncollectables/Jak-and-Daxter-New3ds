@@ -7950,6 +7950,7 @@ static bool source_vs_span(u32 p,size_t n);
 static bool source_vs_span(u32 p,size_t n);
 static u32 source_vs_word(u32 p);
 #include "native-sprite.inc"
+#include "native-direct.inc"
 #endif
 #ifndef JAK_BG3_HUB
 #define JAK_BG3_HUB 0
@@ -8587,6 +8588,11 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
         /* The game's own sprite chunks, after everything else in the world
            (the sprite bucket comes after the world's), then its HUD sprites. */
         sprite_draw_frame(&projection,&modelView);
+#endif
+#if JAK_DIRECT
+        /* the game's HUD text, menus and subtitles (debug, debug-no-zbuf
+           and subtitle buckets), last, over everything */
+        direct_draw_frame();
 #endif
 		return;
 	}
