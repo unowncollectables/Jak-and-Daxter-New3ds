@@ -23,6 +23,13 @@ branch): without bones there is nothing to draw or to cast a shadow. No new buil
 
 - `MERC hero matrices`: `zero=0` (or only the first matrix or two), `on_screen` above 0 and a `largest axis` near 1.
 - `MERC request ... bucket=`: Jak and Daxter in a pris bucket (49, 52 or 55), so they are drawn after the shadows.
+- Run 5's bones-on test copy showed a pale wedge beside Jak and Daxter in pieces. Most likely cause (not logged there): its own bones step left out every joint the
+  old native maths refused (mostly joints under one scaled to nothing), so parts of Daxter hung on zero matrices at the camera. The
+  shine pass drew those stretched triangles (the wedge); the first pass lost them to a NaN colour. `JAK_JOINT_MATH` refuses none,
+  and now takes 1/0 as the PS2 does. To check it: `MERC hero matrices` is also logged for `sidekick-lod0`, and both must have
+  `zero=0 bad=0` (`flat` counts bones scaled to nothing, which is allowed); `JOINTS ... zero_scale=` says how often that happens.
+  No wedge, and Daxter whole on Jak's left shoulder.
+- Draws use their own depth test (GEQUAL), so the shine on Jak's and Daxter's metal parts and on shiny scenery can show at all.
 - `SHADOW frames`: `front` and `back` both above 0, `dropped=0`, `bad_vertex=0`.
 - Pictures: Jak standing still at Geyser Rock in B (Jak), F, G and L (Jak with a shadow on the ground under him, moving with
   him, and not darkened by it himself), and an enemy or villager with its shadow in O.

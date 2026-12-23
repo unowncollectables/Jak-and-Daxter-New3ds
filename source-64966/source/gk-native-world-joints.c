@@ -214,10 +214,19 @@ uint32_t gk_world_original_joints(uint32_t who)
 extern void gk_do_joint_math_arm(void);
 extern void gk_cspace_parented_transformq_arm(void);
 static struct {
-    uint32_t calls,joints,skipped,no_skel,no_fn,bad;
+    uint32_t calls,joints,skipped,no_skel,no_fn,bad,zero_scale;
     uint64_t ticks;
 } jm;
 static uint32_t jm_type_lift;
+/* The VU has no infinity: what would be one is its largest number. */
+static float ps2_clamp(float v)
+{
+    return v>3.40282347e38f?3.40282347e38f:v<-3.40282347e38f?-3.40282347e38f:v;
+}
+static float ps2_inverse(float v)
+{
+    return v==0.f?__builtin_copysignf(3.40282347e38f,v):ps2_clamp(1.f/v);
+}
 /* cspace<-parented-transformq-joint! (joint.gc is def-mips2c): the same
  * arithmetic as OpenGOAL's joint.cpp, compared with it on the host by
  * tools/mips2c-gk/joint_test.cpp. */
@@ -241,8 +250,15 @@ void gk_cspace_parented_transformq(uint32_t cs,uint32_t src)
     for(unsigned k=0;k<3u;++k){r[0][k]*=sx;r[1][k]*=sy;r[2][k]*=sz;}
     uint32_t pw;memcpy(&pw,p+19,4);
     if(pw){ /* the parent's scale is not passed on to this joint */
-        const float ix=1.f/p[16],iy=1.f/p[17],iz=1.f/p[18];
-        for(unsigned c=0;c<3u;++c){r[c][0]*=ix;r[c][1]*=iy;r[c][2]*=iz;}
+        /* An animation that scales a joint to nothing divides by zero here.
+         * The PS2's VU answers that with its largest number, which the
+         * parent's zero matrix then makes zero again, so the joints under it
+         * shrink into their parent. An infinity would make them NaN. */
+        if(p[16]==0.f||p[17]==0.f||p[18]==0.f)++jm.zero_scale;
+        const float ix=ps2_inverse(p[16]),iy=ps2_inverse(p[17]),iz=ps2_inverse(p[18]);
+        for(unsigned c=0;c<3u;++c){
+            r[c][0]=ps2_clamp(r[c][0]*ix);r[c][1]=ps2_clamp(r[c][1]*iy);r[c][2]=ps2_clamp(r[c][2]*iz);
+        }
     }
     float m[16];
     for(unsigned k=0;k<4u;++k){
@@ -339,9 +355,9 @@ uint32_t gk_do_joint_math(uint32_t who,uint32_t pp)
     }
     jm.ticks+=JOINT_TICK()-t0;
     if(jm.calls%4096u==1u)
-        gk_logf("JOINTS calls=%lu joints=%lu skipped=%lu no_skel=%lu no_fn=%lu bad=%lu us=%lu",
+        gk_logf("JOINTS calls=%lu joints=%lu skipped=%lu no_skel=%lu no_fn=%lu bad=%lu zero_scale=%lu us=%lu",
                 (unsigned long)jm.calls,(unsigned long)jm.joints,(unsigned long)jm.skipped,
-                (unsigned long)jm.no_skel,(unsigned long)jm.no_fn,(unsigned long)jm.bad,
+                (unsigned long)jm.no_skel,(unsigned long)jm.no_fn,(unsigned long)jm.bad,(unsigned long)jm.zero_scale,
                 (unsigned long)(jm.ticks/268u));
     return 0;
 }

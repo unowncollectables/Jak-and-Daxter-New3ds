@@ -216,7 +216,13 @@ static bool merc_upload_bones(const Bg3MercBatch *b, const u32 *addr_by_slot, in
         for (int r = 0; r < 3; ++r) {
             C3D_FVec *x = &u[j * 6 + r], *n = &u[j * 6 + 3 + r];
             x->x = m[0][r]; x->y = m[1][r]; x->z = m[2][r]; x->w = m[3][r];
-            n->x = m[4][r]; n->y = m[5][r]; n->z = m[6][r]; n->w = 0.f;
+            /* a bone scaled to nothing has no inverse: the PS2's largest
+             * number times zero is a zero normal (ambient light only), where
+             * 1/0 here made NaN, and a NaN colour drops the whole triangle */
+            n->x = isfinite(m[4][r]) ? m[4][r] : 0.f;
+            n->y = isfinite(m[5][r]) ? m[5][r] : 0.f;
+            n->z = isfinite(m[6][r]) ? m[6][r] : 0.f;
+            n->w = 0.f;
         }
     }
     return true;
@@ -547,6 +553,7 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
             continue;
         }
         const bool is_hero = !strncmp(req.name, "eichar", 6);
+        const bool is_daxter = !strncmp(req.name, "sidekick", 8);
         hero_req |= is_hero;
         const Bg3Level *L;
         const Bg3MercModel *m;
@@ -557,17 +564,18 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
         }
         memset(addr_by_slot, 0, sizeof addr_by_slot);
         for (u32 i = 0; i < req.num_mats; ++i) addr_by_slot[req.slot[i]] = req.mat_addr[i];
-        if (is_hero) {
-            /* Run 4 (O-fix): with Jak requested every frame he was not seen at
+        if (is_hero || is_daxter) {
+            /* (Daxter's too: run 5's bones-on test had him in pieces.)
+             * Run 4 (O-fix): with Jak requested every frame he was not seen at
              * Geyser Rock, though his batches were drawn. Where his skinning
              * matrices put him: each matrix's t-mtx column 3 is a bone's origin
              * in camera space (bones-mtx-calc-execute multiplies by
              * camera-rot), so clip * origin is where that bone lands on the
              * port's screen. A zero or wildly large matrix, or every origin
              * outside -1..1, says which part is wrong. */
-            static u32 hero_logged;
-            if (hero_logged++ % 120u == 0u) {
-                u32 zero = 0, bad = 0, inside = 0, behind = 0, n = 0;
+            static u32 hero_logged[2];
+            if (hero_logged[is_daxter]++ % 120u == 0u) {
+                u32 zero = 0, bad = 0, flat = 0, inside = 0, behind = 0, n = 0;
                 float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f}, scale_max = 0.f;
                 for (u32 i = 0; i < req.num_mats && i < 128u; ++i) {
                     const u32 a = req.mat_addr[i];
@@ -580,6 +588,10 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
                         for (int k = 0; k < 4; ++k) { fin &= isfinite(mm[r][k]); sum += fabsf(mm[r][k]); }
                     if (!fin) { bad++; continue; }
                     if (sum == 0.f) { zero++; continue; }
+                    float nn[3][4];
+                    memcpy(nn, gk_ee_base + a + 64u, sizeof nn);
+                    for (int r = 0; r < 3; ++r)
+                        if (!isfinite(nn[r][0] + nn[r][1] + nn[r][2])) { flat++; break; }
                     for (int r = 0; r < 3; ++r) sc = fmaxf(sc, sqrtf(mm[r][0] * mm[r][0] + mm[r][1] * mm[r][1] + mm[r][2] * mm[r][2]));
                     scale_max = fmaxf(scale_max, sc);
                     /* citro3d rows store w, z, y, x */
@@ -592,10 +604,10 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
                     for (int k = 0; k < 3; ++k) { nd[k] = cl[k] / cl[3]; lo[k] = fminf(lo[k], nd[k]); hi[k] = fmaxf(hi[k], nd[k]); }
                     inside += fabsf(nd[0]) <= 1.f && fabsf(nd[1]) <= 1.f;
                 }
-                gk_logf("MERC hero matrices frame=%lu %s mats=%lu zero=%lu bad=%lu behind=%lu on_screen=%lu of %lu "
+                gk_logf("MERC hero matrices frame=%lu %s mats=%lu zero=%lu bad=%lu flat=%lu behind=%lu on_screen=%lu of %lu "
                         "screen x %.2f..%.2f y %.2f..%.2f depth %.3f..%.3f largest axis %.3f",
                         (unsigned long)merc_stats.frames, req.name, (unsigned long)req.num_mats, (unsigned long)zero,
-                        (unsigned long)bad, (unsigned long)behind, (unsigned long)inside, (unsigned long)n,
+                        (unsigned long)bad, (unsigned long)flat, (unsigned long)behind, (unsigned long)inside, (unsigned long)n,
                         lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], scale_max);
             }
         }
