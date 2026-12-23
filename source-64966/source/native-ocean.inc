@@ -74,7 +74,24 @@ static struct {
 } ocean_stats;
 
 /* One MSCAL in an ocean bucket (called by gs_ps2.c in the chain walk). */
+#if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+/* Ticks in the three ocean programs (texture, mid, near), for the frame
+ * report; part of the chain walk's time. */
+static u64 ocean_perf[3];
+#endif
+static int ocean_vu1_hook_run(int bucket, uint32_t ofst, void *vu_mem, uint32_t prog, uint32_t top);
 static int ocean_vu1_hook(int bucket, uint32_t ofst, void *vu_mem, uint32_t prog, uint32_t top)
+{
+#if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+    const u64 t0 = svcGetSystemTick();
+    const int r = ocean_vu1_hook_run(bucket, ofst, vu_mem, prog, top);
+    ocean_perf[ofst == 0xC0u ? 0 : ofst == 0x76u ? 1 : 2] += svcGetSystemTick() - t0;
+    return r;
+#else
+    return ocean_vu1_hook_run(bucket, ofst, vu_mem, prog, top);
+#endif
+}
+static int ocean_vu1_hook_run(int bucket, uint32_t ofst, void *vu_mem, uint32_t prog, uint32_t top)
 {
     if (ofst == 0xC0u) { /* the ocean texture program */
         const int r = gk_ocean_tex_mscal(vu_mem, prog, top);

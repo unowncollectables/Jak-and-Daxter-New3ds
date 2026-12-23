@@ -2522,6 +2522,19 @@ int gs_decode_tex0(uint64_t t,uint32_t* d,uint32_t* w,uint32_t* h){return eye_de
 /* GOAL bridges                                                         */
 
 #ifndef GS_NO_GKLITE
+#if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+/* Time the game's send-gfx-dma-chain spends in the chain walk (the GS
+ * model, the VU1 models the walk calls, VRAM draws), summed until the
+ * frame report reads and clears it: the 3DS system tick, svc 0x28. */
+uint64_t gs_submit_ticks;
+static inline uint64_t gs_perf_now(void)
+{
+	register uint32_t lo __asm__("r0");
+	register uint32_t hi __asm__("r1");
+	__asm__ volatile("svc 0x28" : "=r"(lo), "=r"(hi) : : "memory");
+	return ((uint64_t)hi << 32) | lo;
+}
+#endif
 uint32_t bridge_send_gfx_dma_chain(uint32_t bank, uint32_t chain)
 {
 	(void)bank;
@@ -2535,9 +2548,15 @@ uint32_t bridge_send_gfx_dma_chain(uint32_t bank, uint32_t chain)
 			        (unsigned long)q[0], (unsigned long)q[1], (unsigned long)q[2], (unsigned long)q[3]);
 		}
 #endif
+#if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+	const uint64_t submit_t0 = gs_perf_now();
+#endif
 	eye_chain_begin();
 	gs_frame_submit(gk_ee_base, GK_EE_SIZE, chain, f);
 	eye_chain_end();
+#if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+	gs_submit_ticks += gs_perf_now() - submit_t0;
+#endif
 	frame_count++;
 	b84_close_batch();
 	b84_frame_rollup(); /* Build 84 lane 2: BATCHSTAT receipts (sampled) */

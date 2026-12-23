@@ -12284,11 +12284,25 @@ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
 #if JAK_MIPS2C
                 gk_m2c_perf_report(n);
 #endif
+                {
+                    extern uint64_t gs_submit_ticks;
+                    unsigned long long oc[3]={0,0,0};
+#if JAK_OCEAN
+                    for(unsigned i=0;i<3u;++i){oc[i]=ocean_perf[i]*1000000ULL/268123480ULL/n;ocean_perf[i]=0;}
+#endif
+                    gk_logf("GSPERF us per frame: chain_walk=%llu ocean_texture=%llu ocean_mid=%llu ocean_near=%llu",
+                            (unsigned long long)(gs_submit_ticks*1000000ULL/268123480ULL/n),oc[0],oc[1],oc[2]);
+                    gs_submit_ticks=0;
+                }
                 n=over=0;cadence=worst=cpu=audio=render=wait=blank=queue=tris=draws=words=0;
             }
         }else{
             n=over=0;cadence=worst=cpu=audio=render=wait=blank=queue=tris=draws=words=0;
             memset(source_tail_ticks,0,sizeof source_tail_ticks);
+            {extern uint64_t gs_submit_ticks;gs_submit_ticks=0;}
+#if JAK_OCEAN
+            memset(ocean_perf,0,sizeof ocean_perf);
+#endif
 #if JAK_MIPS2C
             gk_m2c_perf_clear();
 #endif
