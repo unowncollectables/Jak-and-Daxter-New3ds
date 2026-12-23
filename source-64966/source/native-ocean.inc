@@ -206,10 +206,258 @@ static void ocean_mip_level(u8 *d, u32 w, u32 h, const uint32_t *px, u32 i)
 }
 #endif
 
+#ifndef JAK_OCEAN_TEX_GPU
+#define JAK_OCEAN_TEX_GPU 0
+#endif
+#if JAK_OCEAN_TEX_GPU
+#if !JAK_OCEAN || !JAK_SPRITE
+#error JAK_OCEAN_TEX_GPU needs JAK_OCEAN and JAK_SPRITE
+#endif
+/* JAK_OCEAN_TEX_GPU: the ocean texture (the game's ocean texture program,
+ * 2048 triangles into a 128x128 page) drawn by the GPU into a texture, as
+ * OpenGOAL's own OceanTexture renderer draws it, in place of the VRAM
+ * model's pixel by pixel drawing on the CPU (run 4: 61 ms a frame). The
+ * GS state is the batch's own: MODULATE (vertex * texel / 128) or DECAL,
+ * TCC, TEX1 filter, CLAMP wrap, no blending, no depth. Positions are the
+ * window's 12.4 pixels less XYOFFSET; texture coordinates S/Q, T/Q with
+ * the clip w at 1/Q, so the GPU's perspective-correct interpolation gives
+ * the GS's per-pixel S/Q exactly (UV / 16 under FST). */
+typedef struct { float p[4]; float t[2]; u8 c[4]; } OtexVtx;
+static void ocean_texenv(bool tme, unsigned tfx, bool tcc);
+static C3D_Tex otex_rt[2][4];
+static C3D_RenderTarget *otex_target[2][4];
+static C3D_Tex otex_src[2][4];
+static bool otex_src_live[2][4];
+static u32 otex_rt_frame[2][4];
+static OtexVtx *otex_vb[2];
+static u32 otex_vb_cap[2];
+static bool ocean_snap_is_gpu[2][4]; /* what ocean_snapshot_tex last gave for that slot */
+#if JAK_OCEAN_MIPS
+#define OTEX_MAX_LEVELS 5 /* 128 down to 8 */
+static int otex_levels[2][4];
+static C3D_RenderTarget *otex_mip_target[2][4][OTEX_MAX_LEVELS];
+static OtexVtx *otex_quad;
+#endif
+static struct { u32 drawn, refused, checks; } otex_stats;
+/* the check: the CPU model's picture of a batch, compared with the GPU's
+ * two frames later (when that frame's GPU work is surely done) */
+static uint32_t otex_check_px[128 * 128];
+static int otex_check_par = -1, otex_check_snap = -1;
+static u32 otex_check_w, otex_check_h, otex_check_frame;
+
+static void otex_compare(void)
+{
+    if (otex_check_par < 0 || ocean_stats.frames < otex_check_frame + 2u) return;
+    const C3D_Tex *t = &otex_rt[otex_check_par][otex_check_snap];
+    GSPGPU_InvalidateDataCache(t->data, t->size);
+    const u8 *d = t->data;
+    const u32 w = otex_check_w, h = otex_check_h;
+    unsigned long long same = 0, flip = 0;
+    for (u32 y = 0; y < h; ++y)
+        for (u32 x = 0; x < w; ++x) {
+            const u32 at = 4u * (64u * ((y >> 3) * (w >> 3) + (x >> 3)) + sprite_morton(x, y));
+            const u32 g = (u32)d[at + 3] | ((u32)d[at + 2] << 8) | ((u32)d[at + 1] << 16) | ((u32)d[at] << 24);
+            const u32 a = otex_check_px[y * w + x], f = otex_check_px[(h - 1u - y) * w + x];
+            for (u32 k = 0; k < 32u; k += 8u) {
+                const int ga = (int)((g >> k) & 0xFFu);
+                same += (unsigned long long)abs(ga - (int)((a >> k) & 0xFFu));
+                flip += (unsigned long long)abs(ga - (int)((f >> k) & 0xFFu));
+            }
+        }
+    otex_stats.checks++;
+    gk_logf("OCEANGPU check %lux%lu mean channel difference against the CPU model: %.3f (upside down: %.3f)",
+            (unsigned long)w, (unsigned long)h, (double)same / (4.0 * w * h), (double)flip / (4.0 * w * h));
+    otex_check_par = -1;
+}
+
+static C3D_Tex *ocean_tex_gpu(int snap, u32 tbp_want)
+{
+    gs_otex_gpu g;
+    if (!gs_ocean_tex_gpu((uint32_t)snap, &g) || g.tbp != tbp_want) return NULL;
+    const unsigned par = ocean_stats.frames & 1u;
+    otex_compare();
+    if (otex_rt_frame[par][snap] == ocean_stats.frames && otex_target[par][snap]) return &otex_rt[par][snap];
+    /* the target: VRAM, the page's size; remade when the size changes */
+    C3D_Tex *rt = &otex_rt[par][snap];
+    if (otex_target[par][snap] && (rt->width != g.w || rt->height != g.h)) {
+        C3D_RenderTargetDelete(otex_target[par][snap]);
+#if JAK_OCEAN_MIPS
+        for (int i = 0; i < OTEX_MAX_LEVELS; ++i)
+            if (otex_mip_target[par][snap][i]) {
+                C3D_RenderTargetDelete(otex_mip_target[par][snap][i]);
+                otex_mip_target[par][snap][i] = NULL;
+            }
+#endif
+        C3D_TexDelete(rt);
+        otex_target[par][snap] = NULL;
+    }
+    if (!otex_target[par][snap]) {
+#if JAK_OCEAN_MIPS
+        /* with its levels down to 8x8, as ocean_snapshot_tex's */
+        int levels = 0;
+        while (levels + 1 < OTEX_MAX_LEVELS && (g.w >> (levels + 1)) >= 8u && (g.h >> (levels + 1)) >= 8u) ++levels;
+        const C3D_TexInitParams ip = {(u16)g.w, (u16)g.h, (u8)levels, GPU_RGBA8, GPU_TEX_2D, true};
+        if (!C3D_TexInitWithParams(rt, NULL, ip)) { otex_stats.refused++; return NULL; }
+        otex_levels[par][snap] = levels;
+#else
+        if (!C3D_TexInitVRAM(rt, (u16)g.w, (u16)g.h, GPU_RGBA8)) { otex_stats.refused++; return NULL; }
+#endif
+        otex_target[par][snap] = C3D_RenderTargetCreateFromTex(rt, GPU_TEXFACE_2D, 0, -1);
+        if (!otex_target[par][snap]) { C3D_TexDelete(rt); otex_stats.refused++; return NULL; }
+    }
+    /* the source, decoded when the batch's turn came in the chain */
+    C3D_Tex *src = &otex_src[par][snap];
+    if (otex_src_live[par][snap] && (src->width != g.tw || src->height != g.th)) {
+        C3D_TexDelete(src);
+        otex_src_live[par][snap] = false;
+    }
+    if (!otex_src_live[par][snap]) {
+        if (!C3D_TexInit(src, (u16)g.tw, (u16)g.th, GPU_RGBA8)) { otex_stats.refused++; return NULL; }
+        otex_src_live[par][snap] = true;
+    }
+    {
+        u8 *d = src->data;
+        for (u32 y = 0; y < g.th; ++y)
+            for (u32 x = 0; x < g.tw; ++x) {
+                const u32 v = g.src[y * g.tw + x];
+                const u32 at = 4u * (64u * ((y >> 3) * (g.tw >> 3) + (x >> 3)) + sprite_morton(x, y));
+                d[at] = (u8)(v >> 24); d[at + 1] = (u8)(v >> 16); d[at + 2] = (u8)(v >> 8); d[at + 3] = (u8)v;
+            }
+        C3D_TexFlush(src);
+    }
+    /* the triangles */
+    if (otex_vb_cap[par] < 3u * g.count) {
+        if (otex_vb[par]) linearFree(otex_vb[par]);
+        otex_vb[par] = linearAlloc(sizeof(OtexVtx) * 3u * g.count);
+        otex_vb_cap[par] = otex_vb[par] ? 3u * g.count : 0u;
+        if (!otex_vb[par]) { otex_stats.refused++; return NULL; }
+    }
+    OtexVtx *vb = otex_vb[par];
+    const float ox = (float)(g.xyoffset & 0xFFFFu), oy = (float)((g.xyoffset >> 32) & 0xFFFFu);
+    const bool fst = (g.prim >> 8) & 1u;
+    u32 out = 0;
+    for (u32 i = 0; i < g.count; ++i) {
+        const gs_otex_tri *t = &g.tris[i];
+        OtexVtx *o = vb + 3u * out;
+        bool ok = true;
+        for (int k = 0; k < 3; ++k) {
+            const gs_otex_vert *v = &t->v[k];
+            const float px = ((float)v->x - ox) / 16.f, py = ((float)v->y - oy) / 16.f;
+            float w = 1.f, s, tt;
+            if (fst) { s = (float)v->u / 16.f / (float)g.tw; tt = (float)v->v / 16.f / (float)g.th; }
+            else {
+                if (!(v->q > 0.f)) { ok = false; break; }
+                w = 1.f / v->q;
+                s = v->s / v->q; tt = v->t / v->q;
+            }
+            o[k].p[0] = (2.f * px / (float)g.w - 1.f) * w;
+            o[k].p[1] = (2.f * py / (float)g.h - 1.f) * w;
+            o[k].p[2] = 0.5f * w;
+            o[k].p[3] = w;
+            o[k].t[0] = s; o[k].t[1] = tt;
+            /* flat shading takes the last vertex's colour (otex_record
+               stored it so already) */
+            o[k].c[0] = v->r; o[k].c[1] = v->g; o[k].c[2] = v->b; o[k].c[3] = v->a;
+        }
+        if (ok) ++out;
+    }
+    if (!out) { otex_stats.refused++; return NULL; }
+    GSPGPU_FlushDataCache(vb, sizeof(OtexVtx) * 3u * out);
+
+    const C3D_AttrInfo saved_attrs = *C3D_GetAttrInfo();
+    const C3D_BufInfo saved_bufs = *C3D_GetBufInfo();
+    C3D_FrameDrawOn(otex_target[par][snap]);
+    C3D_BindProgram(&ocean_program);
+    C3D_AttrInfo *ai = C3D_GetAttrInfo();
+    AttrInfo_Init(ai);
+    AttrInfo_AddLoader(ai, 0, GPU_FLOAT, 4);
+    AttrInfo_AddLoader(ai, 1, GPU_FLOAT, 2);
+    AttrInfo_AddLoader(ai, 2, GPU_UNSIGNED_BYTE, 4);
+    AttrInfo_AddFixed(ai, 3);
+    C3D_FixedAttribSet(3, 1.f, 0.5f, 0.f, 0.f); /* no fog */
+    C3D_BufInfo *bi = C3D_GetBufInfo();
+    BufInfo_Init(bi);
+    BufInfo_Add(bi, vb, sizeof(OtexVtx), 3, 0x210);
+    const bool linear = (g.tex1 >> 5) & 1u;
+    C3D_TexSetFilter(src, linear ? GPU_LINEAR : GPU_NEAREST, linear ? GPU_LINEAR : GPU_NEAREST);
+    C3D_TexSetWrap(src, (g.clamp & 3u) ? GPU_CLAMP_TO_EDGE : GPU_REPEAT,
+                   ((g.clamp >> 2) & 3u) ? GPU_CLAMP_TO_EDGE : GPU_REPEAT);
+    C3D_TexBind(0, src);
+    ocean_texenv(true, (unsigned)((g.tex0 >> 35) & 3u), (g.tex0 >> 34) & 1u);
+    C3D_CullFace(GPU_CULL_NONE);
+    C3D_AlphaTest(false, GPU_ALWAYS, 0);
+    C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
+    C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ZERO, GPU_ONE, GPU_ZERO);
+    C3D_DrawArrays(GPU_TRIANGLES, 0, (int)(3u * out));
+#if JAK_OCEAN_MIPS
+    /* the levels as ocean_mip_level makes them: level i samples level 0
+       bilinearly at each of its texel centres (between four level-0
+       texels), alpha times max(0, 1 - 0.51 i) */
+    if (!otex_quad) {
+        otex_quad = linearAlloc(sizeof(OtexVtx) * 6u);
+        if (otex_quad) {
+            static const float cx[6] = {-1.f, 1.f, -1.f, 1.f, 1.f, -1.f}, cy[6] = {-1.f, -1.f, 1.f, -1.f, 1.f, 1.f};
+            for (int i = 0; i < 6; ++i) {
+                otex_quad[i].p[0] = cx[i]; otex_quad[i].p[1] = cy[i]; otex_quad[i].p[2] = 0.5f; otex_quad[i].p[3] = 1.f;
+                otex_quad[i].t[0] = (cx[i] + 1.f) * 0.5f; otex_quad[i].t[1] = (cy[i] + 1.f) * 0.5f;
+                otex_quad[i].c[0] = otex_quad[i].c[1] = otex_quad[i].c[2] = otex_quad[i].c[3] = 255;
+            }
+            GSPGPU_FlushDataCache(otex_quad, sizeof(OtexVtx) * 6u);
+        }
+    }
+    if (otex_quad && otex_levels[par][snap]) {
+        C3D_Tex level0 = *rt; /* a view of level 0 alone */
+        level0.maxLevel = 0;
+        C3D_TexSetFilter(&level0, GPU_LINEAR, GPU_LINEAR);
+        C3D_TexSetWrap(&level0, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
+        BufInfo_Init(bi);
+        BufInfo_Add(bi, otex_quad, sizeof(OtexVtx), 3, 0x210);
+        for (int i = 1; i <= otex_levels[par][snap]; ++i) {
+            if (!otex_mip_target[par][snap][i])
+                otex_mip_target[par][snap][i] = C3D_RenderTargetCreateFromTex(rt, GPU_TEXFACE_2D, i, -1);
+            if (!otex_mip_target[par][snap][i]) { otex_stats.refused++; break; }
+            C3D_FrameDrawOn(otex_mip_target[par][snap][i]);
+            C3D_TexBind(0, &level0);
+            float ai = 1.f - 0.51f * (float)i;
+            if (ai < 0.f) ai = 0.f;
+            C3D_TexEnv *e = C3D_GetTexEnv(0);
+            C3D_TexEnvInit(e);
+            C3D_TexEnvSrc(e, C3D_RGB, GPU_TEXTURE0, 0, 0);
+            C3D_TexEnvFunc(e, C3D_RGB, GPU_REPLACE);
+            C3D_TexEnvSrc(e, C3D_Alpha, GPU_TEXTURE0, GPU_CONSTANT, 0);
+            C3D_TexEnvFunc(e, C3D_Alpha, GPU_MODULATE);
+            C3D_TexEnvColor(e, (u32)(ai * 255.f + 0.5f) << 24);
+            C3D_TexEnvInit(C3D_GetTexEnv(1));
+            C3D_DrawArrays(GPU_TRIANGLES, 0, 6);
+        }
+    }
+#endif
+    /* back to the picture, with the caller's buffers */
+    C3D_FrameDrawOn(boot_target);
+    *C3D_GetAttrInfo() = saved_attrs;
+    *C3D_GetBufInfo() = saved_bufs;
+    otex_rt_frame[par][snap] = ocean_stats.frames;
+    otex_stats.drawn++;
+    if (g.check && otex_check_par < 0 && g.w * g.h <= 128u * 128u) {
+        memcpy(otex_check_px, g.check, 4u * g.w * g.h);
+        otex_check_par = (int)par; otex_check_snap = snap;
+        otex_check_w = g.w; otex_check_h = g.h; otex_check_frame = ocean_stats.frames;
+    }
+    return rt;
+}
+#endif
+
 /* The ocean's page as texture batch `snap` left it, as a PICA texture. */
 static C3D_Tex *ocean_snapshot_tex(int snap, u32 tbp_want)
 {
     if (snap < 0 || snap >= 4) return NULL;
+#if JAK_OCEAN_TEX_GPU
+    {
+        C3D_Tex *g = ocean_tex_gpu(snap, tbp_want);
+        ocean_snap_is_gpu[ocean_stats.frames & 1u][snap] = g != NULL;
+        if (g) return g;
+    }
+#endif
     u32 tbp = 0, w = 0, h = 0;
     const uint32_t *px = gs_ocean_snapshot((uint32_t)snap, &tbp, &w, &h);
     if (!px || tbp != tbp_want || w < 8u || h < 8u) return NULL;
@@ -422,7 +670,13 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
                      * OpenGOAL samples its ocean texture; unfiltered:
                      * level 0 only, as its GL_NEAREST */
                     const unsigned par = ocean_stats.frames & 1u;
-                    tx->maxLevel = linear ? (u8)ocean_snap_levels[par][st->snap] : 0;
+#if JAK_OCEAN_TEX_GPU
+                    const int lv = ocean_snap_is_gpu[par][st->snap] ? otex_levels[par][st->snap]
+                                                                   : ocean_snap_levels[par][st->snap];
+#else
+                    const int lv = ocean_snap_levels[par][st->snap];
+#endif
+                    tx->maxLevel = linear ? (u8)lv : 0;
                     C3D_TexSetFilterMipmap(tx, GPU_LINEAR);
                 }
 #endif
@@ -523,6 +777,11 @@ static bool ocean_skip_draw(int chunk, u32 draw)
 static void ocean_frame_log(void)
 {
     if (ocean_stats.frames % 120u != 1u) return;
+#if JAK_OCEAN_TEX_GPU
+    gk_logf("OCEANGPU batches gpu=%lu cpu=%lu drawn=%lu refused=%lu checks=%lu",
+            (unsigned long)gs_ocean_tex_gpu_batches, (unsigned long)gs_ocean_tex_cpu_batches,
+            (unsigned long)otex_stats.drawn, (unsigned long)otex_stats.refused, (unsigned long)otex_stats.checks);
+#endif
     gk_logf("OCEAN frames=%lu tex_runs=%lu tex_bad=%lu tex_grid=%lu batches=%lu tex_tris=%lu tex_px=%lu "
             "tex_unsupported=%lu tex_dropped=%lu screen_tris=%lu screen_dropped=%lu mscals=%lu mid=%lu near=%lu "
             "other=%lu kicks=%lu bad_kicks=%lu unknown_calls=%lu tris=%lu drawn=%lu runs=%lu bad_vertex=%lu "

@@ -256,6 +256,27 @@ extern gs_ocean_state gs_ocean_states[GS_MAX_OCEAN_STATES];
 extern uint32_t gs_ocean_tri_count, gs_ocean_state_count, gs_ocean_dropped, gs_ocean_mscals;
 extern uint32_t gs_ocean_tex_batches, gs_ocean_tex_tris, gs_ocean_tex_pixels, gs_ocean_tex_unsupported,
     gs_ocean_tex_dropped;
+#if defined(JAK_OCEAN_TEX_GPU) && JAK_OCEAN_TEX_GPU
+/* JAK_OCEAN_TEX_GPU: an ocean texture batch the port draws on the GPU in
+ * place of the VRAM model (native-ocean.inc). Its triangles as the chain
+ * gave them (window 12.4 positions before XYOFFSET, S T Q or UV, colour),
+ * its one GS state and its source texture decoded when the batch's turn
+ * came in the chain (RGBA8, tw x th). The page in the VRAM model is not
+ * drawn. */
+typedef struct { uint16_t x, y, u, v; float s, t, q; uint8_t r, g, b, a; } gs_otex_vert;
+typedef struct { gs_otex_vert v[3]; uint8_t state, gouraud, pad[2]; } gs_otex_tri;
+typedef struct {
+	const gs_otex_tri* tris;
+	uint32_t count;
+	uint64_t prim, tex0, tex1, clamp, xyoffset;
+	const uint32_t* src;    /* decoded source texture */
+	uint32_t tw, th;
+	uint32_t w, h, tbp;     /* the page as a texture: size and TBP */
+	const uint32_t* check;  /* the CPU model's own result for the same batch, while checking; else NULL */
+} gs_otex_gpu;
+int gs_ocean_tex_gpu(uint32_t batch, gs_otex_gpu* out);
+extern uint32_t gs_ocean_tex_gpu_batches, gs_ocean_tex_cpu_batches;
+#endif
 #endif
 /* VRAM the GS model draws textures from (lazily allocated). */
 uint8_t* gs_vram(void);

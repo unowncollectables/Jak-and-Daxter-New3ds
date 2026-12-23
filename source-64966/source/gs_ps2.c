@@ -610,8 +610,10 @@ void gs_display_reset(void)
  * the GS would have drawn them; then the page is decoded into the batch's
  * snapshot, which the ocean draws after it sample (the page is shared
  * with the eyes, which draw into it between the two ocean buckets). */
+#if !(defined(JAK_OCEAN_TEX_GPU) && JAK_OCEAN_TEX_GPU)
 typedef struct { uint16_t x, y, u, v; float s, t, q; uint8_t r, g, b, a; } gs_otex_vert;
 typedef struct { gs_otex_vert v[3]; uint8_t state, gouraud, pad[2]; } gs_otex_tri;
+#endif
 typedef struct { uint64_t frame, prim, tex0, tex1, clamp, alpha, test, scissor, xyoffset; } gs_otex_state;
 typedef struct { uint32_t first, count, after, seq, frame, scissor_w, scissor_h; int bucket; } gs_otex_batch;
 #define GS_MAX_OTEX_TRIS 4352
@@ -775,6 +777,44 @@ static void otex_raster(const gs_rs* r, const gs_otex_state* st, const gs_otex_t
 	}
 }
 
+#if defined(JAK_OCEAN_TEX_GPU) && JAK_OCEAN_TEX_GPU
+/* A batch the GPU can draw as the GS would: every triangle in one state,
+ * textured (DECAL or MODULATE), no blending, no alpha test, no depth test
+ * (ZTST always or off), FRAME_1 CT32 with no FBMSK, REPEAT or CLAMP wrap,
+ * a page and source of 8 to 1024 texels a side. Anything else stays with
+ * the VRAM model. */
+uint32_t gs_ocean_tex_gpu_batches, gs_ocean_tex_cpu_batches;
+static uint8_t gs_otex_gpu_ok[GS_MAX_OTEX_BATCHES];
+static uint32_t* gs_otex_gpu_src[GS_MAX_OTEX_BATCHES];
+static uint32_t gs_otex_gpu_src_px[GS_MAX_OTEX_BATCHES], gs_otex_gpu_tw[GS_MAX_OTEX_BATCHES],
+    gs_otex_gpu_th[GS_MAX_OTEX_BATCHES];
+/* The first batches the GPU takes are also drawn by the VRAM model, so the
+ * port can compare the two pictures (OCEANGPU check). */
+static uint32_t gs_otex_check_left = 2;
+static uint8_t gs_otex_checking[GS_MAX_OTEX_BATCHES];
+static int otex_gpu_eligible(const gs_otex_batch* b)
+{
+	if (!b->count) return 0;
+	const uint8_t s0 = gs_otex_tris[b->first].state;
+	for (uint32_t i = 1; i < b->count; i++)
+		if (gs_otex_tris[b->first + i].state != s0) return 0;
+	const gs_otex_state* st = &gs_otex_states[s0];
+	const uint64_t p = st->prim;
+	if (((p >> 4) & 1u) == 0u || ((p >> 6) & 1u) || (p & 7u) < 3u || (p & 7u) > 5u) return 0;
+	if (((st->test >> 16) & 1u) && ((st->test >> 17) & 3u) != 1u) return 0;
+	if (st->test & 1u) return 0;
+	if (((st->frame >> 24) & 0x3Fu) != 0u || (st->frame >> 32) != 0u) return 0;
+	if (((st->tex0 >> 35) & 3u) > 1u) return 0;
+	if ((st->clamp & 3u) > 1u || ((st->clamp >> 2) & 3u) > 1u) return 0;
+	const uint32_t tw = 1u << ((st->tex0 >> 26) & 0xF), th = 1u << ((st->tex0 >> 30) & 0xF);
+	if (tw < 8u || th < 8u || tw > 1024u || th > 1024u) return 0;
+	if (b->scissor_w < 8u || b->scissor_h < 8u || b->scissor_w > 128u || b->scissor_h > 128u ||
+	    (b->scissor_w & (b->scissor_w - 1u)) || (b->scissor_h & (b->scissor_h - 1u)))
+		return 0;
+	return 1;
+}
+#endif
+
 static void otex_batch_run(uint32_t bi)
 {
 	const gs_otex_batch* b = &gs_otex_batches[bi];
@@ -782,6 +822,38 @@ static void otex_batch_run(uint32_t bi)
 	rs_cache_epoch++; /* the source texture is decoded again for each batch */
 	gs_rs r;
 	int have = -1, ok = 0;
+#if defined(JAK_OCEAN_TEX_GPU) && JAK_OCEAN_TEX_GPU
+	gs_otex_gpu_ok[bi] = 0;
+	gs_otex_checking[bi] = 0;
+	if (otex_gpu_eligible(b))
+	{
+		const gs_otex_state* st = &gs_otex_states[gs_otex_tris[b->first].state];
+		if (rs_setup(&r, st->frame, st->prim, st->tex0, st->tex1, st->clamp, st->alpha, st->test, st->scissor, 1))
+		{
+			const uint32_t n = (uint32_t)r.tw * (uint32_t)r.th;
+			if (gs_otex_gpu_src_px[bi] < n)
+			{
+				free(gs_otex_gpu_src[bi]);
+				gs_otex_gpu_src[bi] = (uint32_t*)malloc(4u * n);
+				gs_otex_gpu_src_px[bi] = gs_otex_gpu_src[bi] ? n : 0u;
+			}
+			if (gs_otex_gpu_src[bi])
+			{
+				memcpy(gs_otex_gpu_src[bi], rs_src, 4u * n);
+				gs_otex_gpu_tw[bi] = (uint32_t)r.tw;
+				gs_otex_gpu_th[bi] = (uint32_t)r.th;
+				gs_otex_gpu_ok[bi] = 1;
+				gs_ocean_tex_gpu_batches++;
+				gs_ocean_snap_ok[bi] = 0;
+				gs_ocean_snap_tbp[bi] = (b->frame & 0x1FFu) * 32u;
+				if (!gs_otex_check_left) { gs_ocean_tex_tris += b->count; return; }
+				gs_otex_check_left--;
+				gs_otex_checking[bi] = 1; /* and the VRAM model as well, this once */
+			}
+		}
+	}
+	if (!gs_otex_gpu_ok[bi]) gs_ocean_tex_cpu_batches++;
+#endif
 	for (uint32_t i = 0; i < b->count; i++)
 	{
 		const gs_otex_tri* t = &gs_otex_tris[b->first + i];
@@ -810,6 +882,25 @@ static void otex_batch_run(uint32_t bi)
 	                       dw == (1u << lw) && dh == (1u << lh);
 	gs_ocean_snap_tbp[bi] = (b->frame & 0x1FFu) * 32u;
 }
+
+#if defined(JAK_OCEAN_TEX_GPU) && JAK_OCEAN_TEX_GPU
+int gs_ocean_tex_gpu(uint32_t batch, gs_otex_gpu* out)
+{
+	if (batch >= gs_otex_batch_n || batch >= gs_otex_batch_done || !gs_otex_gpu_ok[batch]) return 0;
+	const gs_otex_batch* b = &gs_otex_batches[batch];
+	const gs_otex_state* st = &gs_otex_states[gs_otex_tris[b->first].state];
+	out->tris = &gs_otex_tris[b->first];
+	out->count = b->count;
+	out->prim = st->prim; out->tex0 = st->tex0; out->tex1 = st->tex1; out->clamp = st->clamp;
+	out->xyoffset = st->xyoffset;
+	out->src = gs_otex_gpu_src[batch];
+	out->tw = gs_otex_gpu_tw[batch]; out->th = gs_otex_gpu_th[batch];
+	out->w = b->scissor_w; out->h = b->scissor_h;
+	out->tbp = (b->frame & 0x1FFu) * 32u;
+	out->check = gs_otex_checking[batch] && gs_ocean_snap_ok[batch] ? gs_ocean_snap_px[batch] : NULL;
+	return 1;
+}
+#endif
 
 const uint32_t* gs_ocean_snapshot(uint32_t batch, uint32_t* tbp, uint32_t* w, uint32_t* h)
 {
