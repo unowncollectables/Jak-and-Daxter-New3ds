@@ -1,8 +1,29 @@
 # PC run of the whole-game branch (Natespc, Azahar only)
 
-**Source commit to build:** the branch head (`9089209` or later; 17 builds) on `claude/jak-whole-game-renderer`,
+**Source commit to build:** the branch head (`bfd22ff` or later; 19 builds A to S) on `claude/jak-whole-game-renderer`,
 tree `source-64966`. If the branch head has moved past it, build this commit
 anyway unless this file says otherwise.
+
+**Changed after the fourth run (Dec 23, 17:06Z, `E:\jak-64966-run4\REPORT.md`).**
+Run 4 built `8082c0b` (with the gs_submits rename in its copy). These commits act on what it found, so the next run builds
+the branch head, with builds A to Q as below and two more:
+
+| Commit | Fixes or adds |
+|---|---|
+| `08609df` | the `gs_submits` clash that stopped E to Q compiling (the merc counter is now `gs_chain_sends`) |
+| `bf7ef66` | Jak's flicker: the draw tail reads the display's frame table 32 bytes apart (B onward); the sea now runs every frame |
+| `1514a40` | `JAK_ONE_SYMBOL` (off): one name, one symbol; the Beach's and Jungle's VIS strings load, so Jak is not held there |
+| `b2b5af4` | `JAK_OCEAN_TEX_GPU` (off): the ocean texture drawn by the GPU; `OCEANGPU check` compares it with the CPU model's |
+| `c566911` | `JAK_OPENING_GAME`: the opening's shots from the camera combiner while math-camera is empty (build Q's black opening) |
+
+| Build | Switches added | What it should show |
+|---|---|---|
+| R | L + `JAK_OCEAN_TEX_GPU=1` | L's picture with the sea texture from the GPU; `OCEANGPU check` near 0 the right way up; frame time well under L's |
+| S | O + `JAK_ONE_SYMBOL=1` | Jak leaves target-continue at the Beach and in Jungle (no `TARGET in target-continue` after the load), lit ground there |
+
+From this run, builds G to Q draw the sea every frame (the flicker fix), so without R's switch they are expected to be
+slower than in run 4. Lines to bring back as well: `OCEANGPU`, `SOURCE opening camera from the camera combiner`,
+`TARGET in target-continue`, `MERC` (`hero_bits`).
 
 **Changed after the third run (Dec 23, 15:44Z, `E:\jak-64966-run3\REPORT.md`).**
 Run 3 built `707d10b`. These commits act on what it found, so the next run
