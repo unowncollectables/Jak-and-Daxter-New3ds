@@ -279,20 +279,22 @@ static void source_bucket_group_step(void)
 #if JAK_SKY
 /* The sky part of real-main-draw-hook (drawable.gc), before its
  * update-time-of-day: with the sky renderer bit set in the enable mask, the
- * game's own render-sky-tng when the level's mood has a sky and the sky
+ * game's render-sky-tng (gk-native-sky-tng.c: the compiled game code lacks
+ * it) when the level's mood has a sky and the sky
  * textures were made (*sky-drawn*), otherwise the hook's screen-gradient
  * fill with the mood's erase colour; with the bit clear, the fill with the
  * display's clear colour. gs_ps2.c is told the choice, which native-sky.inc
  * draws. */
+bool gk_render_sky_tng(uint32_t pp);
 static void source_sky_step(uint32_t pp,uint32_t symtab)
 {
-    static uint32_t render,ctx_t,display_t;
-    if(!render){
-        render=gk_func_value("render-sky-tng");
+    (void)symtab;
+    static uint32_t ctx_t,display_t;
+    if(!ctx_t||!display_t){
         ctx_t=gk_type_offset("time-of-day-context");
         display_t=gk_type_offset("display");
     }
-    if(!render||!ctx_t||!display_t)return;
+    if(!ctx_t||!display_t)return;
     const uint32_t ctx=gk_sym_value("*time-of-day-context*"),disp=gk_sym_value("*display*");
     /* time-of-day-context: erase-color at layout 2088, sky at 2108;
        display: bg-clear-color at 760 */
@@ -304,8 +306,7 @@ static void source_sky_step(uint32_t pp,uint32_t symtab)
     }
     if(source_vs_word(ctx+2104u)!=GK_SYMTAB_OFF&&gk_sym_value("*sky-drawn*")!=GK_SYMTAB_OFF){
         gs_set_sky_choice(1u,0u);
-        const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
-        (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+render),gk_ee_base,pp,symtab,ctx);
+        (void)gk_render_sky_tng(pp);
     }else
         gs_set_sky_choice(2u,source_vs_word(ctx+2084u));
 }
