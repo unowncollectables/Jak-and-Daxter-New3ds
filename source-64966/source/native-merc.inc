@@ -316,6 +316,18 @@ static int merc_eye_texture(const char *model, u32 right)
 
 #endif
 
+/* Vertices for the next draws. citro3d sends the buffer setup to the GPU
+ * only after a fresh C3D_GetBufInfo: a kept pointer written after a draw
+ * changes nothing, and the next draw reads the previous vertices (runs 5 and
+ * 6: Daxter's shine drawn with Jak's vertices was the pale wedge, and
+ * blend-shape draws read the wrong part of the model). */
+static void merc_bind_verts(const void *verts)
+{
+    C3D_BufInfo *bi = C3D_GetBufInfo();
+    BufInfo_Init(bi);
+    BufInfo_Add(bi, verts, sizeof(Bg3MercVertex), 6, 0x543210);
+}
+
 /* One draw's batches with the vertex buffer that is bound. */
 static bool merc_draw_one(const Bg3Level *L, const Bg3MercModel *m, const Bg3MercDraw *d,
                           const Bg3MercRequest *req, const u32 *addr_by_slot, bool ignore_alpha,
@@ -428,7 +440,6 @@ static void emerc_draw_queued(const C3D_Mtx *clip, const float persp[4][4])
     C3D_TexEnvScale(te, C3D_Alpha, GPU_TEVSCALE_2);
     C3D_TexEnvInit(C3D_GetTexEnv(1));
     bound_tex_id = -1;
-    C3D_BufInfo *bi = C3D_GetBufInfo();
     static Bg3MercRequest req;
     u32 addr_by_slot[128];
     for (u32 i = 0; i < merc_envmap_count; ++i) {
@@ -453,8 +464,7 @@ static void emerc_draw_queued(const C3D_Mtx *clip, const float persp[4][4])
         bg3_apply_mode(mode);
         C3D_AlphaTest(false, GPU_ALWAYS, 0);
         const Bg3MercDraw *D = BG3_AT(L->file, Bg3MercDraw, m->draws);
-        BufInfo_Init(bi);
-        BufInfo_Add(bi, L->file + m->verts, sizeof(Bg3MercVertex), 6, 0x543210);
+        merc_bind_verts(L->file + m->verts);
         if (merc_envmap[i].blerc_at < 0) {
             for (u32 k = 0; k < ef->num_draws; ++k)
                 emerc_draw_one(L, m, D + ef->first_draw + k, mode, ef->envmap_tex, addr_by_slot);
@@ -462,9 +472,7 @@ static void emerc_draw_queued(const C3D_Mtx *clip, const float persp[4][4])
             const u32 fix0 = ef->first_draw + ef->num_draws;
             for (u32 k = 0; k < ef->num_fix_draws; ++k)
                 emerc_draw_one(L, m, D + fix0 + k, mode, ef->envmap_tex, addr_by_slot);
-            BufInfo_Init(bi);
-            BufInfo_Add(bi, merc_blerc_vb[merc_blerc_frame & 1u] + merc_envmap[i].blerc_at,
-                        sizeof(Bg3MercVertex), 6, 0x543210);
+            merc_bind_verts(merc_blerc_vb[merc_blerc_frame & 1u] + merc_envmap[i].blerc_at);
             for (u32 k = 0; k < ef->num_mod_draws; ++k)
                 emerc_draw_one(L, m, D + fix0 + ef->num_fix_draws + k, mode, ef->envmap_tex,
                                addr_by_slot);
@@ -634,9 +642,7 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
 
         const Bg3MercEffect *E = BG3_AT(L->file, Bg3MercEffect, m->effects);
         const Bg3MercDraw *D = BG3_AT(L->file, Bg3MercDraw, m->draws);
-        C3D_BufInfo *bi = C3D_GetBufInfo();
-        BufInfo_Init(bi);
-        BufInfo_Add(bi, L->file + m->verts, sizeof(Bg3MercVertex), 6, 0x543210);
+        merc_bind_verts(L->file + m->verts);
         bool any = false;
         for (u32 e = 0; e < m->num_effects && e < req.effect_count && e < 64; ++e) {
             if (!(req.enable_mask & (1ull << e))) continue;  /* mercneric draws it */
@@ -687,13 +693,11 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
             GSPGPU_FlushDataCache(region, sizeof(Bg3MercVertex) * ef->mod_num_verts);
             blerc_at = (s32)blerc_used;
             blerc_used += ef->mod_num_verts;
-            BufInfo_Init(bi);
-            BufInfo_Add(bi, region, sizeof(Bg3MercVertex), 6, 0x543210);
+            merc_bind_verts(region);
             for (u32 k = 0; k < ef->num_mod_draws; ++k)
                 any |= merc_draw_one(L, m, D + fix0 + ef->num_fix_draws + k, &req, addr_by_slot,
                                      ignore_alpha, fade, fade_a);
-            BufInfo_Init(bi);
-            BufInfo_Add(bi, L->file + m->verts, sizeof(Bg3MercVertex), 6, 0x543210);
+            merc_bind_verts(L->file + m->verts);
             if (want_envmap) merc_queue_envmap(q, e, blerc_at);
         }
         merc_stats.drawn_models += any;

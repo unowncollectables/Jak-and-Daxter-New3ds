@@ -1014,10 +1014,12 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const Bg3View *v,
             C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, bg3_u_view, view);
             bg3_alpha_max = 0;
             bg3_ground_scale(255);
+            ai = C3D_GetAttrInfo(); /* again: citro3d sends state only after a fresh get */
             AttrInfo_Init(ai);
             AttrInfo_AddLoader(ai, 0, GPU_FLOAT, 3);
             AttrInfo_AddLoader(ai, 1, GPU_SHORT, 2);
             AttrInfo_AddLoader(ai, 2, GPU_UNSIGNED_BYTE, 4);
+            env = C3D_GetTexEnv(0);
             C3D_TexEnvInit(env);
             C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
             C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);

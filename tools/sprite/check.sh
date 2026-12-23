@@ -6,6 +6,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 src=$here/../../source-64966/source
 out=$here/build
 mkdir -p "$out"
+# no GPU state set up again through a kept citro3d pointer
+python3 "$here/citro_state_check.py" "$src"
 cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_SPRITE=1 -DJAK_MERC=1 -DJAK_WITNESS=0 \
   "$here/vif_capture_test.c" "$src/gs_ps2.c" -o "$out/vif_capture_test"
 "$out/vif_capture_test"

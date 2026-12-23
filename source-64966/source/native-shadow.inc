@@ -169,6 +169,7 @@ static void shadow_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
     C3D_BindProgram(&program);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uLoc_projection, proj);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, uLoc_modelView, view);
+    e = C3D_GetTexEnv(0); /* again: citro3d sends it only after a fresh get */
     C3D_TexEnvInit(e);
     C3D_TexEnvSrc(e, C3D_Both, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
     C3D_TexEnvFunc(e, C3D_Both, GPU_MODULATE);
