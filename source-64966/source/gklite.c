@@ -1425,6 +1425,19 @@ static const char* gk_sym_name_for_cell(uint32_t cell)
 	return NULL;
 }
 
+/* A symbol's name from its value (the EE offset of its cell), for logs:
+ * "#f" for the symbol table base, "?" for a value that is no symbol. */
+const char* gk_symbol_name(uint32_t v)
+{
+	if (v == GK_SYMTAB_OFF) return "#f";
+	if (v < GK_SYMTAB_OFF || (v - GK_SYMTAB_OFF) % GK_SYM_SLOT) return "?";
+	const uint32_t slot = (v - GK_SYMTAB_OFF) / GK_SYM_SLOT;
+	if (slot >= GK_SYM_RESERVED && slot - GK_SYM_RESERVED < GK_SYM_COUNT)
+		return gk_sym_names[slot - GK_SYM_RESERVED];
+	const char* d = gk_sym_name_for_cell(v);
+	return d ? d : "?";
+}
+
 static void statics_build(void)
 {
 	uint32_t n = (uint32_t)(gk_static_image_end - gk_static_image);

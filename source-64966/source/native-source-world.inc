@@ -1183,6 +1183,37 @@ static u32 source_camera_level(u32 own)
     return own;
 }
 #endif
+/* Which levels the game holds and in what state, logged whenever that
+ * changes: name and status of each *level* entry, *game-info* mode and
+ * the level Jak is in. For the title (stand-in 1: title with village1
+ * loaded but not displayed at title-start), the opening's Misty shots and
+ * the Beach, it says what the game itself would draw at each point. */
+static void source_level_census(void)
+{
+    static u32 last[3][2],last_n,last_mode,last_jak;
+    const u32 group=gk_sym_value("*level*"),lt=gk_type_offset("level");
+    if(!lt||!source_vs_span(group,4u))return;
+    const u32 n=source_vs_word(group);
+    if(n>3u)return;
+    const u32 info=gk_sym_value("*game-info*"),actor=gk_sym_value("*target*");
+    const u32 mode=source_vs_span(info,4u)?source_vs_word(info):0u;
+    const u32 jak=source_vs_span(actor,476u)?source_vs_word(actor+472u):0u;
+    u32 now[3][2]={{0}};
+    bool same=n==last_n&&mode==last_mode&&jak==last_jak;
+    for(u32 j=0;j<n;++j){
+        const u32 lv=group+0x60u+0xa30u*j;
+        if(source_vs_span(lv,20u)&&source_vs_word(lv-4u)==lt){now[j][0]=source_vs_word(lv);now[j][1]=source_vs_word(lv+16u);}
+        same&=now[j][0]==last[j][0]&&now[j][1]==last[j][1];
+    }
+    if(same)return;
+    memcpy(last,now,sizeof last);last_n=n;last_mode=mode;last_jak=jak;
+    char line[300];
+    int k=snprintf(line,sizeof line,"LEVELS mode=%s jak=%08lx",gk_symbol_name(mode),(unsigned long)jak);
+    for(u32 j=0;j<n&&k>0&&k<(int)sizeof line;++j)
+        k+=snprintf(line+k,sizeof line-(size_t)k," [%lu %08lx %s %s]",(unsigned long)j,
+                    (unsigned long)(group+0x60u+0xa30u*j),gk_symbol_name(now[j][0]),gk_symbol_name(now[j][1]));
+    gk_logf("%s",line);
+}
 /* Jak held in the game's target-continue state (target-death.gc), which
  * waits after a load for each continue level to turn active and then,
  * while the level has vis data and *level* vis? is set, for its

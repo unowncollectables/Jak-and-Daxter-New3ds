@@ -12246,6 +12246,7 @@ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
         extern bool gk_source_journal_prompt_active(void);
         const float film_time=(float)frames/60.0f;
         source_d2_async_reap(false);
+    source_level_census();
 #if JAK_OPENING_GAME
     /* Stand-in 4: the opening's shots from the game itself (its camera,
        its actors, the levels' own ground) through the general path, in
