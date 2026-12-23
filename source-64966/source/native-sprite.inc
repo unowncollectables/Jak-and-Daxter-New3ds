@@ -598,10 +598,11 @@ static void sprite_distort_draw(const C3D_Mtx *clip, float ox, float oy, u32 fra
     /* the picture so far into the copy: finish the queued drawing, then a
        texture copy of the colour buffer (rows of 8-pixel tiles, padded
        from the buffer's width to the copy's 256) */
-    C3D_FrameSplit(0);
     const u32 row = fb->width * 8u * 4u;
-    GX_TextureCopy((u32 *)fb->colorBuf, GX_BUFFER_DIM(row >> 4, 0), (u32 *)distort_fb.data,
-                   GX_BUFFER_DIM(row >> 4, (256u * 8u * 4u - row) >> 4), row * (fb->height / 8u), 8);
+    /* in a frame this is citro3d's split, then the copy queued after it */
+    C3D_SyncTextureCopy((u32 *)fb->colorBuf, GX_BUFFER_DIM(row >> 4, 0), (u32 *)distort_fb.data,
+                        GX_BUFFER_DIM(row >> 4, (256u * 8u * 4u - row) >> 4), row * (fb->height / 8u),
+                        GX_TRANSFER_RAW_COPY(1));
     distort_stats.copies++;
     GSPGPU_FlushDataCache(vb, nv * sizeof(SpriteVtx));
     GSPGPU_FlushDataCache(ib, ni * sizeof(u16));
