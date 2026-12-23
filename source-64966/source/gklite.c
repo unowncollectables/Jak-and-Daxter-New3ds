@@ -129,6 +129,15 @@ void gk_logf(const char* fmt, ...)
 int gk_quiet = 0;
 uint32_t gk_quiet_count = 0;
 
+/* The type objects a live object can have: the slice's own, and with the
+ * levels' own code those its files define, which take the slots after them. */
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+#include "gk-level-code.h"
+#define GK_TYPE_BOUND (GK_TYPE_REGION / GK_TYPE_OBJSZ)
+#else
+#define GK_TYPE_BOUND GK_TYPE_COUNT
+#endif
+
 /* ---------------- symbol table ---------------- */
 
 static uint32_t* sym_cell(int idx)
@@ -195,9 +204,28 @@ int gk_sym_index(const char* name)
 static uint32_t symstr_cur, symstr_overflow;
 void gk_symstr_set(uint32_t cell_off, const char* name)
 {
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+	if (!gk_is_symbol_cell(cell_off) || !name)
+#else
 	if (cell_off < GK_SYMTAB_OFF || cell_off >= GK_SYMTAB_END || !name)
+#endif
 		return;
 	uint32_t len = (uint32_t)strlen(name);
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+	if (cell_off >= GK_SYM2_OFF)
+	{
+		static uint32_t next = GK_SYM2_STR_OFF;
+		const uint32_t at = next + 4u, end = (at + GK_STR_CHARS + len + 1u + 15u) & ~15u;
+		if (end > GK_SYM2_STR_END) { symstr_overflow++; return; }
+		*(uint32_t*)(gk_ee_base + next) = gk_type_offset("string");
+		*(uint32_t*)(gk_ee_base + at + GK_STR_LEN) = len;
+		memcpy(gk_ee_base + at + GK_STR_CHARS, name, len + 1u);
+		*(uint32_t*)(gk_ee_base + cell_off - 4u) = gk_type_offset("symbol");
+		*(uint32_t*)(gk_ee_base + cell_off + GK_SYMSTR_DELTA) = at;
+		next = end;
+		return;
+	}
+#endif
 	uint32_t hdr = (symstr_cur + 15u) & ~15u;            /* type word, 16-aligned */
 	uint32_t need = 4u + GK_STR_CHARS + len + 1u;
 	if (hdr + need > GK_SYMSTR_STR_END) { symstr_overflow++; return; }
@@ -553,7 +581,7 @@ static uint32_t new_object_sized(uint32_t type_off,uint32_t req,uint32_t allocat
 		memcpy(&cur,gk_ee_base+owner+84u,4);
 		static uint32_t process;
 		if(!process)process=gk_type_offset("process");
-		if(process&&kind>=GK_TYPE_OFF&&kind<GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ&&
+		if(process&&kind>=GK_TYPE_OFF&&kind<GK_TYPE_OFF+GK_TYPE_BOUND*GK_TYPE_OBJSZ&&
 		   !( (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ )&&type_is_a(kind,process)&&
 		   base>=owner+88u&&base<=cur&&cur<=top&&top<=GK_EE_SIZE)
 		{
@@ -726,7 +754,7 @@ uint32_t gk_qa_report_fg_primitive(uint32_t prim,uint32_t cache,uint32_t pp,uint
 	if(i==count&&count<16u){seen[count++]=tag;report=true;}
 	if(report){
 		const char *name="?";
-		if(tag>=GK_TYPE_OFF&&tag<GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ&&!( (tag-GK_TYPE_OFF)%GK_TYPE_OBJSZ ))
+		if(tag>=GK_TYPE_OFF&&tag<GK_TYPE_OFF+GK_TYPE_BOUND*GK_TYPE_OBJSZ&&!( (tag-GK_TYPE_OFF)%GK_TYPE_OBJSZ ))
 			name=gk_type_names[(tag-GK_TYPE_OFF)/GK_TYPE_OBJSZ];
 		gk_logf("QA FG illegal primitive count=%lu obj=%lx type=%s:%lx shape=%lx cache=%lx pp=%lx caller=%lx core=%lx/%lx",
 		    (unsigned long)calls,(unsigned long)prim,name,(unsigned long)tag,
@@ -748,7 +776,7 @@ static void gk_source_entity_deactivate_handler(uint32_t proc,uint32_t ent)
     const uint32_t kind=source_actor_word(ent-4u), actor=gk_type_offset("entity-actor");
     const uint32_t link=source_actor_word(ent+20u);
     if(!actor||!source_actor_span(ent,56u)||!source_actor_span(link,64u)||
-       kind<GK_TYPE_OFF||kind>=GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ||
+       kind<GK_TYPE_OFF||kind>=GK_TYPE_OFF+GK_TYPE_BOUND*GK_TYPE_OBJSZ||
        (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ||!type_is_a(kind,actor))return;
     if(gk_entity_unlink_process(gk_ee_base+link,64u,ent,proc,GK_SYMTAB_OFF)){
         /* A repaired stale entity link may point at a healthy process
@@ -785,7 +813,7 @@ uint32_t gk_source_actor_deactivate(uint32_t proc,uint32_t ent)
 		for(unsigned depth=0;depth<32u;++depth)
 		{
 			if(!process||!type||kind<GK_TYPE_OFF||
-			   kind>=GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ||
+			   kind>=GK_TYPE_OFF+GK_TYPE_BOUND*GK_TYPE_OBJSZ||
 			   (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ||
 			   source_actor_word(kind-4u)!=type||!type_is_a(kind,process))break;
 			const char *class_name=gk_type_names[(kind-GK_TYPE_OFF)/GK_TYPE_OBJSZ];
@@ -815,7 +843,7 @@ void gk_source_crate_layout_probe(uint32_t proc,uint32_t ent,unsigned phase)
 	const uint32_t kind=source_actor_word(proc-4u);
 	if(reports>=48u||!crate||!source_actor_span(proc,256u)||
 	   !source_actor_span(ent,56u)||source_actor_word(proc+48u)!=ent||
-	   kind<GK_TYPE_OFF||kind>=GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ||
+	   kind<GK_TYPE_OFF||kind>=GK_TYPE_OFF+GK_TYPE_BOUND*GK_TYPE_OBJSZ||
 	   (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ||!type_is_a(kind,crate))return;
 	const uint32_t holder=source_actor_word(proc+20u);
 	if(!source_actor_span(holder,12u)||source_actor_word(holder)!=proc)return;
@@ -953,16 +981,28 @@ uint32_t gk_source_scope_beach_actor_births(uint32_t level)
 static uint32_t source_refused_births;
 extern const char *gk_dgo_type_name(uint32_t off);
 
+static const char *source_actor_type_name(uint32_t kind)
+{
+    return kind>=GK_TYPE_OFF&&kind<GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ?
+        gk_type_names[(kind-GK_TYPE_OFF)/GK_TYPE_OBJSZ]:gk_dgo_type_name(kind);
+}
+
 /* The compiled init-from-entity! this type would run, or 0. */
 static const char *source_actor_initializer(uint32_t kind)
 {
-    static const char *known[GK_TYPE_COUNT];
-    static uint32_t known_init[GK_TYPE_COUNT];
+    static const char *known[GK_TYPE_BOUND];
+    static uint32_t known_init[GK_TYPE_BOUND];
     static const char prefix[]="(method init-from-entity! ";
-    if(kind<GK_TYPE_OFF||kind>=GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ||
+    if(kind<GK_TYPE_OFF||kind>=GK_TYPE_OFF+GK_TYPE_BOUND*GK_TYPE_OBJSZ||
        (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ||!type_is_a(kind,gk_type_offset("process")))return 0;
     const uint32_t index=(kind-GK_TYPE_OFF)/GK_TYPE_OBJSZ,init=type_obj(kind)->methods[11];
     if(!init)return 0;
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+    /* A level file's function lies on the level heap and carries GOAL's own
+     * function tag, which is what valid? looks for. */
+    if(init>=GK_GLOBAL_OFF&&init<GK_LEVEL_CODE_OFF&&source_actor_word(init-4u)==gk_type_offset("function"))
+        return "(the level's own init-from-entity!)";
+#endif
     if(known_init[index]!=init){
         const uint32_t addr=(uint32_t)(uintptr_t)gk_ee_base+init;
         known_init[index]=init;
@@ -1013,8 +1053,7 @@ static bool source_level_actor_compiled(uint32_t entity)
     if(count<256u){
         told[count++]=kind;
         gk_logf("SOURCE actor type not in this build: %s (%s, first AID %lu); it stays out",
-                kind>=GK_TYPE_OFF&&kind<GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ?
-                    gk_type_names[(kind-GK_TYPE_OFF)/GK_TYPE_OBJSZ]:gk_dgo_type_name(kind),
+                source_actor_type_name(kind),
                 gk_symbol_name(local),
                 (unsigned long)source_actor_word(entity+44));
     }
@@ -1078,7 +1117,7 @@ uint32_t gk_source_training_valid_actor(uint32_t kind,uint32_t proc,uint32_t ent
 	const uint32_t et=gk_type_offset("entity-actor"),lv=gk_type_offset("level");
 	const int train=gk_sym_index("training"),beach=gk_sym_index("beach"),active=gk_sym_index("active");
 	if(!process||!type||!et||!lv||train<0||beach<0||active<0||
-	   kind<GK_TYPE_OFF||kind>=GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ||
+	   kind<GK_TYPE_OFF||kind>=GK_TYPE_OFF+GK_TYPE_BOUND*GK_TYPE_OBJSZ||
 	   (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ||source_actor_word(kind-4)!=type||
 	   !type_is_a(kind,process)||!source_actor_span(proc,112)||
 	   source_actor_word(proc-4)!=kind||!source_actor_span(entity,56)||
@@ -1100,14 +1139,14 @@ uint32_t gk_source_training_valid_actor(uint32_t kind,uint32_t proc,uint32_t ent
 	{
 		const char *name=source_actor_word(entity+52)==kind?source_actor_initializer(kind):0;
 		if(!name)return 0;
-		static uint8_t seen[GK_TYPE_COUNT];
+		static uint8_t seen[GK_TYPE_BOUND];
 		uint8_t *n=&seen[(kind-GK_TYPE_OFF)/GK_TYPE_OBJSZ];
 		if(*n<4u)
 		{
 			++*n;
-			gk_logf("SOURCE level actor born: %s AID=%lu %s proc=%lx%s",gk_symbol_name(local),
-			        (unsigned long)source_actor_word(entity+44),name,(unsigned long)proc,
-			        *n==4u?" (no more of this type logged)":"");
+			gk_logf("SOURCE level actor born: %s AID=%lu %s %s proc=%lx%s",gk_symbol_name(local),
+			        (unsigned long)source_actor_word(entity+44),source_actor_type_name(kind),name,
+			        (unsigned long)proc,*n==4u?" (no more of this type logged)":"");
 		}
 		return 1;
 	}
@@ -1118,6 +1157,10 @@ uint32_t gk_source_training_valid_actor(uint32_t kind,uint32_t proc,uint32_t ent
 	    kind!=source_beach_birth_types[2])))return 0;
 	const uint32_t init=type_obj(kind)->methods[11];
 	if(!init)return 0;
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+	/* Geyser Rock's own doors, pontoons and water, from its own file */
+	if(init>=GK_GLOBAL_OFF&&init<GK_LEVEL_CODE_OFF&&source_actor_initializer(kind))return 1;
+#endif
 	const uint32_t addr=(uint32_t)(uintptr_t)gk_ee_base+init;
 	const char prefix[]="(method init-from-entity! ";
 	for(int i=0;i<GK_FUNC_COUNT;++i)
@@ -1146,7 +1189,7 @@ uint32_t gk_source_hud_handle(uint32_t slot,uint32_t pid)
 	if(!source_actor_span(p,40)||source_actor_word(p+20)!=slot||
 	   source_actor_word(p+36)!=pid)return GK_SYMTAB_OFF;
 	const uint32_t k=source_actor_word(p-4);
-	if(k<GK_TYPE_OFF||k>=GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ||
+	if(k<GK_TYPE_OFF||k>=GK_TYPE_OFF+GK_TYPE_BOUND*GK_TYPE_OBJSZ||
 	   (k-GK_TYPE_OFF)%GK_TYPE_OBJSZ||source_actor_word(k-4)!=type||!type_is_a(k,hud))
 		return GK_SYMTAB_OFF;
 	return p;
@@ -1164,7 +1207,7 @@ uint32_t gk_source_money_process_handle(uint32_t slot,uint32_t pid)
        source_actor_word(p+36u)!=pid)return GK_SYMTAB_OFF;
     const uint32_t kind=source_actor_word(p-4u);
     const uint32_t type=gk_type_offset("type"),process=gk_type_offset("process");
-    if(!type||!process||kind<GK_TYPE_OFF||kind>=GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ||
+    if(!type||!process||kind<GK_TYPE_OFF||kind>=GK_TYPE_OFF+GK_TYPE_BOUND*GK_TYPE_OBJSZ||
        (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ||source_actor_word(kind-4u)!=type||
        !type_is_a(kind,process))return GK_SYMTAB_OFF;
     return p;
@@ -1467,7 +1510,13 @@ static uint32_t statics_bytes;
 _Static_assert(GK_TYPE_COUNT * GK_TYPE_OBJSZ <= GK_TYPE_REGION, "type region overflow");
 _Static_assert(GK_SYMTAB_OFF + (GK_SYM_RESERVED + GK_SYM_COUNT) * GK_SYM_SLOT <= GK_SYMTAB_END, "symtab overflow");
 _Static_assert(GK_STATIC_OFF + GK_STATIC_REGION <= GK_TYPE_OFF, "statics overlap types");
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+_Static_assert(GK_STATIC_OFF + GK_STATIC_REGION <= GK_SYM2_STR_OFF && GK_SYM2_STR_END <= GK_COMMON_OFF, "level symbol names overlap");
+_Static_assert(GK_SYM2_END < GK_TYPE_OFF && GK_TYPE_OFF + GK_TYPE_REGION <= GK_SYM2_OFF + GK_SYMSTR_DELTA, "level symbols, types and name table overlap");
+_Static_assert(GK_SYM2_END + GK_SYMSTR_DELTA <= GK_SCRATCH_OFF, "level symbol names reach the scratchpad");
+#else
 _Static_assert(GK_TYPE_OFF + GK_TYPE_REGION <= GK_COMMON_OFF, "types overlap common heap");
+#endif
 _Static_assert(GK_COMMON_OFF + GK_COMMON_SIZE <= GK_POOL_OFF, "common overlaps pools");
 _Static_assert(GK_COMMON_OFF + GK_COMMON_SIZE <= GK_SYMSTR_STR_OFF, "common overlaps symbol names");
 _Static_assert(GK_SYMTAB_END + GK_SYMSTR_DELTA <= GK_POOL_OFF, "symbol-name table overlaps pools");
@@ -1548,16 +1597,32 @@ static const char* gk_sym_name_for_cell(uint32_t cell)
 	return NULL;
 }
 
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+/* The name a loader-interned symbol was given (gk_symstr_set), or NULL. */
+static const char* gk_symbol_string(uint32_t v)
+{
+	if (!gk_is_symbol_cell(v)) return NULL;
+	const uint32_t s = *(const uint32_t*)(gk_ee_base + v + GK_SYMSTR_DELTA);
+	return s ? (const char*)(gk_ee_base + s + GK_STR_CHARS) : NULL;
+}
+#endif
+
 /* A symbol's name from its value (the EE offset of its cell), for logs:
  * "#f" for the symbol table base, "?" for a value that is no symbol. */
 const char* gk_symbol_name(uint32_t v)
 {
 	if (v == GK_SYMTAB_OFF) return "#f";
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+	if (v >= GK_SYMTAB_END) { const char* s = gk_symbol_string(v); return s ? s : "?"; }
+#endif
 	if (v < GK_SYMTAB_OFF || (v - GK_SYMTAB_OFF) % GK_SYM_SLOT) return "?";
 	const uint32_t slot = (v - GK_SYMTAB_OFF) / GK_SYM_SLOT;
 	if (slot >= GK_SYM_RESERVED && slot - GK_SYM_RESERVED < GK_SYM_COUNT)
 		return gk_sym_names[slot - GK_SYM_RESERVED];
 	const char* d = gk_sym_name_for_cell(v);
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+	if (!d) d = gk_symbol_string(v);
+#endif
 	return d ? d : "?";
 }
 
@@ -2325,6 +2390,14 @@ uint32_t bridge_format_real(uint32_t dest, uint32_t fmt_off,
 				for (size_t k = 0; nm[k] && o < 248; k++)
 					out[o++] = nm[k];
 			}
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+			else if (gk_symbol_string(v))
+			{
+				const char* nm = gk_symbol_string(v);
+				for (size_t k = 0; nm[k] && o < 248; k++)
+					out[o++] = nm[k];
+			}
+#endif
 			else if (v >= GK_STATIC_OFF && v < GK_EE_SIZE)
 			{
 				uint32_t sl = 0;
@@ -2485,7 +2558,7 @@ static uint32_t bridge_method_set(uint32_t type_obj_off, uint32_t id, uint32_t m
 	uint32_t old = t->methods[id];
 	if (old != method_val)
 	{
-		for (int i = 0; i < GK_TYPE_COUNT; i++)
+		for (int i = 0; i < (int)GK_TYPE_BOUND; i++)
 		{
 			uint32_t coff = GK_TYPE_OFF + (uint32_t)i * GK_TYPE_OBJSZ;
 			if (coff == type_obj_off)
@@ -2498,6 +2571,30 @@ static uint32_t bridge_method_set(uint32_t type_obj_off, uint32_t id, uint32_t m
 	t->methods[id] = method_val;
 	return method_val;
 }
+
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+int gk_type_is_defined(uint32_t type_off)
+{
+	return type_obj(type_off)->parent != 0u;
+}
+/* The PS2 kernel's new_type: the parent's methods, then the type's own
+ * sizes; the file's top level sets the type's own methods over them. A type
+ * defined again (its level loaded again) starts over the same way. */
+void gk_type_define(uint32_t type_off, uint32_t parent_off, uint32_t size, uint32_t heap_base)
+{
+	gk_type_obj* t = type_obj(type_off);
+	if (type_off == parent_off) return;
+	memcpy(t->methods, type_obj(parent_off)->methods, (GK_TYPE_NMETHODS - 1u) * 4u);
+	t->parent = parent_off;
+	t->size = size;
+	t->heap_alloc = (uint32_t)GK_TYPE_NMETHODS << 16 | heap_base;
+	*gk_type_tag(type_off) = gk_type_offset("type");
+	/* process-tree's slot 13 is entity-info's cache (see types_build): the
+	 * parent's record is not the child's */
+	if (type_is_a(parent_off, gk_type_offset("process-tree"))) t->methods[13] = 0;
+	if (t->name_cell) *(uint32_t*)(gk_ee_base + t->name_cell) = type_off;
+}
+#endif
 
 /* Entered (via the fabricated context's lr) when a spawned
  * process' function returns normally, with the value in r0. */

@@ -42,13 +42,28 @@ extern unsigned char* gk_ee_base; /* Build 40: app-heap block, set by gk_init */
  * refused the image -> every static (PROPER rec/fmt) read empty.
  * Types move above the statics; statics stay at 0xC000 (goalc bakes
  * that base) and grow to 256 KiB (fixup word index is u16*4). */
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+/* The levels' own code (gk-level-code.c) brings 449 types and about 2,100
+ * symbols. The type objects move to the top of the DGO arena (nothing bakes
+ * their address) with room for all of them, and symbols the first table has
+ * no room for take a second one; every address the slice bakes in (r11, the
+ * statics, symbol->string's delta) stays. */
+#define GK_LEVEL_CODE_OFF 0x3DE0000u
+#define GK_SYM2_OFF     GK_LEVEL_CODE_OFF
+#define GK_SYM2_END     (GK_SYM2_OFF + 0x10000u) /* 8,192 symbols */
+#define GK_TYPE_OFF     (GK_SYM2_END + 0x1000u)
+#define GK_TYPE_REGION  0xA5000u  /* 1,280 types */
+#define GK_SYM2_STR_OFF 0x119000u /* their names: where the types were */
+#define GK_SYM2_STR_END 0x189000u
+#else
 #define GK_TYPE_OFF     0x119000u /* Build 77: was 0xB0000 (statics grew). type objects (Build 73: was 0xA0000, B67; 0x80000, B62; 0x8000 before) */
+#define GK_TYPE_REGION  0x70000u /* Authorial title/Village/Misty/Training needs >620 types; fixed start and stride. */
+#endif
 /* Build 58: KERNEL method-set! uses ids up to 26; table grows 16→32.
  * objsz = header 16 + methods 32*4 = 144. Region takes the gap up to
  * STATIC_OFF (was 0x1000; 32 types × 144 still fit in 0x4000). */
 #define GK_TYPE_NMETHODS 128u /* Build 62: was 32; GAME types go past id 31 */
 #define GK_TYPE_OBJSZ   (16u + GK_TYPE_NMETHODS * 4u)
-#define GK_TYPE_REGION  0x70000u /* Authorial title/Village/Misty/Training needs >620 types; fixed start and stride. */
 #define GK_STATIC_OFF   0xC000u   /* statics image, fixups applied (Build 35) */
 /* Build 57: KERNEL objects pushed the slice statics image to ~7 KiB
  * (was 4 KiB). Region grows into the unused gap before GK_COMMON_OFF. */
@@ -71,6 +86,15 @@ extern unsigned char* gk_ee_base; /* Build 40: app-heap block, set by gk_init */
 #define GK_SYMSTR_DELTA   0x1EF000u /* sym 0x1000..0xC000 -> table 0x1F0000..0x1FB000 */
 #define GK_SYMSTR_STR_OFF 0x1A9000u /* Names moved; fixed symbol-to-string pointer table stays put. */
 #define GK_SYMSTR_STR_END (GK_SYMTAB_OFF + GK_SYMSTR_DELTA) /* 0x1F0000 */
+/* A symbol's address: a slot of either table. */
+static inline int gk_is_symbol_cell(uint32_t v)
+{
+	if (v & (GK_SYM_SLOT - 1u)) return 0;
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+	if (v >= GK_SYM2_OFF && v < GK_SYM2_END) return 1;
+#endif
+	return v >= GK_SYMTAB_OFF && v < GK_SYMTAB_END;
+}
 void gk_symstr_set(uint32_t cell_off, const char* name); /* Build 81 */
 extern uint32_t gk_stack_news; /* Build 83 */
 uint32_t gk_global_used(void);  /* Build 83: global heap bytes in use */

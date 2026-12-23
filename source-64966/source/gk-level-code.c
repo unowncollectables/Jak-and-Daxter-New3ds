@@ -1,0 +1,244 @@
+/* See gk-level-code.h; the file format is described in
+ * ../../tools/level-code/pack.py, which writes it. */
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#ifdef __3DS__
+#include <3ds.h>
+#endif
+#include "gklite.h"
+#include "gk-level-code.h"
+
+#define LC_VERSION 1u
+#define LC_USE_ONLY 0x8000u
+
+typedef struct { char name[48]; uint32_t offset, size, body, types; } lc_entry;
+typedef struct {
+	char magic[4];
+	uint32_t body, top, names, types, code, stat, tref, base, host, name_bytes;
+} lc_record;
+typedef struct { uint32_t name, parent, size; uint16_t heap_base, methods; } lc_type;
+
+static FILE* lc_file;
+static lc_entry* lc_dir;
+static uint32_t lc_count;
+static int lc_state; /* 0 not opened yet, 1 open, -1 missing or refused */
+
+/* Level objects the slice already holds, whose functions the port's title,
+ * opening and warp gate code looks up by name: the slice's stay. Only a type
+ * the slice left out (sequenceA, which has no fields or methods of its own)
+ * is taken from the file. */
+static const char* const lc_in_slice[] = {
+	"static-screen", "title-obs", "evilbro", "villagep-obs", "assistant", "sage",
+	"fishermans-boat", "sequence-a-village1", "sidekick-human",
+};
+
+/* The level code's integer divisions call the compiler's own routines. */
+extern int __aeabi_idiv(int, int);
+extern unsigned __aeabi_uidiv(unsigned, unsigned);
+extern void __aeabi_idivmod(void);
+extern void __aeabi_uidivmod(void);
+
+/* Two functions of the PS2's own kernel that only level code calls, so the
+ * slice never named them. zero-func returns zero and nothing else (the
+ * pelican's think slot). aybabtu is sceCdMmode under another name: it tells
+ * the disc drive which kind of disc to expect after a cutscene has streamed,
+ * answers 1, and has no drive to tell here. */
+static uint32_t lc_zero_func(void) { return 0; }
+static uint32_t lc_cd_media_mode(void) { return 1; }
+
+static void lc_kernel_functions(void)
+{
+	static const struct { const char* name; uint32_t (*fn)(void); } own[] = {
+		{ "zero-func", lc_zero_func }, { "aybabtu", lc_cd_media_mode },
+	};
+	for (unsigned i = 0; i < 2; i++)
+	{
+		const uint32_t cell = gk_dgo_symbol(own[i].name);
+		if (cell && !*(uint32_t*)(gk_ee_base + cell))
+			*(uint32_t*)(gk_ee_base + cell) =
+				(uint32_t)(uintptr_t)own[i].fn - (uint32_t)(uintptr_t)gk_ee_base;
+	}
+}
+
+static uint32_t lc_host(uint32_t i)
+{
+	switch (i)
+	{
+	case 0: return (uint32_t)(uintptr_t)&__aeabi_idiv;
+	case 1: return (uint32_t)(uintptr_t)&__aeabi_idivmod;
+	case 2: return (uint32_t)(uintptr_t)&__aeabi_uidiv;
+	case 3: return (uint32_t)(uintptr_t)&__aeabi_uidivmod;
+	}
+	return 0;
+}
+
+static int lc_open(void)
+{
+	static const char* const paths[] = { "sdmc:/jak3ds/LEVELS.GKM", "jak3ds-gate/LEVELS.GKM" };
+	uint32_t head[4];
+	if (lc_state) return lc_state > 0;
+	lc_state = -1;
+	for (unsigned i = 0; i < 2 && !lc_file; i++) lc_file = fopen(paths[i], "rb");
+	if (!lc_file)
+	{
+		gk_logf("LEVELCODE LEVELS.GKM missing: the levels' own villagers, enemies and scenery cannot appear");
+		return 0;
+	}
+	if (fread(head, 1, 16, lc_file) != 16 || memcmp(head, "GKLC", 4) || head[1] != LC_VERSION ||
+	    !head[2] || head[2] > 1024u || !(lc_dir = malloc(head[2] * sizeof(lc_entry))) ||
+	    fread(lc_dir, sizeof(lc_entry), head[2], lc_file) != head[2])
+	{
+		gk_logf("LEVELCODE LEVELS.GKM refused: not a version %u file", LC_VERSION);
+		free(lc_dir);
+		lc_dir = NULL;
+		fclose(lc_file);
+		lc_file = NULL;
+		return 0;
+	}
+	lc_count = head[2];
+	for (uint32_t i = 0; i < lc_count; i++) lc_dir[i].name[47] = 0;
+	lc_state = 1;
+	lc_kernel_functions();
+	gk_logf("LEVELCODE LEVELS.GKM objects=%lu", (unsigned long)lc_count);
+	return 1;
+}
+
+/* The code was written as data: write it back from the data cache, drop what
+ * the instruction cache holds of the level it replaces, and allow the pages
+ * to run (heap pages start read-write). ScummVM's 3DS plugins are loaded the
+ * same way. */
+static void lc_make_runnable(uint32_t at, uint32_t bytes)
+{
+#ifdef __3DS__
+	const uint32_t from = (uint32_t)(uintptr_t)(gk_ee_base + at);
+	const uint32_t page = from & ~0xfffu, len = ((from + bytes + 0xfffu) & ~0xfffu) - page;
+	Handle self = 0;
+	Result rc = svcDuplicateHandle(&self, CUR_PROCESS_HANDLE);
+	if (R_SUCCEEDED(rc))
+	{
+		rc = svcControlProcessMemory(self, page, 0, len, MEMOP_PROT,
+		                             MEMPERM_READ | MEMPERM_WRITE | MEMPERM_EXECUTE);
+		svcFlushProcessDataCache(self, page, len);
+		svcCloseHandle(self);
+	}
+	/* svcInvalidateEntireInstructionCache (Luma3DS, Azahar) */
+	__asm__ volatile("svc 0x94" ::: "r0", "r1", "r2", "r3", "r12", "lr", "cc", "memory");
+	static unsigned shown;
+	if (R_FAILED(rc) && shown++ < 4u)
+		gk_logf("LEVELCODE memory permission rc=0x%lx page=0x%lx bytes=%lu",
+		        (unsigned long)rc, (unsigned long)page, (unsigned long)len);
+#else
+	__builtin___clear_cache((char*)gk_ee_base + at, (char*)gk_ee_base + at + bytes);
+#endif
+}
+
+int gk_level_code_link(const char* name, uint32_t* current, uint32_t ceiling)
+{
+	int held = 0;
+	for (unsigned i = 0; i < sizeof lc_in_slice / sizeof lc_in_slice[0]; i++)
+		if (!strcmp(name, lc_in_slice[i])) held = 1;
+	if (!lc_open()) return 0;
+	const lc_entry* e = NULL;
+	for (uint32_t i = 0; i < lc_count && !e; i++)
+		if (!strcmp(lc_dir[i].name, name)) e = &lc_dir[i];
+	if (!e)
+	{
+		gk_logf("LEVELCODE %s: not in LEVELS.GKM", name);
+		return 0;
+	}
+	const char* why = "read";
+	uint32_t* cells = NULL;
+	uint8_t* buf = malloc(e->size);
+	if (!buf) { why = "memory"; goto fail; }
+	if (fseek(lc_file, (long)e->offset, SEEK_SET) || fread(buf, 1, e->size, lc_file) != e->size) goto fail;
+	{
+		const lc_record* h = (const lc_record*)buf;
+		why = "record";
+		if (e->size < sizeof *h || memcmp(h->magic, "GKLM", 4) || (h->body & 15u) || (h->name_bytes & 3u) ||
+		    h->names > 4096u || h->top >= h->body / 4u) goto fail;
+		{
+			const uint64_t need = sizeof *h + (uint64_t)h->body + h->name_bytes + (uint64_t)h->types * sizeof(lc_type) +
+			                      4ull * ((uint64_t)h->code + h->stat + h->tref + h->host + h->base);
+			if (need != e->size) goto fail;
+		}
+		const uint8_t* body = buf + sizeof *h;
+		const char* names = (const char*)body + h->body;
+		const lc_type* types = (const lc_type*)(names + h->name_bytes);
+		const uint32_t* row = (const uint32_t*)(types + h->types);
+
+		/* the PS2 linker aligns code objects to 16; functions and static
+		 * basics count on it */
+		const uint32_t at = (*current + 15u) & ~15u;
+		why = "level heap";
+		if (!held && (at < *current || at + h->body > ceiling || at + h->body > GK_EE_SIZE)) goto fail;
+
+		/* names[] -> symbol, and -> type for the ones used as one */
+		why = "symbols";
+		if (!(cells = calloc(h->names, 2u * sizeof *cells))) goto fail;
+		uint32_t* tcells = cells + h->names;
+		const char* p = names;
+		const char** text = malloc(h->names * sizeof *text);
+		if (!text) goto fail;
+		for (uint32_t i = 0; i < h->names; i++)
+		{
+			text[i] = p;
+			p += strlen(p) + 1u;
+			if (p > names + h->name_bytes || !(cells[i] = gk_dgo_symbol(text[i]))) { free(text); goto fail; }
+		}
+		uint32_t* w = (uint32_t*)(gk_ee_base + at);
+
+		/* types before the words that point at them; a parent defined in
+		 * this file comes before its children */
+		why = "types";
+		uint32_t made = 0;
+		for (uint32_t i = 0; i < h->types; i++)
+		{
+			const uint32_t t = gk_dgo_type(text[types[i].name]);
+			const uint32_t up = gk_dgo_type(text[types[i].parent]);
+			if (!t || !up) { free(text); goto fail; }
+			if (((types[i].methods & LC_USE_ONLY) || held) && gk_type_is_defined(t)) continue;
+			if (!gk_type_is_defined(up))
+				gk_logf("LEVELCODE %s: type %s before its parent %s", name, text[types[i].name], text[types[i].parent]);
+			gk_type_define(t, up, types[i].size, types[i].heap_base);
+			made++;
+		}
+		if (held)
+		{
+			gk_logf("LEVELCODE %s: the slice's own copy, types added=%lu", name, (unsigned long)made);
+			free(text);
+			free(cells);
+			free(buf);
+			return 0;
+		}
+		memcpy(w, body, h->body);
+		for (uint32_t i = 0; i < h->code; i++, row++) w[*row >> 12] = cells[*row & 4095u] - GK_SYMTAB_OFF;
+		for (uint32_t i = 0; i < h->stat; i++, row++) w[*row >> 12] = cells[*row & 4095u];
+		for (uint32_t i = 0; i < h->tref; i++, row++)
+		{
+			const uint32_t k = *row & 4095u;
+			if (!tcells[k]) tcells[k] = gk_dgo_type(text[k]);
+			if (!tcells[k]) { free(text); goto fail; }
+			w[*row >> 12] = tcells[k];
+		}
+		free(text);
+		for (uint32_t i = 0; i < h->host; i++, row++) w[*row >> 12] = lc_host(*row & 4095u);
+		for (uint32_t i = 0; i < h->base; i++, row++) w[*row] += at;
+		const uint32_t body_bytes = h->body, top = at + 4u * h->top;
+		free(cells);
+		free(buf);
+		*current = at + body_bytes;
+		lc_make_runnable(at, body_bytes);
+		gk_call1((const void*)(gk_ee_base + top), gk_ee_base, 0, GK_SYMTAB_OFF, 0);
+		gk_logf("LEVELCODE %s place=0x%lx bytes=%lu types=%lu ran", name, (unsigned long)at,
+		        (unsigned long)body_bytes, (unsigned long)made);
+		return 1;
+	}
+fail:
+	gk_logf("LEVELCODE %s FAILED at %s: its actors cannot appear", name, why);
+	free(cells);
+	free(buf);
+	return -1;
+}
+#endif

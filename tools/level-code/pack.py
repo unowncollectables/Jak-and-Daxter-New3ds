@@ -170,8 +170,8 @@ def pack_object(name, d, own):
     # a type of another level file is not made here: until its own file has
     # loaded the game must see that symbol empty, as on the PS2
     uses = [u for u in uses if u[0] not in own]
-    trows = [(idx(t), idx(p), s, h, m) for t, p, s, h, m in types]
-    trows += [(idx(t), idx(p), s, h, m | USE_ONLY) for t, p, s, h, m in uses]
+    trows = [(idx(t), idx(p), s, h, m | USE_ONLY) for t, p, s, h, m in uses]
+    trows += [(idx(t), idx(p), s, h, m) for t, p, s, h, m in types]
     if len(names) > 4096 or len(body) // 4 > 1 << 20:
         raise SystemExit(f'{name}: too large for the format')
     blob = b''.join(n.encode() + b'\0' for n in names)

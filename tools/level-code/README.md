@@ -18,11 +18,18 @@ source file, with the same compiler the slice comes from. With
 | `goalc-level.patch` | on top of `../opengoal/armv6-goalc-target.patch`: a mode that leaves symbol offsets and static addresses to the loader, and the static pair fix of `../../checkpoints/native-static-pair-compiler` |
 | `armv6_level_main.cpp` | the driver, `goalc-armv6-level`: the engine as context, then each level file as its own object |
 | `level_objects.py` | the level files in DGO order |
+| `test/check.sh` | boots the engine under qemu, links every level's files from `LEVELS.GKM` as a level load does, twice more over a dirtied heap, and gives birth to each actor type through the game's `birth!` |
 | `pack.py` | reads the assembled objects and writes `LEVELS.GKM`; the format is in its header |
 
 Only these scripts are in the repository. `LEVELS.GKM` is the game's code and
 stays on the owner's machine and SD card, like `gkslice.s`.
 
 Sizes (Dec 23): 4.4 MB for all 183 objects, 5.0 MB on the SD card. A level
-takes 5 KB (Dark Cave) to 572 KB (Sunken City) of its own level heap, in the
+takes 7 KB (Dark Cave) to 572 KB (Lost Precursor City) of its own level heap, in the
 room its PS2 code would have had, which the port left empty.
+
+Checked Dec 23 with `test/check.sh` and the rebuilt Build 84 engine code: all
+21 level lists link, run and link again; 482 of 482 types whole; each of the
+245 actor types with an initializer of its own is born or gets as far as
+asking for its art, which the disc has. Not run on a console or in the
+emulator yet: see `../../checkpoints/claude-whole-game/LEVEL-CODE-RUN.md`.

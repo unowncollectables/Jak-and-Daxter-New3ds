@@ -58,22 +58,65 @@ static void ee_wr32(uint32_t off, uint32_t v)
  * type object with zeroed methods. Data can reference them;
  * behaviour arrives when the defining code is ARM-compiled. */
 
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+#include "gk-level-code.h"
+#define DGO_MAX_INTERN_SYMS ((GK_SYM2_END - GK_SYM2_OFF) / GK_SYM_SLOT)
+#define DGO_MAX_INTERN_TYPES (GK_TYPE_REGION / GK_TYPE_OBJSZ - GK_TYPE_COUNT)
+#else
 #define DGO_MAX_INTERN_SYMS 512
 #define DGO_MAX_INTERN_TYPES 192
+#endif
 
 _Static_assert(GK_STATIC_OFF+GK_STATIC_REGION<=GK_TYPE_OFF,"static/type overlap");
+#if !(defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE)
 _Static_assert(GK_TYPE_OFF+GK_TYPE_REGION<=GK_COMMON_OFF,"type/shared heap overlap");
+#endif
 _Static_assert(GK_COMMON_OFF+GK_COMMON_SIZE<=GK_SYMSTR_STR_OFF,"shared heap/name overlap");
 _Static_assert(GK_SYMSTR_STR_OFF<GK_SYMSTR_STR_END,"missing name storage");
 _Static_assert(GK_SYMSTR_STR_END<GK_POOL_OFF,"name/pool overlap");
 _Static_assert(GK_TYPE_COUNT+DGO_MAX_INTERN_TYPES<=GK_TYPE_REGION/GK_TYPE_OBJSZ,
                "the entire dynamic intern table must fit in its native arena");
 
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+#if !(defined(JAK_ONE_SYMBOL) && JAK_ONE_SYMBOL)
+#error "JAK_LEVEL_CODE needs JAK_ONE_SYMBOL: level code and level data must name the same symbols"
+#endif
+#if !(defined(JAK_LEVEL_ACTORS) && JAK_LEVEL_ACTORS)
+#error "JAK_LEVEL_CODE needs JAK_LEVEL_ACTORS: the levels give birth to their actors through it"
+#endif
+/* Found by name through a hash (a level's code names a few hundred); the
+ * name itself is the symbol's own GOAL string. */
+#define DGO_SYM_HASH 16384u
+static uint32_t intern_cells[DGO_MAX_INTERN_SYMS];
+static uint16_t intern_hash[DGO_SYM_HASH];
+static uint32_t intern_sym2_next = GK_SYM2_OFF;
+static int intern_for_code; /* level code's names go to the second table */
+static const char* intern_cell_name(uint32_t cell)
+{
+	return (const char*)(gk_ee_base + ee_rd32(cell + GK_SYMSTR_DELTA) + GK_STR_CHARS);
+}
+/* the name's place in the hash: its entry, or the empty slot it would take */
+static uint32_t intern_find(const char* name)
+{
+	uint32_t h = 2166136261u;
+	for (const char* c = name; *c; c++) h = (h ^ (unsigned char)*c) * 16777619u;
+	h &= DGO_SYM_HASH - 1u;
+	while (intern_hash[h] && strcmp(intern_cell_name(intern_cells[intern_hash[h] - 1u]), name))
+		h = (h + 1u) & (DGO_SYM_HASH - 1u);
+	return h;
+}
+#else
 static struct { char name[128]; uint32_t cell_off; } intern_syms[DGO_MAX_INTERN_SYMS];
+#endif
 static int intern_sym_count = 0;
 static uint32_t intern_sym_next_slot = 0; /* lazily initialised */
 
-static struct { char name[128]; uint32_t type_off; } intern_types[DGO_MAX_INTERN_TYPES];
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+#define DGO_TYPE_NAME 64 /* the longest the level files define has 38 letters */
+#else
+#define DGO_TYPE_NAME 128
+#endif
+static struct { char name[DGO_TYPE_NAME]; uint32_t type_off; } intern_types[DGO_MAX_INTERN_TYPES];
 static int intern_type_count = 0;
 static uint32_t intern_type_next = 0; /* lazily initialised */
 
@@ -87,9 +130,15 @@ static uint32_t sym_cell_intern(const char* name, int* created)
 	int si = gk_sym_index(name);
 	if (si >= 0)
 		return GK_SYMTAB_OFF + (GK_SYM_RESERVED + (uint32_t)si) * GK_SYM_SLOT;
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+	const uint32_t at = intern_find(name);
+	if (intern_hash[at])
+		return intern_cells[intern_hash[at] - 1u];
+#else
 	for (int i = 0; i < intern_sym_count; i++)
 		if (strcmp(intern_syms[i].name, name) == 0)
 			return intern_syms[i].cell_off;
+#endif
 	/* A name the static data already interned (level nicknames and VIS
 	 * names, 'bea, 'village1-vis ...) is that symbol, not a second one:
 	 * run 4 found the Beach's and Jungle's continue points naming one
@@ -112,6 +161,24 @@ static uint32_t sym_cell_intern(const char* name, int* created)
 		intern_sym_next_slot = GK_SYM_COUNT + GK_SYM_RESERVED;
 #endif
 	uint32_t max_slot = (GK_STATIC_OFF - GK_SYMTAB_OFF) / GK_SYM_SLOT;
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+	{
+		const int second = intern_for_code || intern_sym_next_slot >= max_slot;
+		const uint32_t cell = second ? intern_sym2_next : GK_SYMTAB_OFF + intern_sym_next_slot * GK_SYM_SLOT;
+		if (intern_sym_count >= (int)DGO_MAX_INTERN_SYMS || cell + GK_SYM_SLOT > (second ? GK_SYM2_END : GK_SYMTAB_END))
+			return 0;
+		ee_wr32(cell + GK_SYMSTR_DELTA, 0);
+		gk_symstr_set(cell, name);
+		if (!ee_rd32(cell + GK_SYMSTR_DELTA))
+			return 0; /* no room for its name: refuse rather than lose it */
+		if (second) intern_sym2_next += GK_SYM_SLOT; else intern_sym_next_slot++;
+		ee_wr32(cell, 0);
+		intern_cells[intern_sym_count++] = cell;
+		intern_hash[at] = (uint16_t)intern_sym_count;
+		*created = 1;
+		return cell;
+	}
+#else
 	if (intern_sym_next_slot >= max_slot || intern_sym_count >= DGO_MAX_INTERN_SYMS)
 		return 0;
 	if (strlen(name) >= sizeof(intern_syms[0].name))
@@ -126,6 +193,7 @@ static uint32_t sym_cell_intern(const char* name, int* created)
 	gk_symstr_set(cell, name); /* Build 81: symbol->string */
 	*created = 1;
 	return cell;
+#endif
 }
 
 /* Look up a DGO-linked data type, without allocating a new record. */
@@ -193,6 +261,39 @@ static uint32_t type_off_intern(const char* name, int* created)
 	*created = 1;
 	return off;
 }
+
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+uint32_t gk_dgo_symbol(const char* name)
+{
+	int created = 0;
+	if (strcmp(name, "_empty_") == 0) return GK_SYMTAB_OFF - 10u;
+	intern_for_code = 1;
+	const uint32_t cell = sym_cell_intern(name, &created);
+	intern_for_code = 0;
+	return cell;
+}
+uint32_t gk_dgo_type(const char* name)
+{
+	int created = 0;
+	intern_for_code = 1;
+	const uint32_t t = type_off_intern(name, &created);
+	/* The slice knows a few level types only as a type (robotboss,
+	 * sage-finalboss, ...): nothing in it names their symbol, so the type
+	 * object has no name cell yet. Level code reads the type through it. */
+	if (t)
+	{
+		gk_type_obj* obj = (gk_type_obj*)(gk_ee_base + t);
+		if (!obj->name_cell)
+		{
+			obj->name_cell = sym_cell_intern(name, &created);
+			if (obj->name_cell && gk_type_is_defined(t))
+				*(uint32_t*)(gk_ee_base + obj->name_cell) = t;
+		}
+	}
+	intern_for_code = 0;
+	return t;
+}
+#endif
 
 /* ---------------------------------------------------------------- */
 /* The level arena: the EE span no allocator owns.                 */
@@ -1002,6 +1103,14 @@ static int load_object_mem(uint32_t payload, uint32_t size,
 
 	/* V3 code-first: MIPS code, never executed; the ARM corpus holds
 	 * these objects' compiled forms. Success without placement. */
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+	if (gk_level_code_link(obj_name, &heap->current, heap->top_base) == 1)
+	{
+		res->code_objs++;
+		res->bytes += size;
+		return 0;
+	}
+#endif
 	res->code_objs++;
 	res->bytes += size;
 	gk_logf("DGOOBJ %s name=%s class=V3-CODE size=%lu verdict=CODE-ARM-IN-IMAGE (link path)",
@@ -1498,7 +1607,7 @@ static int ramdisk_restore_vis_symbol(char *name,size_t capacity)
 	}
 	if (cell<GK_SYMTAB_OFF+GK_SYM_RESERVED*GK_SYM_SLOT ||
 	    cell>=GK_SYMTAB_END || (cell&(GK_SYM_SLOT-1u)))
-		return 0;
+		return 0; /* a level's nickname is static data's: always in the first table */
 	const uint32_t str=ee_rd32(cell+GK_SYMSTR_DELTA);
 	const uint32_t tag=gk_type_offset("string");
 	if (!tag || str<GK_SYMSTR_STR_OFF+4u || str>=GK_SYMSTR_STR_END-4u ||
