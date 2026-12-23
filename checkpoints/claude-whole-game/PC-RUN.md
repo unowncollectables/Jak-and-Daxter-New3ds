@@ -2,8 +2,11 @@
 
 **Run 7: build the branch head (the merge of the levels, pickups and music, and speed branches, after run 6) on
 `claude/jak-whole-game-renderer`, tree `source-64966`.** First remake every level file with the new converter
-(`tools/bg3/make-bg3.sh`, which passes `--report`): BG3 version 7 (`89b6d17`) compresses textures for the PICA, and
-the loader refuses older `.bg3` files. Keep the converter's report in `logs/`.
+(`tools/bg3/make-bg3.sh`, which passes `--report`): BG3 version 8 (`394aa08`) keeps the game's own texels unless two
+levels would not fit in memory together, and the loader refuses older `.bg3` files. Set `FREE_MB` to the linear
+memory free before the first level, in MB: the `linear_free=` figure of the first `BG3 memory` line in run 6's log
+(60 if there is none). Keep the script's whole output in `logs/`: each changed texture with its format, size and
+difference, and whether each pair of levels fits.
 
 | Build | Switches | Places | What it should show |
 |---|---|---|---|
@@ -14,8 +17,10 @@ the loader refuses older `.bg3` files. Keep the converter's report in `logs/`.
 | Y | R + `JAK_FAST_CHAIN=1 JAK_LAZY_UPLOAD=1` | the same as R | the same pictures as R, with a lower frame time (`TAILPERF`, `GSPERF`) |
 
 Lines to bring back as well as run 6's: `BG3 both`, `BG3 ground under`, `TITLE`, `LEVELS`, `SOURCE opening camera empty`,
-`OCEANGPU`, `TAILPERF`, `GSPERF`, `JOINTS`, `MERC hero matrices`, `SHADOW frames`, and those `PICKUPS-MUSIC-RUN.md` names.
-Pictures: the Beach and Sandover in V, the title and the opening's shots in W, the sea in R and Y side by side.
+`SKY render-sky-tng bytes=`, `JOINTS`, `MERC hero matrices`, `SHADOW frames`, and those `PICKUPS-MUSIC-RUN.md` names; for R and Y,
+`GSPERF`, `TRAINPERF`, `TAILPERF`, `OCEANGPU check` (near 0) and `screen_dropped` (0).
+Pictures: the Beach and Sandover in V, the title and the opening's shots in W; in R and Y side by side, the sea, the sky,
+the HUD text and Jak's eyes.
 
 **Run 6 (short): build the branch head (`129ffad` or later: `JAK_JOINT_MATH` merged in `7a97e93`, the shadow fix in `d081c23`, Daxter's bones and the shine pass in `129ffad`) on
 `claude/jak-whole-game-renderer`, tree `source-64966`, with only the two builds below.** If the branch head has moved
