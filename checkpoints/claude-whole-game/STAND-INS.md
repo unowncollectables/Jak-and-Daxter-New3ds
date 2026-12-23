@@ -155,8 +155,10 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   texture functions, blending from the GIF tag's PRIM and ALPHA_1, fog from
   the bucket's constants. Textures are found through the frame's uploads
   at the fragment's place in the chain, then the texture-page, then the
-  same texture in BG3. Still open within this item: generic fragments with
-  a HUD projection are counted, not drawn. Jak 1 has no animated
+  same texture in BG3; a block no upload covers (pages uploaded once at
+  load) through the game's own `*texture-page-dir*`. Fragments with a HUD
+  projection are drawn too (with `JAK_SPRITE`), placed as the GS would and
+  mapped as the port maps HUD sprites. Jak 1 has no animated
   texture slots (OpenGOAL makes none for jak 1), so none are missing. Fog on ground, scenery and merc is
   drawn as OpenGOAL applies it with `JAK_FOG` (off until tested), and so
   is the ocean's GS fog; sprites take no fog, as in OpenGOAL's sprite
@@ -277,7 +279,7 @@ merc path took:
 | Sky | 5, and the baked roofs in play | done on the branch: the helpers (`JAK_MIPS2C_SKY`), `render-sky-tng` in the draw tail and its renderer (`JAK_SKY`) |
 | Water | 10 | done on the branch (fog with `JAK_FOG`, the ocean texture's mipmaps with `JAK_OCEAN_MIPS`): the helpers (`JAK_MIPS2C_OCEAN`), the three ocean VU1 programs and the renderer (`JAK_OCEAN`); the four `ripple-*` helpers are bridged (`JAK_MIPS2C_RIPPLE`) |
 | Shadows | 9 | done on the branch: `shadow-execute`, `shadow-xform-verts` (`JAK_MIPS2C_SHADOW`), the VU1 program and its renderer (`JAK_SHADOW`) |
-| Mercneric (generic) | part of 7, 12, 13, 15 | done on the branch apart from HUD-projection fragments: the helpers (`JAK_MIPS2C_GENERIC`), `generic-init-buffers` and `generic-merc-execute-all` in the draw tail, the fragment capture and the renderer (`JAK_GENERIC`) |
+| Mercneric (generic) | part of 7, 12, 13, 15 | done on the branch, HUD-projection fragments included (with `JAK_SPRITE`): the helpers (`JAK_MIPS2C_GENERIC`), `generic-init-buffers` and `generic-merc-execute-all` in the draw tail, the fragment capture and the renderer (`JAK_GENERIC`) |
 
 | Music | 11 | done on the branch apart from reverb (`JAK_MUSIC`): the overlord's music commands and fades, the port's own `.MUS` player |
 

@@ -23,8 +23,13 @@
  * frame's texture uploads (JAK_TEX_UPLOAD) as they stood at that fragment's
  * place in the chain, then in that texture-page; its texture's OpenGOAL id
  * finds the same texture in the level's BG3 file or GAME.bg3.
- * Not drawn yet, and counted in the log: fragments with a HUD projection
- * (mat 3,3 non-zero), and textures that no upload of the frame holds.
+ * Fragments with a HUD projection (mat 3,3 non-zero; with JAK_SPRITE) are
+ * projected as the GS would place them (bg3_generic_hud.v.pica) and drawn
+ * on the top screen as the port maps HUD sprites, in front of the world.
+ * A block no upload of the frame covers is found in the page the game's
+ * *texture-page-dir* says holds a texture there (pages uploaded once at
+ * load). Not drawn, and counted in the log: textures neither finds, a
+ * block two loaded pages claim, and HUD fragments without JAK_SPRITE.
  * Included from main.c after native-merc.inc.
  */
 #ifndef JAK_GENERIC
@@ -35,6 +40,14 @@
 #error JAK_GENERIC needs JAK_MERC, JAK_TEX_UPLOAD, JAK_MIPS2C and JAK_MIPS2C_GENERIC
 #endif
 #include "bg3_generic_shbin.h"
+#if defined(JAK_SPRITE) && JAK_SPRITE
+#define GEN_HUD 1
+#else
+#define GEN_HUD 0
+#endif
+#if GEN_HUD
+#include "bg3_generic_hud_shbin.h"
+#endif
 
 typedef struct { float p[3]; u8 rgba[4]; s16 st[2]; } GenVtx; /* as gs_gen_vtx, s without ADC */
 #define GEN_MAX_INDICES (GS_GEN_MAX_VERTS * 3u)
@@ -46,15 +59,22 @@ static shaderProgram_s gen_program;
 static DVLB_s *gen_dvlb;
 static int gen_u_clip = -1, gen_u_fog_row = -1, gen_u_fog_clamp = -1;
 static bool gen_ready;
+#if GEN_HUD
+static shaderProgram_s gen_hud_program;
+static DVLB_s *gen_hud_dvlb;
+static int gen_hu_s = -1, gen_hu_w = -1, gen_hu_hvdf = -1, gen_hu_map = -1, gen_hu_pix = -1, gen_hu_fog = -1;
+static bool gen_hud_ready;
+#endif
 static struct {
-    u32 frames, frags, adgifs, tris, runs, hud_frags, no_tex, bad_adgif, blend_unknown, test_unknown,
+    u32 frames, frags, adgifs, tris, runs, hud_frags, hud_tris, no_tex, dir_pages, dir_ambiguous, bad_adgif, blend_unknown, test_unknown,
         tfx_unknown, captured_bad, dropped, incomplete;
 } gen_stats;
 
 typedef struct {
     u32 first, count, mode;
     const C3D_Tex *tex;
-    u8 tcc, decal, fog, fix, gbucket;
+    u8 tcc, decal, fog, fix, gbucket, hud;
+    u16 frag; /* for a HUD run: the fragment whose projection it uses */
 } GenRun;
 static GenRun gen_runs[GEN_MAX_RUNS];
 static u32 gen_run_count;
@@ -76,7 +96,27 @@ static void generic_gfx_init(void)
     gen_u_fog_row = shaderInstanceGetUniformLocation(vs, "fogRow");
     gen_u_fog_clamp = shaderInstanceGetUniformLocation(vs, "fogClamp");
     gen_ready = gen_u_clip >= 0 && gen_u_fog_row >= 0 && gen_u_fog_clamp >= 0;
+#if GEN_HUD
+    gen_hud_dvlb = DVLB_ParseFile((u32 *)bg3_generic_hud_shbin, bg3_generic_hud_shbin_size);
+    if (gen_hud_dvlb) {
+        shaderProgramInit(&gen_hud_program);
+        shaderProgramSetVsh(&gen_hud_program, &gen_hud_dvlb->DVLE[0]);
+        shaderInstance_s *hs = gen_hud_program.vertexShader;
+        if (hs) {
+            gen_hu_s = shaderInstanceGetUniformLocation(hs, "hudS");
+            gen_hu_w = shaderInstanceGetUniformLocation(hs, "hudW");
+            gen_hu_hvdf = shaderInstanceGetUniformLocation(hs, "hvdf");
+            gen_hu_map = shaderInstanceGetUniformLocation(hs, "hmap");
+            gen_hu_pix = shaderInstanceGetUniformLocation(hs, "pix");
+            gen_hu_fog = shaderInstanceGetUniformLocation(hs, "fogClamp");
+            gen_hud_ready = gen_hu_s >= 0 && gen_hu_w >= 0 && gen_hu_hvdf >= 0 && gen_hu_map >= 0 && gen_hu_pix >= 0 &&
+                            gen_hu_fog >= 0;
+        }
+    }
+    gk_logf("GENERIC shader ready=%u hud=%u", (unsigned)gen_ready, (unsigned)gen_hud_ready);
+#else
     gk_logf("GENERIC shader ready=%u", (unsigned)gen_ready);
+#endif
 }
 
 /* ---- textures ---------------------------------------------------- */
@@ -118,6 +158,49 @@ static const C3D_Tex *gen_bg3_tex(u32 combo, u32 view)
 
 /* texture-page (basic): id +8, length +12, texture pointers from +124;
  * texture (basic): dest[0] (mip 0's block) at +10. */
+static bool gen_page_ok(u32 page, u32 page_t)
+{
+    return page && source_vs_span(page - 4u, 132) && source_vs_word(page - 4u) == page_t;
+}
+
+/* The index in `page` of the texture whose mip 0 sits at VRAM block tbp. */
+static int gen_page_index(u32 page, u32 tex_t, u32 tbp)
+{
+    const u32 n = source_vs_word(page + 12u);
+    if (n >= 4096u || !source_vs_span(page + 124u, 4u * n)) return -1;
+    for (u32 idx = 0; idx < n; ++idx) {
+        const u32 t = source_vs_word(page + 124u + 4u * idx);
+        if (!t || !source_vs_span(t - 4u, 16) || source_vs_word(t - 4u) != tex_t) continue;
+        u16 dest0;
+        memcpy(&dest0, gk_ee_base + t + 10u, 2);
+        if (dest0 == tbp) return (int)idx;
+    }
+    return -1;
+}
+
+/* A block that no upload of this frame covers was put there when its page
+ * was loaded (pages the game uploads once, outside the frame's chain): the
+ * game's *texture-page-dir* (length +0, 12-byte entries from +4, page at
+ * entry +4) names every loaded page; the one page with a texture at tbp. */
+static u32 gen_dir_page(u32 tbp, u32 page_t, u32 tex_t, int *index)
+{
+    const u32 dir = gk_sym_value("*texture-page-dir*");
+    if (!dir || !source_vs_span(dir, 8)) return 0;
+    const u32 n = source_vs_word(dir);
+    if (n > 2048u || !source_vs_span(dir + 4u, 12u * n)) return 0;
+    u32 found = 0;
+    for (u32 i = 0; i < n; ++i) {
+        const u32 page = source_vs_word(dir + 4u + 12u * i + 4u);
+        if (!gen_page_ok(page, page_t)) continue;
+        const int idx = gen_page_index(page, tex_t, tbp);
+        if (idx < 0) continue;
+        if (found && found != page) { gen_stats.dir_ambiguous++; return 0; }
+        found = page;
+        *index = idx;
+    }
+    return found;
+}
+
 static const C3D_Tex *gen_texture(u32 tbp, u32 after, u32 view)
 {
     for (u32 i = 0; i < gen_tex_cache_n; ++i)
@@ -126,18 +209,12 @@ static const C3D_Tex *gen_texture(u32 tbp, u32 after, u32 view)
     const C3D_Tex *found = NULL;
     static u32 page_t, tex_t;
     if (!page_t) { page_t = gk_type_offset("texture-page"); tex_t = gk_type_offset("texture"); }
-    const u32 page = gen_page_for(tbp, after);
-    if (page && page_t && tex_t && source_vs_span(page - 4u, 132) && source_vs_word(page - 4u) == page_t) {
-        const u32 id = source_vs_word(page + 8u), n = source_vs_word(page + 12u);
-        if (n < 4096u && source_vs_span(page + 124u, 4u * n)) {
-            for (u32 idx = 0; idx < n && !found; ++idx) {
-                const u32 t = source_vs_word(page + 124u + 4u * idx);
-                if (!t || !source_vs_span(t - 4u, 16) || source_vs_word(t - 4u) != tex_t) continue;
-                u16 dest0;
-                memcpy(&dest0, gk_ee_base + t + 10u, 2);
-                if (dest0 == tbp) found = gen_bg3_tex((id << 16) | idx, view);
-            }
-        }
+    u32 page = gen_page_for(tbp, after);
+    int idx = -1;
+    if (page_t && tex_t) {
+        if (gen_page_ok(page, page_t)) idx = gen_page_index(page, tex_t, tbp);
+        else if (!page && (page = gen_dir_page(tbp, page_t, tex_t, &idx)) != 0) gen_stats.dir_pages++;
+        if (idx >= 0) found = gen_bg3_tex((source_vs_word(page + 8u) << 16) | (u32)idx, view);
     }
     if (gen_tex_cache_n < sizeof gen_tex_cache / sizeof gen_tex_cache[0]) {
         gen_tex_cache[gen_tex_cache_n].tbp = tbp;
@@ -355,12 +432,17 @@ static void generic_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
                 }
                 if (hud) gen_stats.hud_frags++;
                 else gen_stats.frags++;
+#if GEN_HUD
+                const bool draw_frag = !hud || gen_hud_ready;
+#else
+                const bool draw_frag = !hud;
+#endif
                 const bool ab = ((f->header[4][1] >> 14) & 1u) && ((f->header[4][1] >> 15 >> 6) & 1u);
                 for (u32 ai = 0; ai < f->adgif_count; ++ai) {
                     const gs_gen_adgif *ad = &gs_gen_adgifs[f->adgif_first + ai];
                     if (!gen_gs_adgif(&gs_state, f, ad)) { gen_stats.bad_adgif++; continue; }
                     gen_stats.adgifs++;
-                    if (hud) continue; /* state still carries on */
+                    if (!draw_frag) continue; /* state still carries on */
                     const u32 first = f->vtx_first + (ad->q[0][3] & 0xffffu) / 3u;
                     const u32 count = ad->q[1][3] & 0xfffu;
                     if (count < 3u) continue;
@@ -375,13 +457,16 @@ static void generic_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
                         ib[ni++] = (u16)(k - 2u);
                         ib[ni++] = (u16)(k - 1u);
                         ib[ni++] = (u16)k;
-                        gen_stats.tris++;
+                        if (hud) gen_stats.hud_tris++;
+                        else gen_stats.tris++;
                     }
                     if (ni == run_first) continue;
                     GenRun *r = gen_run_count ? &gen_runs[gen_run_count - 1u] : NULL;
                     if (r && r->tex == tex && r->mode == mode && r->tcc == gs_state.tcc &&
                         r->decal == gs_state.decal && r->fog == gs_state.fog && r->fix == gs_state.fix &&
-                        r->gbucket == f->gbucket && r->first + r->count == run_first) {
+                        r->gbucket == f->gbucket && r->hud == hud &&
+                        (!hud || !memcmp(gs_gen_frags[r->frag].header, f->header, 64)) &&
+                        r->first + r->count == run_first) {
                         r->count += ni - run_first;
                     } else if (gen_run_count < GEN_MAX_RUNS) {
                         r = &gen_runs[gen_run_count++];
@@ -394,6 +479,8 @@ static void generic_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
                         r->fog = gs_state.fog;
                         r->fix = gs_state.fix;
                         r->gbucket = f->gbucket;
+                        r->hud = hud;
+                        r->frag = (u16)fi;
                     } else {
                         ni = run_first; /* no room for another run */
                     }
@@ -417,8 +504,50 @@ static void generic_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
                 fog_frame();
 #endif
                 int fog_bucket = -1;
+#if GEN_HUD
+                bool hud_bound = false;
+                int hud_frag = -1;
+                float hox = 0.f, hoy = 0.f, hsx = 1.f, hsy = 1.f;
+                {
+                    gs_screen_offset(&hox, &hoy);
+                    const gs_frame *gf = gs_last_frame();
+                    const float fw = gf && gf->frame_w ? (float)gf->frame_w : 512.f;
+                    const float fh = gf && gf->frame_h ? (float)gf->frame_h : 224.f;
+                    hsx = 320.f / fw;
+                    hsy = 240.f / fh;
+                }
+#endif
                 for (u32 ri = 0; ri < gen_run_count; ++ri) {
                     const GenRun *r = &gen_runs[ri];
+#if GEN_HUD
+                    if (r->hud != hud_bound) {
+                        hud_bound = r->hud;
+                        C3D_BindProgram(hud_bound ? &gen_hud_program : &gen_program);
+                        if (hud_bound) {
+                            C3D_Mtx pixel;
+                            Mtx_OrthoTilt(&pixel, 0.f, 400.f, 240.f, 0.f, 0.f, 1.f, true);
+                            C3D_FVUnifMtxNx4(GPU_VERTEX_SHADER, gen_hu_pix, &pixel, 2);
+                            C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_hu_map, hox, hoy, hsx, hsy);
+                        } else {
+                            C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, gen_u_clip, &clip);
+                        }
+                        hud_frag = -1;
+                        fog_bucket = -1;
+                    }
+                    if (r->hud) {
+                        if ((int)r->frag != hud_frag) {
+                            const gs_gen_frag *hf = &gs_gen_frags[r->frag];
+                            const gs_gen_bucket *b = &gs_gen_buckets[hf->gbucket];
+                            C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_hu_s, gen_header_f(hf, 0), gen_header_f(hf, 5),
+                                          gen_header_f(hf, 10), gen_header_f(hf, 14));
+                            C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_hu_w, gen_header_f(hf, 11), gen_header_f(hf, 15),
+                                          b->pfog0, 0.f);
+                            C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_hu_hvdf, b->hvdf[0], b->hvdf[1], b->hvdf[2], b->hvdf[3]);
+                            C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_hu_fog, b->fog_min, b->fog_max, -1.f / 255.f, 0.f);
+                            hud_frag = r->frag;
+                        }
+                    } else
+#endif
                     if ((int)r->gbucket != fog_bucket) {
                         const gs_gen_bucket *b = &gs_gen_buckets[r->gbucket];
                         C3D_FVUnifSet(GPU_VERTEX_SHADER, gen_u_fog_row, 0.f, 0.f, m23[r->gbucket],
@@ -442,12 +571,13 @@ static void generic_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
         }
     }
     if (gen_stats.frames % 120u == 0u) {
-        gk_logf("GENERIC frames=%lu frags=%lu adgifs=%lu tris=%lu runs=%lu hud=%lu no_tex=%lu "
+        gk_logf("GENERIC frames=%lu frags=%lu adgifs=%lu tris=%lu runs=%lu hud=%lu hud_tris=%lu no_tex=%lu dir_pages=%lu dir_ambiguous=%lu "
                 "bad_adgif=%lu blend?=%lu test?=%lu tfx?=%lu capture_bad=%lu dropped=%lu incomplete=%lu",
                 (unsigned long)gen_stats.frames, (unsigned long)gen_stats.frags,
                 (unsigned long)gen_stats.adgifs, (unsigned long)gen_stats.tris,
-                (unsigned long)gen_stats.runs, (unsigned long)gen_stats.hud_frags,
-                (unsigned long)gen_stats.no_tex, (unsigned long)gen_stats.bad_adgif,
+                (unsigned long)gen_stats.runs, (unsigned long)gen_stats.hud_frags, (unsigned long)gen_stats.hud_tris,
+                (unsigned long)gen_stats.no_tex, (unsigned long)gen_stats.dir_pages,
+                (unsigned long)gen_stats.dir_ambiguous, (unsigned long)gen_stats.bad_adgif,
                 (unsigned long)gen_stats.blend_unknown, (unsigned long)gen_stats.test_unknown,
                 (unsigned long)gen_stats.tfx_unknown, (unsigned long)gen_stats.captured_bad,
                 (unsigned long)gen_stats.dropped, (unsigned long)gen_stats.incomplete);
