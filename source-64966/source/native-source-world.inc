@@ -977,11 +977,30 @@ static u64 source_training_dispatch_work,source_training_previous_work;
 /* The game's own ground inputs for this frame: *tfrag-work* frag-dists (the
  * tfrag detail distances the game set for this level) and the level's mood
  * itimes (time of day). Missing or non-finite values leave the frame off. */
-static void source_bg3_gather(u32 level)
+static void source_bg3_gather(u32 level,u32 pp)
 {
     static unsigned reported;
     unsigned why=0;
     source_bg3_frame.valid=false;
+    /* The level's bsp draw method (bsp.gc) sets the distances each frame
+     * with the game's own update-subdivide-settings! before its tfrag
+     * draws; the port does not run that method, so run the call here, as
+     * it does: *subdivide-settings*, *math-camera*, the level's index (or
+     * 3 under *artist-use-menu-subdiv*). Level index is at +12. */
+    {
+        static u32 subdiv;
+        if(!subdiv)subdiv=gk_func_value("update-subdivide-settings!");
+        const u32 settings=gk_sym_value("*subdivide-settings*"),cam=gk_sym_value("*math-camera*");
+        if(subdiv&&pp&&source_vs_span(level,16u)&&source_vs_span(settings,4u)&&source_vs_span(cam,4u)){
+            const u32 menu=gk_sym_value("*artist-use-menu-subdiv*");
+            const u32 idx=menu&&menu!=GK_SYMTAB_OFF?3u:source_vs_word(level+12u);
+            if(idx<=3u){
+                const uint32_t args[8]={settings,cam,idx,0,0,0,0,0};
+                (void)gk_callv((const void*)(uintptr_t)((uint32_t)(uintptr_t)gk_ee_base+subdiv),
+                               gk_ee_base,pp,GK_SYMTAB_OFF,args);
+            }
+        }
+    }
     const u32 work=gk_sym_value("*tfrag-work*");
     if(!source_vs_span(work,96u)||!source_vs_span(level,392u))why=1;
     else{
@@ -1237,7 +1256,7 @@ source_scene_ready:
 #if JAK_BG3_LEVELS
        ||stage>=GENERIC
 #endif
-       )source_bg3_gather(level);
+       )source_bg3_gather(level,actor);
     else source_bg3_frame.valid=false;
 #if JAK_BG3_LEVELS
     source_bg3_generic=stage>=GENERIC;
