@@ -1,0 +1,164 @@
+# PC run of the whole-game branch (Natespc, Azahar only)
+
+**Source commit to build:** `2d2a2bd9390984a87cdd2246b79a30dd98727fe4` on
+`claude/jak-whole-game-renderer`, tree `source-64966`. If the branch head
+has moved past it, build this commit anyway unless this file says otherwise.
+
+**Scope.** Nathan said yes on Dec 23 to a build of this branch on his PC and a
+run in the Azahar emulator there, for our own checking. He is not being asked
+to test anything. Nothing is installed on his 3DS, and no CIA is needed: Azahar
+loads the `.3dsx` directly.
+
+**Never:**
+- write, move or delete anything in `E:\DotWork`, his own Azahar folders or
+  Dot's (copy *from* them only);
+- commit or upload game data, the four owner-local inputs, `.bg3`/`.fr3`
+  files, the disc image, saves, CIAs or logs that quote game files.
+
+Everything goes under one new folder, `E:\jak-64966-run\` (below: `RUN`).
+
+| Folder | What goes there |
+|---|---|
+| `RUN\repo` | a fresh clone of the repository, at the commit above |
+| `RUN\bg3-work` | OpenGOAL's extractor work tree for the level files (about 15 GB) |
+| `RUN\bg3` | the `.bg3` level files it makes |
+| `RUN\azahar` | a separate, portable copy of Azahar with its own `user` folder |
+| `RUN\out\<build>` | each build's `.3dsx`, `.elf`, `.map` and build log |
+| `RUN\logs\<build>` | what each run brings back |
+
+## 1. Source and inputs
+
+1. In WSL, clone (path must not contain spaces):
+   `git clone https://github.com/unowncollectables/jak-and-daxter-new3ds.git /mnt/e/jak-64966-run/repo`,
+   then `git -C /mnt/e/jak-64966-run/repo checkout 2d2a2bd9390984a87cdd2246b79a30dd98727fe4`.
+   Check `git rev-parse HEAD` prints that hash.
+2. Copy (do not move) the four owner-local inputs into
+   `RUN\repo\source-64966\source\`: `gkslice.s`,
+   `goalc_training_iris_appendix.s`, `goalc_training_pond_appendix.s`,
+   `private-coast-authored.inc`. They are the same four the 64965 build used
+   (Dot's package, `E:\DotWork\64965 local inputs`). Their SHA-256 must match
+   `source-64966/build-inputs.sha256` (lines for those four names); stop if
+   any differs.
+3. Toolchain: the same WSL toolchain the 64965 build used (`~/jak-toolchain`:
+   devkitARM in `/opt/devkitpro`, the libctru/citro3d prefix from
+   `tools/ctru/COMMITS.txt`, see `docs/LOCAL-SETUP.md`). Nothing new to install.
+
+## 2. The mips2c library (needed from build D on)
+
+```
+cd /mnt/e/jak-64966-run/repo
+git -C ~/jak-toolchain/jak-project rev-parse HEAD   # must equal tools/opengoal/UPSTREAM_COMMIT
+JAK_PROJECT=~/jak-toolchain/jak-project \
+ARM_CXX=/opt/devkitpro/devkitARM/bin/arm-none-eabi-g++ \
+ARM_AR=/opt/devkitpro/devkitARM/bin/arm-none-eabi-ar \
+sh tools/mips2c-gk/check.sh
+```
+
+It must end with the bridge line naming `tools/mips2c-gk/build/libmips2c_gk.a`
+and the link check passing. It compiles OpenGOAL's own files from that
+checkout into the gitignored `build/` folder; nothing is copied into the repo.
+If that checkout is not at the pinned commit, use a separate clone at the
+pinned commit under `RUN\` instead of changing it.
+
+## 3. Level files from his disc image
+
+Use the disc image Nathan names (his own Jak and Daxter disc). In WSL:
+
+```
+ISO=/mnt/e/<path to his disc image> \
+OUT=/mnt/e/jak-64966-run/bg3 \
+WORK=/mnt/e/jak-64966-run/bg3-work \
+sh /mnt/e/jak-64966-run/repo/tools/bg3/make-bg3.sh
+```
+
+It clones OpenGOAL at the pinned commit into `WORK`, runs OpenGOAL's own
+extractor on the image, and converts each level to `OUT/<level>.bg3`. Keep its
+output; the per-tree report goes in `RUN\logs\bg3.txt`. Needs git, cmake and a
+C++20 compiler in WSL.
+
+## 4. The emulator's own SD folder
+
+1. Copy Azahar (the same version his other runs use) into `RUN\azahar\` and
+   create an empty `RUN\azahar\user\` folder next to the program before its
+   first start, so it runs portable and keeps its settings, saves and SD card
+   there. After the first start, check that `RUN\azahar\user\sdmc` exists;
+   if Azahar wrote to its usual `%APPDATA%` folder instead, stop and report.
+2. Copy the 64965 SD set into `RUN\azahar\user\sdmc\jak3ds\` (copy from where
+   the 64965 runs read it, never move). 64965 notes say 1,135 files.
+3. Copy `RUN\bg3\*.bg3` into `RUN\azahar\user\sdmc\jak3ds\bg3\`.
+4. For build K (music): check that the disc's `*.MUS` files and
+   `TWEAKVAL.MUS` are in `sdmc\jak3ds\` or `sdmc\jak3ds\MUS\`; if the SD set
+   lacks them, copy them from the extractor's copy of the disc (search
+   `RUN\bg3-work\jak-project\iso_data\` for `*.MUS`).
+
+## 5. Builds, in order
+
+Each build adds one group of switches to the one before. Between builds run
+`make clean` in `source-64966`, because make does not see switch changes.
+After each build copy `jak-64966.3dsx`, `jak-64966.elf`, the `.map` and the
+full build output into `RUN\out\<letter>\`. Stop at the first build that fails
+to compile, link or run, and report it with its log. All are run from
+`/mnt/e/jak-64966-run/repo/source-64966` as `sh build.sh -j4 <switches>`.
+
+| Build | Switches added (on top of the previous build) | What it should show |
+|---|---|---|
+| A | none (`build.sh` as is: BG3 ground for every level) | the game as 64965, with BG3 ground where `.bg3` files exist |
+| B | `JAK_MERC=1 JAK_LEVEL_ACTORS=1` | characters and objects from the game's own models, in every level |
+| C | `JAK_TEX_UPLOAD=1` | every character's own eyes |
+| D | `JAK_MIPS2C=1 JAK_MIPS2C_JOINT=1 JAK_MIPS2C_TEXTURE=1 JAK_SPRITE=1 JAK_TIME_OF_DAY=1` | particles, HUD sprites, the game's time of day |
+| E | `JAK_MIPS2C_SKY=1 JAK_SKY=1` | the game's own sky |
+| F | `JAK_MIPS2C_SHADOW=1 JAK_SHADOW=1` | shadows |
+| G | `JAK_MIPS2C_OCEAN=1 JAK_OCEAN=1 JAK_MIPS2C_RIPPLE=1` | the game's own sea at the Beach and Sandover |
+| H | `JAK_FOG=1` | distance fog |
+| I | `JAK_MIPS2C_GENERIC=1 JAK_GENERIC=1` | dissolving enemies, HUD 3D icons |
+| J | `JAK_SPRITE_MIPS=1 JAK_SPRITE_DISTORT=1 JAK_OCEAN_MIPS=1 JAK_BG3_LOWRES=1 JAK_BG3_ENVMAP=1` | heat haze, smoother distant particles and sea, low-detail trees, shiny scenery |
+| K | `JAK_MUSIC=1` | the game's music |
+| L | `JAK_NO_LOADING_BAR=1` | no port LOADING bar on level loads |
+
+So build L is `sh build.sh -j4` with every switch in the table.
+
+## 6. Each run
+
+1. In `RUN\azahar`, load `RUN\out\<letter>\jak-64966.3dsx` (File, Load File).
+   Use the New 3DS model in Azahar's settings.
+2. Start a New Game and let the opening play. At Geyser Rock walk around for
+   two minutes, break a crate, collect orbs, open a Scout Fly crate, then take
+   the warp to Sandover and walk to the Beach. Builds B onward: watch Jak,
+   Daxter and the villagers. Build G onward: look at the sea. Build K: listen.
+3. Take Azahar screenshots at: Geyser Rock start, a crate breaking, Sandover
+   centre, the Beach shore, the HUD with orbs counted, and anything that looks
+   wrong. Note the frame rate Azahar shows at each.
+4. Close the game with START where it offers it, or close Azahar.
+
+## 7. What to bring back for each build
+
+Into `RUN\logs\<letter>\`, then report a summary:
+
+- `user\sdmc\jak3ds\jakp0-s2-log.txt` (the port's log) and Azahar's own log
+  (`user\log\`);
+- the screenshots, named by place;
+- the build command, compiler warning count, and `.elf` size
+  (`arm-none-eabi-size`);
+- whether it ran to the Beach, and where it stopped, froze or crashed if not.
+
+In the port's log, the lines that matter for each piece: `BG3`, `MERC`,
+`SPRITE`, `SKY`, `SHADOW`, `OCEAN`, `FOG`, `GENERIC`, `DISTORT`, `MUSIC`,
+`LOADPROGRESS`, the `STAT`/`TRAINPERF` frame lines, and any line with
+`skipped`, `rejected`, `missing`, `no_tex`, `bad` or `dropped` and a non-zero
+count. Report the counts; do not paste game text or file contents.
+
+## What only a run can confirm
+
+- That every piece links (the cloud only compile-checks; the mips2c library
+  was link-checked, the app has never been linked).
+- Linear memory: the branch adds about 5.5 MB at full switches (ocean 1.8 MB,
+  merc face shapes about 1 MB, generic 0.85, heat haze 0.72, shadows 0.6,
+  sprites 0.4, sky 0.13) on top of 64965, plus each level's `.bg3` file with a
+  12 MB reserve; the `BG3 ... linear_free=` lines show what is left.
+- VRAM: heat haze takes 512 KB of VRAM for its copy of the picture; if VRAM is
+  short it logs `no_tex` and draws nothing.
+- The heat haze's reading of the copied picture: I chose its row direction
+  from how the 3DS GPU lays out pictures and textures; only a screenshot shows
+  whether the haze bends what is behind it or a mirrored image.
+- Music needs the emulator's DSP (Azahar's HLE or LLE audio); without it the
+  log says music is not played.
