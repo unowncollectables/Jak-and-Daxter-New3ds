@@ -5,7 +5,8 @@
 // extracts levels from the owner's disc. This tool only changes layout for
 // the PICA: it does not invent, simplify or re-author any geometry.
 //
-// Usage: fr3_to_bg3 in.fr3 out.bg3 [--report] [--texture-psnr DB]
+// Usage: fr3_to_bg3 in.fr3 out.bg3 [--report] [--texture-bytes N] [--texture-psnr DB]
+//        fr3_to_bg3 in.fr3 --sizes
 //        fr3_to_bg3 --self-test
 //
 // Build: see build.sh in this directory (needs a jak-project checkout at the
@@ -32,7 +33,7 @@
 #include "etc1.h"
 
 extern "C" {
-#include "bg3_format.h"
+#include "bg3_runtime.h"
 }
 
 static_assert(sizeof(Bg3Header) == 80, "header layout");
@@ -53,6 +54,10 @@ static_assert(sizeof(Bg3WindInstance) == 72, "wind instance layout");
 static_assert(sizeof(Bg3WindGroup) == 16, "wind group layout");
 static_assert(sizeof(Bg3WindDraw) == 16, "wind draw layout");
 static_assert(sizeof(Bg3WindTree) == 72, "wind tree layout");
+
+// The most the level's textures may take together (--texture-bytes), all mip
+// levels. Without it every texture keeps the game's own texels.
+uint64_t g_texture_bytes = UINT64_MAX;
 
 namespace {
 
@@ -228,35 +233,40 @@ std::vector<TexUse> texture_uses(const tfrag3::Level& lev, int tie_geos) {
 }
 
 // Lowest peak signal-to-noise ratio (dB, over the texels that show) a
-// compressed texture may have; --texture-psnr. 100 keeps every texture RGBA8.
+// compressed texture may have, whatever the budget (--texture-psnr).
 double g_texture_psnr = 31.0;
-
-struct TexStats {
-  uint32_t count[BG3_TEX_FORMATS] = {}, bytes[BG3_TEX_FORMATS] = {};
-  double worst = 100.0, sum = 0.0;  // of the compressed ones
-};
 
 double psnr(double err, double texels) {
   return err <= 0.0 || texels <= 0.0 ? 100.0 : 10.0 * std::log10(255.0 * 255.0 * 3.0 * texels / err);
 }
 
-// Lays one texture out for the PICA. Memory rows run bottom-up: the PICA
-// samples row m at t = 1 - (m + 0.5) / h (Azahar's sw_rasterizer inverts t
-// the same way). PS2 and OpenGOAL put image row 0 at t = 0, so rows are
-// stored flipped and the game's own texture coordinates are used unchanged.
-std::vector<uint8_t> convert_texture(const tfrag3::Texture& t, const TexUse& use, Bg3Texture* bt,
-                                     TexStats* st) {
+// One way to store a texture. db 100: the game's own texels.
+struct TexOption {
+  uint8_t fmt, alpha_max;
+  double db;
+  std::vector<uint8_t> data;
+};
+struct TexChoices {
+  Bg3Texture tex{};
+  std::vector<TexOption> way;  // largest (the original) first
+  size_t pick = 0;
+};
+
+// Lays one texture out for the PICA, in every form it may take. Memory rows
+// run bottom-up: the PICA samples row m at t = 1 - (m + 0.5) / h (Azahar's
+// sw_rasterizer inverts t the same way). PS2 and OpenGOAL put image row 0 at
+// t = 0, so rows are stored flipped and the game's own texture coordinates
+// are used unchanged.
+TexChoices texture_choices(const tfrag3::Texture& t, const TexUse& use, bool compress) {
+  TexChoices made;
   uint32_t W, H;
   bool alpha = false;
   auto chain = mip_chain(t, &W, &H, &alpha);
-  bt->w = (uint16_t)W;
-  bt->h = (uint16_t)H;
-  bt->levels = (uint8_t)(chain.size() - 1);
-  bt->has_alpha = alpha;
-  bt->fmt = BG3_TEX_RGBA8;
-  bt->alpha_max = 255;
+  made.tex.w = (uint16_t)W;
+  made.tex.h = (uint16_t)H;
+  made.tex.levels = (uint8_t)(chain.size() - 1);
+  made.tex.has_alpha = alpha;
 
-  std::vector<uint8_t> out;
   auto levels = [&](auto&& each) {
     for (size_t l = 0; l < chain.size(); l++) each(chain[l], W >> l, H >> l);
   };
@@ -266,16 +276,58 @@ std::vector<uint8_t> convert_texture(const tfrag3::Texture& t, const TexUse& use
       amin = std::min(amin, c.a);
       amax = std::max(amax, c.a);
     }
+  // no alpha to store when every texel has the same one and the draws that
+  // use it can apply it (see bg3_format.h)
+  const bool ground = use.tree && !use.merc && !use.exact && amax > 0;
+  const bool flat = amin == amax && ground;
+
+  // the game's own texels
+  TexOption own{(uint8_t)(flat ? BG3_TEX_RGB8 : BG3_TEX_RGBA8), flat ? amax : (uint8_t)255, 100.0, {}};
+  levels([&](const Image& img, uint32_t w, uint32_t h) {
+    const size_t base = own.data.size(), each = flat ? 3 : 4;
+    own.data.resize(base + (size_t)w * h * each);
+    for (uint32_t y = 0; y < h; y++)
+      for (uint32_t x = 0; x < w; x++) {
+        const Rgba& c = img[(h - 1 - y) * w + x];
+        uint8_t* q = own.data.data() + base + pica_texel(x, y, w) / 4 * each;
+        if (!flat) *q++ = c.a;  // PICA byte order: A, B, G, R
+        q[0] = c.b;
+        q[1] = c.g;
+        q[2] = c.r;
+      }
+  });
+  made.way.push_back(std::move(own));
+
   // A soft edge or glow that is blended would show steps in 4 bits; a cutout
   // (nearly every texel clear or full) does not.
   size_t between = 0;
   for (const auto& c : chain[0]) between += c.a > amax / 16 && c.a < amax - amax / 16;
   const bool graded = between * 10 > chain[0].size() && amin != amax;
-  const bool may = (use.tree || use.merc) && !use.exact && !(use.blend && graded) && amax > 0;
-  if (may) {
-    // no alpha to store when every texel has the same one and the draws
-    // that use it can apply it (see bg3_format.h)
-    const bool flat = amin == amax && !use.merc;
+  if (!compress || !(use.tree || use.merc) || use.exact || (use.blend && graded) || !amax) return made;
+  const uint8_t amax_out = use.merc ? 255 : amax;
+
+  if (flat) {
+    TexOption o{BG3_TEX_RGB565, amax_out, 0.0, {}};
+    double err = 0, seen = 0;
+    levels([&](const Image& img, uint32_t w, uint32_t h) {
+      const size_t base = o.data.size();
+      o.data.resize(base + (size_t)w * h * 2);
+      for (uint32_t y = 0; y < h; y++)
+        for (uint32_t x = 0; x < w; x++) {
+          const Rgba& c = img[(h - 1 - y) * w + x];
+          const int r = (c.r * 31 + 127) / 255, g = (c.g * 63 + 127) / 255, b = (c.b * 31 + 127) / 255;
+          const int d[3] = {(r << 3 | r >> 2) - c.r, (g << 2 | g >> 4) - c.g, (b << 3 | b >> 2) - c.b};
+          err += d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+          seen += 1;
+          const uint16_t v = (uint16_t)(r << 11 | g << 5 | b);
+          memcpy(o.data.data() + base + pica_texel(x, y, w) / 2, &v, 2);
+        }
+    });
+    o.db = psnr(err, seen);
+    if (o.db >= g_texture_psnr) made.way.push_back(std::move(o));
+  }
+  {
+    TexOption o{(uint8_t)(flat ? BG3_TEX_ETC1 : BG3_TEX_ETC1A4), amax_out, 0.0, {}};
     double err = 0, seen = 0;
     levels([&](const Image& img, uint32_t w, uint32_t h) {
       for (uint32_t ty = 0; ty < h; ty += 8)
@@ -292,65 +344,105 @@ std::vector<uint8_t> convert_texture(const tfrag3::Texture& t, const TexUse& use
                 px[n][2] = c.b;
                 weight[n] = c.a != 0;
                 seen += weight[n];
-                const uint32_t top = use.merc ? 255u : amax;
+                const uint32_t top = amax_out;
                 a4 |= (uint64_t)std::min(15u, (c.a * 15u + top / 2) / top) << (4 * n);
               }
             uint64_t block;
             err += etc1::encode(px, weight, &block);
-            const size_t at = out.size();
-            out.resize(at + (flat ? 8 : 16));
-            if (!flat) memcpy(out.data() + at, &a4, 8);
-            memcpy(out.data() + at + (flat ? 0 : 8), &block, 8);
+            const size_t at = o.data.size();
+            o.data.resize(at + (flat ? 8 : 16));
+            if (!flat) memcpy(o.data.data() + at, &a4, 8);
+            memcpy(o.data.data() + at + (flat ? 0 : 8), &block, 8);
           }
     });
-    double db = psnr(err, seen);
-    if (db >= g_texture_psnr) {
-      bt->fmt = flat ? BG3_TEX_ETC1 : BG3_TEX_ETC1A4;
-    } else if (flat) {
-      out.clear();
-      err = seen = 0;
-      levels([&](const Image& img, uint32_t w, uint32_t h) {
-        const size_t base = out.size();
-        out.resize(base + (size_t)w * h * 2);
-        for (uint32_t y = 0; y < h; y++)
-          for (uint32_t x = 0; x < w; x++) {
-            const Rgba& c = img[(h - 1 - y) * w + x];
-            const int r = (c.r * 31 + 127) / 255, g = (c.g * 63 + 127) / 255, b = (c.b * 31 + 127) / 255;
-            const int d[3] = {(r << 3 | r >> 2) - c.r, (g << 2 | g >> 4) - c.g, (b << 3 | b >> 2) - c.b};
-            err += d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
-            seen += 1;
-            const uint16_t v = (uint16_t)(r << 11 | g << 5 | b);
-            memcpy(out.data() + base + pica_texel(x, y, w) / 2, &v, 2);
-          }
-      });
-      db = psnr(err, seen);
-      if (db >= g_texture_psnr) bt->fmt = BG3_TEX_RGB565;
-    }
-    if (bt->fmt != BG3_TEX_RGBA8) {
-      if (!use.merc) bt->alpha_max = amax;
-      st->worst = std::min(st->worst, db);
-      st->sum += db;
-    }
+    o.db = psnr(err, seen);
+    // a larger form that is no closer to the original is never worth it
+    while (made.way.size() > 1 && made.way.back().db <= o.db) made.way.pop_back();
+    if (o.db >= g_texture_psnr) made.way.push_back(std::move(o));
   }
-  if (bt->fmt == BG3_TEX_RGBA8) {
-    out.clear();
-    levels([&](const Image& img, uint32_t w, uint32_t h) {
-      const size_t base = out.size();
-      out.resize(base + (size_t)w * h * 4);
-      for (uint32_t y = 0; y < h; y++)
-        for (uint32_t x = 0; x < w; x++) {
-          const Rgba& c = img[(h - 1 - y) * w + x];
-          uint8_t* q = out.data() + base + pica_texel(x, y, w);
-          q[0] = c.a;  // PICA RGBA8 byte order: A, B, G, R
-          q[1] = c.b;
-          q[2] = c.g;
-          q[3] = c.r;
-        }
-    });
+  return made;
+}
+
+// Picks a form for every texture so that together they take no more than
+// limit, with the worst of them as close to the original as possible: the
+// highest dB line T for which "the smallest form at T dB or better" fits.
+// What is left over then goes to the textures that lost the most.
+uint64_t pick_textures(std::vector<TexChoices>& all, uint64_t limit) {
+  auto bytes = [](const TexOption& o) { return (uint64_t)((o.data.size() + 127) & ~(size_t)127); };
+  auto at_line = [&](double line, bool set) {
+    uint64_t sum = 0;
+    for (auto& t : all) {
+      size_t p = 0;
+      for (size_t k = 1; k < t.way.size(); k++)
+        if (t.way[k].db >= line) p = k;
+      if (set) t.pick = p;
+      sum += bytes(t.way[p]);
+    }
+    return sum;
+  };
+  std::vector<double> lines{100.5, 0.0};
+  for (const auto& t : all)
+    for (size_t k = 1; k < t.way.size(); k++) lines.push_back(t.way[k].db);
+  std::sort(lines.begin(), lines.end(), std::greater<>());
+  size_t lo = 0, hi = lines.size() - 1;  // the first line that fits, or the last
+  while (lo < hi) {
+    const size_t mid = (lo + hi) / 2;
+    if (at_line(lines[mid], false) <= limit) hi = mid;
+    else lo = mid + 1;
   }
-  st->count[bt->fmt]++;
-  st->bytes[bt->fmt] += (uint32_t)out.size();
-  return out;
+  uint64_t sum = at_line(lines[lo], true);
+  std::vector<TexChoices*> worst;
+  for (auto& t : all)
+    if (t.pick) worst.push_back(&t);
+  std::sort(worst.begin(), worst.end(),
+            [](auto* a, auto* b) { return a->way[a->pick].db < b->way[b->pick].db; });
+  for (auto* t : worst)
+    for (size_t k = 0; k < t->pick; k++) {
+      const uint64_t more = bytes(t->way[k]) - bytes(t->way[t->pick]);
+      if (sum + more > limit) continue;
+      sum += more;
+      t->pick = k;
+    }
+  return sum;
+}
+
+// What became of the textures, by what they are on, and each changed one.
+void report_textures(const tfrag3::Level& lev, const std::vector<TexUse>& uses,
+                     const std::vector<TexChoices>& all, uint64_t sum) {
+  static const char* const fmt[BG3_TEX_FORMATS] = {"rgba8", "etc1", "etc1a4", "rgb565", "rgb8"};
+  static const char* const group[4] = {"ground and scenery", "characters and objects", "both", "no draw"};
+  struct {
+    uint32_t n = 0, changed = 0;
+    uint64_t own = 0, now = 0;
+    double worst = 100, total = 0;
+  } g[4];
+  for (size_t i = 0; i < all.size(); i++) {
+    const auto& o = all[i].way[all[i].pick];
+    const uint32_t texels = (uint32_t)(all[i].way[0].data.size() * 8 / bg3_tex_bits(all[i].way[0].fmt));
+    auto& a = g[uses[i].tree ? (uses[i].merc ? 2 : 0) : uses[i].merc ? 1 : 3];
+    a.n++;
+    a.own += texels * 4ull;
+    a.now += o.data.size();
+    if (!all[i].pick) continue;
+    a.changed++;
+    a.worst = std::min(a.worst, o.db);
+    a.total += o.db;
+    printf("texture changed: %s/%s %ux%u %s %.1f dB, %zu bytes instead of %u\n",
+           lev.textures[i].debug_tpage_name.c_str(), lev.textures[i].debug_name.c_str(), all[i].tex.w,
+           all[i].tex.h, fmt[o.fmt], o.db, o.data.size(), texels * 4);
+  }
+  for (int k = 0; k < 4; k++)
+    if (g[k].n)
+      printf("textures on %s: %u, of which %u changed; %llu bytes instead of %llu; changed ones worst %.1f dB, "
+             "mean %.1f dB\n",
+             group[k], g[k].n, g[k].changed, (unsigned long long)g[k].now, (unsigned long long)g[k].own,
+             g[k].worst, g[k].changed ? g[k].total / g[k].changed : 100.0);
+  if (g_texture_bytes == UINT64_MAX)
+    printf("textures total: %llu bytes, no limit, all the game's own texels\n", (unsigned long long)sum);
+  else
+    printf("textures total: %llu bytes, limit %llu%s\n", (unsigned long long)sum,
+           (unsigned long long)g_texture_bytes,
+           sum > g_texture_bytes ? ": OVER, and nothing more may be compressed" : "");
 }
 
 // ---- tfrag trees ----------------------------------------------------------
@@ -1138,18 +1230,16 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
   std::vector<Bg3Texture> texs;
   uint64_t tex_bytes = 0;
   const auto uses = texture_uses(lev, tie_geos);
-  TexStats ts;
   {
     // the block search is slow, so textures are done side by side
     const size_t n = lev.textures.size();
-    std::vector<Bg3Texture> made(n);
-    std::vector<std::vector<uint8_t>> data(n);
-    std::vector<TexStats> stats(n);
+    const bool compress = g_texture_bytes != UINT64_MAX;
+    std::vector<TexChoices> made(n);
     std::vector<std::string> error(n);
     std::atomic<size_t> next{0};
     auto work = [&] {
       for (size_t i; (i = next++) < n;) try {
-          data[i] = convert_texture(lev.textures[i], uses[i], &made[i], &stats[i]);
+          made[i] = texture_choices(lev.textures[i], uses[i], compress);
         } catch (const std::exception& e) {
           error[i] = e.what();
         }
@@ -1158,29 +1248,21 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
     for (unsigned k = 1; k < std::thread::hardware_concurrency(); k++) pool.emplace_back(work);
     work();
     for (auto& th : pool) th.join();
+    for (const auto& e : error)
+      if (!e.empty()) fail(e);
+    const uint64_t sum = pick_textures(made, g_texture_bytes);
+    if (report) report_textures(lev, uses, made, sum);
     for (size_t i = 0; i < n; i++) {
-      if (!error[i].empty()) fail(error[i]);
-      made[i].combo_id = lev.textures[i].combo_id;
-      made[i].data = o.put_vec(data[i], 128);
-      made[i].size = (uint32_t)data[i].size();
-      tex_bytes += data[i].size();
-      texs.push_back(made[i]);
-      for (unsigned f = 0; f < BG3_TEX_FORMATS; f++) {
-        ts.count[f] += stats[i].count[f];
-        ts.bytes[f] += stats[i].bytes[f];
-      }
-      ts.worst = std::min(ts.worst, stats[i].worst);
-      ts.sum += stats[i].sum;
+      const auto& way = made[i].way[made[i].pick];
+      auto& t = made[i].tex;
+      t.fmt = way.fmt;
+      t.alpha_max = way.alpha_max;
+      t.combo_id = lev.textures[i].combo_id;
+      t.data = o.put_vec(way.data, 128);
+      t.size = (uint32_t)way.data.size();
+      texs.push_back(t);
+      tex_bytes += t.size;
     }
-  }
-  if (report) {
-    const uint32_t packed = (uint32_t)texs.size() - ts.count[BG3_TEX_RGBA8];
-    printf("textures rgba8=%u (%u bytes) etc1=%u (%u) etc1a4=%u (%u) rgb565=%u (%u) "
-           "psnr worst=%.1f mean=%.1f\n",
-           ts.count[BG3_TEX_RGBA8], ts.bytes[BG3_TEX_RGBA8], ts.count[BG3_TEX_ETC1],
-           ts.bytes[BG3_TEX_ETC1], ts.count[BG3_TEX_ETC1A4], ts.bytes[BG3_TEX_ETC1A4],
-           ts.count[BG3_TEX_RGB565], ts.bytes[BG3_TEX_RGB565], packed ? ts.worst : 0.0,
-           packed ? ts.sum / packed : 0.0);
   }
 
   std::vector<Bg3Tree> trees;
@@ -1354,13 +1436,17 @@ int main(int argc, char** argv) {
   try {
     if (argc == 2 && !strcmp(argv[1], "--self-test")) return self_test();
     if (argc < 3) {
-      fprintf(stderr, "usage: fr3_to_bg3 in.fr3 out.bg3 [--report] [--texture-psnr DB] | --self-test\n");
+      fprintf(stderr, "usage: fr3_to_bg3 in.fr3 out.bg3 [--report] [--texture-bytes N] [--texture-psnr DB] | "
+                      "in.fr3 --sizes | --self-test\n");
       return 2;
     }
+    // for budget.py: what the level takes with the game's own texels
+    const bool sizes = !strcmp(argv[2], "--sizes");
     bool report = false;
     for (int i = 3; i < argc; i++) {
       if (!strcmp(argv[i], "--report")) report = true;
       else if (!strcmp(argv[i], "--texture-psnr") && i + 1 < argc) g_texture_psnr = atof(argv[++i]);
+      else if (!strcmp(argv[i], "--texture-bytes") && i + 1 < argc) g_texture_bytes = strtoull(argv[++i], nullptr, 10);
       else fail(std::string("unknown option ") + argv[i]);
     }
     std::string in = argv[1];
@@ -1368,6 +1454,24 @@ int main(int argc, char** argv) {
     name = name.substr(0, name.find('.'));
     auto lev = load_fr3(in);
     auto out = convert_level(lev, lev.level_name.empty() ? name : lev.level_name, report, 1);
+    if (sizes) {
+      const Bg3Header* h = bg3_header(out.data());
+      uint64_t tex = 0, colours = 0;
+      for (uint32_t i = 0; i < h->num_textures; i++) tex += (bg3_textures(out.data())[i].size + 127) & ~127u;
+      for (uint32_t i = 0; i < h->num_trees; i++) {
+        const Bg3Tree& t = bg3_trees(out.data())[i];
+        for (uint32_t k = 0; k < t.num_segments; k++)
+          colours += BG3_AT(out.data(), Bg3Segment, t.segments)[k].num_verts * 4u;
+      }
+      if (h->wind_table) {
+        const Bg3WindSet* ws = BG3_AT(out.data(), Bg3WindSet, h->wind_table);
+        for (uint32_t i = 0; i < ws->num_trees; i++)
+          colours += BG3_AT(out.data(), Bg3WindTree, ws->trees)[i].num_verts * 4u;
+      }
+      printf("%s %llu %llu %llu\n", h->level, (unsigned long long)(out.size() - tex), (unsigned long long)colours,
+             (unsigned long long)tex);
+      return 0;
+    }
     FILE* f = fopen(argv[2], "wb");
     if (!f || fwrite(out.data(), 1, out.size(), f) != out.size()) fail("cannot write output");
     fclose(f);

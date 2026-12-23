@@ -10,7 +10,7 @@ static int span_ok(size_t size, uint32_t off, uint64_t bytes, uint32_t align)
 
 uint32_t bg3_tex_bits(uint8_t fmt)
 {
-    static const uint8_t bits[BG3_TEX_FORMATS] = {32, 4, 8, 16};
+    static const uint8_t bits[BG3_TEX_FORMATS] = {32, 4, 8, 16, 24};
     return fmt < BG3_TEX_FORMATS ? bits[fmt] : 0u;
 }
 
