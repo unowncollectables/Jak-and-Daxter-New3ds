@@ -14,6 +14,13 @@ cc -std=gnu2x -O1 -Wall -Wextra -I"$src" "$here/sprite_math_test.c" -lm -o "$out
 cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_TEX_UPLOAD=1 -DJAK_SPRITE=1 -DJAK_MERC=1 -DJAK_WITNESS=0 \
   "$here/tex_upload_test.c" "$src/gs_ps2.c" -o "$out/tex_upload_test"
 "$out/tex_upload_test"
+# the texture page block copy writes the same VRAM bytes as the texel loop
+cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_TEX_UPLOAD=1 -DJAK_WITNESS=0 \
+  "$here/tex_copy_test.c" "$src/gs_ps2.c" -o "$out/tex_copy_block"
+cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_WITNESS=0 \
+  "$here/tex_copy_test.c" "$src/gs_ps2.c" -o "$out/tex_copy_texel"
+"$out/tex_copy_block" "$out/vram_block.bin" && "$out/tex_copy_texel" "$out/vram_texel.bin" &&
+  cmp "$out/vram_block.bin" "$out/vram_texel.bin" && echo "texture page copy: block copy matches the texel loop: ALL PASS"
 cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_SKY=1 -DJAK_TIME_OF_DAY=1 -DJAK_WITNESS=0 \
   "$here/sky_test.c" "$src/gs_ps2.c" -lm -o "$out/sky_test"
 "$out/sky_test"

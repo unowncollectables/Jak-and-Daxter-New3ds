@@ -2315,6 +2315,47 @@ uint32_t gs_texture_page_upload(const uint8_t* ee, uint32_t ee_size, uint32_t pa
 	uint32_t n = 0;
 	gs_vram_gen++;
 	note_page_textures(ee, ee_size, page);
+#if defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD
+	/* The same bytes as the texel loop below, an 8x8 block at a time: a
+	 * PSMCT32 block is 256 contiguous bytes in one 8 KiB page, and in it
+	 * each even/odd texel pair of a row is two adjacent words, so a row is
+	 * four 8-byte copies at fixed offsets (gs_col32). With the upload now
+	 * every frame (JAK_TEX_UPLOAD), the texel loop was most of the frame
+	 * time it added on the PC run. A block that would read past the EE
+	 * memory or write past the VRAM goes texel by texel, as before. */
+	for (uint32_t by = 0; by < rows; by += 8u)
+		for (uint32_t bx = 0; bx < 128u; bx += 8u)
+		{
+			const uint32_t a0 = base + gs_addr32(bx, by, 128u);
+			const uint32_t s_last = data + ((by + 7u) * 128u + bx + 7u) * 4u;
+			if (by + 8u <= rows && s_last >= data && s_last + 4u <= ee_size && a0 + 256u <= GS_VRAM_BYTES)
+			{
+				for (uint32_t y = 0; y < 8u; y++)
+				{
+					const uint8_t* sr = ee + data + ((by + y) * 128u + bx) * 4u;
+					uint8_t* d = m + a0 + ((y & 1u) << 3) + ((y & 6u) << 5);
+					memcpy(d, sr, 8);
+					memcpy(d + 16, sr + 8, 8);
+					memcpy(d + 32, sr + 16, 8);
+					memcpy(d + 48, sr + 24, 8);
+				}
+				vram_mark(a0);
+				n += 256u;
+				continue;
+			}
+			for (uint32_t y = by; y < by + 8u && y < rows; y++)
+				for (uint32_t x = bx; x < bx + 8u; x++)
+				{
+					uint32_t src = data + (y * 128u + x) * 4u;
+					uint32_t a = base + gs_addr32(x, y, 128u);
+					if (src + 4 > ee_size || a + 4 > GS_VRAM_BYTES)
+						continue;
+					memcpy(m + a, ee + src, 4);
+					vram_mark(a);
+					n += 4;
+				}
+		}
+#else
 	for (uint32_t y = 0; y < rows; y++)
 		for (uint32_t x = 0; x < 128u; x++)
 		{
@@ -2326,6 +2367,7 @@ uint32_t gs_texture_page_upload(const uint8_t* ee, uint32_t ee_size, uint32_t pa
 			vram_mark(a);
 			n += 4;
 		}
+#endif
 	return n;
 }
 
