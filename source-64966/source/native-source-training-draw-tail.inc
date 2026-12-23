@@ -2,6 +2,9 @@
  * the stock display process and GOAL symbol context stay intact. */
 extern void gk_source_training_native_draw_hook(void);
 extern uint32_t gk_source_scope_beach_actor_births(uint32_t level);
+#if JAK_LEVEL_ACTORS
+extern uint32_t gk_source_take_refused_births(void);
+#endif
 static uint32_t source_training_draw_hook_level(void)
 {
     if(gk_source_intro_owns_level_boundaries())return 0;
@@ -37,6 +40,65 @@ static uint32_t source_training_draw_hook_pointer(void)
 static void money_feedback_begin(uint32_t level);
 static void money_feedback_end(void);
 #endif
+/* What the player picked up and broke, read from the game's own counts, for
+ * the log: the wallet, the Orbs, Scout Flies and Power Cells of the save, the
+ * eco Jak carries, and each active level's crates by the dead bit of their
+ * entity. Nothing here writes to the game. */
+static void source_log_pickups(void)
+{
+    static float was[4];
+    static uint32_t eco_was,crates_was[3],crates_level[3],info_was;
+    const uint32_t info=gk_sym_value("*game-info*"),actor=gk_sym_value("*target*");
+    if(!source_vs_span(info,96)||source_vs_word(info-4)!=gk_type_offset("game-info"))return;
+    static const uint8_t at[4]={16,20,88,92};
+    float now[4];
+    for(unsigned i=0;i<4;++i)memcpy(now+i,gk_ee_base+info+at[i],4);
+    if(info!=info_was||memcmp(now,was,sizeof now)){
+        gk_logf("PICKUP orbs=%.0f (%+.0f) all-time=%.0f scout-flies=%.0f (%+.0f) power-cells=%.0f (%+.0f)",
+                (double)now[0],(double)(now[0]-was[0]),(double)now[1],(double)now[2],(double)(now[2]-was[2]),
+                (double)now[3],(double)(now[3]-was[3]));
+        memcpy(was,now,sizeof was);
+        info_was=info;
+    }
+    if(source_vs_span(actor,144)&&source_vs_word(actor-4)==gk_type_offset("target")){
+        const uint32_t fact=source_vs_word(actor+140u);
+        if(source_vs_span(fact,72)&&source_vs_word(fact-4)==gk_type_offset("fact-info-target")){
+            float level;memcpy(&level,gk_ee_base+fact+40u,4);
+            const uint32_t eco=level>0.f?source_vs_word(fact+36u):0;
+            if(eco!=eco_was){
+                static const char *const names[8]={"none","yellow","red","blue","green","orb","power cell","green pill"};
+                gk_logf("PICKUP eco now %s",eco<8u?names[eco]:"?");
+                eco_was=eco;
+            }
+        }
+    }
+    static unsigned turn;
+    if(++turn&7u)return;
+    const uint32_t group=gk_sym_value("*level*"),crate=gk_type_offset("crate");
+    if(!source_vs_span(group,4)||source_vs_word(group-4)!=gk_type_offset("level-group"))return;
+    for(unsigned s=0;s<3u&&s<source_vs_word(group);++s){
+        const uint32_t level=group+0x60u+0xa30u*s;
+        if(!source_vs_span(level,284)||source_vs_word(level+16)!=source_lv_symbol("active"))continue;
+        const uint32_t list=source_vs_word(level+280);
+        if(!source_vs_span(list,12))continue;
+        const uint32_t n=source_vs_word(list);
+        if(n>2048u||!source_vs_span(list,12+n*64))continue;
+        uint32_t broken=0,all=0,alive=0;
+        for(uint32_t i=0;i<n;++i){
+            const uint32_t link=list+12+i*64,e=source_vs_word(link+8);
+            if(!source_vs_span(e,56)||source_vs_word(e+52)!=crate)continue;
+            ++all;
+            broken+=(source_vs_word(link+56)>>2)&1u;
+            alive+=source_vs_word(link+12)!=GK_SYMTAB_OFF;
+        }
+        const uint32_t name=source_vs_word(level);
+        if(crates_level[s]!=name||crates_was[s]!=broken){
+            gk_logf("PICKUP crates in %s: %lu broken of %lu, %lu standing near",gk_symbol_name(name),
+                    (unsigned long)broken,(unsigned long)all,(unsigned long)alive);
+            crates_level[s]=name;crates_was[s]=broken;
+        }
+    }
+}
 static uint32_t source_training_begin_native_draw_tail(void)
 {
     const uint32_t noop=gk_sym_value("nothing");
@@ -641,6 +703,19 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
     const uint32_t scope=beach?gk_source_scope_beach_actor_births(level):0;
     const uint32_t sample=training?jak_actor_work_sample(source_training_previous_work):0;
     const uint32_t slot=sample?source_training_begin_feedback(sample):0;
+#if JAK_LEVEL_ACTORS
+    /* An actor whose code isn't in the build is asked for again every frame,
+     * and actors-update counts it as one of the frame's births (25 at most).
+     * Give those births back, or the actors behind them never come. The bank
+     * moves by at most 10 a frame towards the 25 the game wants. */
+    const uint32_t refused=training?0:gk_source_take_refused_births();
+    const uint32_t bank=refused?gk_sym_value("*ACTOR-bank*"):0;
+    if(bank&&source_vs_span(bank,12)&&source_vs_word(bank-4)==gk_type_offset("actor-bank")){
+        const uint32_t births=25u+refused+10u;
+        memcpy(gk_ee_base+bank+8,&births,sizeof births);
+    }
+#endif
+    source_log_pickups();
     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+actors),gk_ee_base,pp,symtab,group);
     if(slot)source_training_end_feedback(slot,sample);
     if(beach)(void)gk_source_scope_beach_actor_births(scope);

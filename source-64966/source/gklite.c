@@ -943,8 +943,90 @@ uint32_t gk_source_scope_beach_actor_births(uint32_t level)
     return previous;
 }
 
+#if JAK_LEVEL_ACTORS
+/* The game's birth! asks valid? whether the actor's initializer is a GOAL
+ * function. A function of the compiled slice is ARM text and never looks like
+ * one, so off Geyser Rock every actor failed that and became a debug viewer:
+ * no crate, Orb or Scout Fly in Sandover, on the Beach or in the Jungle.
+ * Answer from the slice's own tables instead. An actor whose type has no code
+ * in the slice is refused and named once in the log. */
+static uint32_t source_refused_births;
+extern const char *gk_dgo_type_name(uint32_t off);
+
+/* The compiled init-from-entity! this type would run, or 0. */
+static const char *source_actor_initializer(uint32_t kind)
+{
+    static const char *known[GK_TYPE_COUNT];
+    static uint32_t known_init[GK_TYPE_COUNT];
+    static const char prefix[]="(method init-from-entity! ";
+    if(kind<GK_TYPE_OFF||kind>=GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ||
+       (kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ||!type_is_a(kind,gk_type_offset("process")))return 0;
+    const uint32_t index=(kind-GK_TYPE_OFF)/GK_TYPE_OBJSZ,init=type_obj(kind)->methods[11];
+    if(!init)return 0;
+    if(known_init[index]!=init){
+        const uint32_t addr=(uint32_t)(uintptr_t)gk_ee_base+init;
+        known_init[index]=init;
+        known[index]=0;
+        for(int i=0;i<GK_FUNC_COUNT;++i)
+            if(gk_func_table[i]==addr&&!strncmp(gk_func_names[i],prefix,sizeof(prefix)-1u)){
+                known[index]=gk_func_names[i];
+                break;
+            }
+    }
+    return known[index];
+}
+
+/* The active level an entity-actor stands in, by its level's name symbol. */
+static uint32_t source_actor_level(uint32_t entity)
+{
+    const int active=gk_sym_index("active");
+    if(active<0||!source_actor_span(entity,56)||
+       source_actor_word(entity-4)!=gk_type_offset("entity-actor"))return 0;
+    const uint32_t link=source_actor_word(entity+20);
+    if(!source_actor_span(link,64)||source_actor_word(link+8)!=entity)return 0;
+    const uint32_t level=source_actor_word(link+16);
+    if(!source_actor_span(level,48)||source_actor_word(level-4)!=gk_type_offset("level")||
+       source_actor_word(level+16)!=sym_cell_off(active))return 0;
+    return source_actor_word(level);
+}
+
+/* How many births were refused since the last call: actors-update counts each
+ * against the frame's births, and they come round again every frame. */
+uint32_t gk_source_take_refused_births(void)
+{
+    const uint32_t n=source_refused_births;
+    source_refused_births=0;
+    return n;
+}
+
+static bool source_level_actor_compiled(uint32_t entity)
+{
+    const int train=gk_sym_index("training");
+    const uint32_t local=source_actor_level(entity);
+    if(!local||(train>=0&&local==sym_cell_off(train)))return true;
+    const uint32_t kind=source_actor_word(entity+52);
+    if(source_actor_initializer(kind))return true;
+    ++source_refused_births;
+    static uint32_t told[256];
+    static unsigned count;
+    for(unsigned i=0;i<count;++i)if(told[i]==kind)return false;
+    if(count<256u){
+        told[count++]=kind;
+        gk_logf("SOURCE actor type not in this build: %s (%s, first AID %lu); it stays out",
+                kind>=GK_TYPE_OFF&&kind<GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ?
+                    gk_type_names[(kind-GK_TYPE_OFF)/GK_TYPE_OBJSZ]:gk_dgo_type_name(kind),
+                gk_symbol_name(local),
+                (unsigned long)source_actor_word(entity+44));
+    }
+    return false;
+}
+#endif
+
 uint32_t gk_source_stock_actor_birth_allowed(uint32_t entity)
 {
+#if JAK_LEVEL_ACTORS
+    if(!source_level_actor_compiled(entity))return 0;
+#endif
     if(!source_beach_birth_level)return 1;
     if(!source_actor_span(entity,56)||
        source_actor_word(entity-4)!=gk_type_offset("entity-actor"))return 0;
@@ -1011,6 +1093,25 @@ uint32_t gk_source_training_valid_actor(uint32_t kind,uint32_t proc,uint32_t ent
 	  return 0;
 	const uint32_t local=source_actor_word(level);
 	const bool is_beach=local==sym_cell_off(beach);
+#if JAK_LEVEL_ACTORS
+	/* Every level but Geyser Rock, and but the Beach while only its
+	 * crates, Orbs and eco are let in. */
+	if(local!=sym_cell_off(train)&&!(is_beach&&source_beach_birth_level))
+	{
+		const char *name=source_actor_word(entity+52)==kind?source_actor_initializer(kind):0;
+		if(!name)return 0;
+		static uint8_t seen[GK_TYPE_COUNT];
+		uint8_t *n=&seen[(kind-GK_TYPE_OFF)/GK_TYPE_OBJSZ];
+		if(*n<4u)
+		{
+			++*n;
+			gk_logf("SOURCE level actor born: %s AID=%lu %s proc=%lx%s",gk_symbol_name(local),
+			        (unsigned long)source_actor_word(entity+44),name,(unsigned long)proc,
+			        *n==4u?" (no more of this type logged)":"");
+		}
+		return 1;
+	}
+#endif
 	if(local!=sym_cell_off(train)&&!is_beach)return 0;
 	if(is_beach&&(level!=source_beach_birth_level||
 	   (kind!=source_beach_birth_types[0]&&kind!=source_beach_birth_types[1]&&
@@ -1099,9 +1200,23 @@ uint32_t gk_source_plat_eco_prepare_handle(uint32_t self, uint32_t sender)
  * collectable's own handle field, never in a global "last target". */
 static bool blue_pickup_actor(uint32_t self)
 {
-    if(!source_actor_span(self,324))return false;
-    const uint32_t type=gk_type_offset("eco-blue");
-    return type&&source_actor_word(self-4)==type&&source_actor_word(self+36)!=0;
+    /* Every eco pickup runs these states, not only the blue one: the others
+     * lost who picked them up, so Jak never got the power-up move and their
+     * effects had no one to follow. */
+    if(!source_actor_span(self,324)||!source_actor_word(self+36))return false;
+    const uint32_t eco=gk_type_offset("eco-collectable"),kind=source_actor_word(self-4);
+    return eco&&kind>=GK_TYPE_OFF&&kind<GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ&&
+           !((kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ)&&type_is_a(kind,eco);
+}
+/* The process id that belongs in a handle whose upper word a call dropped:
+ * that of the process its lower word points to. 0 when it points to none. */
+uint32_t gk_source_handle_pid(uint32_t slot)
+{
+    if(!source_actor_span(slot,4))return 0;
+    const uint32_t p=source_actor_word(slot);
+    if(!source_actor_span(p,52)||source_actor_word(p+20u)!=slot)return 0;
+    const uint32_t pid=source_actor_word(p+36u);
+    return gk_source_money_process_handle(slot,pid)==p?pid:0;
 }
 void gk_blue_prepare(uint32_t self,uint32_t slot,uint32_t pid)
 {
@@ -1115,7 +1230,10 @@ void gk_blue_prepare(uint32_t self,uint32_t slot,uint32_t pid)
 }
 uint32_t gk_blue_enter_pid(uint32_t self,uint32_t slot)
 {
-    if(!blue_pickup_actor(self)||slot!=source_actor_word(self+300))return 0;
+    if(!blue_pickup_actor(self))return 0;
+    /* Not every way into the state prepares the pair (a crate's contents that
+     * go straight to Jak don't): then ask the process itself. */
+    if(slot!=source_actor_word(self+300))return gk_source_handle_pid(slot);
     const uint32_t pid=source_actor_word(self+304);
     const uint32_t actor=gk_source_money_process_handle(slot,pid);
     return actor!=GK_SYMTAB_OFF&&actor==gk_sym_value("*target*")?pid:0;
@@ -4442,7 +4560,82 @@ static int source_link_blue_projectile_states(void)
     return 1;
 }
 
+#if !JAK_LEVEL_ACTORS
 #include "link-stock-training-water-parent-states.inc"
+#endif
+
+/* The compiled slice holds the game's files in load order, but the forms that
+ * first failed to compile stand at its end. A state that ran before the one it
+ * takes handlers from (its parent type's, or one it names) read nothing, and
+ * stayed without them: no way to jump out of the water, nothing leaving a
+ * water surface, no reminder box camera. Take those handlers again, now that every
+ * state exists. The list comes from the game's source and the slice's own
+ * order; tools/state-order/check.py makes it. */
+struct source_late_link
+{
+	const char *type, *state;        /* type 0: the state is a global */
+	int handler;                     /* exit code trans post enter event */
+	const char *from_type, *from_state;
+	int from_handler;
+};
+#include "link-late-parent-states.inc"
+
+static uint32_t source_find_state(const char *type, const char *name)
+{
+	const uint32_t state = gk_type_offset("state");
+	const int id = gk_sym_index(name);
+	const uint32_t cell = id >= 0 ? sym_cell_off(id) : gk_find_static_data_symbol(name);
+	if (!state || !cell)
+		return 0;
+	if (!type)
+	{
+		const uint32_t s = gk_sym_value(name);
+		return source_actor_span(s, 32) && source_actor_word(s - 4) == state &&
+		       source_actor_word(s) == cell ? s : 0;
+	}
+	const uint32_t t = gk_type_offset(type);
+	if (!t)
+		return 0;
+	for (uint32_t m = 9; m < GK_TYPE_NMETHODS - 1u; ++m)
+	{
+		const uint32_t s = type_obj(t)->methods[m];
+		if (source_actor_span(s, 32) && source_actor_word(s - 4) == state &&
+		    source_actor_word(s) == cell)
+			return s;
+	}
+	return 0;
+}
+
+static void source_link_late_parent_states(void)
+{
+	unsigned changed = 0, same = 0, bad = 0;
+	const unsigned count = sizeof(source_late_links) / sizeof(source_late_links[0]);
+	for (unsigned i = 0; i < count; ++i)
+	{
+		const struct source_late_link *l = &source_late_links[i];
+		const uint32_t to = source_find_state(l->type, l->state);
+		const uint32_t from = source_find_state(l->from_type, l->from_state);
+		const uint32_t fn = from ? source_actor_word(from + 8u + 4u * l->from_handler) : 0;
+		if (!to || !from || to == from || !source_linked_state_handler(fn))
+		{
+			++bad;
+			gk_logf("SOURCE late state %s %s handler %d not linked: state 0x%lx from 0x%lx value 0x%lx",
+			        l->type ? l->type : "-", l->state, l->handler,
+			        (unsigned long)to, (unsigned long)from, (unsigned long)fn);
+			continue;
+		}
+		const uint32_t at = to + 8u + 4u * l->handler;
+		if (source_actor_word(at) == fn)
+		{
+			++same;
+			continue;
+		}
+		memcpy(gk_ee_base + at, &fn, sizeof fn);
+		++changed;
+	}
+	gk_logf("SOURCE late states: %u handlers linked, %u already right, %u not found, of %u",
+	        changed, same, bad, count);
+}
 
 void gk_run_top_level(void)
 {
@@ -4468,7 +4661,12 @@ void gk_run_top_level(void)
     if (authored_pond) {
         gk_call1((const void*)(gk_ee_base + authored_pond),
                  gk_ee_base, 0, GK_SYMTAB_OFF, 0);
+#if !JAK_LEVEL_ACTORS
         (void)source_link_training_water_parent_states();
+#endif
+        /* With the game's own actors drawn, the pond keeps the water-anim
+         * states it inherits in the game, which pose and draw its surface;
+         * source_link_late_parent_states completes them below. */
     }
 	source_link_money_states();
 	source_link_fuel_cell_states();
@@ -4477,6 +4675,7 @@ void gk_run_top_level(void)
 		gk_logf("SOURCE original special-contents-die linked to crate die transition");
 	else
 		gk_logf("SOURCE original special-contents-die transition failed validation");
+	source_link_late_parent_states();
 	gk_logf("GK top-level ran fv=0x%lx", (unsigned long)fv);
 }
 
