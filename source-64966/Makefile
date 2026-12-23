@@ -141,6 +141,11 @@ $(error JAK_SPRITE_DISTORT=1 needs JAK_SPRITE=1)
 endif
 CFLAGS += -DJAK_SPRITE_DISTORT=1
 endif
+# JAK_NO_LOADING_BAR: the port's own LOADING bar and bottom-screen load
+# panel are never drawn (the PS2 game has no such screen); loads still log
+ifeq ($(JAK_NO_LOADING_BAR),1)
+CFLAGS += -DJAK_NO_LOADING_BAR=1
+endif
 # JAK_MUSIC: the game's music (.MUS files from sdmc:/jak3ds/ or its MUS/
 # folder) played by the port's own player, as the overlord drives it
 ifeq ($(JAK_MUSIC),1)

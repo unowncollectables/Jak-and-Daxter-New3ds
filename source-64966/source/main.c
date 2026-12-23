@@ -976,6 +976,17 @@ static void loadProgress(const char* stage, u32 done, u32 total)
 		return;
 	JakWitnessLoadProgress(stage, done, total); // Build 69 (Witness 5.2): every load stage rides the witness
 	if(source_hot_scene_load)return; /* Keep the already-presented game frame at seamless borders. */
+#if defined(JAK_NO_LOADING_BAR) && JAK_NO_LOADING_BAR
+	/* Stand-in #2: the PS2 game has no such screen. The bar and its
+	 * bottom-screen panel are never drawn; the load is still logged. */
+	{
+		char lb[96];
+		snprintf(lb, sizeof(lb), "LOADPROGRESS %s %lu/%lu (no bar)\n", stage, (unsigned long)done,
+		         (unsigned long)total);
+		logLine(lb);
+		return;
+	}
+#endif
 	// Build 22 (F-2): callers pass ATTEMPTS for the Characters
 	// stage; the bar and the log count SUCCESSES (Build 21's photo
 	// read "Characters 14/14" over a cast the pool arithmetic says
