@@ -1378,32 +1378,49 @@ source_scene_ready:
 #if JAK_OPENING_GAME
     /* Run 4's opening (build Q): *math-camera* stayed at 0,0,0 through the
      * whole intro while *camera-combiner* moved, so every shot was refused.
-     * update-camera (cam-update.gc) fills math-camera from the combiner:
-     * its trans, its inv-camera-rot and its fov (x-ratio tan(fov / 2),
-     * y-ratio 3/4 of it for 4:3). While the intro runs and math-camera has
-     * not been filled, the shot is taken from the combiner the same way.
-     * Why math-camera is not filled there is still open. */
-    bool combiner_view=false;
+     * The intro is sequenceA-village1 playing the spooled anim
+     * sage-intro-sequence-a; its othercam (process-taskable.gc), while the
+     * spool plays, copies the sequence's camera joint into
+     * *camera-other-trans* and sets *camera-look-through-other*, and
+     * update-camera then fills math-camera from camera-other, not from the
+     * combiner (the combiner is in cam-fixed for the intro). So the
+     * combiner is not the intro's camera, and the port does not take it.
+     * Exactly 0,0,0 fits a camera joint whose bone was never computed:
+     * OpenGOAL's vector<-cspace! returns zeros for a bone with w = 0, and
+     * do-joint-math! skips a process whose draw status is hidden or no-anim.
+     * This line says which it is; the shot stays refused until math-camera
+     * holds the game's own camera. */
+    const bool combiner_view=false;
     if(gk_source_intro_owns_level_boundaries()&&source_vs_span(c,860u)){
         float mt[3];
-        const u32 com=gk_sym_value("*camera-combiner*");
-        if(source_vs_vector(c+844u,mt)&&mt[0]==0.f&&mt[1]==0.f&&mt[2]==0.f&&source_vs_span(com,192u)){
-            float ct[3],up[3],fw[3],fov;
-            memcpy(&fov,gk_ee_base+com+188u,4);
-            if(source_vs_vector(com+108u,ct)&&source_vs_vector(com+140u,up)&&source_vs_vector(com+156u,fw)&&
-               isfinite(fov)&&fov>0.f&&fov<65536.f){
-                float nf=0.f,nu=0.f;
-                for(unsigned i=0;i<3u;++i){nf+=fw[i]*fw[i];nu+=up[i]*up[i];}
-                const float half_x=tanf(0.5f*fov*(6.28318531f/65536.f)),half_y=0.75f*half_x;
-                if(nf>.98f&&nf<1.02f&&nu>.98f&&nu<1.02f&&half_y>0.05f&&half_y<4.f){
-                    for(unsigned i=0;i<3u;++i){ceremony_eye[i]=ct[i]/4096.f;native_fwd[i]=fw[i];native_up[i]=up[i];}
-                    native_fovy=2.f*atanf(half_y);
-                    combiner_view=true;
-                    static u32 used;
-                    if(used++%600u==0u)gk_logf("SOURCE opening camera from the camera combiner: math-camera not filled (%lu)",
-                                               (unsigned long)used);
+        static u32 seen;
+        if(source_vs_vector(c+844u,mt)&&mt[0]==0.f&&mt[1]==0.f&&mt[2]==0.f&&seen++%300u==0u){
+            const u32 info=gk_sym_value("*game-info*"),op=gk_sym_value("*camera-other-trans*");
+            const u32 other=source_vs_span(info,308u)?source_scout_process(source_vs_word(info+300u)):0u;
+            const bool oc=source_hero_channel_typed(other,192u,"othercam");
+            const u32 seq=oc?source_scout_process(source_vs_word(other+108u)):0u;
+            const u32 jix=oc?source_vs_word(other+124u):0u;
+            u32 dstat=0xffffffffu,sstat=0xffffffffu,nj=0xffffffffu,bone=0u;
+            float bw[4]={0};
+            if(source_vs_span(seq,124u)){
+                const u32 draw=source_vs_word(seq+116u),skel=source_vs_word(seq+120u),nl=source_vs_word(seq+112u);
+                if(source_vs_span(draw,20u)){dstat=gk_ee_base[draw]; const u32 mg=source_vs_word(draw+12u);
+                    if(source_vs_span(mg,20u))nj=source_vs_word(mg+16u);}
+                if(source_vs_span(skel,4u))sstat=*(const uint16_t*)(gk_ee_base+skel);
+                if(jix<256u&&source_vs_span(nl,12u+32u*(jix+1u))&&source_vs_word(nl)>jix){
+                    bone=source_vs_word(nl+28u+32u*jix);
+                    if(source_vs_span(bone,64u))memcpy(bw,gk_ee_base+bone+48u,16);
                 }
             }
+            float ot[3]={0};
+            if(source_vs_span(op,16u))memcpy(ot,gk_ee_base+op,12);
+            gk_logf("SOURCE opening camera empty (%lu): look-through-other=%ld other-trans=%.1f/%.1f/%.1f othercam=%s spooling=%s valid=%s "
+                    "seq-draw-status=%02lx (hidden %d no-anim %d) seq-skel-status=%04lx (spool %d) joints=%ld cam-joint=%lu bone=%08lx bone-trans=%.1f/%.1f/%.1f/%.3f master-mode=%s",
+                (unsigned long)seen,(long)(int32_t)gk_sym_value("*camera-look-through-other*"),ot[0]/4096.f,ot[1]/4096.f,ot[2]/4096.f,
+                oc?"yes":"no",oc?gk_symbol_name(source_vs_word(other+188u)):"-",oc?gk_symbol_name(source_vs_word(other+172u)):"-",
+                (unsigned long)dstat,(int)((dstat>>1)&1u),(int)((dstat>>2)&1u),(unsigned long)sstat,(int)((sstat>>5)&1u),
+                (long)(int32_t)nj,(unsigned long)jix,(unsigned long)bone,bw[0]/4096.f,bw[1]/4096.f,bw[2]/4096.f,bw[3],
+                gk_symbol_name(gk_sym_value("*master-mode*")));
         }
     }
     const bool victory_view=combiner_view||(stage==TRAIN&&
