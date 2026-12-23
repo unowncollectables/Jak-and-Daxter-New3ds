@@ -7,19 +7,22 @@
  * the game's shadow VU1 program (OpenGOAL's translation, built by
  * tools/mips2c-gk) on that memory. The program kicks triangle fans in PS2
  * screen space; tools/mips2c-gk/shadow_vu1_gk.cpp turns each vertex back
- * into its world point with the program's own matrix and constants, and
- * keeps whether the program marked the fan as a back face.
+ * into the point it came from with the program's own matrix and constants,
+ * and keeps whether the program marked the fan as a back face. Those points
+ * are in the game's camera space, as merc's are: shadow-execute works on
+ * vertices the characters' bone matrices (camera-rot included) placed, and
+ * the program's matrix is *math-camera* perspective alone. They go to the
+ * screen through merc_clip_matrix.
  *
  * On the PS2 the volumes count in the framebuffer's alpha and a last pass
  * darkens where the count is set. Here the count is the stencil buffer:
  * front faces add one and back faces take one away where they are in
  * front of what is already drawn (the GS test, z greater or equal), with
- * no colour or depth written; then the whole screen is multiplied by the
- * shadow colour where the stencil is not zero, as the GS MODULATE of the
- * framebuffer with shadow-dma-end's colour does (that colour is the
- * mood's shadow colour times 128). Drawn after the world and the
- * characters and before the sprites, the shadow bucket's place.
- * Included from main.c after native-sprite.inc (it uses the sprite
+ * no colour or depth written; then the screen is darkened where the stencil
+ * is not zero, as shadow-dma-end's pass over the framebuffer does (see
+ * shadow_dark). Drawn after the world's buckets and before the characters'
+ * (pris and water), the shadow bucket's place.
+ * Included from main.c after native-merc.inc (it uses the sprite
  * program, which takes world points and one clip matrix). */
 #if JAK_SHADOW
 #if !(JAK_SPRITE && JAK_MIPS2C && JAK_MIPS2C_SHADOW && JAK_MERC)
@@ -47,9 +50,31 @@ static void shadow_gfx_init(void)
     gk_logf("SHADOW ready=1");
 }
 
+/* One channel of shadow-dma-end's pass: the framebuffer textured onto
+ * itself, MODULATE with colour c (128 = 1.0), blended (Cs - Cd) * As + Cd.
+ * As is the framebuffer's alpha times 0x80, and that alpha is the count:
+ * shadow-dma-init clears it to 0x60, and a front face, the one a shadowed
+ * pixel is covered by (tools/mips2c-gk/shadow_frame_test.cpp), multiplies it
+ * by 0x7f / 0x80 (*shadow-data* clrs), which makes it 0x5F where one volume
+ * covers a pixel (each further one takes one more in 128, not kept apart
+ * here). So a pixel keeps 1 - As + As * c of its colour; as 128 = 1.0, as c
+ * is. */
+#define SHADOW_AS 0x5Fu
+static u8 shadow_dark(u32 c)
+{
+    const u32 v = ((128u - SHADOW_AS) * 128u + SHADOW_AS * c + 64u) / 128u;
+    return (u8)(v > 255u ? 255u : v);
+}
+
 static void shadow_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
 {
     if (!shadow_ready || !sprite_ready || !gs_shadow_mscals || !gk_shadow_tri_count) return;
+    const u32 cam = gk_sym_value("*math-camera*");
+    float cr[4][4];
+    C3D_Mtx clip;
+    if (!source_vs_span(cam + 364u, 64) || (cam + 364u) % 16u) return;
+    memcpy(cr, gk_ee_base + cam + 364u, sizeof cr);
+    if (!merc_clip_matrix(proj, view, cr, &clip)) return;
     shadow_stats.frames++;
     shadow_stats.dropped += gk_shadow_tri_dropped;
     shadow_stats.bad_vertex += gk_shadow_bad_vertex;
@@ -86,7 +111,10 @@ static void shadow_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
     for (int i = 0; i < 6; ++i) {
         q[i].p[0] = corner[i][0]; q[i].p[1] = corner[i][1]; q[i].p[2] = zmid;
         q[i].t[0] = q[i].t[1] = 0.f;
-        q[i].c[0] = (u8)rgba; q[i].c[1] = (u8)(rgba >> 8); q[i].c[2] = (u8)(rgba >> 16); q[i].c[3] = 0xFF;
+        q[i].c[0] = shadow_dark(rgba & 0xFFu);
+        q[i].c[1] = shadow_dark((rgba >> 8) & 0xFFu);
+        q[i].c[2] = shadow_dark((rgba >> 16) & 0xFFu);
+        q[i].c[3] = 0xFF;
     }
     GSPGPU_FlushDataCache(vb, sizeof(SpriteVtx) * (3u * (nf + nb) + 6u));
 
@@ -111,11 +139,6 @@ static void shadow_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
     C3D_TexEnvScale(e, C3D_RGB, GPU_TEVSCALE_2);
     C3D_TexEnvInit(C3D_GetTexEnv(1));
 
-    C3D_Mtx s, pv, clip;
-    Mtx_Identity(&s);
-    Mtx_Scale(&s, 1.f / 4096.f, 1.f / 4096.f, 1.f / 4096.f);
-    Mtx_Multiply(&pv, proj, view);
-    Mtx_Multiply(&clip, &pv, &s);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, sprite_u_clip, &clip);
     /* the volumes: stencil only, where they are in front of the scene */
     C3D_DepthTest(true, GPU_GEQUAL, 0);

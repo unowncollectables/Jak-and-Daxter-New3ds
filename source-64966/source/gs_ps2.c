@@ -2286,6 +2286,11 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 				{
 					gs_merc_reqs[gs_merc_req_count].data = tag + 16;
 					gs_merc_reqs[gs_merc_req_count].qwc = qwc;
+#if GS_BUCKET_TAGS
+					gs_merc_reqs[gs_merc_req_count].bucket = gs_bucket < 0 ? 255u : (uint32_t)gs_bucket;
+#else
+					gs_merc_reqs[gs_merc_req_count].bucket = 255u;
+#endif
 					gs_merc_req_count++;
 				}
 				else gs_merc_req_dropped++;
