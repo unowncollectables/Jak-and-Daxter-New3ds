@@ -200,6 +200,7 @@ extern "C" int gk_m2c_init(void) {
   gk_logf("MIPS2C ready functions=%d stack=%08lx", g_nfuncs, (unsigned long)g_stack_base);
   return g_nfuncs;
 }
+extern "C" uint32_t gk_m2c_stack_room(void);
 extern "C" void gk_m2c_misaligned(unsigned addr, void* from) {
   static unsigned n;
   if (n < 32u) {
@@ -262,6 +263,17 @@ extern "C" uint32_t gk_m2c_dispatch(uint32_t index, const uint32_t* args, uint32
     return 0;
   }
   ctx.gprs[Mips2C::sp].du64[0] = g_stack_base + g_stack_size - slice * (u32)depth - 16;
+  {
+    // the ARM stack these calls run on is the calling game process's own
+    // 64 KiB stack: log each new low (in 2 KiB steps) under 16 KiB left
+    static u32 lowest = 0xFFFFFFFFu;
+    const u32 room = gk_m2c_stack_room();
+    if (room < 16384u && room + 2048u <= lowest) {
+      lowest = room;
+      gk_logf("MIPS2C stack low: %lu bytes left on the process stack in %s depth=%d", (unsigned long)room,
+              g_funcs[index].name, depth);
+    }
+  }
   {
     // the first call of each function, logged with its arguments, so a run
     // that faults inside one shows what it was given

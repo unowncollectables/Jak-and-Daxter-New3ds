@@ -6,6 +6,7 @@ uint8_t* gk_ee_base;
 void gk_logf(const char* fmt, ...) { (void)fmt; }
 uint32_t gk_kmalloc_common(uint32_t bytes) { (void)bytes; return 0; }
 uint32_t gk_m2c_symbol_cell(const char* name) { (void)name; return 0; }
+uint32_t gk_m2c_stack_room(void) { return 0xFFFFFFFFu; }
 int gk_m2c_init(void);
 void gk_shadow_vu1_mscal(void* vu_mem, uint32_t imm);
 int gk_ocean_tex_mscal(void* vu_mem, uint32_t prog, uint32_t top);

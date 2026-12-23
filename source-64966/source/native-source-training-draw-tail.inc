@@ -464,9 +464,11 @@ static void source_shadow_step(uint32_t pp,uint32_t symtab)
         const bool ok=source_vs_span(gsf,9216u)&&!(gsf&15u)&&source_vs_span(cam,428u)&&!(cam&15u);
         if(shown<2u&&(!shown||!ok)){
             shown++;
-            gk_logf("SHADOW inputs gsf-buffer=%08lx math-camera=%08lx ee=%p queue=%08lx buf=%08lx %s",
+            extern uint32_t gk_m2c_stack_room(void);
+            gk_logf("SHADOW inputs gsf-buffer=%08lx math-camera=%08lx ee=%p queue=%08lx buf=%08lx stack_room=%lu %s",
                     (unsigned long)gsf,(unsigned long)cam,(void *)gk_ee_base,(unsigned long)sq,
-                    (unsigned long)buf,ok?"ok":"outside game memory: shadows not run");
+                    (unsigned long)buf,(unsigned long)gk_m2c_stack_room(),
+                    ok?"ok":"outside game memory: shadows not run");
         }
         if(!ok)return;
     }

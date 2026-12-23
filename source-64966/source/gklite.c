@@ -3923,6 +3923,17 @@ uint32_t gk_m2c_symbol_cell(const char* name)
 	const int si = name ? gk_sym_index(name) : -1;
 	return si >= 0 ? sym_cell_off(si) : 0u;
 }
+/* Bytes left below the ARM stack pointer on the game process stack it is
+ * running on (GOAL processes, and the native code they call, run on their
+ * 64 KiB stacks in game memory, which sit next to each other, so an overrun
+ * writes into the neighbour's frames); 0xFFFFFFFF when not on one. */
+uint32_t gk_m2c_stack_room(void)
+{
+	const uintptr_t sp = (uintptr_t)__builtin_frame_address(0);
+	const uintptr_t base = (uintptr_t)gk_ee_base + GK_STACK_OFF;
+	if (sp < base || sp >= base + (uintptr_t)GK_MAX_PROCS * GK_STACK_SIZE) return 0xFFFFFFFFu;
+	return (uint32_t)((sp - base) % GK_STACK_SIZE);
+}
 extern int gk_m2c_init(void);
 extern const char* gk_m2c_name(int index);
 #define GK_M2C_E(n) extern void gk_m2c_entry_##n(void);
