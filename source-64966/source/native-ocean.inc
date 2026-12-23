@@ -597,6 +597,12 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
     const bool far_is_less = zfar < znear;
 
     u32 out = 0;
+#if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
+    /* the last vertices worked out, by window position: a strip's or fan's
+       next triangle shares two of them, so most need no second solve */
+    struct { u32 xy, z; float c4[4]; bool live, clamped; } seen[4] = {0};
+    u32 seen_at = 0;
+#endif
     for (u32 i = 0; i < gs_ocean_tri_count && out < cap; ++i) {
         const gs_ocean_tri *t = &gs_ocean_tris[i];
         const gs_ocean_state *st = &gs_ocean_states[t->state];
@@ -605,6 +611,17 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
         OceanVtx *o = vb + 3u * out;
         bool ok = true;
         for (int k = 0; k < 3 && ok; ++k) {
+#if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
+            const u32 vxy = (u32)t->v[k].x | ((u32)t->v[k].y << 16), vz = t->v[k].z;
+            int hit = -1;
+            for (int c = 0; c < 4; ++c)
+                if (seen[c].live && seen[c].xy == vxy && seen[c].z == vz) { hit = c; break; }
+            if (hit >= 0) {
+                memcpy(o[k].p, seen[hit].c4, sizeof o[k].p);
+                if (seen[hit].clamped) ocean_stats.far_clamped++;
+            } else
+#endif
+            {
             double p[3];
             if (!ocean_unproject(&cam, &t->v[k], p)) { ok = false; ocean_stats.bad_vertex++; break; }
             const float x = (float)p[0], y = (float)p[1], z = (float)p[2];
@@ -613,8 +630,15 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
                 c4[r] = clip.r[r].x * x + clip.r[r].y * y + clip.r[r].z * z + clip.r[r].w;
             if (!(c4[3] > 0.f)) { ok = false; ocean_stats.behind++; break; }
             const float zw = c4[2] / c4[3];
-            if (far_is_less ? zw < zfar : zw > zfar) { c4[2] = zfar * c4[3]; ocean_stats.far_clamped++; }
+            const bool clamped = far_is_less ? zw < zfar : zw > zfar;
+            if (clamped) { c4[2] = zfar * c4[3]; ocean_stats.far_clamped++; }
             memcpy(o[k].p, c4, sizeof c4);
+#if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
+            const u32 c = seen_at++ & 3u;
+            seen[c].xy = vxy; seen[c].z = vz; seen[c].live = true; seen[c].clamped = clamped;
+            memcpy(seen[c].c4, c4, sizeof c4);
+#endif
+            }
             const gs_ocean_vert *v = &t->v[k];
             const float q = v->q != 0.f ? v->q : 1.f;
             o[k].t[0] = v->s / q;

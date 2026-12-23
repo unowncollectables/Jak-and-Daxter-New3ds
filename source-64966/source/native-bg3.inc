@@ -34,6 +34,7 @@ typedef struct {
     u8 *pal;                /* tod_colors RGBA, blended this frame */
     u8 *pal_drawn;          /* what seg_colors currently hold */
     bool colors_valid;
+    int32_t itimes[4][4];   /* the time weights pal was blended with */
     int lod_owner;          /* tree whose nodes and choices this one uses */
     bool drawable;
 } Bg3TreeRt;
@@ -53,6 +54,7 @@ typedef struct {
         const Bg3WindTree *t;
         u8 *colors, *pal, *pal_drawn;
         bool colors_valid;
+        int32_t itimes[4][4];
         float *state;        /* 4 floats per wind index */
         u32 num_state;
     } wind[16];
@@ -470,6 +472,11 @@ static void bg3_update_colors(Bg3TreeRt *r, const int32_t itimes[4][4])
 {
     const Bg3Tree *t = r->t;
     if (!t->tod_colors) return;
+#if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
+    /* the same weights give the same palette, which is the one drawn */
+    if (r->colors_valid && !memcmp(r->itimes, itimes, sizeof r->itimes)) return;
+    memcpy(r->itimes, itimes, sizeof r->itimes);
+#endif
     bg3_tod_blend(bg3_level.file + t->tod, t->tod_colors, itimes, r->pal);  /* trees: current level only */
     if (r->colors_valid && !memcmp(r->pal, r->pal_drawn, t->tod_colors * 4u)) return;
     const Bg3Segment *sg = BG3_AT(bg3_level.file, Bg3Segment, t->segments);
@@ -508,8 +515,15 @@ static void bg3_draw_wind(Bg3Level *L, const C3D_Mtx *view, const float planes[4
     for (u32 i = 0; i < L->num_wind; ++i) {
         const Bg3WindTree *t = L->wind[i].t;
         /* colours: palette entry per vertex, PS2 scale, as static tie */
-        bg3_tod_blend(L->file + t->tod, t->tod_colors, itimes, L->wind[i].pal);
-        if (!L->wind[i].colors_valid ||
+#if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
+        const bool same_times = L->wind[i].colors_valid && !memcmp(L->wind[i].itimes, itimes, sizeof L->wind[i].itimes);
+        memcpy(L->wind[i].itimes, itimes, sizeof L->wind[i].itimes);
+#else
+        const bool same_times = false;
+#endif
+        if (!same_times) bg3_tod_blend(L->file + t->tod, t->tod_colors, itimes, L->wind[i].pal);
+        if (same_times) { /* as drawn */ }
+        else if (!L->wind[i].colors_valid ||
             memcmp(L->wind[i].pal, L->wind[i].pal_drawn, t->tod_colors * 4u)) {
             const u16 *ci = BG3_AT(L->file, u16, t->color_index);
             for (u32 v = 0; v < t->num_verts; ++v)
