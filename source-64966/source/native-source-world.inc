@@ -1299,12 +1299,28 @@ source_scene_ready:
     float distance=0.f;
     for(unsigned j=0;j<3;++j){const float d=player[j]-walk_eye[j];distance+=d*d;}
     walk_tgt[0]=player[0];walk_tgt[1]=player[1]+1.25f;walk_tgt[2]=player[2];
+#if !JAK_GAME_CAMERA
+    /* the port's pull-in of its own follow camera against the hand-built
+       Geyser Rock walls; the game's camera keeps itself clear */
     if(stage==TRAIN&&!victory_view)source_training_camera_clip(walk_eye,walk_tgt);
+#endif
+#if JAK_GAME_CAMERA
+    /* every stage looks through the game's camera: its position, its
+       camera-rot forward and up and its lens (math-camera) */
+    const bool native_training_view=victory_view||
+        (use_native&&source_training_native_view(c,native_fwd,native_up,&native_fovy));
+    if(!native_training_view&&!victory_view){
+        static u32 refused;
+        if(refused++%600u==0u)gk_logf("SOURCE game camera refused: math-camera rotation or lens not usable (%lu)",
+                                      (unsigned long)refused);
+    }
+#else
     const bool native_training_view=victory_view||((stage==TRAIN
 #if JAK_BG3_LEVELS && JAK_BG3
          ||stage>=GENERIC
 #endif
          )&&use_native&&source_training_native_view(c,native_fwd,native_up,&native_fovy));
+#endif
 #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
     if(stage==TRAIN&&source_world_frames<608u&&source_world_frames%120u==2u)
         gk_logf("CAMLENS f=%u native=%u fov-h=%08lx x-slope=%08lx y-slope=%08lx fov-v-deg=%.3f fwd=%.4f/%.4f/%.4f up=%.4f/%.4f/%.4f",

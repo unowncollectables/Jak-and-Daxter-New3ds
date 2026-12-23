@@ -1,3 +1,6 @@
+#ifndef JAK_GAME_CAMERA
+#define JAK_GAME_CAMERA 0
+#endif
 #include "gk-port-visible-eye.h"
 #include "gk-native-cpad.h"
 
@@ -9,7 +12,24 @@ static GkEyeResult source_visible_camera_base(uint32_t actor,uint32_t cam,float 
     if(!source_vs_vector(cam+844,e)||!source_vs_vector(cam+0x20c,f)||
        !source_vs_vector(root+12,player))return GK_EYE_BAD;
     for(unsigned j=0;j<3;++j){e[j]/=4096.f;player[j]/=4096.f;}
+#if JAK_GAME_CAMERA
+    /* The game's own camera wherever it is: no port follow camera when the
+     * game's sits closer than 2 m, farther than 15.8 m or lower than Jak's
+     * head (gk_port_visible_eye's test). Only a camera that is not a
+     * camera (no finite position or a heading of no length) is refused. */
+    {
+        float h=0.f;
+        for(unsigned j=0;j<3;++j){
+            if(!isfinite(e[j])||!isfinite(f[j])||!isfinite(player[j]))return GK_EYE_BAD;
+            h+=f[j]*f[j];
+        }
+        if(h<.25f||h>2.f)return GK_EYE_BAD;
+        for(unsigned j=0;j<3;++j)eye[j]=e[j];
+        return GK_EYE_NATIVE;
+    }
+#else
     return gk_port_visible_eye(e,f,player,eye);
+#endif
 }
 
 /* Reuse the legacy nub rates only where this renderer already owns

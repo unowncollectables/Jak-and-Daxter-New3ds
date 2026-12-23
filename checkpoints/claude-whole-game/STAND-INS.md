@@ -40,6 +40,7 @@ every level and actor draws from the game's own data.
 | 15 | Enemies | No enemy drawer exists | Same | Same |
 | 16 | Bottom screen | Field Journal and progress panel mirrored there | A port addition; the PS2 has one screen | Fine to keep; it does not replace anything |
 | 17 | Saves | Native card reader with two banks, driven by the original Load/Save screens | No PS2 memory card | Fine to keep |
+| 18 | Gameplay camera | Found Dec 23: the general path (`native-source-world.inc`, `gk-port-visible-eye.h`) replaces the game's camera with a port follow camera (7.5 m behind, 4 m up, pad orbit) when the game's is closer than 2 m, farther than 15.8 m or below Jak's head; Sandover and the Beach always use a port look-at; Geyser Rock's camera is pulled in against the hand-built walls | Not the game's camera | `JAK_GAME_CAMERA` (off until tested): the game's `*math-camera*` position, rotation and lens on every stage, none of the three port cameras |
 
 ## Game functions the port leaves as stubs
 
