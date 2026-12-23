@@ -258,7 +258,7 @@ static void bg3_prefetch(const char *level, int core)
     bg3_pf.state = 1;
     s32 prio = 0x30;
     svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
-    bg3_pf.thread = threadCreate(bg3_pf_worker, NULL, 8 * 1024, prio + 1 <= 0x3F ? prio + 1 : 0x3F, core, false);
+    bg3_pf.thread = threadCreate(bg3_pf_worker, NULL, 16 * 1024, prio + 1 <= 0x3F ? prio + 1 : 0x3F, core, false);
     if (!bg3_pf.thread) { bg3_pf.failed++; linearFree(bg3_pf.buf); bg3_pf.buf = NULL; bg3_pf.state = 0; bg3_pf.name[0] = 0; return; }
     bg3_pf.started++;
     gk_logf("BG3 %s prefetch started bytes=%ld core=%d linear_free=%lu", level, n, core,
