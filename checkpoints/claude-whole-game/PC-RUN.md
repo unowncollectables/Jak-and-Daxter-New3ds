@@ -1,12 +1,12 @@
 # PC run of the whole-game branch (Natespc, Azahar only)
 
-**Source commit to build:** `1534d18` on `claude/jak-whole-game-renderer`,
+**Source commit to build:** `5b4a2c1` on `claude/jak-whole-game-renderer`,
 tree `source-64966`. If the branch head has moved past it, build this commit
 anyway unless this file says otherwise.
 
 **Changed after the first run (Dec 23, 03:00Z).** The first run built
 `2d2a2bd`; its report is `RUN\REPORT.md`. These commits fix what stopped it,
-so the next run builds `1534d18`:
+so the next run builds `5b4a2c1`:
 
 | Commit | Fixes |
 |---|---|
@@ -16,14 +16,18 @@ so the next run builds `1534d18`:
 | `0af2c64` | the null read at `0xC` from build H on (fog bound NULL to texture unit 1) |
 | `194c7b7` | the converter now makes `finalboss`, `sunken` and `firecanyon` too |
 | `1534d18` | builds D to L link without `MIPS2C_LIB=` on the command line |
+| `2c3a161` | Geyser Rock loads `training.bg3` before the 5 MB packed copy of the hand-built ground, so it fits from build B on; each BG3 load or skip logs the app heap beside linear memory (`BG3 memory ...`) |
+| `70b076e` | the `MERC` line counts frames with no request, with Jak requested and with Jak drawn (the Sandover flicker) |
+| `5b4a2c1` | texture pages are copied into the VRAM model a block at a time (build C's frame time) |
+| (bridge) | each mips2c function's first call is logged with its arguments (`MIPS2C first call ...`), for the shadow fault |
 
 Rebuild the mips2c library (section 2) and the converter (section 3) from
 this commit, and remake all 25 level files.
 
 Still open after these, so expected in the next run: the shadow fault from
-build G on at Sandover, Jak and Daxter flickering at Sandover from build B
-on, the Geyser Rock level file skipped for memory from build B on, and the
-frame time of build C.
+build G on at Sandover and the flicker at Sandover from build B on. Bring
+back the `MIPS2C first call`, `MIPS2C quadword access off alignment`,
+`MERC`, `BG3 memory` and `BG3 inputs` lines with each run's log.
 
 **Scope.** Nathan said yes on Dec 23 to a build of this branch on his PC and a
 run in the Azahar emulator there, for our own checking. He is not being asked
