@@ -1,6 +1,6 @@
 # PC run of the whole-game branch (Natespc, Azahar only)
 
-**Run 6 (short): build the branch head (`7a97e93` or later, the merge of `JAK_JOINT_MATH`) on
+**Run 6 (short): build the branch head (`d081c23` or later: `JAK_JOINT_MATH` merged in `7a97e93`, the shadow fix in `d081c23`) on
 `claude/jak-whole-game-renderer`, tree `source-64966`, with only the two builds below.** If the branch head has moved
 past it, build this commit anyway unless this file says otherwise. Run 5 (`191a7dd`, `E:\jak-64966-run5`) found
 Jak's 79 skinning matrices all zero and the opening's camera joint at 0,0,0: the game's `do-joint-math!` is not in the
