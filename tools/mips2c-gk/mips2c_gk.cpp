@@ -226,6 +226,18 @@ extern "C" uint32_t gk_m2c_dispatch(uint32_t index, const uint32_t* args, uint32
     return 0;
   }
   ctx.gprs[Mips2C::sp].du64[0] = g_stack_base + g_stack_size - slice * (u32)depth - 16;
+  {
+    // the first call of each function, logged with its arguments, so a run
+    // that faults inside one shows what it was given
+    static unsigned char seen[64];
+    if (index < 64u && !seen[index]) {
+      seen[index] = 1;
+      gk_logf("MIPS2C first call %s a0=%08lx a1=%08lx a2=%08lx a3=%08lx t0=%08lx sp=%08lx depth=%d",
+              g_funcs[index].name, (unsigned long)args[0], (unsigned long)args[1], (unsigned long)args[2],
+              (unsigned long)args[3], (unsigned long)args[4],
+              (unsigned long)ctx.gprs[Mips2C::sp].du32[0], depth);
+    }
+  }
   depth++;
   const u64 r = g_funcs[index].exec(&ctx);
   depth--;
