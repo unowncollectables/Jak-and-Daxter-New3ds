@@ -1,6 +1,6 @@
 # PC run of the whole-game branch (Natespc, Azahar only)
 
-**Source commit to build:** the branch head (`bfd22ff` or later; 19 builds A to S) on `claude/jak-whole-game-renderer`,
+**Source commit to build:** the branch head (`3c078ed` or later; 19 builds A to S) on `claude/jak-whole-game-renderer`,
 tree `source-64966`. If the branch head has moved past it, build this commit
 anyway unless this file says otherwise.
 
@@ -15,6 +15,8 @@ the branch head, with builds A to Q as below and two more:
 | `1514a40` | `JAK_ONE_SYMBOL` (off): one name, one symbol; the Beach's and Jungle's VIS strings load, so Jak is not held there |
 | `b2b5af4` | `JAK_OCEAN_TEX_GPU` (off): the ocean texture drawn by the GPU; `OCEANGPU check` compares it with the CPU model's |
 | `c566911` | `JAK_OPENING_GAME`: the opening's shots from the camera combiner while math-camera is empty (build Q's black opening) |
+| `5c3f20b` | takes `c566911`'s combiner shot out again (the intro's camera is the sequence's camera joint, not the combiner) and logs why math-camera is empty (`SOURCE opening camera empty`) |
+| `3c078ed` | logs where Jak's skinning matrices put him on screen (`MERC hero matrices`) |
 
 | Build | Switches added | What it should show |
 |---|---|---|
@@ -22,7 +24,7 @@ the branch head, with builds A to Q as below and two more:
 | S | O + `JAK_ONE_SYMBOL=1` | Jak leaves target-continue at the Beach and in Jungle (no `TARGET in target-continue` after the load), lit ground there |
 
 From this run, builds G to Q draw the sea every frame (the flicker fix), so without R's switch they are expected to be
-slower than in run 4. Lines to bring back as well: `OCEANGPU`, `SOURCE opening camera from the camera combiner`,
+slower than in run 4. Lines to bring back as well: `OCEANGPU`, `SOURCE opening camera empty`, `MERC hero matrices`,
 `TARGET in target-continue`, `MERC` (`hero_bits`).
 
 **Changed after the third run (Dec 23, 15:44Z, `E:\jak-64966-run3\REPORT.md`).**
@@ -47,7 +49,7 @@ Two more builds after O, each on top of O (so the hub levels come from their fil
 | Build | Switches added to O | What it should show |
 |---|---|---|
 | P | `JAK_GAME_CAMERA=1` | the game's own camera everywhere, including shots the port used to replace; no `SOURCE game camera refused` lines in play |
-| Q | `JAK_GAME_CAMERA=1 JAK_OPENING_GAME=1` | the opening from the game's own camera, actors and level ground, in place of the track-file shots (New Game run; `SOURCE camera level` lines at the Misty shots) |
+| Q | `JAK_GAME_CAMERA=1 JAK_OPENING_GAME=1` | the opening from the game's own camera, actors and level ground, in place of the track-file shots (New Game run; `SOURCE camera level` lines at the Misty shots). Expected still black while `SOURCE opening camera empty` appears: bring those lines back, they say why |
 
 Lines to bring back as well as run 3's: `GSPERF`, the whole `MERC` line,
 `SHADOW frames` (front and back counts), `BG3 light`, `BG3 ... released`, `TARGET in target-continue`,
