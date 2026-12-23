@@ -160,6 +160,12 @@ endif
 ifeq ($(JAK_OPENING_GAME),1)
 CFLAGS += -DJAK_OPENING_GAME=1
 endif
+ifeq ($(JAK_OCEAN_TEX_GPU),1)
+CFLAGS += -DJAK_OCEAN_TEX_GPU=1
+endif
+ifeq ($(JAK_ONE_SYMBOL),1)
+CFLAGS += -DJAK_ONE_SYMBOL=1
+endif
 ifeq ($(JAK_BG3_VIS),1)
 CFLAGS += -DJAK_BG3_VIS=1
 endif
