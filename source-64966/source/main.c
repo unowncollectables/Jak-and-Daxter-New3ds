@@ -8188,6 +8188,7 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
             merc_draw_frame(&projection,&modelView);
             bg3_restore_stock(&projection,&modelView,&merc_saved);
         }
+        else merc_note_empty_frame();
 #endif
 #if JAK_GENERIC
         /* The game's generic fragments (mercneric) for this frame. */

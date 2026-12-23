@@ -56,8 +56,13 @@ static struct {
     u32 frames, requests, drawn_models, batches, tris, missing_model, bad_request,
         skipped_anim, skipped_eye, envmap_effects, envmap_skipped, vtx_update_effects,
         vtx_update_bad, blerc_effects, blerc_overflow, dropped_requests;
+    /* frames drawn with no merc request at all (counted by the caller), and
+       frames whose requests held Jak (eichar) / drew him: a gap between the
+       three is the flicker the PC run saw at Sandover */
+    u32 empty_frames, hero_req_frames, hero_drawn_frames;
     char last_missing[64];
 } merc_stats;
+static void merc_note_empty_frame(void) { merc_stats.empty_frames++; }
 
 static void merc_gfx_init(void)
 {
@@ -496,12 +501,15 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
     u32 blerc_used = 0;
     merc_blerc_frame++;
     merc_envmap_count = 0;
+    bool hero_req = false, hero_drawn = false;
     for (u32 q = 0; q < gs_merc_req_count; ++q) {
         merc_stats.requests++;
         if (bg3_merc_parse(gk_ee_base, GK_EE_SIZE, gs_merc_reqs[q].data, gs_merc_reqs[q].qwc, &req)) {
             merc_stats.bad_request++;
             continue;
         }
+        const bool is_hero = !strncmp(req.name, "eichar", 6);
+        hero_req |= is_hero;
         const Bg3Level *L;
         const Bg3MercModel *m;
         if (!merc_find(req.name, &L, &m)) {
@@ -597,7 +605,10 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
             if (want_envmap) merc_queue_envmap(q, e, blerc_at);
         }
         merc_stats.drawn_models += any;
+        hero_drawn |= is_hero && any;
     }
+    merc_stats.hero_req_frames += hero_req;
+    merc_stats.hero_drawn_frames += hero_drawn;
     /* *math-camera* perspective (four quadwords, 208 bytes before camera-rot),
      * which the game copies into merc's low memory for the envmap math */
     float persp[4][4];
@@ -612,7 +623,7 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
         gk_logf("MERC frames=%lu requests=%lu drawn=%lu batches=%lu tris=%lu missing=%lu (%s) bad=%lu "
                 "anim=%lu eye=%lu envmap=%lu envmap_skipped=%lu blerc=%lu blerc_full=%lu "
                 "vtx_update=%lu vtx_update_bad=%lu "
-                "dropped=%lu common=%u",
+                "dropped=%lu common=%u empty_frames=%lu hero_requested=%lu hero_drawn=%lu",
                 (unsigned long)merc_stats.frames, (unsigned long)merc_stats.requests,
                 (unsigned long)merc_stats.drawn_models, (unsigned long)merc_stats.batches,
                 (unsigned long)merc_stats.tris, (unsigned long)merc_stats.missing_model,
@@ -622,7 +633,9 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
                 (unsigned long)merc_stats.blerc_effects,
                 (unsigned long)merc_stats.blerc_overflow, (unsigned long)merc_stats.vtx_update_effects,
                 (unsigned long)merc_stats.vtx_update_bad,
-                (unsigned long)merc_stats.dropped_requests, (unsigned)bg3_common.loaded);
+                (unsigned long)merc_stats.dropped_requests, (unsigned)bg3_common.loaded,
+                (unsigned long)merc_stats.empty_frames, (unsigned long)merc_stats.hero_req_frames,
+                (unsigned long)merc_stats.hero_drawn_frames);
         u32 frames = merc_stats.frames;
         memset(&merc_stats, 0, sizeof merc_stats);
         merc_stats.frames = frames;
