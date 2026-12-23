@@ -41,7 +41,7 @@ $CC -std=c99 -O2 -Wall -Wextra -I"$here" -c "$here/bg3_runtime.c" -o "$out/obj/b
 grep -q "void do_wind_math" "$out/upstream_wind.cpp" || { echo "do_wind_math not found in Tie3.cpp" >&2; exit 1; }
 $CXX -std=c++20 -O2 -DFMT_HEADER_ONLY $inc -c "$out/upstream_wind.cpp" -o "$out/obj/upstream_wind.o"
 for f in fr3_to_bg3 self_test stubs; do
-  $CXX -std=c++20 -O2 -Wall -DFMT_HEADER_ONLY $inc -c "$here/$f.cpp" -o "$out/obj/$f.o"
+  $CXX -std=c++20 -O2 -Wall -pthread -DFMT_HEADER_ONLY $inc -c "$here/$f.cpp" -o "$out/obj/$f.o"
 done
-$CXX -o "$out/fr3_to_bg3" "$out"/obj/*.o
+$CXX -pthread -o "$out/fr3_to_bg3" "$out"/obj/*.o
 echo "built $out/fr3_to_bg3"

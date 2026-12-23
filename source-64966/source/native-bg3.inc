@@ -154,8 +154,9 @@ static void bg3_tex_view(C3D_Tex *t, const Bg3Texture *bt, u8 *data, u32 view)
 {
     memset(t, 0, sizeof *t);
     t->data = data;
-    t->fmt = GPU_RGBA8;
-    t->size = (size_t)bt->w * bt->h * 4u;
+    static const u8 fmt[BG3_TEX_FORMATS] = {GPU_RGBA8, GPU_ETC1, GPU_ETC1A4, GPU_RGB565};
+    t->fmt = fmt[bt->fmt];
+    t->size = (size_t)bt->w * bt->h * bg3_tex_bits(bt->fmt) / 8u;
     t->width = bt->w;
     t->height = bt->h;
     t->param = GPU_TEXTURE_MODE(GPU_TEX_2D);
@@ -401,6 +402,13 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
     L->loaded = true;
     unsigned unlinked = 0;
     for (u32 i = 0; i < L->num_trees; ++i) unlinked += !L->tree[i].drawable;
+    u32 tex_rgba8 = 0, tex_bytes = 0;
+    for (u32 i = 0; i < h->num_textures; ++i) {
+        tex_rgba8 += bt[i].fmt == BG3_TEX_RGBA8;
+        tex_bytes += bt[i].size;
+    }
+    gk_logf("BG3 %s textures: %lu bytes, %lu of %lu compressed", level, (unsigned long)tex_bytes,
+            (unsigned long)(h->num_textures - tex_rgba8), (unsigned long)h->num_textures);
     gk_logf("BG3 %s loaded bytes=%lu textures=%lu trees=%lu colour_bytes=%lu unlinked_detail_trees=%u linear_free=%lu"
 #if JAK_BG3_PREFETCH
             " prefetch(started=%lu adopted=%lu no_room=%lu failed=%lu)"
@@ -464,17 +472,30 @@ static void bg3_apply_mode(u32 mode)
     }
 }
 
+/* Bind one of the level's textures for the ground program. A compressed
+ * texture's sampled alpha times alpha_max / 255 is the game's
+ * (bg3_format.h); the factor goes on the vertex alpha it is multiplied
+ * with, so the combiner's result is unchanged. */
+static u8 bg3_alpha_max;
+static void bg3_ground_scale(u8 alpha_max)
+{
+    if (bg3_alpha_max == alpha_max) return;
+    bg3_alpha_max = alpha_max;
+    C3D_FVUnifSet(GPU_VERTEX_SHADER, bg3_u_clr, 1.f / 255.f, 1.f / 255.f, 1.f / 255.f,
+                  (float)alpha_max / (255.f * 255.f));
+}
+
 /* Recompute a tree's palette and, only when it changed, its vertex colours.
  * Called after FrameBegin, so the previous frame's reads have finished. */
-static void bg3_update_colors(Bg3TreeRt *r, const int32_t itimes[4][4])
+static void bg3_update_colors(const Bg3Level *L, Bg3TreeRt *r, const int32_t itimes[4][4])
 {
     const Bg3Tree *t = r->t;
     if (!t->tod_colors) return;
-    bg3_tod_blend(bg3_level.file + t->tod, t->tod_colors, itimes, r->pal);  /* trees: current level only */
+    bg3_tod_blend(L->file + t->tod, t->tod_colors, itimes, r->pal);
     if (r->colors_valid && !memcmp(r->pal, r->pal_drawn, t->tod_colors * 4u)) return;
-    const Bg3Segment *sg = BG3_AT(bg3_level.file, Bg3Segment, t->segments);
+    const Bg3Segment *sg = BG3_AT(L->file, Bg3Segment, t->segments);
     for (u32 s = 0; s < t->num_segments; ++s) {
-        bg3_expand_colors(bg3_level.file, sg + s, r->pal, r->seg_colors[s]);
+        bg3_expand_colors(L->file, sg + s, r->pal, r->seg_colors[s]);
         GSPGPU_FlushDataCache(r->seg_colors[s], sg[s].num_verts * 4u);
     }
     memcpy(r->pal_drawn, r->pal, t->tod_colors * 4u);
@@ -543,6 +564,7 @@ static void bg3_draw_wind(Bg3Level *L, const C3D_Mtx *view, const float planes[4
             if (d[k].tex < 0) { L->skipped_anim++; continue; }
             const u32 vw = ((mode >> 5) & 1u) | (((mode >> 23) & 1u) << 1);
             C3D_TexBind(0, &L->tex[(u32)d[k].tex * BG3_TEX_VIEWS + vw]);
+            bg3_ground_scale(bg3_textures(L->file)[d[k].tex].alpha_max);
             bg3_apply_mode(mode);
             for (u32 j = 0; j < d[k].num_groups; ++j) {
                 const Bg3WindGroup *gg = g + d[k].first_group + j;
@@ -651,6 +673,8 @@ static void bg3_draw_tree_runs(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool
                     C3D_Tex *tx = &L->tex[(u32)d[k].tex * BG3_TEX_VIEWS + vw];
                     C3D_TexSetFilter(tx, (mode & (1u << 6)) ? GPU_LINEAR : GPU_NEAREST, GPU_NEAREST);
                     C3D_TexBind(0, tx);
+                    /* (textures of the shiny passes keep their own alpha) */
+                    if (!env) bg3_ground_scale(bg3_textures(L->file)[d[k].tex].alpha_max);
                     bg3_apply_mode(mode);
                     any = true;
                 }
@@ -764,7 +788,8 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
     C3D_BindProgram(&bg3_program);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, bg3_u_proj, proj);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, bg3_u_view, view);
-    C3D_FVUnifSet(GPU_VERTEX_SHADER, bg3_u_clr, 1.f / 255.f, 1.f / 255.f, 1.f / 255.f, 1.f / 255.f);
+    bg3_alpha_max = 0;
+    bg3_ground_scale(255);
     C3D_AttrInfo *ai = C3D_GetAttrInfo();
     AttrInfo_Init(ai);
     AttrInfo_AddLoader(ai, 0, GPU_FLOAT, 3);
@@ -811,7 +836,7 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
             if (t->kind != order[pass] || !r->drawable) continue;
 #endif
             const u8 *choice = L->choice + (size_t)r->lod_owner * L->max_nodes;
-            bg3_update_colors(r, itimes);
+            bg3_update_colors(L, r, itimes);
             const float st = 1.f / (float)(1u << t->st_shift);
             C3D_FVUnifSet(GPU_VERTEX_SHADER, bg3_u_tex, st, st, 0.f, 0.f);
             bg3_draw_tree_runs(L, r, choice, false);
@@ -828,7 +853,8 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const float dists
             C3D_BindProgram(&bg3_program);
             C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, bg3_u_proj, proj);
             C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, bg3_u_view, view);
-            C3D_FVUnifSet(GPU_VERTEX_SHADER, bg3_u_clr, 1.f / 255.f, 1.f / 255.f, 1.f / 255.f, 1.f / 255.f);
+            bg3_alpha_max = 0;
+            bg3_ground_scale(255);
             AttrInfo_Init(ai);
             AttrInfo_AddLoader(ai, 0, GPU_FLOAT, 3);
             AttrInfo_AddLoader(ai, 1, GPU_SHORT, 2);

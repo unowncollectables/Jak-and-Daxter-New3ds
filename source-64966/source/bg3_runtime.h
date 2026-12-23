@@ -11,6 +11,9 @@
  * success, or a short reason. Nothing is trusted until this passes. */
 const char *bg3_validate(const uint8_t *file, size_t size);
 
+/* Bits a texel in a BG3_TEX_ format. */
+uint32_t bg3_tex_bits(uint8_t fmt);
+
 static inline const Bg3Header *bg3_header(const uint8_t *f) { return (const Bg3Header *)f; }
 static inline const Bg3Texture *bg3_textures(const uint8_t *f) {
     return (const Bg3Texture *)(f + bg3_header(f)->texture_table);

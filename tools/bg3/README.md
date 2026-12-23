@@ -12,7 +12,7 @@ The 3DS side (`source-64966/source/native-bg3.inc` plus the shared core
 | Placed scenery (tie) | static draws, placed by OpenGOAL's `TieTree::unpack` | yes, most detailed level |
 | Grass and bushes (shrub) | placed by `ShrubTree::unpack` | yes |
 | Time of day | the trees' palettes | yes, blended each frame from the level's mood |
-| Textures | the level's textures | RGBA8 with mip chains, rows stored for the PICA |
+| Textures | the level's textures | with mip chains, rows stored for the PICA; compressed where that stays close to the original (below) |
 
 Tie wind sway and the shiny second draw of envmapped tie (with each vertex's
 normal and tint) are in BG3 too. Not in BG3 yet: animated-slot textures, the tie distance rule, sky, fog,
@@ -27,8 +27,21 @@ ISO=/path/to/jak1.iso OUT=/path/to/sd/jak3ds/bg3 sh tools/bg3/make-bg3.sh
 It builds jak-project at the pinned commit, runs OpenGOAL's extractor on the
 disc, runs the self-test, then converts every level. Not run yet: there is
 no disc image in the cloud. Never commit `.fr3` or `.bg3` files. The format
-is at version 6 (merc mod draws and blerc); files from an older converter are
+is at version 7 (compressed textures); files from an older converter are
 refused by the game and have to be made again.
+
+## Texture sizes
+
+The game keeps two levels at once (Sandover and the Beach, say). With every
+texture as 32-bit colour two levels' files do not fit in the New 3DS's
+memory, so since version 7 a texture is stored in the PICA's ETC1, ETC1A4 or
+RGB565 when the result, over all mip levels, is within `--texture-psnr`
+decibels of the original (default 31; 100 keeps everything RGBA8). Kept as
+RGBA8 whatever the number: soft blended edges and glows, textures under or in
+a shiny pass, and blended character textures, whose alpha has to be exact.
+Vertices listed more than once with every value equal are stored once; no
+triangle changes. `--report` prints how many textures took each format, their
+bytes and the worst and mean ratio.
 
 ## Checks (cloud, no game data)
 
@@ -44,7 +57,9 @@ zstd, converts them, and checks against OpenGOAL's own code:
 - triangles of every tfrag, tie and shrub tree against `TfragTree::unpack`,
   `TieTree::unpack` and `ShrubTree::unpack` read with OpenGL strip rules,
   including a tree split over five 16-bit segments;
-- textures decoded back from PICA tiles, rows and mip level 1;
+- textures decoded back from PICA tiles, rows and mip level 1; compressed
+  ones at every level with a decoder written from Azahar's, and the format
+  each kind of use gets;
 - time of day against a verbatim copy of `interp_time_of_day_slow`;
 - shrub colour against `shrub.vert` (within half a byte step);
 - culling against `sphere_in_view_ref`, and planes from the port's own
