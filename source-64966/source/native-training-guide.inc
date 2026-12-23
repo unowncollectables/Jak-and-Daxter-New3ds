@@ -132,6 +132,21 @@ void gk_training_hint_event(const char *n,u32 id,unsigned action,unsigned group)
         }
     }
 }
+#if JAK_SFX
+#include "gk-native-sfx.h"
+/* The game says this line itself (the sound player streams it): the guide's
+ * own voice gives way and does not repeat it. */
+void gk_training_hint_spoken(const char *n)
+{
+    if(!guide.level)return;
+    guide_finish(false);
+    for(unsigned i=0;i<G_COUNT;++i)if(guide_match(n,guide_names[i])){
+        guide.seen|=guide_bit(i);
+        guide.events&=~guide_bit(i);
+        break;
+    }
+}
+#endif
 /* Only a real sound-player request may own a GOAL stream id. Never publish
  * the local fallback or overwrite a running port-5 cinematic. */
 void gk_training_hint_publish(u32 info,u32 last_movie)
@@ -316,6 +331,9 @@ static void guide_tick(u32 level,u32 actor,u32 info,unsigned show)
     }
     if(tasks&4u)guide.events&=~guide_bit(G_JUMP);
     if(guide.speaking)return;
+#if JAK_SFX
+    if(gk_native_sfx_speaking())return;
+#endif
     unsigned cue=G_COUNT;
     for(unsigned i=G_FLY;i<G_COUNT;++i)if((guide.events&~omit)&guide_bit(i)){cue=i;break;}
     /* Training ambient 20724, text 0x900. Sphere in original EE units. */

@@ -89,6 +89,34 @@ chip. The second plays each of the disc's own `.MUS` files through the port's
 player and through OpenGOAL's, and says where they differ. Pass: every line
 `ok`. The WAV files hold the game's music: they stay on the PC, never in Git.
 
+## Sound effects and spoken hints
+
+Build **S+** = T+ + `JAK_SFX=1`. The SD set needs every `SBK\*.SBK`, and for
+the hints `VAGWAD.ENG` (174 MB) and `VAGDIR.AYB` from the extractor's copy of
+the disc, in `sdmc\jak3ds\VAG\`.
+
+- Log at the start: `SFX bank ... COMMON.SBK loaded`, then a level's bank.
+- **E1:** run, jump, spin, punch, break a crate, take an Orb. Each is heard as
+  it happens (`QA_WAV`), and the first ones are in the log as `SFX play NAME`.
+- **E2:** walk away from the sea or the warp gate and turn round: the sound
+  fades and moves from one side to the other.
+- **E3:** pause menu, sound options: effects volume to 0 (effects silent,
+  music goes on), back up; dialogue volume the same for a hint.
+- **E4:** a hint outside Geyser Rock (walk up to the Sage's hut, wait on the
+  Beach): `VOICE NAME from ...`, heard to its end, and its text goes away with it.
+- Every ten seconds a line `SFX banks=3 out_peak=... plays=...`. `not_found`
+  counts sounds of levels whose bank is not in. `runaway`, `bad`, `unknown`,
+  `decode_err`, `full` and `voice_starved` should stay 0. Bring back `noise`,
+  `other_bank` and `steals` whatever they say.
+
+**On the PC without the emulator:**
+
+    JAK_PROJECT=<checkout> sh tools/music/sfx_compare.sh RUN/bg3-work/jak-project/iso_data/jak1/SBK 4
+
+It plays every sound of every bank through the port's player and OpenGOAL's.
+Pass: `every bank ok`; otherwise bring back the `DIFF` lines. The last line of
+each bank lists which kinds of grain it uses.
+
 ## Bring back
 
 The whole log, the `QA AUDIO` lines, pictures of each test named by its

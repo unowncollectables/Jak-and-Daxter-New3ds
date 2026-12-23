@@ -218,6 +218,15 @@ endif
 ifeq ($(JAK_MUSIC),1)
 CFLAGS += -DJAK_MUSIC=1
 endif
+# JAK_SFX: the game's sound effects and spoken hints by the port's own
+# player, as the overlord and the PS2 sound library play them (needs
+# JAK_MUSIC: they share its mixer)
+ifeq ($(JAK_SFX),1)
+ifneq ($(JAK_MUSIC),1)
+$(error JAK_SFX=1 needs JAK_MUSIC=1)
+endif
+CFLAGS += -DJAK_SFX=1
+endif
 # JAK_OCEAN_MIPS: the ocean texture's mipmaps, made as OpenGOAL's
 # make_texture_with_mipmaps makes them (needs JAK_OCEAN)
 ifeq ($(JAK_OCEAN_MIPS),1)

@@ -17,6 +17,9 @@
 #include "gklite_dgo.h"
 #include "gk-cinema-voice.h"
 #include "gk-native-gameplay-audio.h"
+#if JAK_SFX
+#include "gk-native-sfx.h"
+#endif
 #if JAK_MUSIC
 #include "gk-native-music.h"
 #endif
@@ -2001,12 +2004,19 @@ uint32_t bridge_rpc_call(uint32_t port, uint32_t fno, uint32_t async_,
 	}
     if ((port==0 || port==1) && fno==0 && send_off>=GK_SYMTAB_OFF &&
         send_off<GK_EE_SIZE && send_size<=GK_EE_SIZE-send_off) {
+#if JAK_SFX
+        gk_native_sfx_movie(playstr.active!=0);
+#endif
         if(port==0)gk_native_sfx_player(gk_ee_base+send_off,send_size);
         else gk_native_sfx_loader(gk_ee_base+send_off,send_size);
 #if JAK_MUSIC
         gk_native_music_rpc((unsigned)port,gk_ee_base+send_off,send_size);
 #endif
     }
+#if JAK_SFX
+	if(port==0&&!playstr.active&&gk_native_sfx_publish(gk_sym_value("*sound-iop-info*"))){}
+	else
+#endif
 	if(port==0&&!playstr.active)gk_training_hint_publish(gk_sym_value("*sound-iop-info*"),playstr.id);
     
 if (port == 0 && playstr.active)

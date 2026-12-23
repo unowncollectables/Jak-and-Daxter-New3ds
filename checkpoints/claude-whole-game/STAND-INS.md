@@ -273,10 +273,29 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   player. Dec 23: nine faults fixed (volume set before the first song, pan
   table, held notes, pause across a song change and others). Never run.
 - Sound effects (not in the list of 17, found Dec 23): `gk-native-gameplay-audio.c`
-  is a simplified stand-in for the game's effects player. It plays 8 sounds
-  and 6 loops at once, fades with distance in a straight line instead of by
-  the game's falloff curves, ignores the effects volume in the options, and
-  has no pitch or volume ramps. Still open.
+  is a simplified stand-in for the game's effects player: 8 sounds and 6
+  loops at once, a straight-line fade with distance, no effects volume, no
+  ramps, and most scripted sounds silent. `JAK_SFX` (off until it has been
+  run, needs `JAK_MUSIC`) replaces it. `gk-native-sfx-core.c` runs the disc's
+  `.SBK` banks as the PS2's sound library does (every kind of grain it documents: tones,
+  waits, loops, random picks, child sounds, registers, LFOs; instance limits;
+  32 voices given out by priority) under the overlord's own sound list (64
+  sounds, falloff curves, panning round the camera, volume ramps, groups,
+  master volumes). On 3,900 made-up banks its state is the same as OpenGOAL's
+  after every one of 600,000 frames, falloff and panning are the same on
+  400,000 places (`tools/music/sfx_compare.sh`), so far only on a PC.
+  Said plainly: which voice gives way when all 32 are busy is the port's
+  reading of the priorities, because OpenGOAL has no such limit; the SPU's
+  noise source and sounds taken by name from another bank are not played,
+  only counted in the `SFX` log line (`noise`, `other_bank`), which will show
+  whether the disc uses any; a pitch changed over time would change at once
+  (`auto_pitch`), and nothing in the game's code asks for that.
+- Spoken hints (found Dec 23): away from Geyser Rock every "spool-" line the
+  game starts was silent, and its wait for the voice timed out. `JAK_SFX`
+  streams them as the overlord does (one at a time, dialogue volume, pause,
+  place, a cinematic goes first) and gives the game the voice's clock. They
+  come from `VAG/<NAME>.VAG` or the disc's own `VAGWAD.ENG` + `VAGDIR.AYB`.
+  A cinematic's voice now also follows the dialogue volume.
 - Pickups (Dec 23): crates, Orbs, Scout Flies, eco and Power Cells are the
   game's own code. Fixed: no actor was let in outside Geyser Rock, coloured
   eco and the blue eco pull lost who they belong to, 54 state handlers were
@@ -354,7 +373,7 @@ switch.
 
 ## Open after the pickups and music branch (Dec 23, that helper's report, not yet run)
 
-- Sound effects still go through a simplified player, not the game's own.
+- Sound effects: written since (`JAK_SFX`), not yet run.
 - Eco vents, periscopes and some cutscenes can still lose the process that owns them.
 - The pause menu's code was only partly read.
 - `JAK_QA_PICKUPS` is a test switch: off in the final build.

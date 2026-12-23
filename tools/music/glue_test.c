@@ -17,6 +17,14 @@
 
 #include "../../source-64966/source/gk-cinema-voice.h"
 #include "../../source-64966/source/gk-native-music.h"
+#ifndef JAK_SFX
+#define JAK_SFX 0
+#endif
+#if JAK_SFX
+#include "../../source-64966/source/gk-native-gameplay-audio.h"
+#include "../../source-64966/source/gk-native-sfx.h"
+#include "sbk_make.h"
+#endif
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -46,27 +54,38 @@ FILE *host_fopen(const char *path, const char *mode)
     return fopen(p, mode);
 }
 
-/* ---- clock and the one worker: it runs until it sleeps ---------------- */
+/* ---- clock and the workers: each runs until it sleeps ------------------ */
 static u64 now_ticks = 1000000;
 u64 svcGetSystemTick(void) { return now_ticks; }
-static sem_t go, slept;
-static pthread_t worker;
-static bool worker_alive;
-static void (*worker_fn)(void *);
-static bool in_worker(void) { return worker_alive && pthread_equal(pthread_self(), worker); }
-static void *worker_main(void *arg) { sem_wait(&go); worker_fn(arg); worker_alive = false; sem_post(&slept); return NULL; }
+struct Thread_ { sem_t go, slept; pthread_t id; bool alive; void (*fn)(void *); void *arg; };
+static struct Thread_ workers[4];
+static unsigned worker_count;
+static __thread struct Thread_ *self;
+static void *worker_main(void *w)
+{
+    self = w;
+    sem_wait(&self->go);
+    self->fn(self->arg);
+    self->alive = false;
+    sem_post(&self->slept);
+    return NULL;
+}
 Thread threadCreate(void (*fn)(void *), void *arg, size_t stack, int prio, int core, bool det)
 {
     (void)stack; (void)prio; (void)core; (void)det;
-    sem_init(&go, 0, 0); sem_init(&slept, 0, 0);
-    worker_fn = fn; worker_alive = true;
-    pthread_create(&worker, NULL, worker_main, arg);
-    return (Thread)&worker;
+    struct Thread_ *w = &workers[worker_count++];
+    sem_init(&w->go, 0, 0); sem_init(&w->slept, 0, 0);
+    w->fn = fn; w->arg = arg; w->alive = true;
+    pthread_create(&w->id, NULL, worker_main, w);
+    return w;
 }
-static void run_worker(void) { if (worker_alive) { sem_post(&go); sem_wait(&slept); } }
-void svcSleepThread(s64 ns) { (void)ns; if (in_worker()) { sem_post(&slept); sem_wait(&go); } }
-Result threadJoin(Thread t, u64 n) { (void)t; (void)n; while (worker_alive) run_worker(); pthread_join(worker, NULL); return 0; }
-void threadFree(Thread t) { (void)t; }
+static bool stall_files; /* a slow card: the file thread gets no turn */
+static void run_one(struct Thread_ *w) { if (w->alive) { sem_post(&w->go); sem_wait(&w->slept); } }
+static bool worker_alive(void) { return worker_count && workers[0].alive; }
+static void run_worker(void) { for (unsigned i = 0; i < worker_count; ++i) if (!i || !stall_files) run_one(&workers[i]); }
+void svcSleepThread(s64 ns) { (void)ns; if (self) { sem_post(&self->slept); sem_wait(&self->go); } }
+Result threadJoin(Thread t, u64 n) { (void)n; while (t->alive) run_one(t); pthread_join(t->id, NULL); return 0; }
+void threadFree(Thread t) { if (t == &workers[worker_count - 1]) worker_count = 0; }
 Result svcGetThreadPriority(s32 *p, int h) { (void)h; *p = 0x30; return 0; }
 void LightLock_Init(LightLock *l) { l->held = 0; }
 void LightLock_Lock(LightLock *l) { CHECK(!l->held, "lock taken twice"); l->held = 1; }
@@ -121,7 +140,7 @@ static void step4ms(void)
     run_worker();
     if (backend == GK_CINE_AUDIO_NDSP) {
         for (unsigned i = 0; i < 192u; ++i) {
-            if (q_get == q_put) { if (i == 0 && worker_alive) gaps++; hear(0, 0); continue; }
+            if (q_get == q_put) { if (i == 0 && worker_alive()) gaps++; hear(0, 0); continue; }
             ndspWaveBuf *w = queue[q_get % 64u];
             w->status = NDSP_WBUF_PLAYING;
             hear(w->data_pcm16[2 * q_pos], w->data_pcm16[2 * q_pos + 1]);
@@ -159,8 +178,14 @@ static void frame(void) /* one 60 Hz frame: swap-sound-buffers, the pump */
     static unsigned phase;
     uint8_t *p = cmd(17);
     p[4] = flava;
+#if JAK_SFX
+    gk_native_sfx_player(packet, 80u * packets);
+#endif
     gk_native_music_rpc(0, packet, 80u * packets);
     packets = 0;
+#if JAK_SFX
+    gk_native_sfx_pump();
+#endif
     gk_native_music_pump();
     for (phase += 250; phase >= 60; phase -= 60) step4ms();
 }
@@ -240,12 +265,23 @@ static void checks(const char *dir, int which)
     CHECK(logged("NOTHERE.MUS missing") && loud(1) == 0, "%s: a missing file is logged and silent", be);
     CHECK(gaps <= 1, "%s: %u gaps in the output", be, gaps);
     gk_native_music_exit();
+#if JAK_SFX
+    gk_native_sfx_exit();
+#endif
     printf("glue %s: 65%% rms %.0f, 100%% rms %.0f\n", be, at65, at100);
 }
+
+#if JAK_SFX
+#include "glue_test_sfx.h"
+#endif
 
 int main(int argc, char **argv)
 {
     if (argc == 2) {
+#if JAK_SFX
+        sfx_checks(argv[1], GK_CINE_AUDIO_NDSP);
+        sfx_checks(argv[1], GK_CINE_AUDIO_CSND);
+#endif
         checks(argv[1], GK_CINE_AUDIO_NDSP);
         checks(argv[1], GK_CINE_AUDIO_CSND);
         printf(fails ? "music glue: %d FAILED\n" : "music glue: ALL PASS\n", fails);
