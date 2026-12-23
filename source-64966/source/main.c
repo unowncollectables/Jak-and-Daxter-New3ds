@@ -7987,16 +7987,36 @@ static u32 source_vs_word(u32 p);
 #ifndef JAK_BG3_VIS
 #define JAK_BG3_VIS 0
 #endif
-static struct { bool valid; float dists[4]; int32_t itimes[4][4];
+typedef struct { bool valid; float dists[4]; int32_t itimes[4][4];
 #if JAK_BG3_VIS
     bool vis_valid; u8 vis[2048]; /* the level's vis-bits (precomputed visibility) */
 #endif
-} source_bg3_frame;
-#if JAK_BG3_VIS
-#define SOURCE_BG3_OCCLUSION (source_bg3_frame.vis_valid?source_bg3_frame.vis:NULL)
-#else
-#define SOURCE_BG3_OCCLUSION NULL
+} SourceBg3Frame;
+static SourceBg3Frame source_bg3_frame;
+#if JAK_BG3_BOTH
+static SourceBg3Frame source_bg3_frame2; /* the game's other level */
+static bool source_bg3_second_first;     /* it comes first in *level* */
 #endif
+static bool source_bg3_draw(const C3D_Mtx *proj,const C3D_Mtx *view)
+{
+    Bg3View v[2];
+    u32 n=0;
+#if JAK_BG3_VIS
+#define SOURCE_BG3_VIEW(l,f) (Bg3View){&(l),(f).dists,(const int32_t (*)[4])(f).itimes,(f).vis_valid?(f).vis:NULL}
+#else
+#define SOURCE_BG3_VIEW(l,f) (Bg3View){&(l),(f).dists,(const int32_t (*)[4])(f).itimes,NULL}
+#endif
+#if JAK_BG3_BOTH
+    const bool two=source_bg3_frame2.valid&&bg3_second.loaded;
+    if(two&&source_bg3_second_first)v[n++]=SOURCE_BG3_VIEW(bg3_second,source_bg3_frame2);
+    if(source_bg3_frame.valid)v[n++]=SOURCE_BG3_VIEW(bg3_level,source_bg3_frame);
+    if(two&&!source_bg3_second_first)v[n++]=SOURCE_BG3_VIEW(bg3_second,source_bg3_frame2);
+#else
+    if(source_bg3_frame.valid)v[n++]=SOURCE_BG3_VIEW(bg3_level,source_bg3_frame);
+#endif
+#undef SOURCE_BG3_VIEW
+    return bg3_draw(proj,view,v,n);
+}
 #if JAK_BG3_LEVELS
 static bool source_bg3_generic; /* this frame is a level with no hand-built scene */
 #endif
@@ -8195,14 +8215,12 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
            sky (chunk 0) and the pond (last chunk) are not tfrag and stay. */
         bool bg3_drawn=false;
 #if JAK_BG3_LEVELS
-        if(source_bg3_generic&&source_bg3_frame.valid&&!source_d2_layer)
-            bg3_drawn=bg3_draw(&projection,&modelView,source_bg3_frame.dists,
-                               (const int32_t (*)[4])source_bg3_frame.itimes,SOURCE_BG3_OCCLUSION);
+        if(source_bg3_generic&&!source_d2_layer)
+            bg3_drawn=source_bg3_draw(&projection,&modelView);
         else
 #endif
         if(source_training_cull&&source_bg3_frame.valid&&!source_d2_layer&&cfg_repeat==1&&num_chunks>2)
-            bg3_drawn=bg3_draw(&projection,&modelView,source_bg3_frame.dists,
-                               (const int32_t (*)[4])source_bg3_frame.itimes,SOURCE_BG3_OCCLUSION);
+            bg3_drawn=source_bg3_draw(&projection,&modelView);
 #if JAK_MERC
         /* The game's own merc draw requests for this frame. */
         if(gs_merc_req_count){

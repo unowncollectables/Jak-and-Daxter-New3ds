@@ -171,6 +171,10 @@ endif
 ifeq ($(JAK_JOINT_MATH),1)
 CFLAGS += -DJAK_JOINT_MATH=1
 endif
+# JAK_BG3_BOTH: both levels the game holds are loaded and drawn
+ifeq ($(JAK_BG3_BOTH),1)
+CFLAGS += -DJAK_BG3_BOTH=1
+endif
 ifeq ($(JAK_BG3_VIS),1)
 CFLAGS += -DJAK_BG3_VIS=1
 endif

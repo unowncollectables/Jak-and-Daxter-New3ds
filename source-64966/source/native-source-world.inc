@@ -977,11 +977,11 @@ static u64 source_training_dispatch_work,source_training_previous_work;
 /* The game's own ground inputs for this frame: *tfrag-work* frag-dists (the
  * tfrag detail distances the game set for this level) and the level's mood
  * itimes (time of day). Missing or non-finite values leave the frame off. */
-static void source_bg3_gather(u32 level,u32 pp)
+static void source_bg3_gather(SourceBg3Frame *out,u32 level,u32 pp)
 {
     static unsigned reported;
     unsigned why=0;
-    source_bg3_frame.valid=false;
+    out->valid=false;
     /* The level's bsp draw method (bsp.gc) sets the distances each frame
      * with the game's own update-subdivide-settings! before its tfrag
      * draws; the port does not run that method, so run the call here, as
@@ -1004,12 +1004,12 @@ static void source_bg3_gather(u32 level,u32 pp)
     const u32 work=gk_sym_value("*tfrag-work*");
     if(!source_vs_span(work,96u)||!source_vs_span(level,392u))why=1;
     else{
-        memcpy(source_bg3_frame.dists,gk_ee_base+work+80u,sizeof source_bg3_frame.dists);
+        memcpy(out->dists,gk_ee_base+work+80u,sizeof out->dists);
         for(unsigned i=0;i<4u;++i)
-            if(!isfinite(source_bg3_frame.dists[i])||source_bg3_frame.dists[i]>=0.f)why=2;
+            if(!isfinite(out->dists[i])||out->dists[i]>=0.f)why=2;
         const u32 mood=source_vs_word(level+380u);       /* level mood */
         if(!why&&!source_vs_span(mood,1852u+64u))why=3;
-        if(!why)memcpy(source_bg3_frame.itimes,gk_ee_base+mood+1852u,sizeof source_bg3_frame.itimes);
+        if(!why)memcpy(out->itimes,gk_ee_base+mood+1852u,sizeof out->itimes);
     }
     /* What lights the ground, once per level and every 600 frames: the
      * game clock (*time-of-day-context* time, hours), its erase colour and
@@ -1017,9 +1017,10 @@ static void source_bg3_gather(u32 level,u32 pp)
      * (red channel), so a dark level reads as night, as a mood that is not
      * updated (all zero) or as something else. */
     {
-        static u32 last_level,calls;
-        if(!why&&(level!=last_level||++calls%600u==0u)){
-            last_level=level;calls=0;
+        static u32 last_level[2],count[2];
+        const unsigned at=out!=&source_bg3_frame;
+        if(!why&&(level!=last_level[at]||++count[at]%600u==0u)){
+            last_level[at]=level;count[at]=0;
             const u32 ctx=gk_sym_value("*time-of-day-context*");
             float hours=-1.f;u32 erase=0,sky=0;
             if(source_vs_span(ctx,2108u)){
@@ -1028,7 +1029,7 @@ static void source_bg3_gather(u32 level,u32 pp)
                 sky=source_vs_word(ctx+2104u);
             }
             unsigned w[8];
-            for(unsigned c=0;c<8u;++c)w[c]=(unsigned)((u32)source_bg3_frame.itimes[c/2u][(c%2u)*2u]&0xFFu);
+            for(unsigned c=0;c<8u;++c)w[c]=(unsigned)((u32)out->itimes[c/2u][(c%2u)*2u]&0xFFu);
             gk_logf("BG3 light level=%08lx time=%.2f erase=%08lx sky=%s weights=%u %u %u %u %u %u %u %u",
                     (unsigned long)level,hours,(unsigned long)erase,sky==GK_SYMTAB_OFF||!sky?"#f":"#t",
                     w[0],w[1],w[2],w[3],w[4],w[5],w[6],w[7]);
@@ -1043,14 +1044,14 @@ static void source_bg3_gather(u32 level,u32 pp)
      * (vis-clear at load): then nothing is culled by it. */
     {
         static unsigned vis_reported;
-        source_bg3_frame.vis_valid=false;
+        out->vis_valid=false;
         const u32 bits=!why?source_vs_word(level+388u):0u;
         unsigned state=1; /* 1 no string, 2 empty, 0 used */
         if(bits&&source_vs_span(bits,2048u)){
-            memcpy(source_bg3_frame.vis,gk_ee_base+bits,2048u);
+            memcpy(out->vis,gk_ee_base+bits,2048u);
             u32 any=0;
-            for(unsigned i=0;i<2048u&&!any;i+=4){u32 w;memcpy(&w,source_bg3_frame.vis+i,4);any|=w;}
-            source_bg3_frame.vis_valid=any!=0;
+            for(unsigned i=0;i<2048u&&!any;i+=4){u32 w;memcpy(&w,out->vis+i,4);any|=w;}
+            out->vis_valid=any!=0;
             state=any?0:2;
         }
         if(!(vis_reported&(1u<<state))){
@@ -1059,14 +1060,14 @@ static void source_bg3_gather(u32 level,u32 pp)
         }
     }
 #endif
-    source_bg3_frame.valid=!why;
+    out->valid=!why;
     if(!(reported&(1u<<why))){
         reported|=1u<<why;
         gk_logf("BG3 inputs %s (dists %.1f %.1f %.1f %.1f m)",
                 why==0?"from the game":why==1?"missing: tfrag-work or level":
                 why==2?"missing: detail distances not set":"missing: level mood",
-                source_bg3_frame.dists[0]/4096.f,source_bg3_frame.dists[1]/4096.f,
-                source_bg3_frame.dists[2]/4096.f,source_bg3_frame.dists[3]/4096.f);
+                out->dists[0]/4096.f,out->dists[1]/4096.f,
+                out->dists[2]/4096.f,out->dists[3]/4096.f);
     }
 }
 #if JAK_BG3_LEVELS
@@ -1191,7 +1192,7 @@ static u32 source_camera_level(u32 own)
  * the Beach, it says what the game itself would draw at each point. */
 static void source_level_census(void)
 {
-    static u32 last[3][2],last_n,last_mode,last_jak;
+    static u32 last[3][3],last_n,last_mode,last_jak;
     const u32 group=gk_sym_value("*level*"),lt=gk_type_offset("level");
     if(!lt||!source_vs_span(group,4u))return;
     const u32 n=source_vs_word(group);
@@ -1199,20 +1200,20 @@ static void source_level_census(void)
     const u32 info=gk_sym_value("*game-info*"),actor=gk_sym_value("*target*");
     const u32 mode=source_vs_span(info,4u)?source_vs_word(info):0u;
     const u32 jak=source_vs_span(actor,476u)?source_vs_word(actor+472u):0u;
-    u32 now[3][2]={{0}};
+    u32 now[3][3]={{0}};
     bool same=n==last_n&&mode==last_mode&&jak==last_jak;
     for(u32 j=0;j<n;++j){
         const u32 lv=group+0x60u+0xa30u*j;
-        if(source_vs_span(lv,20u)&&source_vs_word(lv-4u)==lt){now[j][0]=source_vs_word(lv);now[j][1]=source_vs_word(lv+16u);}
-        same&=now[j][0]==last[j][0]&&now[j][1]==last[j][1];
+        if(source_vs_span(lv,376u)&&source_vs_word(lv-4u)==lt){now[j][0]=source_vs_word(lv);now[j][1]=source_vs_word(lv+16u);now[j][2]=source_vs_word(lv+372u);}
+        same&=now[j][0]==last[j][0]&&now[j][1]==last[j][1]&&now[j][2]==last[j][2];
     }
     if(same)return;
     memcpy(last,now,sizeof last);last_n=n;last_mode=mode;last_jak=jak;
-    char line[300];
+    char line[360];
     int k=snprintf(line,sizeof line,"LEVELS mode=%s jak=%08lx",gk_symbol_name(mode),(unsigned long)jak);
     for(u32 j=0;j<n&&k>0&&k<(int)sizeof line;++j)
-        k+=snprintf(line+k,sizeof line-(size_t)k," [%lu %08lx %s %s]",(unsigned long)j,
-                    (unsigned long)(group+0x60u+0xa30u*j),gk_symbol_name(now[j][0]),gk_symbol_name(now[j][1]));
+        k+=snprintf(line+k,sizeof line-(size_t)k," [%lu %08lx %s %s display=%s]",(unsigned long)j,
+                    (unsigned long)(group+0x60u+0xa30u*j),gk_symbol_name(now[j][0]),gk_symbol_name(now[j][1]),gk_symbol_name(now[j][2]));
     gk_logf("%s",line);
 }
 /* Jak held in the game's target-continue state (target-death.gc), which
@@ -1243,6 +1244,45 @@ static void source_target_continue_watch(u32 actor,u32 level)
             source_vs_span(group,40u)&&source_vs_word(group+20u)!=GK_SYMTAB_OFF?"#t":"#f",
             source_vs_span(group,40u)&&source_vs_word(group+36u)!=GK_SYMTAB_OFF?"#t":"#f");
 }
+#if JAK_BG3_BOTH
+/* The other of the game's two levels (level0, level1), when it is active
+ * and the port has its BG3 file; both are in the game's own order in
+ * *level*. */
+static u32 source_other_level(u32 own,const char **name)
+{
+    const u32 group=gk_sym_value("*level*"),lt=gk_type_offset("level"),active=source_lv_symbol("active");
+    *name=0;
+    if(!lt||!source_vs_span(group,4u))return 0;
+    for(u32 j=0;j<2u;++j){
+        const u32 lv=group+0x60u+0xa30u*j;
+        if(lv==own||!source_vs_span(lv,440u)||source_vs_word(lv-4u)!=lt||source_vs_word(lv+16u)!=active)continue;
+        const char *n=source_bg3_level_name(source_vs_word(lv));
+        if(n&&source_bg3_available(n)){*name=n;return lv;}
+    }
+    return 0;
+}
+/* The game draws a level's ground unless its display? (+372) is #f,
+ * special or special-vis (drawable-tree-array's draw method). */
+static bool source_level_displayed(u32 lv)
+{
+    if(!source_vs_span(lv,440u))return false;
+    const u32 d=source_vs_word(lv+372u);
+    return d&&d!=GK_SYMTAB_OFF&&d!=source_lv_symbol("special")&&d!=source_lv_symbol("special-vis");
+}
+/* Which level's file has the ground Jak stands on: logged when the pair of
+ * levels changes and every 1800 frames. */
+static void source_ground_watch(const float player[3])
+{
+    static char seen[2][32];
+    static u32 frames;
+    const char *b=bg3_second.loaded?bg3_second.name:"";
+    if(!strcmp(seen[0],bg3_level.name)&&!strcmp(seen[1],b)&&++frames%1800u!=0u)return;
+    snprintf(seen[0],sizeof seen[0],"%s",bg3_level.name);
+    snprintf(seen[1],sizeof seen[1],"%s",b);
+    bg3_log_ground_under(&bg3_level,player);
+    bg3_log_ground_under(&bg3_second,player);
+}
+#endif
 static bool source_render_world(float t)
 {
     if(!gk_ee_base||!boot_target)return false;
@@ -1259,6 +1299,10 @@ static bool source_render_world(float t)
     const u32 level=source_vs_word(actor+472);
 #endif
     source_target_continue_watch(actor,source_vs_word(actor+472));
+#if JAK_BG3_BOTH
+    const char *other_name=0;
+    const u32 other=source_other_level(level,&other_name);
+#endif
     if(!source_vs_span(level,48)||source_vs_word(level+16)!=source_lv_symbol("active"))return false;
     const u32 level_name=source_vs_word(level), village=source_lv_symbol("village1"),
         beach=source_lv_symbol("beach"), training=source_lv_symbol("training");
@@ -1281,6 +1325,11 @@ static bool source_render_world(float t)
 #endif
 #endif
     if(!stage)return false;
+#if JAK_BG3_BOTH
+    /* a level the game has let go of gives its memory back before the next
+       one is loaded */
+    if(!other_name||stage<GENERIC)bg3_second_update(NULL,-1);
+#endif
     if(source_world_id!=(int)stage)
     {
         if(source_world_rejected==(int)stage)return false;
@@ -1294,7 +1343,13 @@ static bool source_render_world(float t)
             C3D_FrameSync();
             gk_logf("SOURCE hot scene: prior GPU frame drained");
             source_hero_eye_begin(false); /* Do not carry a previous level eye pair. */
+#if JAK_BG3_BOTH
+            bg3_keep=stage>=GENERIC;
+#endif
             unloadLevel();
+#if JAK_BG3_BOTH
+            bg3_keep=false;
+#endif
         }
         source_world_id=0;
 #if JAK_BG3_LEVELS && JAK_BG3
@@ -1370,6 +1425,9 @@ source_scene_ready:
         if(logFile){fprintf(logFile,"SOURCE VIEW stage=%u mesh=%lu tex=%lu draws=%lu\n",
                stage,(unsigned long)real_total_verts,(unsigned long)tex_count_loaded,(unsigned long)real_total_draws);fflush(logFile);}
     }
+#if JAK_BG3_BOTH
+    if(stage>=GENERIC)bg3_second_update(other_name,aff_loader_core);
+#endif
     const u32 c=gk_sym_value("*math-camera*");
     float player[3];
     GkEyeResult path=source_visible_camera(actor,c,walk_eye,player);
@@ -1511,8 +1569,21 @@ source_scene_ready:
 #if JAK_BG3_LEVELS
        ||stage>=GENERIC
 #endif
-       )source_bg3_gather(level,actor);
+       )source_bg3_gather(&source_bg3_frame,level,actor);
     else source_bg3_frame.valid=false;
+#if JAK_BG3_BOTH
+    source_bg3_frame2.valid=false;
+    if(stage>=GENERIC){
+        /* a level the game keeps in memory but does not show (display? #f or
+           special: the drawable trees' draw method) is not drawn */
+        if(!source_level_displayed(level))source_bg3_frame.valid=false;
+        if(bg3_second.loaded&&source_level_displayed(other)){
+            source_bg3_gather(&source_bg3_frame2,other,actor);
+            source_bg3_second_first=other<level;
+        }
+        source_ground_watch(player);
+    }
+#endif
 #if JAK_BG3_LEVELS
     source_bg3_generic=stage>=GENERIC;
 #endif
