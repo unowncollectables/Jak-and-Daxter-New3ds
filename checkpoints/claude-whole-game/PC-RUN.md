@@ -132,7 +132,7 @@ to compile, link or run, and report it with its log. All are run from
 
 | Build | Switches added (on top of the previous build) | What it should show |
 |---|---|---|
-| A | none (`build.sh` as is: BG3 ground for every level) | the game as 64965, with BG3 ground where `.bg3` files exist |
+| A | none (`build.sh` as is: BG3 ground for every level, the game's time of day, 8 MB moved from the heap to linear memory) | the game as 64965, with BG3 ground where `.bg3` files exist, lit by the game's time of day |
 | B | `JAK_MERC=1 JAK_LEVEL_ACTORS=1` | characters and objects from the game's own models, in every level |
 | C | `JAK_TEX_UPLOAD=1` | every character's own eyes |
 | D | `JAK_MIPS2C=1 JAK_MIPS2C_JOINT=1 JAK_MIPS2C_TEXTURE=1 JAK_SPRITE=1 JAK_TIME_OF_DAY=1` | particles, HUD sprites, the game's time of day |

@@ -2154,11 +2154,19 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 				break;
 			}
 #endif
-#if defined(JAK_MERC) && JAK_MERC
+#if (defined(JAK_MERC) && JAK_MERC) || (defined(JAK_TIME_OF_DAY) && JAK_TIME_OF_DAY) || \
+    (defined(JAK_SPRITE) && JAK_SPRITE) || (defined(JAK_TEX_UPLOAD) && JAK_TEX_UPLOAD)
 			/* pc-merc-draw-request (bones.gc): VIF1 cmd pc-port. Its payload
-			 * is for the port's merc renderer, not VIF commands. */
+			 * is for the port's merc renderer, not VIF commands. The draw
+			 * tail's render enables (any of its steps) let draw-bones send
+			 * these; without the merc renderer they are skipped, never fed
+			 * to the GS as if they were GIF data. */
 			if (((ee_word(ee, ee_size, tag + 12) >> 24) & 0x7Fu) == 8u && qwc)
 			{
+#if !(defined(JAK_MERC) && JAK_MERC)
+				next = tag + 16 + qwc * 16;
+				break;
+#else
 				if (gs_merc_req_count < GS_MAX_MERC_REQ)
 				{
 					gs_merc_reqs[gs_merc_req_count].data = tag + 16;
@@ -2168,6 +2176,7 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 				else gs_merc_req_dropped++;
 				next = tag + 16 + qwc * 16;
 				break;
+#endif
 			}
 #endif
 			feed_qwords(ee, ee_size, tag + 16, qwc); next = tag + 16 + qwc * 16; break;
