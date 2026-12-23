@@ -182,8 +182,28 @@ static int gen_page_index(u32 page, u32 tex_t, u32 tbp)
  * was loaded (pages the game uploads once, outside the frame's chain): the
  * game's *texture-page-dir* (length +0, 12-byte entries from +4, page at
  * entry +4) names every loaded page; the one page with a texture at tbp. */
+/* What the directory gave, kept across frames (the walk reads every
+ * loaded page) and checked again on use: still that type, still a
+ * texture at tbp at that index. */
+static struct { u32 tbp, page; int idx; } gen_dir_cache[64];
+static u32 gen_dir_cache_next;
+
 static u32 gen_dir_page(u32 tbp, u32 page_t, u32 tex_t, int *index)
 {
+    for (u32 i = 0; i < 64u; ++i) {
+        const u32 pg = gen_dir_cache[i].page;
+        if (pg && gen_dir_cache[i].tbp == tbp && gen_page_ok(pg, page_t)) {
+            const u32 n = source_vs_word(pg + 12u);
+            const int ix = gen_dir_cache[i].idx;
+            if ((u32)ix < n && source_vs_span(pg + 124u + 4u * (u32)ix, 4)) {
+                const u32 t = source_vs_word(pg + 124u + 4u * (u32)ix);
+                u16 dest0 = 0;
+                if (t && source_vs_span(t - 4u, 16) && source_vs_word(t - 4u) == tex_t) memcpy(&dest0, gk_ee_base + t + 10u, 2);
+                if (dest0 == tbp) { *index = ix; return pg; }
+            }
+            gen_dir_cache[i].page = 0;
+        }
+    }
     const u32 dir = gk_sym_value("*texture-page-dir*");
     if (!dir || !source_vs_span(dir, 8)) return 0;
     const u32 n = source_vs_word(dir);
@@ -197,6 +217,12 @@ static u32 gen_dir_page(u32 tbp, u32 page_t, u32 tex_t, int *index)
         if (found && found != page) { gen_stats.dir_ambiguous++; return 0; }
         found = page;
         *index = idx;
+    }
+    if (found) {
+        const u32 k = gen_dir_cache_next++ % 64u;
+        gen_dir_cache[k].tbp = tbp;
+        gen_dir_cache[k].page = found;
+        gen_dir_cache[k].idx = *index;
     }
     return found;
 }

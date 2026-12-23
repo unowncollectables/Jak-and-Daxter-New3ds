@@ -566,13 +566,28 @@ static void sprite_distort_draw(const C3D_Mtx *clip, float ox, float oy, u32 fra
             strip[ns++] = 0;
         }
         if (nv + np > DISTORT_MAX_VERTS || ni + 3u * (ns - 2u) > DISTORT_MAX_IDX) { distort_stats.dropped++; break; }
-        bool ok = true;
+        /* At one window depth the window-to-world map is affine (that depth
+         * is a plane parallel to the image plane), so points at the
+         * centre's depth use the map three solves give; others solve. */
+        double c0[3], cx[3], cy[3];
+        bool ok = ocean_unproject_window(&cam, d->xyz[0], d->xyz[1], d->xyz[2], c0) &&
+                  ocean_unproject_window(&cam, d->xyz[0] + 64.0, d->xyz[1], d->xyz[2], cx) &&
+                  ocean_unproject_window(&cam, d->xyz[0], d->xyz[1] + 64.0, d->xyz[2], cy);
+        for (u32 a = 0; a < 3u && ok; ++a) { cx[a] = (cx[a] - c0[a]) / 64.0; cy[a] = (cy[a] - c0[a]) / 64.0; }
         for (u32 j = 0; j < np && ok; ++j) {
             double w[3], sw[3];
             /* the sample point: texel (s * 512, t * 256) of the 512-wide
                framebuffer is window (that + XYOFFSET), at the point's depth */
-            ok = ocean_unproject_window(&cam, pos[j][0], pos[j][1], pos[j][2], w) &&
-                 ocean_unproject_window(&cam, st[j][0] * 512.0 + ox, st[j][1] * 256.0 + oy, pos[j][2], sw);
+            const double sx = st[j][0] * 512.0 + ox, sy = st[j][1] * 256.0 + oy;
+            if (pos[j][2] == d->xyz[2]) {
+                for (u32 a = 0; a < 3u; ++a) {
+                    w[a] = c0[a] + cx[a] * (pos[j][0] - d->xyz[0]) + cy[a] * (pos[j][1] - d->xyz[1]);
+                    sw[a] = c0[a] + cx[a] * (sx - d->xyz[0]) + cy[a] * (sy - d->xyz[1]);
+                }
+            } else {
+                ok = ocean_unproject_window(&cam, pos[j][0], pos[j][1], pos[j][2], w) &&
+                     ocean_unproject_window(&cam, sx, sy, pos[j][2], sw);
+            }
             if (!ok) break;
             SpriteVtx *v = &vb[nv + j];
             v->p[0] = (float)w[0]; v->p[1] = (float)w[1]; v->p[2] = (float)w[2];
