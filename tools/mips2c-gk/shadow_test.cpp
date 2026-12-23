@@ -1,7 +1,7 @@
 // Host test for the port's xgkick in shadow_vu1_gk.cpp: a triangle fan
 // kicked from VU1 memory, its vertices put on screen the way the shadow
 // program does (k * (M p).xyz / (M p).w + off, ftoi4, XYZF2 PACKED),
-// comes back as the world points it started from.
+// comes back as the points it started from.
 #include <cmath>
 #include <cstdio>
 #include <cstring>

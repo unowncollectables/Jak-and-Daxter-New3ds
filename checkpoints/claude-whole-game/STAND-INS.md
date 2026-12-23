@@ -221,8 +221,13 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   the game's own shadow VU1 program (OpenGOAL's translation, compiled from
   the pinned checkout), and the volumes it draws are drawn into the stencil
   buffer against the port's depth, then darkened with the mood's shadow
-  colour. Host-tested: the bucket's VU1 data and the program's vertices
-  back to world points (within 0.25 game units of 4096 to a metre).
+  colour, in the shadow bucket's own place: after the world's buckets and
+  before the characters' (pris and water), so Jak is not darkened by his own
+  shadow. Until Dec 23 the volumes were drawn as world points; they are in
+  the game's camera space, as merc's vertices are, so they landed far away
+  (110 m in the test) and no shadow could be seen. Host-tested: a whole
+  shadow, from the game's functions to the stencil's count on the ground
+  (`tools/mips2c-gk/shadow_frame_test.cpp`).
 - Water: `JAK_MIPS2C_OCEAN` (off until tested) binds the ocean's mips2c
   helpers. `JAK_OCEAN` (off until tested; needs `JAK_SPRITE`,
   `JAK_TIME_OF_DAY`, `JAK_MIPS2C_OCEAN`) runs the hook's `update-ocean` and

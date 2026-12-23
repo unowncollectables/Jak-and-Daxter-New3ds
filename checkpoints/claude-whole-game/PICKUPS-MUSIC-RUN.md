@@ -6,9 +6,9 @@ Game; no save is edited. Not one of these has run yet.
 
 ## Builds
 
-- **S+** = build S (`PC-RUN.md`) + `JAK_DIRECT=1 JAK_QA_PICKUPS=1`. Used for every pickup test.
-- **S** with `JAK_MUSIC=1` already in it, for the music tests (S+ will do).
-- **A+** = build A + `JAK_QA_PICKUPS=1`, only when a pickup fails in S+: the port's old path at Geyser Rock, to tell a new fault from an old one.
+- **T+** = build T (`PC-RUN.md`, it has the characters' bones) + `JAK_DIRECT=1 JAK_QA_PICKUPS=1`. Used for every pickup test.
+- The music tests use T+ too: `JAK_MUSIC=1` is already in it.
+- **A+** = build A + `JAK_QA_PICKUPS=1`, only when a pickup fails in T+: the port's old path at Geyser Rock, to tell a new fault from an old one.
 
 `JAK_QA_PICKUPS` is for test builds only. Every 32 frames of play it logs,
 for each kind of pickup, the nearest one still there and the stick that walks
@@ -64,8 +64,8 @@ The emulator's sound: Azahar's own DSP (HLE) needs no real firmware, but the
 3DS library first looks for `sdmc:/3ds/dspfirm.cdc`. Without that file the
 port now plays its music through CSND, so both ways can be heard:
 
-- **M1, CSND:** no `dspfirm.cdc` in the profile. Run S from boot to the title
-  and into Geyser Rock with `QA_WAV=RUN/logs/S/music-csnd.wav`.
+- **M1, CSND:** no `dspfirm.cdc` in the profile. Run T+ from boot to the title
+  and into Geyser Rock with `QA_WAV=RUN/logs/T/music-csnd.wav`.
 - **M2, DSP:** put an empty 1 KB file of zeros at `sdmc/3ds/dspfirm.cdc` in
   the test profile only (Azahar's HLE should ignore what is in it; not
   checked yet), same run, other file name.

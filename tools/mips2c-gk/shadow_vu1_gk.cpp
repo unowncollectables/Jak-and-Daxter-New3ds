@@ -10,9 +10,11 @@
 // fans whose vertices are in PS2 screen space. The program put each one
 // at screen = k * (M p).xyz / (M p).w + off, with M the matrix at VU1 0..3
 // (vf06..vf09), k the x of VU1 885 (vf12) and off VU1 884 (vf05), so each
-// vertex is turned back into the world point p it came from, exactly, from
-// the three linear equations that gives. The port then draws the volumes
-// in the world, against its own depth buffer.
+// vertex is turned back into the point p it came from, exactly, from
+// the three linear equations that gives. p is in the game's camera space
+// (M is *math-camera* perspective alone), as merc's vertices are;
+// native-shadow.inc draws the volumes from there through merc_clip_matrix,
+// against the port's own depth buffer.
 #include <cstring>
 #include <new>
 
@@ -23,7 +25,7 @@ extern "C" {
 void gk_logf(const char* fmt, ...);
 
 typedef struct {
-  float p[3][3];  // world points, game units
+  float p[3][3];  // points in the game's camera space, game units
   uint32_t back;  // 1: the fan the program marked as back (its colour's red > 0)
 } gk_shadow_tri;
 #define GK_SHADOW_MAX_TRIS 4096

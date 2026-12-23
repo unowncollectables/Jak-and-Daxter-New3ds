@@ -83,5 +83,12 @@ against `shim/game/graphics/opengl_renderer/ShadowRenderer.h`, the port's
 own stand-in for the class it belongs to (VU1 memory, registers, the
 load/store helpers; no OpenGL). `shadow_vu1_gk.cpp` is the port's xgkick:
 it reads the GIF fans the program kicks and solves each screen vertex back
-to its world point with the program's matrix (VU1 0..3), scale (885.x) and
+to the point it came from, in the game's camera space, with the program's
+matrix (VU1 0..3, `*math-camera*` perspective alone), scale (885.x) and
 offset (884). `shadow_test.cpp` checks that round trip on the host.
+`shadow_frame_test.cpp` checks a whole shadow: `shadow.cpp`'s
+`shadow-execute` builds a two-joint box's volume from the memory the game
+gives it, `gs_ps2.c` walks the DMA, the VU1 program runs, and the volume,
+through the port's own `merc_clip_matrix`, has to hold the box's corners
+and their projection, and to count to one exactly on the ground points the
+box hides from the light.

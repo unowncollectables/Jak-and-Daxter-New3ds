@@ -4,8 +4,8 @@
 // compile and run. VU1 data memory is the port's own VU1 model in gs_ps2.c,
 // so the program reads what the game's DMA unpacked and writes where the
 // VU1 would. xgkick is the port's (shadow_vu1_gk.cpp): it takes the GIF
-// packets the program kicks and turns their vertices back into the world
-// points they came from. No OpenGL here.
+// packets the program kicks and turns their vertices back into the
+// points (in the game's camera space) they came from. No OpenGL here.
 #pragma once
 
 #include "common/common_types.h"

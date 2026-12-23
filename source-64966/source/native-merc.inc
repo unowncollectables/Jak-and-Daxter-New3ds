@@ -467,23 +467,40 @@ static void emerc_draw_queued(const C3D_Mtx *clip, const float persp[4][4])
     }
 }
 
-/* Draw every merc request of the last submitted frame. */
-static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
+/* Draw the merc requests of the last submitted frame that are in buckets
+ * lo..hi. With JAK_SHADOW the frame is drawn in two parts, the shadow
+ * bucket (47) between them, as the chain has it: the characters' own
+ * buckets (pris, water) come after the shadows, so a character is never
+ * darkened by them. lo 0 is the frame's first part, hi 255 its last. */
+#define MERC_SHADOW_BUCKET 47u
+static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u32 hi)
 {
     if (!merc_ready) return;
-    merc_prepare_frame();
+    static u32 blerc_used;
+    static bool hero_req, hero_drawn;
+    if (!lo) {
+        merc_prepare_frame();
 #if JAK_ALL_EYES
-    merc_eyes_update();
+        merc_eyes_update();
 #endif
-    merc_stats.frames++;
-    merc_stats.dropped_requests += gs_merc_req_dropped;
-    gs_merc_req_dropped = 0;
+        merc_stats.frames++;
+        merc_stats.dropped_requests += gs_merc_req_dropped;
+        gs_merc_req_dropped = 0;
+        blerc_used = 0;
+        merc_blerc_frame++;
+        hero_req = hero_drawn = false;
+    }
+    if (lo || hi < 255u) { /* nothing in this part: leave the GPU state alone */
+        u32 q = 0;
+        while (q < gs_merc_req_count && (gs_merc_reqs[q].bucket < lo || gs_merc_reqs[q].bucket > hi)) ++q;
+        if (q == gs_merc_req_count) goto part_done;
+    }
     const u32 c = gk_sym_value("*math-camera*");
     float cr[4][4];
     C3D_Mtx clip;
-    if (!gs_merc_req_count || !source_vs_span(c + 364u, 64) || (c + 364u) % 16u) return;
+    if (!gs_merc_req_count || !source_vs_span(c + 364u, 64) || (c + 364u) % 16u) goto part_done;
     memcpy(cr, gk_ee_base + c + 364u, sizeof cr);
-    if (!merc_clip_matrix(proj, view, cr, &clip)) return;
+    if (!merc_clip_matrix(proj, view, cr, &clip)) goto part_done;
 
     C3D_BindProgram(&merc_program);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, merc_u_clip, &clip);
@@ -508,20 +525,18 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
 
     static Bg3MercRequest req;
     u32 addr_by_slot[128];
-    u32 blerc_used = 0;
-    merc_blerc_frame++;
     merc_envmap_count = 0;
-    bool hero_req = false, hero_drawn = false;
     static u32 listed_frames;
-    const bool list = listed_frames < 6u;
+    const bool list = merc_stats.frames <= 6u && listed_frames < 12u;
     listed_frames += list;
     for (u32 q = 0; q < gs_merc_req_count; ++q) {
+        if (gs_merc_reqs[q].bucket < lo || gs_merc_reqs[q].bucket > hi) continue;
         merc_stats.requests++;
         if (list) {
             const char *w = bg3_merc_parse(gk_ee_base, GK_EE_SIZE, gs_merc_reqs[q].data, gs_merc_reqs[q].qwc, &req);
-            gk_logf("MERC request frame=%lu %lu/%lu at=%08lx qwc=%lu %s", (unsigned long)merc_stats.frames,
+            gk_logf("MERC request frame=%lu %lu/%lu at=%08lx qwc=%lu bucket=%lu %s", (unsigned long)merc_stats.frames,
                     (unsigned long)q, (unsigned long)gs_merc_req_count, (unsigned long)gs_merc_reqs[q].data,
-                    (unsigned long)gs_merc_reqs[q].qwc, w ? w : req.name);
+                    (unsigned long)gs_merc_reqs[q].qwc, (unsigned long)gs_merc_reqs[q].bucket, w ? w : req.name);
         }
         const char *why = bg3_merc_parse(gk_ee_base, GK_EE_SIZE, gs_merc_reqs[q].data, gs_merc_reqs[q].qwc, &req);
         if (why) {
@@ -672,11 +687,6 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
         merc_stats.drawn_models += any;
         hero_drawn |= is_hero && any;
     }
-    merc_stats.hero_req_frames += hero_req;
-    if (hero_req) merc_stats.chain_hero = gs_last_chain;
-    else merc_note_no_hero();
-    merc_stats.hero_bits = (merc_stats.hero_bits << 1) | (hero_req ? 1u : 0u);
-    merc_stats.hero_drawn_frames += hero_drawn;
     /* *math-camera* perspective (four quadwords, 208 bytes before camera-rot),
      * which the game copies into merc's low memory for the envmap math */
     float persp[4][4];
@@ -687,6 +697,13 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
         else
             merc_stats.envmap_skipped += merc_envmap_count;
     }
+part_done:
+    if (hi < 255u) return;
+    merc_stats.hero_req_frames += hero_req;
+    if (hero_req) merc_stats.chain_hero = gs_last_chain;
+    else merc_note_no_hero();
+    merc_stats.hero_bits = (merc_stats.hero_bits << 1) | (hero_req ? 1u : 0u);
+    merc_stats.hero_drawn_frames += hero_drawn;
     if (merc_stats.frames % 120u == 0u) {
         gk_logf("MERC frames=%lu requests=%lu drawn=%lu batches=%lu tris=%lu missing=%lu (%s) bad=%lu "
                 "anim=%lu eye=%lu envmap=%lu envmap_skipped=%lu blerc=%lu blerc_full=%lu "
