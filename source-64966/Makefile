@@ -172,7 +172,8 @@ endif
 # ../tools/mips2c-gk/check.sh (ARM_CXX=devkitARM g++) into libmips2c_gk.a
 ifeq ($(JAK_MIPS2C),1)
 CFLAGS += -DJAK_MIPS2C=1
-MIPS2C_LIB := $(CURDIR)/../tools/mips2c-gk/build/libmips2c_gk.a
+# TOPDIR, not CURDIR: the second pass of make runs in build/
+MIPS2C_LIB ?= $(TOPDIR)/../tools/mips2c-gk/build/libmips2c_gk.a
 ifeq ($(wildcard $(MIPS2C_LIB)),)
 $(error JAK_MIPS2C=1 needs $(MIPS2C_LIB): run tools/mips2c-gk/check.sh)
 endif
