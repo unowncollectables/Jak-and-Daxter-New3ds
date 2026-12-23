@@ -29,6 +29,14 @@ for f in "$here/shadow_vu1_gk.cpp" "$J/game/graphics/opengl_renderer/Shadow_PS2.
 done
 g++ "$sf"/*.o -lm -o /tmp/gk_shadow_frame_test && /tmp/gk_shadow_frame_test
 rm -r "$sf"
+# the port's do-joint-math! (JAK_JOINT_MATH), its joints against joint.cpp
+jt=$(mktemp -d)
+hi="-DFMT_HEADER_ONLY -I$J -I$J/third-party/fmt/include -I$J/third-party"
+g++ -std=c++20 -O1 -msse4.1 $hi -c "$here/joint_ref.cpp" -o "$jt/ref.o"
+g++ -std=c++20 -O1 -msse4.1 -w -ffunction-sections -fno-pie $hi -c "$J/game/mips2c/jak1_functions/joint.cpp" -o "$jt/joint.o"
+gcc -O1 -w -no-pie -fno-pie "$here/joint_test.c" "$here/../../source-64966/source/native-joint-matrix.c" \
+  "$jt/ref.o" "$jt/joint.o" -Wl,--gc-sections -lstdc++ -lm -o /tmp/gk_joint_test && /tmp/gk_joint_test
+rm -r "$jt"
 # The ocean texture VU1 program: OpenGOAL's OceanTexture_PC.cpp, copied
 # from the checkout into the build folder (so that its #include
 # "OceanTexture.h" finds the port's stand-in, shim/ocean/), never into the
