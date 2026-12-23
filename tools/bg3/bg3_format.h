@@ -19,6 +19,7 @@
 #define BG3_MERC_MAX_BONES 13u /* bone slots one merc batch may use (PICA uniform budget) */
 #define BG3_TFRAG3_VERSION 43u
 #define BG3_MAX_SEGMENT_VERTS 65535u /* PICA index buffers are 16-bit */
+#define BG3_MAX_WIND_TREES 16u /* Bg3WindTree entries native-bg3.inc keeps */
 
 /* tfrag3::TFragmentTreeKind */
 enum { BG3_KIND_NORMAL, BG3_KIND_TRANS, BG3_KIND_DIRT, BG3_KIND_ICE,

@@ -1215,6 +1215,149 @@ void wind_math_checks() {
   CHECK(worst < 1e-5);
 }
 
+// Trees past 16-bit indices in a single visibility group, and swaying
+// scenery past 65535 vertices, as Lost Precursor City, the final boss and
+// Fire Canyon have: both must split across segments / wind trees with the
+// same triangles.
+void split_checks() {
+  tfrag3::Level lev;
+  lev.level_name = "sunken";
+  lev.textures.push_back(make_texture(16, 8, false));
+  lev.textures.push_back(make_texture(4, 4, true));
+  lev.textures.push_back(make_texture(64, 32, true));
+  {
+    tfrag3::TfragTree t = make_tree(150000, 1, 3, 30, 300, tfrag3::TFragmentTreeKind::NORMAL);
+    auto& sd = t.draws[0];
+    sd.runs.clear();
+    sd.vis_groups.clear();
+    sd.plain_indices.clear();
+    tfrag3::StripDraw::VisGroup vg;
+    vg.vis_idx_in_pc_bvh = 3;
+    uint32_t inds = 0;
+    for (uint32_t v0 = 0; v0 + 256 <= 150000; v0 += 254) {
+      tfrag3::StripDraw::VertexRun run;
+      run.length = 256;
+      run.vertex0 = v0;
+      sd.runs.push_back(run);
+      inds += run.length + 1;
+      vg.num_tris += run.length - 2;
+    }
+    vg.num_inds = inds;
+    sd.vis_groups.push_back(vg);
+    lev.tfrag_trees[0].push_back(t);
+  }
+  {
+    tfrag3::TieTree t = make_tie_tree(12, 64, 3);
+    const uint32_t nv = 90000;
+    t.packed_vertices.vertices.resize(nv);
+    for (uint32_t i = 0; i < nv; i++) {
+      auto& v = t.packed_vertices.vertices[i];
+      v = {};
+      v.x = (float)((int)rnd(20000) - 10000);
+      v.y = (float)((int)rnd(20000) - 10000);
+      v.z = (float)((int)rnd(20000) - 10000);
+      v.s = (float)((int)rnd(4000) - 2000) / 300.f;
+      v.t = (float)((int)rnd(4000) - 2000) / 300.f;
+    }
+    t.packed_vertices.matrix_groups.clear();
+    tfrag3::PackedTieVertices::MatrixGroup mg;
+    mg.matrix_idx = -1;
+    mg.start_vert = 0;
+    mg.end_vert = nv;
+    mg.has_normals = false;
+    t.packed_vertices.matrix_groups.push_back(mg);
+    t.packed_vertices.color_indices.assign(nv, 0);
+    for (auto& c : t.packed_vertices.color_indices) c = rnd(64);
+    t.static_draws.clear();
+    for (auto& c : t.category_draw_indices) c = 0;
+    t.instanced_wind_draws.clear();
+    uint32_t next = 0;
+    for (int d = 0; d < 3; d++) {
+      tfrag3::InstancedStripDraw wd;
+      wd.mode.as_int() = rng() & 0x07ffffff;
+      wd.tree_tex_id = (int)rnd(3);
+      for (int gi = 0; gi < 120; gi++) {
+        tfrag3::InstancedStripDraw::InstanceGroup ig;
+        ig.instance_idx = rnd(5);
+        ig.vis_idx = rnd(12);
+        size_t before = wd.vertex_index_stream.size();
+        for (int k = 0; k < 250; k++) wd.vertex_index_stream.push_back(next++ % nv);
+        wd.vertex_index_stream.push_back(UINT32_MAX);
+        ig.num = (uint32_t)(wd.vertex_index_stream.size() - before);
+        wd.instance_groups.push_back(ig);
+      }
+      t.instanced_wind_draws.push_back(wd);
+    }
+    lev.tie_trees[0].push_back(t);
+  }
+  auto bg = convert_level(lev, lev.level_name, false, 1);
+  const char* why = bg3_validate(bg.data(), bg.size());
+  CHECK(why == nullptr);
+  if (why) printf("validate: %s\n", why);
+  const Bg3Header* h = bg3_header(bg.data());
+  const Bg3Tree* tr = bg3_trees(bg.data());
+  {
+    auto want = reference_tris(lev.tfrag_trees[0][0]);
+    auto got = bg3_tris(bg.data(), tr);
+    CHECK(want == got);
+    CHECK(tr[0].num_segments >= 3);
+    const Bg3Segment* sg = BG3_AT(bg.data(), Bg3Segment, tr[0].segments);
+    for (uint32_t k = 0; k < tr[0].num_segments; k++) CHECK(sg[k].num_verts <= 65535u && sg[k].num_verts);
+    printf("one visibility group past 16-bit indices: %zu triangles match over %u segments\n", want.size(),
+           tr[0].num_segments);
+  }
+  {
+    CHECK(h->wind_table != 0);
+    if (!h->wind_table) return;
+    tfrag3::TieTree tree = lev.tie_trees[0][0];
+    tree.unpack();
+    const Bg3WindSet* ws = BG3_AT(bg.data(), Bg3WindSet, h->wind_table);
+    const Bg3WindTree* wt = BG3_AT(bg.data(), Bg3WindTree, ws->trees);
+    CHECK(ws->num_trees >= 2);
+    // the parts' groups, in order, are the source's groups in order
+    size_t di = 0, gi = 0, at = 0;
+    uint32_t tris = 0;
+    bool same = true;
+    for (uint32_t p = 0; p < ws->num_trees; p++) {
+      const Bg3WindTree& w = wt[p];
+      CHECK(w.num_verts <= 65535u);
+      CHECK(w.num_instances == tree.wind_instance_info.size());
+      const auto* V = BG3_AT(bg.data(), Bg3Vertex, w.verts);
+      const auto* I = BG3_AT(bg.data(), uint16_t, w.indices);
+      const auto* D = BG3_AT(bg.data(), Bg3WindDraw, w.draws);
+      const auto* G = BG3_AT(bg.data(), Bg3WindGroup, w.groups);
+      for (uint32_t k = 0; k < w.num_draws; k++)
+        for (uint32_t j = 0; j < D[k].num_groups; j++) {
+          while (gi >= tree.instanced_wind_draws[di].instance_groups.size()) { di++; gi = 0; at = 0; }
+          const auto& d = tree.instanced_wind_draws[di];
+          const auto& g = d.instance_groups[gi];
+          same &= D[k].tex == d.tree_tex_id && D[k].mode == d.mode.as_int();
+          tfrag3::MercDraw md;
+          md.first_index = 0;
+          md.index_count = g.num;
+          md.no_strip = false;
+          tfrag3::MercModelGroup tmp;
+          tmp.indices.assign(d.vertex_index_stream.begin() + at, d.vertex_index_stream.begin() + at + g.num);
+          auto want = ref_merc_tris(tmp, md);
+          const Bg3WindGroup& bgp = G[D[k].first_group + j];
+          same &= bgp.instance == g.instance_idx && bgp.num_indices == want.size() * 3;
+          for (size_t t = 0; t < want.size() && same; t++)
+            for (int c = 0; c < 3; c++) {
+              const auto& pv = tree.unpacked.vertices[want[t][c]];
+              const Bg3Vertex& q = V[I[bgp.first_index + 3 * t + c]];
+              same &= q.x == pv.x / 4096.f && q.y == pv.y / 4096.f && q.z == pv.z / 4096.f;
+            }
+          tris += (uint32_t)want.size();
+          at += g.num;
+          gi++;
+        }
+    }
+    CHECK(same);
+    CHECK(di == tree.instanced_wind_draws.size() - 1 && gi == tree.instanced_wind_draws.back().instance_groups.size());
+    printf("swaying scenery past 65535 vertices: %u triangles match over %u parts\n", tris, ws->num_trees);
+  }
+}
+
 int self_test() {
   // --- level with textures and three detail levels, one tree past 65535 verts
   tfrag3::Level lev;
@@ -1547,6 +1690,7 @@ int self_test() {
   merc_request_checks();
   wind_checks(back, bg);
   wind_math_checks();
+  split_checks();
 
   printf(g_fail ? "FAIL %d\n" : "ALL PASS\n", g_fail);
   return g_fail != 0;

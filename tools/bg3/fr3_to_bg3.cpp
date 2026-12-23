@@ -310,39 +310,25 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
       group_triangles(s, at, at + g.num_inds, in.use_strips, tris);
       at += g.num_inds;
       if (tris.empty()) continue;
-      // New vertices this group adds to the current segment.
-      Seg* sg = &segs.back();
-      size_t fresh = 0;
-      {
+      // Triangles go into the current segment while its vertices fit in
+      // 16-bit indices. A group that does not fit starts a new segment (and
+      // draw); a group that alone needs more than one segment is split
+      // there into several groups with the same visibility node.
+      auto fresh_in = [&](const Seg& sg, const Tri* b, const Tri* e) {
         std::vector<uint32_t> seen;
-        for (auto& tr : tris)
-          for (uint32_t v : tr.v)
-            if (!sg->remap.count(v)) seen.push_back(v);
+        for (const Tri* tr = b; tr != e; ++tr)
+          for (uint32_t v : tr->v)
+            if (!sg.remap.count(v)) seen.push_back(v);
         std::sort(seen.begin(), seen.end());
-        fresh = std::unique(seen.begin(), seen.end()) - seen.begin();
-      }
-      if (sg->verts.size() + fresh > BG3_MAX_SEGMENT_VERTS) {
-        segs.emplace_back();
-        sg = &segs.back();
-        cur = nullptr;
-      }
-      uint32_t seg_id = (uint32_t)segs.size() - 1;
-      if (!cur || cur->segment != seg_id) {
-        Bg3Draw nd{};
-        nd.mode = d.mode.as_int();
-        nd.tex = d.tree_tex_id;
-        nd.segment = seg_id;
-        nd.first_index = (uint32_t)sg->idx.size();
-        nd.first_group = (uint32_t)groups.size();
-        draws.push_back(nd);
-        cur = &draws.back();
-      }
-      for (auto& tr : tris)
+        return (size_t)(std::unique(seen.begin(), seen.end()) - seen.begin());
+      };
+      auto add_tri = [&](Seg* sg, const Tri& tr) {
         for (uint32_t v : tr.v) {
           if (v >= V.size()) fail("index past the tree's vertices");
           auto it = sg->remap.find(v);
           uint16_t local;
           if (it == sg->remap.end()) {
+            if (sg->verts.size() >= BG3_MAX_SEGMENT_VERTS) fail("internal: segment overflow");
             local = (uint16_t)sg->verts.size();
             sg->remap[v] = local;
             const auto& pv = V[v];
@@ -369,11 +355,51 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
           }
           sg->idx.push_back(local);
         }
-      Bg3Group bg{(uint32_t)(tris.size() * 3), g.vis_idx_in_pc_bvh, 0};
-      groups.push_back(bg);
-      cur->num_groups++;
-      cur->num_indices += bg.num_inds;
-      st->tris += (uint32_t)tris.size();
+      };
+      auto open_draw = [&](Seg* sg) {
+        const uint32_t seg_id = (uint32_t)segs.size() - 1;
+        if (!cur || cur->segment != seg_id) {
+          Bg3Draw nd{};
+          nd.mode = d.mode.as_int();
+          nd.tex = d.tree_tex_id;
+          nd.segment = seg_id;
+          nd.first_index = (uint32_t)sg->idx.size();
+          nd.first_group = (uint32_t)groups.size();
+          draws.push_back(nd);
+          cur = &draws.back();
+        }
+      };
+      auto close_group = [&](uint32_t ntris) {
+        if (!ntris) return;
+        Bg3Group bg{ntris * 3u, g.vis_idx_in_pc_bvh, 0};
+        groups.push_back(bg);
+        cur->num_groups++;
+        cur->num_indices += bg.num_inds;
+        st->tris += ntris;
+      };
+      Seg* sg = &segs.back();
+      if (sg->verts.size() + fresh_in(*sg, tris.data(), tris.data() + tris.size()) >
+              BG3_MAX_SEGMENT_VERTS &&
+          !sg->verts.empty()) {
+        segs.emplace_back();
+        sg = &segs.back();
+        cur = nullptr;
+      }
+      open_draw(sg);
+      uint32_t ntris = 0;
+      for (const auto& tr : tris) {
+        if (sg->verts.size() + fresh_in(*sg, &tr, &tr + 1) > BG3_MAX_SEGMENT_VERTS) {
+          close_group(ntris);
+          ntris = 0;
+          segs.emplace_back();
+          sg = &segs.back();
+          cur = nullptr;
+          open_draw(sg);
+        }
+        add_tri(sg, tr);
+        ntris++;
+      }
+      close_group(ntris);
     }
     if (at != s.size()) fail("visibility groups do not cover the draw");
   }
@@ -732,10 +758,16 @@ struct WindStats {
   uint32_t trees = 0, instances = 0, groups = 0, tris = 0, verts = 0;
 };
 
+// A tree whose wind draws use more than 65535 vertices (PICA indices are
+// 16-bit) is written as several Bg3WindTrees, split between instance
+// groups: *at_draw / *at_group say where this part starts and, on return,
+// where the next one does (*at_draw == number of draws when done). Each
+// part carries the whole instance list, so its wind state advances exactly
+// as the others' do.
 bool write_wind_tree(Out& o, const tfrag3::TieTree& tree, uint32_t num_level_textures,
-                     Bg3WindTree* wt, WindStats* st) {
+                     Bg3WindTree* wt, WindStats* st, size_t* at_draw, size_t* at_group) {
   memset(wt, 0, sizeof *wt);
-  if (tree.instanced_wind_draws.empty()) return false;
+  if (tree.instanced_wind_draws.empty()) { *at_draw = 0; return false; }
   const auto& V = tree.unpacked.vertices;
   std::vector<Bg3Vertex> verts;
   std::vector<uint16_t> color;
@@ -752,7 +784,10 @@ bool write_wind_tree(Out& o, const tfrag3::TieTree& tree, uint32_t num_level_tex
       }
   int shift = 12;
   while (shift > 0 && max_st * (float)(1 << shift) > 32767.f) shift--;
-  for (const auto& d : tree.instanced_wind_draws) {
+  bool full = false;
+  size_t di = *at_draw;
+  for (; di < tree.instanced_wind_draws.size() && !full; di++) {
+    const auto& d = tree.instanced_wind_draws[di];
     if (d.tree_tex_id >= 0 && (uint32_t)d.tree_tex_id >= num_level_textures)
       fail("wind draw uses a texture the level does not have");
     Bg3WindDraw bd{};
@@ -760,12 +795,32 @@ bool write_wind_tree(Out& o, const tfrag3::TieTree& tree, uint32_t num_level_tex
     bd.tex = d.tree_tex_id;
     bd.first_group = (uint32_t)groups.size();
     size_t at = 0;
-    for (const auto& g : d.instance_groups) {
+    const size_t first_gi = di == *at_draw ? *at_group : 0;
+    for (size_t gi = 0; gi < d.instance_groups.size(); gi++) {
+      const auto& g = d.instance_groups[gi];
       if (at + g.num > d.vertex_index_stream.size()) fail("wind groups overrun the draw");
       if (g.instance_idx >= tree.wind_instance_info.size()) fail("wind group instance");
-      auto tris = merc_triangles(d.vertex_index_stream, (uint32_t)at, g.num, false);
+      const size_t g_at = at;
       at += g.num;
+      if (gi < first_gi) continue;
+      auto tris = merc_triangles(d.vertex_index_stream, (uint32_t)g_at, g.num, false);
       if (tris.empty()) continue;
+      {
+        std::vector<uint32_t> seen;
+        for (const auto& t : tris)
+          for (uint32_t v : t)
+            if (!remap.count(v)) seen.push_back(v);
+        std::sort(seen.begin(), seen.end());
+        const size_t fresh = std::unique(seen.begin(), seen.end()) - seen.begin();
+        if (verts.size() + fresh > BG3_MAX_SEGMENT_VERTS) {
+          if (verts.empty()) fail("wind group over 65535 vertices");
+          *at_draw = di;
+          *at_group = gi;
+          full = true;
+          at = d.vertex_index_stream.size();
+          break;
+        }
+      }
       Bg3WindGroup bg{};
       bg.instance = g.instance_idx;
       bg.vis_idx = g.vis_idx >= tree.bvh.vis_nodes.size() ? 0xffff : (uint16_t)g.vis_idx;
@@ -774,7 +829,6 @@ bool write_wind_tree(Out& o, const tfrag3::TieTree& tree, uint32_t num_level_tex
         for (uint32_t v : t) {
           auto it = remap.find(v);
           if (it == remap.end()) {
-            if (verts.size() >= BG3_MAX_SEGMENT_VERTS) fail("wind tree over 65535 vertices");
             const auto& pv = V[v];
             Bg3Vertex q{};
             q.x = pv.x / 4096.f;
@@ -796,6 +850,7 @@ bool write_wind_tree(Out& o, const tfrag3::TieTree& tree, uint32_t num_level_tex
     bd.num_groups = (uint32_t)groups.size() - bd.first_group;
     if (bd.num_groups) draws.push_back(bd);
   }
+  if (!full) { *at_draw = tree.instanced_wind_draws.size(); *at_group = 0; }
   if (draws.empty()) return false;
   std::vector<Bg3WindInstance> insts;
   for (const auto& wi : tree.wind_instance_info) {
@@ -926,7 +981,9 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
       tfrag3::TieTree tree = src;
       tree.unpack();
       Bg3WindTree wt;
-      if (write_wind_tree(o, tree, (uint32_t)lev.textures.size(), &wt, &ws)) wind_trees.push_back(wt);
+      for (size_t at_draw = 0, at_group = 0; at_draw < tree.instanced_wind_draws.size();)
+        if (write_wind_tree(o, tree, (uint32_t)lev.textures.size(), &wt, &ws, &at_draw, &at_group))
+          wind_trees.push_back(wt);
       for (int c = 0; c < tfrag3::kNumTieCategories; c++) {
         TreeInput in;
         in.kind = tie_kind[c];
@@ -1003,6 +1060,7 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
            ms.models, ms.draws, ms.batches, ms.tris, ms.verts_in, ms.verts_out, ms.eye_draws,
            ms.mod_models, ms.blerc_effects, ms.envmap_models);
   Bg3WindSet wset{};
+  if (wind_trees.size() > BG3_MAX_WIND_TREES) fail("more swaying-scenery trees than the port draws");
   wset.num_trees = (uint32_t)wind_trees.size();
   wset.trees = o.put_vec(wind_trees);
   uint32_t wst = wind_trees.empty() ? 0 : o.put(&wset, sizeof wset);
