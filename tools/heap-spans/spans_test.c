@@ -119,6 +119,34 @@ int main(void)
 	free(big);
 	for (size_t i = 0; i < EE; i += 4096)
 		if ((i < FROM || i >= TO) && (heap[i] != (unsigned char)(i >> 12 ^ i >> 20) || heap[i + 4095] != heap[i])) { CHECK(!"the game's block is untouched"); break; }
+	/* the processes' stacks (gk_spans_take_top): above the game's block, so
+	   that the game's suspend check, (dram stack's top) - (sp - block), is
+	   negative as it is without the switch (run 9 read 15,947,960 bytes) */
+	{
+		gk_heap_spans t;
+		gk_spans_init(&t, (uintptr_t)heap + FROM, (uintptr_t)heap + TO, (uintptr_t)heap + EE, (uintptr_t)heap + HEAP);
+		CHECK(gk_spans_sbrk(&t, 1 << 20) == (void*)(heap + FROM));
+		unsigned char* st[12];
+		for (int i = 0; i < 12; ++i)
+		{
+			st[i] = gk_spans_take_top(&t, 65536, 16);
+			CHECK(st[i] && !((uintptr_t)st[i] & 15u) && st[i] >= heap + EE && st[i] + 65536 <= heap + HEAP);
+			if (i) CHECK(st[i] + 65536 <= st[i - 1]);
+			const uint32_t dram_top = 0x3FF0000u + 0x8000u, sp_goal = (uint32_t)(st[i] + 65536 - 16 - heap);
+			CHECK((int32_t)(dram_top - sp_goal) < 0);
+		}
+		/* a stack taken from the lower span, as before this fix, reads as
+		   millions of bytes deep: the fault this guards against */
+		CHECK((int32_t)(0x3FF8000u - (uint32_t)(FROM + 0x42748u)) > 1000000);
+		/* malloc's break never reaches them, in either span */
+		CHECK(gk_spans_sbrk(&t, (ptrdiff_t)(TO - FROM - (1u << 20))) != (void*)-1); /* the lower span full */
+		CHECK(gk_spans_sbrk(&t, 4096) == (void*)(heap + EE) && t.span == 1);
+		void* top = gk_spans_sbrk(&t, 0);
+		CHECK((unsigned char*)top <= st[11]);
+		CHECK(gk_spans_sbrk(&t, (ptrdiff_t)(st[11] - (unsigned char*)top) + 1) == (void*)-1);
+		CHECK(gk_spans_sbrk(&t, (ptrdiff_t)(st[11] - (unsigned char*)top)) != (void*)-1);
+		CHECK(gk_spans_take_top(&t, 16, 16) == NULL);
+	}
 	printf("%s (%u sbrk calls)\n", bad ? "FAILED" : "ALL PASS", calls);
 	return bad != 0;
 }

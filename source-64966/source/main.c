@@ -13480,6 +13480,16 @@ void* __wrap__sbrk_r(struct _reent* r, ptrdiff_t incr)
 	++c_heap_calls;
 	return gk_spans_sbrk(&c_heap_spans, incr); /* malloc reads -1 as no memory */
 }
+/* The processes' stacks, from above the game's block (gk-heap-spans.h). */
+void __malloc_lock(struct _reent*);
+void __malloc_unlock(struct _reent*);
+void* gk_host_stack_alloc(size_t bytes)
+{
+	__malloc_lock(_REENT);
+	void* p = gk_spans_take_top(&c_heap_spans, bytes, 16u);
+	__malloc_unlock(_REENT);
+	return p;
+}
 #endif
 void __wrap___system_allocateHeaps(void)
 {

@@ -2713,6 +2713,17 @@ const char* gk_state_name(gk_proc_state s)
 #else
 #define GT_STACK      (64u * 1024u)
 #endif
+/* A process's host stack. With JAK_ARENA_HEAP the C heap starts inside the
+ * game's block, and a stack there reads to the game's own suspend check
+ * (gkernel-h.gc) as deeper than its size on every suspend ("suspend called
+ * without enough stack", run 9), so stacks come from above the block, where
+ * they lie without that switch. They are never freed. */
+#if defined(JAK_ARENA_HEAP) && JAK_ARENA_HEAP
+void* gk_host_stack_alloc(size_t bytes); /* main.c */
+#define GT_STACK_ALLOC(n) gk_host_stack_alloc(n)
+#else
+#define GT_STACK_ALLOC(n) memalign(16, (n))
+#endif
 #define TH_PROCESS    GKF(8u)   /* thread fields (type-relative, Build 78: GKF) */
 #define TH_PC         GKF(24u)
 #define TH_SP         GKF(28u)
@@ -2790,7 +2801,7 @@ static __attribute__((noinline)) uint32_t gt_stacks_in_use(int* nested)
 static int gt_make_stack(int k)
 {
 	gt_shared* s = &gt_shared_stacks[k];
-	if (!s->mem && (s->mem = (uint8_t*)memalign(16, GT_STACK))) *(uint32_t*)s->mem = 0xa5a5a5a5u;
+	if (!s->mem && (s->mem = (uint8_t*)GT_STACK_ALLOC(GT_STACK))) *(uint32_t*)s->mem = 0xa5a5a5a5u;
 	return s->mem != NULL;
 }
 #else
@@ -3047,7 +3058,7 @@ static gt_rec* gt_find(uint32_t thread)
 #else
 	if (!free_r->stack)
 	{
-		free_r->stack = (uint8_t*)memalign(16, GT_STACK);
+		free_r->stack = (uint8_t*)GT_STACK_ALLOC(GT_STACK);
 		if (!free_r->stack)
 		{
 			/* No stack, no turn: the process (its own code, or the

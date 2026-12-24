@@ -59,6 +59,23 @@ static inline void* gk_spans_sbrk(gk_heap_spans* s, ptrdiff_t incr)
 	return (void*)-1;
 }
 
+/* Memory from the top of the upper span that malloc will never reach: for
+ * the stacks the game's processes run on. Those have to lie above the game's
+ * block, as they do without the switch: the game's own suspend measures a
+ * process's stack from its kernel stack's top near the block's end
+ * (GK_DRAM_STACK_OFF) down to the stack pointer, and a stack inside the block
+ * reads to it as millions of bytes too deep. Call it with malloc's lock held;
+ * NULL when the span has no such room left. */
+static inline void* gk_spans_take_top(gk_heap_spans* s, size_t n, size_t align)
+{
+	const uintptr_t floor = s->span == 1 ? s->cur : s->lo[1];
+	if (!n || !align || (align & (align - 1)) || n > s->hi[1] - floor) return NULL;
+	const uintptr_t top = (s->hi[1] - n) & ~(uintptr_t)(align - 1);
+	if (top < floor) return NULL;
+	s->hi[1] = top;
+	return (void*)top;
+}
+
 /* Bytes malloc has asked for, and bytes it never has. */
 static inline size_t gk_spans_used(const gk_heap_spans* s)
 {
