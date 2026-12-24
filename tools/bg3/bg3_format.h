@@ -15,7 +15,7 @@
 #include <stdint.h>
 
 #define BG3_MAGIC 0x00334742u /* "BG3\0" */
-#define BG3_VERSION 9u
+#define BG3_VERSION 10u
 #define BG3_MERC_MAX_BONES 13u /* bone slots one merc batch may use (PICA uniform budget) */
 #define BG3_TFRAG3_VERSION 43u
 #define BG3_MAX_SEGMENT_VERTS 65535u /* PICA index buffers are 16-bit */
@@ -67,7 +67,24 @@ typedef struct {
     uint32_t wind_table;    /* version 5: Bg3WindSet, 0 = none */
     uint32_t front_size;    /* version 9: everything but the textures' data ends
                              * here; that data follows, in the table's order */
+    uint32_t num_chunks, chunk_table; /* version 10: the file's last table, see below */
+    uint32_t blocks;        /* 0 in the file. A loader that put the chunks in
+                             * separate blocks of memory sets it to the address
+                             * of a Bg3BlockTable, and BG3_AT looks there */
 } Bg3Header;
+
+/* Version 10: the file is cut into chunks of about BG3_CHUNK_BYTES, each at a
+ * multiple of 128, and no table, vertex list, index list or texture crosses a
+ * cut (one that is larger than that has a chunk to itself). So the chunks can
+ * go wherever there is room: after a few levels have come and gone the free
+ * memory is in pieces, and a 33 MB level finds no single block that large.
+ * chunk_table holds num_chunks + 1 offsets, where each chunk starts and then
+ * where the last ends, which is chunk_table itself; it is the end of the file
+ * and only the loader needs it. */
+#define BG3_CHUNK_BYTES (512u << 10)
+#define BG3_MAX_CHUNKS 1024u
+typedef struct { uint32_t start, size, addr; } Bg3Block; /* memory, never in the file */
+typedef struct { uint32_t num; Bg3Block b[]; } Bg3BlockTable; /* by start, the first with the header */
 
 typedef struct {
     uint16_t w, h;          /* level 0 size, powers of two, 8..1024 */

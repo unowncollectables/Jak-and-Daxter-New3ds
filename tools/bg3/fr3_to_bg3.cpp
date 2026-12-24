@@ -36,7 +36,7 @@ extern "C" {
 #include "bg3_runtime.h"
 }
 
-static_assert(sizeof(Bg3Header) == 84, "header layout");
+static_assert(sizeof(Bg3Header) == 96, "header layout");
 static_assert(sizeof(Bg3Texture) == 20, "texture layout");
 static_assert(sizeof(Bg3Vertex) == 16, "vertex layout");
 static_assert(sizeof(Bg3Segment) == 28, "segment layout");
@@ -58,6 +58,7 @@ static_assert(sizeof(Bg3WindTree) == 72, "wind tree layout");
 // The most the level's textures may take together (--texture-bytes), all mip
 // levels. Without it every texture keeps the game's own texels.
 uint64_t g_texture_bytes = UINT64_MAX;
+uint32_t g_chunk_bytes = BG3_CHUNK_BYTES;  // the self-test uses small ones
 
 namespace {
 
@@ -67,12 +68,19 @@ namespace {
 
 struct Out {
   std::vector<uint8_t> b;
+  std::vector<uint32_t> chunks{0};  // where each starts
   uint32_t pos() const { return (uint32_t)b.size(); }
   void align(uint32_t a) {
     while (b.size() % a) b.push_back(0);
   }
+  void cut() {
+    align(128);
+    if (pos() > chunks.back()) chunks.push_back(pos());
+  }
+  // one item, which stays in one chunk
   uint32_t put(const void* p, size_t n, uint32_t a = 4) {
     align(a);
+    if (pos() > chunks.back() && pos() - chunks.back() + n > g_chunk_bytes) cut();
     uint32_t at = pos();
     const uint8_t* q = (const uint8_t*)p;
     b.insert(b.end(), q, q + n);
@@ -1407,14 +1415,20 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
   hp->num_merc_models = (uint32_t)mercs.size();
   hp->merc_model_table = mt;
   hp->wind_table = wst;
-  o.align(128);
+  o.cut();
   const uint32_t front = o.pos();
   for (size_t i = 0; i < made.size(); i++) {
     const uint32_t at = o.put_vec(made[i].way[made[i].pick].data, 128);
     reinterpret_cast<Bg3Texture*>(o.b.data() + tt)[i].data = at;
   }
+  o.cut();
+  const uint32_t table = o.chunks.back(), num_chunks = (uint32_t)o.chunks.size() - 1;
+  if (table != o.pos() || !num_chunks || num_chunks > BG3_MAX_CHUNKS) fail("chunks");
+  o.b.insert(o.b.end(), (const uint8_t*)o.chunks.data(), (const uint8_t*)(o.chunks.data() + o.chunks.size()));
   hp = reinterpret_cast<Bg3Header*>(o.b.data());
   hp->front_size = front;
+  hp->num_chunks = num_chunks;
+  hp->chunk_table = table;
   hp->file_size = o.pos();
   if (report)
     printf("level=%s textures=%zu texture_bytes=%llu trees=%zu file_bytes=%u\n", name.c_str(),

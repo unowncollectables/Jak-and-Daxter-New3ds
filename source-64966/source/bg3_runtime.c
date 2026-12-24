@@ -3,9 +3,31 @@
 #include <math.h>
 #include <string.h>
 
-static int span_ok(size_t size, uint32_t off, uint64_t bytes, uint32_t align)
+int bg3_in_one_piece(const uint8_t *f, size_t size, uint32_t off, uint64_t bytes)
 {
-    return (off % align) == 0 && (uint64_t)off + bytes <= size;
+    if ((uint64_t)off + bytes > size) return 0;
+    if (!bg3_header(f)->blocks || !bytes) return 1;
+    const Bg3BlockTable *t = (const Bg3BlockTable *)(uintptr_t)bg3_header(f)->blocks;
+    for (uint32_t i = 0; i < t->num; ++i)
+        if (off >= t->b[i].start && off - t->b[i].start < t->b[i].size)
+            return bytes <= t->b[i].size - (off - t->b[i].start);
+    return 0;
+}
+
+static int span_ok(const uint8_t *f, size_t size, uint32_t off, uint64_t bytes, uint32_t align)
+{
+    return (off % align) == 0 && bg3_in_one_piece(f, size, off, bytes);
+}
+
+const char *bg3_check_chunks(const Bg3Header *h, const uint32_t *start)
+{
+    if (!h->num_chunks || h->num_chunks > BG3_MAX_CHUNKS ||
+        (uint64_t)h->chunk_table + (h->num_chunks + 1u) * 4u != h->file_size)
+        return "chunk table";
+    if (start[0] || start[h->num_chunks] != h->chunk_table || start[1] < sizeof(Bg3Header)) return "chunk table ends";
+    for (uint32_t i = 0; i < h->num_chunks; ++i)
+        if (start[i] % 128u || start[i + 1u] <= start[i]) return "chunk order";
+    return 0;
 }
 
 uint32_t bg3_tex_bits(uint8_t fmt)
@@ -28,9 +50,9 @@ const char *bg3_validate(const uint8_t *f, size_t size)
     const size_t whole = size;
     if (h->front_size < sizeof(Bg3Header) || h->front_size > size || h->front_size % 128u) return "front size";
     size = h->front_size;
-    if (!span_ok(size, h->texture_table, (uint64_t)h->num_textures * sizeof(Bg3Texture), 4))
+    if (!span_ok(f, size, h->texture_table, (uint64_t)h->num_textures * sizeof(Bg3Texture), 4))
         return "texture table";
-    if (!span_ok(size, h->tree_table, (uint64_t)h->num_trees * sizeof(Bg3Tree), 4))
+    if (!span_ok(f, size, h->tree_table, (uint64_t)h->num_trees * sizeof(Bg3Tree), 4))
         return "tree table";
     const Bg3Texture *tx = bg3_textures(f);
     uint64_t tex_end = size;
@@ -46,7 +68,7 @@ const char *bg3_validate(const uint8_t *f, size_t size)
             want += (uint64_t)w * hh * bg3_tex_bits(t->fmt) / 8u;
             w /= 2; hh /= 2;
         }
-        if (want != t->size || t->data < tex_end || !span_ok(whole, t->data, t->size, 128)) return "texture data";
+        if (want != t->size || t->data < tex_end || t->data % 128u || (uint64_t)t->data + t->size > whole) return "texture data";
         tex_end = (uint64_t)t->data + t->size;
     }
     const Bg3Tree *tr = bg3_trees(f);
@@ -60,25 +82,25 @@ const char *bg3_validate(const uint8_t *f, size_t size)
         if ((!tie && !shrub && (t->geo > 2 || t->kind > BG3_KIND_WATER)) ||
             (tie && t->geo > 3) || (shrub && t->geo != 0) || t->st_shift > 15)
             return "tree kind";
-        if (!span_ok(size, t->segments, (uint64_t)t->num_segments * sizeof(Bg3Segment), 4) ||
-            !span_ok(size, t->draws, (uint64_t)t->num_draws * sizeof(Bg3Draw), 4) ||
-            !span_ok(size, t->groups, (uint64_t)t->num_groups * sizeof(Bg3Group), 4) ||
-            !span_ok(size, t->nodes, (uint64_t)t->num_nodes * sizeof(Bg3Node), 16) ||
-            !span_ok(size, t->tod, t->tod_size, 16))
+        if (!span_ok(f, size, t->segments, (uint64_t)t->num_segments * sizeof(Bg3Segment), 4) ||
+            !span_ok(f, size, t->draws, (uint64_t)t->num_draws * sizeof(Bg3Draw), 4) ||
+            !span_ok(f, size, t->groups, (uint64_t)t->num_groups * sizeof(Bg3Group), 4) ||
+            !span_ok(f, size, t->nodes, (uint64_t)t->num_nodes * sizeof(Bg3Node), 16) ||
+            !span_ok(f, size, t->tod, t->tod_size, 16))
             return "tree tables";
         if ((uint64_t)((t->tod_colors + 3u) / 4u) * 128u != t->tod_size) return "time-of-day size";
         const Bg3Segment *sg = BG3_AT(f, Bg3Segment, t->segments);
         for (uint32_t s = 0; s < t->num_segments; ++s) {
             if (!sg[s].num_verts || sg[s].num_verts > BG3_MAX_SEGMENT_VERTS ||
                 sg[s].num_indices % 3 ||
-                !span_ok(size, sg[s].verts, (uint64_t)sg[s].num_verts * sizeof(Bg3Vertex), 16) ||
-                !span_ok(size, sg[s].color_index, (uint64_t)sg[s].num_verts * 2u, 2) ||
-                !span_ok(size, sg[s].indices, (uint64_t)sg[s].num_indices * 2u, 16) ||
+                !span_ok(f, size, sg[s].verts, (uint64_t)sg[s].num_verts * sizeof(Bg3Vertex), 16) ||
+                !span_ok(f, size, sg[s].color_index, (uint64_t)sg[s].num_verts * 2u, 2) ||
+                !span_ok(f, size, sg[s].indices, (uint64_t)sg[s].num_indices * 2u, 16) ||
                 (shrub != (sg[s].base_rgb != 0)) ||
-                (sg[s].base_rgb && !span_ok(size, sg[s].base_rgb, (uint64_t)sg[s].num_verts * 4u, 4)) ||
+                (sg[s].base_rgb && !span_ok(f, size, sg[s].base_rgb, (uint64_t)sg[s].num_verts * 4u, 4)) ||
                 (env != (sg[s].envmap != 0)) ||
                 (sg[s].envmap &&
-                 !span_ok(size, sg[s].envmap, (uint64_t)sg[s].num_verts * sizeof(Bg3EnvVertex), 4)))
+                 !span_ok(f, size, sg[s].envmap, (uint64_t)sg[s].num_verts * sizeof(Bg3EnvVertex), 4)))
                 return "segment";
             if (sg[s].envmap) {
                 const Bg3EnvVertex *ev = BG3_AT(f, Bg3EnvVertex, sg[s].envmap);
@@ -111,7 +133,7 @@ const char *bg3_validate(const uint8_t *f, size_t size)
             if (sum != d[k].num_indices) return "groups do not cover the draw";
         }
     }
-    if (!span_ok(size, h->merc_model_table, (uint64_t)h->num_merc_models * sizeof(Bg3MercModel), 4))
+    if (!span_ok(f, size, h->merc_model_table, (uint64_t)h->num_merc_models * sizeof(Bg3MercModel), 4))
         return "merc table";
     const Bg3MercModel *mm = bg3_merc_models(f);
     for (uint32_t i = 0; i < h->num_merc_models; ++i) {
@@ -119,11 +141,11 @@ const char *bg3_validate(const uint8_t *f, size_t size)
         if (memchr(m->name, 0, sizeof m->name) == NULL || !m->name[0]) return "merc name";
         if (m->st_shift > 15 || m->num_verts > 65535u || m->num_indices % 3 || m->max_bones > 128)
             return "merc model";
-        if (!span_ok(size, m->effects, (uint64_t)m->num_effects * sizeof(Bg3MercEffect), 4) ||
-            !span_ok(size, m->draws, (uint64_t)m->num_draws * sizeof(Bg3MercDraw), 4) ||
-            !span_ok(size, m->batches, (uint64_t)m->num_batches * sizeof(Bg3MercBatch), 4) ||
-            !span_ok(size, m->verts, (uint64_t)m->num_verts * sizeof(Bg3MercVertex), 16) ||
-            !span_ok(size, m->indices, (uint64_t)m->num_indices * 2u, 16))
+        if (!span_ok(f, size, m->effects, (uint64_t)m->num_effects * sizeof(Bg3MercEffect), 4) ||
+            !span_ok(f, size, m->draws, (uint64_t)m->num_draws * sizeof(Bg3MercDraw), 4) ||
+            !span_ok(f, size, m->batches, (uint64_t)m->num_batches * sizeof(Bg3MercBatch), 4) ||
+            !span_ok(f, size, m->verts, (uint64_t)m->num_verts * sizeof(Bg3MercVertex), 16) ||
+            !span_ok(f, size, m->indices, (uint64_t)m->num_indices * 2u, 16))
             return "merc tables";
         const Bg3MercEffect *e = BG3_AT(f, Bg3MercEffect, m->effects);
         const Bg3MercDraw *d = BG3_AT(f, Bg3MercDraw, m->draws);
@@ -142,10 +164,10 @@ const char *bg3_validate(const uint8_t *f, size_t size)
                 if ((uint64_t)ek->mod_first_vert + ek->mod_num_verts > m->num_verts ||
                     ek->num_mod_vertices > 65535u)
                     return "merc mod vertices";
-                if (!span_ok(size, ek->mod_copy_first, ((uint64_t)ek->num_mod_vertices + 1u) * 4u, 4) ||
-                    !span_ok(size, ek->mod_copy_list, (uint64_t)ek->mod_num_verts * 2u, 4) ||
-                    !span_ok(size, ek->blerc_int, (uint64_t)ek->num_blerc_int * 4u, 4) ||
-                    !span_ok(size, ek->blerc_float, (uint64_t)ek->num_blerc_float * 32u, 16))
+                if (!span_ok(f, size, ek->mod_copy_first, ((uint64_t)ek->num_mod_vertices + 1u) * 4u, 4) ||
+                    !span_ok(f, size, ek->mod_copy_list, (uint64_t)ek->mod_num_verts * 2u, 4) ||
+                    !span_ok(f, size, ek->blerc_int, (uint64_t)ek->num_blerc_int * 4u, 4) ||
+                    !span_ok(f, size, ek->blerc_float, (uint64_t)ek->num_blerc_float * 32u, 16))
                     return "merc mod tables";
                 const uint32_t *cf = BG3_AT(f, uint32_t, ek->mod_copy_first);
                 const uint16_t *cl = BG3_AT(f, uint16_t, ek->mod_copy_list);
@@ -170,8 +192,8 @@ const char *bg3_validate(const uint8_t *f, size_t size)
                     i += 2u;
                 }
                 if (nf != ek->num_blerc_float) return "blerc floats";
-                if (!span_ok(size, ek->frag_mask, ek->num_frag_mask, 4) ||
-                    !span_ok(size, ek->lump4, (uint64_t)ek->num_mod_vertices * 2u, 4) ||
+                if (!span_ok(f, size, ek->frag_mask, ek->num_frag_mask, 4) ||
+                    !span_ok(f, size, ek->lump4, (uint64_t)ek->num_mod_vertices * 2u, 4) ||
                     ek->num_frag_mask > 65535u || ek->expect_vidx_end > 65535u)
                     return "merc update-verts tables";
             } else if (ek->num_fix_draws || ek->num_mod_draws || ek->mod_num_verts ||
@@ -211,22 +233,22 @@ const char *bg3_validate(const uint8_t *f, size_t size)
         if (index_at != m->num_indices) return "merc batches do not cover the indices";
     }
     if (h->wind_table) {
-        if (!span_ok(size, h->wind_table, sizeof(Bg3WindSet), 4)) return "wind table";
+        if (!span_ok(f, size, h->wind_table, sizeof(Bg3WindSet), 4)) return "wind table";
         const Bg3WindSet *ws = BG3_AT(f, Bg3WindSet, h->wind_table);
-        if (!span_ok(size, ws->trees, (uint64_t)ws->num_trees * sizeof(Bg3WindTree), 4)) return "wind trees";
+        if (!span_ok(f, size, ws->trees, (uint64_t)ws->num_trees * sizeof(Bg3WindTree), 4)) return "wind trees";
         const Bg3WindTree *wt = BG3_AT(f, Bg3WindTree, ws->trees);
         for (uint32_t i = 0; i < ws->num_trees; ++i) {
             const Bg3WindTree *t = wt + i;
             if (!t->num_verts || t->num_verts > BG3_MAX_SEGMENT_VERTS || t->num_indices % 3 ||
                 t->st_shift > 15 ||
-                !span_ok(size, t->verts, (uint64_t)t->num_verts * sizeof(Bg3Vertex), 16) ||
-                !span_ok(size, t->color_index, (uint64_t)t->num_verts * 2u, 2) ||
-                !span_ok(size, t->indices, (uint64_t)t->num_indices * 2u, 16) ||
-                !span_ok(size, t->draws, (uint64_t)t->num_draws * sizeof(Bg3WindDraw), 4) ||
-                !span_ok(size, t->groups, (uint64_t)t->num_groups * sizeof(Bg3WindGroup), 4) ||
-                !span_ok(size, t->instances, (uint64_t)t->num_instances * sizeof(Bg3WindInstance), 16) ||
-                !span_ok(size, t->nodes, (uint64_t)t->num_nodes * sizeof(Bg3Node), 16) ||
-                !span_ok(size, t->tod, t->tod_size, 16) ||
+                !span_ok(f, size, t->verts, (uint64_t)t->num_verts * sizeof(Bg3Vertex), 16) ||
+                !span_ok(f, size, t->color_index, (uint64_t)t->num_verts * 2u, 2) ||
+                !span_ok(f, size, t->indices, (uint64_t)t->num_indices * 2u, 16) ||
+                !span_ok(f, size, t->draws, (uint64_t)t->num_draws * sizeof(Bg3WindDraw), 4) ||
+                !span_ok(f, size, t->groups, (uint64_t)t->num_groups * sizeof(Bg3WindGroup), 4) ||
+                !span_ok(f, size, t->instances, (uint64_t)t->num_instances * sizeof(Bg3WindInstance), 16) ||
+                !span_ok(f, size, t->nodes, (uint64_t)t->num_nodes * sizeof(Bg3Node), 16) ||
+                !span_ok(f, size, t->tod, t->tod_size, 16) ||
                 (uint64_t)((t->tod_colors + 3u) / 4u) * 128u != t->tod_size)
                 return "wind tree tables";
             const uint16_t *ix = BG3_AT(f, uint16_t, t->indices);
@@ -384,7 +406,7 @@ void bg3_expand_colors(const uint8_t *f, const Bg3Segment *sg, const uint8_t *pa
         for (uint32_t v = 0; v < sg->num_verts; ++v) o[v] = p[ci[v]];
         return;
     }
-    const uint8_t *b = f + sg->base_rgb;
+    const uint8_t *b = BG3_AT(f, uint8_t, sg->base_rgb);
     for (uint32_t v = 0; v < sg->num_verts; ++v) {
         const uint8_t *c = pal + 4u * ci[v];
         for (int ch = 0; ch < 3; ++ch) {

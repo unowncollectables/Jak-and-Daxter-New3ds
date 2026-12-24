@@ -498,7 +498,7 @@ static void emerc_draw_queued(const C3D_Mtx *clip, const float persp[4][4])
         bg3_apply_mode(mode);
         C3D_AlphaTest(false, GPU_ALWAYS, 0);
         const Bg3MercDraw *D = BG3_AT(L->file, Bg3MercDraw, m->draws);
-        merc_bind_verts(L->file + m->verts);
+        merc_bind_verts(BG3_AT(L->file, u8, m->verts));
         if (merc_envmap[i].blerc_at < 0) {
             for (u32 k = 0; k < ef->num_draws; ++k)
                 emerc_draw_one(L, m, D + ef->first_draw + k, mode, ef->envmap_tex, addr_by_slot);
@@ -701,7 +701,7 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
 
         const Bg3MercEffect *E = BG3_AT(L->file, Bg3MercEffect, m->effects);
         const Bg3MercDraw *D = BG3_AT(L->file, Bg3MercDraw, m->draws);
-        merc_bind_verts(L->file + m->verts);
+        merc_bind_verts(BG3_AT(L->file, u8, m->verts));
         bool any = false;
         for (u32 e = 0; e < m->num_effects && e < req.effect_count && e < 64; ++e) {
             if (!(req.enable_mask & (1ull << e))) continue;  /* mercneric draws it */
@@ -756,7 +756,7 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
             for (u32 k = 0; k < ef->num_mod_draws; ++k)
                 any |= merc_draw_one(L, m, D + fix0 + ef->num_fix_draws + k, &req, addr_by_slot,
                                      ignore_alpha, fade, fade_a);
-            merc_bind_verts(L->file + m->verts);
+            merc_bind_verts(BG3_AT(L->file, u8, m->verts));
             if (want_envmap) merc_queue_envmap(q, e, blerc_at);
         }
         merc_stats.drawn_models += any;

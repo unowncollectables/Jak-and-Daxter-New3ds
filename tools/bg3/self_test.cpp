@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <sys/mman.h>
 #include <random>
 #include <string>
 #include <tuple>
@@ -31,6 +32,7 @@ extern "C" {
 }
 
 extern uint64_t g_texture_bytes;
+extern uint32_t g_chunk_bytes;
 std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& name, bool report,
                                    int tie_geos);
 tfrag3::Level load_fr3(const std::string& path);
@@ -1904,6 +1906,53 @@ int self_test() {
     std::swap(t[0].data, t[1].data);
     const char* w = bg3_validate(bad.data(), bad.size());
     CHECK(w && !strcmp(w, "texture data"));
+  }
+  {
+    // the same level with every chunk in a block of its own, as on the 3DS
+    g_chunk_bytes = 4096;
+    const auto bg = convert_level(lev, lev.level_name, false, 1);
+    g_chunk_bytes = BG3_CHUNK_BYTES;
+    const Bg3Header* h = bg3_header(bg.data());
+    std::vector<uint32_t> start(h->num_chunks + 1);
+    memcpy(start.data(), bg.data() + h->chunk_table, start.size() * 4);
+    CHECK(bg3_check_chunks(h, start.data()) == nullptr);
+    CHECK(std::find(start.begin(), start.end(), h->front_size) != start.end());
+    auto wrong = start;
+    std::swap(wrong[1], wrong[2]);
+    CHECK(bg3_check_chunks(h, wrong.data()) != nullptr);
+    const size_t space = bg.size() + 4096 + start.size() * 256;
+    auto* low = (uint8_t*)mmap(nullptr, space, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT, -1, 0);
+    CHECK(low != MAP_FAILED);
+    auto* table = (Bg3BlockTable*)low;
+    table->num = h->num_chunks;
+    uint8_t* at = low + space;  // laid out backwards, with gaps
+    for (uint32_t i = 0; i < table->num; i++) {
+      const uint32_t n = start[i + 1] - start[i];
+      at -= n + 128;
+      CHECK((uintptr_t)at % 4 == 0);
+      memcpy(at, bg.data() + start[i], n);
+      table->b[i] = {start[i], n, (uint32_t)(uintptr_t)at};
+    }
+    auto* f = (uint8_t*)(uintptr_t)table->b[0].addr;
+    reinterpret_cast<Bg3Header*>(f)->blocks = (uint32_t)(uintptr_t)low;
+    const char* why2 = bg3_validate(f, bg.size());
+    if (why2) printf("in blocks: %s\n", why2);
+    CHECK(why2 == nullptr);
+    for (uint32_t i = 0; i < h->num_textures; i++) {
+      const Bg3Texture& t = bg3_textures(f)[i];
+      CHECK(bg3_in_one_piece(f, bg.size(), t.data, t.size));
+      CHECK(!memcmp(bg3_at(f, t.data), bg.data() + t.data, t.size));
+    }
+    for (uint32_t i = 0; i < h->num_trees; i++)
+      CHECK(bg3_tris(f, bg3_trees(f) + i) == bg3_tris(bg.data(), bg3_trees(bg.data()) + i));
+    CHECK(!bg3_in_one_piece(f, bg.size(), start[1] - 4, 8));
+    printf("chunks: %u, each in a block of its own, read the same\n", h->num_chunks);
+    // a cut through an item is refused
+    for (uint32_t i = 0; i < table->num; i++)
+      if (h->tree_table >= start[i] && h->tree_table < start[i + 1]) table->b[i].size = h->tree_table - start[i] + 4;
+    why2 = bg3_validate(f, bg.size());
+    CHECK(why2 && !strcmp(why2, "tree table"));
+    munmap(low, space);
   }
   {
     // a damaged mod table is refused before anything reads it
