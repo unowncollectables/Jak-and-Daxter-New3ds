@@ -143,7 +143,7 @@ uint32_t gk_quiet_count = 0;
  * with JAK_LEVEL_CODE, those a level's code or data defines (which lie past
  * the slice's name table). */
 extern const char *gk_dgo_type_name(uint32_t off);
-static const char *gk_type_name_any(uint32_t kind)
+const char *gk_type_name_any(uint32_t kind)
 {
 	if (kind >= GK_TYPE_OFF && kind < GK_TYPE_OFF + GK_TYPE_COUNT * GK_TYPE_OBJSZ &&
 	    !((kind - GK_TYPE_OFF) % GK_TYPE_OBJSZ))

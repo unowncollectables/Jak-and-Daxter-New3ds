@@ -247,6 +247,7 @@ void gk_pool_free(gk_proc* p, uint32_t payload_off);
 
 /* types + statics (Build 35) */
 uint32_t gk_type_offset(const char* name);       /* EE offset, 0 if absent */
+const char* gk_type_name_any(uint32_t kind);   /* a type's name: the slice's, or with JAK_LEVEL_CODE a level's */
 
 /* processes */
 gk_proc* gk_spawn(const char* name, const char* func_name, uint32_t arg0);
