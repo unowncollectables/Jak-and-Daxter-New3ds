@@ -34,6 +34,21 @@ static inline void gk_spans_init(gk_heap_spans* s, uintptr_t lo0, uintptr_t hi0,
 	s->span = 0;
 }
 
+/* Memory at the upper span's start that someone else has taken, up to
+ * `taken_to`: libctru's start-up (initSystem in stack_adjust.s) puts the main
+ * thread's stack (__stacksize__, 32 KiB) and argv at fake_heap_start, which
+ * __system_allocateHeaps sets to the upper span's start, after the spans are
+ * made. Without this, the first request too big for what is left of the lower
+ * span was handed the main thread's own stack (runs 9 and 10: a level file
+ * read over it, and FSFILE_Read returned to the file's bytes). Only while
+ * malloc is still in the lower span. */
+static inline void gk_spans_keep_from(gk_heap_spans* s, uintptr_t taken_to)
+{
+	if (s->span != 0 || taken_to <= s->lo[1] || taken_to > s->hi[1]) return;
+	const uintptr_t lo = (taken_to + 15u) & ~(uintptr_t)15u;
+	s->lo[1] = lo < s->hi[1] ? lo : s->hi[1];
+}
+
 static inline void* gk_spans_sbrk(gk_heap_spans* s, ptrdiff_t incr)
 {
 	const uintptr_t was = s->cur;

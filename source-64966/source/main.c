@@ -13478,6 +13478,9 @@ void* __wrap__sbrk_r(struct _reent* r, ptrdiff_t incr)
 {
 	(void)r;
 	++c_heap_calls;
+	/* the main thread's stack and argv, which libctru put at fake_heap_start
+	   after __system_allocateHeaps (gk-heap-spans.h) */
+	gk_spans_keep_from(&c_heap_spans, (uintptr_t)fake_heap_start);
 	return gk_spans_sbrk(&c_heap_spans, incr); /* malloc reads -1 as no memory */
 }
 /* The processes' stacks, from above the game's block (gk-heap-spans.h). */
@@ -13486,6 +13489,7 @@ void __malloc_unlock(struct _reent*);
 void* gk_host_stack_alloc(size_t bytes)
 {
 	__malloc_lock(_REENT);
+	gk_spans_keep_from(&c_heap_spans, (uintptr_t)fake_heap_start);
 	void* p = gk_spans_take_top(&c_heap_spans, bytes, 16u);
 	__malloc_unlock(_REENT);
 	return p;

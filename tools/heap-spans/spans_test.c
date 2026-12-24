@@ -17,6 +17,11 @@
 static unsigned char heap[HEAP] __attribute__((aligned(4096)));
 static gk_heap_spans s;
 static unsigned calls, jumps;
+/* libctru's start-up puts argv and the main thread's 32 KiB stack at
+   fake_heap_start, the upper span's start, after the spans are made
+   (stack_adjust.s); runs 9 and 10 crashed when malloc handed them out */
+#define MAIN_STACK_END (EE + 40u + 32768u)
+static uintptr_t fake_heap_start;
 struct _reent;
 void* __wrap__sbrk_r(struct _reent* r, ptrdiff_t n);
 void* __wrap__sbrk_r(struct _reent* r, ptrdiff_t n)
@@ -25,6 +30,7 @@ void* __wrap__sbrk_r(struct _reent* r, ptrdiff_t n)
 	if (!s.hi[1])
 		gk_spans_init(&s, (uintptr_t)heap + FROM, (uintptr_t)heap + TO, (uintptr_t)heap + EE, (uintptr_t)heap + HEAP);
 	const int was = s.span;
+	gk_spans_keep_from(&s, fake_heap_start);
 	void* p = gk_spans_sbrk(&s, n);
 	++calls; jumps += s.span != was;
 	return p;
@@ -41,7 +47,7 @@ static slot a[SLOTS];
 static int inside(const void* p, size_t n)
 {
 	const uintptr_t o = (uintptr_t)p - (uintptr_t)heap;
-	return (o >= FROM && o + n <= TO) || (o >= EE && o + n <= HEAP);
+	return (o >= FROM && o + n <= TO) || (o >= MAIN_STACK_END && o + n <= HEAP);
 }
 static void mark(slot* t) { t->tag = (unsigned char)(1u + rnd() % 255u); if (t->p) memset(t->p, t->tag, t->n); }
 static int kept(const slot* t, size_t n)
@@ -57,6 +63,8 @@ static size_t some(void)
 
 int main(void)
 {
+	fake_heap_start = (uintptr_t)heap + MAIN_STACK_END;
+	memset(heap + EE, 0x5C, MAIN_STACK_END - EE);
 	/* the game's own parts of the block */
 	for (size_t i = 0; i < EE; i += 4096)
 		if (i < FROM || i >= TO) heap[i] = heap[i + 4095] = (unsigned char)(i >> 12 ^ i >> 20);
@@ -119,6 +127,7 @@ int main(void)
 	free(big);
 	for (size_t i = 0; i < EE; i += 4096)
 		if ((i < FROM || i >= TO) && (heap[i] != (unsigned char)(i >> 12 ^ i >> 20) || heap[i + 4095] != heap[i])) { CHECK(!"the game's block is untouched"); break; }
+	for (size_t i = EE; i < MAIN_STACK_END; ++i) if (heap[i] != 0x5C) { CHECK(!"the main thread's stack is untouched"); break; }
 	/* the processes' stacks (gk_spans_take_top): above the game's block, so
 	   that the game's suspend check, (dram stack's top) - (sp - block), is
 	   negative as it is without the switch (run 9 read 15,947,960 bytes) */
