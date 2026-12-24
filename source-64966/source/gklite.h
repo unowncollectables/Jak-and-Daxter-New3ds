@@ -219,6 +219,7 @@ extern uint32_t gk_quiet_count;   /* lines suppressed while quiet */
 void gk_init(void);
 int  gk_sym_index(const char* name);              /* -1 if absent */
 uint32_t gk_sym_value(const char* name);          /* 0 if absent */
+uint32_t gk_game_function(const char* name);      /* also the helpers that have no symbol */
 const char* gk_symbol_name(uint32_t value);
 uint32_t gk_find_static_data_symbol(const char *name); /* 0 if not interned by static data */
 uint32_t gk_static_data_symbol_count(void);     /* for logs; "?" if no symbol */

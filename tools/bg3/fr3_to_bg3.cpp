@@ -1444,8 +1444,9 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
       verts[i].x = u.x;
       verts[i].y = u.y;
       verts[i].z = u.z;
-      verts[i].s = u.s;
-      verts[i].t = u.t;
+      // shrub's are in 1/4096 of a texture (shrub.vert divides them)
+      verts[i].s = u.s / 4096.f;
+      verts[i].t = u.t / 4096.f;
       verts[i].color_index = u.color_index;
       base[i] = {u.rgba_base[0], u.rgba_base[1], u.rgba_base[2]};
     }

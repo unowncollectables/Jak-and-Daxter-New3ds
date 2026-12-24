@@ -971,6 +971,84 @@ static void bg3_apply_mode(u32 mode)
     }
 }
 
+/* The rest of a ground, scenery or grass draw's state, as OpenGOAL's
+ * background renderers set it on top of the mode:
+ * - alpha fail FB_ONLY, "a texel that fails the test still shows but writes
+ *   no depth". With the test NEVER that is every texel: the game's way to
+ *   draw level water, dirt and see-through grass. With GEQUAL (the blended
+ *   ground) the triangles are drawn a second time for the failing ones
+ *   (DoubleDraw); returns true then, for bg3_second_pass.
+ * - decal: the texture's own colour, without the vertex colour. */
+static bool bg3_decal;
+static void bg3_set_decal(bool on)
+{
+    if (bg3_decal == on) return;
+    bg3_decal = on;
+    C3D_TexEnv *e = C3D_GetTexEnv(0);
+    C3D_TexEnvSrc(e, C3D_RGB, GPU_TEXTURE0, GPU_PRIMARY_COLOR, 0);
+    C3D_TexEnvFunc(e, C3D_RGB, on ? GPU_REPLACE : GPU_MODULATE);
+    C3D_TexEnvScale(e, C3D_RGB, on ? GPU_TEVSCALE_1 : GPU_TEVSCALE_2);
+}
+static bool bg3_ground_mode(u32 mode)
+{
+    bg3_apply_mode(mode);
+    bg3_set_decal(!(mode & (1u << 28)));
+    const u32 atest = (mode >> 16) & 3u;
+    const bool fb_only = (mode & (1u << 18)) && ((mode >> 21) & 3u) == 1u && atest != 1u;
+    if (!fb_only) return false;
+    if (atest == 2u && (mode & 1u)) return true;
+    const u32 ztest = (mode >> 1) & 3u;
+    C3D_DepthTest(true, ztest == 3u ? GPU_GREATER : ztest == 1u ? GPU_ALWAYS : GPU_GEQUAL, GPU_WRITE_COLOR);
+    C3D_AlphaTest(false, GPU_ALWAYS, 0);
+    return false;
+}
+/* The texels the first pass left out, without depth. */
+static void bg3_second_pass(u32 mode)
+{
+    const int ref = (int)((mode >> 8) & 0xffu) * 2 - 1;
+    const u32 ztest = (mode >> 1) & 3u;
+    C3D_DepthTest(true, ztest == 3u ? GPU_GREATER : ztest == 1u ? GPU_ALWAYS : GPU_GEQUAL, GPU_WRITE_COLOR);
+    C3D_AlphaTest(true, GPU_LEQUAL, ref < 0 ? 0 : ref > 255 ? 255 : ref);
+}
+/* The index runs of the draw at hand, kept while it needs the second pass. */
+typedef struct { const u16 *at; u32 count; } Bg3Again;
+static Bg3Again *bg3_again;
+static u32 bg3_num_again, bg3_again_room;
+static bool bg3_again_on;
+static void bg3_elements(GPU_Primitive_t prim, const u16 *at, u32 count)
+{
+    cmdbufGuard();
+    C3D_DrawElements(prim, (int)count, C3D_UNSIGNED_SHORT, at);
+    if (!bg3_again_on) return;
+    if (bg3_num_again == bg3_again_room) {
+        const u32 room = bg3_again_room ? bg3_again_room * 2u : 256u;
+        Bg3Again *a = realloc(bg3_again, room * sizeof *a);
+        if (!a) {
+            static bool told;
+            if (!told) gk_logf("BG3 no memory for a draw's second pass: its soft edges are not drawn");
+            told = true;
+            return;
+        }
+        bg3_again = a;
+        bg3_again_room = room;
+    }
+    bg3_again[bg3_num_again++] = (Bg3Again){at, count};
+}
+/* After a draw's last run. */
+static void bg3_draw_done(Bg3Level *L, u32 mode, GPU_Primitive_t prim)
+{
+    if (bg3_again_on && bg3_num_again) {
+        bg3_second_pass(mode);
+        for (u32 i = 0; i < bg3_num_again; ++i) {
+            cmdbufGuard();
+            C3D_DrawElements(prim, (int)bg3_again[i].count, C3D_UNSIGNED_SHORT, bg3_again[i].at);
+        }
+        L->calls += bg3_num_again;
+    }
+    bg3_num_again = 0;
+    bg3_again_on = false;
+}
+
 /* Bind one of the level's textures for the ground program. A compressed
  * texture's sampled alpha times alpha_max / 255 is the game's
  * (bg3_format.h); the factor goes on the vertex alpha it is multiplied
@@ -1089,9 +1167,12 @@ static void bg3_draw_wind(Bg3Level *L, const C3D_Mtx *view, const float planes[4
             const u32 mode = d[k].mode;
             if (d[k].tex < 0) { L->skipped_anim++; continue; }
             const u32 vw = ((mode >> 5) & 1u) | (((mode >> 23) & 1u) << 1);
-            C3D_TexBind(0, &L->tex[(u32)d[k].tex * BG3_TEX_VIEWS + vw]);
+            C3D_Tex *tx = &L->tex[(u32)d[k].tex * BG3_TEX_VIEWS + vw];
+            C3D_TexSetFilter(tx, (mode & (1u << 6)) ? GPU_LINEAR : GPU_NEAREST, GPU_NEAREST);
+            C3D_TexBind(0, tx);
             bg3_ground_scale(bg3_textures(L->file)[d[k].tex].alpha_max);
-            bg3_apply_mode(mode);
+            /* (jak 1's scenery keeps failing texels out: no second pass) */
+            (void)bg3_ground_mode(mode);
             for (u32 j = 0; j < d[k].num_groups; ++j) {
                 const Bg3WindGroup *gg = g + d[k].first_group + j;
                 if (gg->instance >= ninst || !gg->num_indices) continue;
@@ -1238,8 +1319,10 @@ static void bg3_bind_draw(Bg3Level *L, Bg3TreeRt *r, const Bg3Segment *sg, const
     C3D_TexSetFilter(tx, (mode & (1u << 6)) ? GPU_LINEAR : GPU_NEAREST, GPU_NEAREST);
     C3D_TexBind(0, tx);
     /* (textures of the shiny passes keep their own alpha) */
-    if (!env) bg3_ground_scale(bg3_textures(L->file)[d->tex].alpha_max);
-    bg3_apply_mode(mode);
+    if (!env) {
+        bg3_ground_scale(bg3_textures(L->file)[d->tex].alpha_max);
+        bg3_again_on = bg3_ground_mode(mode);
+    } else bg3_apply_mode(mode);
 }
 
 #if JAK_BG3_FAST
@@ -1310,9 +1393,7 @@ static void bg3_draw_pieces(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool en
                 if (!any) { bg3_bind_draw(L, r, sg, d + k, env, &bound_seg); any = true; } \
                 /* a strip's last triangles end two indices on */ \
                 const u32 to = strips && run.end + 2u <= run.limit ? run.end + 2u : run.end; \
-                cmdbufGuard(); \
-                C3D_DrawElements(strips ? GPU_TRIANGLE_STRIP : GPU_TRIANGLES, (int)(to - run.start), \
-                                 C3D_UNSIGNED_SHORT, ix + run.start); \
+                bg3_elements(strips ? GPU_TRIANGLE_STRIP : GPU_TRIANGLES, ix + run.start, to - run.start); \
                 L->tris += (u32)((float)(run.end - run.start) * r->tris_per_index); \
                 L->calls++; \
             } } while (0)
@@ -1347,6 +1428,7 @@ static void bg3_draw_pieces(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool en
             at += gg->num_inds;
         }
         BG3_RUN_OUT();
+        bg3_draw_done(L, d[k].mode, strips ? GPU_TRIANGLE_STRIP : GPU_TRIANGLES);
 #undef BG3_RUN_ADD
 #undef BG3_RUN_OUT
     }
@@ -1390,16 +1472,15 @@ static void bg3_draw_tree_runs(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool
                     bg3_bind_draw(L, r, sg, d + k, env, &bound_seg);
                     any = true;
                 }
-                cmdbufGuard();
                 const u16 *ix = BG3_AT(L->file, u16, sg[d[k].segment].indices);
-                C3D_DrawElements(t->strips ? GPU_TRIANGLE_STRIP : GPU_TRIANGLES, (int)run, C3D_UNSIGNED_SHORT,
-                                 ix + run_start);
+                bg3_elements(t->strips ? GPU_TRIANGLE_STRIP : GPU_TRIANGLES, ix + run_start, run);
                 L->tris += (u32)((float)run * r->tris_per_index);
                 L->calls++;
                 run = 0;
             }
             at += len;
         }
+        bg3_draw_done(L, d[k].mode, t->strips ? GPU_TRIANGLE_STRIP : GPU_TRIANGLES);
     }
 #endif
 }
@@ -1548,6 +1629,7 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const Bg3View *v,
     C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
     C3D_TexEnvScale(env, C3D_RGB, GPU_TEVSCALE_2);
     C3D_TexEnvScale(env, C3D_Alpha, GPU_TEVSCALE_4);
+    bg3_decal = false;
     C3D_TexEnvInit(C3D_GetTexEnv(1));
 #if JAK_FOG
     /* tfrag3, tie3 and shrub apply fog to every draw */
@@ -1622,6 +1704,7 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const Bg3View *v,
             C3D_TexEnvFunc(env, C3D_Both, GPU_MODULATE);
             C3D_TexEnvScale(env, C3D_RGB, GPU_TEVSCALE_2);
             C3D_TexEnvScale(env, C3D_Alpha, GPU_TEVSCALE_4);
+            bg3_decal = false;
             C3D_TexEnvInit(C3D_GetTexEnv(1));
 #if JAK_FOG
             if (fog_now.valid) {

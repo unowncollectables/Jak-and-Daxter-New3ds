@@ -4247,10 +4247,28 @@ static uint32_t (*const gk_gapfn_fns[GK_GAPFN_COUNT + 1])(uint32_t) = { GK_GAPFN
 /* OpenGOAL's own mips2c translations of the game's assembly helpers, run
  * through tools/mips2c-gk (libmips2c_gk.a). Bound before the gap stubs, so
  * the functions it registers take their place. */
+/* The game's symbol table holds only names that some compiled code uses, so
+ * helpers called just by a function the compiler lost (the sky's, by
+ * render-sky-tng) or by each other have none. They get a cell here. */
+static struct { const char* name; uint32_t cell; } gk_m2c_extra[64];
+static uint32_t gk_m2c_extras;
+static uint32_t gk_m2c_extra_cell(const char* name, int make)
+{
+	for (uint32_t i = 0; i < gk_m2c_extras; i++)
+		if (!strcmp(gk_m2c_extra[i].name, name)) return gk_m2c_extra[i].cell;
+	if (!make) return 0u;
+	const uint32_t cell = gk_m2c_extras < sizeof gk_m2c_extra / sizeof gk_m2c_extra[0] ? gk_kmalloc_common(4u) : 0u;
+	if (!cell) { gk_logf("MIPS2C no cell for %s", name); return 0u; }
+	*(uint32_t*)(gk_ee_base + cell) = 0u;
+	gk_m2c_extra[gk_m2c_extras].name = name;
+	gk_m2c_extra[gk_m2c_extras++].cell = cell;
+	return cell;
+}
 uint32_t gk_m2c_symbol_cell(const char* name)
 {
-	const int si = name ? gk_sym_index(name) : -1;
-	return si >= 0 ? sym_cell_off(si) : 0u;
+	if (!name) return 0u;
+	const int si = gk_sym_index(name);
+	return si >= 0 ? sym_cell_off(si) : gk_m2c_extra_cell(name, 1);
 }
 /* Bytes left below the ARM stack pointer on the game process stack it is
  * running on (GOAL processes, and the native code they call, run on their
@@ -4354,15 +4372,33 @@ static void gk_bind_mips2c(void)
 	{
 		const char* name = gk_m2c_name(i);
 		if (name && !gk_m2c_enabled(name)) { gk_logf("MIPS2C %s left to its stub (switch off)", name); continue; }
-		const int si = name ? gk_sym_index(name) : -1;
-		if (si < 0) { gk_logf("MIPS2C %s has no symbol", name ? name : "?"); continue; }
+		if (!name) continue;
+		const int si = gk_sym_index(name);
+		if (si < 0)
+		{
+			const uint32_t cell = gk_m2c_extra_cell(name, 1);
+			if (!cell) continue;
+			*(uint32_t*)(gk_ee_base + cell) = (uint32_t)(uintptr_t)gk_m2c_entries[i] - (uint32_t)(uintptr_t)gk_ee_base;
+			bound++;
+			continue;
+		}
 		if (*sym_cell(si) != 0u) { gk_logf("MIPS2C %s already bound, left as is", name); continue; }
 		*sym_cell(si) = (uint32_t)(uintptr_t)gk_m2c_entries[i] - (uint32_t)(uintptr_t)gk_ee_base;
 		bound++;
 	}
-	gk_logf("MIPS2C bound=%d of %d", bound, n);
+	gk_logf("MIPS2C bound=%d of %d, %lu names beside the symbol table", bound, n, (unsigned long)gk_m2c_extras);
 }
 #endif
+/* A game function by name, whether or not the symbol table has the name. */
+uint32_t gk_game_function(const char* name)
+{
+	uint32_t v = gk_sym_value(name);
+#if defined(JAK_MIPS2C) && JAK_MIPS2C
+	const uint32_t cell = v ? 0u : gk_m2c_extra_cell(name, 0);
+	if (cell) v = *(uint32_t*)(gk_ee_base + cell);
+#endif
+	return v;
+}
 
 static void gk_bind_cstubs(void)
 {

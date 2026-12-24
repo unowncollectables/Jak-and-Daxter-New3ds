@@ -70,7 +70,7 @@ bool gk_render_sky_tng(uint32_t pp)
     uint32_t fn[FNS];
     const char *missing=0;
     for(unsigned i=0;i<FNS;++i){
-        fn[i]=gk_sym_value(names[i]);
+        fn[i]=gk_game_function(names[i]);
         if(!fn[i]||fn[i]==GK_SYMTAB_OFF)missing=names[i];
     }
     const uint32_t roof=gk_sym_value("sky-roof-polygons"),cloud=gk_sym_value("sky-cloud-polygons"),

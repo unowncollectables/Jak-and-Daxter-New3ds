@@ -14,8 +14,22 @@ static int now;
 static const char *const fns[]={"init-sky-regs","set-sky-vf27","set-sky-vf23-value","set-tex-offset",
     "render-sky-tri","render-sky-quad","close-sky-buffer","dma-bucket-insert-tag"};
 static const int nargs[]={0,1,1,2,2,2,1,4};
+/* The game's own symbol table (gkmanifest.h): the six helpers aren't in it,
+ * which once kept the sky from being drawn at all. */
+#include "../../source-64966/source/gkmanifest.h"
+static int in_table(const char *n)
+{
+    for(unsigned i=0;i<GK_SYM_COUNT;++i)if(!strcmp(n,gk_sym_names[i]))return 1;
+    return 0;
+}
+uint32_t gk_game_function(const char *n)
+{
+    for(unsigned i=0;i<8;++i)if(!strcmp(n,fns[i]))return FNBASE+16u*i;
+    return gk_sym_value(n);
+}
 uint32_t gk_sym_value(const char *n)
 {
+    if(!in_table(n)){fprintf(stderr,"no symbol %s\n",n);return 0;}
     for(unsigned i=0;i<8;++i)if(!strcmp(n,fns[i]))return FNBASE+16u*i;
     if(!strcmp(n,"*display*"))return DISP;
     if(!strcmp(n,"*sky-tng-data*"))return DATA;
