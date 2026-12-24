@@ -51,7 +51,7 @@ g++ -std=c++20 -O1 -msse4.1 -DFMT_HEADER_ONLY -I"$here/shim/ocean" -I"$here/shim
 # OceanNear_PS2.cpp, copied the same way, against the port's stand-ins;
 # the port's XGKICK for them, on the host
 for f in OceanMid_PS2 OceanNear_PS2; do
-  cp "$J/game/graphics/opengl_renderer/ocean/$f.cpp" "$out/ocean/$f.cpp"
+  awk -f "$here/local-vu.awk" "$J/game/graphics/opengl_renderer/ocean/$f.cpp" > "$out/ocean/$f.cpp"
 done
 g++ -std=c++20 -O1 -msse4.1 -DFMT_HEADER_ONLY -I"$here/shim/ocean" -I"$here/shim" -I"$J" -I"$J/third-party/fmt/include" \
   -I"$J/third-party" "$here/ocean_vu1_test.cpp" "$here/ocean_vu1_gk.cpp" "$out/ocean/OceanMid_PS2.cpp" \
