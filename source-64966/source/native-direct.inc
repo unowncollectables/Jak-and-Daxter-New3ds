@@ -31,6 +31,7 @@ static SpriteVtx *direct_vb[2];
 static struct { u32 first, count; const gs_draw *d; } direct_runs[DIRECT_MAX_RUNS];
 static struct {
     u32 frames, draws, verts, dropped, no_tex, blend_other, tfx_other;
+    u64 last_no_tex;
 } direct_stats;
 
 static bool direct_bucket(unsigned b) { return b == 67u || b == 68u || b == 69u; }
@@ -72,10 +73,23 @@ static void direct_draw_frame(void)
         direct_runs[nr].count = d->count;
         direct_runs[nr].d = d;
         nr++;
+        bool full = false;
         for (u32 k = 0; k < d->count; ++k) {
             const gs_vert *s = &f->verts_buf[d->first + k];
             SpriteVtx *v = &vb[nv++];
             v->p[0] = 40.f + s->x * sx;
+            /* A bar or fade across the whole window (letterbox, blackout) is
+               meant for the whole picture, which is 400 wide here and not
+               320: its edges go to the screen's. */
+            if (k % 3u == 0u && !d->tme) {
+                float lo = fw, hi = 0.f;
+                for (u32 j = 0; j < 3u && k + j < d->count; ++j) {
+                    if (s[j].x < lo) lo = s[j].x;
+                    if (s[j].x > hi) hi = s[j].x;
+                }
+                full = lo <= 0.f && hi >= fw;
+            }
+            if (full && !d->tme) v->p[0] = s->x <= 0.f ? 0.f : s->x >= fw ? 400.f : v->p[0];
             v->p[1] = s->y * sy;
             v->p[2] = 0.f;
             v->t[0] = s->s;
@@ -111,7 +125,7 @@ static void direct_draw_frame(void)
         else C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ZERO, GPU_ONE, GPU_ZERO);
         if (d->tme) {
             const C3D_Tex *ct = sprite_texture(d->tex0);
-            if (!ct) { direct_stats.no_tex++; continue; }
+            if (!ct) { direct_stats.no_tex++; direct_stats.last_no_tex = d->tex0; continue; }
             C3D_Tex *t = (C3D_Tex *)ct;
             const unsigned tfx = (unsigned)((d->tex0 >> 35) & 3u);
             const bool tcc = (d->tex0 >> 34) & 1u;
@@ -165,10 +179,12 @@ static void direct_draw_frame(void)
     C3D_DepthTest(true, GPU_GREATER, GPU_WRITE_ALL);
     C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ZERO, GPU_ONE, GPU_ZERO);
     if (direct_stats.frames % 120u == 1u)
-        gk_logf("DIRECT frames=%lu draws=%lu verts=%lu dropped=%lu no_tex=%lu blend_other=%lu tfx_other=%lu",
+        gk_logf("DIRECT frames=%lu draws=%lu verts=%lu dropped=%lu no_tex=%lu (last %08lx%08lx) blend_other=%lu tfx_other=%lu "
+                "window=%lux%lu",
                 (unsigned long)direct_stats.frames, (unsigned long)direct_stats.draws,
                 (unsigned long)direct_stats.verts, (unsigned long)direct_stats.dropped,
-                (unsigned long)direct_stats.no_tex, (unsigned long)direct_stats.blend_other,
-                (unsigned long)direct_stats.tfx_other);
+                (unsigned long)direct_stats.no_tex, (unsigned long)(direct_stats.last_no_tex >> 32),
+                (unsigned long)(u32)direct_stats.last_no_tex, (unsigned long)direct_stats.blend_other,
+                (unsigned long)direct_stats.tfx_other, (unsigned long)f->frame_w, (unsigned long)f->frame_h);
 }
 #endif

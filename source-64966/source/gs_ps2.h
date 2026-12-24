@@ -323,7 +323,8 @@ uint32_t bridge_pc_texture_relocate(uint32_t dst, uint32_t src, uint32_t fmt);
 void gs_texture_relocate(uint32_t dst, uint32_t src, uint32_t fmt);
 void gs_note_texture(uint32_t dest, uint32_t width, uint32_t psm, uint32_t clutpsm,
                      uint32_t clutdest, uint32_t w, uint32_t h);
-int gs_tex0_available(uint64_t tex0); /* uploaded (or relocated from an upload) */
+int gs_tex0_available(uint64_t tex0);
+uint32_t gs_tex0_kept(uint64_t tex0); /* uploaded (or relocated from an upload) */
 void gs_gif_run(const uint8_t* ee, uint32_t ee_size, uint32_t addr);
 
 #endif

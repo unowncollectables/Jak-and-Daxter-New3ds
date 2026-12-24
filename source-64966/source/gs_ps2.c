@@ -1482,8 +1482,12 @@ static void gs_write(uint32_t reg, uint64_t d)
 		gs.scissor = d;
 		{
 			uint32_t w = (uint32_t)((d >> 16) & 0x7FF) + 1u, h = (uint32_t)((d >> 48) & 0x7FF) + 1u;
-			if (w > gs.out->frame_w) gs.out->frame_w = w;
-			if (h > gs.out->frame_h) gs.out->frame_h = h;
+			/* The picture's size is the window the draw environment opens:
+			 * from 0,0 and 512 wide (display.gc). The eyes' texture slots
+			 * (eye.gc) are scissored too, down to line 351; taken for the
+			 * window's height, they squeezed everything 2D (letterbox bars,
+			 * text, HUD) into the top two thirds of the screen. */
+			if (!(d & 0x7FF) && !((d >> 32) & 0x7FF) && w >= 512u) { gs.out->frame_w = w; gs.out->frame_h = h; }
 		}
 		break;
 	case GS_ALPHA_1: gs.alpha = d; break;
@@ -2782,6 +2786,16 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 	if (!out->frame_w) { out->frame_w = 512; out->frame_h = 224; }
 	memset(&vif, 0, sizeof(vif));
 	memset(&gif, 0, sizeof(gif));
+#if defined(JAK_TIME_OF_DAY) && JAK_TIME_OF_DAY
+	/* On the PS2 put-draw-env points the GS at this frame's framebuffer
+	 * before the chain is sent; the PC-port game leaves that out. FRAME then
+	 * still held the last frame's, the other one of the two that take turns, and what the
+	 * chain draws before it first sets FRAME itself, which is the sky (bucket
+	 * 3), counted as drawn off the screen: run 7 had no sky anywhere but at
+	 * Geyser Rock, which has its own. */
+	if (gs_display_fbp != 0xFFFFFFFFu)
+		gs.frame = (gs.frame & ~0x1FFull) | gs_display_fbp;
+#endif
 	uint32_t stack[2] = {0, 0};
 	int sp = 0;
 	uint32_t tag = chain & 0x7FFFFFF0u;
@@ -2933,7 +2947,17 @@ static int tex_rec_n;
 #define TEX_REC_HASH(d) (((d) ^ ((d) >> 8)) & 255u)
 static uint16_t tex_rec_head[256], tex_rec_next[TEX_RECS];
 #endif
-typedef struct { uint32_t dst; uint32_t fmt; uint32_t src; } reloc_rec;
+/* The game copies its font's textures into the spare bits of the depth
+ * buffer, which nothing else writes, and then gives the page they came from
+ * back to its texture pool (setup-font-texture!): the levels' pages land
+ * there next. So the texels are kept here from the moment of the copy: 4-bit
+ * ones, two a byte, and the 16 colours. Without that (idx NULL: it was not a
+ * 4-bit texture, or no memory) the source is read each time, as before. */
+typedef struct {
+	uint32_t dst, fmt, src;
+	uint8_t* idx;
+	uint32_t w, h, pal[16], gen;
+} reloc_rec;
 static reloc_rec relocs[16];
 static int reloc_n;
 
@@ -2982,12 +3006,54 @@ void gs_note_texture(uint32_t dest, uint32_t width, uint32_t psm, uint32_t clutp
 	r->w = (uint16_t)w; r->h = (uint16_t)h; r->used = 1;
 }
 
-void gs_texture_relocate(uint32_t dst, uint32_t src, uint32_t fmt)
+static reloc_rec* reloc_find(uint32_t dst, uint32_t fmt)
 {
 	for (int i = 0; i < reloc_n; i++)
-		if (relocs[i].dst == dst && relocs[i].fmt == fmt) { relocs[i].src = src; gs_vram_gen++; return; }
-	if (reloc_n < 16) { relocs[reloc_n].dst = dst; relocs[reloc_n].fmt = fmt; relocs[reloc_n].src = src; reloc_n++; }
+		if (relocs[i].dst == dst && relocs[i].fmt == fmt) return &relocs[i];
+	return NULL;
+}
+static int eye_decode(uint64_t tex0,uint32_t* dst,uint32_t* w_out,uint32_t* h_out,int raw_alpha);
+
+void gs_texture_relocate(uint32_t dst, uint32_t src, uint32_t fmt)
+{
+	reloc_rec* r = reloc_find(dst, fmt);
+	if (!r)
+	{
+		if (reloc_n >= 16) return;
+		r = &relocs[reloc_n++];
+		memset(r, 0, sizeof *r);
+	}
 	gs_vram_gen++;
+	r->dst = dst; r->fmt = fmt; r->src = src;
+	free(r->idx);
+	r->idx = NULL;
+	r->gen++;
+	const tex_rec* t = tex_rec_find(src);
+	if (!t || t->psm != 0x14 || !t->w || !t->h || t->w > 1024u || t->h > 1024u) return;
+	uint32_t lw = 0, lh = 0, w = 0, h = 0;
+	while ((1u << lw) < t->w) lw++;
+	while ((1u << lh) < t->h) lh++;
+	const uint32_t n = 1u << (lw + lh);
+	uint32_t* px = malloc(4u * n);
+	uint8_t* idx = n >= 2u ? calloc(1, n / 2u) : NULL;
+	uint32_t colours = 0;
+	int ok = px && idx && eye_decode((uint64_t)t->dest | ((uint64_t)t->width << 14) | (0x14ull << 20) | ((uint64_t)lw << 26) |
+	                                 ((uint64_t)lh << 30) | ((uint64_t)t->clutdest << 37) |
+	                                 ((uint64_t)(t->clutpsm & 0xF) << 51), px, &w, &h, 1);
+	for (uint32_t i = 0; ok && i < n; i++)
+	{
+		uint32_t c = 0;
+		while (c < colours && r->pal[c] != px[i]) c++;
+		if (c == 16u) ok = 0;
+		else
+		{
+			if (c == colours) r->pal[colours++] = px[i];
+			idx[i >> 1] |= (uint8_t)(c << ((i & 1u) * 4u));
+		}
+	}
+	free(px);
+	if (!ok) { free(idx); return; }
+	r->idx = idx; r->w = w; r->h = h;
 }
 
 /* texture-page: length +12, data[] (texture pointers) at +124; texture:
@@ -3121,15 +3187,21 @@ static uint32_t clut_lookup(uint32_t idx, uint32_t cbp, uint32_t cpsm, uint32_t 
 	return c16to32(h);
 }
 
+/* Not 0 for a relocated texture whose texels are kept above: a number that
+ * changes only when the game copies it again. */
+uint32_t gs_tex0_kept(uint64_t tex0)
+{
+	const reloc_rec* l = reloc_find((uint32_t)(tex0 & 0x3FFF), (uint32_t)((tex0 >> 20) & 0x3F));
+	return l && l->idx ? l->gen : 0u;
+}
+
 int gs_tex0_available(uint64_t tex0)
 {
 	uint32_t tbp = (uint32_t)(tex0 & 0x3FFF), psm = (uint32_t)((tex0 >> 20) & 0x3F);
 	if (psm == 0x24 || psm == 0x2C)
 	{
-		for (int i = 0; i < reloc_n; i++)
-			if (relocs[i].dst == tbp && relocs[i].fmt == psm)
-				return tex_rec_find(relocs[i].src) != NULL;
-		return 0;
+		const reloc_rec* l = reloc_find(tbp, psm);
+		return l && (l->idx || tex_rec_find(l->src) != NULL);
 	}
 	return gs_vram_page_written(tbp * 256u);
 }
@@ -3241,17 +3313,27 @@ static int eye_decode(uint64_t tex0,uint32_t* dst,uint32_t* w_out,uint32_t* h_ou
 	if (tw > 1024 || th > 1024) return 0;
 	if (psm == 0x24 || psm == 0x2C) /* PSMT4HL/HH: a texture the game relocated (fonts) */
 	{
-		for (int i = 0; i < reloc_n; i++)
-			if (relocs[i].dst == tbp && relocs[i].fmt == psm)
-			{
-				const tex_rec* r = tex_rec_find(relocs[i].src);
-				if (!r || r->psm == 0x24 || r->psm == 0x2C) return 0;
-				uint64_t t2 = (uint64_t)r->dest | ((uint64_t)r->width << 14) | ((uint64_t)r->psm << 20) |
-				              (tex0 & (0xFull << 26)) | (tex0 & (0xFull << 30)) | (tex0 & (3ull << 34)) |
-				              ((uint64_t)r->clutdest << 37) | ((uint64_t)(r->clutpsm & 0xF) << 51);
-				return eye_decode(t2,dst,w_out,h_out,raw_alpha);
-			}
-		return 0;
+		const reloc_rec* l = reloc_find(tbp, psm);
+		if (!l) return 0;
+		if (l->idx)
+		{
+			*w_out = tw; *h_out = th;
+			for (uint32_t y = 0; y < th; y++)
+				for (uint32_t x = 0; x < tw; x++)
+				{
+					const uint32_t k = (y % l->h) * l->w + x % l->w;
+					uint32_t c = l->pal[(l->idx[k >> 1] >> ((k & 1u) * 4u)) & 0xFu], a8 = c >> 24;
+					if (!raw_alpha) a8 = a8 >= 0x80 ? 255u : a8 * 2u;
+					dst[y * tw + x] = (c & 0x00FFFFFFu) | (a8 << 24);
+				}
+			return 1;
+		}
+		const tex_rec* r = tex_rec_find(l->src);
+		if (!r || r->psm == 0x24 || r->psm == 0x2C) return 0;
+		uint64_t t2 = (uint64_t)r->dest | ((uint64_t)r->width << 14) | ((uint64_t)r->psm << 20) |
+		              (tex0 & (0xFull << 26)) | (tex0 & (0xFull << 30)) | (tex0 & (3ull << 34)) |
+		              ((uint64_t)r->clutdest << 37) | ((uint64_t)(r->clutpsm & 0xF) << 51);
+		return eye_decode(t2,dst,w_out,h_out,raw_alpha);
 	}
 	uint32_t width = tbw * 64u;
 	if (!width) width = 64;
@@ -3310,9 +3392,9 @@ uint32_t gs_tex0_stamp(uint64_t tex0)
 	const uint32_t tw = 1u << ((tex0 >> 26) & 0xF), th = 1u << ((tex0 >> 30) & 0xF);
 	if (psm == 0x24 || psm == 0x2C)
 	{
-		const tex_rec* r = NULL;
-		for (int i = 0; i < reloc_n && !r; i++)
-			if (relocs[i].dst == tbp && relocs[i].fmt == psm) r = tex_rec_find(relocs[i].src);
+		const reloc_rec* l = reloc_find(tbp, psm);
+		if (l && l->idx) return l->gen;
+		const tex_rec* r = l ? tex_rec_find(l->src) : NULL;
 		if (!r) return gs_vram_gen;
 		tbp = r->dest; tbw = r->width; psm = r->psm; cbp = r->clutdest;
 		mix = ((uint32_t)r->clutpsm << 24) ^ ((uint32_t)r->psm << 16) ^ ((uint32_t)r->width << 8) ^ ((uint32_t)r->dest << 4) ^ cbp;
@@ -3399,8 +3481,10 @@ uint32_t bridge_put_draw_env(uint32_t packet)
 uint32_t bridge_pc_texture_relocate(uint32_t dst, uint32_t src, uint32_t fmt)
 {
 	gs_texture_relocate(dst, src, fmt);
-	gk_logf("GS texture-relocate dst=0x%lx src=0x%lx fmt=0x%lx known=%d recs=%d",
-	        (unsigned long)dst, (unsigned long)src, (unsigned long)fmt, tex_rec_find(src) != NULL, tex_rec_n);
+	const reloc_rec* l = reloc_find(dst, fmt);
+	gk_logf("GS texture-relocate dst=0x%lx src=0x%lx fmt=0x%lx known=%d recs=%d kept=%lux%lu",
+	        (unsigned long)dst, (unsigned long)src, (unsigned long)fmt, tex_rec_find(src) != NULL, tex_rec_n,
+	        l && l->idx ? (unsigned long)l->w : 0ul, l && l->idx ? (unsigned long)l->h : 0ul);
 	if (!tex_rec_find(src))
 	{
 		/* Build 83: if this still happens, say what the page notes held */

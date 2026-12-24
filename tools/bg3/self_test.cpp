@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <sys/mman.h>
 #include <random>
 #include <string>
 #include <tuple>
@@ -31,6 +32,7 @@ extern "C" {
 }
 
 extern uint64_t g_texture_bytes;
+extern uint32_t g_chunk_bytes;
 std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& name, bool report,
                                    int tie_geos);
 tfrag3::Level load_fr3(const std::string& path);
@@ -333,6 +335,20 @@ VKey ref_vkey(const tfrag3::TfragTree& t, uint32_t i) {
 }
 
 // Reference: OpenGOAL's own unpacked stream, OpenGL strip rules.
+// Triangles in one form to compare: the smallest corner first with the winding
+// kept, those with two equal corners (no area) left out, sorted.
+std::vector<TriKey> tidy(std::vector<TriKey> v) {
+  std::vector<TriKey> out;
+  for (auto& [vis, mode, tex, a, b, c] : v) {
+    if (a == b || b == c || a == c) continue;
+    if (b < a && b < c) out.emplace_back(vis, mode, tex, b, c, a);
+    else if (c < a && c < b) out.emplace_back(vis, mode, tex, c, a, b);
+    else out.emplace_back(vis, mode, tex, a, b, c);
+  }
+  std::sort(out.begin(), out.end());
+  return out;
+}
+
 std::vector<TriKey> reference_tris(const tfrag3::TfragTree& in) {
   tfrag3::TfragTree t = in;
   t.unpack();
@@ -358,8 +374,7 @@ std::vector<TriKey> reference_tris(const tfrag3::TfragTree& in) {
       i = end;
     }
   }
-  std::sort(out.begin(), out.end());
-  return out;
+  return tidy(std::move(out));
 }
 
 // Reference for tie: OpenGOAL's TieTree::unpack, strip rules, texture
@@ -405,8 +420,7 @@ std::vector<TriKey> reference_tie_tris(const tfrag3::TieTree& in, size_t d0, siz
       i = end;
     }
   }
-  std::sort(out.begin(), out.end());
-  return out;
+  return tidy(std::move(out));
 }
 
 // Reference for shrub: ShrubTree::unpack, each draw's slice as a strip stream.
@@ -434,11 +448,12 @@ std::vector<TriKey> reference_shrub_tris(const tfrag3::ShrubTree& in, int shift)
       }
     }
   }
-  std::sort(out.begin(), out.end());
-  return out;
+  return tidy(std::move(out));
 }
 
-std::vector<TriKey> bg3_tris(const uint8_t* f, const Bg3Tree* t) {
+// whole: each draw's indices in one run, as the game draws it with every
+// group in view, instead of group by group (vis is then left out).
+std::vector<TriKey> bg3_tris(const uint8_t* f, const Bg3Tree* t, bool whole = false) {
   std::vector<TriKey> out;
   const Bg3Segment* sg = BG3_AT(f, Bg3Segment, t->segments);
   const Bg3Draw* d = BG3_AT(f, Bg3Draw, t->draws);
@@ -449,22 +464,32 @@ std::vector<TriKey> bg3_tris(const uint8_t* f, const Bg3Tree* t) {
     const uint16_t* C = BG3_AT(f, uint16_t, s.color_index);
     const uint16_t* I = BG3_AT(f, uint16_t, s.indices);
     uint32_t at = d[k].first_index;
-    for (uint32_t j = 0; j < d[k].num_groups; j++) {
+    for (uint32_t j = 0; j < (whole ? 1 : d[k].num_groups); j++) {
       const Bg3Group& gg = g[d[k].first_group + j];
-      for (uint32_t q = 0; q < gg.num_inds; q += 3) {
+      const uint32_t n = whole ? d[k].num_indices : gg.num_inds;
+      for (uint32_t q = 0; q + 2 < n; q += t->strips ? 1 : 3) {
         VKey key[3];
         for (int e = 0; e < 3; e++) {
           uint16_t vi = I[at + q + e];
           key[e] = {V[vi].x, V[vi].y, V[vi].z, V[vi].s, V[vi].t, C[vi]};
         }
-        out.emplace_back(gg.vis_idx, d[k].mode, d[k].tex, key[0], key[1], key[2]);
+        if (t->strips && q % 2) std::swap(key[0], key[1]);
+        out.emplace_back(whole ? 0 : gg.vis_idx, d[k].mode, d[k].tex, key[0], key[1], key[2]);
       }
-      at += gg.num_inds;
+      at += n;
     }
   }
-  std::sort(out.begin(), out.end());
-  return out;
+  return tidy(std::move(out));
 }
+
+// The same triangles whether the groups are drawn one by one or in one run.
+void check_runs(const uint8_t* f, const Bg3Tree* t) {
+  auto one = bg3_tris(f, t);
+  for (auto& k : one) std::get<0>(k) = 0;
+  std::sort(one.begin(), one.end());
+  CHECK(one == bg3_tris(f, t, true));
+}
+
 
 // ---- references copied from OpenGOAL ---------------------------------------
 
@@ -1216,6 +1241,38 @@ void wind_math_checks() {
   CHECK(worst < 1e-5);
 }
 
+// Scattered triangles, which strips would only make larger: they stay a list.
+void list_checks() {
+  tfrag3::Level lev;
+  lev.level_name = "lists";
+  for (int i = 0; i < 3; i++) lev.textures.push_back(make_texture(16, 8, false));
+  tfrag3::TfragTree t = make_tree(3000, 1, 3, 30, 300, tfrag3::TFragmentTreeKind::NORMAL);
+  auto& sd = t.draws[0];
+  sd.runs.clear();
+  sd.vis_groups.clear();
+  sd.plain_indices.clear();
+  for (uint32_t k = 0; k < 20; k++) {
+    tfrag3::StripDraw::VisGroup vg;
+    vg.vis_idx_in_pc_bvh = (uint16_t)(k % 30);
+    vg.num_tris = 50;
+    vg.num_inds = 50 * 4;
+    for (uint32_t i = 0; i < 50; i++) {
+      tfrag3::StripDraw::VertexRun run;
+      run.length = 3;
+      run.vertex0 = (k * 50 + i) * 3;
+      sd.runs.push_back(run);
+    }
+    sd.vis_groups.push_back(vg);
+  }
+  lev.tfrag_trees[0].push_back(t);
+  auto bg = convert_level(lev, lev.level_name, false, 1);
+  CHECK(bg3_validate(bg.data(), bg.size()) == nullptr);
+  const Bg3Tree* tr = bg3_trees(bg.data());
+  CHECK(tr->strips == 0);
+  CHECK(bg3_tris(bg.data(), tr) == reference_tris(t));
+  check_runs(bg.data(), tr);
+}
+
 // Trees past 16-bit indices in a single visibility group, and swaying
 // scenery past 65535 vertices, as Lost Precursor City, the final boss and
 // Fire Canyon have: both must split across segments / wind trees with the
@@ -1906,6 +1963,54 @@ int self_test() {
     CHECK(w && !strcmp(w, "texture data"));
   }
   {
+    // the same level with every chunk in a block of its own, as on the 3DS
+    g_chunk_bytes = 4096;
+    const auto bg = convert_level(lev, lev.level_name, false, 1);
+    g_chunk_bytes = BG3_CHUNK_BYTES;
+    const Bg3Header* h = bg3_header(bg.data());
+    std::vector<uint32_t> start(h->num_chunks + 1);
+    memcpy(start.data(), bg.data() + h->chunk_table, start.size() * 4);
+    CHECK(bg3_check_chunks(h, start.data()) == nullptr);
+    CHECK(std::find(start.begin(), start.end(), h->front_size) != start.end());
+    auto wrong = start;
+    std::swap(wrong[1], wrong[2]);
+    CHECK(bg3_check_chunks(h, wrong.data()) != nullptr);
+    const size_t space = bg.size() + 4096 + start.size() * 256;
+    auto* low = (uint8_t*)mmap(nullptr, space, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT, -1, 0);
+    CHECK(low != MAP_FAILED);
+    auto* table = (Bg3BlockTable*)low;
+    table->num = h->num_chunks;
+    uint8_t* at = low + space;  // laid out backwards, with gaps
+    for (uint32_t i = 0; i < table->num; i++) {
+      const uint32_t n = start[i + 1] - start[i];
+      at -= n + 128;
+      CHECK((uintptr_t)at % 4 == 0);
+      memcpy(at, bg.data() + start[i], n);
+      table->b[i] = {start[i], n, (uint32_t)(uintptr_t)at};
+    }
+    auto* f = (uint8_t*)(uintptr_t)table->b[0].addr;
+    reinterpret_cast<Bg3Header*>(f)->blocks = (uint32_t)(uintptr_t)low;
+    const char* why2 = bg3_validate(f, bg.size());
+    if (why2) printf("in blocks: %s\n", why2);
+    CHECK(why2 == nullptr);
+    for (uint32_t i = 0; i < h->num_textures; i++) {
+      const Bg3Texture& t = bg3_textures(f)[i];
+      CHECK(bg3_in_one_piece(f, bg.size(), t.data, t.size));
+      CHECK(!memcmp(bg3_at(f, t.data), bg.data() + t.data, t.size));
+    }
+    for (uint32_t i = 0; i < h->num_trees; i++) check_runs(f, bg3_trees(f) + i);
+    for (uint32_t i = 0; i < h->num_trees; i++)
+      CHECK(bg3_tris(f, bg3_trees(f) + i) == bg3_tris(bg.data(), bg3_trees(bg.data()) + i));
+    CHECK(!bg3_in_one_piece(f, bg.size(), start[1] - 4, 8));
+    printf("chunks: %u, each in a block of its own, read the same\n", h->num_chunks);
+    // a cut through an item is refused
+    for (uint32_t i = 0; i < table->num; i++)
+      if (h->tree_table >= start[i] && h->tree_table < start[i + 1]) table->b[i].size = h->tree_table - start[i] + 4;
+    why2 = bg3_validate(f, bg.size());
+    CHECK(why2 && !strcmp(why2, "tree table"));
+    munmap(low, space);
+  }
+  {
     // a damaged mod table is refused before anything reads it
     const Bg3MercModel* mm = bg3_merc_models(bg.data());
     const Bg3MercModel& sm = mm[2];
@@ -1938,6 +2043,7 @@ int self_test() {
   wind_checks(back, bg);
   wind_math_checks();
   split_checks();
+  list_checks();
   texture_checks();
 
   printf(g_fail ? "FAIL %d\n" : "ALL PASS\n", g_fail);
