@@ -16,6 +16,16 @@ top of the last:
 
 | `ec66968` | music and pickups `22c548f` | the option menu: the language picked there for text and cutscene voices, saves with the console's date and time, and every menu page on the bottom screen in every level (all on in every build); `JAK_PS2_MENU` (off): the menu drawn by the PS2 game's own handlers, with `Aspect ratio` and `Center screen` that work | `MENU` lines; see `PICKUPS-MUSIC-RUN.md` |
 
+**Run 11: FULL again, after run 10's two crashes** (one build and the short check; no play-through). In `E:\jak-64966-run11`:
+1. Check out the head named in the message that sent this. Only C files changed since run 10 (`2ff377a`): keep run 9's
+   mips2c library, `LEVELS-WIDE.GKM`, `gkslice-wide.s` and card files as they are.
+2. In `source-64966`: `sh build.sh` with FULL's switches (below), and package the CIA as before, with its SHA-1.
+3. The same short check: the title, New Game to Geyser Rock, Sandover, the Beach and Jungle from run 7's saves, no crash.
+   - The `HEAPSPANS` line's second span should now start just above `0xc008000`, not at `0xc000000`: that is the main
+     thread's stack left out (the Beach and Jungle crash).
+   - Bring back every `ENGINE SYMBOL` line (the first is `ENGINE SYMBOLS watched from ...`), whether or not New Game crashes.
+Bring back, for any crash: the 40 log lines before it, the registers, and the `LEVELCODE <name> place=` lines.
+
 **Run 10: FULL again, after run 9's stack fault** (one build and the short check; no play-through). In `E:\jak-64966-run10`:
 1. Check out the head named in the message that sent this. Only C files changed since run 9 (`7f04bb5`): keep run 9's
    mips2c library, `LEVELS-WIDE.GKM`, `gkslice-wide.s` and card files (`E:\jak-64966-run9\card\jak3ds`) as they are.
