@@ -26,8 +26,19 @@ ISO=/path/to/jak1.iso OUT=/path/to/sd/jak3ds/bg3 sh tools/bg3/make-bg3.sh
 
 It builds jak-project at the pinned commit, runs OpenGOAL's extractor on the
 disc, runs the self-test, then converts every level. Never commit `.fr3` or
-`.bg3` files. The format is at version 9; files from an older converter are
+`.bg3` files. The format is at version 10; files from an older converter are
 refused by the game and have to be made again.
+
+A file is cut into chunks of about 512 KB with no table, list or texture
+across a cut, and the game puts each chunk in a block of memory of its own.
+Memory is in pieces once a few levels have come and gone: in run 7 Jungle's
+33 MB found 58 MB free but no single block over 24 MB, and was not drawn.
+
+Two things make a file smaller without changing what is drawn: the ground's
+and scenery's triangles are kept as strips, in the same order, wherever that
+takes fewer indices than a list, and a table that several trees of a level
+share (visibility nodes, time-of-day colours) is written once. `--report`
+gives each tree's index count.
 
 ## Texture sizes
 

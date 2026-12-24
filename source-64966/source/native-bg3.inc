@@ -45,6 +45,7 @@ typedef struct {
     u8 *pal_drawn;          /* what seg_colors currently hold */
     bool colors_valid;
     int32_t itimes[4][4];   /* the time weights pal was blended with */
+    float tris_per_index;   /* for the count in the log: strips take no fixed number */
     int lod_owner;          /* tree whose nodes and choices this one uses */
     bool drawable;
 #if JAK_BG3_FAST
@@ -58,7 +59,8 @@ typedef struct {
 } Bg3TreeRt;
 
 typedef struct {
-    u8 *file;               /* the file, or its first size bytes with the rest in VRAM */
+    u8 *file;               /* the block with the header; BG3_AT finds the rest through blocks */
+    Bg3BlockTable *blocks;  /* the file's first size bytes; what follows is in VRAM */
     size_t size;
     u8 **vram;              /* textures vram_first.. of the table, one block each */
     u32 vram_first, num_vram;
@@ -83,8 +85,9 @@ typedef struct {
     /* stats since the last report */
     u32 frames, tris, calls, skipped_anim;
 #if JAK_BG3_FAST
-    u32 cut_tree;           /* the tree whose pieces are being made */
+    u32 cut_tree;           /* the tree whose pieces are being made, three times round */
     bool cut_failed;        /* no memory for more: the rest is sent whole */
+    bool cut_logged;
     u32 pieces, pieces_out, tris_out;
 #endif
 #if !JAK_BG3_LOWRES
@@ -188,29 +191,70 @@ typedef struct {
     size_t size, keep;      /* the file; how much of it stays in linear memory */
     u8 **vram;
     u32 vram_first, num_vram;
+    /* The file's chunks, each to a block of linear memory of its own, so that
+     * a level needs as much free memory as it is large and not one free block
+     * that large (BG3_CHUNK_BYTES). A chunk that keep falls in is two blocks. */
+    Bg3BlockTable *kept, *tail; /* tail: on its way to VRAM */
 } Bg3Plan;
+static void bg3_blocks_free(Bg3BlockTable *t)
+{
+    for (u32 i = 0; t && i < t->num; ++i) if (t->b[i].addr) linearFree((void *)t->b[i].addr);
+    free(t);
+}
 static void bg3_plan_drop(Bg3Plan *p)
 {
     bg3_vram_free(p->vram, p->num_vram);
+    bg3_blocks_free(p->kept);
+    bg3_blocks_free(p->tail);
     memset(p, 0, sizeof *p);
 }
-/* Leaves f at its start. Without a sound table everything stays linear and
- * bg3_validate says what is wrong. */
-static void bg3_plan(FILE *f, size_t n, bool use, Bg3Plan *p)
+static bool bg3_block_alloc(Bg3Block *b)
+{
+    b->addr = (u32)linearMemAlign(b->size, 128);
+    return b->addr != 0;
+}
+static bool bg3_block_read(const Bg3Block *b, FILE *f)
+{
+    return !fseek(f, (long)b->start, SEEK_SET) && fread((void *)b->addr, 1, b->size, f) == b->size;
+}
+static bool bg3_blocks_alloc(Bg3BlockTable *t)
+{
+    for (u32 i = 0; i < t->num; ++i) if (!t->b[i].addr && !bg3_block_alloc(t->b + i)) return false;
+    return true;
+}
+/* the blocks from the first on that have memory */
+static bool bg3_blocks_read(const Bg3BlockTable *t, u32 first, FILE *f)
+{
+    for (u32 i = first; i < t->num && t->b[i].addr; ++i) if (!bg3_block_read(t->b + i, f)) return false;
+    return true;
+}
+/* What goes where; nothing is allocated yet but the VRAM. Returns why not. */
+static const char *bg3_plan(FILE *f, size_t n, bool use, Bg3Plan *p)
 {
     memset(p, 0, sizeof *p);
-    p->size = p->keep = n;
-#if JAK_BG3_VRAM
+    p->size = n;
     Bg3Header h;
-    if (use && fread(&h, 1, sizeof h, f) == sizeof h && h.magic == BG3_MAGIC && h.version == BG3_VERSION &&
-        h.file_size == n && h.front_size <= n && h.num_textures && h.num_textures <= 4096u &&
+    if (fseek(f, 0, SEEK_SET) || fread(&h, 1, sizeof h, f) != sizeof h || h.magic != BG3_MAGIC) return "bad magic";
+    if (h.version != BG3_VERSION) return "unsupported version";
+    if (h.file_size != n || !h.num_chunks || h.num_chunks > BG3_MAX_CHUNKS) return "size mismatch";
+    u32 *start = malloc((h.num_chunks + 1u) * sizeof *start);
+    p->kept = calloc(1, sizeof *p->kept + (h.num_chunks + 1u) * sizeof *p->kept->b);
+    p->tail = calloc(1, sizeof *p->tail + (h.num_chunks + 1u) * sizeof *p->tail->b);
+    const char *why = !start || !p->kept || !p->tail ? "no heap" :
+                      fseek(f, (long)h.chunk_table, SEEK_SET) ||
+                              fread(start, sizeof *start, h.num_chunks + 1u, f) != h.num_chunks + 1u
+                          ? "chunk table" : bg3_check_chunks(&h, start);
+    if (why) { free(start); bg3_plan_drop(p); return why; }
+    p->keep = h.chunk_table;
+#if JAK_BG3_VRAM
+    if (use && h.front_size <= n && h.num_textures && h.num_textures <= 4096u &&
         (u64)h.texture_table + (u64)h.num_textures * sizeof(Bg3Texture) <= h.front_size) {
         Bg3Texture *t = malloc(h.num_textures * sizeof *t);
         u8 **block = calloc(h.num_textures, sizeof *block);
         u32 first = h.num_textures;
         if (t && block && !fseek(f, (long)h.texture_table, SEEK_SET) &&
             fread(t, sizeof *t, h.num_textures, f) == h.num_textures) {
-            size_t end = n;
+            size_t end = h.chunk_table;
             const char *stop = NULL;
             while (first) {
                 const Bg3Texture *q = t + first - 1u;
@@ -241,19 +285,31 @@ static void bg3_plan(FILE *f, size_t n, bool use, Bg3Plan *p)
         free(t);
         free(block);
     }
-    (void)fseek(f, 0, SEEK_SET);
 #else
-    (void)f; (void)use;
+    (void)use;
 #endif
+    for (u32 i = 0; i < h.num_chunks; ++i) {
+        const u32 cut = p->keep <= start[i] ? start[i] : p->keep >= start[i + 1] ? start[i + 1] : (u32)p->keep;
+        if (cut > start[i]) p->kept->b[p->kept->num++] = (Bg3Block){start[i], cut - start[i], 0};
+        if (cut < start[i + 1]) p->tail->b[p->tail->num++] = (Bg3Block){cut, start[i + 1] - cut, 0};
+    }
+    p->size = h.chunk_table; /* the chunk table itself has served */
+    free(start);
+    return NULL;
 }
-/* The part of the file that is not kept, read into tail: each texture to its
- * place in VRAM. Not during a frame. */
-static void bg3_vram_fill(Bg3Level *L, const Bg3Plan *p, u8 *tail)
+/* The textures in one block of the part that is not kept, each to its place in
+ * VRAM. Returns how many. Not during a frame. */
+static u32 bg3_vram_fill(const Bg3Level *L, const Bg3Plan *p, const Bg3Block *b)
 {
     const Bg3Texture *t = bg3_textures(L->file) + p->vram_first;
-    GSPGPU_FlushDataCache(tail, (u32)(p->size - p->keep));
+    u32 done = 0;
+    GSPGPU_FlushDataCache((void *)b->addr, b->size);
     for (u32 i = 0; i < p->num_vram; ++i)
-        C3D_SyncTextureCopy((u32 *)(void *)(tail + (t[i].data - p->keep)), 0, (u32 *)(void *)p->vram[i], 0, t[i].size, 8);
+        if (t[i].data >= b->start && t[i].data - b->start < b->size && t[i].size <= b->size - (t[i].data - b->start)) {
+            C3D_SyncTextureCopy((u32 *)(b->addr + (t[i].data - b->start)), 0, (u32 *)(void *)p->vram[i], 0, t[i].size, 8);
+            ++done;
+        }
+    return done;
 }
 
 static void bg3_unload_level(Bg3Level *L)
@@ -282,7 +338,7 @@ static void bg3_unload_level(Bg3Level *L)
     free(L->tex);
     free(L->vis);
     free(L->choice);
-    if (L->file) linearFree(L->file);
+    bg3_blocks_free(L->blocks);
     bg3_vram_free(L->vram, L->num_vram);
     memset(L, 0, sizeof *L);
 }
@@ -310,7 +366,7 @@ static void bg3_tex_view(C3D_Tex *t, const Bg3Texture *bt, u8 *data, u32 view)
 static bool bg3_same_nodes(const u8 *f, const Bg3Tree *a, const Bg3Tree *b)
 {
     if (a->num_nodes != b->num_nodes) return false;
-    return !memcmp(f + a->nodes, f + b->nodes, (size_t)a->num_nodes * sizeof(Bg3Node));
+    return !memcmp(BG3_AT(f, u8, a->nodes), BG3_AT(f, u8, b->nodes), (size_t)a->num_nodes * sizeof(Bg3Node));
 }
 
 #if JAK_BG3_BOTH
@@ -350,11 +406,14 @@ static void bg3_log_heaps(const char *what)
  * only wraps what is already in memory. One file at a time; it starts
  * only when the file plus the usual 12 MiB reserve fits beside the level
  * still on screen, so it never takes memory the game would need; without
- * room, or with no second core, the level loads as before. */
+ * room, or with no second core, the level loads as before.
+ * With JAK_BG3_BOTH a file that does not fit beside the level on screen is
+ * read as far as it does (part = how many of its blocks): when the levels
+ * change, only the rest is left to read while the picture waits. */
 static struct {
     char name[32];
-    u8 *buf, *tail;     /* the kept part, and the rest on its way to VRAM */
-    Bg3Plan plan;
+    Bg3Plan plan;       /* with its blocks, the kept ones and those on their way to VRAM */
+    u32 part;           /* 0: all of it */
     volatile int state; /* 0 idle, 1 reading, 2 read, 3 failed */
     Thread thread;
     u32 started, adopted, no_room, failed;
@@ -366,9 +425,7 @@ static void bg3_pf_worker(void *arg)
     char path[96];
     snprintf(path, sizeof path, "sdmc:/jak3ds/bg3/%s.bg3", bg3_pf.name);
     FILE *f = fopen(path, "rb");
-    const size_t rest = bg3_pf.plan.size - bg3_pf.plan.keep;
-    bool ok = f && fread(bg3_pf.buf, 1, bg3_pf.plan.keep, f) == bg3_pf.plan.keep &&
-              (!rest || fread(bg3_pf.tail, 1, rest, f) == rest);
+    bool ok = f && bg3_blocks_read(bg3_pf.plan.kept, 0, f) && bg3_blocks_read(bg3_pf.plan.tail, 0, f);
     if (f) fclose(f);
     __atomic_store_n(&bg3_pf.state, ok ? 2 : 3, __ATOMIC_RELEASE);
 }
@@ -380,11 +437,8 @@ static void bg3_pf_drop(void)
         threadFree(bg3_pf.thread);
         bg3_pf.thread = NULL;
     }
-    if (bg3_pf.buf) linearFree(bg3_pf.buf);
-    bg3_pf.buf = NULL;
-    if (bg3_pf.tail) linearFree(bg3_pf.tail);
-    bg3_pf.tail = NULL;
     bg3_plan_drop(&bg3_pf.plan);
+    bg3_pf.part = 0;
     bg3_pf.state = 0;
     bg3_pf.name[0] = 0;
 }
@@ -411,13 +465,30 @@ static void bg3_prefetch(const char *level, int core)
     long n = -1;
     if (!fseek(f, 0, SEEK_END)) n = ftell(f);
     if (n <= 0 || fseek(f, 0, SEEK_SET)) { fclose(f); return; }
-    if (linearSpaceFree() < (u32)n + reserve) { fclose(f); bg3_pf.no_room++; return; }
-    bg3_plan(f, (size_t)n, strcmp(level, "training") != 0, &bg3_pf.plan);
+    const u32 have = linearSpaceFree();
+    const bool part = have < (u32)n + reserve;
+#if JAK_BG3_BOTH
+    if (part && have < reserve + (4u << 20)) { fclose(f); bg3_pf.no_room++; return; }
+#else
+    if (part) { fclose(f); bg3_pf.no_room++; return; }
+#endif
+    const char *why = bg3_plan(f, (size_t)n, strcmp(level, "training") != 0, &bg3_pf.plan);
     fclose(f);
-    const size_t rest = bg3_pf.plan.size - bg3_pf.plan.keep;
-    bg3_pf.buf = linearMemAlign(bg3_pf.plan.keep, 128);
-    bg3_pf.tail = rest ? linearMemAlign(rest, 128) : NULL;
-    if (!bg3_pf.buf || (rest && !bg3_pf.tail)) { bg3_pf.no_room++; bg3_pf_drop(); return; }
+    if (why) return; /* bg3_load_into says so */
+    bool room = true;
+    if (part) {
+        Bg3BlockTable *k = bg3_pf.plan.kept;
+        u32 left = have - reserve;
+        while (bg3_pf.part < k->num && k->b[bg3_pf.part].size <= left && bg3_block_alloc(k->b + bg3_pf.part))
+            left -= k->b[bg3_pf.part++].size;
+        room = bg3_pf.part != 0;
+        if (bg3_pf.part == k->num) bg3_pf.part = 0; /* (all but what goes to VRAM, read when it is taken up) */
+    } else room = bg3_blocks_alloc(bg3_pf.plan.kept) && bg3_blocks_alloc(bg3_pf.plan.tail);
+    if (!room) {
+        bg3_pf.no_room++;
+        bg3_pf_drop();
+        return;
+    }
     snprintf(bg3_pf.name, sizeof bg3_pf.name, "%s", level);
     bg3_pf.state = 1;
     s32 prio = 0x30;
@@ -425,8 +496,18 @@ static void bg3_prefetch(const char *level, int core)
     bg3_pf.thread = threadCreate(bg3_pf_worker, NULL, 16 * 1024, prio + 1 <= 0x3F ? prio + 1 : 0x3F, core, false);
     if (!bg3_pf.thread) { bg3_pf.failed++; bg3_pf_drop(); return; }
     bg3_pf.started++;
-    gk_logf("BG3 %s prefetch started bytes=%ld core=%d linear_free=%lu", level, n, core,
-            (unsigned long)linearSpaceFree());
+    gk_logf("BG3 %s prefetch started bytes=%ld blocks=%lu of %lu core=%d linear_free=%lu", level, n,
+            (unsigned long)(bg3_pf.part ? bg3_pf.part : bg3_pf.plan.kept->num), (unsigned long)bg3_pf.plan.kept->num,
+            core, (unsigned long)linearSpaceFree());
+}
+
+/* The linear memory the file read ahead still needs. */
+static u32 bg3_pf_missing(void)
+{
+    u32 n = 0;
+    for (u32 i = 0; bg3_pf.plan.kept && i < bg3_pf.plan.kept->num; ++i)
+        if (!bg3_pf.plan.kept->b[i].addr) n += bg3_pf.plan.kept->b[i].size;
+    return n;
 }
 #endif
 
@@ -440,21 +521,28 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
     long n = -1;
     bool read_ok = false;
     Bg3Plan plan = {0};
-    u8 *tail = NULL;
+    FILE *f = NULL;
+    const char *why = NULL;
 #if JAK_BG3_PREFETCH
     if (BG3_IS_GROUND(L) && bg3_pf.state && !strcmp(bg3_pf.name, level)) {
         /* the read in flight (or done): wait for it, then take its buffer */
         if (bg3_pf.thread) { threadJoin(bg3_pf.thread, U64_MAX); threadFree(bg3_pf.thread); bg3_pf.thread = NULL; }
-        if (__atomic_load_n(&bg3_pf.state, __ATOMIC_ACQUIRE) == 2) {
-            L->file = bg3_pf.buf;
+        const u32 missing = bg3_pf_missing(), first = bg3_pf.part;
+        const bool fits = !missing || linearSpaceFree() >= missing + reserve;
+        if (fits && __atomic_load_n(&bg3_pf.state, __ATOMIC_ACQUIRE) == 2) {
             plan = bg3_pf.plan;
-            tail = bg3_pf.tail;
-            n = (long)plan.size;
             read_ok = true;
-            bg3_pf.buf = bg3_pf.tail = NULL;
+            if (missing || (plan.tail->num && !plan.tail->b[0].addr)) { /* the rest now */
+                char path[96];
+                snprintf(path, sizeof path, "sdmc:/jak3ds/bg3/%s.bg3", level);
+                f = fopen(path, "rb");
+                read_ok = f && bg3_blocks_alloc(plan.kept) && (!missing || bg3_blocks_read(plan.kept, first, f));
+                gk_logf("BG3 %s: %lu of %lu bytes were read ahead, the rest now%s", level,
+                        (unsigned long)(plan.keep - missing), (unsigned long)plan.size, read_ok ? "" : ": failed");
+            }
             memset(&bg3_pf.plan, 0, sizeof bg3_pf.plan);
             bg3_pf.adopted++;
-        } else bg3_pf.failed++;
+        } else if (fits) bg3_pf.failed++;
         bg3_pf_drop();
     } else if (bg3_pf.state && BG3_IS_GROUND(L)) {
         bg3_pf_drop(); /* a different level after all: give the memory back */
@@ -463,11 +551,15 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
 #endif
     char path[96];
     snprintf(path, sizeof path, "sdmc:/jak3ds/bg3/%s.bg3", level);
-    FILE *f = fopen(path, "rb");
+    f = fopen(path, "rb");
     if (!f) return false;
     if (!fseek(f, 0, SEEK_END)) n = ftell(f);
-    if (n <= 0 || fseek(f, 0, SEEK_SET)) { fclose(f); return false; }
-    bg3_plan(f, (size_t)n, BG3_IS_GROUND(L) && strcmp(level, "training"), &plan);
+    why = n > 0 ? bg3_plan(f, (size_t)n, BG3_IS_GROUND(L) && strcmp(level, "training"), &plan) : "empty";
+    if (why) {
+        fclose(f);
+        gk_logf("BG3 %s rejected: %s", level, why);
+        return false;
+    }
     /* Keep a reserve for everything that loads after the ground. */
 #if JAK_SPRITE
     if (linearSpaceFree() < (u32)plan.keep + reserve) {
@@ -489,34 +581,50 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
         bg3_plan_drop(&plan);
         return false;
     }
-    L->file = linearMemAlign(plan.keep, 128);
-    tail = rest ? linearMemAlign(rest, 128) : NULL; /* out of the reserve, until it is in VRAM */
-    if (!L->file || (rest && !tail)) {
+    if (!bg3_blocks_alloc(plan.kept)) {
         fclose(f);
-        if (tail) linearFree(tail);
+        gk_logf("BG3 %s: no blocks for %lu bytes, linear_free=%lu", level, (unsigned long)plan.keep,
+                (unsigned long)linearSpaceFree());
         bg3_plan_drop(&plan);
-        bg3_unload_level(L);
         return false;
     }
-    read_ok = fread(L->file, 1, plan.keep, f) == plan.keep && (!rest || fread(tail, 1, rest, f) == rest);
-    fclose(f);
+    read_ok = bg3_blocks_read(plan.kept, 0, f);
 #if JAK_BG3_PREFETCH
     }
 #endif
+    L->blocks = plan.kept;
+    L->file = (u8 *)plan.kept->b[0].addr;
     L->size = plan.keep;
     L->vram = plan.vram;
     L->vram_first = plan.vram_first;
     L->num_vram = plan.num_vram;
-    const char *why = read_ok ? bg3_validate(L->file, (size_t)n) : "read failed";
-    const bool good = !why && !strcmp(bg3_header(L->file)->level, level);
-    if (good && tail) {
-        bg3_vram_fill(L, &plan, tail);
-        gk_logf("BG3 %s: %lu textures, %lu bytes in VRAM, vram_free=%lu", level, (unsigned long)plan.num_vram,
+    if (read_ok) {
+        Bg3Header *w = (Bg3Header *)(void *)L->file;
+        n = (long)w->file_size; /* as bg3_plan found it to be */
+        w->blocks = (u32)L->blocks;
+        why = bg3_validate(L->file, (size_t)n);
+        if (!why && strcmp(w->level, level)) why = "level name differs";
+        const Bg3Texture *t = why ? NULL : bg3_textures(L->file);
+        for (u32 i = 0; !why && i < (L->num_vram ? L->vram_first : w->num_textures); ++i)
+            if (!bg3_in_one_piece(L->file, (size_t)n, t[i].data, t[i].size)) why = "texture in two pieces";
+    } else why = "read failed";
+    if (!why && plan.tail->num) {
+        /* one block at a time, out of the reserve, unless they were read ahead */
+        u32 done = 0;
+        for (u32 i = 0; i < plan.tail->num; ++i) {
+            Bg3Block *b = plan.tail->b + i;
+            if (b->addr || (f && bg3_block_alloc(b) && bg3_block_read(b, f))) done += bg3_vram_fill(L, &plan, b);
+            if (b->addr) linearFree((void *)b->addr);
+            b->addr = 0;
+        }
+        if (done != L->num_vram) why = "textures not read";
+        gk_logf("BG3 %s: %lu textures, %lu bytes in VRAM, vram_free=%lu", level, (unsigned long)done,
                 (unsigned long)(plan.size - plan.keep), (unsigned long)vramSpaceFree());
     }
-    if (tail) linearFree(tail);
-    if (!good) {
-        gk_logf("BG3 %s rejected: %s", level, why ? why : "level name differs");
+    if (f) fclose(f);
+    bg3_blocks_free(plan.tail);
+    if (why) {
+        gk_logf("BG3 %s rejected: %s", level, why);
         bg3_unload_level(L);
         return false;
     }
@@ -529,7 +637,7 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
         for (u32 v = 0; v < BG3_TEX_VIEWS; ++v)
             bg3_tex_view(&L->tex[i * BG3_TEX_VIEWS + v], bt + i,
                          i >= L->vram_first && i - L->vram_first < L->num_vram ? L->vram[i - L->vram_first]
-                                                                               : L->file + bt[i].data, v);
+                                                                               : (u8 *)BG3_AT(L->file, u8, bt[i].data), v);
     const Bg3Tree *tr = bg3_trees(L->file);
     L->num_trees = h->num_trees;
     u32 color_bytes = 0;
@@ -542,11 +650,14 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
         r->pal_drawn = malloc(tr[i].tod_colors * 4u + 4u);
         if (!r->seg_colors || !r->pal || !r->pal_drawn) { bg3_unload_level(L); return false; }
         const Bg3Segment *sg = BG3_AT(L->file, Bg3Segment, tr[i].segments);
+        u32 num_indices = 0;
         for (u32 s = 0; s < tr[i].num_segments; ++s) {
+            num_indices += sg[s].num_indices;
             r->seg_colors[s] = linearAlloc(sg[s].num_verts * 4u);
             if (!r->seg_colors[s]) { bg3_unload_level(L); return false; }
             color_bytes += sg[s].num_verts * 4u;
         }
+        r->tris_per_index = num_indices ? (float)tr[i].num_tris / (float)num_indices : 0.f;
 #if JAK_BG3_FAST
         r->old_colors = calloc(tr[i].num_segments ? tr[i].num_segments : 1, sizeof(u8 *));
         for (u32 s = 0; r->old_colors && s < tr[i].num_segments; ++s)
@@ -624,7 +735,8 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
     snprintf(L->name, sizeof L->name, "%s", level);
     /* fread wrote the file through the CPU cache; the GPU reads vertices,
        indices and textures straight from it, so write it back first. */
-    GSPGPU_FlushDataCache(L->file, (u32)L->size);
+    for (u32 i = 0; i < L->blocks->num; ++i)
+        GSPGPU_FlushDataCache((void *)L->blocks->b[i].addr, L->blocks->b[i].size);
     L->loaded = true;
     unsigned unlinked = 0;
     for (u32 i = 0; i < L->num_trees; ++i) unlinked += !L->tree[i].drawable;
@@ -653,6 +765,57 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
 }
 
 #if JAK_BG3_BOTH
+/* Moves more of a loaded level's textures to VRAM, where there is room that
+ * its load did not find: it was read ahead while Geyser Rock still had its
+ * own textures there, or another level has gone since. A block of the file
+ * whose textures have all moved is freed, which is room for the second
+ * level. Costs two comparisons when there is nothing to do. Between frames. */
+static void bg3_vram_more(Bg3Level *L)
+{
+#if JAK_BG3_VRAM
+    if (!L->loaded || !strcmp(L->name, "training")) return;
+    const Bg3Header *h = bg3_header(L->file);
+    const Bg3Texture *t = bg3_textures(L->file);
+    if (!L->num_vram) L->vram_first = h->num_textures;
+    const u32 had = L->vram_first;
+    if (!had || vramSpaceFree() < t[had - 1u].size + BG3_VRAM_KEEP) return;
+    u32 first = had;
+    u8 **block = calloc(h->num_textures, sizeof *block); /* from texture 0 */
+    if (!block) return;
+    while (first && vramSpaceFree() >= t[first - 1u].size + BG3_VRAM_KEEP) {
+        u8 *v = vramAlloc(t[first - 1u].size);
+        if (!v) break;
+        block[--first] = v;
+    }
+    if (first == had) { free(block); return; }
+    C3D_FrameSync();
+    gpu_drain(); /* the last frame may still be drawing from the old place */
+    for (u32 i = first; i < had; ++i) {
+        C3D_SyncTextureCopy((u32 *)(void *)BG3_AT(L->file, u8, t[i].data), 0, (u32 *)(void *)block[i], 0, t[i].size, 8);
+        for (u32 v = 0; v < BG3_TEX_VIEWS; ++v) bg3_tex_view(&L->tex[i * BG3_TEX_VIEWS + v], t + i, block[i], v);
+    }
+    if (L->num_vram) memcpy(block + had, L->vram, L->num_vram * sizeof *block);
+    memmove(block, block + first, (had - first + L->num_vram) * sizeof *block);
+    free(L->vram);
+    L->vram = block;
+    L->num_vram += had - first;
+    L->vram_first = first;
+    const size_t was = L->size;
+    Bg3BlockTable *b = L->blocks;
+    while (b->num > 1u && b->b[b->num - 1u].start >= t[first].data) {
+        linearFree((void *)b->b[--b->num].addr);
+        b->b[b->num].addr = 0;
+    }
+    L->size = b->b[b->num - 1u].start + b->b[b->num - 1u].size;
+    gk_logf("BG3 %s: %lu more textures to VRAM (%lu of %lu there), %lu bytes of linear memory back, vram_free=%lu "
+            "linear_free=%lu", L->name, (unsigned long)(had - first), (unsigned long)L->num_vram,
+            (unsigned long)h->num_textures, (unsigned long)(was - L->size), (unsigned long)vramSpaceFree(),
+            (unsigned long)linearSpaceFree());
+#else
+    (void)L;
+#endif
+}
+
 /* The level Jak is in. Crossing a border, it is already here as the
  * second one, and the two change places with nothing read. */
 static bool bg3_load(const char *level)
@@ -686,13 +849,29 @@ static void bg3_second_update(const char *other, int core)
         gk_logf("BG3 %s: second level let go", bg3_second.name);
         bg3_unload_level(&bg3_second);
     }
+    bg3_vram_more(&bg3_level);
+#if JAK_BG3_PREFETCH
+    if (!other && bg3_pf.part && bg3_pf.state != 1) bg3_pf_drop();
+#endif
     if (!other || bg3_second.loaded || !bg3_level.loaded || !strcmp(other, bg3_level.name)) return;
     if (!strcmp(refused, other) && linearSpaceFree() < refused_free + (1u << 20)) return;
 #if JAK_BG3_PREFETCH
     if (core >= 0) {
         if (!bg3_pf.state || strcmp(bg3_pf.name, other)) bg3_prefetch(other, core);
-        if (bg3_pf.state && !strcmp(bg3_pf.name, other) &&
-            __atomic_load_n(&bg3_pf.state, __ATOMIC_ACQUIRE) == 1) return;
+        if (bg3_pf.state && !strcmp(bg3_pf.name, other)) {
+            if (__atomic_load_n(&bg3_pf.state, __ATOMIC_ACQUIRE) == 1) return;
+            const u32 missing = bg3_pf_missing();
+            if (missing && linearSpaceFree() < missing + BG3_SECOND_RESERVE) {
+                /* what is read of it waits for the change of levels */
+                if (strcmp(refused, other))
+                    gk_logf("BG3 both: %s is NOT drawn beside %s: %lu bytes short, %lu of its %lu blocks ready", other,
+                            bg3_level.name, (unsigned long)(missing + BG3_SECOND_RESERVE - linearSpaceFree()),
+                            (unsigned long)bg3_pf.part, (unsigned long)bg3_pf.plan.kept->num);
+                snprintf(refused, sizeof refused, "%s", other);
+                refused_free = linearSpaceFree();
+                return;
+            }
+        }
     }
 #else
     (void)core;
@@ -720,7 +899,7 @@ static void bg3_log_ground_under(const Bg3Level *L, const float p[3])
         for (u32 s = 0; s < t->num_segments; ++s) {
             const Bg3Vertex *v = BG3_AT(L->file, Bg3Vertex, sg[s].verts);
             const u16 *ix = BG3_AT(L->file, u16, sg[s].indices);
-            for (u32 k = 0; k + 2u < sg[s].num_indices; k += 3u) {
+            for (u32 k = 0; k + 2u < sg[s].num_indices; k += t->strips ? 1u : 3u) {
                 const Bg3Vertex *a = v + ix[k], *b = v + ix[k + 1u], *c = v + ix[k + 2u];
                 const float ax = a->x - p[0], az = a->z - p[2], bx = b->x - p[0], bz = b->z - p[2],
                             cx = c->x - p[0], cz = c->z - p[2];
@@ -826,7 +1005,7 @@ static void bg3_update_colors(const Bg3Level *L, Bg3TreeRt *r, const int32_t iti
     if (r->colors_valid && bg3_same_times((const int32_t (*)[4])r->itimes, itimes)) return;
     memcpy(r->itimes, itimes, sizeof r->itimes);
 #endif
-    bg3_tod_blend(L->file + t->tod, t->tod_colors, itimes, r->pal);
+    bg3_tod_blend(BG3_AT(L->file, u8, t->tod), t->tod_colors, itimes, r->pal);
     if (r->colors_valid && !memcmp(r->pal, r->pal_drawn, t->tod_colors * 4u)) return;
     const Bg3Segment *sg = BG3_AT(L->file, Bg3Segment, t->segments);
     for (u32 s = 0; s < t->num_segments; ++s) {
@@ -875,7 +1054,7 @@ static void bg3_draw_wind(Bg3Level *L, const C3D_Mtx *view, const float planes[4
 #else
         const bool same_times = false;
 #endif
-        if (!same_times) bg3_tod_blend(L->file + t->tod, t->tod_colors, itimes, L->wind[i].pal);
+        if (!same_times) bg3_tod_blend(BG3_AT(L->file, u8, t->tod), t->tod_colors, itimes, L->wind[i].pal);
         if (same_times) { /* as drawn */ }
         else if (!L->wind[i].colors_valid ||
             memcmp(L->wind[i].pal, L->wind[i].pal_drawn, t->tod_colors * 4u)) {
@@ -890,7 +1069,7 @@ static void bg3_draw_wind(Bg3Level *L, const C3D_Mtx *view, const float planes[4
         C3D_FVUnifSet(GPU_VERTEX_SHADER, bg3_u_tex, st, st, 0.f, 0.f);
         C3D_BufInfo *bi = C3D_GetBufInfo();
         BufInfo_Init(bi);
-        BufInfo_Add(bi, L->file + t->verts, sizeof(Bg3Vertex), 2, 0x10);
+        BufInfo_Add(bi, BG3_AT(L->file, u8, t->verts), sizeof(Bg3Vertex), 2, 0x10);
         BufInfo_Add(bi, L->wind[i].colors, 4, 1, 0x2);
         const Bg3WindDraw *d = BG3_AT(L->file, Bg3WindDraw, t->draws);
         const Bg3WindGroup *g = BG3_AT(L->file, Bg3WindGroup, t->groups);
@@ -976,25 +1155,24 @@ static void bg3_restore_stock(const C3D_Mtx *proj, const C3D_Mtx *view, const C3
 }
 
 #if JAK_BG3_FAST
-/* Cuts the next triangles of a level's runs into pieces, about tris of them
+/* Cuts the next triangles of a level's runs into pieces, about steps of them
  * a frame, so that a level that has just loaded does not stop the game for
- * it. Draws that are not cut yet are sent whole. */
-static void bg3_cut_some(Bg3Level *L, u32 tris)
+ * it. Draws that are not cut yet are sent whole. The grass first, which has
+ * no nodes, then the scenery, then the ground. */
+static void bg3_cut_some(Bg3Level *L, u32 steps)
 {
-    while (tris && !L->cut_failed && L->cut_tree < L->num_trees) {
-        Bg3TreeRt *r = &L->tree[L->cut_tree];
+    if (L->cut_logged) return;
+    while (steps && !L->cut_failed && L->cut_tree < 3u * L->num_trees) {
+        Bg3TreeRt *r = &L->tree[L->cut_tree % L->num_trees];
         const Bg3Tree *t = r->t;
+        const u32 turn = t->kind == BG3_KIND_SHRUB ? 0u : t->kind >= BG3_KIND_TIE_NORMAL ? 1u : 2u;
+        if (turn != L->cut_tree / L->num_trees) { ++L->cut_tree; continue; }
         if (!r->drawable || r->cut_draws >= t->num_draws) {
             if (r->cluster && r->clusters < r->cluster_room) {
                 Bg3Cluster *c = realloc(r->cluster, (r->clusters ? r->clusters : 1u) * sizeof *c);
                 if (c) { r->cluster = c; r->cluster_room = r->clusters; }
             }
-            if (++L->cut_tree == L->num_trees) {
-                u32 n = 0;
-                for (u32 i = 0; i < L->num_trees; ++i) n += L->tree[i].clusters;
-                gk_logf("BG3 %s pieces=%lu bytes=%lu", L->name, (unsigned long)n,
-                        (unsigned long)(n * sizeof(Bg3Cluster)));
-            }
+            ++L->cut_tree;
             continue;
         }
         if (!r->cluster_count && !(r->cluster_count = calloc(t->num_groups + 1u, sizeof(u16)))) {
@@ -1005,8 +1183,9 @@ static void bg3_cut_some(Bg3Level *L, u32 tris)
         const Bg3Draw *d = BG3_AT(L->file, Bg3Draw, t->draws) + r->cut_draws;
         const Bg3Group *g = BG3_AT(L->file, Bg3Group, t->groups) + d->first_group;
         const u16 *ix = BG3_AT(L->file, u16, sg[d->segment].indices) + d->first_index;
+        const u32 step = t->strips ? 2u : 3u;
         u32 need = 0;
-        for (u32 j = 0; j < d->num_groups; ++j) need += g[j].num_inds / 3u / BG3_CLUSTER_MIN_TRIS + 1u;
+        for (u32 j = 0; j < d->num_groups; ++j) need += g[j].num_inds / step / BG3_CLUSTER_MIN_STEPS + 1u;
         if (r->clusters + need > r->cluster_room) {
             const u32 room = r->clusters + need + r->cluster_room / 2u;
             Bg3Cluster *c = realloc(r->cluster, room * sizeof *c);
@@ -1019,7 +1198,7 @@ static void bg3_cut_some(Bg3Level *L, u32 tris)
         bool fits = true;
         for (u32 j = 0; j < d->num_groups; ++j) {
             const u32 n = bg3_cluster_run(BG3_AT(L->file, Bg3Vertex, sg[d->segment].verts), ix + at,
-                                          g[j].num_inds / 3u, r->cluster + r->clusters);
+                                          g[j].num_inds, t->strips, r->cluster + r->clusters);
             fits &= n <= 0xffffu;
             r->cluster_count[d->first_group + j] = (u16)n;
             r->clusters += n;
@@ -1027,8 +1206,14 @@ static void bg3_cut_some(Bg3Level *L, u32 tris)
         }
         if (!fits) { r->clusters = before; L->cut_failed = true; break; }
         r->cut_draws++;
-        tris -= at / 3u < tris ? at / 3u : tris;
+        steps -= at / step < steps ? at / step : steps;
     }
+    if (!L->cut_failed && L->cut_tree < 3u * L->num_trees) return;
+    L->cut_logged = true;
+    u32 n = 0;
+    for (u32 i = 0; i < L->num_trees; ++i) n += L->tree[i].clusters;
+    gk_logf("BG3 %s cut into pieces=%lu bytes=%lu%s", L->name, (unsigned long)n,
+            (unsigned long)(n * sizeof(Bg3Cluster)), L->cut_failed ? " (no memory for more)" : "");
 }
 #endif
 
@@ -1039,9 +1224,9 @@ static void bg3_bind_draw(Bg3Level *L, Bg3TreeRt *r, const Bg3Segment *sg, const
     if (*bound_seg != d->segment) {
         C3D_BufInfo *bi = C3D_GetBufInfo();
         BufInfo_Init(bi);
-        BufInfo_Add(bi, L->file + sg[d->segment].verts, sizeof(Bg3Vertex), 2, 0x10);
+        BufInfo_Add(bi, BG3_AT(L->file, u8, sg[d->segment].verts), sizeof(Bg3Vertex), 2, 0x10);
         if (env)
-            BufInfo_Add(bi, L->file + sg[d->segment].envmap,
+            BufInfo_Add(bi, BG3_AT(L->file, u8, sg[d->segment].envmap),
                         sizeof(Bg3EnvVertex), 2, 0x32);
         else
             BufInfo_Add(bi, r->seg_colors[d->segment], 4, 1, 0x2);
@@ -1060,12 +1245,13 @@ static void bg3_bind_draw(Bg3Level *L, Bg3TreeRt *r, const Bg3Segment *sg, const
 #if JAK_BG3_FAST
 static Bg3ClusterPlane bg3_piece_planes[4]; /* this frame's view */
 
-/* A run waiting to be drawn, which grows while pieces follow one another.
- * Up to BG3_GAP_TRIS triangles outside the view between two pieces are sent
- * with them, which costs the GPU less than another draw does the CPU; ones
- * that the game's own tests leave out never are. */
-enum { BG3_GAP_TRIS = 16 };
-typedef struct { u32 start, end; bool gap_ok; } Bg3Run;
+/* A run waiting to be drawn, counted by where its triangles start, which
+ * grows while pieces follow one another. Up to BG3_GAP_STEPS steps outside
+ * the view between two pieces are sent with them, which costs the GPU less
+ * than another draw does the CPU; ones that the game's own tests leave out
+ * never are. */
+enum { BG3_GAP_STEPS = 16 };
+typedef struct { u32 start, end, limit; bool gap_ok; } Bg3Run; /* limit: its last group's end */
 
 /* The colours of vertices first to last of a segment, brought up to date. */
 typedef struct { u32 from, to; } Bg3Span; /* bytes written, still in the CPU cache */
@@ -1095,6 +1281,8 @@ static void bg3_draw_pieces(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool en
     const Bg3Group *g = BG3_AT(L->file, Bg3Group, t->groups);
     u32 bound_seg = 0xffffffffu;
     const Bg3Cluster *c = r->cluster; /* the group's first piece */
+    const bool strips = t->strips;
+    const u32 step = strips ? 2u : 3u;
     const bool lit = !env && t->tod_colors; /* the shiny pass has its own colours */
     Bg3Span wrote = {0};
     u32 wrote_seg = 0;
@@ -1120,15 +1308,19 @@ static void bg3_draw_pieces(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool en
 #define BG3_RUN_OUT() do { \
             if (run.end > run.start) { \
                 if (!any) { bg3_bind_draw(L, r, sg, d + k, env, &bound_seg); any = true; } \
+                /* a strip's last triangles end two indices on */ \
+                const u32 to = strips && run.end + 2u <= run.limit ? run.end + 2u : run.end; \
                 cmdbufGuard(); \
-                C3D_DrawElements(GPU_TRIANGLES, (int)(run.end - run.start), C3D_UNSIGNED_SHORT, ix + run.start); \
-                L->tris += (run.end - run.start) / 3u; \
+                C3D_DrawElements(strips ? GPU_TRIANGLE_STRIP : GPU_TRIANGLES, (int)(to - run.start), \
+                                 C3D_UNSIGNED_SHORT, ix + run.start); \
+                L->tris += (u32)((float)(run.end - run.start) * r->tris_per_index); \
                 L->calls++; \
             } } while (0)
 #define BG3_RUN_ADD(from, len) do { \
             if (run.end > run.start && ((from) == run.end || \
-                (run.gap_ok && (from) - run.end <= 3u * BG3_GAP_TRIS))) run.end = (from) + (len); \
+                (run.gap_ok && (from) - run.end <= step * BG3_GAP_STEPS))) run.end = (from) + (len); \
             else { BG3_RUN_OUT(); run.start = (from); run.end = (from) + (len); } \
+            run.limit = at + gg->num_inds; \
             run.gap_ok = true; } while (0)
         for (u32 j = 0; j < d[k].num_groups; ++j) {
             const Bg3Group *gg = g + d[k].first_group + j;
@@ -1142,11 +1334,11 @@ static void bg3_draw_pieces(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool en
             else {
                 u32 from = at;
                 for (u32 i = 0; i < n; ++i) {
-                    const u32 len = c[i].num_tris * 3u;
+                    const u32 len = c[i].num_steps * step;
                     if (bg3_cluster_visible(c + i, bg3_piece_planes)) {
                         if (lit) bg3_fresh_colors(L, r, sg, wrote_seg, c[i].first_vert, c[i].last_vert, &wrote);
                         BG3_RUN_ADD(from, len);
-                    } else { L->pieces_out++; L->tris_out += c[i].num_tris; }
+                    } else { L->pieces_out++; L->tris_out += (u32)((float)len * r->tris_per_index); }
                     from += len;
                 }
                 L->pieces += n;
@@ -1200,8 +1392,9 @@ static void bg3_draw_tree_runs(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool
                 }
                 cmdbufGuard();
                 const u16 *ix = BG3_AT(L->file, u16, sg[d[k].segment].indices);
-                C3D_DrawElements(GPU_TRIANGLES, (int)run, C3D_UNSIGNED_SHORT, ix + run_start);
-                L->tris += run / 3u;
+                C3D_DrawElements(t->strips ? GPU_TRIANGLE_STRIP : GPU_TRIANGLES, (int)run, C3D_UNSIGNED_SHORT,
+                                 ix + run_start);
+                L->tris += (u32)((float)run * r->tris_per_index);
                 L->calls++;
                 run = 0;
             }
@@ -1294,7 +1487,7 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const Bg3View *v,
     bg3_planes_from_clip(clip_rows, planes);
 #if JAK_BG3_FAST
     bg3_cluster_planes(planes, bg3_piece_planes);
-    for (u32 q = 0; q < n; ++q) bg3_cut_some(v[q].L, 6000u);
+    for (u32 q = 0; q < n; ++q) bg3_cut_some(v[q].L, 8000u);
 #endif
 
     /* Per most-detailed tree: node visibility and detail choice. */

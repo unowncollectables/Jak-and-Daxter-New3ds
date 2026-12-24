@@ -263,6 +263,29 @@ int main(void)
 	CHECK((vram_px(SRC1 / 32u, 2, 3, 3) & 0xFFu) == 34u);
 #endif
 
+	/* the next frame draws into the other framebuffer, and nothing in the
+	 * chain says so before the sky (the PC-port game has no put-draw-env) */
+	memset(ee, 0, sizeof(ee));
+	bucket_tags();
+	at = 0x40000;
+	bucket_begin(3);
+	direct_begin();
+	put(at, 3u | (1u << 15)); put(at + 4, (1u << 14) | ((5u | (1u << 3)) << 15) | (2u << 28));
+	put(at + 8, 0x41); put(at + 12, 0); at += 16;
+	for (int i = 0; i < 3; i++)
+	{
+		put(at, 10); put(at + 4, 20); put(at + 8, 30); put(at + 12, 128); at += 16;
+		put(at, xy[i][0]); put(at + 4, xy[i][1]); put(at + 8, 5u << 4); put(at + 12, 0); at += 16;
+	}
+	direct_end();
+	bucket_end(3);
+	gs_set_display_fbp(320);
+	submit();
+	CHECK(gs_sky_tri_count == 1);
+	gs_set_display_fbp(384);
+	submit();
+	CHECK(gs_sky_tri_count == 1);
+
 	/* a chain without the bucket tags given keeps nothing */
 	gs_set_bucket_group(0);
 	submit();

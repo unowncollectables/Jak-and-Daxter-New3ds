@@ -20,7 +20,7 @@ static In load(const char *n)
 	return i;
 }
 static uint32_t word(In *i) { uint32_t w; if (i->at + 4 > i->n) exit(3); memcpy(&w, i->b + i->at, 4); i->at += 4; return w; }
-typedef struct { uint32_t state, at, color[3]; } Tri;
+typedef struct { uint32_t state, at, flip, color[3]; } Tri; /* flip: which way round a strip gives it */
 typedef struct { Tri *t; size_t n; float clip[4][4]; uint32_t sum; } Frame;
 static int frame(In *i, Frame *f)
 {
@@ -30,16 +30,17 @@ static int frame(In *i, Frame *f)
 	f->sum = word(i);
 	memcpy(f->clip, i->b + i->at, 64); i->at += 64;
 	f->n = 0;
-	while (i->at + 12 <= i->n)
+	while (i->at + 16 <= i->n)
 	{
 		uint32_t s; memcpy(&s, i->b + i->at, 4);
 		uint32_t cnt; memcpy(&cnt, i->b + i->at + 8, 4);
 		if (s == 0xffffffffu && cnt == 0) break;
 		word(i); const uint32_t a = word(i); word(i);
-		f->t = realloc(f->t, (f->n + cnt / 3u) * sizeof *f->t);
-		for (uint32_t k = 0; k < cnt / 3u; k++) {
-			f->t[f->n] = (Tri){s, a + 6u * k, {0}};
-			memcpy(f->t[f->n++].color, i->b + i->at + 12u * k, 12);
+		const uint32_t strip = word(i) == 1u, tris = strip ? cnt - 2u : cnt / 3u, step = strip ? 1u : 3u;
+		f->t = realloc(f->t, (f->n + tris) * sizeof *f->t);
+		for (uint32_t k = 0; k < tris; k++) {
+			f->t[f->n] = (Tri){s, a + 2u * step * k, strip ? k & 1u : 0u, {0}};
+			memcpy(f->t[f->n++].color, i->b + i->at + 4u * step * k, 12);
 		}
 		i->at += 4u * cnt;
 	}
@@ -53,13 +54,13 @@ int main(int argc, char **argv)
 	const uint32_t size = word(&a); if (word(&b) != size) return 1;
 	const uint32_t base = word(&a); if (word(&b) != base) return 1;
 	const uint8_t *file = a.b + a.at;
-	if (memcmp(file, b.b + b.at, size)) return 1;
+	if (memcmp(file + 128, b.b + b.at + 128, size - 128)) { puts("the two levels differ"); return 1; } /* (the header has an address) */
 	a.at += size; b.at += size;
 	/* which vertices an index buffer goes with: the segment holding it */
 	const uint32_t *h = (const uint32_t *)file;
 	const uint32_t trees = h[4 + 8 + 2], tt = h[4 + 8 + 3];
 	Frame fa = {0}, fb = {0};
-	size_t all = 0, kept = 0, inside = 0;
+	size_t all = 0, kept = 0, inside = 0, total = 0;
 	int same = 1;
 	uint32_t nf = 0;
 	for (; frame(&a, &fa); nf++)
@@ -82,6 +83,13 @@ int main(int argc, char **argv)
 				}
 			}
 			if (!vx) { puts("a draw outside the level's indices"); return 1; }
+			const uint16_t *ix = (const uint16_t *)(file + at);
+			if (ix[0] == ix[1] || ix[1] == ix[2] || ix[0] == ix[2]) /* no area: neither counts */
+			{
+				if (j < fb.n && fa.t[i].at == fb.t[j].at) j++;
+				continue;
+			}
+			total++;
 			double c[3][4];
 			for (int k = 0; k < 3; k++)
 			{
@@ -95,7 +103,7 @@ int main(int argc, char **argv)
 				out |= n == 3;
 			}
 			inside += !out;
-			if (j < fb.n && fa.t[i].at == fb.t[j].at && fa.t[i].state == fb.t[j].state)
+			if (j < fb.n && fa.t[i].at == fb.t[j].at && fa.t[i].state == fb.t[j].state && fa.t[i].flip == fb.t[j].flip)
 			{
 				if (!out && memcmp(fa.t[i].color, fb.t[j].color, 12)) { printf("frame %u: a triangle in view has other colours\n", nf); return 1; }
 				j++;
@@ -107,6 +115,6 @@ int main(int argc, char **argv)
 	}
 	if (nf != frames) { puts("frames missing"); return 1; }
 	if (same) printf("%u frames: every command word the same, %zu triangles a frame\n", nf, all / nf);
-	else printf("%u frames: %zu triangles a frame before, %zu now, %zu touch the view\n", nf, all / nf, kept / nf, inside / nf);
+	else printf("%u frames: %zu triangles a frame before, %zu now, %zu of %zu with an area touch the view\n", nf, all / nf, kept / nf, inside / nf, total / nf);
 	return 0;
 }

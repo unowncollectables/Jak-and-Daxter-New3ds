@@ -1,7 +1,7 @@
 /* The ground renderer (native-bg3.inc) as the game's build has it, with the
  * real citro3d, on a made-up level: hills in the game's three details,
  * scenery in two categories over one set of nodes, a shiny second draw,
- * grass with no nodes. For each frame of a camera walk it reads back the GPU
+ * grass with no nodes; scenery and grass as triangle strips. For each frame of a camera walk it reads back the GPU
  * commands and writes, for every draw, a sum of everything the GPU's
  * registers and shader constants hold, and the triangles. ground_check.sh
  * builds it with and without JAK_BG3_FAST, compares the two with
@@ -75,11 +75,11 @@ static float ground_at(float x, float z) { return 18.f * sinf(x * .021f) + 11.f 
 
 enum { CELLS = 24, CELL_M = 25, GEOS = 3 }; /* 600 m square of ground */
 typedef struct { Bg3Tree *t; Bg3Segment *sg; Bg3Vertex *v; u16 *ix, *ci; u8 *base; Bg3EnvVertex *ev; Bg3Draw *d; Bg3Group *g;
-                 u32 nv, ni, nd, ng, nseg, draws, tex; } Tb;
+                 u32 nv, ni, nd, ng, tris; } Tb;
 static void tree_begin(Tb *b, Bg3Tree *t, u8 kind, u8 geo, u32 verts, u32 idx, u32 draws, u32 groups, u32 colors)
 {
     memset(b, 0, sizeof *b); memset(t, 0, sizeof *t);
-    b->t = t; t->kind = kind; t->geo = geo; t->use_strips = 1; t->st_shift = 10; t->num_segments = 1;
+    b->t = t; t->kind = kind; t->geo = geo; t->st_shift = 10; t->num_segments = 1;
     b->sg = put(sizeof *b->sg, &t->segments);
     b->v = put(verts * sizeof *b->v, &b->sg->verts); b->ci = put(verts * 2u, &b->sg->color_index);
     b->ix = put(idx * 2u, &b->sg->indices);
@@ -99,10 +99,21 @@ static u16 vert(Tb *b, float x, float y, float z)
     return (u16)b->nv++;
 }
 static void tri(Tb *b, u32 p, u32 q, u32 r) { b->ix[b->ni++] = (u16)p; b->ix[b->ni++] = (u16)q; b->ix[b->ni++] = (u16)r; b->g[b->ng - 1u].num_inds += 3u; }
+/* one strip, as fr3_to_bg3.cpp joins them: even, its last vertex again, the
+ * next strip's first in the last place */
+static void strip(Tb *b, const u16 *s, u32 n)
+{
+    const u32 from = b->ni;
+    if (b->ni > b->d[b->nd - 1u].first_index) b->ix[b->ni - 1u] = s[0];
+    for (u32 i = 0; i < n; ++i) b->ix[b->ni++] = s[i];
+    for (u32 k = 0; k < 2u + n % 2u; ++k) b->ix[b->ni++] = s[n - 1u];
+    b->g[b->ng - 1u].num_inds += b->ni - from;
+    b->tris += n - 2u;
+}
 static void draw_open(Tb *b, u32 mode, int tex) { b->d[b->nd++] = (Bg3Draw){mode, tex, 0, b->ni, 0, b->ng, 0}; }
 static void group_open(Tb *b, u32 vis) { b->g[b->ng++] = (Bg3Group){0, (u16)vis, 0}; b->d[b->nd - 1u].num_groups++; }
 static void draw_close(Tb *b) { Bg3Draw *d = b->d + b->nd - 1u; d->num_indices = b->ni - d->first_index; }
-static void tree_end(Tb *b) { b->sg->num_verts = b->nv; b->sg->num_indices = b->ni; b->t->num_draws = b->nd; b->t->num_groups = b->ng; b->t->num_tris = b->ni / 3u; }
+static void tree_end(Tb *b) { b->sg->num_verts = b->nv; b->sg->num_indices = b->ni; b->t->num_draws = b->nd; b->t->num_groups = b->ng; b->t->num_tris = b->t->strips ? b->tris : b->ni / 3u; }
 /* one placed object: a ball of triangles */
 static void object(Tb *b, float x, float z, float size, u32 rings)
 {
@@ -112,9 +123,15 @@ static void object(Tb *b, float x, float z, float size, u32 rings)
         const float a = 3.14159f * (float)i / (float)rings, c = 6.28319f * (float)k / (float)around;
         vert(b, x + size * sinf(a) * cosf(c), y + size * (1.f - cosf(a)), z + size * sinf(a) * sinf(c));
     }
-    for (u32 i = 0; i < rings; ++i) for (u32 k = 0; k < around; ++k) {
-        const u32 p = first + i * around + k, q = first + i * around + (k + 1u) % around;
-        tri(b, p, q, p + around); tri(b, q, q + around, p + around);
+    for (u32 i = 0; i < rings; ++i) {
+        u16 s[2 * 8 + 3];
+        u32 n = 0;
+        for (u32 k = 0; k <= around; ++k) {
+            const u32 at = first + i * around + k % around;
+            s[n++] = (u16)at;
+            s[n++] = (u16)(at + around);
+        }
+        strip(b, s, n - i % 2u); /* odd and even ones */
     }
 }
 static const u32 modes[4] = {0x00d4847fu | 1u, 0x01154047u, 0x02840006u | (1u << 20), 0x000404c5u};
@@ -170,7 +187,8 @@ static void make_level(void)
     static const u8 kind[3] = {BG3_KIND_TIE_NORMAL, BG3_KIND_TIE_TRANS, BG3_KIND_TIE_ENVMAP_SECOND};
     for (u32 q = 0; q < 3; ++q) {
         const u32 many = q ? 120 : OBJECTS;
-        tree_begin(&b, t + 3 + q, kind[q], 0, many * 56, many * 96 * 3, 30, 30 * 40, 1200);
+        tree_begin(&b, t + 3 + q, kind[q], 0, many * 56, many * 6 * 20, 30, 30 * 40, 1200);
+        t[3 + q].strips = 1;
         for (u32 d = 0; d < 30; ++d) {
             draw_open(&b, modes[q == 1 ? 1 : 3], (int)(20u + d % 20u));
             for (u32 o = 0; o < many / 30u; ) {
@@ -186,7 +204,8 @@ static void make_level(void)
         scenery_nodes = nodes(t + 3 + q, scenery_nodes);
     }
     /* grass: thousands of tufts over the whole level, four draws */
-    tree_begin(&b, t + 6, BG3_KIND_SHRUB, 0, 3000 * 16, 3000 * 16 * 3, 4, 4, 600);
+    tree_begin(&b, t + 6, BG3_KIND_SHRUB, 0, 3000 * 16, 3000 * 20, 4, 4, 600);
+    t[6].strips = 1;
     for (u32 d = 0; d < 4; ++d) {
         draw_open(&b, modes[1], (int)d);
         group_open(&b, 0xffffu);
@@ -201,11 +220,18 @@ static void make_level(void)
     t[6].nodes = (lv_at + 15u) & ~15u;
     lv_at = (lv_at + 127u) & ~127u;
     h->front_size = lv_at;
+    u32 chunk[64], chunks = 0;
+    chunk[chunks++] = 0;
     for (u32 i = 0; i < 40; ++i) {
         tx[i] = (Bg3Texture){32, 32, i % 3u ? BG3_TEX_ETC1 : BG3_TEX_RGBA8, 0, 0, (u8)(i % 5u ? 255 : 128), lv_at, 0, i};
         tx[i].size = 32u * 32u * bg3_tex_bits(tx[i].fmt) / 8u;
         lv_at += (tx[i].size + 127u) & ~127u;
     }
+    /* everything but the textures in one chunk, those in two */
+    chunk[chunks++] = tx[0].data; chunk[chunks++] = tx[17].data; chunk[chunks] = lv_at;
+    h->num_chunks = chunks; h->chunk_table = lv_at;
+    memcpy(lv + lv_at, chunk, (chunks + 1u) * 4u);
+    lv_at += (chunks + 1u) * 4u;
     h->file_size = lv_at;
 }
 
@@ -237,8 +263,10 @@ static void gpu_write(u32 id, u32 v, u32 mask)
         if (++uni_word == (uni_f32 ? 4u : 3u)) { uni_word = 0; uni_at++; }
     } else if (id == 0x22f) {
         if (state_old) { state = sum_state(); state_old = 0; }
-        const u32 rec[3] = {state, reg[0x200] * 8u + (reg[0x227] & 0x7fffffffu) - 0x18000000u, reg[0x228]};
-        fwrite(rec, 4, 3, out);
+        const u32 topology = reg[0x25e] >> 8 & 3u;
+        const u32 rec[4] = {state, reg[0x200] * 8u + (reg[0x227] & 0x7fffffffu) - 0x18000000u, reg[0x228], topology};
+        if (topology != 1u && topology != 3u) { fprintf(stderr, "topology %lu\n", (unsigned long)topology); exit(1); }
+        fwrite(rec, 4, 4, out);
         /* and each corner's colour (the second vertex buffer), after them */
         const u16 *ix = (const u16 *)(arena + rec[1]);
         const u32 *color = (const u32 *)(arena + reg[0x200] * 8u + reg[0x206] - 0x18000000u);
@@ -249,7 +277,7 @@ static void gpu_write(u32 id, u32 v, u32 mask)
             while (n < 0x10000u && i < rec[2]) c[n++] = color[ix[i++] * step];
             fwrite(c, 4, n, out);
         }
-        total_draws++; total_tris += rec[2] / 3u;
+        total_draws++; total_tris += topology == 1u ? rec[2] - 2u : rec[2] / 3u;
         return;
     }
     const u32 now = (reg[id] & ~m) | (v & m);
@@ -296,10 +324,11 @@ int main(int argc, char **argv)
     memset(seen, 0xff, sizeof seen);
     for (u32 i = 0; i < 40; ++i) seen[2u + 3u * i % 80u] &= (u8)~(1u << (i % 8u));
     fwrite(&frames, 4, 1, out);
-    fwrite(&bg3_level.size, 4, 1, out);
-    const u32 base = (u32)(bg3_level.file - arena);
+    const Bg3Block *front = bg3_level.blocks->b; /* all the vertices and indices */
+    fwrite(&front->size, 4, 1, out);
+    const u32 base = front->addr - (u32)arena;
     fwrite(&base, 4, 1, out);
-    fwrite(bg3_level.file, 1, bg3_level.size, out);
+    fwrite((const void *)front->addr, 1, front->size, out);
     for (u32 f = 0; f < warm + frames; ++f) {
         const float a = (float)f * .21f, x = 170.f * cosf(a * .4f), z = 170.f * sinf(a * .3f);
         C3D_Mtx proj, view;

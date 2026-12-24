@@ -16,19 +16,42 @@ const char *bg3_validate(const uint8_t *file, size_t size);
 uint32_t bg3_tex_bits(uint8_t fmt);
 
 static inline const Bg3Header *bg3_header(const uint8_t *f) { return (const Bg3Header *)f; }
+
+/* Where the file's byte at off is in memory: f is the whole file in one piece
+ * (header blocks = 0), or the block with its header when the chunks lie in
+ * separate blocks. One item (a table, a vertex or index list, a texture) is
+ * always in one piece, so a pointer to its start serves for all of it. */
+static inline const uint8_t *bg3_at(const uint8_t *f, uint32_t off)
+{
+    const uint32_t at = bg3_header(f)->blocks;
+    if (!at) return f + off;
+    const Bg3BlockTable *t = (const Bg3BlockTable *)(uintptr_t)at;
+    uint32_t lo = 0, hi = t->num; /* b[lo].start <= off */
+    while (hi - lo > 1u) {
+        const uint32_t mid = (lo + hi) / 2u;
+        if (t->b[mid].start <= off) lo = mid; else hi = mid;
+    }
+    return (const uint8_t *)(uintptr_t)t->b[lo].addr + (off - t->b[lo].start);
+}
+#define BG3_AT(f, type, off) ((const type *)(const void *)bg3_at((const uint8_t *)(f), (off)))
+
+/* Whether these bytes of the file are in memory in one piece. */
+int bg3_in_one_piece(const uint8_t *f, size_t size, uint32_t off, uint64_t bytes);
+/* Checks the chunk table (num_chunks + 1 offsets) read from the file h heads. */
+const char *bg3_check_chunks(const Bg3Header *h, const uint32_t *start);
+
 static inline const Bg3Texture *bg3_textures(const uint8_t *f) {
-    return (const Bg3Texture *)(f + bg3_header(f)->texture_table);
+    return BG3_AT(f, Bg3Texture, bg3_header(f)->texture_table);
 }
 static inline const Bg3Tree *bg3_trees(const uint8_t *f) {
-    return (const Bg3Tree *)(f + bg3_header(f)->tree_table);
+    return BG3_AT(f, Bg3Tree, bg3_header(f)->tree_table);
 }
 static inline const Bg3MercModel *bg3_merc_models(const uint8_t *f) {
-    return (const Bg3MercModel *)(f + bg3_header(f)->merc_model_table);
+    return BG3_AT(f, Bg3MercModel, bg3_header(f)->merc_model_table);
 }
 /* Index of the merc model the game names (pc-merc-draw-request sends the
  * merc-ctrl name), or -1 when this level has no such model. */
 int bg3_merc_find(const uint8_t *file, const char *name);
-#define BG3_AT(f, type, off) ((const type *)((const uint8_t *)(f) + (off)))
 
 /* The game's camera planes as *math-camera* stores them: four quadwords,
  * each holding one component (x, y, z, w) of the four side planes. A sphere
@@ -89,19 +112,21 @@ float bg3_view_dist(const float mv_row2[4], const float sphere_game[4]);
 
 /* Finer pieces of a draw's triangle runs, so that triangles wholly outside
  * the view are not sent to the GPU (they give no pixel). A run is cut, in
- * its own order, into pieces of up to 128 neighbouring triangles, each with
- * the box around them in 1/8 m, rounded outwards. always: a corner lies
- * past the box's range (+-4096 m), the piece is never left out. */
-#define BG3_CLUSTER_MAX_TRIS 128u
-#define BG3_CLUSTER_MIN_TRIS 12u
+ * its own order, into pieces of up to 128 steps (a triangle of a list, or
+ * two of a strip), each with the box around its triangles in 1/8 m, rounded
+ * outwards. always: a corner lies past the box's range (+-4096 m), the piece
+ * is never left out. A piece of a strip that is not followed by the next one
+ * takes the two indices after it as well, if its run has them. */
+#define BG3_CLUSTER_MAX_STEPS 128u
+#define BG3_CLUSTER_MIN_STEPS 12u
 typedef struct {
     int16_t box[6];             /* low x y z, high x y z */
     uint16_t first_vert, last_vert; /* the lowest and highest it uses */
-    uint8_t num_tris, always;
+    uint8_t num_steps, always;
 } Bg3Cluster;
-/* Writes the pieces of ntris triangles at ix; returns how many. out has room
- * for ntris / BG3_CLUSTER_MIN_TRIS + 1. */
-uint32_t bg3_cluster_run(const Bg3Vertex *v, const uint16_t *ix, uint32_t ntris, Bg3Cluster *out);
+/* Writes the pieces of a run of inds indices at ix, of strips or a list;
+ * returns how many. out has room for inds / step / BG3_CLUSTER_MIN_STEPS + 1. */
+uint32_t bg3_cluster_run(const Bg3Vertex *v, const uint16_t *ix, uint32_t inds, int strips, Bg3Cluster *out);
 /* The view planes (bg3_planes_from_clip) for bg3_cluster_visible, moved
  * outwards by half a meter, which is more than the whole-number test can be
  * wrong by. */
