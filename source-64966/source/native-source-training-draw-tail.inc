@@ -59,7 +59,9 @@ static void money_feedback_end(void);
  * steered from the log with ordinary input. Reads only. */
 static void source_log_nearest_pickups(uint32_t actor)
 {
-    static const char *const kinds[]={"crate","money","fuel-cell","eco-yellow","eco-red","eco-blue","health",
+    /* The names the level files use: "eco" is any loose eco (it picks its
+     * kind when it is born), "ecovent" the blue vent. */
+    static const char *const kinds[]={"crate","money","fuel-cell","eco","ecovent",
                                       "ventblue","ventyellow","ventred","warp-gate-switch","water-vol"};
     enum { KINDS=sizeof kinds/sizeof kinds[0] };
     const uint32_t group=gk_sym_value("*level*"),cam=gk_sym_value("*math-camera*");
@@ -101,7 +103,9 @@ static void source_log_nearest_pickups(uint32_t actor)
         memcpy(at,gk_ee_base+link+32,12);
         const float dx=at[0]-jak[0],dz=at[2]-jak[2],flat=sqrtf(dx*dx+dz*dz);
         const float ahead=flat>1.f?(dx*f[0]+dz*f[1])/flat:0.f,right=flat>1.f?(dz*f[0]-dx*f[1])/flat:0.f;
-        gk_logf("QASEEK %s aid=%lu %.1fm away %+.1fm up born=%u axis=%d %d",kinds[k],
+        const uint32_t p=source_vs_word(link+12);
+        gk_logf("QASEEK %s (%s) aid=%lu %.1fm away %+.1fm up born=%u axis=%d %d",kinds[k],
+                p!=GK_SYMTAB_OFF&&source_vs_span(p,52)?gk_type_name_any(source_vs_word(p-4)):"not born",
                 (unsigned long)source_vs_word(link+60),(double)(sqrtf(best[k])/4096.f),
                 (double)((at[1]-jak[1])/4096.f),source_vs_word(link+12)!=GK_SYMTAB_OFF,
                 (int)(right*32000.f),(int)(-ahead*32000.f));

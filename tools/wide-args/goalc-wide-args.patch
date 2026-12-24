@@ -1,0 +1,265 @@
+diff --git a/goalc/compiler/CodeGenerator_armv6.cpp b/goalc/compiler/CodeGenerator_armv6.cpp
+index afd25c06..7095de84 100644
+--- a/goalc/compiler/CodeGenerator_armv6.cpp
++++ b/goalc/compiler/CodeGenerator_armv6.cpp
+@@ -561,6 +561,12 @@ void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv
+               ret_is_hi_arg = true;
+             }
+           }
++          // GOALC_WIDE_ARGS: a handle made for the call (its id moved up and
++          // joined to its slot) needs both words apart: wide mode.
++          if (getenv("GOALC_WIDE_ARGS") && hi_id >= 0 &&
++              env->reg_vals().at(hi_id)->type().base_type() == "handle") {
++            ret_is_hi_arg = true;
++          }
+           if (!ret_is_hi_arg) {
+             for (auto& w : rai.write) {
+               hi.insert(w.id);
+@@ -674,8 +680,44 @@ void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv
+   gen->hi_signed.clear();
+   int wide_bytes = 0;
+   {
+-    bool need = getenv("GOALC_WIDE_ALL") != nullptr;
++    gen->hi_audit = getenv("GOALC_HI_AUDIT") != nullptr;
++    bool need = getenv("GOALC_WIDE_ALL") != nullptr || gen->hi_audit;
+     bool asm_sp = false;
++    // GOALC_WIDE_ARGS: what an argument lost on the way in
++    gen->handle_args.clear();
++    gen->handle_returns.clear();
++    gen->pair_args.clear();
++    gen->pair_return = false;
++    if (getenv("GOALC_WIDE_ARGS") && !env->code().empty() &&
++        dynamic_cast<IR_ValueReset*>(env->code().at(0).get())) {
++      gen->pair_return = env->name() == "(method lookup-tag-idx res-lump)";
++      const bool takes_pair = env->name() == "(method make-property-data res-lump)";
++      const auto args = env->code().at(0)->to_rai().write;
++      auto type = [&](size_t i) { return env->reg_vals().at(args.at(i).id)->type().base_type(); };
++      for (size_t i = 0; i < args.size(); i++) {
++        if (args[i].reg_class != RegClass::GPR_64) continue;
++        if (type(i) == "handle") gen->handle_args.insert(args[i].id);
++        if (takes_pair && type(i) == "res-tag-pair") gen->pair_args.insert(args[i].id);
++      }
++      // target-final-door calls its first handle a `basic`; no other
++      // function takes a basic and a handle.
++      if (args.size() >= 2 && args[0].reg_class == RegClass::GPR_64 && type(0) == "basic" &&
++          type(1) == "handle") {
++        gen->handle_args.insert(args[0].id);
++      }
++    }
++    if (getenv("GOALC_WIDE_ARGS")) {
++      for (auto& ir : env->code()) {
++        auto* call = dynamic_cast<IR_FunctionCall*>(ir.get());
++        if (call && call->return_rv() && call->return_rv()->ireg().reg_class == RegClass::GPR_64 &&
++            call->return_rv()->type().base_type() == "handle") {
++          gen->handle_returns.insert(call->return_rv()->ireg().id);
++        }
++      }
++    }
++    const bool lost = !gen->handle_args.empty() || !gen->handle_returns.empty() ||
++                      !gen->pair_args.empty() || gen->pair_return;
++    need = need || lost;
+     for (int i = 0; i < int(env->code().size()); i++) {
+       auto* ir = env->code().at(i).get();
+       if (auto* lc = dynamic_cast<IR_LoadConstant64*>(ir)) {
+@@ -696,6 +738,9 @@ void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv
+         asm_sp = true;
+       }
+     }
++    if (asm_sp && lost) {
++      throw std::runtime_error("wide argument in a function that moves sp: " + env->name());
++    }
+     if (need && !asm_sp) {
+       // 64-bit taint: only variables that can hold a value wider than
+       // the extension of their low word get a shadow slot. Seeds: true
+@@ -704,6 +749,9 @@ void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv
+       int nv = int(env->reg_vals().size());
+       std::vector<char> taint(nv, 0);
+       auto cls = [&](int id) { return env->reg_vals().at(id)->ireg().reg_class; };
++      for (int id : gen->handle_args) taint[id] = 1;
++      for (int id : gen->handle_returns) taint[id] = 1;
++      for (int id : gen->pair_args) taint[id] = 1;
+       bool changed = true;
+       while (changed) {
+         changed = false;
+@@ -775,6 +823,10 @@ void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv
+       } else {
+         gen->hi_off.clear();
+         gen->hi_signed.clear();
++        if (lost) {
++          throw std::runtime_error("wide argument in a function with too big a frame: " +
++                                   env->name());
++        }
+       }
+     }
+   }
+@@ -816,6 +868,13 @@ void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv
+     }
+   }
+ 
++  if (gen->hi_audit && gen->wide) {
++    for (auto& ir : env->code()) {
++      if (auto* c = dynamic_cast<IR_FunctionCall*>(ir.get())) c->audit_hi(gen, env->name());
++      if (auto* r = dynamic_cast<IR_Return*>(ir.get())) r->audit_hi(gen, env->name());
++    }
++  }
++
+   for (int ir_idx = 0; ir_idx < int(env->code().size()); ir_idx++) {
+     auto& ir = env->code().at(ir_idx);
+     gen->label(gen->ir_label(ir_idx));
+diff --git a/goalc/compiler/IR.h b/goalc/compiler/IR.h
+index a176a2fe..962526c5 100644
+--- a/goalc/compiler/IR.h
++++ b/goalc/compiler/IR.h
+@@ -48,6 +48,8 @@ class IR_Return : public IR {
+                         int ir_idx) override;
+   const RegVal* value() { return m_value; }
+ 
++  void audit_hi(emitter::IGenARMv6Text* gen, const std::string& in) const;
++
+  protected:
+   const RegVal* m_return_reg = nullptr;
+   const RegVal* m_value = nullptr;
+@@ -178,6 +180,8 @@ class IR_FunctionCall : public IR {
+   // Build 68 (ARMv6 8-arg calls): the function value was stored to this
+   // stack-var slot before the args were set; the call reloads it into
+   // the never-allocated scratch r12, so it needs no GPR at the call.
++  void audit_hi(emitter::IGenARMv6Text* gen, const std::string& in) const;
++  const RegVal* return_rv() const { return m_ret; }
+   void set_func_stack_slot(int slot) { m_func_slot = slot; }
+ 
+  protected:
+diff --git a/goalc/compiler/IR_armv6.cpp b/goalc/compiler/IR_armv6.cpp
+index 02f32efe..504d494f 100644
+--- a/goalc/compiler/IR_armv6.cpp
++++ b/goalc/compiler/IR_armv6.cpp
+@@ -236,6 +236,13 @@ void IR_Return::do_codegen_armv6(IGenARMv6Text* gen,
+   if (val_reg != dest_reg) {
+     regset_armv6(gen, allocs, ir_idx, m_return_reg, m_value, true);
+   }
++  if (gen->pair_return) {
++    ASSERT(gen->has_hi(m_value->ireg().id));
++    gen->ins(fmt::format("ldr lr, {}", gen->hi_at(m_value->ireg().id)));
++    gen->ins("ldr r12, =gk_tag_pair");
++    gen->ins(fmt::format("str {}, [r12]", G(dest_reg)));
++    gen->ins("str lr, [r12, #4]");
++  }
+ }
+ 
+ /////////////////////
+@@ -343,6 +350,65 @@ void IR_GetSymbolValue::do_codegen_armv6(IGenARMv6Text* gen,
+   }
+ }
+ 
++/////////////////////
++// Wide arguments (GOALC_WIDE_ARGS)
++/////////////////////
++// r12 = the process id that belongs to the slot in `lo`; 0 for no slot (0 and
++// #f), as those handles have. A slot whose process has died (its id is 0
++// then) gives -1, which no process has, so that the handle stays dead.
++void handle_arg_pid(IGenARMv6Text* gen, const std::string& lo) {
++  gen->ins(fmt::format("movs r12, {}", lo));
++  gen->ins("cmpne r12, r11");
++  gen->ins("moveq r12, #0");
++  gen->ins("beq 1f");
++  gen->ins("tst r12, #3");
++  gen->ins("ldreq lr, [r10, r12]");
++  gen->ins("mvn r12, #0");
++  gen->ins("bne 1f");
++  gen->ins("cmp lr, #0");
++  gen->ins("cmpne lr, r11");
++  gen->ins("beq 1f");
++  gen->ins("add lr, lr, r10");
++  gen->ins("ldr r12, [lr, #36]");
++  gen->ins("cmp r12, #0");
++  gen->ins("mvneq r12, #0");
++  gen->label("1");
++}
++
++static void returned_handle(IGenARMv6Text* gen,
++                            const RegVal* ret,
++                            const AllocationResult& allocs,
++                            int ir_idx) {
++  if (!ret || !gen->handle_returns.count(ret->ireg().id)) return;
++  handle_arg_pid(gen, G(get_reg(ret, allocs, ir_idx)));
++  gen->ins(fmt::format("str r12, {}", gen->hi_at(ret->ireg().id)));
++  gen->wide_handled = true;
++}
++
++// r12 = the upper index of the pair lookup-tag-idx left; a pair the caller
++// made itself has the same index twice.
++void pair_arg_hi(IGenARMv6Text* gen, const std::string& lo) {
++  gen->ins("ldr r12, =gk_tag_pair");
++  gen->ins("ldr lr, [r12]");
++  gen->ins(fmt::format("cmp lr, {}", lo));
++  gen->ins("ldreq r12, [r12, #4]");
++  gen->ins(fmt::format("movne r12, {}", lo));
++}
++
++void IR_FunctionCall::audit_hi(IGenARMv6Text* gen, const std::string& in) const {
++  for (size_t i = 0; i < m_args.size(); i++) {
++    if (gen->has_hi(m_args[i]->ireg().id)) {
++      fmt::print(stderr, "HIAUDIT call\t{}\targ{}\t{}\t{}\n", in, i, m_args[i]->type().print(),
++                 m_func->type().print());
++    }
++  }
++}
++void IR_Return::audit_hi(IGenARMv6Text* gen, const std::string& in) const {
++  if (gen->has_hi(m_value->ireg().id)) {
++    fmt::print(stderr, "HIAUDIT return\t{}\t-\t{}\t-\n", in, m_value->type().print());
++  }
++}
++
+ /////////////////////
+ // RegSet
+ /////////////////////
+@@ -357,7 +423,13 @@ void IR_RegSet::do_codegen_armv6(IGenARMv6Text* gen,
+     bool d128 = dc == RegClass::VECTOR_FLOAT || dc == RegClass::INT_128;
+     if (sc == RegClass::GPR_64 && dc == RegClass::GPR_64) {
+       if (m_src->ireg().id != m_dest->ireg().id && gen->has_hi(m_dest->ireg().id)) {
+-        wide_load_hi(gen, "r12", m_src->ireg().id, G(get_reg(m_src, allocs, ir_idx)));
++        if (gen->handle_args.count(m_src->ireg().id)) {
++          handle_arg_pid(gen, G(get_reg(m_src, allocs, ir_idx)));
++        } else if (gen->pair_args.count(m_src->ireg().id)) {
++          pair_arg_hi(gen, G(get_reg(m_src, allocs, ir_idx)));
++        } else {
++          wide_load_hi(gen, "r12", m_src->ireg().id, G(get_reg(m_src, allocs, ir_idx)));
++        }
+         gen->ins(fmt::format("str r12, {}", gen->hi_at(m_dest->ireg().id)));
+       }
+       gen->wide_handled = true;
+@@ -399,11 +471,13 @@ void IR_FunctionCall::do_codegen_armv6(IGenARMv6Text* gen,
+     }
+     gen->ins("add r12, r10, r12");
+     gen->ins("blx r12");
++    returned_handle(gen, m_ret, allocs, ir_idx);
+     return;
+   }
+   auto freg = get_reg(m_func, allocs, ir_idx);
+   gen->ins(fmt::format("add r12, r10, {}", G(freg)));
+   gen->ins("blx r12");
++  returned_handle(gen, m_ret, allocs, ir_idx);
+ }
+ 
+ /////////////////////
+diff --git a/goalc/emitter/IGenARMv6Text.h b/goalc/emitter/IGenARMv6Text.h
+index 2e798c8a..bca8e517 100644
+--- a/goalc/emitter/IGenARMv6Text.h
++++ b/goalc/emitter/IGenARMv6Text.h
+@@ -87,6 +87,17 @@ class IGenARMv6Text {
+   int sp_adj = 0;             // bytes pushed inside a wide sequence
+   std::map<int, int> hi_off;
+   std::set<int> hi_signed;    // ids whose default extension is signed
++  // GOALC_WIDE_ARGS: a call passes and returns the low word only.
++  // handle_args: incoming arguments of type `handle`; the process id is
++  // read from the process slot when the function starts.
++  // pair_args, pair_return: the two tag indices that lookup-tag-idx hands
++  // to make-property-data go through the word pair gk_tag_pair.
++  // handle_returns: the same for a handle that a call returned.
++  std::set<int> handle_args;
++  std::set<int> handle_returns;
++  std::set<int> pair_args;
++  bool pair_return = false;
++  bool hi_audit = false;  // GOALC_HI_AUDIT: report high words a call or return drops
+   bool has_hi(int id) const { return hi_off.count(id) != 0; }
+   std::string hi_at(int id) const {
+     auto it = hi_off.find(id);

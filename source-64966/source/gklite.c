@@ -1340,6 +1340,11 @@ static bool blue_pickup_actor(uint32_t self)
     return eco&&kind>=GK_TYPE_OFF&&kind<GK_TYPE_OFF+GK_TYPE_COUNT*GK_TYPE_OBJSZ&&
            !((kind-GK_TYPE_OFF)%GK_TYPE_OBJSZ)&&type_is_a(kind,eco);
 }
+#if JAK_WIDE_ARGS
+/* lookup-tag-idx's two tag indices for make-property-data: a call returns
+ * and passes only the first (tools/wide-args, gkslice-wide.s). */
+uint32_t gk_tag_pair[2];
+#endif
 /* The process id that belongs in a handle whose upper word a call dropped:
  * that of the process its lower word points to. 0 when it points to none. */
 uint32_t gk_source_handle_pid(uint32_t slot)

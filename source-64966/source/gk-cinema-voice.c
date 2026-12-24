@@ -27,6 +27,7 @@ static struct {
 
 static bool guide_owned;
 static float guide_gain;
+static float movie_gain=0.78f;
 static void stop_ring(void)
 {
     if(!voice.cs_playing)return;
@@ -55,6 +56,20 @@ void gk_cinema_voice_exit(void)
     voice.backend=AUDIO_NONE;
     if(voice.samples)linearFree(voice.samples);
     voice.samples=NULL;
+}
+
+void gk_cinema_voice_volume(float gain)
+{
+    movie_gain=gain<0.f?0.f:gain>1.f?1.f:gain;
+    if(!voice.active||guide_owned||guide_gain==movie_gain)return;
+    guide_gain=movie_gain;
+    if(voice.backend==AUDIO_NDSP){
+        float mix[12]={guide_gain,guide_gain};
+        ndspChnSetMix(VOICE_CHANNEL,mix);
+    }else if(voice.cs_playing){
+        CSND_SetVol(voice.cs_channel,CSND_VOL(guide_gain,0.f),0);
+        csndExecCmds(false);
+    }
 }
 
 static bool voice_setup(void)
@@ -203,7 +218,7 @@ static void voice_start_impl(FILE *file,const char *stem,bool deferred,float gai
 
 void gk_cinema_voice_start(FILE *file,const char *stem)
 {
-    voice_start_impl(file,stem,false,0.78f);
+    voice_start_impl(file,stem,false,movie_gain);
 }
 
 /* An ordinary movie start/stop revokes guide ownership first. A delayed
@@ -235,7 +250,7 @@ bool gk_guide_voice_clock(uint32_t *ticks)
 
 void gk_cinema_voice_prepare(FILE *file,const char *stem)
 {
-    voice_start_impl(file,stem,true,0.78f);
+    voice_start_impl(file,stem,true,movie_gain);
 }
 
 bool gk_cinema_voice_play_prepared(void)

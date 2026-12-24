@@ -16,16 +16,31 @@
 
 #include "gk-cinema-voice.h"
 #include "gk-native-music-core.h"
+#ifndef JAK_SFX
+#define JAK_SFX 0
+#endif
+#if JAK_SFX
+#include "gk-native-sfx.h"
+#endif
 
 extern void gk_logf(const char *fmt, ...);
 
 enum {
     MUS_CHANNEL = 15,           /* cinema voice uses 0, effects 1..14 */
+#if JAK_SFX
+    /* Short buffers: an effect must sound with the picture (33 to 42 ms
+     * here against 100 for the music alone). Files are read on a thread of
+     * their own, so nothing keeps the mixer from its turn. */
+    MUS_BUFS = 5,
+    RING_BUFS = 24,
+    MUS_FRAMES = 400,
+#else
     MUS_BUFS = 4,
     RING_BUFS = 8,              /* CSND: a looping ring of this many buffers a side */
+    MUS_FRAMES = 1200,          /* 25 ms a buffer at 48 kHz */
+#endif
     RING_LEAD = 5,              /* kept this many buffers ahead of the hardware */
     CSND_OTHERS = 15,           /* the cinema voice and the 14 effect voices keep theirs */
-    MUS_FRAMES = 1200,          /* 25 ms a buffer at 48 kHz */
     VBLANK_SAMPLES = GK_MUS_RATE / 60,
     MAX_MUS = 6 * 1024 * 1024,
     TWEAKS = 32,
@@ -37,7 +52,7 @@ static struct {
     bool ready;                 /* the state below exists */
     bool setup, failed, quit;
     int output;                 /* GK_CINE_AUDIO_NDSP or _CSND */
-    Thread thread;
+    Thread thread, files;
     LightLock lock;
     ndspWaveBuf wave[MUS_BUFS];
     int16_t *pcm;               /* NDSP: MUS_BUFS stereo buffers; CSND: the left ring, then the right */
@@ -101,6 +116,10 @@ static void set_music_volume(void)
     const int32_t v = ((mus.music_vol * mus.fade) >> 16) * mus.tweak >> 7;
     gk_mus_set_master(&mus.player, 1, v);
     gk_mus_set_master(&mus.player, 2, v);
+#if JAK_SFX
+    static int32_t told = -1;
+    if (v != told) gk_native_sfx_music_volume(told = v);
+#endif
 }
 
 /* The vblank handler's fades, at 60 Hz of output time. */
@@ -116,12 +135,12 @@ static void vblank_step(void)
     set_music_volume();
 }
 
-static void render(int16_t *out, unsigned frames)
+static void render(int32_t *out, unsigned frames)
 {
     while (frames) {
         unsigned n = VBLANK_SAMPLES - mus.vblank_phase;
         if (n > frames) n = frames;
-        gk_mus_render(&mus.player, out, n);
+        gk_mus_mix(&mus.player, out, n);
         out += 2 * n;
         frames -= n;
         mus.vblank_phase += n;
@@ -133,17 +152,23 @@ static void render(int16_t *out, unsigned frames)
  * game's own calls never wait long for the lock. */
 static void render_buffer(int16_t *out)
 {
-    for (unsigned f = 0; f < MUS_FRAMES; f += GK_MUS_TICK_SAMPLES) {
-        LightLock_Lock(&mus.lock);
-        render(out + 2u * f, GK_MUS_TICK_SAMPLES);
-        LightLock_Unlock(&mus.lock);
-    }
     int peak = mus.out_peak;
     uint64_t energy = 0;
-    for (unsigned i = 0; i < 2u * MUS_FRAMES; ++i) {
-        const int v = out[i] < 0 ? -out[i] : out[i];
-        if (v > peak) peak = v;
-        energy += (uint64_t)((int64_t)v * v);
+    for (unsigned f = 0; f < MUS_FRAMES; f += GK_MUS_TICK_SAMPLES) {
+        static int32_t acc[2 * GK_MUS_TICK_SAMPLES];
+        memset(acc, 0, sizeof acc);
+        LightLock_Lock(&mus.lock);
+        render(acc, GK_MUS_TICK_SAMPLES);
+        LightLock_Unlock(&mus.lock);
+        for (unsigned i = 0; i < 2u * GK_MUS_TICK_SAMPLES; ++i) {
+            const int v = acc[i] < 0 ? -acc[i] : acc[i];
+            if (v > peak) peak = v;
+            energy += (uint64_t)((int64_t)v * v);
+        }
+#if JAK_SFX
+        gk_native_sfx_mix(acc, GK_MUS_TICK_SAMPLES);
+#endif
+        gk_mus_clip(out + 2u * f, acc, GK_MUS_TICK_SAMPLES);
     }
     LightLock_Lock(&mus.lock);
     mus.out_peak = peak;
@@ -202,12 +227,26 @@ static void mixer(void *arg)
 {
     (void)arg;
     while (!mus.quit) {
+#if !JAK_SFX
         change_music();
+#endif
         if (mus.output == GK_CINE_AUDIO_NDSP) feed_ndsp();
         else feed_csnd();
         svcSleepThread(4000000LL);
     }
 }
+
+#if JAK_SFX
+/* The files: music, sound banks and the voice stream. */
+static void read_files(void *arg)
+{
+    (void)arg;
+    while (!mus.quit) {
+        change_music();
+        if (!gk_native_sfx_files()) svcSleepThread(4000000LL);
+    }
+}
+#endif
 
 static void load_tweaks(void)
 {
@@ -326,6 +365,20 @@ static bool setup(void)
         gk_logf("MUSIC not played: mixer thread could not start");
         return false;
     }
+#if JAK_SFX
+    /* one step below the mixer, which must never wait for the card */
+    mus.files = threadCreate(read_files, NULL, 32 * 1024, mprio + 1, core, false);
+    if (!mus.files) mus.files = threadCreate(read_files, NULL, 32 * 1024, mprio + 1, -2, false);
+    if (!mus.files) {
+        mus.quit = true;
+        threadJoin(mus.thread, U64_MAX);
+        threadFree(mus.thread);
+        close_output();
+        mus.failed = true;
+        gk_logf("MUSIC not played: file thread could not start");
+        return false;
+    }
+#endif
     mus.setup = true;
     if (mus.output == GK_CINE_AUDIO_NDSP)
         gk_logf("MUSIC player ready: NDSP channel %d, 48 kHz, %d voices, mixer on core %d, volume 0x%lx", MUS_CHANNEL,
@@ -334,6 +387,12 @@ static bool setup(void)
         gk_logf("MUSIC player ready: CSND channels %u and %u, 48 kHz, %d voices, mixer on core %d, volume 0x%lx",
                 mus.cs_channel[0], mus.cs_channel[1], GK_MUS_VOICES, core, (unsigned long)mus.music_vol);
     return true;
+}
+
+bool gk_native_music_output(void)
+{
+    ready();
+    return setup();
 }
 
 static bool music_name(char dst[17], const uint8_t *src)
@@ -428,14 +487,18 @@ static void change_music(void)
     }
     LightLock_Unlock(&mus.lock);
     if (!load) return;
+#if !JAK_SFX
     if (mus.output == GK_CINE_AUDIO_CSND) {
         /* the rings go round unattended during the read: leave them silent */
         const size_t both = 2u * RING_BUFS * MUS_FRAMES * sizeof(int16_t);
         memset(mus.pcm, 0, both);
         CSND_FlushDataCache(mus.pcm, both);
     }
+#endif
     load_now(name);
+#if !JAK_SFX
     if (mus.output == GK_CINE_AUDIO_CSND) mus.cs_written = (csnd_cursor() / MUS_FRAMES + 2u) * MUS_FRAMES;
+#endif
 }
 
 static void player_call(const uint8_t *p, size_t len)
@@ -501,7 +564,8 @@ void gk_native_music_rpc(unsigned port, const void *bytes, size_t len)
                 memcpy(mus.pending, name, sizeof name);
                 mus.pending_load = true;
                 mus.pending_unload = false;
-            }
+            } else
+                gk_logf("MUSIC load without a usable name");
         } else {
             mus.pending_unload = true;
             mus.pending_load = false;
@@ -564,6 +628,10 @@ void gk_native_music_exit(void)
         mus.quit = true;
         threadJoin(mus.thread, U64_MAX);
         threadFree(mus.thread);
+#if JAK_SFX
+        threadJoin(mus.files, U64_MAX);
+        threadFree(mus.files);
+#endif
         close_output();
         free(mus.data);
     }

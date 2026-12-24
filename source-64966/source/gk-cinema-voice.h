@@ -15,6 +15,9 @@ bool gk_guide_voice_start(FILE *file,const char *stem,float gain);
 bool gk_guide_voice_clock(uint32_t *ticks);
 void gk_guide_voice_stop(void);
 void gk_cinema_voice_exit(void);
+/* The dialogue volume, 0..1, for the cinematic now speaking and the next
+ * ones (JAK_SFX; 0.78 until it is set, as before). */
+void gk_cinema_voice_volume(float gain);
 /* Actual speech clock, extended at the same rate through a silent authored tail. */
 bool gk_cinema_voice_clock(uint32_t *position);
 enum { GK_CINE_AUDIO_NONE,GK_CINE_AUDIO_NDSP,GK_CINE_AUDIO_CSND };

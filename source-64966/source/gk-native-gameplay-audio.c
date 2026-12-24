@@ -1,5 +1,9 @@
 /* Bounded, original gameplay effects and typed monaural loops. The cinematic ring owns
  * channel zero / its selected CSND channel and never mixes with this code. */
+#ifndef JAK_SFX
+#define JAK_SFX 0
+#endif
+#if !JAK_SFX /* else gk-native-sfx.c */
 #include "gk-native-gameplay-audio.h"
 #include "gk-native-sound-packet.h"
 #include "gk-native-sbk-meta.h"
@@ -440,3 +444,4 @@ void gk_native_sfx_exit(void){
     common_checked=false;
     clear_cache();
 }
+#endif /* !JAK_SFX */
