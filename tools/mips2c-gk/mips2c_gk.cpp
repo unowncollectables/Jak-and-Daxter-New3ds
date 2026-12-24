@@ -10,6 +10,7 @@
 #include <cstdio>
 #include "game/mips2c/mips2c_private.h"
 #include "game/kernel/jak1/kscheme.h"
+#include "sky_regs.h"
 
 extern "C" {
 extern uint8_t* gk_ee_base;
@@ -293,6 +294,7 @@ extern "C" uint32_t gk_m2c_dispatch(uint32_t index, const uint32_t* args, uint32
   child[depth] = 0;
   const u64 t0 = gk_m2c_ticks();
 #endif
+  gk_sky_regs_enter(g_funcs[index].exec, &ctx);
   const u64 r = g_funcs[index].exec(&ctx);
 #ifdef __arm__
   const u64 spent = gk_m2c_ticks() - t0;

@@ -10,12 +10,13 @@
  *
  * The GS draws those triangles in the PS2's 4:3 window. Here each vertex is
  * taken back to the direction it came from, with the game's own matrices:
- * render-sky-tri/quad put a vertex at x = cx / cw + hvdf.x, y = cy / cw +
+ * render-sky-tri/quad put a vertex at x = cx * Q + hvdf.x, y = cy * Q +
  * hvdf.y with Q = 1 / (cw * hmge.w), where (cx, cy, cw) are the x, y and w
  * rows of math-camera camera-temp applied to a direction (the sky's points
- * have w = 0). So cw is known up to one factor from Q, cx and cy follow,
- * and the inverse of those three rows gives the point, scaled the same way
- * for the three vertices of a triangle. Through the port's camera, the
+ * have w = 0). cx and cy are (x - hvdf.x) / Q and (y - hvdf.y) / Q, and cw is
+ * 1 / (Q * hmge.w): hmge.w is 1 / fog-slope, far from one and below zero, as
+ * cw is in front of the camera. The inverse of those three rows gives the
+ * point itself (tools/sky/check.sh). Through the port's camera, the
  * dome then fills the 3DS's wider view, and the texture coordinates keep
  * the game's own perspective. The guard band the game clips the sky to
  * (1024 pixels each side of the centre) is wider than the port's view, so
@@ -56,17 +57,18 @@ static void sky_gfx_init(void)
     gk_logf("SKY shader ready=1");
 }
 
-/* math-camera: camera-temp (layout 576), hvdf-off (736), trans (848); a
+/* math-camera: camera-temp (layout 576), hmge-scale (704), hvdf-off (736), trans (848); a
  * basic's fields sit 4 bytes before their layout offset. */
-typedef struct { double inv[3][3]; float hvx, hvy; } SkyCamera;
+typedef struct { double inv[3][3]; float hvx, hvy, hw; } SkyCamera;
 static bool sky_camera(SkyCamera *c)
 {
     static u32 cam_t;
     if (!cam_t) cam_t = gk_type_offset("math-camera");
     const u32 cam = gk_sym_value("*math-camera*");
     if (!cam_t || !source_vs_span(cam, 860u) || source_vs_word(cam - 4u) != cam_t) return false;
-    float v[4][4], hvdf[4], trans[4];
+    float v[4][4], hmge[4], hvdf[4], trans[4];
     memcpy(v, gk_ee_base + cam + 572u, sizeof v);
+    memcpy(hmge, gk_ee_base + cam + 700u, sizeof hmge);
     memcpy(hvdf, gk_ee_base + cam + 732u, sizeof hvdf);
     memcpy(trans, gk_ee_base + cam + 844u, sizeof trans);
     /* rows x, y, w of camera-temp as a 3x3 matrix on (x, y, z) */
@@ -88,17 +90,21 @@ static bool sky_camera(SkyCamera *c)
     if (!isfinite(hvdf[0]) || !isfinite(hvdf[1]) || !isfinite(trans[1])) return false;
     /* init-sky-regs: hvdf-off, with y 2049 above the ground plane and 2047
        below it */
+    if (!isfinite(hmge[3]) || hmge[3] == 0.f) return false;
+    c->hw = hmge[3];
     c->hvx = hvdf[0];
     c->hvy = trans[1] > 0.f ? 2049.f : 2047.f;
     return true;
 }
 
 /* A GS vertex of the sky back to its direction (game axes), with the
- * length its Q gives. */
-static bool sky_unproject(const SkyCamera *c, const gs_sky_vert *v, double out[3])
+ * length its Q gives. The one-colour polygons below the horizon have no
+ * texture and Q 0: their direction is all they need. */
+static bool sky_unproject(const SkyCamera *c, const gs_sky_vert *v, bool tme, double out[3])
 {
-    if (!(v->q > 0.f) || !isfinite(v->q) || !isfinite(v->x) || !isfinite(v->y)) return false;
-    const double cw = 1.0 / v->q, cx = (v->x - c->hvx) * cw, cy = (v->y - c->hvy) * cw;
+    const float q = tme || v->q != 0.f ? v->q : 1.f;
+    if (!(q > 0.f) || !isfinite(q) || !isfinite(v->x) || !isfinite(v->y)) return false;
+    const double iq = 1.0 / q, cw = iq / c->hw, cx = (v->x - c->hvx) * iq, cy = (v->y - c->hvy) * iq;
     for (int i = 0; i < 3; ++i) out[i] = c->inv[i][0] * cx + c->inv[i][1] * cy + c->inv[i][2] * cw;
     return isfinite(out[0]) && isfinite(out[1]) && isfinite(out[2]);
 }
@@ -191,7 +197,7 @@ static bool sky_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
         sky_stats.tris += gs_sky_tri_count;
         if (!gs_sky_tri_count) { sky_stats.empty++; sky_log(); return false; }
     }
-    SkyCamera cam = {{{0}}, 0.f, 0.f};
+    SkyCamera cam = {{{0}}, 0.f, 0.f, 0.f};
     if (mode == 1u && !sky_camera(&cam)) { sky_stats.no_camera++; sky_log(); return false; }
 
     const C3D_AttrInfo saved_attrs = *C3D_GetAttrInfo();
@@ -225,7 +231,7 @@ static bool sky_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
         bool ok = true;
         double len = 0.0;
         for (int k = 0; k < 3 && ok; ++k) {
-            ok = sky_unproject(&cam, &t->v[k], p[k]);
+            ok = sky_unproject(&cam, &t->v[k], t->tme, p[k]);
             const double l = sqrt(p[k][0] * p[k][0] + p[k][1] * p[k][1] + p[k][2] * p[k][2]);
             if (l > len) len = l;
         }
@@ -241,7 +247,8 @@ static bool sky_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
             if (!(c4[3] > 0.f)) front = false;
             o[k].p[0] = c4[0]; o[k].p[1] = c4[1]; o[k].p[2] = zmid * c4[3]; o[k].p[3] = c4[3];
             const gs_sky_vert *v = &t->v[k];
-            if (t->fst) {
+            if (!t->tme) o[k].t[0] = o[k].t[1] = 0.f;
+            else if (t->fst) {
                 const float tw = (float)(1u << ((t->tex0 >> 26) & 0xF)), th = (float)(1u << ((t->tex0 >> 30) & 0xF));
                 o[k].t[0] = ((float)v->u / 16.f) / tw;
                 o[k].t[1] = ((float)v->v / 16.f) / th;

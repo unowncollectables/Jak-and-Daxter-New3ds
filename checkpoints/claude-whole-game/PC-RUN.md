@@ -131,6 +131,10 @@ address the game uses moves, so `gkslice.s`, `gkslice-wide.s` and the level code
   to the final boss. Whether version 10 closes the last 2.0 for the first of them is in the script's last lines.
 - `tools/heap-spans/check.sh` runs newlib's own `malloc` over the two pieces under `qemu-arm`.
 
+**Sky after run 8's first builds** (`drawn=0 bad_vertex=80 behind=324`): make the mips2c library again (`tools/mips2c-gk/check.sh`; it
+changed), then build. Right is `SKY ... tris=` about 30 or more a dome frame, `drawn` equal to `tris`, `bad_vertex=0 behind=0`: a dome
+with colour changes, two moving cloud layers, and dark blue below the horizon. Still about 5 tris a frame means the old library.
+
 **Levels, opening and title in run 8.** None of this has run in the emulator yet.
 - Remake every level file first (`tools/bg3/make-bg3.sh`, no change to the script by hand any more): the loader refuses version 9 files, with `BG3 <level> rejected: unsupported version`; that line means a level file was not remade.
   Bring back its whole output: file sizes beside run 7's, and the last lines, whether each pair of levels fits. The picture is meant
