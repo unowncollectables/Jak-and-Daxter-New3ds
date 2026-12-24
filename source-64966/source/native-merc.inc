@@ -515,6 +515,57 @@ static void emerc_draw_queued(const C3D_Mtx *clip, const float persp[4][4])
     }
 }
 
+/* Every model the game asks for, once: a name no loaded level file holds, at
+ * its first request; the others at their tenth (the first may come before the
+ * actor's joints have run), with where its matrices put it and what was not
+ * drawn. A villager or enemy that is alive but unseen shows here which step
+ * lost it. */
+static bool merc_first_sight(const char *name, bool missing)
+{
+    static struct { u32 hash; u8 seen; } known[384];
+    static u32 count;
+    u32 h = missing ? 0x9e3779b9u : 2166136261u, i;
+    for (const char *p = name; *p; ++p) h = (h ^ (u8)*p) * 16777619u;
+    for (i = 0; i < count && known[i].hash != h; ++i) {}
+    if (i == count) {
+        if (count == sizeof known / sizeof *known) return false;
+        known[count++].hash = h;
+    }
+    const u8 when = missing ? 1u : 10u;
+    if (known[i].seen >= when) return false;
+    return ++known[i].seen == when;
+}
+static void merc_log_model(const Bg3MercRequest *req, const Bg3Level *L, const Bg3MercModel *m,
+                           const C3D_Mtx *clip, u32 bucket, u32 tris, u32 no_tex, u32 no_eye, u32 bad_bones)
+{
+    u32 bad = 0, zero = 0, ahead = 0, inside = 0;
+    float axis = 0.f, near_z = 1e30f;
+    for (u32 i = 0; i < req->num_mats; ++i) {
+        const u32 a = req->mat_addr[i];
+        float mm[4][4], cl[4], sum = 0.f;
+        if (!a || !source_vs_span(a, 112)) { bad++; continue; }
+        memcpy(mm, gk_ee_base + a, sizeof mm);
+        for (int k = 0; k < 16; ++k) sum += fabsf(mm[k >> 2][k & 3]);
+        if (!isfinite(sum)) { bad++; continue; }
+        if (sum == 0.f) { zero++; continue; }
+        for (int v = 0; v < 3; ++v)
+            axis = fmaxf(axis, sqrtf(mm[v][0] * mm[v][0] + mm[v][1] * mm[v][1] + mm[v][2] * mm[v][2]));
+        near_z = fminf(near_z, mm[3][2] / 4096.f);
+        for (int v = 0; v < 4; ++v)
+            cl[v] = clip->r[v].x * mm[3][0] + clip->r[v].y * mm[3][1] + clip->r[v].z * mm[3][2] + clip->r[v].w;
+        if (!(cl[3] > 0.f)) continue;
+        ahead++;
+        inside += fabsf(cl[0]) <= cl[3] && fabsf(cl[1]) <= cl[3];
+    }
+    gk_logf("MERC model %s from %s bucket=%lu mats=%lu bad=%lu zero=%lu ahead=%lu on_screen=%lu nearest %.1f m "
+            "largest axis %.2f effects=%lu/%u tris=%lu no_texture=%lu no_eye=%lu bad_bones=%lu%s",
+            req->name, L == &bg3_common ? "GAME" : "its level", (unsigned long)bucket, (unsigned long)req->num_mats,
+            (unsigned long)bad, (unsigned long)zero, (unsigned long)ahead, (unsigned long)inside, near_z, axis,
+            (unsigned long)m->num_effects, (unsigned)req->effect_count, (unsigned long)tris, (unsigned long)no_tex,
+            (unsigned long)no_eye, (unsigned long)bad_bones,
+            !req->enable_mask ? " all its effects go to the generic renderer" : tris ? "" : " NOTHING DRAWN");
+}
+
 /* Draw the merc requests of the last submitted frame that are in buckets
  * lo..hi. With JAK_SHADOW the frame is drawn in two parts, the shadow
  * bucket (47) between them, as the chain has it: the characters' own
@@ -617,6 +668,8 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
         if (!merc_find(req.name, &L, &m)) {
             merc_stats.missing_model++;
             snprintf(merc_stats.last_missing, sizeof merc_stats.last_missing, "%.63s", req.name);
+            if (merc_first_sight(req.name, true))
+                gk_logf("MERC model %s is in no loaded level file: its actor cannot be seen", req.name);
             continue;
         }
         memset(addr_by_slot, 0, sizeof addr_by_slot);
@@ -718,6 +771,7 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
         const Bg3MercDraw *D = BG3_AT(L->file, Bg3MercDraw, m->draws);
         merc_bind_verts(BG3_AT(L->file, u8, m->verts));
         bool any = false;
+        const u32 had[4] = {merc_stats.tris, merc_stats.skipped_anim, merc_stats.skipped_eye, merc_stats.bad_bones};
         for (u32 e = 0; e < m->num_effects && e < req.effect_count && e < 64; ++e) {
             if (!(req.enable_mask & (1ull << e))) continue;  /* mercneric draws it */
             const Bg3MercEffect *ef = E + e;
@@ -775,6 +829,10 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
             if (want_envmap) merc_queue_envmap(q, e, blerc_at);
         }
         merc_stats.drawn_models += any;
+        if (merc_first_sight(req.name, false))
+            merc_log_model(&req, L, m, &clip, gs_merc_reqs[q].bucket, merc_stats.tris - had[0],
+                           merc_stats.skipped_anim - had[1], merc_stats.skipped_eye - had[2],
+                           merc_stats.bad_bones - had[3]);
         hero_drawn |= is_hero && any;
     }
     /* *math-camera* perspective (four quadwords, 208 bytes before camera-rot),

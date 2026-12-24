@@ -1,5 +1,32 @@
 # PC run of the whole-game branch (Natespc, Azahar only)
 
+**Run 8 (being put together; not to be built yet).** Run 7 is still finishing on `0e4682f`. Pieces merged on
+`claude/jak-whole-game-renderer` for run 8 so far, each on top of the last; this list grows as the helpers' fixes arrive:
+
+| Merged in | From | What it changes | What to look for |
+|---|---|---|---|
+| `c402305` | levels `267e8fb` | with `JAK_BG3_BOTH`, Geyser Rock gives back its 3.4 MB of VRAM when it unloads; level changes wait for the GPU to finish | the Geyser Rock, Sandover, Beach and back check under "After run 7" below |
+| `8257cde`, `ba2ef5b` | level code `5a7528c` | log lines only | in Z1: `SOURCE level actor settled` (with any `ART NOT FOUND`), `SOURCE level actor gone after 90 frames`, `MERC model ...` (with any `NOTHING DRAWN`), `MERC model ... is in no loaded level file`; see `LEVEL-CODE-RUN.md` |
+| (this merge) | levels, `59e7fe7` to `54d25f1` | BG3 **version 10** (level files in pieces of about 512 KB, triangle strips, shared tables once), more textures to VRAM once there is room, menu text and HUD in place and kept, the sky no longer taken for an off-screen picture, letterbox to the screen's edges, `make-bg3.sh` builds with SDL set to console-only | see "Levels, opening and title in run 8" below |
+
+The builds and steps for run 8 are written here once the last piece is in.
+
+**Levels, opening and title in run 8.** None of this has run in the emulator yet.
+- Remake every level file first (`tools/bg3/make-bg3.sh`, no change to the script by hand any more): the loader refuses version 9 files.
+  Bring back its whole output: file sizes beside run 7's, and the last lines, whether each pair of levels fits. The picture is meant
+  to be the same as version 9's: the converter's own test compares every triangle.
+- Jungle (V, W, Z0, Z1): its ground is drawn; no `BG3 jungle` line says it found no block of memory.
+- New Game, Geyser Rock, Sandover, Beach (V and W): the Beach's ground shows, and `BG3 both` has no `is NOT drawn beside` for
+  Beach and Sandover. Count of textures in VRAM at Sandover: 40 of 667 in run 7 after Geyser Rock, 413 before it; look for the
+  line `more textures to VRAM`.
+- Opening (W): the credits and coloured puffs over black at the start, the letterbox at the top and bottom edges and across the
+  whole width, Sandover's sky, and Misty's shots. Sandover and Misty still don't fit together, so a wait remains at that cut;
+  `were read ahead, the rest now` says how much of Misty was ready.
+- Title (W): menu text that stays for a minute or more, and the logo, Jak and Daxter. In run 7 they were missing and the source
+  doesn't show why. Bring back every `MERC request frame=` and `JOINTS movie` line from the title: they name each model asked for,
+  the file that has it, and whether each was posed and drawn.
+- `DIRECT` lines: `window=512x224` and `no_tex=0`.
+
 **Run 7: build the branch head (the merge of the levels, pickups and music, and speed branches, after run 6) on
 `claude/jak-whole-game-renderer`, tree `source-64966`.** First remake every level file with the new converter
 (`tools/bg3/make-bg3.sh`, which passes `--report`): BG3 version 9 keeps the game's own texels unless two
