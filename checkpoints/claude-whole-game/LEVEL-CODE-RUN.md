@@ -24,6 +24,8 @@ console.
 | each level's pieces | `LEVELCODE <name> place=... ran`, no `FAILED` | |
 | the pages may run | `LEVELCODE loaded code runs: ... executable=emulator` (Azahar) or `executable=yes` (console), no `LEVELCODE REFUSED` | no crash at the first level load |
 | births | `SOURCE level actor born: <level> ... <type>`; `SOURCE actor type not in this build` should name no type of the level | Sandover: the farmer, the explorer, the yakows, the windmill. Beach: the mayor, the sculptor, the bird lady, the pelican, seagulls, crab, worm and puppy lurkers. Jungle: the fisherman, lurkers, elevators, mirrors |
+| each actor's art and state | `SOURCE level actor settled: <level> AID=... <type> state=... art=... at x y z particles=<group>`, 90 frames after its birth, four of a type at most. `ART NOT FOUND` means it can draw nothing | |
+| each model's draw | `MERC model <name> ... tris=... on_screen=...`, once a model. `is in no loaded level file`, `NOTHING DRAWN`, or `bad`, `zero`, `no_texture`, `no_eye` or `bad_bones` above 0 names the step that loses it | |
 | room on the level heap | no `FAILED at level heap` | |
 | cost | the frame times beside the build without it | |
 
@@ -56,3 +58,19 @@ New for this port: until now all game code was linked into the application
 Azahar does not have call 0x70 and runs code from any page, so a run there
 proves neither the permission nor the caches. Only a console can show
 `executable=yes`.
+
+## Run 7 (build Z1, Dec 23)
+
+All 183 files loaded, none failed or refused, and no actor type was missing at
+Geyser Rock, Sandover, the Beach or the Jungle.
+
+The small dark green shape in Sandover's sky is most likely one of the
+village's own butterflies (`group-village1-butterflies`, `village1-part.gc`),
+which `villagea-part`, a level type, now starts. Its colour in the pictures
+has almost no red and about half as much blue as green, which is how those
+butterflies are tinted (red 0, green random, blue 128 at least); they drop in
+from 14 to 17 m up; it moved between the two pictures; and it is about a
+metre across at the distance that suggests. It is not `evilplant`, whose place
+(`EVIL_POS` in main.c) is behind that camera, nor the 24 m `sagesail` beside
+it. The next run settles it: `SOURCE level actor settled` names the group and
+place of the first four spawners.

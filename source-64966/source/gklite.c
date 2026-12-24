@@ -1123,6 +1123,78 @@ uint32_t gk_source_training_water_logic_visible(uint32_t level, uint32_t link)
     return gk_training_water_logic_near(player,origin);
 }
 
+#if JAK_LEVEL_ACTORS
+/* A birth says only that the actor's initializer was called. Up to four of a
+ * type are looked at again 90 frames later: the state it settled in, its art
+ * (an actor whose art is not found waits in process-drawable-art-error, which
+ * draws nothing), its place, and for a particle spawner which group it runs. */
+static struct { uint32_t proc,pid,entity,level,kind,due; } source_watch[64];
+static uint32_t source_watch_frame;
+static void source_watch_actor(uint32_t kind,uint32_t proc,uint32_t entity,uint32_t level)
+{
+    static uint8_t seen[GK_TYPE_BOUND];
+    uint8_t *n=&seen[(kind-GK_TYPE_OFF)/GK_TYPE_OBJSZ];
+    if(*n>=4u)return;
+    for(unsigned i=0;i<64u;++i)if(!source_watch[i].proc){
+        ++*n;
+        source_watch[i].proc=proc;source_watch[i].pid=0;source_watch[i].entity=entity;
+        source_watch[i].level=level;source_watch[i].kind=kind;source_watch[i].due=source_watch_frame+90u;
+        return;
+    }
+}
+static const char *source_watch_string(uint32_t s,char out[48])
+{
+    const uint32_t n=source_actor_span(s,8)&&source_actor_word(s-4)==gk_type_offset("string")?source_actor_word(s):0;
+    out[0]=0;
+    if(n)snprintf(out,48,"%s",(const char*)gk_ee_base+s+4u);
+    return n?out:"none";
+}
+void gk_source_watch_step(void)
+{
+    ++source_watch_frame;
+    for(unsigned i=0;i<64u;++i){
+        const uint32_t p=source_watch[i].proc;
+        if(!p)continue;
+        const bool there=source_actor_span(p,160)&&source_actor_word(p-4)==source_watch[i].kind&&
+                         source_actor_word(p+48)==source_watch[i].entity;
+        if(!source_watch[i].pid){ /* the id is there once birth! has activated it */
+            source_watch[i].pid=there&&source_actor_word(p+36)?source_actor_word(p+36):1u;
+            continue;
+        }
+        if((int32_t)(source_watch_frame-source_watch[i].due)<0)continue;
+        source_watch[i].proc=0;
+        const char *type_name=source_actor_type_name(source_watch[i].kind),*level=gk_symbol_name(source_watch[i].level);
+        const unsigned long aid=source_actor_span(source_watch[i].entity,56)?source_actor_word(source_watch[i].entity+44):0;
+        if(!there||source_actor_word(p+36)!=source_watch[i].pid){
+            gk_logf("SOURCE level actor gone after 90 frames: %s AID=%lu %s",level,aid,type_name);
+            continue;
+        }
+        const uint32_t st=source_actor_word(p+52),root=source_actor_word(p+108),draw=source_actor_word(p+116),
+                       part=source_actor_word(p+148);
+        const char *state=source_actor_span(st,4)&&source_actor_word(st-4)==gk_type_offset("state")?
+            gk_symbol_name(source_actor_word(st)):"none";
+        char art[48],group[48];
+        const bool drawable=type_is_a(source_watch[i].kind,gk_type_offset("process-drawable"));
+        const bool drawn=drawable&&source_actor_span(draw,184)&&source_actor_word(draw-4)==gk_type_offset("draw-control");
+        const uint32_t ag=drawn?source_actor_word(draw+4):0;
+        float at[3]={0.f,0.f,0.f};
+        if(drawable&&source_actor_span(root,24))memcpy(at,gk_ee_base+root+12u,sizeof at);
+        /* the launch control's group is the one word near its start that is one */
+        uint32_t pg=0;
+        if(drawable&&source_actor_span(part,32))for(uint32_t o=8u;o<=16u&&!pg;o+=4u){
+            const uint32_t v=source_actor_word(part+o);
+            if(source_actor_span(v,16)&&source_actor_word(v-4)==gk_type_offset("sparticle-launch-group"))pg=v;
+        }
+        gk_logf("SOURCE level actor settled: %s AID=%lu %s state=%s art=%s status=%02x lod=%d at %.1f %.1f %.1f particles=%s%s",
+                level,aid,type_name,state,ag&&source_actor_span(ag,8)?source_watch_string(source_actor_word(ag+4),art):"none",
+                drawn?(unsigned)gk_ee_base[draw]:0u,drawn?(int)(int8_t)gk_ee_base[draw+58u]:-1,
+                (double)(at[0]/4096.f),(double)(at[1]/4096.f),(double)(at[2]/4096.f),
+                pg?source_watch_string(source_actor_word(pg+8),group):"none",
+                strstr(state,"art-error")?" ART NOT FOUND":"");
+    }
+}
+#endif
+
 uint32_t gk_source_training_valid_actor(uint32_t kind,uint32_t proc,uint32_t entity)
 {
 	const uint32_t process=gk_type_offset("process"),type=gk_type_offset("type");
@@ -1151,6 +1223,7 @@ uint32_t gk_source_training_valid_actor(uint32_t kind,uint32_t proc,uint32_t ent
 	{
 		const char *name=source_actor_word(entity+52)==kind?source_actor_initializer(kind):0;
 		if(!name)return 0;
+		source_watch_actor(kind,proc,entity,local);
 		static uint8_t seen[GK_TYPE_BOUND];
 		uint8_t *n=&seen[(kind-GK_TYPE_OFF)/GK_TYPE_OBJSZ];
 		if(*n<4u)
@@ -1171,7 +1244,11 @@ uint32_t gk_source_training_valid_actor(uint32_t kind,uint32_t proc,uint32_t ent
 	if(!init)return 0;
 #if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
 	/* Geyser Rock's own doors, pontoons and water, from its own file */
-	if(init>=GK_GLOBAL_OFF&&init<GK_LEVEL_CODE_OFF&&source_actor_initializer(kind))return 1;
+	if(init>=GK_GLOBAL_OFF&&init<GK_LEVEL_CODE_OFF&&source_actor_initializer(kind))
+	{
+		source_watch_actor(kind,proc,entity,local);
+		return 1;
+	}
 #endif
 	const uint32_t addr=(uint32_t)(uintptr_t)gk_ee_base+init;
 	const char prefix[]="(method init-from-entity! ";
