@@ -129,6 +129,14 @@ static uint32_t ocean_chain(float yaw, float pitch, uint32_t seed)
 	for (uint32_t i = 0; i < 192u * 11u; i++)
 	{
 		const uint32_t row = i / 64u, col = i % 64u;
+		if (!(i & 1u)) /* a vertex is its colour, then its normal */
+		{
+			oc_f(OC_VERTS + 16u * i, 60.f + 40.f * sinf(PI2 * (float)(col + seed) / 32.f));
+			oc_f(OC_VERTS + 16u * i + 4, 110.f + 30.f * cosf(PI2 * (float)(col + 3u * row) / 32.f));
+			oc_f(OC_VERTS + 16u * i + 8, 120.f);
+			oc_f(OC_VERTS + 16u * i + 12, 90.f + 30.f * sinf(PI2 * (float)row / 11.f));
+			continue;
+		}
 		oc_f(OC_VERTS + 16u * i, 0.2f * sinf(PI2 * (float)(col + seed) / 32.f));
 		oc_f(OC_VERTS + 16u * i + 4, 0.95f);
 		oc_f(OC_VERTS + 16u * i + 8, 0.2f * cosf(PI2 * (float)row / 11.f));
