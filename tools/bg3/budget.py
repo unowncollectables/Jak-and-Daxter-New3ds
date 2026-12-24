@@ -12,15 +12,18 @@ bytes of the game's own textures, and the least the converter can bring those
 to). The pairs are the ones the game draws
 together, from its own level tables: every load boundary
 (load-boundary-data.gc), every continue point that displays both its levels
-(level-info.gc), and the title over Sandover (title-obs.gc). Beside Geyser
+(level-info.gc), the title over Sandover (title-obs.gc), the opening. Beside Geyser
 Rock and Misty Island, Sandover is held but not drawn ("special"), so those
-three do not limit each other; the opening shows Sandover and Misty at once
-for its Misty shots, and there the port draws the one the camera is in.
+three do not limit each other in play; the opening shows Sandover and Misty at
+once for its Misty shots, so those two are a pair as well.
 
 FREE_MB (default 58, in MiB) is the linear memory free for levels: what the
 game logs as linear_free after GAME.bg3, 60,507,776 bytes = 57.7 MiB in run 6
 with JAK_LINEAR_EXTRA_MB=8, so 59.7 with the 10 that the builds with
 JAK_BG3_BOTH use, less about 1.5 for what else is allocated on the way.
+A build with JAK_ARENA_HEAP=1 has 14,024,704 bytes (13.4 MiB) more: FREE_MB=71
+for its files. Files made for 71 suit only such a build; files made for 58 work
+in it too, with some pairs refused that 71 would have made fit.
 native-bg3.inc keeps 12 MiB clear after the first level's file and 6 MiB after
 the second's; the colours of the first are allocated before the second loads.
 """
@@ -42,7 +45,8 @@ for a, b in re.findall(r":lev0 '([\w-]+)\s+:disp0 'display\s+:lev1 '([\w-]+)\s+:
 for a, b in re.findall(r"\(load ([\w-]+) ([\w-]+)\)", open(gc + 'load-boundary-data.gc').read()):
     pairs.add(frozenset((a, b)))
 pairs.add(frozenset(('title', 'village1')))
-if len(pairs) < 19: sys.exit('budget.py: the level tables were not read')
+pairs.add(frozenset(('misty', 'village1')))  # the opening
+if len(pairs) < 20: sys.exit('budget.py: the level tables were not read')
 pairs = sorted(tuple(sorted(p)) for p in pairs if len(p) == 2 and p <= set(level))
 
 # With JAK_BG3_BOTH native-bg3.inc keeps textures in VRAM too: 6 MiB less the

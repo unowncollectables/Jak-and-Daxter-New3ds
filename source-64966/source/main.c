@@ -206,6 +206,10 @@
 #include "bottomui.h"  // Build 45: shared bottom-screen UI
 #include "gk-native-options.h"
 #include "gklite_dgo.h" // Build 69: DGO load+link (kernel-defs load externs)
+#if defined(JAK_ARENA_HEAP) && JAK_ARENA_HEAP
+#include "gk-heap-spans.h"
+static gk_heap_spans c_heap_spans; /* what malloc may use, set before it starts */
+#endif
 #include "witness_jak.h" // Build 69: THE WITNESS client (C side)
 
 // Build 16: THE RE-ISSUE + ROCK VILLAGE GETS ITS PEOPLE. Two payloads.
@@ -12020,6 +12024,7 @@ static void gameBoot(void)
 	bottomUiSetStatus("DGO-LOAD");
 	bootProgressDebug(0.95f);
 	gk_dgo_arena_init();
+#if !defined(JAK_ARENA_HEAP) || !JAK_ARENA_HEAP
 	gk_dgo_result dgo_res;
 	int dgo_rc = gk_dgo_load_c("TITLE.DGO",
 		GK_DGO_FLAG_OUTPUT_LOAD | GK_DGO_FLAG_OUTPUT_LOAD_TRUE, &dgo_res);
@@ -12030,7 +12035,19 @@ static void gameBoot(void)
 		(unsigned long)gk_dgo_arena_heap()->current);
 	logLine(buf);
 	logFlush();
+#endif
 	int have_dloop = gk_func_value("display-loop") != 0;
+#if defined(JAK_ARENA_HEAP) && JAK_ARENA_HEAP
+	/* The link tests below are the port's own and nothing reads what they
+	 * leave; the game loads TITLE, VI1 and INT itself, into its level heaps.
+	 * The C heap has the memory they filled. */
+	logLine("BOOT dgo link tests left out: their memory is the C heap's (JAK_ARENA_HEAP)\n");
+	logLine(have_play && have_dloop
+		? "BOOT verdict=DISPLAY-LOOP-LINKED (play + display-loop linked; neither called)\n"
+		: "BOOT verdict=NEED-PLAY\n");
+	JakWitnessBootVerdict(have_play && have_dloop ? JAK_VERDICT_DISPLAY_LINKED : JAK_VERDICT_NEED_PLAY);
+	logFlush();
+#else
 	if (dgo_rc == 0 && dgo_res.linked == 13 && dgo_res.partial == 0)
 	{
 		logLine("BOOT verdict=DGO-LINKED (TITLE.DGO loaded+linked; play + display-loop linked; neither called)\n");
@@ -12098,6 +12115,7 @@ static void gameBoot(void)
 		logLine(ibuf);
 		logFlush();
 	}
+#endif
 	/* Build 84 lane 7 B-2 (restored in attempt 12; the attempt-9
 	 * B83 splice had reverted this paint): the boot ladder's tail
 	 * is the title load, not the stale "Need play" stage. */
@@ -13446,6 +13464,23 @@ extern u32 __ctru_heap_size;
 extern u32 __ctru_linear_heap_size;
 extern void __real___system_allocateHeaps(void);
 static u32 pin_remaining = 0, pin_heap = 0, pin_linear = 0;
+#if defined(JAK_ARENA_HEAP) && JAK_ARENA_HEAP
+/* The game's block lies at the start of the app heap, and malloc takes the
+ * unused part of its DGO arena first and the span above it second
+ * (gk-heap-spans.h); the app heap gives that much to the linear heap. */
+extern u32 __ctru_heap;
+extern char *fake_heap_start, *fake_heap_end;
+struct _reent;
+unsigned char* gk_ee_reserved = NULL;
+static u32 c_heap_calls = 0;
+void* __wrap__sbrk_r(struct _reent* r, ptrdiff_t incr);
+void* __wrap__sbrk_r(struct _reent* r, ptrdiff_t incr)
+{
+	(void)r;
+	++c_heap_calls;
+	return gk_spans_sbrk(&c_heap_spans, incr); /* malloc reads -1 as no memory */
+}
+#endif
 void __wrap___system_allocateHeaps(void)
 {
 	Handle rl = 0;
@@ -13489,12 +13524,29 @@ void __wrap___system_allocateHeaps(void)
 			lin += (uint32_t)JAK_LINEAR_EXTRA_MB << 20;
 		}
 #endif
+#if defined(JAK_ARENA_HEAP) && JAK_ARENA_HEAP
+		if (hp >= (80u << 20))
+		{
+			hp -= GK_ARENA_HOLE_END - GK_ARENA_HOLE_OFF;
+			lin += GK_ARENA_HOLE_END - GK_ARENA_HOLE_OFF;
+		}
+#endif
 		__ctru_heap_size = hp;
 		__ctru_linear_heap_size = lin;
 	}
 	pin_heap = __ctru_heap_size;
 	pin_linear = __ctru_linear_heap_size;
 	__real___system_allocateHeaps();
+#if defined(JAK_ARENA_HEAP) && JAK_ARENA_HEAP
+	/* The span above the block is also what the library's own sbrk would use,
+	 * so malloc cannot reach the game's block whichever of the two it calls. */
+	gk_ee_reserved = (unsigned char*)(uintptr_t)__ctru_heap;
+	fake_heap_start = (char*)(uintptr_t)(__ctru_heap + GK_EE_SIZE);
+	fake_heap_end = (char*)(uintptr_t)(__ctru_heap + __ctru_heap_size);
+	if (__ctru_heap_size < GK_EE_SIZE + (2u << 20)) svcBreak(USERBREAK_PANIC);
+	gk_spans_init(&c_heap_spans, __ctru_heap + GK_ARENA_HOLE_OFF, __ctru_heap + GK_ARENA_HOLE_END,
+	              __ctru_heap + GK_EE_SIZE, __ctru_heap + __ctru_heap_size);
+#endif
 }
 
 int main()
@@ -13584,6 +13636,14 @@ int main()
 			(unsigned long)(pin_remaining - (32u << 20)),
 			(unsigned long)(32u << 20));
 		logLine(buf);
+#if defined(JAK_ARENA_HEAP) && JAK_ARENA_HEAP
+		snprintf(buf, sizeof(buf),
+			"HEAPSPANS game block=0x%lx malloc has 0x%lx..0x%lx then 0x%lx..0x%lx, asked %lu times, %lu bytes so far (JAK_ARENA_HEAP)\n",
+			(unsigned long)(uintptr_t)gk_ee_reserved, (unsigned long)c_heap_spans.lo[0], (unsigned long)c_heap_spans.hi[0],
+			(unsigned long)c_heap_spans.lo[1], (unsigned long)c_heap_spans.hi[1],
+			(unsigned long)c_heap_calls, (unsigned long)gk_spans_used(&c_heap_spans));
+		logLine(buf);
+#endif
 #if JAK_NATIVE_D24
 		logLine(boot_target&&boot_target->frameBuf.depthFmt==GPU_RB_DEPTH24 ?
 		    "PICA top target D24 (no stencil)\n" : "PICA top target stock depth fallback\n");

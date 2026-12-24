@@ -58,6 +58,37 @@ without placing Jak by hand, and close pictures of Jak's and Daxter's faces and 
   tasks are done; the eco vent is named `eco` and `ecovent` in the level files (Geyser Rock's is 17716), and with `JAK_WIDE_ARGS`
   touching it should give sparks and eco; the game mutes its own music in the opening, so silence there is right.
 
+**Room for two large neighbouring levels: `JAK_ARENA_HEAP=1` (off; not needed for run 8's eight builds, a ninth when there is time).**
+At start-up the port loaded and linked TITLE.DGO, VI1.DGO and INT.DGO as tests of its own and never used them again: 14.2 MB of the
+game's 64 MiB block. The game loads those files itself, into its own level heaps. With the switch the tests are left out, the
+port's `malloc` uses that memory first, and the linear heap, where the level files go, gets 14,024,704 bytes (13.4 MiB) more. No
+address the game uses moves, so `gkslice.s`, `gkslice-wide.s` and the level code files stay as they are.
+- Build A9: W + `JAK_ARENA_HEAP=1` (it needs nothing else). Level files for it: `FREE_MB=71 OUT=<another folder> sh tools/bg3/make-bg3.sh`
+  with the same `WORK`; bring back the last lines, one for each pair of levels.
+- First lines to look for: `HEAPSPANS game block=... malloc has ... asked N times` (N above 0; at 0 this toolchain's `malloc` does not
+  go through `_sbrk_r` and the build is no use), `HEAPGRANT ... linear=` 14,024,704 above W's, `BOOT dgo link tests left out`,
+  `DGO verdict ART.CGO` and `COMMON.CGO` with `miss=0` and their `heap_cur=` (must stay below 0x3080000).
+- Then New Game (the opening with Misty and Sandover), Sandover and Jungle: no `is NOT drawn beside`; every `BG3 memory` line, whose
+  `never_used` and `free_in_arena` say how much `malloc` has left (`span=1` once it is past the first piece).
+- What fits by run 7's file sizes (version 9; version 10 is smaller by an amount only the PC's files show), in MiB:
+
+| Pair | Too much before | With the switch, the game's own textures | With the smallest textures the converter allows |
+|---|---|---|---|
+| Sandover + Misty (opening) | 13.0 | fits, 0.3 to spare | fits |
+| Jungle + Sandover | 10.3 | fits, 3.1 to spare | fits |
+| Lava Tube + Volcanic Crater | 7.5 | fits, 5.9 to spare | fits |
+| Boggy Swamp + Rock Village | 8.5 | fits, 4.9 to spare | fits |
+| Lost Precursor City + Rock Village | 11.9 | fits, 1.5 to spare | fits |
+| Mountain Pass + Volcanic Crater | 14.8 | 1.4 too much | fits |
+| Precursor Basin + Rock Village | 16.6 | 3.2 too much | fits, 0.2 to spare |
+| Mountain Pass + Rock Village | 21.8 | 8.4 too much | fits, 2.3 to spare |
+| Citadel + final boss | 17.4 | 4.0 too much | 2.0 too much |
+| Citadel + Lava Tube | 34.7 | 21.3 too much | 17.3 too much |
+
+  The two Citadel pairs are drawn together in the game: at the Citadel's entrance (`citadel-entrance`, `lavatube-end`) and on the lift
+  to the final boss. Whether version 10 closes the last 2.0 for the first of them is in the script's last lines.
+- `tools/heap-spans/check.sh` runs newlib's own `malloc` over the two pieces under `qemu-arm`.
+
 **Levels, opening and title in run 8.** None of this has run in the emulator yet.
 - Remake every level file first (`tools/bg3/make-bg3.sh`, no change to the script by hand any more): the loader refuses version 9 files, with `BG3 <level> rejected: unsupported version`; that line means a level file was not remade.
   Bring back its whole output: file sizes beside run 7's, and the last lines, whether each pair of levels fits. The picture is meant

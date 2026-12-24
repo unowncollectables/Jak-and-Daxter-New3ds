@@ -1619,6 +1619,13 @@ _Static_assert(GK_SYMTAB_END + GK_SYMSTR_DELTA <= GK_POOL_OFF, "symbol-name tabl
  * global heap, inside neither (PR #2 fix f, adopted). */
 _Static_assert(GK_STACK_OFF + GK_MAX_PROCS * GK_STACK_SIZE <= GK_CATCH_OFF, "stacks overlap catch frames");
 _Static_assert(GK_CATCH_OFF + GK_MAX_PROCS * GK_CATCH_PER_PROC <= GK_GLOBAL_OFF, "catch frames overlap global heap");
+#if defined(JAK_ARENA_HEAP) && JAK_ARENA_HEAP
+_Static_assert(GK_GLOBAL_OFF + GK_GLOBAL_SIZE + 3132112u + 191856u + 64u * 1024u <= GK_ARENA_HOLE_OFF, "ART.CGO and COMMON.CGO fit below the C heap's part");
+_Static_assert(GK_ARENA_HOLE_END <= GK_SCRATCH_OFF && !((GK_ARENA_HOLE_OFF | GK_ARENA_HOLE_END) & 0xfffu), "the C heap's part ends below the scratchpad, on whole pages");
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+_Static_assert(GK_ARENA_HOLE_END <= GK_LEVEL_CODE_OFF, "the C heap's part ends below the level code's symbols");
+#endif
+#endif
 /* Build 66: fixup word index is u32 (manifest), no 256 KiB cap */
 
 /* Build 77: #f and #t live at fixed symbol-table slots (st, st+8) and are
@@ -4414,7 +4421,11 @@ void gk_init(void)
     prepare_name_indexes();
 	if (!gk_ee_base)
 	{
+#if defined(JAK_ARENA_HEAP) && JAK_ARENA_HEAP
+		gk_ee_base = gk_ee_reserved;
+#else
 		gk_ee_base = (unsigned char*)memalign(4096, GK_EE_SIZE);
+#endif
 		if (!gk_ee_base)
 		{
 			gk_logf("GK init FAIL: EE block alloc (%lu bytes) from the app heap",
@@ -4424,7 +4435,12 @@ void gk_init(void)
 		gk_logf("GK init EE block %lu bytes at %p (app heap)",
 		        (unsigned long)GK_EE_SIZE, (void*)gk_ee_base);
 	}
+#if defined(JAK_ARENA_HEAP) && JAK_ARENA_HEAP
+	memset(gk_ee_base, 0, GK_ARENA_HOLE_OFF); /* the hole is the C heap's */
+	memset(gk_ee_base + GK_ARENA_HOLE_END, 0, GK_EE_SIZE - GK_ARENA_HOLE_END);
+#else
 	memset(gk_ee_base, 0, GK_EE_SIZE);
+#endif
 	memset(procs, 0, sizeof(procs));
 	cur_proc = NULL;
 	stat_suspends = stat_throws = stat_exits = stat_catch_hits = 0;

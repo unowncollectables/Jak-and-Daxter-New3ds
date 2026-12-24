@@ -390,10 +390,21 @@ static void bg3_log_heaps(const char *what)
 {
     extern u32 __ctru_heap_size;
     const struct mallinfo mi = mallinfo();
+#if defined(JAK_ARENA_HEAP) && JAK_ARENA_HEAP
+    /* malloc's own figures count the game's memory between its two spans
+     * once it is in the second, so the spans' are used; the game's block is
+     * counted in, as the lines of the other builds have it. */
+    const unsigned long block = GK_EE_SIZE - (GK_ARENA_HOLE_END - GK_ARENA_HOLE_OFF);
+    gk_logf("BG3 memory %s: linear_free=%lu heap=%lu arena=%lu in_use=%lu free_in_arena=%lu never_used=%lu span=%d",
+            what, (unsigned long)linearSpaceFree(), (unsigned long)__ctru_heap_size,
+            block + (unsigned long)gk_spans_used(&c_heap_spans), block + (unsigned long)(mi.uordblks - c_heap_spans.gap),
+            (unsigned long)mi.fordblks, (unsigned long)gk_spans_untouched(&c_heap_spans), c_heap_spans.span);
+#else
     gk_logf("BG3 memory %s: linear_free=%lu heap=%lu arena=%lu in_use=%lu free_in_arena=%lu never_used=%lu",
             what, (unsigned long)linearSpaceFree(), (unsigned long)__ctru_heap_size,
             (unsigned long)mi.arena, (unsigned long)mi.uordblks, (unsigned long)mi.fordblks,
             (unsigned long)(__ctru_heap_size > mi.arena ? __ctru_heap_size - mi.arena : 0u));
+#endif
 }
 
 #ifndef JAK_BG3_PREFETCH
