@@ -1,5 +1,15 @@
 # PC run of the whole-game branch (Natespc, Azahar only)
 
+**Run 8 (being put together; not to be built yet).** Run 7 is still finishing on `0e4682f`. Pieces merged on
+`claude/jak-whole-game-renderer` for run 8 so far, each on top of the last; this list grows as the helpers' fixes arrive:
+
+| Merged in | From | What it changes | What to look for |
+|---|---|---|---|
+| `c402305` | levels `267e8fb` | with `JAK_BG3_BOTH`, Geyser Rock gives back its 3.4 MB of VRAM when it unloads; level changes wait for the GPU to finish | the Geyser Rock, Sandover, Beach and back check under "After run 7" below |
+| `8257cde`, `ba2ef5b` | level code `5a7528c` | log lines only | in Z1: `SOURCE level actor settled` (with any `ART NOT FOUND`), `SOURCE level actor gone after 90 frames`, `MERC model ...` (with any `NOTHING DRAWN`), `MERC model ... is in no loaded level file`; see `LEVEL-CODE-RUN.md` |
+
+The builds and steps for run 8 are written here once the last piece is in.
+
 **Run 7: build the branch head (the merge of the levels, pickups and music, and speed branches, after run 6) on
 `claude/jak-whole-game-renderer`, tree `source-64966`.** First remake every level file with the new converter
 (`tools/bg3/make-bg3.sh`, which passes `--report`): BG3 version 9 keeps the game's own texels unless two
