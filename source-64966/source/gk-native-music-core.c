@@ -84,15 +84,24 @@ static const uint8_t *seg_block(const GkMusBank *b, unsigned seg)
 /* The SPU2's pitch for `note` + `fine`/128 on a sample recorded at
  * `center_note` + `center_fine`/128 (the library adds the centre's fine
  * tune): 4096 is the sample's own rate at 48 kHz. A non-negative centre
- * marks a PS1-rate (44.1 kHz) sample. */
+ * marks a PS1-rate (44.1 kHz) sample. In whole numbers, with the PS2 sound
+ * library's own rounding: a twelfth of an octave times a 1536th of one. */
 uint16_t gk_mus_note_pitch(int center_note, int center_fine, int note, int fine)
 {
-    bool ps1 = center_note >= 0;
+    static uint16_t semi[12], cent[128];
+    if (!cent[0]) {
+        for (int i = 0; i < 12; ++i) semi[i] = (uint16_t)(32768.0 * exp2(i / 12.0));
+        for (int i = 127; i >= 0; --i) cent[i] = (uint16_t)(32768.0 * exp2(i / 1536.0));
+    }
+    const bool ps1 = center_note >= 0;
     if (!ps1) center_note = -center_note;
-    const double semis = (double)(note - center_note) + (double)(fine + (uint8_t)center_fine) / 128.0;
-    double p = 4096.0 * exp2(semis / 12.0);
-    if (p > 65535.0) p = 65535.0;
-    uint32_t v = (uint32_t)p;
+    note = (uint16_t)note; /* as the library takes it: a note below 0 wraps */
+    const int at = (note - center_note) * 128 + fine + (uint8_t)center_fine;
+    const int oct = at >= 0 ? at / 1536 : -((1535 - at) / 1536), in = at - oct * 1536;
+    uint32_t v = (uint32_t)semi[in / 128] * cent[in % 128] >> 16;
+    const int down = 2 - oct;
+    if (down > 16) v = 0;
+    else if (down > 0) v = (v + (1u << (down - 1))) >> down;
     if (ps1) v = 44100u * v / 48000u;
     return (uint16_t)v;
 }
@@ -161,7 +170,7 @@ static void voice_apply_volume(GkMusPlayer *p, GkMusVoice *v)
     v->vol_r = (int32_t)((int16_t)r >> 1) << 1;
 }
 
-static uint16_t voice_pitch(const GkMusVoice *v)
+uint16_t gk_mus_voice_pitch(const GkMusVoice *v)
 {
     const int base = (v->note << 7) + v->pmod;
     int n;
@@ -246,21 +255,21 @@ static void voice_block(GkMusVoice *v)
     v->nib = 0;
 }
 
-static void voice_off(GkMusVoice *v)
+void gk_mus_voice_off(GkMusVoice *v)
 {
     v->on = false;
     v->env.phase = 0;
     v->env.level = 0;
 }
 
-static int16_t voice_decode(GkMusPlayer *p, GkMusVoice *v)
+static int16_t voice_decode(GkMusVoice *v, uint32_t *errors)
 {
     const uint8_t d = v->block[2 + (v->nib >> 1)];
     const int nib = (v->nib & 1u) ? d >> 4 : d & 15;
     int shift = v->header & 15;
     if (shift > 12) shift = 9;
     unsigned filt = v->header >> 4;
-    if (filt > 4u) { filt = 0; p->stats.decode_errors++; }
+    if (filt > 4u) { filt = 0; ++*errors; }
     int32_t s = (int32_t)(int16_t)(uint16_t)(nib << 12) >> shift;
     s += (v->h1 * adpcm_f[filt][0] + v->h2 * adpcm_f[filt][1] + 32) >> 6;
     if (s > 32767) s = 32767;
@@ -270,15 +279,66 @@ static int16_t voice_decode(GkMusPlayer *p, GkMusVoice *v)
     if (++v->nib == 28u) {
         if (v->flags & 1u) {
             v->block = v->loop;
-            if (!(v->flags & 2u)) voice_off(v);
+            if (!(v->flags & 2u)) gk_mus_voice_off(v);
         } else
             v->block += 16;
         if (v->on) {
-            if (v->block + 16 > v->tone.sample_end) { voice_off(v); p->stats.decode_errors++; }
+            if (v->block + 16 > v->tone.sample_end) { gk_mus_voice_off(v); ++*errors; }
             else voice_block(v);
         }
     }
     return (int16_t)s;
+}
+
+/* From the start of its sample, with a fresh envelope. */
+void gk_mus_voice_key_on(GkMusVoice *v)
+{
+    v->on = true;
+    v->block = v->loop = v->tone.sample;
+    voice_block(v);
+    v->env.phase = 1;
+    env_phase(&v->env, v->tone.adsr1, v->tone.adsr2);
+}
+
+/* Adds n stereo frames of one voice to acc. Returns the frame it ended on,
+ * or n. */
+unsigned gk_mus_voice_mix(GkMusVoice *v, int32_t *acc, unsigned n, uint32_t *errors)
+{
+    const uint32_t step = v->pitch > 0x3fffu ? 0x3fffu : v->pitch;
+    const bool heard = !v->paused && (v->vol_l || v->vol_r);
+    for (unsigned f = 0; f < n; ++f) {
+        /* The SPU reads 16 to 19 samples ahead of what it plays, four at a
+         * time, and a sample that ends (rather than repeats) goes quiet when
+         * the reading gets there. */
+        if (v->ahead < 16) {
+            v->ahead += 4;
+            if ((v->flags & 3u) == 1u && v->nib + (unsigned)v->ahead >= 28u) { gk_mus_voice_off(v); return f; }
+        }
+        if (heard) {
+            /* 4-point cubic (Catmull-Rom) between ring[1] and ring[2] */
+            const float a = v->ring[0], b = v->ring[1], c = v->ring[2], d = v->ring[3];
+            const float t = (float)v->frac * (1.f / 4096.f);
+            const float fs = b + 0.5f * t * (c - a + t * (2.f * a - 5.f * b + 4.f * c - d + t * (3.f * (b - c) + d - a)));
+            int32_t s = (int32_t)(fs >= 0.f ? fs + 0.5f : fs - 0.5f);
+            if (s > 32767) s = 32767;
+            if (s < -32768) s = -32768;
+            s = s * v->env.level >> 15;
+            acc[2 * f] += s * v->vol_l >> 15;
+            acc[2 * f + 1] += s * v->vol_r >> 15;
+        }
+        if (!v->paused) {
+            v->frac += step;
+            while (v->frac >= 4096u && v->on) {
+                v->frac -= 4096u;
+                v->ahead--;
+                const int16_t s = voice_decode(v, errors);
+                v->ring[0] = v->ring[1]; v->ring[1] = v->ring[2]; v->ring[2] = v->ring[3]; v->ring[3] = s;
+            }
+        }
+        env_run(&v->env, v->tone.adsr1, v->tone.adsr2);
+        if (!v->env.phase) { v->on = false; return f; }
+    }
+    return n;
 }
 
 static GkMusVoice *voice_alloc(GkMusPlayer *p, int priority)
@@ -306,21 +366,15 @@ static GkMusVoice *voice_alloc(GkMusPlayer *p, int priority)
 
 /* ---- the sequencer -------------------------------------------------- */
 
-static bool tone_at(const GkMusBank *b, unsigned prog, unsigned i, GkMusTone *t)
+/* A 24-byte tone record, the same in the music's and the effects' banks;
+ * the program's volume and pan are the caller's. */
+bool gk_mus_tone_read(const uint8_t *tn, const uint8_t *samples, size_t samples_size, GkMusTone *t)
 {
-    const uint8_t *pr = b->bank + b->first_prog + 8u * prog;
-    const unsigned n = (unsigned)(int8_t)pr[0];
-    if (i >= n) return false;
-    const uint32_t first = rd32(pr + 4) + 24u * i;
-    if (!span(b->bank_size, first, 24u)) return false;
-    const uint8_t *tn = b->bank + first;
     const uint32_t so = rd32(tn + 16);
-    if (!span(b->samples_size, so, 16u)) return false;
+    if (!span(samples_size, so, 16u)) return false;
     t->tone = tn;
-    t->sample = b->samples + so;
-    t->sample_end = b->samples + b->samples_size;
-    t->prog_vol = (int8_t)pr[1];
-    t->prog_pan = (int16_t)rd16(pr + 2);
+    t->sample = samples + so;
+    t->sample_end = samples + samples_size;
     t->priority = (int8_t)tn[0];
     t->tone_vol = (int8_t)tn[1];
     t->center_note = (int8_t)tn[2];
@@ -330,6 +384,19 @@ static bool tone_at(const GkMusBank *b, unsigned prog, unsigned i, GkMusTone *t)
     t->pb_high = (int8_t)tn[9];
     t->adsr1 = rd16(tn + 10);
     t->adsr2 = rd16(tn + 12);
+    return true;
+}
+
+static bool tone_at(const GkMusBank *b, unsigned prog, unsigned i, GkMusTone *t)
+{
+    const uint8_t *pr = b->bank + b->first_prog + 8u * prog;
+    const unsigned n = (unsigned)(int8_t)pr[0];
+    if (i >= n) return false;
+    const uint32_t first = rd32(pr + 4) + 24u * i;
+    if (!span(b->bank_size, first, 24u) || !gk_mus_tone_read(b->bank + first, b->samples, b->samples_size, t))
+        return false;
+    t->prog_vol = (int8_t)pr[1];
+    t->prog_pan = (int16_t)rd16(pr + 2);
     return true;
 }
 
@@ -378,11 +445,8 @@ static void note_on(GkMusPlayer *p, int ti, uint8_t ch, uint8_t note, uint8_t ve
         v->bend = t->bend[ch];
         v->pmod = 0;
         voice_volume(p, v);
-        v->pitch = voice_pitch(v);
-        v->block = v->loop = tone.sample;
-        voice_block(v);
-        v->env.phase = 1;
-        env_phase(&v->env, tone.adsr1, tone.adsr2);
+        v->pitch = gk_mus_voice_pitch(v);
+        gk_mus_voice_key_on(v);
         p->stats.notes++;
     }
     unsigned live = 0;
@@ -390,7 +454,7 @@ static void note_on(GkMusPlayer *p, int ti, uint8_t ch, uint8_t note, uint8_t ve
     if (live > p->stats.voices_peak) p->stats.voices_peak = live;
 }
 
-static void key_off(GkMusVoice *v)
+void gk_mus_voice_key_off(GkMusVoice *v)
 {
     if (!v->on || v->keyed_off) return;
     v->keyed_off = true;
@@ -403,7 +467,7 @@ static void notes_off(GkMusPlayer *p, int ti, uint8_t ch, uint8_t note)
 {
     for (unsigned i = 0; i < GK_MUS_VOICES; ++i) {
         GkMusVoice *v = &p->voices[i];
-        if (v->on && v->track == ti && v->channel == ch && v->note == note) key_off(v);
+        if (v->on && v->track == ti && v->channel == ch && v->note == note) gk_mus_voice_key_off(v);
     }
 }
 
@@ -411,7 +475,7 @@ static void track_stop(GkMusPlayer *p, int ti)
 {
     p->tracks[ti].complete = true;
     for (unsigned i = 0; i < GK_MUS_VOICES; ++i)
-        if (p->voices[i].on && p->voices[i].track == ti) key_off(&p->voices[i]);
+        if (p->voices[i].on && p->voices[i].track == ti) gk_mus_voice_key_off(&p->voices[i]);
 }
 
 static bool start_segment(GkMusPlayer *p, unsigned seg);
@@ -583,7 +647,7 @@ static void track_event(GkMusPlayer *p, int ti)
         t->bend[ch] = (int16_t)(uint16_t)(v + 0x8000);
         for (unsigned i = 0; i < GK_MUS_VOICES; ++i) {
             GkMusVoice *v2 = &p->voices[i];
-            if (v2->on && v2->track == ti && v2->channel == ch) { v2->bend = t->bend[ch]; v2->pitch = voice_pitch(v2); }
+            if (v2->on && v2->track == ti && v2->channel == ch) { v2->bend = t->bend[ch]; v2->pitch = gk_mus_voice_pitch(v2); }
         }
         t->ptr += 2;
     } break;
@@ -642,7 +706,7 @@ static void track_end(GkMusPlayer *p, int ti)
 {
     p->tracks[ti].live = false;
     for (unsigned i = 0; i < GK_MUS_VOICES; ++i)
-        if (p->voices[i].on && p->voices[i].track == ti) { voice_off(&p->voices[i]); p->stats.cut++; }
+        if (p->voices[i].on && p->voices[i].track == ti) { gk_mus_voice_off(&p->voices[i]); p->stats.cut++; }
 }
 
 static bool start_segment(GkMusPlayer *p, unsigned seg)
@@ -727,7 +791,7 @@ void gk_mus_stop(GkMusPlayer *p)
 void gk_mus_kill(GkMusPlayer *p)
 {
     for (int i = 0; i < GK_MUS_TRACKS; ++i) p->tracks[i].live = false;
-    for (unsigned i = 0; i < GK_MUS_VOICES; ++i) voice_off(&p->voices[i]);
+    for (unsigned i = 0; i < GK_MUS_VOICES; ++i) gk_mus_voice_off(&p->voices[i]);
     p->playing = false;
 }
 
@@ -790,39 +854,38 @@ static void seq_tick(GkMusPlayer *p)
     if (!any) p->playing = false;
 }
 
+/* Adds `frames` stereo frames to acc, unclipped. */
+void gk_mus_mix(GkMusPlayer *p, int32_t *acc, unsigned frames)
+{
+    while (frames) {
+        if (p->sample_phase == 0) seq_tick(p);
+        unsigned n = GK_MUS_TICK_SAMPLES - p->sample_phase;
+        if (n > frames) n = frames;
+        for (unsigned i = 0; i < GK_MUS_VOICES; ++i)
+            if (p->voices[i].on) gk_mus_voice_mix(&p->voices[i], acc, n, &p->stats.decode_errors);
+        p->sample_phase += n;
+        if (p->sample_phase == GK_MUS_TICK_SAMPLES) p->sample_phase = 0;
+        acc += 2 * n;
+        frames -= n;
+    }
+}
+
+void gk_mus_clip(int16_t *out, const int32_t *acc, unsigned frames)
+{
+    for (unsigned i = 0; i < 2u * frames; ++i)
+        out[i] = (int16_t)(acc[i] > 32767 ? 32767 : acc[i] < -32768 ? -32768 : acc[i]);
+}
+
 void gk_mus_render(GkMusPlayer *p, int16_t *out, unsigned frames)
 {
-    for (unsigned f = 0; f < frames; ++f) {
-        if (p->sample_phase == 0) seq_tick(p);
-        if (++p->sample_phase == GK_MUS_TICK_SAMPLES) p->sample_phase = 0;
-        int32_t l = 0, r = 0;
-        for (unsigned i = 0; i < GK_MUS_VOICES; ++i) {
-            GkMusVoice *v = &p->voices[i];
-            if (!v->on) continue;
-            if (!v->paused) {
-                /* 4-point cubic (Catmull-Rom) between ring[1] and ring[2] */
-                const float a = v->ring[0], b = v->ring[1], c = v->ring[2], d = v->ring[3];
-                const float t = (float)v->frac * (1.f / 4096.f);
-                const float fs = b + 0.5f * t * (c - a + t * (2.f * a - 5.f * b + 4.f * c - d + t * (3.f * (b - c) + d - a)));
-                int32_t s = (int32_t)(fs >= 0.f ? fs + 0.5f : fs - 0.5f);
-                if (s > 32767) s = 32767;
-                if (s < -32768) s = -32768;
-                s = s * v->env.level >> 15;
-                l += s * v->vol_l >> 15;
-                r += s * v->vol_r >> 15;
-                uint32_t step = v->pitch > 0x3fffu ? 0x3fffu : v->pitch;
-                v->frac += step;
-                while (v->frac >= 4096u && v->on) {
-                    v->frac -= 4096u;
-                    const int16_t n = voice_decode(p, v);
-                    v->ring[0] = v->ring[1]; v->ring[1] = v->ring[2]; v->ring[2] = v->ring[3]; v->ring[3] = n;
-                }
-            }
-            env_run(&v->env, v->tone.adsr1, v->tone.adsr2);
-            if (!v->env.phase) v->on = false;
-        }
-        out[2 * f] = (int16_t)(l > 32767 ? 32767 : l < -32768 ? -32768 : l);
-        out[2 * f + 1] = (int16_t)(r > 32767 ? 32767 : r < -32768 ? -32768 : r);
+    int32_t acc[2 * GK_MUS_TICK_SAMPLES];
+    while (frames) {
+        const unsigned n = frames < GK_MUS_TICK_SAMPLES ? frames : GK_MUS_TICK_SAMPLES;
+        memset(acc, 0, sizeof acc);
+        gk_mus_mix(p, acc, n);
+        gk_mus_clip(out, acc, n);
+        out += 2 * n;
+        frames -= n;
     }
 }
 #endif /* JAK_MUSIC || GK_MUS_HOST */

@@ -75,10 +75,11 @@ typedef struct {
     uint8_t header, flags;
     unsigned nib;       /* next nibble in the block, 0..27 */
     int32_t h1, h2;
+    int ahead;          /* samples the SPU has read past this one */
     int16_t ring[4];    /* last four decoded samples, newest last */
     uint32_t frac;      /* 12-bit position fraction */
     uint16_t pitch;
-    int16_t bend, pmod;
+    int32_t bend, pmod;
     int32_t base_l, base_r;  /* before the group volume */
     int32_t vol_l, vol_r;    /* applied */
     GkMusEnv env;
@@ -128,6 +129,18 @@ void gk_mus_pause(GkMusPlayer *p, bool paused);
 bool gk_mus_active(const GkMusPlayer *p);
 /* Mixes `frames` stereo frames (interleaved L, R) into out, replacing it. */
 void gk_mus_render(GkMusPlayer *p, int16_t *out, unsigned frames);
+
+/* The same, added to acc unclipped; gk_mus_clip writes the 16-bit output. */
+void gk_mus_mix(GkMusPlayer *p, int32_t *acc, unsigned frames);
+void gk_mus_clip(int16_t *out, const int32_t *acc, unsigned frames);
+
+/* One voice, shared with the effects player (gk-native-sfx-core.c). */
+bool gk_mus_tone_read(const uint8_t *record, const uint8_t *samples, size_t samples_size, GkMusTone *t);
+uint16_t gk_mus_voice_pitch(const GkMusVoice *v);
+void gk_mus_voice_key_on(GkMusVoice *v);
+void gk_mus_voice_key_off(GkMusVoice *v);
+void gk_mus_voice_off(GkMusVoice *v);
+unsigned gk_mus_voice_mix(GkMusVoice *v, int32_t *acc, unsigned n, uint32_t *errors);
 
 /* Exposed for the host tests. */
 uint16_t gk_mus_note_pitch(int center_note, int center_fine, int note, int fine);

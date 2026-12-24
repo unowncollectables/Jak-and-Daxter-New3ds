@@ -1,0 +1,49 @@
+# Wide arguments
+
+The PS2's registers are 64 bits wide and more; the 3DS's are 32. The port's
+compiler (`../opengoal/armv6-goalc-target.patch`) keeps both halves of a
+64-bit value inside a function, but a call passes and returns the lower half
+only. Most 64-bit values fit in it. Two kinds don't:
+
+- **A handle** is a process's place and its number. Without the number the
+  game takes the process for dead. Whoever touched an eco vent, the periscope,
+  the pole Jak holds, the actor a cutscene copies its movement from, the
+  platform under Jak, a shot's target: all of them were lost.
+- **The pair of places `lookup-tag-idx` finds** for an object's property. The
+  second one came out as 0, the object's first property, and the game mixed
+  the two. If the first property is a number too, the game got minus infinity
+  or nonsense for the one it asked for; a property that changes over time
+  never changed.
+
+`goalc-wide-args.patch` repairs both when `GOALC_WIDE_ARGS=1` is set, without
+changing how calls work, so old and new code can call each other:
+
+- a function reads the number of a handle argument, or of a handle a call
+  returned, from the process itself, at the moment it is given. A dead process
+  stays dead.
+- a handle made on the spot for a one-argument call had its number mixed into
+  its place. It stays in two words now.
+- `lookup-tag-idx` leaves its pair in `gk_tag_pair`, where
+  `make-property-data` takes the second place from.
+
+`GOALC_HI_AUDIT=1` lists every call and return that drops an upper half. Read
+in full on Dec 24 for the engine (1,194 lines) and the level files: what is
+left are times, sizes, colours and pointers, which fit, 64-bit numbers that are
+only printed, and the random seed of the PC settings.
+
+| File | What it is |
+| --- | --- |
+| `goalc-wide-args.patch` | on top of `../opengoal/armv6-goalc-target.patch` and `../level-code/goalc-level.patch` |
+| `make-slice.sh` | compiles the engine twice and writes `gkslice-wide.s` beside the owner's `gkslice.s`; run `../level-code/make-level-code.sh` first |
+| `merge_slice.py` | puts the 40 repaired functions into a copy of `gkslice.s`, hand patches kept; refuses what it doesn't know |
+| `test/check.sh` | boots the engine under qemu: properties, a platform's rider, and a vent that is touched |
+
+`make-level-code.sh` sets `GOALC_WIDE_ARGS=1` for `LEVELS.GKM` by itself. The
+engine's half is used with `JAK_WIDE_ARGS=1`. `gkslice-wide.s` and `LEVELS.GKM`
+are the game's code and stay on the owner's machine.
+
+Checked Dec 24 with the rebuilt Build 84 engine code: `test/check.sh` passes
+with the wide code. With the old code the same test reads a property of 42 as
+minus infinity, the platform doesn't know its rider, and the vent makes no
+sparks. `../level-code/test/check.sh` passes with the wide `LEVELS.GKM`: all 245
+actor types as before. Not run on a console or in the emulator yet.
