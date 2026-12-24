@@ -57,7 +57,8 @@ static int engine_cells_lost(const char* by)
 	for (unsigned i = 0; i < GK_SYM_COUNT; i++)
 	{
 		const uint32_t v = W(GK_SYMTAB_OFF + (GK_SYM_RESERVED + i) * GK_SYM_SLOT);
-		if (engine_cells[i] && !v)
+		/* the port's own argument cells (*gk-rfip-a4* ...) are set and cleared per call */
+		if (engine_cells[i] && !v && strncmp(gk_sym_names[i], "*gk-", 4))
 		{
 			if (lost++ < 8) printf("ENGINE SYMBOL %s emptied by %s (was 0x%lx)\n", gk_sym_names[i], by,
 			                       (unsigned long)engine_cells[i]);
