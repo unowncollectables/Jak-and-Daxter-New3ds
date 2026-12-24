@@ -1146,7 +1146,7 @@ static const char *source_watch_string(uint32_t s,char out[48])
 {
     const uint32_t n=source_actor_span(s,8)&&source_actor_word(s-4)==gk_type_offset("string")?source_actor_word(s):0;
     out[0]=0;
-    if(n)snprintf(out,48,"%s",(const char*)gk_ee_base+s+4u);
+    if(n)snprintf(out,48,"%.*s",(int)(n<47u?n:47u),(const char*)gk_ee_base+s+4u);
     return n?out:"none";
 }
 void gk_source_watch_step(void)
