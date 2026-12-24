@@ -16,6 +16,7 @@
  *   use <same fields>                engine types the file names
  *   fix <word> <kind> <target>       words of the static image to fill
  *   top <label>                      the file's top level
+ *   wide                             compiled with GOALC_WIDE_ARGS set
  * tools/level-code/pack.py turns the assembled objects into modules.
  */
 #include <fstream>
@@ -85,6 +86,7 @@ int main(int argc, char** argv) {
         compiler.color_and_codegen_object_file(env);
         const auto& o = compiler.last_armv6_output();
         std::string meta;
+        if (getenv("GOALC_WIDE_ARGS")) meta += "wide\n";
         for (auto& s : o.symbols)
           meta += fmt::format("sym {} {}\n", emitter::IGenARMv6Text::sym_equate_name(s), s);
         auto& ts = compiler.type_system();

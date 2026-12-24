@@ -102,8 +102,10 @@ Build **O+** = T+ + `JAK_WIDE_ARGS=1`. It needs `source/gkslice-wide.s`:
     OUT=<sdmc/jak3ds> WORK=<folder> sh tools/level-code/make-level-code.sh
     WORK=<the same folder> sh tools/wide-args/make-slice.sh
 
-The first also makes `LEVELS.GKM` again, with the same repair in the levels'
-own code: use the new one with `JAK_LEVEL_CODE`. The second prints which functions
+The first makes the levels' own code twice, `LEVELS.GKM` without the repair and
+`LEVELS-WIDE.GKM` with it: put both on the card. A build with `JAK_LEVEL_CODE`
+takes the one that matches its `JAK_WIDE_ARGS` and refuses the other kind, or a
+file made before Dec 24 (`LEVELCODE REFUSED`). The second prints which functions
 it left because they carry hand patches. Bring that list back; a line with
 `NOT KNOWN` most of all.
 

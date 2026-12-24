@@ -7,7 +7,9 @@ Each object (one source file of the game, as the disc's DGO files hold one
 code object per file) becomes one record the port loads into the level heap
 where the DGO names it. Format, little endian (gk-level-code.h reads it):
 
-  file     'GKLC' version count 0, then count entries of
+  file     'GKLC' version count flags, then count entries of
+           (flags: 1 = compiled with GOALC_WIDE_ARGS, for a JAK_WIDE_ARGS build;
+           the port takes only the kind its engine code is)
            name[48] offset size body_words type_count
   record   'GKLM' body_bytes top_word nnames ntypes ncode nstat ntyperef nbase
            nhost names_bytes, then
@@ -23,7 +25,7 @@ where the DGO names it. Format, little endian (gk-level-code.h reads it):
 """
 import argparse, struct, sys
 
-VERSION = 1
+VERSION = 2
 R_ARM_ABS32 = 2
 R_ARM_CALL, R_ARM_JUMP24 = 28, 29
 # integer division: the compiler's runtime routines, in the port's own program
@@ -195,8 +197,12 @@ def main():
     order = [l.split()[0] for l in open(a.objects) if l.strip()]
     own = {l.split()[1] for n in order for l in open(f'{a.dir}/{n}.meta', encoding='utf-8')
            if l.startswith('type ')}
+    # the driver writes a "wide" row when GOALC_WIDE_ARGS was set
+    wide = {any(l.split() == ['wide'] for l in open(f'{a.dir}/{n}.meta', encoding='utf-8')) for n in order}
+    if len(wide) != 1:
+        raise SystemExit(f'{a.dir}: some objects were compiled with GOALC_WIDE_ARGS and some without')
     recs = [(n,) + pack_object(n, a.dir, own) for n in order]
-    head = struct.pack('<4sIII', b'GKLC', VERSION, len(recs), 0)
+    head = struct.pack('<4sIII', b'GKLC', VERSION, len(recs), int(wide.pop()))
     off = len(head) + 64 * len(recs)
     table, data = b'', b''
     for n, rec, body, nt, _ in recs:

@@ -2,8 +2,8 @@
 
 `JAK_LEVEL_CODE` puts the levels' own code in: villagers, enemies, moving
 scenery and water volumes of every level (`tools/level-code/README.md`). It
-has passed its test under qemu and has never run in the emulator or on a
-console.
+passes its test under qemu and loaded without a failure in run 7's emulator
+build; it has never run on a console.
 
 1. Once, on the owner's machine (the result is the game's code and is never
    committed):
@@ -11,7 +11,10 @@ console.
        OUT=<the SD card's jak3ds folder> ARM_AS=$DEVKITARM/bin/arm-none-eabi-as \
          sh tools/level-code/make-level-code.sh
 
-   It needs no disc image. It writes `LEVELS.GKM` (5.0 MB).
+   It needs no disc image. It writes `LEVELS.GKM` and
+   `LEVELS-WIDE.GKM` (5.0 MB each); put both on the card. A build with
+   `JAK_WIDE_ARGS=1` takes the second, any other the first. Files made before
+   Dec 24 (run 7's) are refused: make them again.
 2. Build with everything on, adding `JAK_LEVEL_CODE=1`. It needs
    `JAK_ONE_SYMBOL=1` and `JAK_LEVEL_ACTORS=1`; its actors are seen only with
    `JAK_MERC=1 JAK_JOINT_MATH=1` and the `JAK_MIPS2C` set.
@@ -20,7 +23,7 @@ console.
 
 | Look for | In the log | On screen |
 | --- | --- | --- |
-| the file | `LEVELCODE LEVELS.GKM objects=183` | |
+| the file | `LEVELCODE LEVELS.GKM objects=183 wide=0`, or `LEVELS-WIDE.GKM ... wide=1`; no `LEVELCODE REFUSED` | |
 | each level's pieces | `LEVELCODE <name> place=... ran`, no `FAILED` | |
 | the pages may run | `LEVELCODE loaded code runs: ... executable=emulator` (Azahar) or `executable=yes` (console), no `LEVELCODE REFUSED` | no crash at the first level load |
 | births | `SOURCE level actor born: <level> ... <type>`; `SOURCE actor type not in this build` should name no type of the level | Sandover: the farmer, the explorer, the yakows, the windmill. Beach: the mayor, the sculptor, the bird lady, the pelican, seagulls, crab, worm and puppy lurkers. Jungle: the fisherman, lurkers, elevators, mirrors |

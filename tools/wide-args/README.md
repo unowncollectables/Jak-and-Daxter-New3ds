@@ -38,12 +38,12 @@ only printed, and the random seed of the PC settings.
 | `merge_slice.py` | puts the 40 repaired functions into a copy of `gkslice.s`, hand patches kept; refuses what it doesn't know |
 | `test/check.sh` | boots the engine under qemu: properties, a platform's rider, and a vent that is touched |
 
-`make-level-code.sh` sets `GOALC_WIDE_ARGS=1` for `LEVELS.GKM` by itself. The
-engine's half is used with `JAK_WIDE_ARGS=1`. `gkslice-wide.s` and `LEVELS.GKM`
-are the game's code and stay on the owner's machine.
+`make-level-code.sh` compiles the levels' code both ways: `LEVELS-WIDE.GKM` with
+the repair, `LEVELS.GKM` without. A `JAK_WIDE_ARGS=1` build uses `gkslice-wide.s`
+and takes only the first; any other build takes only the second. All of them are the game's code and stay on the owner's machine.
 
 Checked Dec 24 with the rebuilt Build 84 engine code: `test/check.sh` passes
 with the wide code. With the old code the same test reads a property of 42 as
 minus infinity, the platform doesn't know its rider, and the vent makes no
-sparks. `../level-code/test/check.sh` passes with the wide `LEVELS.GKM`: all 245
+sparks. `../level-code/test/check.sh` passes with `LEVELS-WIDE.GKM`: all 245
 actor types as before. Not run on a console or in the emulator yet.
