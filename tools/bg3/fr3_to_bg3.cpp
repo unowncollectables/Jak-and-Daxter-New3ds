@@ -36,7 +36,7 @@ extern "C" {
 #include "bg3_runtime.h"
 }
 
-static_assert(sizeof(Bg3Header) == 84, "header layout");
+static_assert(sizeof(Bg3Header) == 96, "header layout");
 static_assert(sizeof(Bg3Texture) == 20, "texture layout");
 static_assert(sizeof(Bg3Vertex) == 16, "vertex layout");
 static_assert(sizeof(Bg3Segment) == 28, "segment layout");
@@ -58,6 +58,7 @@ static_assert(sizeof(Bg3WindTree) == 72, "wind tree layout");
 // The most the level's textures may take together (--texture-bytes), all mip
 // levels. Without it every texture keeps the game's own texels.
 uint64_t g_texture_bytes = UINT64_MAX;
+uint32_t g_chunk_bytes = BG3_CHUNK_BYTES;  // the self-test uses small ones
 
 namespace {
 
@@ -67,12 +68,19 @@ namespace {
 
 struct Out {
   std::vector<uint8_t> b;
+  std::vector<uint32_t> chunks{0};  // where each starts
   uint32_t pos() const { return (uint32_t)b.size(); }
   void align(uint32_t a) {
     while (b.size() % a) b.push_back(0);
   }
+  void cut() {
+    align(128);
+    if (pos() > chunks.back()) chunks.push_back(pos());
+  }
+  // one item, which stays in one chunk
   uint32_t put(const void* p, size_t n, uint32_t a = 4) {
     align(a);
+    if (pos() > chunks.back() && pos() - chunks.back() + n > g_chunk_bytes) cut();
     uint32_t at = pos();
     const uint8_t* q = (const uint8_t*)p;
     b.insert(b.end(), q, q + n);
@@ -81,6 +89,16 @@ struct Out {
   template <typename T>
   uint32_t put_vec(const std::vector<T>& v, uint32_t a = 4) {
     return put(v.data(), v.size() * sizeof(T), a);
+  }
+  // Tables that several trees of a level share (a detail level's visibility
+  // nodes, the time-of-day colours of one source tree's categories): kept once.
+  std::map<std::string, uint32_t> shared;
+  template <typename T>
+  uint32_t put_shared(const std::vector<T>& v) {
+    std::string bytes((const char*)v.data(), v.size() * sizeof(T));
+    auto it = shared.find(bytes);
+    if (it == shared.end()) it = shared.emplace(std::move(bytes), put_vec(v, 16)).first;
+    return it->second;
   }
   template <typename T>
   void patch(uint32_t at, const T& v) {
@@ -489,8 +507,44 @@ void group_triangles(const std::vector<uint32_t>& s, size_t a, size_t b, bool st
   }
 }
 
+// Triangles, in their order and with their winding, as strips: each triangle
+// either goes on from the last two vertices of the strip before it or starts a
+// new one. (The source's own strips come back out, and lists get some too.)
+std::vector<std::vector<uint32_t>> strips_of(const std::vector<Tri>& tris) {
+  std::vector<std::vector<uint32_t>> out;
+  // the vertex t adds after a strip that ends in p, q; odd: its place in the strip
+  auto next = [](const Tri& t, uint32_t p, uint32_t q, bool odd, uint32_t* r) {
+    if (odd) std::swap(p, q);
+    for (int k = 0; k < 3; k++)
+      if (t.v[k] == p && t.v[(k + 1) % 3] == q) {
+        *r = t.v[(k + 2) % 3];
+        return true;
+      }
+    return false;
+  };
+  for (size_t i = 0; i < tris.size(); i++) {
+    uint32_t r;
+    if (!out.empty()) {
+      auto& s = out.back();
+      if (next(tris[i], s[s.size() - 2], s.back(), s.size() % 2, &r)) {
+        s.push_back(r);
+        continue;
+      }
+    }
+    const uint32_t* v = tris[i].v;
+    int turn = 0;  // start where the next triangle can go on
+    for (int k = 0; i + 1 < tris.size() && k < 3; k++)
+      if (next(tris[i + 1], v[(k + 1) % 3], v[(k + 2) % 3], true, &r)) {
+        turn = k;
+        break;
+      }
+    out.push_back({v[turn], v[(turn + 1) % 3], v[(turn + 2) % 3]});
+  }
+  return out;
+}
+
 struct TreeStats {
-  uint32_t tris = 0, verts_out = 0, segments = 0, anim_draws = 0;
+  uint32_t tris = 0, verts_out = 0, segments = 0, anim_draws = 0, indices = 0;
   int st_shift = 0;
   double st_max_err = 0;  // largest texture-coordinate rounding error
 };
@@ -540,13 +594,16 @@ int pick_st_shift(const TreeInput& in) {
   return shift;
 }
 
-void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tree* t,
-                TreeStats* st) {
+// strips: the indices as triangle strips, or as a list. Returns whether it
+// wrote the tree; not when strips would take no fewer indices.
+bool write_tree_as(bool strips, Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tree* t,
+                   TreeStats* st) {
+  *st = TreeStats();
   const auto& V = *in.verts;
   memset(t, 0, sizeof *t);
   t->kind = in.kind;
   t->geo = in.geo;
-  t->use_strips = in.use_strips;
+  t->strips = strips;
   const int shift = pick_st_shift(in);
   st->st_shift = shift;
   t->st_shift = (uint32_t)shift;
@@ -616,6 +673,7 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
     std::vector<uint32_t> s = draw_stream(d, in.use_strips);
     size_t at = 0;
     Bg3Draw* cur = nullptr;
+    std::vector<Tri> part;  // the open group's triangles, in the segment's own vertices
     for (const auto& g : d.vis_groups) {
       if (at + g.num_inds > s.size()) fail("visibility groups overrun the draw");
       std::vector<Tri> tris;
@@ -627,6 +685,11 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
           if (v >= V.size()) fail("index past the tree's vertices");
           v = canon[v];
         }
+      // two corners that are the same vertex: no area, nothing to draw
+      tris.erase(std::remove_if(tris.begin(), tris.end(), [](const Tri& x) {
+                   return x.v[0] == x.v[1] || x.v[1] == x.v[2] || x.v[0] == x.v[2];
+                 }), tris.end());
+      if (tris.empty()) continue;
       // Triangles go into the current segment while its vertices fit in
       // 16-bit indices. A group that does not fit starts a new segment (and
       // draw); a group that alone needs more than one segment is split
@@ -640,7 +703,9 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
         return (size_t)(std::unique(seen.begin(), seen.end()) - seen.begin());
       };
       auto add_tri = [&](Seg* sg, const Tri& tr) {
-        for (uint32_t v : tr.v) {
+        Tri mine;
+        for (int c = 0; c < 3; c++) {
+          const uint32_t v = tr.v[c];
           auto it = sg->remap.find(v);
           uint16_t local;
           if (it == sg->remap.end()) {
@@ -665,8 +730,9 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
           } else {
             local = it->second;
           }
-          sg->idx.push_back(local);
+          mine.v[c] = local;
         }
+        part.push_back(mine);
       };
       auto open_draw = [&](Seg* sg) {
         const uint32_t seg_id = (uint32_t)segs.size() - 1;
@@ -683,7 +749,26 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
       };
       auto close_group = [&](uint32_t ntris) {
         if (!ntris) return;
-        Bg3Group bg{ntris * 3u, g.vis_idx_in_pc_bvh, 0};
+        auto& ix = segs.back().idx;
+        const size_t begin = ix.size();
+        if (strips) {
+          // Every strip takes an even number of indices, so that the next
+          // starts with the winding it was made with, and ends with its last
+          // vertex and the next strip's first: the triangles between the two
+          // have no area. That holds from group to group within a draw too,
+          // whose groups are drawn in one run where all are in view.
+          for (const auto& s : strips_of(part)) {
+            if (ix.size() > cur->first_index) ix.back() = (uint16_t)s[0];
+            for (uint32_t v : s) ix.push_back((uint16_t)v);
+            for (size_t k = 0; k < 2 + s.size() % 2; k++) ix.push_back((uint16_t)s.back());
+          }
+        } else {
+          for (const Tri& tr : part)
+            for (uint32_t v : tr.v) ix.push_back((uint16_t)v);
+        }
+        if (part.size() != ntris) fail("internal: group size");
+        part.clear();
+        Bg3Group bg{(uint32_t)(ix.size() - begin), g.vis_idx_in_pc_bvh, 0};
         groups.push_back(bg);
         cur->num_groups++;
         cur->num_indices += bg.num_inds;
@@ -716,6 +801,11 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
     if (at != s.size()) fail("visibility groups do not cover the draw");
   }
 
+  if (strips) {
+    size_t n = 0;
+    for (const auto& sg : segs) n += sg.idx.size();
+    if (n >= 3 * (size_t)st->tris) return false;
+  }
   std::vector<Bg3Segment> seg_table;
   for (auto& sg : segs) {
     if (sg.verts.empty()) continue;
@@ -729,6 +819,7 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
     bs.envmap = in.envmap ? o.put_vec(sg.env, 4) : 0;
     seg_table.push_back(bs);
     st->verts_out += bs.num_verts;
+    st->indices += bs.num_indices;
   }
   // Drop the empty first segment if a tree has no triangles at all.
   if (seg_table.size() != segs.size() && !segs.empty() && !segs.back().verts.empty())
@@ -755,7 +846,7 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
   t->num_groups = (uint32_t)groups.size();
   t->groups = o.put_vec(groups);
   t->num_nodes = (uint32_t)nodes.size();
-  t->nodes = o.put_vec(nodes, 16);
+  t->nodes = o.put_shared(nodes);
   t->first_leaf = in.bvh->first_leaf_node;
   t->last_leaf = in.bvh->last_leaf_node;
   t->first_root = in.bvh->first_root;
@@ -764,9 +855,15 @@ void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tre
   t->tod_colors = in.colors->color_count;
   if (in.colors->data.size() != (size_t)((in.colors->color_count + 3) / 4) * 128)
     fail("time-of-day table has an unexpected size");
-  t->tod = o.put_vec(in.colors->data, 16);
+  t->tod = o.put_shared(in.colors->data);
   t->tod_size = (uint32_t)in.colors->data.size();
   t->num_tris = st->tris;
+  return true;
+}
+
+void write_tree(Out& o, const TreeInput& in, uint32_t num_level_textures, Bg3Tree* t, TreeStats* st) {
+  if (!write_tree_as(true, o, in, num_level_textures, t, st))
+    write_tree_as(false, o, in, num_level_textures, t, st);
 }
 
 
@@ -1197,11 +1294,11 @@ bool write_wind_tree(Out& o, const tfrag3::TieTree& tree, uint32_t num_level_tex
   wt->num_instances = (uint32_t)insts.size();
   wt->instances = o.put_vec(insts, 16);
   wt->num_nodes = (uint32_t)nodes.size();
-  wt->nodes = o.put_vec(nodes, 16);
+  wt->nodes = o.put_shared(nodes);
   wt->tod_colors = tree.colors.color_count;
   if (tree.colors.data.size() != (size_t)((tree.colors.color_count + 3) / 4) * 128)
     fail("time-of-day table has an unexpected size");
-  wt->tod = o.put_vec(tree.colors.data, 16);
+  wt->tod = o.put_shared(tree.colors.data);
   wt->tod_size = (uint32_t)tree.colors.data.size();
   wt->st_shift = (uint32_t)shift;
   wt->num_tris = (uint32_t)(inds.size() / 3);
@@ -1273,9 +1370,9 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
     trees.push_back(bt);
     if (report)
       printf("tree geo=%d kind=%s draws=%u tris=%u verts=%u segments=%u nodes=%u tod=%u "
-             "anim_draws=%u st_shift=%d st_err=%.6f\n",
+             "indices=%u%s anim_draws=%u st_shift=%d st_err=%.6f\n",
              in.geo, label, bt.num_draws, st.tris, st.verts_out, st.segments, bt.num_nodes,
-             bt.tod_colors, st.anim_draws, st.st_shift, st.st_max_err);
+             bt.tod_colors, st.indices, bt.strips ? " in strips" : "", st.anim_draws, st.st_shift, st.st_max_err);
   };
   for (int geo = 0; geo < tfrag3::TFRAG_GEOS; geo++) {
     for (const auto& src : lev.tfrag_trees[geo]) {
@@ -1407,14 +1504,20 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
   hp->num_merc_models = (uint32_t)mercs.size();
   hp->merc_model_table = mt;
   hp->wind_table = wst;
-  o.align(128);
+  o.cut();
   const uint32_t front = o.pos();
   for (size_t i = 0; i < made.size(); i++) {
     const uint32_t at = o.put_vec(made[i].way[made[i].pick].data, 128);
     reinterpret_cast<Bg3Texture*>(o.b.data() + tt)[i].data = at;
   }
+  o.cut();
+  const uint32_t table = o.chunks.back(), num_chunks = (uint32_t)o.chunks.size() - 1;
+  if (table != o.pos() || !num_chunks || num_chunks > BG3_MAX_CHUNKS) fail("chunks");
+  o.b.insert(o.b.end(), (const uint8_t*)o.chunks.data(), (const uint8_t*)(o.chunks.data() + o.chunks.size()));
   hp = reinterpret_cast<Bg3Header*>(o.b.data());
   hp->front_size = front;
+  hp->num_chunks = num_chunks;
+  hp->chunk_table = table;
   hp->file_size = o.pos();
   if (report)
     printf("level=%s textures=%zu texture_bytes=%llu trees=%zu file_bytes=%u\n", name.c_str(),

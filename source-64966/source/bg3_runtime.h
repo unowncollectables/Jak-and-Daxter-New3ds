@@ -16,19 +16,42 @@ const char *bg3_validate(const uint8_t *file, size_t size);
 uint32_t bg3_tex_bits(uint8_t fmt);
 
 static inline const Bg3Header *bg3_header(const uint8_t *f) { return (const Bg3Header *)f; }
+
+/* Where the file's byte at off is in memory: f is the whole file in one piece
+ * (header blocks = 0), or the block with its header when the chunks lie in
+ * separate blocks. One item (a table, a vertex or index list, a texture) is
+ * always in one piece, so a pointer to its start serves for all of it. */
+static inline const uint8_t *bg3_at(const uint8_t *f, uint32_t off)
+{
+    const uint32_t at = bg3_header(f)->blocks;
+    if (!at) return f + off;
+    const Bg3BlockTable *t = (const Bg3BlockTable *)(uintptr_t)at;
+    uint32_t lo = 0, hi = t->num; /* b[lo].start <= off */
+    while (hi - lo > 1u) {
+        const uint32_t mid = (lo + hi) / 2u;
+        if (t->b[mid].start <= off) lo = mid; else hi = mid;
+    }
+    return (const uint8_t *)(uintptr_t)t->b[lo].addr + (off - t->b[lo].start);
+}
+#define BG3_AT(f, type, off) ((const type *)(const void *)bg3_at((const uint8_t *)(f), (off)))
+
+/* Whether these bytes of the file are in memory in one piece. */
+int bg3_in_one_piece(const uint8_t *f, size_t size, uint32_t off, uint64_t bytes);
+/* Checks the chunk table (num_chunks + 1 offsets) read from the file h heads. */
+const char *bg3_check_chunks(const Bg3Header *h, const uint32_t *start);
+
 static inline const Bg3Texture *bg3_textures(const uint8_t *f) {
-    return (const Bg3Texture *)(f + bg3_header(f)->texture_table);
+    return BG3_AT(f, Bg3Texture, bg3_header(f)->texture_table);
 }
 static inline const Bg3Tree *bg3_trees(const uint8_t *f) {
-    return (const Bg3Tree *)(f + bg3_header(f)->tree_table);
+    return BG3_AT(f, Bg3Tree, bg3_header(f)->tree_table);
 }
 static inline const Bg3MercModel *bg3_merc_models(const uint8_t *f) {
-    return (const Bg3MercModel *)(f + bg3_header(f)->merc_model_table);
+    return BG3_AT(f, Bg3MercModel, bg3_header(f)->merc_model_table);
 }
 /* Index of the merc model the game names (pc-merc-draw-request sends the
  * merc-ctrl name), or -1 when this level has no such model. */
 int bg3_merc_find(const uint8_t *file, const char *name);
-#define BG3_AT(f, type, off) ((const type *)((const uint8_t *)(f) + (off)))
 
 /* The game's camera planes as *math-camera* stores them: four quadwords,
  * each holding one component (x, y, z, w) of the four side planes. A sphere

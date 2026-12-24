@@ -498,7 +498,7 @@ static void emerc_draw_queued(const C3D_Mtx *clip, const float persp[4][4])
         bg3_apply_mode(mode);
         C3D_AlphaTest(false, GPU_ALWAYS, 0);
         const Bg3MercDraw *D = BG3_AT(L->file, Bg3MercDraw, m->draws);
-        merc_bind_verts(L->file + m->verts);
+        merc_bind_verts(BG3_AT(L->file, u8, m->verts));
         if (merc_envmap[i].blerc_at < 0) {
             for (u32 k = 0; k < ef->num_draws; ++k)
                 emerc_draw_one(L, m, D + ef->first_draw + k, mode, ef->envmap_tex, addr_by_slot);
@@ -626,16 +626,31 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
     u32 addr_by_slot[128];
     merc_envmap_count = 0;
     static u32 listed_frames;
-    const bool list = merc_stats.frames <= 6u && listed_frames < 12u;
+    bool list = merc_stats.frames <= 6u && listed_frames < 12u;
     listed_frames += list;
+#if JAK_BG3_BOTH
+    /* the title and the opening: who asks to be drawn, every 240 frames */
+    static u32 movie_lists;
+    if (merc_stats.frames % 240u == 200u && movie_lists < 32u &&
+        ((bg3_level.loaded && !strcmp(bg3_level.name, "title")) ||
+         (bg3_second.loaded && !strcmp(bg3_second.name, "title")) || gk_source_intro_owns_level_boundaries())) {
+        movie_lists += hi == 255u;
+        list = true;
+    }
+#endif
     for (u32 q = 0; q < gs_merc_req_count; ++q) {
         if (gs_merc_reqs[q].bucket < lo || gs_merc_reqs[q].bucket > hi) continue;
         merc_stats.requests++;
         if (list) {
             const char *w = bg3_merc_parse(gk_ee_base, GK_EE_SIZE, gs_merc_reqs[q].data, gs_merc_reqs[q].qwc, &req);
-            gk_logf("MERC request frame=%lu %lu/%lu at=%08lx qwc=%lu bucket=%lu %s", (unsigned long)merc_stats.frames,
+            const Bg3Level *in = NULL;
+            const Bg3MercModel *md = NULL;
+            const bool found = !w && merc_find(req.name, &in, &md);
+            gk_logf("MERC request frame=%lu %lu/%lu at=%08lx qwc=%lu bucket=%lu %s in=%s effects=%lu merc=%08lx", (unsigned long)merc_stats.frames,
                     (unsigned long)q, (unsigned long)gs_merc_req_count, (unsigned long)gs_merc_reqs[q].data,
-                    (unsigned long)gs_merc_reqs[q].qwc, (unsigned long)gs_merc_reqs[q].bucket, w ? w : req.name);
+                    (unsigned long)gs_merc_reqs[q].qwc, (unsigned long)gs_merc_reqs[q].bucket, w ? w : req.name,
+                    found ? in->name[0] ? in->name : "GAME" : "nowhere", w ? 0ul : (unsigned long)req.effect_count,
+                    w ? 0ul : (unsigned long)(u32)req.enable_mask);
         }
         const char *why = bg3_merc_parse(gk_ee_base, GK_EE_SIZE, gs_merc_reqs[q].data, gs_merc_reqs[q].qwc, &req);
         if (why) {
@@ -754,7 +769,7 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
 
         const Bg3MercEffect *E = BG3_AT(L->file, Bg3MercEffect, m->effects);
         const Bg3MercDraw *D = BG3_AT(L->file, Bg3MercDraw, m->draws);
-        merc_bind_verts(L->file + m->verts);
+        merc_bind_verts(BG3_AT(L->file, u8, m->verts));
         bool any = false;
         const u32 had[4] = {merc_stats.tris, merc_stats.skipped_anim, merc_stats.skipped_eye, merc_stats.bad_bones};
         for (u32 e = 0; e < m->num_effects && e < req.effect_count && e < 64; ++e) {
@@ -810,7 +825,7 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
             for (u32 k = 0; k < ef->num_mod_draws; ++k)
                 any |= merc_draw_one(L, m, D + fix0 + ef->num_fix_draws + k, &req, addr_by_slot,
                                      ignore_alpha, fade, fade_a);
-            merc_bind_verts(L->file + m->verts);
+            merc_bind_verts(BG3_AT(L->file, u8, m->verts));
             if (want_envmap) merc_queue_envmap(q, e, blerc_at);
         }
         merc_stats.drawn_models += any;
