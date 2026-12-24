@@ -805,6 +805,16 @@ static void bg3_ground_scale(u8 alpha_max)
                   (float)alpha_max / (255.f * 255.f));
 }
 
+#if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
+/* Whether bg3_tod_blend gives the same with both: it reads the low eight
+ * bits of each halfword. */
+static bool bg3_same_times(const int32_t a[4][4], const int32_t b[4][4])
+{
+    u32 differ = 0;
+    for (int i = 0; i < 16; ++i) differ |= (u32)(a[i / 4][i % 4] ^ b[i / 4][i % 4]);
+    return !(differ & 0x00ff00ffu);
+}
+#endif
 /* Recompute a tree's palette and, only when it changed, its vertex colours.
  * Called after FrameBegin, so the previous frame's reads have finished. */
 static void bg3_update_colors(const Bg3Level *L, Bg3TreeRt *r, const int32_t itimes[4][4])
@@ -813,7 +823,7 @@ static void bg3_update_colors(const Bg3Level *L, Bg3TreeRt *r, const int32_t iti
     if (!t->tod_colors) return;
 #if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
     /* the same weights give the same palette, which is the one drawn */
-    if (r->colors_valid && !memcmp(r->itimes, itimes, sizeof r->itimes)) return;
+    if (r->colors_valid && bg3_same_times((const int32_t (*)[4])r->itimes, itimes)) return;
     memcpy(r->itimes, itimes, sizeof r->itimes);
 #endif
     bg3_tod_blend(L->file + t->tod, t->tod_colors, itimes, r->pal);
@@ -859,7 +869,8 @@ static void bg3_draw_wind(Bg3Level *L, const C3D_Mtx *view, const float planes[4
         const Bg3WindTree *t = L->wind[i].t;
         /* colours: palette entry per vertex, PS2 scale, as static tie */
 #if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
-        const bool same_times = L->wind[i].colors_valid && !memcmp(L->wind[i].itimes, itimes, sizeof L->wind[i].itimes);
+        const bool same_times = L->wind[i].colors_valid &&
+                                bg3_same_times((const int32_t (*)[4])L->wind[i].itimes, itimes);
         memcpy(L->wind[i].itimes, itimes, sizeof L->wind[i].itimes);
 #else
         const bool same_times = false;
