@@ -61,4 +61,63 @@ static inline bool ocean_unproject_window(const OceanCamera *c, double wx, doubl
               b[0] * (a[1][0] * a[2][1] - a[1][1] * a[2][0])) * id;
     return isfinite(out[0]) && isfinite(out[1]) && isfinite(out[2]);
 }
+
+/* The same for many vertices of one frame, straight to the clip space of
+ * the port's own view (JAK_FAST_CHAIN): with c = R * (p, 1), R's rows being
+ * camera-temp's x, y, z and w of a point, and c = cw * (d_x, d_y, d_z, 1),
+ * the point is (p, 1) = cw * R^-1 * (d, 1), and cw is what makes its last
+ * element 1. d is linear in the window, so one 4x4 matrix (m) and one row
+ * (h) worked out once a frame take a window position to clip space:
+ * clip = m * window / (h . window). The GS's own integers go in: x and y in
+ * 1/16 pixel and Z's upper 24 bits, half a step added here. */
+typedef struct { double m[4][4], h[4]; } OceanProject;
+static inline bool ocean_project_from(OceanProject *o, const OceanCamera *c, const float clip[4][4])
+{
+    double a[4][8];
+    for (int i = 0; i < 4; ++i)
+        for (int j = 0; j < 4; ++j) { a[i][j] = c->m[j][i]; a[i][4 + j] = i == j ? 1.0 : 0.0; }
+    for (int k = 0; k < 4; ++k) {
+        int p = k;
+        for (int i = k + 1; i < 4; ++i) if (fabs(a[i][k]) > fabs(a[p][k])) p = i;
+        if (!(fabs(a[p][k]) > 1e-30)) return false;
+        for (int j = 0; j < 8; ++j) { const double t = a[k][j]; a[k][j] = a[p][j]; a[p][j] = t; }
+        const double ip = 1.0 / a[k][k];
+        for (int j = 0; j < 8; ++j) a[k][j] *= ip;
+        for (int i = 0; i < 4; ++i) {
+            const double f = a[i][k];
+            if (i == k || f == 0.0) continue;
+            for (int j = 0; j < 8; ++j) a[i][j] -= f * a[k][j];
+        }
+    }
+    /* R^-1 times the window's d: columns x, y, z (scaled) and 1 */
+    static const double step[3] = {1.0 / 16.0, 1.0 / 16.0, 1.0}, first[3] = {0.0, 0.0, 0.5};
+    double p[4][4];
+    for (int i = 0; i < 4; ++i) {
+        p[i][3] = a[i][7];
+        for (int j = 0; j < 3; ++j) {
+            p[i][j] = a[i][4 + j] * step[j] / c->f[j];
+            p[i][3] += a[i][4 + j] * (first[j] - c->h[j]) / c->f[j];
+        }
+    }
+    for (int j = 0; j < 4; ++j) {
+        o->h[j] = p[3][j];
+        for (int i = 0; i < 4; ++i)
+            o->m[i][j] = clip[i][0] * p[0][j] + clip[i][1] * p[1][j] + clip[i][2] * p[2][j] + clip[i][3] * p[3][j];
+    }
+    for (int i = 0; i < 4; ++i) {
+        if (!isfinite(o->h[i])) return false;
+        for (int j = 0; j < 4; ++j) if (!isfinite(o->m[i][j])) return false;
+    }
+    return true;
+}
+static inline bool ocean_project(const OceanProject *o, unsigned x16, unsigned y16, unsigned z24, float out[4])
+{
+    const double x = (double)(int)x16, y = (double)(int)y16, z = (double)(int)z24;
+    const double d = o->h[0] * x + o->h[1] * y + o->h[2] * z + o->h[3];
+    if (!(fabs(d) > 1e-30)) return false;
+    const double cw = 1.0 / d;
+    for (int i = 0; i < 4; ++i)
+        out[i] = (float)((o->m[i][0] * x + o->m[i][1] * y + o->m[i][2] * z + o->m[i][3]) * cw);
+    return true;
+}
 #endif

@@ -169,7 +169,7 @@ static bool ocean_camera(OceanCamera *c)
     return ocean_camera_from(c, v, hmge, ihmge, hvdf);
 }
 
-static bool ocean_unproject(const OceanCamera *c, const gs_ocean_vert *v, double out[3])
+__attribute__((unused)) static bool ocean_unproject(const OceanCamera *c, const gs_ocean_vert *v, double out[3])
 {
     return ocean_unproject_window(c, v->x / 16.0, v->y / 16.0, (double)(v->z >> 8) + 0.5, out);
 }
@@ -641,6 +641,17 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
        next triangle shares two of them, so most need no second solve */
     struct { u32 xy, z; float c4[4]; bool live, clamped; } seen[4] = {0};
     u32 seen_at = 0;
+    /* one matrix from the game's window to this view's clip space */
+    float to_clip[4][4];
+    for (int r = 0; r < 4; ++r) {
+        to_clip[r][0] = clip.r[r].x; to_clip[r][1] = clip.r[r].y;
+        to_clip[r][2] = clip.r[r].z; to_clip[r][3] = clip.r[r].w;
+    }
+    OceanProject project;
+    if (!ocean_project_from(&project, &cam, to_clip)) { ocean_stats.no_camera++; return 0; }
+    static float fog_of[256]; /* the fog's share for each F */
+    if (fog_of[0] == 0.f)
+        for (u32 f = 0; f < 256u; ++f) fog_of[f] = (float)(255u - f) / 255.f;
 #endif
     for (u32 i = 0; i < gs_ocean_tri_count && out < cap; ++i) {
         const gs_ocean_tri *t = &gs_ocean_tris[i];
@@ -661,12 +672,18 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
             } else
 #endif
             {
+            float c4[4];
+#if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
+            if (!ocean_project(&project, t->v[k].x, t->v[k].y, vz >> 8, c4)) {
+                ok = false; ocean_stats.bad_vertex++; break;
+            }
+#else
             double p[3];
             if (!ocean_unproject(&cam, &t->v[k], p)) { ok = false; ocean_stats.bad_vertex++; break; }
             const float x = (float)p[0], y = (float)p[1], z = (float)p[2];
-            float c4[4];
             for (int r = 0; r < 4; ++r)
                 c4[r] = clip.r[r].x * x + clip.r[r].y * y + clip.r[r].z * z + clip.r[r].w;
+#endif
             if (!(c4[3] > 0.f)) { ok = false; ocean_stats.behind++; break; }
             const float zw = c4[2] / c4[3];
             const bool clamped = far_is_less ? zw < zfar : zw > zfar;
@@ -685,7 +702,11 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
             o[k].c[0] = v->r; o[k].c[1] = v->g; o[k].c[2] = v->b; o[k].c[3] = v->a;
             /* the GS mixes in FOGCOL by (255 - F) / 255 when PRIM FGE is set,
                as OpenGOAL's direct renderer does (fog = 255 - F) */
+#if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
+            o[k].fog[0] = fog_of[v->f];
+#else
             o[k].fog[0] = (float)(255u - v->f) / 255.f;
+#endif
             o[k].fog[1] = 0.5f;
         }
         if (!ok) continue;

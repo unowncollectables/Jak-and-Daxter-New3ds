@@ -87,6 +87,10 @@ without placing Jak by hand, and close pictures of Jak's and Daxter's faces and 
 - `BG3 <level> frames=120 tris_per_frame=` in Y and Y2, and Y2's `outside the view: tris_per_frame=` and `cut into pieces=`.
 - `WORLDPERF <level>` (three lines, every 120 frames, in every level, so also at Sandover and the Beach): the last few of each place,
   with `TAILPERF`. They cut the frame into its parts; `gpu_us` is the GPU's own time, which counts most on a console.
+- New last `WORLDPERF <level> processes` line, in every build: the game's own time by the type of the process that ran, as
+  `type=us a frame/runs a frame`, the most costly first (`process(display)` holds the reading of the draw lists). Run 7's Z1 took about
+  100 ms a frame more than W at Sandover and the Beach with some 30 more actors; this says which of them. Bring back the last two of
+  each place from **Z1 and W**, and from Y.
 - If the emulator has an option that imitates the console's GPU speed, say whether it was on.
 
 **Run 7: build the branch head (the merge of the levels, pickups and music, and speed branches, after run 6) on

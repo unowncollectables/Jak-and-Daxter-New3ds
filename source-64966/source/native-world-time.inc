@@ -23,6 +23,7 @@ static void world_lap(unsigned part)
 #define WORLD_LAP(n) world_lap(WT_##n)
 /* At a frame's end; stage and place name the level. The first frame after a
  * change of level (its loading) is left out. */
+extern uint64_t gk_process_times(char *line, size_t size, uint32_t frames);
 static void world_time_frame(int stage, const char *place, u32 words)
 {
     static int last = -1;
@@ -34,6 +35,7 @@ static void world_time_frame(int stage, const char *place, u32 words)
         extern uint64_t gs_bucket_times(char *line, size_t size, uint32_t frames);
         char none[4];
         (void)gs_bucket_times(none, sizeof none, 1u);
+        (void)gk_process_times(none, sizeof none, 1u);
         return;
     }
     world_time_words += words;
@@ -63,6 +65,13 @@ static void world_time_frame(int stage, const char *place, u32 words)
     if (walk)
         gk_logf("WORLDPERF %s draw_lists us per frame: all=%llu%s", place,
                 (unsigned long long)(walk * 1000000ULL / 268123480ULL / world_time_frames), buckets);
+    /* the game's own time, by the type of the process that ran: us a frame /
+       runs a frame, the most costly first */
+    char types[420];
+    const u64 run = gk_process_times(types, sizeof types, world_time_frames);
+    if (run)
+        gk_logf("WORLDPERF %s processes us/runs per frame: all=%llu%s", place,
+                (unsigned long long)(run * 1000000ULL / 268123480ULL / world_time_frames), types);
     world_time_frames = world_time_words = world_time_gpu_us = 0;
 }
 #else

@@ -32,6 +32,23 @@ int main(void)
     const float hvdf[4] = {2048.f, 2048.f, 8388608.f, 0.f};
     OceanCamera cam;
     if (!ocean_camera_from(&cam, v, hmge, ihmge, hvdf)) { printf("FAIL camera\n"); return 1; }
+    /* the port's own view: another camera a little beside it, 90 degrees
+       wide, metres in, depth 0 at the far plane */
+    float view[4][4] = {{0}};
+    {
+        const double ty = 0.2, a = cos(ty), b = sin(ty), tx = 0.1, e = cos(tx), f = sin(tx), at[3] = {0.4, 5.3, -1.1};
+        const double r[3][3] = {{a, 0, -b}, {f * b, e, f * a}, {e * b, -f, e * a}}; /* right, up, ahead */
+        for (int j = 0; j < 4; ++j) {
+            double w[3];
+            for (int i = 0; i < 3; ++i)
+                w[i] = j < 3 ? r[i][j] / 4096.0 : -(r[i][0] * at[0] + r[i][1] * at[1] + r[i][2] * at[2]);
+            view[0][j] = (float)w[0]; view[1][j] = (float)(1.6 * w[1]);
+            view[2][j] = (float)(-0.0001 * w[2] + (j == 3 ? -0.1 : 0.0)); view[3][j] = (float)w[2];
+        }
+    }
+    OceanProject proj;
+    if (!ocean_project_from(&proj, &cam, view)) { printf("FAIL projection\n"); return 1; }
+    double worst_old = 0.0, worst_new = 0.0, worst_oldz = 0.0, worst_newz = 0.0;
     double worst_px = 0.0, worst_depth = 0.0;
     int n = 0;
     for (double dz = 2000.0; dz < 3.0e6; dz *= 1.07)
@@ -53,6 +70,25 @@ int main(void)
             double back[3];
             if (!ocean_unproject_window(&cam, ix / 16.0, iy / 16.0, iz + 0.5, back)) { fails++; continue; }
             n++;
+            /* straight to clip space, against the point's own way there: in
+               double, the truth; in float, as the port did it */
+            float now[4], was[4];
+            double truth[4];
+            if (!ocean_project(&proj, (unsigned)ix, (unsigned)iy, (unsigned)iz, now)) { fails++; continue; }
+            for (int r = 0; r < 4; ++r) {
+                truth[r] = view[r][0] * back[0] + view[r][1] * back[1] + view[r][2] * back[2] + view[r][3];
+                was[r] = view[r][0] * (float)back[0] + view[r][1] * (float)back[1] + view[r][2] * (float)back[2] + view[r][3];
+            }
+            if (truth[3] > 0.05) {
+                for (int r = 0; r < 3; ++r) {
+                    const double t = truth[r] / truth[3], half = r == 0 ? 200.0 : r == 1 ? 120.0 : 1.0;
+                    const double eo = fabs((double)was[r] / was[3] - t) * half, en = fabs((double)now[r] / now[3] - t) * half;
+                    double *wo = r < 2 ? &worst_old : &worst_oldz, *wn = r < 2 ? &worst_new : &worst_newz;
+                    if (eo > *wo) *wo = eo;
+                    if (en > *wn) *wn = en;
+                }
+                if (fabs(now[3] / truth[3] - 1.0) > 1e-6) { printf("FAIL w %g for %g\n", (double)now[3], truth[3]); fails++; }
+            }
             /* back on screen through the same camera, exactly */
             double cb[4];
             for (int r = 0; r < 4; ++r)
@@ -73,6 +109,9 @@ int main(void)
     if (worst_depth > 1.0) { printf("FAIL depth error %.3f Z steps\n", worst_depth); fails++; }
     printf("ocean maths: %d points, worst window error %.5f px, worst depth error %.3f of one GS Z step\n", n, worst_px,
            worst_depth);
+    printf("ocean to the port's view: worst error %.2e px, depth %.2e; the old way %.2e px, depth %.2e\n", worst_new,
+           worst_newz, worst_old, worst_oldz);
+    if (worst_new > 1e-3 || worst_newz > 1e-6) { printf("FAIL the port's view\n"); fails++; }
     printf("ocean maths: %s\n", fails ? "FAIL" : "ALL PASS");
     return fails ? 1 : 0;
 }
