@@ -219,6 +219,13 @@ endif
 ifneq ($(JAK_LINEAR_EXTRA_MB),)
 CFLAGS += -DJAK_LINEAR_EXTRA_MB=$(JAK_LINEAR_EXTRA_MB)
 endif
+# JAK_ARENA_HEAP: boot leaves out the port's own three link tests (TITLE.DGO,
+# VI1.DGO, INT.DGO, 14.2 MB nothing reads afterwards), malloc uses the memory
+# they filled, and the app heap gives 14,024,704 bytes more to the linear heap
+# (source/gk-heap-spans.h, tools/heap-spans/check.sh)
+ifeq ($(JAK_ARENA_HEAP),1)
+CFLAGS += -DJAK_ARENA_HEAP=1
+endif
 # JAK_BG3_PREFETCH: the next level's BG3 file is read on the second core
 # while the game loads that level, so entering it does not freeze
 ifeq ($(JAK_BG3_PREFETCH),1)
@@ -349,6 +356,9 @@ CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++11
 
 ASFLAGS	:=	-g $(ARCH)
 LDFLAGS	=	-specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map) -Wl,--wrap=__system_allocateHeaps
+ifeq ($(JAK_ARENA_HEAP),1)
+LDFLAGS	+=	-Wl,--wrap=_sbrk_r
+endif
 ifeq ($(JAK_FAST_C3D),1)
 LDFLAGS	+=	-Wl,--wrap=GPUCMD_Add -Wl,--wrap=C3D_UpdateUniforms
 endif

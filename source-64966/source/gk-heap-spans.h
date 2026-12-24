@@ -1,0 +1,71 @@
+/* gk-heap-spans.h -- the C heap in two pieces (JAK_ARENA_HEAP).
+ *
+ * The game's memory block (GK_EE_SIZE, 64 MiB) holds a span for the package
+ * files the game loads outside its level heaps, ART.CGO and COMMON.CGO. Boot
+ * used to fill the rest of it with three link tests of the port's own
+ * (TITLE.DGO, VI1.DGO, INT.DGO: 14.2 MB nothing reads afterwards). With the
+ * switch the tests are left out, that span ends at GK_ARENA_HOLE_OFF, and the
+ * C heap uses the memory from there to GK_ARENA_HOLE_END before it uses its
+ * own span above the block. No address the game's code or data holds moves.
+ *
+ * gk_spans_sbrk is sbrk over the two: it grows the lower one until a request
+ * no longer fits, then the upper one. Newlib's malloc takes a break that
+ * jumps upwards as memory someone else asked for: it closes the old piece and
+ * keeps what was left of it on its free lists. tools/heap-spans/check.sh runs
+ * newlib's own malloc over it. */
+#ifndef GK_HEAP_SPANS_H
+#define GK_HEAP_SPANS_H
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct {
+	uintptr_t lo[2], hi[2];
+	uintptr_t cur;   /* the break, inside span `span` */
+	uintptr_t peak;  /* the highest it has been there */
+	size_t gap;      /* from the lower span's last break to the upper one's start */
+	int span;
+} gk_heap_spans;
+
+static inline void gk_spans_init(gk_heap_spans* s, uintptr_t lo0, uintptr_t hi0, uintptr_t lo1, uintptr_t hi1)
+{
+	s->lo[0] = lo0; s->hi[0] = hi0; s->lo[1] = lo1; s->hi[1] = hi1;
+	s->cur = s->peak = lo0;
+	s->gap = 0;
+	s->span = 0;
+}
+
+static inline void* gk_spans_sbrk(gk_heap_spans* s, ptrdiff_t incr)
+{
+	const uintptr_t was = s->cur;
+	if (incr < 0)
+	{
+		if ((size_t)-incr > was - s->lo[s->span]) return (void*)-1;
+		s->cur = was - (size_t)-incr;
+		return (void*)was;
+	}
+	if ((size_t)incr <= s->hi[s->span] - was)
+	{
+		s->cur = was + (size_t)incr;
+		if (s->cur > s->peak) s->peak = s->cur;
+		return (void*)was;
+	}
+	if (s->span == 0 && (size_t)incr <= s->hi[1] - s->lo[1])
+	{
+		s->span = 1;
+		s->gap = s->lo[1] - was;
+		s->cur = s->peak = s->lo[1] + (size_t)incr;
+		return (void*)s->lo[1];
+	}
+	return (void*)-1;
+}
+
+/* Bytes malloc has asked for, and bytes it never has. */
+static inline size_t gk_spans_used(const gk_heap_spans* s)
+{
+	return s->span ? s->lo[1] - s->gap - s->lo[0] + (s->cur - s->lo[1]) : s->cur - s->lo[0];
+}
+static inline size_t gk_spans_untouched(const gk_heap_spans* s)
+{
+	return (s->span ? 0 : s->hi[1] - s->lo[1]) + (s->hi[s->span] - s->peak);
+}
+#endif

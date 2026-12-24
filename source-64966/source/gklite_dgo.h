@@ -45,7 +45,9 @@ void gk_dgo_startup_str_prime(void);
 void gk_dgo_startup_str_clear(void);
 
 #define GK_DGO_LEVEL_OFF  0x2D00000u /* Build 77: above the 40 MiB global heap (arena stays 19 MiB) */
-#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+#if defined(JAK_ARENA_HEAP) && JAK_ARENA_HEAP
+#define GK_DGO_LEVEL_SIZE (GK_ARENA_HOLE_OFF - GK_DGO_LEVEL_OFF) /* ART.CGO and COMMON.CGO; the C heap has the rest */
+#elif defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
 #define GK_DGO_LEVEL_SIZE (GK_LEVEL_CODE_OFF - GK_DGO_LEVEL_OFF) /* the level code's symbols and types above it */
 #else
 #define GK_DGO_LEVEL_SIZE (GK_SCRATCH_OFF - GK_DGO_LEVEL_OFF) /* 19 MiB - 128 KiB (Build 77: scratchpad + dram stack at the top) */

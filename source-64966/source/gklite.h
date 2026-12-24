@@ -59,6 +59,16 @@ extern unsigned char* gk_ee_base; /* Build 40: app-heap block, set by gk_init */
 #define GK_TYPE_OFF     0x119000u /* Build 77: was 0xB0000 (statics grew). type objects (Build 73: was 0xA0000, B67; 0x80000, B62; 0x8000 before) */
 #define GK_TYPE_REGION  0x70000u /* Authorial title/Village/Misty/Training needs >620 types; fixed start and stride. */
 #endif
+/* JAK_ARENA_HEAP: the part of the DGO arena (gklite_dgo.h) the C heap uses.
+ * What the game loads into the arena is ART.CGO (3,132,112 bytes on the disc)
+ * and COMMON.CGO (191,856), headers and link tables included; the arena keeps
+ * 3,670,016. The end is where JAK_LEVEL_CODE's symbols start, with or without
+ * that switch. */
+#if defined(JAK_ARENA_HEAP) && JAK_ARENA_HEAP
+#define GK_ARENA_HOLE_OFF 0x3080000u
+#define GK_ARENA_HOLE_END 0x3DE0000u
+extern unsigned char* gk_ee_reserved; /* main.c: the block, set aside before malloc starts */
+#endif
 /* Build 58: KERNEL method-set! uses ids up to 26; table grows 16→32.
  * objsz = header 16 + methods 32*4 = 144. Region takes the gap up to
  * STATIC_OFF (was 0x1000; 32 types × 144 still fit in 0x4000). */
