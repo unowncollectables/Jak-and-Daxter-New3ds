@@ -141,7 +141,10 @@ static u32 sprite_tex_stamp(u64 tex0)
     (void)tbp; (void)tbw; (void)tw; (void)th; (void)cbp; (void)psm;
     return gs_tex0_stamp(tex0);
 #endif
-    if (psm == 0x24 || psm == 0x2C) return gs_vram_gen; /* relocated (font) textures */
+    if (psm == 0x24 || psm == 0x2C) { /* relocated (font) textures */
+        const u32 kept = gs_tex0_kept(tex0);
+        return kept ? kept : gs_vram_gen;
+    }
     u32 pw = 64, ph = 32;                                 /* 32-bit page */
     if (psm == 0x02 || psm == 0x0A) { pw = 64; ph = 64; }
     else if (psm == 0x13) { pw = 128; ph = 64; }
@@ -185,14 +188,21 @@ static const C3D_Tex *sprite_texture(u64 tex0)
     const u64 key = tex0 & ~((7ull << 34) | (7ull << 61));
     if (!gs_tex0_available(tex0)) { sprite_stats.no_tex++; return NULL; }
     const u32 stamp = sprite_tex_stamp(tex0);
-    SpriteTex *e = NULL, *slot = NULL;
+    SpriteTex *e = NULL, *slot = NULL, *old = NULL;
     for (u32 i = 0; i < SPRITE_TEX_N; ++i) {
         SpriteTex *t = &sprite_tex[i];
         if (t->live && t->key == key && t->stamp == stamp) { e = t; break; }
+        /* this texture as it was before its VRAM changed: no use any more, so
+           its slot goes first. Taking a fresh slot each time instead, a
+           texture that changes every frame filled all 64 with copies of
+           itself (run 7: the title's text, over 30 MB of linear memory in 44
+           frames, and then no room for any texture). */
+        if (t->live && t->key == key && t->used <= sprite_tex_prev) old = t;
         if (!t->live) { if (!slot || slot->live) slot = t; }
         else if (t->used <= sprite_tex_prev && (!slot || (slot->live && t->used < slot->used))) slot = t;
     }
     if (!e) {
+        if (old) slot = old;
         /* a new texture, or new texels for one: never into a slot the GPU
            may still be reading */
         if (!slot) { sprite_stats.tex_full++; return NULL; }

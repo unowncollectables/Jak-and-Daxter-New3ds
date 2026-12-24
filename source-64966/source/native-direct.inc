@@ -31,6 +31,7 @@ static SpriteVtx *direct_vb[2];
 static struct { u32 first, count; const gs_draw *d; } direct_runs[DIRECT_MAX_RUNS];
 static struct {
     u32 frames, draws, verts, dropped, no_tex, blend_other, tfx_other;
+    u64 last_no_tex;
 } direct_stats;
 
 static bool direct_bucket(unsigned b) { return b == 67u || b == 68u || b == 69u; }
@@ -111,7 +112,7 @@ static void direct_draw_frame(void)
         else C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ZERO, GPU_ONE, GPU_ZERO);
         if (d->tme) {
             const C3D_Tex *ct = sprite_texture(d->tex0);
-            if (!ct) { direct_stats.no_tex++; continue; }
+            if (!ct) { direct_stats.no_tex++; direct_stats.last_no_tex = d->tex0; continue; }
             C3D_Tex *t = (C3D_Tex *)ct;
             const unsigned tfx = (unsigned)((d->tex0 >> 35) & 3u);
             const bool tcc = (d->tex0 >> 34) & 1u;
@@ -165,10 +166,12 @@ static void direct_draw_frame(void)
     C3D_DepthTest(true, GPU_GREATER, GPU_WRITE_ALL);
     C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ZERO, GPU_ONE, GPU_ZERO);
     if (direct_stats.frames % 120u == 1u)
-        gk_logf("DIRECT frames=%lu draws=%lu verts=%lu dropped=%lu no_tex=%lu blend_other=%lu tfx_other=%lu",
+        gk_logf("DIRECT frames=%lu draws=%lu verts=%lu dropped=%lu no_tex=%lu (last %08lx%08lx) blend_other=%lu tfx_other=%lu "
+                "window=%lux%lu",
                 (unsigned long)direct_stats.frames, (unsigned long)direct_stats.draws,
                 (unsigned long)direct_stats.verts, (unsigned long)direct_stats.dropped,
-                (unsigned long)direct_stats.no_tex, (unsigned long)direct_stats.blend_other,
-                (unsigned long)direct_stats.tfx_other);
+                (unsigned long)direct_stats.no_tex, (unsigned long)(direct_stats.last_no_tex >> 32),
+                (unsigned long)(u32)direct_stats.last_no_tex, (unsigned long)direct_stats.blend_other,
+                (unsigned long)direct_stats.tfx_other, (unsigned long)f->frame_w, (unsigned long)f->frame_h);
 }
 #endif

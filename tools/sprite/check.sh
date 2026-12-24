@@ -60,3 +60,9 @@ cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_SPRITE=1 -D
 cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_SPRITE=1 -DJAK_DIRECT=1 -DJAK_WITNESS=0 \
   "$here/direct_capture_test.c" "$src/gs_ps2.c" -lm -o "$out/direct_capture_test"
 "$out/direct_capture_test"
+# the font's textures, kept from the moment the game copies them (__pc-texture-relocate)
+for lazy in 0 1; do
+  cc -std=gnu2x -O1 -Wall -Wextra -Wno-unused-parameter -I"$src" -DJAK_SPRITE=1 -DJAK_DIRECT=1 -DJAK_FAST_CHAIN=$lazy -DJAK_LAZY_UPLOAD=$lazy \
+    -DJAK_TEX_UPLOAD=$lazy -DJAK_WITNESS=0 "$here/font_keep_test.c" "$src/gs_ps2.c" -lm -o "$out/font_keep_test"
+  "$out/font_keep_test"
+done
