@@ -62,7 +62,9 @@ static void direct_draw_frame(void)
     }
     SpriteVtx *vb = direct_vb[direct_stats.frames & 1u];
     const float fw = f->frame_w ? (float)f->frame_w : 512.f, fh = f->frame_h ? (float)f->frame_h : 224.f;
-    const float sx = 320.f / fw, sy = 240.f / fh;
+    float hud_left, hud_width; /* the PS2 window's place on the screen */
+    gk_hud_window(&hud_left, &hud_width);
+    const float sx = hud_width / fw, sy = 240.f / fh;
     u32 nv = 0, nr = 0;
     for (u32 i = 0; i < f->draws; ++i) {
         const gs_draw *d = &f->draws_buf[i];
@@ -77,7 +79,7 @@ static void direct_draw_frame(void)
         for (u32 k = 0; k < d->count; ++k) {
             const gs_vert *s = &f->verts_buf[d->first + k];
             SpriteVtx *v = &vb[nv++];
-            v->p[0] = 40.f + s->x * sx;
+            v->p[0] = hud_left + s->x * sx;
             /* A bar or fade across the whole window (letterbox, blackout) is
                meant for the whole picture, which is 400 wide here and not
                320: its edges go to the screen's. */

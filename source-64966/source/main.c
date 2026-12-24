@@ -204,6 +204,7 @@
 #include "gklite.h" // Build 33 (PROPER-0): gk-lite GOAL kernel + proof section
 #include "gmath.h"  // Build 40 (PROPER-3): rung-3 game-math checks
 #include "bottomui.h"  // Build 45: shared bottom-screen UI
+#include "gk-native-options.h"
 #include "gklite_dgo.h" // Build 69: DGO load+link (kernel-defs load externs)
 #include "witness_jak.h" // Build 69: THE WITNESS client (C side)
 
@@ -392,7 +393,12 @@
 #define BUILD_NUM JAK_PACKAGE_BUILD
 #define TEXPROBE_ENABLE 0 /* B44 canary: backdrop-gap stayed clear; park overlay */
 
+#if defined(JAK_PS2_MENU) && JAK_PS2_MENU
+static int screen_vx, screen_vy; /* the menu's "Center screen": see screen_draw_on */
+#define CLEAR_COLOR (screen_vx || screen_vy ? 0x000000FFu : 0x203040FFu)
+#else
 #define CLEAR_COLOR 0x203040FF
+#endif
 
 // Build 25 (bug-class: GPU command-buffer exhaustion -- B24's
 // killer, hardware-verdict-build5.md Build 24 section; the same
@@ -544,6 +550,27 @@ static shaderProgram_s program;
 static int uLoc_projection, uLoc_modelView;
 static C3D_Mtx projection;
 static C3D_RenderTarget* boot_target = NULL;
+#if defined(JAK_PS2_MENU) && JAK_PS2_MENU
+/* "Center screen" moves the whole picture, as it moved the PS2's on the
+ * television, with black where it moved away from. The top screen's buffer
+ * stands on its side: its x goes up the screen and its y to the left. */
+static bool screen_draw_on(C3D_RenderTarget *t)
+{
+	const bool ok = C3D_FrameDrawOn(t);
+	if (t != boot_target) return ok;
+	int right, down;
+	gk_screen_shift(&right, &down);
+	screen_vx = -down;
+	screen_vy = -right;
+	if (!screen_vx && !screen_vy) return ok;
+	const int w = t->frameBuf.width, h = t->frameBuf.height;
+	C3D_SetViewport((u32)(screen_vx & 0x3FF), (u32)(screen_vy & 0x3FF), (u32)w, (u32)h);
+	C3D_SetScissor(GPU_SCISSOR_NORMAL, (u32)(screen_vx > 0 ? screen_vx : 0), (u32)(screen_vy > 0 ? screen_vy : 0),
+	               (u32)(screen_vx < 0 ? w + screen_vx : w), (u32)(screen_vy < 0 ? h + screen_vy : h));
+	return ok;
+}
+#define C3D_FrameDrawOn screen_draw_on
+#endif
 #if JAK_TERRAIN_SPARSE
 static DVLB_s *terrain_sparse_dvlb;
 static shaderProgram_s terrain_sparse_program;
@@ -12249,6 +12276,7 @@ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
 #endif
 		if (hud && !title_presented && !title_drawn)
 			gk_call1((const void*)(gk_ee_base + hud), ee, 0, symtab, 0);
+        gk_native_options_frame();
         const u64 dispatch_tick=svcGetSystemTick();
 		if(title_presented){
             uint32_t pid=0,old_post=0;

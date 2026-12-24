@@ -92,6 +92,8 @@ static void make_files(void)
     mk_blocks(v + 48, BLOCKS, 0, 60);
     write_file("VAGDIR.AYB", dir, sizeof dir);
     write_file("VAGWAD.ENG", wad, sizeof wad);
+    memcpy(v, "VAGf", 4); /* told apart from the English one */
+    write_file("VAGWAD.FRE", wad, sizeof wad);
 }
 
 static void sfx_checks(const char *dir, int which)
@@ -216,6 +218,23 @@ static void sfx_checks(const char *dir, int which)
     CHECK(!gk_native_sfx_speaking(), "%s: none starts over it", be);
     gk_native_sfx_movie(false);
     CHECK(gaps <= 1, "%s: %u gaps in the output", be, gaps);
+    /* a cutscene's own voice follows the language too */
+    for (int l = 0; l < 3; ++l) { /* English, French, and German, which this card lacks */
+        uint8_t b[80] = {0};
+        b[2] = 16;
+        put32(b + 4, (uint32_t)l);
+        gk_native_sfx_loader(b, 80);
+        static const char *const want[3][2] = {{NULL, "VAGp"}, {"VAGf", "VAGf"}, {NULL, "VAGp"}};
+        for (int english = 0; english < 2; ++english) {
+            FILE *f = gk_native_sfx_movie_file("HINT", english);
+            char h[5] = "";
+            const bool ok = f && fread(h, 1, 4, f) == 4;
+            const char *w = want[l][english];
+            CHECK(ok == !!w && (!w || !strcmp(h, w)), "%s: language %d%s: '%s'", be, l, english ? " or English" : "", h);
+            if (f) fclose(f);
+        }
+    }
+    CHECK(!gk_native_sfx_movie_file("NONE", true), "%s: a voice that is not there", be);
     gk_native_music_exit();
     gk_native_sfx_exit();
     printf("sfx glue %s: a click is heard %.1f ms after the call\n", be, late);

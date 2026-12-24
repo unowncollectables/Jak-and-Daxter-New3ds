@@ -2,6 +2,7 @@
 #define GK_NATIVE_SFX_H
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 /* JAK_SFX (needs JAK_MUSIC): the game's sound effects and spoken hints as
  * its overlord plays them, by the port's own player (gk-native-sfx-core.c),
  * mixed with the music into the one output gk-native-music.c opens. The
@@ -26,6 +27,10 @@ bool gk_native_sfx_speaking(void);
 /* Writes the running hint's clock and id to *sound-iop-info* at `info`, and
  * once more when it has ended. True if it wrote. */
 bool gk_native_sfx_publish(uint32_t info);
+/* A cutscene's voice in the disc's own VAGWAD, standing at its VAG header:
+ * the file of the language picked on the menu, if the card has it, or (with
+ * `english`) VAGWAD.ENG, for a voice that has no single .VAG file. */
+FILE *gk_native_sfx_movie_file(const char *stem, bool english);
 /* Tells the Training guide the game itself says one of its lines. */
 void gk_training_hint_spoken(const char *name);
 #endif

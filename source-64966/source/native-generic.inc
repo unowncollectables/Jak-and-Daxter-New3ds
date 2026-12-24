@@ -562,7 +562,10 @@ static void generic_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo,
             const gs_frame *gf = gs_last_frame();
             const float fw = gf && gf->frame_w ? (float)gf->frame_w : 512.f;
             const float fh = gf && gf->frame_h ? (float)gf->frame_h : 224.f;
-            hsx = 320.f / fw;
+            float hud_left, hud_width; /* the PS2 window's place on the screen */
+            gk_hud_window(&hud_left, &hud_width);
+            hsx = hud_width / fw;
+            hox -= (hud_left - 40.f) / hsx;
             hsy = 240.f / fh;
         }
 #endif

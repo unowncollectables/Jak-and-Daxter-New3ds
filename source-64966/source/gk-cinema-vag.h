@@ -10,9 +10,11 @@ static inline uint32_t cinema_vag_be32(const uint8_t *x)
 }
 static inline bool cinema_vag_header(const uint8_t hdr[48],uint32_t *bytes,uint32_t *rate)
 {
-    if(memcmp(hdr,"VAGp",4))return false;
+    const bool swapped=!memcmp(hdr,"pGAV",4); /* the disc's other byte order */
+    if(!swapped&&memcmp(hdr,"VAGp",4))return false;
     *bytes=cinema_vag_be32(hdr+12);
     *rate=cinema_vag_be32(hdr+16);
+    if(swapped){*bytes=__builtin_bswap32(*bytes);*rate=__builtin_bswap32(*rate);}
     return *bytes&&(*bytes%16)==0&&*bytes<=24u*1024u*1024u&&*rate>=8000&&*rate<=48000;
 }
 /* PSX/PS2 signed-nibble ADPCM. Keep history across every buffered block;

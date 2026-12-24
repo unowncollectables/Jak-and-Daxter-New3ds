@@ -68,13 +68,8 @@ bool gk_source_title_progress_panel(void)
     static unsigned last=~0u;
     const uint32_t proc=np_owner(), mode=proc?word(proc+124u):~0u;
     bool visible=false;
-    switch(mode){
-    case 27u:case 28u:case 4u:case 5u:case 6u:
-    case 16u:case 18u:case 11u:case 12u:case 13u:case 15u:case 20u:case 21u:
-        if(journal_art_ready)visible=np_draw_owner(proc,0u,0,0,0,last!=mode);
-        break;
-    default:break;
-    }
+    /* every menu the game opens at the title, the autosave notice aside */
+    if(proc&&mode>=3u&&mode!=29u&&journal_art_ready)visible=np_draw_owner(proc,last!=mode);
     if(visible&&last!=mode)
         gk_logf("SOURCE original title progress screen=%u index=%lu",mode,
                 (unsigned long)word(proc+140u));
@@ -116,27 +111,35 @@ bool gk_source_field_journal(bool gpu_top)
     if(!gk_ee_base)return false;
     const uint32_t actor=gk_sym_value("*target*"), info=gk_sym_value("*game-info*");
     const uint32_t level=word(actor+472), stage=word(level);
-    unsigned page=stage==sym("training")?1:stage==sym("village1")?2:stage==sym("beach")?3:0;
-    if(!page||word(level+16)!=sym("active")||word(info-4)!=gk_type_offset("game-info")||word(info)!=sym("play"))
+    /* the areas the art has a name for; any other level's comes from the game */
+    const unsigned page=stage==sym("training")?1:stage==sym("village1")?2:stage==sym("beach")?3:0;
+    if(!stage||word(level+16)!=sym("active")||word(info-4)!=gk_type_offset("game-info")||word(info)!=sym("play"))
     {live=false;return false;}
     if(!journal_art_ready)return false;
-    int c=number_at(info+92),o=number_at(info+20),f=number_at(info+88);
+    int c=number_at(info+92),o=number_at(info+16),f=number_at(info+88);
     if(c<0||o<0||f<0||c>255||f>255)return false;
     static bool panel_live;
     const uint32_t pause=np_owner();
-    if(pause&&np_draw_owner(pause,page,c,o,f,!panel_live)){panel_live=true;live=false;return true;}
+    /* the art has the autosave notice drawn on it, below */
+    if(pause&&word(pause+124u)!=29u&&np_draw_owner(pause,!panel_live)){panel_live=true;live=false;return true;}
     panel_live=false;
     const unsigned score=(unsigned)c|((unsigned)o<<8)|((unsigned)f<<21);
     const bool waiting=native_autosave_write_active(info);
     const bool confirm=native_autosave_notice_active();
     const unsigned notice=confirm?2u:waiting?1u:0u;
-    if(live&&lastscore==score&&lastpage==page&&lastnotice==notice)return true;
+    static uint32_t laststage;
+    if(live&&lastscore==score&&laststage==stage&&lastnotice==notice)return true;
     uint16_t w=0,h=0;
     uint8_t *fb=gfxGetFramebuffer(GFX_BOTTOM,GFX_LEFT,&w,&h);
     if(!fb||!((w==240&&h==320)||(w==320&&h==240)))return false;
     const uint8_t *art=gk_source_journal_art;
     memcpy(fb,art,PAGE_BYTES);
-    overlay(fb,art+PAGE_BYTES+page*AREA_BYTES,AREA_X,AREA_Y,AREA_W,AREA_H);
+    char name[32];
+    if(page)overlay(fb,art+PAGE_BYTES+page*AREA_BYTES,AREA_X,AREA_Y,AREA_W,AREA_H);
+    else if(np_level_info_name(word(word(level+52u)+12u),name,sizeof name)){
+        np_text(fb,AREA_X,AREA_Y+17,name,true,0x162a22);
+        np_text(fb,AREA_X,AREA_Y+16,name,true,0xfff1cc);
+    }
     const uint8_t *glyph=art+PAGE_BYTES+5*AREA_BYTES+LOCK_BYTES;
     number(fb,glyph,(unsigned)c,64,0xffde9b);
     number(fb,glyph,(unsigned)o,157,0xffd0a8);
@@ -160,6 +163,6 @@ bool gk_source_field_journal(bool gpu_top)
     gfxScreenSwapBuffers(GFX_BOTTOM,false);
     if(notice==0u&&(!live||lastpage!=page||((lastscore>>8)&0x1fffu)!=(unsigned)o))
         gk_logf("SOURCE Field Journal displayed area=%u orbs=%u",page,(unsigned)o);
-    live=true;lastscore=score;lastpage=page;lastnotice=notice;
+    live=true;lastscore=score;lastpage=page;laststage=stage;lastnotice=notice;
     return true;
 }

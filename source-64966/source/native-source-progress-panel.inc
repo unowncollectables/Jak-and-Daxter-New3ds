@@ -12,13 +12,14 @@ static uint32_t np_sym(const char *name)
     if(off>=GK_SYMTAB_OFF&&off<=GK_EE_SIZE-4u)memcpy(&v,gk_ee_base+off,4);
     return v;
 }
+/* The live progress process, on any screen it shows. */
 static uint32_t np_owner(void)
 {
     if(np_sym("*master-mode*")!=sym("progress"))return 0;
     const uint32_t progress=word(np_sym("*progress-process*"));
     const uint32_t type=gk_type_offset("progress");
     if(!type||progress<0x10004u||progress>GK_EE_SIZE-308u||
-       word(progress-4u)!=type||!word(progress+36u)||word(progress+124u)==29u)return 0;
+       word(progress-4u)!=type||!word(progress+36u)||word(progress+124u)>34u)return 0;
     return progress;
 }
 static void np_pixel(uint8_t *screen,int x,int y,uint32_t color,unsigned alpha)
@@ -93,127 +94,248 @@ static void np_plate(uint8_t *screen,const char *heading,const char *area,const 
     if(area)np_text(screen,282-np_width(area),76,area,false,0xa7bead);
     np_text(screen,160-np_width(legend)/2,224,legend,false,0xd6bb87);
 }
-static uint32_t np_value_for(unsigned raw,unsigned row)
+/* What the panel says is the game's own menu: the option list it set for the
+ * screen (*options-remap*), the disc's text in the language the player
+ * picked, and the values its options change. The words here are only used
+ * when the disc's text file is missing. */
+enum { NP_ROWS=8 };
+struct np_view {
+    char heading[32],area[32],legend[44],line[4][44];
+    struct { char label[40],detail[24]; } row[NP_ROWS];
+    int rows,on; /* on: the chosen row, -1 for none */
+};
+static const struct { uint16_t id; const char *english; } np_words[]={
+    {0x10a,"Effects volume"},{0x10b,"Music volume"},{0x10c,"Speech volume"},{0x10d,"Language"},
+    {0x10e,"Vibration"},{0x10f,"Play hints"},{0x110,"Center screen"},{0x111,"On"},{0x112,"Off"},
+    {0x114,"English"},{0x115,"French"},{0x116,"German"},{0x117,"Spanish"},{0x118,"Italian"},{0x119,"Japanese"},
+    {0x125,"Aspect ratio"},{0x126,"Video mode"},{0x127,"Game options"},{0x128,"Graphics options"},
+    {0x129,"Sound options"},{0x12a,"4:3"},{0x12b,"16:9"},{0x12c,"60 Hz"},{0x12d,"50 Hz"},
+    {0x13c,"Yes"},{0x13d,"No"},{0x13e,"Back"},{0x13f,"Continue without saving"},{0x14b,"Load game"},
+    {0x14c,"Save game"},{0x14f,"Empty"},{0x150,"Options"},{0x15c,"New game"},{0x15e,"OK"},{0x15f,"Exit demo"},
+    {0x16f,"Quit game"},
+};
+/* The font's own codes are taken out: ~Y...~Z puts an accent or a button
+ * over the letter before it, the other ~ codes move or colour text. The
+ * disc's menu text is all capitals. */
+static void np_plain(const char *src,unsigned n,bool words,char *out,unsigned size)
 {
-    uint32_t remap=np_sym("*options-remap*");
-    if(raw<4u||raw>6u||row>=3u||remap<0x10004u||remap>GK_EE_SIZE-64u)return 0;
-    const uint32_t array=word(remap+12u+4u*raw);
-    if(array<0x10004u||array>GK_EE_SIZE-28u||word(array)<=row)return 0;
-    const uint32_t opt=word(array+12u+4u*row),type=gk_type_offset("game-option");
-    if(!type||opt<0x10004u||opt>GK_EE_SIZE-36u||word(opt-4u)!=type)return 0;
-    return word(opt+32u);
-}
-static const char *np_format_option(unsigned raw,unsigned row,uint32_t value,char buffer[16])
-{
-    if(raw==4u&&row<2u){
-        if(value==GK_SYMTAB_OFF)return "Off";
-        if(value==GK_SYMTAB_OFF+8u)return "On";
-    }else if(raw==4u&&row==2u){
-        static const char *language[]={"English","French","German","Spanish","Italian","Japanese","UK English"};
-        if(value<sizeof language/sizeof *language)return language[value];
-    }else if(raw==5u&&row==1u){
-        if(value==sym("aspect4x3"))return "4:3";
-        if(value==sym("aspect16x9"))return "16:9";
-    }else if(raw==6u&&row<3u){
-        float pct;
-        memcpy(&pct,&value,4);
-        if(pct>=0.f&&pct<=100.f){
-            snprintf(buffer,16,"%u%%",(unsigned)(pct+.5f));
-            return buffer;
+    unsigned o=0;
+    bool start=true,drop=false;
+    for(unsigned i=0;i<n&&o+1u<size;++i){
+        unsigned char c=(unsigned char)src[i];
+        if(c=='~'){
+            ++i;
+            while(i<n&&(src[i]=='+'||src[i]=='-'||(src[i]>='0'&&src[i]<='9')))++i;
+            if(i<n&&src[i]=='Y')drop=true;
+            if(i<n&&src[i]=='Z')drop=false;
+            continue;
         }
+        if(drop||c<32u||c>126u)continue;
+        const bool letter=(c>='A'&&c<='Z')||(c>='a'&&c<='z');
+        if(letter&&!start&&c<='Z')c=(unsigned char)(c+32u);
+        start=c==' '?words||(start&&!o):start&&!letter;
+        if(c==' '&&(!o||out[o-1u]==' '))continue;
+        out[o++]=(char)c;
     }
-    return NULL;
+    while(o&&out[o-1u]==' ')--o;
+    out[o]=0;
 }
-static bool np_draw_owner(uint32_t p,unsigned page,int cells,int orbs,int flies,bool full)
+static bool np_game_text(uint32_t id,bool words,char *out,unsigned size)
 {
-    const unsigned raw=word(p+124u),index=word(p+140u);
-    const uint32_t card=word(p+288u);
-    const bool known=card>=0x10000u&&card<=GK_EE_SIZE-300u&&
-                     word(card+8u)==1u&&word(card+12u)==1u;
-    uint32_t card_flags=known?0x10u:0;
-    for(unsigned i=0;known&&i<4u;++i)if(word(card+28u+68u*i)==1u)card_flags|=1u<<i;
-    const uint32_t state=np_sym("*progress-state*"),global_type=gk_type_offset("progress-global-state");
-    const bool choice_valid=global_type&&state>=0x10004u&&state<=GK_EE_SIZE-36u&&word(state-4u)==global_type;
-    const uint32_t affirmative=choice_valid?word(state+8u):0u;
-    const bool editing=word(p+144u)==GK_SYMTAB_OFF+8u;
-    uint32_t option_values[3]={0};
-    uint32_t display_sig=affirmative+3u*(unsigned)editing;
-    if(raw>=4u&&raw<=6u)for(unsigned i=0;i<3u;++i){
-        const uint32_t v=np_value_for(raw,i);
-        if(v>=0x10000u&&v<=GK_EE_SIZE-4u){option_values[i]=v;display_sig=33u*display_sig+word(v);}
+    const uint32_t info=np_sym("*common-text*"),type=gk_type_offset("game-text-info");
+    out[0]=0;
+    if(!type||info<0x10004u||word(info-4u)!=type)return false;
+    unsigned lo=0,hi=word(info);
+    if(hi>4096u||info+12u+8u*hi>GK_EE_SIZE)return false;
+    while(lo<hi){
+        const unsigned mid=(lo+hi)/2u;
+        const uint32_t at=word(info+12u+8u*mid);
+        if(at==id){
+            const uint32_t s=word(info+16u+8u*mid),n=word(s);
+            if(s<0x10000u||n>512u||s+4u+n>GK_EE_SIZE)return false;
+            np_plain((const char*)gk_ee_base+s+4u,n,words,out,size);
+            return out[0]!=0;
+        }
+        if(at<id)lo=mid+1u;else hi=mid;
     }
-    static bool cached;
-    static uint32_t last_p,last_page,last_screen,last_index,last_card,last_score,last_sig;
-    const uint32_t score=(unsigned)cells|((unsigned)orbs<<8u)|((unsigned)flies<<21u);
-    if(!full&&cached&&last_p==p&&last_page==page&&last_screen==raw&&last_index==index&&
-       last_card==card_flags&&last_score==score&&last_sig==display_sig)return true;
+    return false;
+}
+static void np_say(uint32_t id,char *out,unsigned size)
+{
+    if(np_game_text(id,false,out,size))return;
+    for(unsigned i=0;i<sizeof np_words/sizeof *np_words;++i)
+        if(np_words[i].id==id)snprintf(out,size,"%s",np_words[i].english);
+}
+static float np_float(uint32_t p)
+{
+    const uint32_t v=word(p);
+    float f;
+    memcpy(&f,&v,4);
+    return f;
+}
+static uint32_t np_array(const char *name,uint32_t i,bool in_use)
+{
+    const uint32_t a=np_sym(name);
+    return a>=0x10000u&&i<word(a+(in_use?0u:4u))&&i<256u?word(a+12u+4u*i):0;
+}
+/* A level's name from its number on the menu (*level-task-data*). */
+static bool np_level_name(uint32_t index,char *out,unsigned size)
+{
+    const uint32_t data=np_array("*level-task-data*",index,true),type=gk_type_offset("level-tasks-info");
+    out[0]=0;
+    return type&&data>=0x10004u&&word(data-4u)==type&&np_game_text(word(data),true,out,size);
+}
+/* level-info's index counts from 1; the menu puts two levels under one name. */
+static bool np_level_info_name(uint32_t index,char *out,unsigned size)
+{
+    out[0]=0;
+    const uint32_t map=np_sym("*level-task-data-remap*");
+    return index&&map>=0x10000u&&index<=word(map)&&
+           np_level_name(np_array("*level-task-data-remap*",index-1u,true),out,size);
+}
+static void np_option_value(uint32_t opt,char *out,unsigned size)
+{
+    const uint32_t type=word(opt+4u),at=word(opt+32u);
+    out[0]=0;
+    if(type==3u){ /* center-screen changes *setting-control* itself */
+        const uint32_t set=np_sym("*setting-control*");
+        if(set>=0x10000u)snprintf(out,size,"%d, %d",(int)(int32_t)word(set+460u),(int)(int32_t)word(set+464u)-8);
+        return;
+    }
+    if(at<0x10000u||at>GK_EE_SIZE-4u)return;
+    const uint32_t v=word(at);
+    if(type==0u){
+        const float pct=np_float(at);
+        if(pct>=0.f&&pct<=100.f)snprintf(out,size,"%u%%",(unsigned)(pct+.5f));
+    }else if(type==1u){
+        if(v<6u)np_say(0x114u+v,out,size);
+    }else if(type==2u)np_say(v!=GK_SYMTAB_OFF?0x111u:0x112u,out,size);
+    else if(type==4u)np_say(v==sym("aspect16x9")?0x12bu:0x12au,out,size);
+    else if(type==5u)np_say(v==sym("ntsc")?0x12cu:0x12du,out,size);
+}
+/* The screens that only tell something: progress-screen number, heading, text. */
+static const struct { uint8_t screen; const char *heading,*line[3]; } np_notices[]={
+    { 7,"Cannot save",{"There is no room for a save","on the SD card."}},
+    { 8,"No save file",{"The game found no save card."}},
+    { 9,"No save file",{"The save card is not ready."}},
+    {10,"Format saves?",{"The save card is not ready.","Get it ready now?"}},
+    {11,"Overwrite save?",{"This file already contains a save."}},
+    {12,"Loading",{"Reading your New 3DS save."}},
+    {13,"Saving",{"Saving to your New 3DS."}},
+    {14,"Saving",{"Getting the save card ready."}},
+    {15,"Saving",{"Saving to your New 3DS."}},
+    {19,"No save file",{"There is no save to load."}},
+    {20,"Could not load",{"The save could not be read","from the SD card."}},
+    {21,"Could not save",{"The save could not be written","to the SD card."}},
+    {22,"Autosave is off",{"The save card is gone.","Automatic saving is now off."}},
+    {23,"Create a save?",{"There is no save yet."}},
+    {24,"Could not save",{"The save card could not be","made ready."}},
+    {25,"Could not save",{"The save could not be created","on the SD card."}},
+    {26,"Autosave is off",{"The last save did not work.","Automatic saving is now off."}},
+    {29,"Autosave",{"The game saves by itself when","you collect something. Leave the","power on while it saves."}},
+    {30,"Change to 60 Hz?",{"Not every television shows it."}},
+    {31,"60 Hz",{"Keep this picture?"}},
+    {32,"No disc",{"The game's files are missing."}},
+    {33,"Cannot read",{"The game's files cannot be read."}},
+    {34,"Return to title?",{"Unsaved progress will be lost."}},
+};
+static void np_fill(struct np_view *v,uint32_t p,unsigned raw)
+{
+    const uint32_t index=word(p+140u),info=np_sym("*game-info*"),card=word(p+288u);
+    memset(v,0,sizeof *v);
+    v->on=-1;
+    if(raw<=2u){ /* the counts beside the game's three pages, and the level shown there */
+        const int level=(int)word(p+156u);
+        snprintf(v->heading,sizeof v->heading,"Paused");
+        np_level_name((uint32_t)level,v->area,sizeof v->area);
+        snprintf(v->legend,sizeof v->legend,"Y Cells  A Orbs  X Flies  B Options");
+        snprintf(v->row[0].label,sizeof v->row[0].label,"Power Cells");
+        snprintf(v->row[0].detail,sizeof v->row[0].detail,"%d",(int)np_float(info+92u));
+        snprintf(v->row[1].label,sizeof v->row[1].label,"Precursor Orbs");
+        snprintf(v->row[1].detail,sizeof v->row[1].detail,"%d",(int)np_float(info+16u));
+        snprintf(v->row[2].label,sizeof v->row[2].label,"Scout Flies");
+        snprintf(v->row[2].detail,sizeof v->row[2].detail,"%d",(int)np_float(info+88u));
+        snprintf(v->row[3].label,sizeof v->row[3].label,"Completed");
+        snprintf(v->row[3].detail,sizeof v->row[3].detail,"%d%%",(int)np_float(p+148u));
+        v->rows=4;v->on=(int)raw;
+        return;
+    }
+    for(unsigned i=0;i<sizeof np_notices/sizeof *np_notices;++i)if(np_notices[i].screen==raw){
+        snprintf(v->heading,sizeof v->heading,"%s",np_notices[i].heading);
+        for(unsigned k=0;k<3u;++k)
+            if(np_notices[i].line[k])snprintf(v->line[k],sizeof v->line[k],"%s",np_notices[i].line[k]);
+    }
+    if(raw>=12u&&raw<=15u){ /* the game takes no button here */
+        snprintf(v->legend,sizeof v->legend,"Please wait");
+        return;
+    }
+    const uint32_t list=np_array("*options-remap*",raw,false),type=gk_type_offset("game-option");
+    const unsigned rows=list>=0x10000u&&list<=GK_EE_SIZE-64u?word(list):0u;
+    const bool editing=word(p+144u)!=GK_SYMTAB_OFF;
+    if(!type||!rows||rows>NP_ROWS)return;
+    unsigned changing=9u;
+    for(unsigned i=0;i<rows;++i){
+        const uint32_t opt=word(list+12u+4u*i);
+        if(opt<0x10004u||opt>GK_EE_SIZE-36u||word(opt-4u)!=type)return;
+        const uint32_t kind=word(opt+4u),name=word(opt+12u);
+        if(kind==7u){ /* yes or no, side by side in the game */
+            np_say(0x13cu,v->row[0].label,sizeof v->row[0].label);
+            np_say(0x13du,v->row[1].label,sizeof v->row[1].label);
+            const uint32_t at=word(opt+32u);
+            v->rows=2;
+            if(at>=0x10000u&&at<=GK_EE_SIZE-4u)v->on=word(at)==GK_SYMTAB_OFF?1:0;
+            snprintf(v->legend,sizeof v->legend,"D-pad Choose       A / B Confirm");
+            return;
+        }
+        if(name)np_say(name,v->row[i].label,sizeof v->row[i].label);
+        else if((raw>=16u&&raw<=18u)&&i<4u){
+            /* the four files, as mc-get-slot-info gives them to the game */
+            const uint32_t file=card+28u+68u*i;
+            const bool known=card>=0x10000u&&card<=GK_EE_SIZE-300u&&word(card+8u)==1u&&word(card+12u)==1u;
+            if(known&&word(file)==1u){
+                if(!np_level_info_name(word(file+4u),v->row[i].label,sizeof v->row[i].label))
+                    snprintf(v->row[i].label,sizeof v->row[i].label,"File %u",i+1u);
+                snprintf(v->row[i].detail,sizeof v->row[i].detail,"%d%%",(int)np_float(file+20u));
+            }else np_say(0x14fu,v->row[i].label,sizeof v->row[i].label);
+        }
+        if(kind<=5u)np_option_value(opt,v->row[i].detail,sizeof v->row[i].detail);
+        if(i==index)changing=kind;
+    }
+    v->rows=(int)rows;
+    v->on=index<rows?(int)index:-1;
+    if(v->heading[0]){ /* a notice with one button */
+        snprintf(v->legend,sizeof v->legend,"A / B Continue");
+        return;
+    }
+    static const struct { uint8_t screen; uint16_t text; } heads[]={
+        {3,0x150},{4,0x127},{5,0x128},{6,0x129},{16,0x14b},{17,0x14c},{18,0x14c},{28,0x150}};
+    for(unsigned i=0;i<sizeof heads/sizeof *heads;++i)if(heads[i].screen==raw)np_say(heads[i].text,v->heading,sizeof v->heading);
+    if(!v->heading[0])snprintf(v->heading,sizeof v->heading,"Main menu");
+    if(raw==3u)np_level_name(word(p+156u),v->area,sizeof v->area);
+    if(!editing)snprintf(v->legend,sizeof v->legend,"A / B Select       X / Y Back");
+    else snprintf(v->legend,sizeof v->legend,changing==3u?"D-pad Move   A Done   Y Undo":"D-pad Adjust   A Done   Y Undo");
+}
+static bool np_draw_owner(uint32_t p,bool full)
+{
+    static struct np_view now,last;
+    static uint32_t last_p;
+    np_fill(&now,p,word(p+124u));
+    if(!full&&last_p==p&&!memcmp(&now,&last,sizeof now))return true;
     uint16_t w=0,h=0;
     uint8_t *screen=gfxGetFramebuffer(GFX_BOTTOM,GFX_LEFT,&w,&h);
     if(!screen||!((w==240&&h==320)||(w==320&&h==240)))return false;
     memcpy(screen,gk_source_journal_art,PAGE_BYTES);
-    const char *area=page==1?"Geyser Rock":page==2?"Sandover":"Sentinel Beach";
-    if(raw<=2u){
-        char text[3][20];
-        snprintf(text[0],sizeof(text[0]),"%d",cells);
-        snprintf(text[1],sizeof(text[1]),"%d",orbs);
-        snprintf(text[2],sizeof(text[2]),"%d",flies);
-        np_plate(screen,"Paused",area,"B Options     START Resume");
-        np_row(screen,112,"Power Cells",text[0],raw==0u);
-        np_row(screen,139,"Precursor Orbs",text[1],raw==1u);
-        np_row(screen,166,"Scout Flies",text[2],raw==2u);
-    }else if(raw==27u){
-        static const char *title_rows[]={"New Game","Load Game","Options","Back"};
-        np_plate(screen,"Main menu",NULL,"A / B Select       X / Y Back");
-        for(unsigned i=0;i<sizeof title_rows/sizeof *title_rows;++i)
-            np_row(screen,105+(int)i*24,title_rows[i],NULL,i==index);
-    }else if((raw>=3u&&raw<=6u)||raw==28u){
-        static const char *main[]={"Game options","Graphics options","Sound options","Load game","Save game","Return to title","Back"};
-        static const char *title_options[]={"Game options","Graphics options","Sound options","Back"};
-        static const char *game[]={"Vibration","Play hints","Language","Back"};
-        static const char *gfx[]={"Center screen","Aspect ratio","Back"};
-        static const char *sound[]={"Effects volume","Music volume","Speech volume","Back"};
-        const char *const *rows=raw==28u?title_options:raw==3u?main:raw==4u?game:raw==5u?gfx:sound;
-        unsigned size=raw==3u?7u:raw==5u?3u:4u;
-        np_plate(screen,(raw==3u||raw==28u)?"Options":raw==4u?"Game":raw==5u?"Graphics":"Sound",
-                 raw==3u?area:NULL,editing?"D-pad Adjust   A Done   Y Undo":"A / B Select       X / Y Back");
-        for(unsigned i=0;i<size;++i){
-            char value[16];
-            const char *detail=i<3u&&option_values[i]?np_format_option(raw,i,word(option_values[i]),value):NULL;
-            np_row(screen,100+(int)i*17,rows[i],detail,i==index);
-        }
-    }else if(raw==16u||raw==17u||raw==18u){
-        static const char *file[]={"File 1","File 2","File 3","File 4","Back"};
-        np_plate(screen,raw==16u?"Load game":"Save game",NULL,"A Select       Y Back");
-        const bool title_save=raw==18u;
-        const unsigned count=title_save?6u:5u;
-        for(unsigned i=0;i<count;++i){
-            const char *detail=i>=4u||!known?NULL:(card_flags&(1u<<i))?"Saved game":"Empty";
-            const char *label=i<4u?file[i]:(title_save&&i==4u?"Continue without saving":"Back");
-            np_row(screen,105+(int)i*(title_save?19:22),label,detail,i==index);
-        }
-    }else if(raw==12u||raw==13u||raw==15u){
-        np_plate(screen,raw==12u?"Loading":"Saving",NULL,"Please wait");
-        np_text(screen,54,132,raw==12u?"Reading your New 3DS save.":"Saving to your New 3DS.",false,0xe4d4ac);
-    }else if((raw==11u||raw==34u)&&choice_valid&&
-             (affirmative==GK_SYMTAB_OFF||affirmative==GK_SYMTAB_OFF+8u)){
-        const bool yes=affirmative==GK_SYMTAB_OFF+8u;
-        np_plate(screen,raw==11u?"Overwrite save?":"Return to title?",NULL,"D-pad Choose   A Confirm   Y Back");
-        np_text(screen,43,116,raw==11u?"This file already contains a save.":"Unsaved progress will be lost.",false,0xe4d4ac);
-        np_row(screen,150,"Yes",NULL,yes);
-        np_row(screen,176,"No",NULL,!yes);
-    }else{
-        /* Do not default a confirmation choice when only the stock
-         * backend owns it. Explicitly show which operations are risky. */
-        const char *title=raw==11u?"Overwrite save?":raw==34u?"Quit to title?":
-                          raw==20u?"Could not load":raw==21u?"Could not save":"Game paused";
-        np_plate(screen,title,NULL,"Y Back");
-        const char *notice=raw==11u?"This file already contains a save.":
-                           raw==34u?"Unsaved progress will be lost.":
-                           "Press Y to go back.";
-        np_text(screen,42,128,notice,false,0xe4d4ac);
+    np_plate(screen,now.heading[0]?now.heading:"Paused",now.area[0]?now.area:NULL,now.legend);
+    int y=now.line[0][0]||now.rows<=6?106:100;
+    for(unsigned i=0;i<3u;++i)if(now.line[i][0]){np_text(screen,43,y,now.line[i],false,0xe4d4ac);y+=17;}
+    if(now.line[0][0]){
+        y+=now.rows>2?0:14;
+        if(y>200-24*(now.rows-1))y=200-24*(now.rows-1);
     }
+    const int step=now.rows>6?17:now.rows>5?19:now.rows>4?22:24;
+    for(int i=0;i<now.rows;++i)np_row(screen,y+i*step,now.row[i].label,now.row[i].detail,i==now.on);
     gfxFlushBuffers();
     gfxScreenSwapBuffers(GFX_BOTTOM,false);
-    cached=true;last_p=p;last_page=page;last_screen=raw;last_index=index;last_card=card_flags;last_score=score;last_sig=display_sig;
+    last=now;last_p=p;
     return true;
 }

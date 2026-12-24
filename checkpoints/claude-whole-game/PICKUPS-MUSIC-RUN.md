@@ -159,6 +159,30 @@ It plays every sound of every bank through the port's player and OpenGOAL's.
 Pass: `every bank ok`; otherwise bring back the `DIFF` lines. The last line of
 each bank lists which kinds of grain it uses.
 
+## The menu
+
+Build **P+** = O+ + `JAK_PS2_MENU=1` (`gk-native-options.c`). Everything else
+here needs no switch. Press START in play for the game's menu, B for its
+options. Take a picture of both screens each time.
+
+| # | Do | Passes when |
+|---|---|---|
+| P1 | START at Geyser Rock, Sandover, the Beach and the Jungle; Y, A, X for its three pages, then START again | the bottom screen names the level and gives the counts in all four (before, nothing outside the first three), and the Field Journal comes back after it, with the Jungle's name |
+| P2 | B, then through Game, Graphics and Sound options | the bottom screen has the same rows, chosen row and values as the top; log: `MENU drawn by the PS2 game's own handlers` |
+| P3 | Graphics, Aspect ratio, right, A; go back to play | `MENU screen: PS2, HUD 16:9`; the HUD and menu reach the screen's edges and are not squeezed, the view is a quarter lower than before; back to 4:3 puts all of it back |
+| P4 | Graphics, Center screen, A, hold right, then down | the whole top picture moves, black behind it, no garbage at the edges; Y puts it back. This is the one to watch on a console later: it draws with a moved viewport |
+| P5 | Game, Language, A, right to French, A | with `1COMMON.TXT` on the card the menu turns French on both screens (accents only on top); a spoken hint and a cutscene speak French if `VAGWAD.FRE` is there, English otherwise. Without the file: `omitted absent or invalid original common text language=1` and nothing changes |
+| P6 | Save game, file 1; then Load game | the file shows the level and percent below, and on top the counts taking turns with today's date and time (was 0/0/2000 00:00) |
+| P7 | Quit game, right to No, then left to Yes | the chosen word is the marked one on both screens |
+| P8 | Look around (X) in P+ | the PS2's first-person sprites at the sides |
+
+The languages need the disc's own files beside the English ones: `1COMMON.TXT`
+to `4COMMON.TXT` (French, German, Spanish, Italian), and `VAGWAD.FRE`, `.GER`,
+`.SPA`, `.ITA` for speech.
+
+Bench test, no disc image: `tools/pause-menu/check.sh` runs the game's own
+menu code against the port's side.
+
 ## Bring back
 
 The whole log, the `QA AUDIO` lines, pictures of each test named by its

@@ -176,8 +176,11 @@ static void voice_start_impl(FILE *file,const char *stem,bool deferred,float gai
     guide_gain=gain;
     uint8_t hdr[48];
     uint32_t bytes,rate;
-    if(fread(hdr,1,sizeof(hdr),file)!=sizeof(hdr)||!cinema_vag_header(hdr,&bytes,&rate)||
-       fseek(file,0,SEEK_END)||ftell(file)!=(long)(48+bytes)||fseek(file,48,SEEK_SET)) {
+    /* a file of its own, or one voice inside the disc's VAGWAD */
+    const long at=ftell(file);
+    if(at<0||fread(hdr,1,sizeof(hdr),file)!=sizeof(hdr)||!cinema_vag_header(hdr,&bytes,&rate)||
+       fseek(file,0,SEEK_END)||(at?ftell(file)<at+(long)(48+bytes):ftell(file)!=(long)(48+bytes))||
+       fseek(file,at+48,SEEK_SET)) {
         fclose(file);
         gk_logf("CINE VOICE rejected incomplete VAG: %s",stem);
         return;
