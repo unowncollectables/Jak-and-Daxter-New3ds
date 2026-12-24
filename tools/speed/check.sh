@@ -54,6 +54,9 @@ bench plain & p=$!
 bench fast -DJAK_FAST_CHAIN=1 -DJAK_LAZY_UPLOAD=1
 wait $p
 cmp ocean_plain.bin ocean_fast.bin
+grep -h "sea texture" ocean_fast.txt
+if grep -q WRONG ocean_fast.txt; then exit 1; fi
+grep -q "as the port" ocean_fast.txt
 grep -h "dropped" ocean_fast.txt | tail -1
 echo "before: $(grep total: ocean_plain.txt)"; echo "after:  $(grep total: ocean_fast.txt)"
 grep -A40 total: ocean_fast.txt | tail -n +2

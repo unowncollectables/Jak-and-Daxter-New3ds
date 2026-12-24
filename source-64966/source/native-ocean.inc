@@ -223,6 +223,7 @@ static void ocean_mip_level(u8 *d, u32 w, u32 h, const uint32_t *px, u32 i)
  * window's 12.4 pixels less XYOFFSET; texture coordinates S/Q, T/Q with
  * the clip w at 1/Q, so the GPU's perspective-correct interpolation gives
  * the GS's per-pixel S/Q exactly (UV / 16 under FST). */
+#include "otex_corner.h"
 typedef struct { float p[4]; float t[2]; u8 c[4]; } OtexVtx;
 static void ocean_texenv(bool tme, unsigned tfx, bool tcc);
 static C3D_Tex otex_rt[2][4];
@@ -253,7 +254,8 @@ static void otex_compare(void)
     GSPGPU_InvalidateDataCache(t->data, t->size);
     const u8 *d = t->data;
     const u32 w = otex_check_w, h = otex_check_h;
-    unsigned long long same = 0, flip = 0;
+    unsigned long long same = 0, flip = 0, chan[4] = {0, 0, 0, 0};
+    int worst = 0;
     for (u32 y = 0; y < h; ++y)
         for (u32 x = 0; x < w; ++x) {
             const u32 my = h - 1u - y; /* the PICA's row 0 is the picture's last */
@@ -262,13 +264,19 @@ static void otex_compare(void)
             const u32 a = otex_check_px[y * w + x], f = otex_check_px[(h - 1u - y) * w + x];
             for (u32 k = 0; k < 32u; k += 8u) {
                 const int ga = (int)((g >> k) & 0xFFu);
-                same += (unsigned long long)abs(ga - (int)((a >> k) & 0xFFu));
+                const int da = abs(ga - (int)((a >> k) & 0xFFu));
+                same += (unsigned long long)da;
+                chan[k >> 3] += (unsigned long long)da;
+                if (da > worst) worst = da;
                 flip += (unsigned long long)abs(ga - (int)((f >> k) & 0xFFu));
             }
         }
     otex_stats.checks++;
-    gk_logf("OCEANGPU check %lux%lu mean channel difference against the CPU model: %.3f (upside down: %.3f)",
-            (unsigned long)w, (unsigned long)h, (double)same / (4.0 * w * h), (double)flip / (4.0 * w * h));
+    gk_logf("OCEANGPU check %lux%lu mean channel difference against the CPU model: %.3f (upside down: %.3f)"
+            " r=%.3f g=%.3f b=%.3f a=%.3f worst=%d",
+            (unsigned long)w, (unsigned long)h, (double)same / (4.0 * w * h), (double)flip / (4.0 * w * h),
+            (double)chan[0] / (1.0 * w * h), (double)chan[1] / (1.0 * w * h), (double)chan[2] / (1.0 * w * h),
+            (double)chan[3] / (1.0 * w * h), worst);
     otex_check_par = -1;
 }
 
@@ -363,19 +371,19 @@ static C3D_Tex *ocean_tex_gpu(int snap, u32 tbp_want)
         const gs_otex_tri *t = &g.tris[i];
         OtexVtx *o = vb + 3u * out;
         bool ok = true;
+        float vx[3], vy[3], vs[3], vt[3], vq[3];
         for (int k = 0; k < 3; ++k) {
             const gs_otex_vert *v = &t->v[k];
-            /* the GS takes a pixel's value at its corner, the PICA at its
-               middle: half a pixel along (less 1/16, one step of the
-               rasterizer, so the first row and column are inside) */
-            const float px = ((float)v->x - ox) / 16.f + 0.4375f, py = ((float)v->y - oy) / 16.f + 0.4375f;
-            float w = 1.f, s, tt;
-            if (fst) { s = (float)v->u / 16.f / (float)g.tw; tt = (float)v->v / 16.f / (float)g.th; }
-            else {
-                if (!(v->q > 0.f)) { ok = false; break; }
-                w = 1.f / v->q;
-                s = v->s / v->q; tt = v->t / v->q;
-            }
+            vx[k] = ((float)v->x - ox) / 16.f; vy[k] = ((float)v->y - oy) / 16.f;
+            if (fst) { vs[k] = (float)v->u / 16.f / (float)g.tw; vt[k] = (float)v->v / 16.f / (float)g.th; vq[k] = 1.f; }
+            else { vs[k] = v->s; vt[k] = v->t; vq[k] = v->q; }
+        }
+        otex_corner(vx, vy, vs, vt, vq); /* the GS's pixel corner, the PICA's pixel middle */
+        for (int k = 0; k < 3; ++k) {
+            const gs_otex_vert *v = &t->v[k];
+            const float px = vx[k] + OTEX_SHIFT, py = vy[k] + OTEX_SHIFT;
+            if (!(vq[k] > 0.f)) { ok = false; break; }
+            const float w = 1.f / vq[k], s = vs[k] * w, tt = vt[k] * w;
             o[k].p[0] = (2.f * px / (float)g.w - 1.f) * w;
             o[k].p[1] = (2.f * py / (float)g.h - 1.f) * w;
             o[k].p[2] = -0.5f * w; /* the PICA keeps -w <= z <= 0 */

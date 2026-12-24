@@ -134,7 +134,9 @@ static uint32_t ocean_chain(float yaw, float pitch, uint32_t seed)
 			oc_f(OC_VERTS + 16u * i, 60.f + 40.f * sinf(PI2 * (float)(col + seed) / 32.f));
 			oc_f(OC_VERTS + 16u * i + 4, 110.f + 30.f * cosf(PI2 * (float)(col + 3u * row) / 32.f));
 			oc_f(OC_VERTS + 16u * i + 8, 120.f);
-			oc_f(OC_VERTS + 16u * i + 12, 90.f + 30.f * sinf(PI2 * (float)row / 11.f));
+			/* w is 1 / (the normal's z - 1), as ocean-generate-verts has it (the reflection is
+			   divided by it); the alpha is the program's own 0x80 */
+			oc_f(OC_VERTS + 16u * i + 12, 1.f / (0.2f * cosf(PI2 * (float)row / 11.f) - 1.f));
 			continue;
 		}
 		oc_f(OC_VERTS + 16u * i, 0.2f * sinf(PI2 * (float)(col + seed) / 32.f));
