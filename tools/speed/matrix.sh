@@ -45,8 +45,14 @@ add Ds "$D $speed"
 add Ls "$L $speed"
 add Rs "$L JAK_OCEAN_TEX_GPU $speed"
 add Af "$A JAK_FAST_CHAIN"
-add all "$Q JAK_OCEAN_TEX_GPU JAK_ONE_SYMBOL JAK_BG3_PREFETCH $speed"
-files=("$@"); [ ${#files[@]} -gt 0 ] || files=(main.c gs_ps2.c gklite.c gklite_dgo.c)
+ground="JAK_BG3_FAST JAK_FAST_C3D"
+add Ag "$A $ground"
+add Rg "$L JAK_OCEAN_TEX_GPU JAK_ONE_SYMBOL JAK_JOINT_MATH $speed $ground"
+add V "$O JAK_ONE_SYMBOL JAK_JOINT_MATH JAK_BG3_BOTH JAK_BG3_PREFETCH $speed $ground"
+all="$Q JAK_OCEAN_TEX_GPU JAK_ONE_SYMBOL JAK_JOINT_MATH JAK_BG3_PREFETCH JAK_BG3_BOTH JAK_TITLE_GAME JAK_LEVEL_CODE $speed"
+add all "$all"
+add allg "$all $ground"
+files=("$@"); [ ${#files[@]} -gt 0 ] || files=(main.c gs_ps2.c gklite.c gklite_dgo.c fast_c3d.c)
 for s in "${sets[@]}"; do
   for f in "${files[@]}"; do printf '%s\n' "${s%%:*}|$f|${s#*:}"; done
 done > "$out/jobs"
