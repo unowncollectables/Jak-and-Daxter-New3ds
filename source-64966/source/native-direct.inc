@@ -73,10 +73,23 @@ static void direct_draw_frame(void)
         direct_runs[nr].count = d->count;
         direct_runs[nr].d = d;
         nr++;
+        bool full = false;
         for (u32 k = 0; k < d->count; ++k) {
             const gs_vert *s = &f->verts_buf[d->first + k];
             SpriteVtx *v = &vb[nv++];
             v->p[0] = 40.f + s->x * sx;
+            /* A bar or fade across the whole window (letterbox, blackout) is
+               meant for the whole picture, which is 400 wide here and not
+               320: its edges go to the screen's. */
+            if (k % 3u == 0u && !d->tme) {
+                float lo = fw, hi = 0.f;
+                for (u32 j = 0; j < 3u && k + j < d->count; ++j) {
+                    if (s[j].x < lo) lo = s[j].x;
+                    if (s[j].x > hi) hi = s[j].x;
+                }
+                full = lo <= 0.f && hi >= fw;
+            }
+            if (full && !d->tme) v->p[0] = s->x <= 0.f ? 0.f : s->x >= fw ? 400.f : v->p[0];
             v->p[1] = s->y * sy;
             v->p[2] = 0.f;
             v->t[0] = s->s;

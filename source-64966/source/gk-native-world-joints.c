@@ -292,6 +292,31 @@ uint32_t gk_do_joint_math(uint32_t who,uint32_t pp)
     if(!span(draw,184)){++jm.bad;return 0;}
     const uint64_t t0=JOINT_TICK();
     ++jm.calls;
+    /* the title's models and the opening's spawned ones: are they posed, and
+     * did the draw step take them last time (status bit 3)? */
+    static uint32_t movie_t[3],movie_who[16],movie_n,movie_lines;
+    if(!movie_t[2]&&jm.calls%256u==1u){
+        movie_t[0]=gk_type_offset("logo");movie_t[1]=gk_type_offset("logo-slave");movie_t[2]=gk_type_offset("manipy");
+    }
+    if(movie_lines<64u&&movie_t[2]){
+        const uint32_t ty=rd(who-4u);
+        if(ty&&(ty==movie_t[0]||ty==movie_t[1]||ty==movie_t[2])){
+            if(jm.calls-movie_n>4096u){memset(movie_who,0,sizeof movie_who);movie_n=jm.calls;}
+            unsigned i=0;
+            while(i<16u&&movie_who[i]&&movie_who[i]!=who)++i;
+            if(i<16u&&!movie_who[i]){
+                movie_who[i]=who;++movie_lines;
+                float o[4],b[4];
+                memcpy(o,gk_ee_base+draw+108u,16);memcpy(b,gk_ee_base+draw+124u,16);
+                const uint32_t name=rd(who);
+                gk_logf("JOINTS movie %s %s status=%02lx lod=%d level=%u at %.1f %.1f %.1f radius %.1f",
+                        ty==movie_t[0]?"logo":ty==movie_t[1]?"logo-slave":"manipy",
+                        span(name,32)?(const char*)gk_ee_base+name+4u:"?",(unsigned long)gk_ee_base[draw],
+                        (int)(signed char)gk_ee_base[draw+58u],(unsigned)gk_ee_base[draw+181u],
+                        o[0]/4096.f,o[1]/4096.f,o[2]/4096.f,b[3]/4096.f);
+            }
+        }
+    }
     if(rd(draw)&6u){ /* draw-status hidden, no-anim */
         ++jm.skipped;
         /* the lift's collision mesh rides on its root node: the port

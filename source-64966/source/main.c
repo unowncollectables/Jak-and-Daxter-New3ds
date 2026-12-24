@@ -7974,6 +7974,7 @@ static u32 source_vs_word(u32 p);
 #include "native-bg3.inc"
 #if JAK_MERC
 static bool source_vs_span(u32 p,size_t n);
+bool gk_source_intro_owns_level_boundaries(void);
 #include "native-merc.inc"
 #if JAK_GENERIC
 static u32 source_vs_word(u32 p);
