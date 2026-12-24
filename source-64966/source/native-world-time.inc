@@ -31,6 +31,9 @@ static void world_time_frame(int stage, const char *place, u32 words)
         last = stage;
         memset(world_part_ticks, 0, sizeof world_part_ticks);
         world_time_frames = world_time_words = world_time_gpu_us = 0;
+        extern uint64_t gs_bucket_times(char *line, size_t size, uint32_t frames);
+        char none[4];
+        (void)gs_bucket_times(none, sizeof none, 1u);
         return;
     }
     world_time_words += words;
@@ -53,6 +56,13 @@ static void world_time_frame(int stage, const char *place, u32 words)
             (unsigned long long)(all * 1000000ULL / 268123480ULL / world_time_frames), line);
     gk_logf("WORLDPERF %s gpu_us=%lu command_words=%lu", place, (unsigned long)(world_time_gpu_us / world_time_frames),
             (unsigned long)(world_time_words / world_time_frames));
+    /* the part of the game's time that reads its draw lists, by bucket */
+    extern uint64_t gs_bucket_times(char *line, size_t size, uint32_t frames);
+    char buckets[320];
+    const u64 walk = gs_bucket_times(buckets, sizeof buckets, world_time_frames);
+    if (walk)
+        gk_logf("WORLDPERF %s draw_lists us per frame: all=%llu%s", place,
+                (unsigned long long)(walk * 1000000ULL / 268123480ULL / world_time_frames), buckets);
     world_time_frames = world_time_words = world_time_gpu_us = 0;
 }
 #else

@@ -64,6 +64,7 @@ static void eye_op_run_upto(uint32_t upto);
 #endif
 
 #ifndef GS_NO_GKLITE
+#include <stdio.h>
 #include "gklite.h"
 #endif
 
@@ -326,6 +327,22 @@ static int gs_offscreen(void)
 	return 1;
 }
 #endif
+#if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE && !defined(GS_NO_GKLITE)
+#define GS_BUCKET_TIMES GS_BUCKET_TAGS
+/* the 3DS system tick */
+static inline uint64_t gs_perf_now(void)
+{
+	register uint32_t lo __asm__("r0");
+	register uint32_t hi __asm__("r1");
+	__asm__ volatile("svc 0x28" : "=r"(lo), "=r"(hi) : : "memory");
+	return ((uint64_t)hi << 32) | lo;
+}
+#if !GS_BUCKET_TIMES
+uint64_t gs_bucket_times(char* line, size_t size, uint32_t frames) { (void)size; (void)frames; line[0] = 0; return 0; }
+#endif
+#else
+#define GS_BUCKET_TIMES 0
+#endif
 #if GS_BUCKET_TAGS
 /* Which bucket of the frame's bucket tags the chain walk is in (-1: none
  * yet, or a chain whose bucket tags were not given). */
@@ -333,6 +350,37 @@ static int gs_offscreen(void)
 static uint32_t gs_bucket_group;
 static int gs_bucket = -1;
 void gs_set_bucket_group(uint32_t addr) { gs_bucket_group = addr & 0x7FFFFFF0u; }
+#if GS_BUCKET_TIMES
+/* The walk's time by the bucket it is in, for the WORLDPERF line; the last
+ * is before the first bucket. */
+static uint64_t gs_bucket_ticks[GS_BUCKETS + 1u], gs_bucket_from;
+static void gs_bucket_lap(void)
+{
+	const uint64_t now = gs_perf_now();
+	gs_bucket_ticks[gs_bucket < 0 ? GS_BUCKETS : (uint32_t)gs_bucket] += now - gs_bucket_from;
+	gs_bucket_from = now;
+}
+/* The walk's whole time in ticks since the last call, and in line the
+ * buckets that took most of it, in us a frame. */
+uint64_t gs_bucket_times(char* line, size_t size, uint32_t frames)
+{
+	uint64_t all = 0;
+	size_t k = 0;
+	for (uint32_t i = 0; i <= GS_BUCKETS; i++) all += gs_bucket_ticks[i];
+	line[0] = 0;
+	for (int n = 0; n < 14; n++)
+	{
+		uint32_t best = 0;
+		for (uint32_t i = 1; i <= GS_BUCKETS; i++) if (gs_bucket_ticks[i] > gs_bucket_ticks[best]) best = i;
+		const uint64_t us = gs_bucket_ticks[best] * 1000000ull / 268123480ull / (frames ? frames : 1u);
+		if (!us || k + 24u > size) break;
+		k += (size_t)snprintf(line + k, size - k, " %ld=%llu", best == GS_BUCKETS ? -1L : (long)best, (unsigned long long)us);
+		gs_bucket_ticks[best] = 0;
+	}
+	memset(gs_bucket_ticks, 0, sizeof gs_bucket_ticks);
+	return all;
+}
+#endif
 #endif
 #if defined(JAK_SHADOW) && JAK_SHADOW
 #if !(defined(JAK_SPRITE) && JAK_SPRITE)
@@ -2794,7 +2842,12 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 #if GS_BUCKET_TAGS
 		if (gs_bucket_group && tag >= gs_bucket_group && tag < gs_bucket_group + 16u * GS_BUCKETS &&
 		    !((tag - gs_bucket_group) & 15u))
+		{
+#if GS_BUCKET_TIMES
+			gs_bucket_lap();
+#endif
 			gs_bucket = (int)((tag - gs_bucket_group) / 16u);
+		}
 #endif
 		/* the tag's upper 64 bits go to the VIF as two command words */
 		vif.wpos = 2;
@@ -3332,15 +3385,8 @@ int gs_decode_tex0(uint64_t t,uint32_t* d,uint32_t* w,uint32_t* h){return eye_de
 #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
 /* Time the game's send-gfx-dma-chain spends in the chain walk (the GS
  * model, the VU1 models the walk calls, VRAM draws), summed until the
- * frame report reads and clears it: the 3DS system tick, svc 0x28. */
+ * frame report reads and clears it. */
 uint64_t gs_submit_ticks;
-static inline uint64_t gs_perf_now(void)
-{
-	register uint32_t lo __asm__("r0");
-	register uint32_t hi __asm__("r1");
-	__asm__ volatile("svc 0x28" : "=r"(lo), "=r"(hi) : : "memory");
-	return ((uint64_t)hi << 32) | lo;
-}
 #endif
 uint32_t bridge_send_gfx_dma_chain(uint32_t bank, uint32_t chain)
 {
@@ -3358,6 +3404,9 @@ uint32_t bridge_send_gfx_dma_chain(uint32_t bank, uint32_t chain)
 #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
 	const uint64_t submit_t0 = gs_perf_now();
 #endif
+#if GS_BUCKET_TIMES
+	gs_bucket_from = submit_t0;
+#endif
 #if defined(JAK_MERC) && JAK_MERC
 	gs_last_chain = chain;
 	gs_chain_sends++;
@@ -3365,6 +3414,9 @@ uint32_t bridge_send_gfx_dma_chain(uint32_t bank, uint32_t chain)
 	eye_chain_begin();
 	gs_frame_submit(gk_ee_base, GK_EE_SIZE, chain, f);
 	eye_chain_end();
+#if GS_BUCKET_TIMES
+	gs_bucket_lap();
+#endif
 #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
 	gs_submit_ticks += gs_perf_now() - submit_t0;
 #endif
