@@ -100,6 +100,20 @@ counts are 0, none got on the list. If requests rise and nothing shows, the
 Frame time will rise with every actor drawn; Z1's numbers beside W's say how
 much.
 
+## After run 8's crash at the first moving water
+
+Make again, in this order: `tools/level-code/make-level-code.sh` (copy the new
+`LEVELS-WIDE.GKM` to the card), then `tools/wide-args/make-slice.sh` (it should
+say 231 functions, and name any it left). Build with `JAK_WIDE_ARGS=1`; then
+`JAK_MIPS2C_RIPPLE=1` may stay on, and the Makefile now refuses it without. `JAK_LANES` is
+not needed beside it. No level (`.bg3`) or mips2c file changes.
+
+Open, not looked into: the Jungle snake's stretched bone and the river that
+isn't drawn. Also open: `collide-mesh`'s own methods (11, 12, 14, 15) and the
+three that let Jak touch a moving mesh (`collide-shape-prim-mesh` 12 to 14) are
+not in the port (`GK UNSET-METHOD`, `Illegal collide-shape-prim type`); only
+some objects have replacements, so Jak may fall through other moving platforms.
+
 ## Running loaded code on a New 3DS
 
 New for this port: until now all game code was linked into the application

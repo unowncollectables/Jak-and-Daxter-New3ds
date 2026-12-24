@@ -331,6 +331,11 @@ ifeq ($(JAK_MIPS2C_RIPPLE),1)
 ifneq ($(JAK_MIPS2C),1)
 $(error JAK_MIPS2C_RIPPLE=1 needs JAK_MIPS2C=1)
 endif
+# without it gkslice.s loses half of each pointer of a see-through model and
+# the first moving water stops the game (tools/wide-args/README.md)
+ifneq ($(JAK_WIDE_ARGS),1)
+$(error JAK_MIPS2C_RIPPLE=1 needs JAK_WIDE_ARGS=1)
+endif
 CFLAGS += -DJAK_MIPS2C_RIPPLE=1
 endif
 # JAK_MIPS2C_GENERIC: also bind mercneric and the generic renderer's EE helpers (needs JAK_MIPS2C)

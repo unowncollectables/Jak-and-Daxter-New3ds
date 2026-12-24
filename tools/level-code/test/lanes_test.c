@@ -34,6 +34,37 @@ static int check(const char* name, int got, int want, int* bad, int* yes)
 	if (got != want && (*bad)++ < 3) printf("%s: game's code says %d, the rule %d\n", name, got, want);
 	return got != want;
 }
+/* values of 8 bytes that are only copied: both halves must arrive (wide-args) */
+static int whole_words(void)
+{
+	int wrong = 0;
+	/* login of a merc-ctrl swaps the last effect with the see-through one */
+	const uint32_t m = A + 4, first = m - 4 + 112;
+	memset(gk_ee_base + A, 0, 512);
+	W(m + 28 + 24) = 3; /* effect-count */
+	W(A + 400) = 0;         /* an extra-info with nothing in it */
+	for (uint32_t i = 0; i < 24; i++) W(first + 4 * i) = 0x11111111u * (1 + i % 8) + i / 8;
+	for (uint32_t e = 0; e < 3; e++)
+	{
+		W(first + 32 * e + 16) = e == 1 ? 0x0200u : 0u; /* effect-bits; no fragments */
+		W(first + 32 * e + 28) = A + 400;
+	}
+	uint32_t want[24];
+	for (uint32_t i = 0; i < 24; i++) want[i] = W(first + 4 * (i / 8 == 0 ? i : i / 8 == 1 ? i + 8 : i - 8));
+	const uint32_t f = gk_func_value("(method login merc-ctrl)");
+	gk_callv(gk_ee_base + f, gk_ee_base, 0, GK_SYMTAB_OFF, (uint32_t[8]){m});
+	for (uint32_t i = 0; i < 24; i++) wrong += W(first + 4 * i) != want[i];
+	printf("login of a merc-ctrl: %d of 24 words wrong\n", wrong);
+	/* every particle of a system can be taken and given back */
+	const uint32_t sys = gk_sym_value("*sp-particle-system-2d*");
+	const int room = (int)W(sys + 8);
+	int got = 0;
+	uint32_t p = 0;
+	const uint32_t taken = W(sys + 16);
+	while (got <= room && (p = call("sp-get-particle", sys, 0, 0)) != GK_SYMTAB_OFF) got++;
+	printf("particles: %d of %d taken (%lu were in use)\n", got, room, (unsigned long)taken);
+	return wrong + (got + (int)taken != room);
+}
 int main(void)
 {
 	gk_init();
@@ -84,6 +115,7 @@ int main(void)
 	}
 	const char* const names[] = {"sphere-in-view-frustum?", "guard-band-cull", "line-in-view-frustum?", "vector=", "drawable-sphere-box-intersect?"};
 	int sum = 0;
+	if (JAK_WIDE_ARGS) sum += whole_words();
 	for (int i = 0; i < 5; i++) sum += bad[i], printf("%s: %d checked, %d true, %d wrong\n", names[i], all[i], n[i], bad[i]);
 	return sum != 0;
 }
