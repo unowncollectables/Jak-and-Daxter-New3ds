@@ -12,7 +12,29 @@
 | `34c8cdf` | level code `8df3c87` | `make-level-code.sh` writes `LEVELS.GKM` (without the repair) and `LEVELS-WIDE.GKM` (with it); a build with `JAK_WIDE_ARGS=1` reads only `LEVELS-WIDE.GKM`, any other only `LEVELS.GKM`, and the wrong kind or run 7's older file gives `LEVELCODE REFUSED` and nothing of it runs | the same section |
 | `d39e4ff` | speed `a76763c` (`203ff3b` to `87025c1`) | the crash of R and Y with `JAK_OCEAN_MIPS`; the sea texture's alpha and half pixel; `JAK_BG3_FAST` (nothing wholly outside the view sent) and `JAK_FAST_C3D` (cheaper draws), both off; cheaper mid and near ocean programs; `WORLDPERF` lines | see "Speed in run 8" below |
 
-The builds and steps for run 8 are written here once the last piece is in.
+| `ec66968` | music and pickups `22c548f` | the option menu: the language picked there for text and cutscene voices, saves with the console's date and time, and every menu page on the bottom screen in every level (all on in every build); `JAK_PS2_MENU` (off): the menu drawn by the PS2 game's own handlers, with `Aspect ratio` and `Center screen` that work | `MENU` lines; see `PICKUPS-MUSIC-RUN.md` |
+
+**Run 8 builds (a draft: it is settled once run 7's last results are in).** Build the head of `claude/jak-whole-game-renderer` that this
+file names, tree `source-64966`, into `E:\jak-64966-run8`. First, once, in this order:
+1. `tools/mips2c-gk/check.sh`, to make the mips2c library again (the speed piece changed the ocean programs).
+2. `tools/bg3/make-bg3.sh`: every level file again (version 10; version 9 files are refused).
+3. `tools/level-code/make-level-code.sh`: copy both `LEVELS.GKM` and `LEVELS-WIDE.GKM` to the card's `jak3ds` folder.
+4. `SLICE=<source-64966/source> WORK=<the same WORK> sh tools/wide-args/make-slice.sh`, for `gkslice-wide.s`.
+
+| Build | Switches | Places | What it should show |
+|---|---|---|---|
+| V | as in run 7 (`JAK_LINEAR_EXTRA_MB=10`) | New Game, Geyser Rock, Sandover, the Beach and back to Geyser Rock; Jungle | Jungle's ground; the Beach's ground beside Sandover after Geyser Rock (`more textures to VRAM`, no `is NOT drawn beside`); `ASTRAEXP ... given back` and `active` again |
+| W | as in run 7 | the title (a minute or more), New Game (the whole opening) | the letterbox at the edges, menu text that stays, the sky, the logo, Jak and Daxter on the title (or `MERC request frame=` lines that say why not) |
+| Z1 | W + `JAK_LEVEL_CODE=1`, with `LEVELS.GKM` | Geyser Rock, Sandover, the Beach, Jungle | `LEVELCODE LEVELS.GKM objects=... wide=0`; `SOURCE level actor settled` lines and close pictures of the villagers, enemies and moving scenery they name |
+| Z2 | Z1 + `JAK_WIDE_ARGS=1`, with `LEVELS-WIDE.GKM` and `gkslice-wide.s` | the same, and Geyser Rock's eco vent (17716) | `LEVELCODE LEVELS-WIDE.GKM objects=... wide=1`; sparks and eco from the vent; the same actors as Z1 or more |
+| X | as in run 7 (`JAK_QA_PICKUPS` is a test switch) | the pickups, tested as "Sound, pickups and wide arguments in run 8" says | the Scout Fly crate opened by a dive, the warp after Geyser Rock's four tasks, the HUD counts |
+| S | W + `JAK_SFX=1` | Geyser Rock, Sandover, the opening | the game's own sound effects (`SFX`) and spoken hints (`VOICE`); the music silent in the opening, as the game has it |
+| M | W + `JAK_PS2_MENU=1` | the title's and the pause menu's options | `MENU drawn by the PS2 game's own handlers`; `Aspect ratio` changes the picture, `Center screen` moves it, the language changes the text |
+| R, Y | as in run 7, with `JAK_OCEAN_MIPS=1` | as in run 7 | no crash; see "Speed in run 8" |
+| Y2 | Y + `JAK_BG3_FAST=1 JAK_FAST_C3D=1` | the same spots as Y | the same picture as Y, with a lower frame time |
+
+Every build: no `BG3 ... rejected`, and no `LEVELCODE REFUSED` where level code is on. Close pictures at Sandover and the Beach of
+Jak's and Daxter's faces and of Jak in a jump.
 
 **Sound, pickups and wide arguments in run 8.** None of this has run in the emulator yet.
 - On the PC, before the builds, in this order: `tools/level-code/make-level-code.sh` again (it writes both `LEVELS.GKM` and
