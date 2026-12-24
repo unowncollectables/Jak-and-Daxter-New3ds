@@ -7,8 +7,11 @@ assumes small immediates; the GAME ladder (pc-settings, big types,
   add/sub rd, rn, #imm                         imm not a rotated 8-bit
 r12 is the emitter's transient address register; we bump it, access,
 and bump it back so its value is preserved for following uses.
-Any out-of-range form on another base is reported, not rewritten."""
-import re, sys
+Any out-of-range form on another base is reported, not rewritten.
+repair_lanes.py then puts the byte shifts and halfword shuffles right."""
+import os, re, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from repair_lanes import repair
 
 def enc(v):
     for r in range(0, 32, 2):
@@ -63,8 +66,9 @@ for n, line in enumerate(open(src), 1):
                 out.append(f'{ind}{op} {rd}, {rd}, #{c}\n')
             fixed += 1; continue
     out.append(line)
-open(dst, 'w').writelines(out)
-print(f'legalize_slice: fixed={fixed} unhandled={len(bad)}')
+lines, lanes = repair(''.join(out).split('\n'))
+open(dst, 'w').write('\n'.join(lines))
+print(f'legalize_slice: fixed={fixed} lanes={sum(lanes.values())} unhandled={len(bad)}')
 for n, s in bad[:20]:
     print(f'  UNHANDLED line {n}: {s.strip()}')
 sys.exit(1 if bad else 0)

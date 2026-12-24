@@ -194,6 +194,11 @@ endif
 ifeq ($(JAK_LEVEL_CODE),1)
 CFLAGS += -DJAK_LEVEL_CODE=1
 endif
+# JAK_SHARED_STACKS: the game's processes take turns on a few stacks, as the
+# PS2 kernel's do, in place of 64 KiB of the app heap for each. Off until run.
+ifeq ($(JAK_SHARED_STACKS),1)
+CFLAGS += -DJAK_SHARED_STACKS=1
+endif
 # JAK_TITLE_GAME: the title from the game's own levels, camera and actors
 ifeq ($(JAK_TITLE_GAME),1)
 CFLAGS += -DJAK_TITLE_GAME=1
@@ -258,6 +263,17 @@ ifeq ($(wildcard $(CURDIR)/source/gkslice-wide.s $(CURDIR)/../source/gkslice-wid
 $(error JAK_WIDE_ARGS=1 needs source/gkslice-wide.s: run tools/wide-args/make-slice.sh)
 endif
 CFLAGS += -DJAK_WIDE_ARGS=1
+endif
+# JAK_LANES: the game code from gkslice-lanes.s: 22 functions that compare four
+# numbers at once (in view, boxes touching, same place) look at all of them and
+# leave the stack as it was. The owner makes it from his own gkslice.s:
+#   python3 tools/opengoal/repair_lanes.py source/gkslice.s source/gkslice-lanes.s
+# gkslice-wide.s has the same repair, so JAK_WIDE_ARGS needs no JAK_LANES.
+ifeq ($(JAK_LANES)-$(filter 1,$(JAK_WIDE_ARGS)),1-)
+ifeq ($(wildcard $(CURDIR)/source/gkslice-lanes.s $(CURDIR)/../source/gkslice-lanes.s),)
+$(error JAK_LANES=1 needs source/gkslice-lanes.s: run tools/opengoal/repair_lanes.py on gkslice.s)
+endif
+JAK_SLICE := gkslice-lanes.s
 endif
 # JAK_OCEAN_MIPS: the ocean texture's mipmaps, made as OpenGOAL's
 # make_texture_with_mipmaps makes them (needs JAK_OCEAN)
@@ -392,7 +408,8 @@ export DEPSDIR	:=	$(CURDIR)/$(BUILD)
 CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 CPPFILES	:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
 SFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
-SFILES		:=	$(filter-out $(if $(filter 1,$(JAK_WIDE_ARGS)),gkslice.s,gkslice-wide.s),$(SFILES))
+JAK_SLICE	?=	$(if $(filter 1,$(JAK_WIDE_ARGS)),gkslice-wide.s,gkslice.s)
+SFILES		:=	$(filter-out $(filter-out $(JAK_SLICE),gkslice.s gkslice-wide.s gkslice-lanes.s),$(SFILES))
 PICAFILES	:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.v.pica)))
 SHLISTFILES	:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.shlist)))
 GFXFILES	:=	$(foreach dir,$(GRAPHICS),$(notdir $(wildcard $(dir)/*.t3s)))

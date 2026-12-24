@@ -18,6 +18,7 @@ build; it has never run on a console.
 2. Build with everything on, adding `JAK_LEVEL_CODE=1`. It needs
    `JAK_ONE_SYMBOL=1` and `JAK_LEVEL_ACTORS=1`; its actors are seen only with
    `JAK_MERC=1 JAK_JOINT_MATH=1` and the `JAK_MIPS2C` set.
+   Add `JAK_SHARED_STACKS=1` and `JAK_LANES=1` ("Since run 7" below).
 3. Compare with the same build without it, in this order: Geyser Rock,
    Sandover, Sentinel Beach, Forbidden Jungle.
 
@@ -36,6 +37,68 @@ Not known until then: how much time the added actors take each frame, whether
 each actor behaves once it has its art, and the first four rows on a console.
 Known to be left out on purpose: nine files the engine code already holds
 whole (`lc_in_slice` in `gk-level-code.c`).
+
+## Since run 7: why nobody was drawn, and what run 8 must show
+
+**Cause.** An actor with a place in a level goes on that level's draw list, not
+on the common one. The PS2 game runs a level's lists while it draws the level's
+ground (`(method draw bsp-header)`, called through `*background-draw-engine*`).
+The port draws the ground itself and never ran that engine, so villagers,
+enemies, platforms, the title's logo and the people of the opening were alive
+and never asked to be drawn. `gk-level-foreground.c` runs that engine now with
+the game's own code. The earlier note that the source showed no fault on the
+way from an actor to the renderer was wrong. No switch: it is on with
+`JAK_MERC`.
+
+**Compiler faults.** 22 engine functions that compare four numbers at once gave
+wrong answers or returned to a wrong address (`tools/opengoal/repair_lanes.py`).
+Level actors use them to find ground, touch each other and stay in view. Some
+were patched by hand in the owner's `gkslice.s`; how many is not known here.
+
+**Memory.** `GK thread STACK-OOM` was one 64 KiB stack for each process out of
+the app heap. `JAK_SHARED_STACKS=1` shares a few.
+
+Before the builds, once, in the tree's folder (the owner's file is only read,
+and neither may be committed; bring back the whole list it prints):
+
+    python3 ../tools/opengoal/repair_lanes.py source/gkslice.s source/gkslice-lanes.s
+
+A line `STACK ...` or `TEST NOT FOUND ...` names a function it could not vouch
+for; go on, and report it. Voices: the run's SD folder lacked nine scene files,
+
+    python3 tools/sd-files/str_files.py <iso_data/jak1 of the extractor> <the SD card's jak3ds folder>
+
+copies every one that is missing.
+
+Z1 is then W + `JAK_LEVEL_CODE=1 JAK_SHARED_STACKS=1`, Z1L is Z1 + `JAK_LANES=1`, and Z2 is Z1L +
+`JAK_WIDE_ARGS=1` (PC-RUN.md, "Run 8 builds"). If Z1 crashes, build it again without `JAK_SHARED_STACKS` to say which.
+
+| Stand | Must be seen |
+| --- | --- |
+| Sandover: beside the farmer, the explorer, the mayor, the sculptor, the yakows, the oracle; then talk to the mayor and the sculptor | each of them, in play and in the talk scene, with a voice |
+| the Beach: beside the bird lady, the pelican, a crab, a puppy, a babak, the gulls, the cannon | each of them, moving |
+| the Jungle: beside the fisherman, a hopper, a snake, the fish | each of them |
+| the title, and the opening from New Game (W) | the logo; the people, the Lurkers and the boat in the opening's shots |
+| Geyser Rock: crates, Orbs, Scout Flies | each once, not twice in one place |
+
+| In the log | Must say |
+| --- | --- |
+| `FOREGROUND pass=... levels=... lists level0=a+b+c level1=a+b+c default=...` (every 300 passes) | `level0` or `level1` above 0 with actors near. `FOREGROUND cannot run` names a missing piece |
+| `MERC` requests | above 240 for 120 frames beside any of them |
+| `MERC model <name>` | one line for each of the models above, `on_screen` above 0 |
+| `GK thread largest saved stack ... bytes, ... for all, live=...` | a few KB each, well under 1 MB for all |
+| `GK thread STACK-OOM`, `STACKS-FULL`, `SAVE-OOM`, `RESUME-BLOCKED`, `STACK-OVERRUN` | none |
+| `STRRPC ... ERROR` | only `SAISB.STR`, once in the opening: the original game asks for that file too, and no disc has it |
+| the heap lines at the Beach | several MB free where run 7's Z1 had 88,648 bytes |
+
+If `FOREGROUND` counts are above 0 and `MERC` requests stay at 240, the actors
+are on the lists but hidden or out of view: bring back `SOURCE level actor
+settled` for the actor stood beside (its `status`, `lod` and place). If the
+counts are 0, none got on the list. If requests rise and nothing shows, the
+`MERC model` line names the step that loses it.
+
+Frame time will rise with every actor drawn; Z1's numbers beside W's say how
+much.
 
 ## Running loaded code on a New 3DS
 

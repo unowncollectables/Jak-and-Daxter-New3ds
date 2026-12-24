@@ -308,7 +308,9 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   `LEVELS-WIDE.GKM`, which such a build takes. Tested on the game's own code under qemu, never in the
   emulator. The one-by-one repairs before it stay in place and do no harm.
 - Level code (Dec 23): all 482 level types load with their levels under
-  `JAK_LEVEL_CODE` (`LEVEL-CODE-RUN.md`), off until seen up close.
+  `JAK_LEVEL_CODE` (`LEVEL-CODE-RUN.md`), off until seen up close. Since Dec 24 the port also runs the
+  levels' own draw lists, which it never had; before that no villager, enemy
+  or title logo could ask to be drawn.
 - Enemies are still open.
 
 ## What each remaining renderer needs (Dec 22)

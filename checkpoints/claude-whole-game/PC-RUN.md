@@ -1,7 +1,7 @@
 # PC run of the whole-game branch (Natespc, Azahar only)
 
-**Run 8 (being put together; not to be built yet).** Run 7 is still finishing on `0e4682f`. Pieces merged on
-`claude/jak-whole-game-renderer` for run 8 so far, each on top of the last; this list grows as the helpers' fixes arrive:
+**Run 8: what is in it.** Run 7 (`0e4682f`) is finished. Pieces merged on `claude/jak-whole-game-renderer` since then, each on
+top of the last:
 
 | Merged in | From | What it changes | What to look for |
 |---|---|---|---|
@@ -10,40 +10,55 @@
 | `e52379c` | levels `0ea02a5` (`59e7fe7` to `54d25f1`) | BG3 **version 10** (level files in pieces of about 512 KB, triangle strips, shared tables once), more textures to VRAM once there is room, menu text and HUD in place and kept, the sky no longer taken for an off-screen picture, letterbox to the screen's edges, `make-bg3.sh` builds with SDL set to console-only | see "Levels, opening and title in run 8" below |
 | `6494c72` | levels `ef1bc51`, on top of `c2dc3a0` | the plants (texture coordinates 4096 times too large: **the level files must be made with this version of `tools/bg3`**), level water, dirt and soft ground edges drawn, texture-only (decal) colours, the sky's helpers found | see "Levels, opening and title in run 8" below |
 | `f4d0069` | music and pickups `2d896fd` | `JAK_SFX` (needs `JAK_MUSIC`): the game's own sound effects and spoken hints in place of the simplified player; `JAK_WIDE_ARGS`: the engine code from `gkslice-wide.s`, in which 40 functions keep who a process belongs to (eco vents, periscopes, poles, cutscene copies, platforms, shots) and read an object's settings right. Both off | see "Sound, pickups and wide arguments in run 8" below |
+| LCMERGE | level code `72dd0fb` | the levels' own draw lists run (on with `JAK_MERC`): villagers, enemies, platforms, the title's logo and the opening's people can ask to be drawn; `JAK_SHARED_STACKS` (no `STACK-OOM`) and `JAK_LANES` (22 repaired engine functions), both off; a script for the scene files | "Since run 7" in `LEVEL-CODE-RUN.md` |
 | `34c8cdf` | level code `8df3c87` | `make-level-code.sh` writes `LEVELS.GKM` (without the repair) and `LEVELS-WIDE.GKM` (with it); a build with `JAK_WIDE_ARGS=1` reads only `LEVELS-WIDE.GKM`, any other only `LEVELS.GKM`, and the wrong kind or run 7's older file gives `LEVELCODE REFUSED` and nothing of it runs | the same section |
 | `d39e4ff` | speed `a76763c` (`203ff3b` to `87025c1`) | the crash of R and Y with `JAK_OCEAN_MIPS`; the sea texture's alpha and half pixel; `JAK_BG3_FAST` (nothing wholly outside the view sent) and `JAK_FAST_C3D` (cheaper draws), both off; cheaper mid and near ocean programs; `WORLDPERF` lines | see "Speed in run 8" below |
 
 | `ec66968` | music and pickups `22c548f` | the option menu: the language picked there for text and cutscene voices, saves with the console's date and time, and every menu page on the bottom screen in every level (all on in every build); `JAK_PS2_MENU` (off): the menu drawn by the PS2 game's own handlers, with `Aspect ratio` and `Center screen` that work | `MENU` lines; see `PICKUPS-MUSIC-RUN.md` |
 
-**Run 8 builds.** Build the head of `claude/jak-whole-game-renderer` that this file names, tree `source-64966`, into
-`E:\jak-64966-run8`, one variable per build. Run them in this order and write `REPORT.md` as each one ends, because a run can
-stop partway at a usage limit: the first two builds hold the two faults run 7 left that must be fixed (villagers and enemies not
-drawn; pale speckled patches where the low plants are).
+**Run 8 builds.** Build the commit named in the message that sent this run (the head of `claude/jak-whole-game-renderer`),
+tree `source-64966`, into `E:\jak-64966-run8`, with the same emulator and harness as run 7. One variable per build, against the
+build named in its row. Run the builds in the order of the table, and write `REPORT.md` as each one ends: a usage limit can stop
+the run partway, and the first builds hold what matters most. If time runs short, stop after any build with its report written.
 
-First, once, in this order:
-1. `tools/mips2c-gk/check.sh`, to make the mips2c library again (the speed piece changed the ocean programs).
-2. `tools/bg3/make-bg3.sh`: every level file again (version 10; the loader refuses version 9 with `BG3 <level> rejected:
-   unsupported version`). Keep its whole output, with the last lines on which pairs of levels fit.
+First, once, in this order (bring back what each prints):
+1. `tools/mips2c-gk/check.sh`: the mips2c library again (the speed pieces changed the ocean programs).
+2. `tools/bg3/make-bg3.sh` with `FREE_MB` unset: every level file again. The loader refuses run 7's version 9 files (`BG3 <level>
+   rejected: unsupported version`), and the plants need this converter. Keep the whole output and its last lines, one for each
+   pair of levels.
 3. `tools/level-code/make-level-code.sh`: copy both `LEVELS.GKM` and `LEVELS-WIDE.GKM` to the SD folder's `jak3ds` (run 7's
    `LEVELS.GKM` is refused).
-4. `SLICE=<source-64966/source> WORK=<the same WORK> sh tools/wide-args/make-slice.sh`, for `gkslice-wide.s` (never committed).
-5. Voices: if the run's SD folder still lacks the cutscene voice files run 7 found missing (MAINTROD, SCINTROD, FAINTROD, EXINTROD,
-   FIINTROD, BILINTRO, FIBRTMIS, ORI1, BECANNON), copy them in from the disc copy, as run 7's Z1-str runs did, and say so.
+4. `SLICE=<source-64966/source> WORK=<the same WORK> sh tools/wide-args/make-slice.sh`: writes `gkslice-wide.s` (with the lane
+   repair below in it too).
+5. In `source-64966`: `python3 ../tools/opengoal/repair_lanes.py source/gkslice.s source/gkslice-lanes.s`. A `STACK ...` or
+   `TEST NOT FOUND ...` line names a function it could not vouch for: go on and report it. `gkslice.s` is only read; never commit
+   `gkslice-wide.s`, `gkslice-lanes.s`, the level files or the level code files.
+6. `python3 tools/sd-files/str_files.py <the extractor's iso_data/jak1> <the SD folder's jak3ds>`: copies every scene file the
+   folder lacks (run 7 missed nine; `SAISB.STR` is on no disc, and the game asks for it once in the opening).
+7. `tools/music/compare.sh` again: Lava Tube is now compared in the part that has its notes.
 
-| # | Build | Switches | Places | What it decides |
+| # | Build | Switches | Places, in this order | What it must show |
 |---|---|---|---|---|
-| 1 | Z1 | W + `JAK_LEVEL_CODE=1`, with `LEVELS.GKM` | Geyser Rock (the low plants and the sky, close), Sandover (the farmer, mayor, sculptor, yakows, close), the Beach, Jungle | villagers and enemies drawn (`MERC request` count above Jak and Daxter's 240 per 120 frames, `SOURCE level actor settled`, `MERC model` lines); the plants whole, not speckled; `LEVELCODE LEVELS.GKM objects=... wide=0`; the heap lines (run 7's Z1 had 88,648 bytes free in the heap at the Beach) |
-| 2 | V | as in run 7 (`JAK_LINEAR_EXTRA_MB=10`) | Geyser Rock (the plants), then in one game Sandover, the Beach and back; Jungle | the plants against Z1's (run 7's V had no patches); Jungle drawn; the Beach's ground beside Sandover after Geyser Rock (`more textures to VRAM`, no `is NOT drawn beside`, `ASTRAEXP ... given back`); the refused-level lines with free and largest piece |
-| 3 | W | as in run 7 (no `JAK_WIDE_ARGS`: Z1 and Z2 keep it a single change) | the title (a minute or more), New Game (the whole opening) | letterbox at the edges, menu text that stays, the sky (no `render-sky-tng cannot run`), Misty in the opening; the title's logo, Jak and Daxter are expected missing here (they need `JAK_WIDE_ARGS`, see below); and W's frame times beside Z1's |
-| 4 | Z2 | Z1 + `JAK_WIDE_ARGS=1`, with `LEVELS-WIDE.GKM` and `gkslice-wide.s` | as Z1, the eco vents (Geyser Rock's is 17716, the Beach's five), then the title (a minute or more) and New Game (the opening) | `LEVELCODE LEVELS-WIDE.GKM objects=... wide=1`; sparks and eco from the vents; the same actors as Z1 or more; the title's logo, Jak and Daxter and the opening's copied movements, which W lacks (Z1's title, if reached, is the comparison) |
-| 5 | Y | **V** + `JAK_OCEAN_TEX_GPU=1 JAK_FAST_CHAIN=1 JAK_LAZY_UPLOAD=1`, with `JAK_OCEAN_MIPS=1` (not run 7's Y: that one lacks `JAK_ONE_SYMBOL`, which is why it hung at the Beach) | New Game to Geyser Rock, Sandover, the Beach, at V's spots | no crash at Geyser Rock or Sandover; Jak free at the Beach (no `TARGET in target-continue`); `OCEANGPU check` about 1 everywhere; V's picture; frame time beside V's |
-| 6 | Y2 | Y + `JAK_BG3_FAST=1 JAK_FAST_C3D=1` | the same spots as Y | the same picture as Y, with a lower frame time (see "Speed in run 8") |
-| 7 | S | W + `JAK_SFX=1` | Geyser Rock, Sandover (also started from a save), the opening | the game's own sound effects (`SFX`) and spoken hints (`VOICE`); Sandover's music from a save; the music silent in the opening, as the game has it |
-| 8 | M | W + `JAK_PS2_MENU=1` | the title's and the pause menu's pages | `MENU drawn by the PS2 game's own handlers`; the percentage, yes/no and Orb totals right (run 7: "?D%", "?LNO ?OLO?L", 1411808); `Aspect ratio` and `Center screen` work; the language changes the text |
+| 1 | Z1 | W + `JAK_LEVEL_CODE=1 JAK_SHARED_STACKS=1`, with `LEVELS.GKM` | Geyser Rock (the low plants and the sky, close); Sandover (beside the farmer, explorer, mayor, sculptor, yakows, oracle; talk to the mayor and the sculptor); the Beach (bird lady, pelican, a crab, a puppy, a babak, gulls, the cannon); Jungle (the fisherman, a hopper, a snake, the fish) | villagers and enemies drawn, in play and in the talk scenes; the plants whole and green; the tables under "Since run 7" in `LEVEL-CODE-RUN.md` (`FOREGROUND` lists above 0, `MERC` requests above 240 per 120 frames, one `MERC model` line for each, no `STACK-OOM` or other `GK thread` fault, several MB of heap free at the Beach) |
+| 2 | V | as in run 7 (`JAK_LINEAR_EXTRA_MB=10`) | a true New Game: Geyser Rock's four tasks (swim in its pond; after each Power Cell press OK on the save notice and wait 5 s), the warp to Sandover, the Beach, back to Sandover; save at Sandover; quit, load that save; Jungle (swim in its water) | the plants as in Z1; the sky with no `cannot run`; Jungle's ground drawn; the Beach's ground beside Sandover after Geyser Rock (`more textures to VRAM`, `ASTRAEXP ... given back`); Jak upright 5 s after each cell and swimming out of both waters (`MERC Jak tilted` / `upright again`); the warp (`PICKUPS-MUSIC-RUN.md` step 7); Sandover's music after the load (`MUSIC village1 started`, step M3); the pause menu's percentage, Yes/No and Orb pages (step P2b) |
+| 3 | W | as in run 7 | the title (a minute or more), New Game (the whole opening) | the letterbox at the edges, menu text that stays, the sky; the title's logo, Jak and Daxter and the opening's people, now that the levels' draw lists run; Misty in the opening, or the `BG3` line that refused it |
+| 4 | Z1L | Z1 + `JAK_LANES=1`, with `gkslice-lanes.s` | as Z1 | the same as Z1 or better: actors that find the ground, touch, stay in view; anything that differs from Z1, with pictures |
+| 5 | Z2 | Z1L + `JAK_WIDE_ARGS=1`, with `LEVELS-WIDE.GKM` and `gkslice-wide.s` (which has the lane repair, so `JAK_LANES` adds nothing here) | as Z1, the eco vents (Geyser Rock's 17716, the Beach's five), then the title and the opening | `LEVELCODE LEVELS-WIDE.GKM objects=... wide=1`; sparks and eco from the vents; the title's logo, Jak and Daxter and the opening's copied movements, beside W's |
+| 6 | Y | V + `JAK_OCEAN_TEX_GPU=1 JAK_FAST_CHAIN=1 JAK_LAZY_UPLOAD=1`, and `JAK_OCEAN_MIPS=1` if V lacks it | New Game to Geyser Rock, Sandover, the Beach, at V's spots | no crash at Geyser Rock or Sandover; Jak free at the Beach (no `TARGET in target-continue`); `OCEANGPU check` about 1 everywhere (each line whole); V's picture; frame time beside V's |
+| 7 | Y2 | Y + `JAK_BG3_FAST=1 JAK_FAST_C3D=1` | the same spots as Y | the same picture as Y, with a lower frame time. Anything missing at the edge of the picture in Y2 and not in Y is a fault: bring both pictures |
+| 8 | X | T + `JAK_DIRECT=1 JAK_QA_PICKUPS=1` (test switch, never in the final build) | as `PICKUPS-MUSIC-RUN.md` step 5b | yellow and red eco (`QASEEK yellow-eco`, `QASEEK red-eco`, `PICKUP eco now yellow` / `red`), or which levels have none |
+| 9 | S | W + `JAK_SFX=1` | Geyser Rock, Sandover, the opening | the game's own sound effects (`SFX`) and spoken hints (`VOICE`); the music silent in the opening, as the game has it |
+| 10 | M | W + `JAK_PS2_MENU=1` | the title's and the pause menu's pages | `MENU drawn by the PS2 game's own handlers`; `Aspect ratio` changes the picture, `Center screen` moves it, the language changes the text and the cutscene voices |
+| 11 | A9 | W + `JAK_ARENA_HEAP=1`, with its own level files (`FREE_MB=71 OUT=<another folder> sh tools/bg3/make-bg3.sh`) | as W, and Jungle beside Sandover | only if time is left: see "Room for two large neighbouring levels" below |
 
-R is left out (run 7 measured it, and Y is R plus two switches), and so is X (run 7's pickups, warp, save and load passed; the menu
-text is in M). Every build: no `BG3 ... rejected`, no `LEVELCODE REFUSED` where level code is on, no `GK thread STACK-OOM`
-without placing Jak by hand, and close pictures of Jak's and Daxter's faces and of Jak in a jump at Sandover and the Beach.
+Why Z1 has two switches: run 7's Z1 was 88,648 bytes from running out of the processes' stacks, so without `JAK_SHARED_STACKS` the
+villagers' check could stop on `GK thread STACK-OOM`. The log keeps the two apart: the `GK thread` lines are the stacks', the
+`LEVELCODE`, `FOREGROUND` and `MERC` lines the level code's. If Z1 crashes, build it again without `JAK_SHARED_STACKS` to say which.
+
+Every build: no `BG3 ... rejected`; no `LEVELCODE REFUSED` where level code is on; close pictures of Jak's and Daxter's faces and
+of Jak in a jump at Sandover and the Beach; the last two `WORLDPERF` lines of each place from Z1, V, W, Y and Y2 (with
+`WORLDPERF <level> processes`); the `MERC no Jak` lines with their reasons and `MERC Jak stretched` beside the animation's own
+scale; `SHADOW` lines. Bring back as well the lines that the sections below name.
 
 **Sound, pickups and wide arguments in run 8.** None of this has run in the emulator yet.
 - On the PC, before the builds, in this order: `tools/level-code/make-level-code.sh` again (it writes both `LEVELS.GKM` and
@@ -58,7 +73,7 @@ without placing Jak by hand, and close pictures of Jak's and Daxter's faces and 
   tasks are done; the eco vent is named `eco` and `ecovent` in the level files (Geyser Rock's is 17716), and with `JAK_WIDE_ARGS`
   touching it should give sparks and eco; the game mutes its own music in the opening, so silence there is right.
 
-**Room for two large neighbouring levels: `JAK_ARENA_HEAP=1` (off; not needed for run 8's eight builds, a ninth when there is time).**
+**Room for two large neighbouring levels: `JAK_ARENA_HEAP=1` (off; build 11 of run 8, only if there is time).**
 At start-up the port loaded and linked TITLE.DGO, VI1.DGO and INT.DGO as tests of its own and never used them again: 14.2 MB of the
 game's 64 MiB block. The game loads those files itself, into its own level heaps. With the switch the tests are left out, the
 port's `malloc` uses that memory first, and the linear heap, where the level files go, gets 14,024,704 bytes (13.4 MiB) more. No

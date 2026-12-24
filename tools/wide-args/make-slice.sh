@@ -31,5 +31,6 @@ compile() { # name, then VAR=value for the compiler
 compile plain WIDE=0
 compile wide GOALC_WIDE_ARGS=1
 python3 "$here/merge_slice.py" --plain "$run/plain.s" --wide "$run/wide.s" --slice "$SLICE/gkslice.s" \
-  --out "$SLICE/gkslice-wide.s"
+  --out "$run/merged.s"
+python3 "$repo/tools/opengoal/repair_lanes.py" "$run/merged.s" "$SLICE/gkslice-wide.s"
 echo "wrote $SLICE/gkslice-wide.s (work files: $run)"

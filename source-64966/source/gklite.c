@@ -2689,8 +2689,23 @@ const char* gk_state_name(gk_proc_state s)
 
 /* Actor resumes are now driven by the original visibility list. Geyser Rock
  * has 152 authored objects before kernel/player/ambient threads. Slots are
- * metadata only; each 64 KiB ARM stack is still allocated on its first use. */
+ * metadata only; each 64 KiB ARM stack is still allocated on its first use.
+ *
+ * JAK_SHARED_STACKS: threads take turns on a few stacks, as the PS2 kernel's
+ * do. cpu-thread's own suspend copies the used part of the one kernel stack
+ * into the process and its resume copies it back to the same addresses; here
+ * the used part (some hundred bytes) goes to a block of its size. Without it
+ * every thread that ever ran keeps 64 KiB, and a level with a hundred actors
+ * holds 6 MB of stacks: the app heap ran out in run 7 (GK thread STACK-OOM),
+ * and a process that finds no stack never runs. */
+#ifndef JAK_SHARED_STACKS
+#define JAK_SHARED_STACKS 0
+#endif
+#if JAK_SHARED_STACKS
+#define GT_MAX        512
+#else
 #define GT_MAX        256
+#endif
 /* Only the isolated 3DSX needs the smaller per-thread budget.
  * Preserve the title stack size and allocator by default. */
 #if defined(JAK_QA_SMALL_HEAP) && JAK_QA_SMALL_HEAP
@@ -2714,7 +2729,14 @@ typedef struct {
 	uint32_t thread;      /* EE offset of the cpu-thread; 0 = free */
 	gk_ctx ctx;           /* suspended thread state */
 	gk_ctx caller;        /* resumer, returned to on suspend/exit */
+#if JAK_SHARED_STACKS
+	uint8_t* saved;       /* the used part of its stack while suspended */
+	uint32_t saved_len, saved_cap;
+	int on;               /* the shared stack its addresses belong to */
+	int in_place;         /* suspended with its frames left on that stack */
+#else
 	uint8_t* stack;
+#endif
 	int live;             /* ctx holds a suspended thread */
 	int running;
 	uint32_t retval;
@@ -2728,8 +2750,58 @@ static int gt_depth;
 static unsigned gt_live_peak;
 static unsigned gt_live_now; /* Cooperative kernel dispatch owns live transitions. */
 
+#if JAK_SHARED_STACKS
+/* The stacks threads run on: the first for what the dispatcher starts, the
+ * next ones for a thread that starts another. `rec` is the last thread put
+ * on it, `held` one that suspended there without being copied out. */
+enum { GT_STACKS = 12 };
+typedef struct { uint8_t* mem; gt_rec *rec, *held; } gt_shared;
+static gt_shared gt_shared_stacks[GT_STACKS];
+static uint32_t gt_saved_peak, gt_saved_bytes;
+static uint32_t gt_keys[GT_MAX];    /* gt_recs[i].thread, close together */
+static uint8_t gt_taken[GT_MAX];    /* running or live */
+#define GT_NOTE(r) (gt_taken[(r)-gt_recs]=(r)->running||(r)->live)
+
+static void gt_unhold(gt_rec* r)
+{
+	if (r->in_place && gt_shared_stacks[r->on].held == r) gt_shared_stacks[r->on].held = NULL;
+	r->in_place = 0;
+}
+/* The stacks in use, one bit each: the one this code runs on, the one its
+ * thread was resumed from and so on down to the host's own, and those a
+ * suspended thread still lies on. Read from the stack pointers themselves,
+ * so a record left behind by an unwound thread does not count. */
+static __attribute__((noinline)) uint32_t gt_stacks_in_use(int* nested)
+{
+	uint32_t sp = (uint32_t)(uintptr_t)__builtin_frame_address(0), used = 0;
+	for (;;)
+	{
+		int k = 0;
+		while (k < GT_STACKS && !(gt_shared_stacks[k].mem && sp - (uint32_t)(uintptr_t)gt_shared_stacks[k].mem < GT_STACK)) k++;
+		if (k == GT_STACKS || (used >> k & 1u)) break;
+		used |= 1u << k;
+		sp = gt_shared_stacks[k].rec->caller.sp;
+	}
+	*nested = used != 0;
+	for (int k = 0; k < GT_STACKS; k++)
+		if (gt_shared_stacks[k].held) used |= 1u << k;
+	return used;
+}
+static int gt_make_stack(int k)
+{
+	gt_shared* s = &gt_shared_stacks[k];
+	if (!s->mem && (s->mem = (uint8_t*)memalign(16, GT_STACK))) *(uint32_t*)s->mem = 0xa5a5a5a5u;
+	return s->mem != NULL;
+}
+#else
+#define GT_NOTE(r) ((void)0)
+#endif
+
 static inline void gt_set_live(gt_rec *r, int live)
 {
+#if JAK_SHARED_STACKS
+    if (!live) gt_unhold(r);
+#endif
     if (r->live == live)
         return;
     if (live)
@@ -2737,6 +2809,7 @@ static inline void gt_set_live(gt_rec *r, int live)
     else
         --gt_live_now;
     r->live = live;
+    GT_NOTE(r);
 }
 
 uint32_t gk_thread_starts, gk_thread_suspends, gk_thread_resumes;
@@ -2896,6 +2969,7 @@ static void gt_abandon_to_depth(int depth)
         if(r){
             r->running=0;
             gt_set_live(r,0);
+            GT_NOTE(r);
         }
         gt_stack[i]=NULL;
         if(recovers++<12u)gk_logf("GK thread released an unwound host context");
@@ -2922,6 +2996,17 @@ static gt_rec* gt_find(uint32_t thread)
         }
     }
     gt_rec* free_r = NULL;
+#if JAK_SHARED_STACKS
+	for (int i = 0; i < GT_MAX; i++)
+		if (gt_keys[i] == thread && thread)
+		{
+			gt_find_hint[hash]=(uint16_t)(i+1u);
+			if(gt_stale_record(&gt_recs[i]))gt_set_live(&gt_recs[i],0);
+			return &gt_recs[i];
+		}
+	const uint8_t* const spare = memchr(gt_taken, 0, sizeof gt_taken);
+	if (spare) free_r = &gt_recs[spare - gt_taken];
+#else
 	for (int i = 0; i < GT_MAX; i++)
 	{
         if(gt_recs[i].thread==thread){
@@ -2933,6 +3018,7 @@ static gt_rec* gt_find(uint32_t thread)
 		    (gt_recs[i].thread == 0u || !gt_recs[i].live))
 			free_r = &gt_recs[i];
 	}
+#endif
     if(!free_r)for(int i=0;i<GT_MAX;++i){
         if(gt_stale_record(&gt_recs[i])){
             free_r=gt_recs+i;
@@ -2956,6 +3042,9 @@ static gt_rec* gt_find(uint32_t thread)
             gk_logf("GK thread TABLE-FULL thread=0x%lx", (unsigned long)thread);
         return NULL;
 	}
+#if JAK_SHARED_STACKS
+	gt_keys[free_r-gt_recs] = thread;
+#else
 	if (!free_r->stack)
 	{
 		free_r->stack = (uint8_t*)memalign(16, GT_STACK);
@@ -2973,6 +3062,7 @@ static gt_rec* gt_find(uint32_t thread)
 #if defined(JAK_QA_SMALL_HEAP) && JAK_QA_SMALL_HEAP
     *(uint32_t*)free_r->stack=0xa5a5a5a5u;
 #endif
+#endif
 	free_r->thread = thread;
     if(thread)gt_find_hint[hash]=(uint16_t)(free_r-gt_recs+1);
 	gt_set_live(free_r,0);
@@ -2981,15 +3071,39 @@ static gt_rec* gt_find(uint32_t thread)
 
 static void gt_entry(gt_rec* r);
 
-/* arrange r->ctx to start gt_entry(r) on r's own stack */
-static void gt_prepare(gt_rec* r)
+/* arrange r->ctx to start gt_entry(r) on r's own stack, or (`again`: r is
+ * running and starts over) the one it is on. 0: there is no stack for it. */
+static int gt_prepare(gt_rec* r, int again)
 {
+#if JAK_SHARED_STACKS
+	if (!again)
+	{
+		int nested, k = 0;
+		gt_unhold(r);
+		const uint32_t used = gt_stacks_in_use(&nested);
+		while (k < GT_STACKS && (used >> k & 1u)) k++;
+		if (k == GT_STACKS || !gt_make_stack(k))
+		{
+			gk_logf(k == GT_STACKS ? "GK thread STACKS-FULL used=%lx" : "GK thread STACK-OOM used=%lx", (unsigned long)used);
+			gt_set_live(r, 0);
+			return 0;
+		}
+		r->on = k;
+	}
+	r->saved_len = 0;
+#else
+	(void)again;
+#endif
 	memset(&r->ctx, 0, sizeof(r->ctx));
 	r->ctx.r0 = (uint32_t)(uintptr_t)r;
 	r->ctx.r9 = r->pp;
 	r->ctx.r10 = (uint32_t)(uintptr_t)gk_ee_base;
 	r->ctx.r11 = GK_SYMTAB_OFF;
+#if JAK_SHARED_STACKS
+	r->ctx.sp = (uint32_t)(uintptr_t)(gt_shared_stacks[r->on].mem + GT_STACK - 16u);
+#else
 	r->ctx.sp = (uint32_t)(uintptr_t)(r->stack + GT_STACK - 16u);
+#endif
 	r->ctx.pc = (uint32_t)(uintptr_t)gt_entry;
 	r->ctx.lr = 0;
     r->owner_pid=r->pp<GK_EE_SIZE&&gt_valid_word(r->pp+PR_PID)?ee32(r->pp+PR_PID):0u;
@@ -3007,7 +3121,48 @@ static void gt_prepare(gt_rec* r)
 			gk_logf("GK original actor host-thread peak %u/%u",live,(unsigned)GT_MAX);
 	}
 	gk_thread_starts++;
+	return 1;
 }
+
+#if JAK_SHARED_STACKS
+/* after r suspended: its frames off the shared stack, unless another thread
+ * resumed it and may be asked for it while that one still runs */
+static void gt_put_away(gt_rec* r, int nested)
+{
+	gt_shared* const s = &gt_shared_stacks[r->on];
+	const uint32_t top = (uint32_t)(uintptr_t)s->mem + GT_STACK, len = top - r->ctx.sp;
+	if (len > r->saved_cap && !nested)
+	{
+		const uint32_t cap = (len + 767u) & ~255u;
+		uint8_t* const p = malloc(cap);
+		if (p)
+		{
+			free(r->saved);
+			gt_saved_bytes += cap - r->saved_cap;
+			r->saved = p;
+			r->saved_cap = cap;
+			if (cap > gt_saved_peak)
+			{
+				gt_saved_peak = cap;
+				gk_logf("GK thread largest saved stack %lu bytes, %lu for all, live=%u", (unsigned long)len,
+				        (unsigned long)gt_saved_bytes, gt_live_now);
+			}
+		}
+	}
+	if (nested || len > r->saved_cap)
+	{
+		static unsigned nests;
+		if (nested && nests++ < 8u) gk_logf("GK thread suspended below another: it keeps stack %d", r->on);
+		if (!nested) gk_logf("GK thread SAVE-OOM %lu bytes: it keeps stack %d", (unsigned long)len, r->on);
+		r->in_place = 1;
+		r->saved_len = 0;
+		s->held = r;
+		return;
+	}
+	memcpy(r->saved, (const void*)(uintptr_t)r->ctx.sp, len);
+	r->saved_len = len;
+}
+#endif
 
 /* run r until it suspends or finishes; returns its value */
 static uint32_t gt_run(gt_rec* r)
@@ -3017,6 +3172,25 @@ static uint32_t gt_run(gt_rec* r)
 		gk_logf("GK thread NEST-OVERFLOW");
 		return GK_SYMTAB_OFF;
 	}
+#if JAK_SHARED_STACKS
+	gt_shared* const own = &gt_shared_stacks[r->on];
+	int nested;
+	if (r->in_place) gt_unhold(r);
+	const uint32_t used = gt_stacks_in_use(&nested);
+	if (r->saved_len)
+	{
+		if (used >> r->on & 1u)
+		{
+			/* the GOAL kernel resumes main threads only from its dispatcher */
+			gk_logf("GK thread RESUME-BLOCKED thread=0x%lx: stack %d is in use (%lx)", (unsigned long)r->thread, r->on,
+			        (unsigned long)used);
+			return GK_SYMTAB_OFF;
+		}
+		memcpy((void*)(uintptr_t)r->ctx.sp, r->saved, r->saved_len);
+		r->saved_len = 0;
+	}
+	own->rec = r;
+#endif
 	uint32_t proc = ee32(r->thread + TH_PROCESS);
 	if (proc)
 	{
@@ -3030,16 +3204,28 @@ static uint32_t gt_run(gt_rec* r)
 #endif
 	gt_stack[gt_depth++] = r;
 	r->running = 1;
+	GT_NOTE(r);
 	gk_switch(&r->caller, &r->ctx);
 	/* back here when the thread suspends, returns or dies */
 	GT_TIME_CHARGE();
+#if JAK_SHARED_STACKS
+	if (*(const uint32_t*)own->mem != 0xa5a5a5a5u)
+	{
+		static unsigned overruns;
+		*(uint32_t*)own->mem = 0xa5a5a5a5u;
+		if (overruns++ < 8u) gk_logf("GK thread STACK-OVERRUN pid=%lu", (unsigned long)r->owner_pid);
+	}
+	if (r->live) gt_put_away(r, nested);
+#else
 #if defined(JAK_QA_SMALL_HEAP) && JAK_QA_SMALL_HEAP
     if(*(const uint32_t*)r->stack!=0xa5a5a5a5u){
         gk_logf("QA STACK GUARD failed pid=%lu",(unsigned long)r->owner_pid);
         __builtin_trap();
     }
 #endif
+#endif
 	r->running = 0;
+	GT_NOTE(r);
 	gt_depth--;
 	return r->retval;
 }
@@ -3127,8 +3313,7 @@ static uint32_t bridge_reset_and_call(uint32_t thread, uint32_t func)
 	r->pp = ee32(thread + TH_PROCESS);
 	r->dead_on_return = 0;
 	memset(r->args, 0, sizeof(r->args));
-	gt_prepare(r);
-	return gt_run(r);
+	return gt_prepare(r, 0) ? gt_run(r) : GK_SYMTAB_OFF;
 }
 
 /* (thread-resume thread): start (set-to-run) or continue a main thread */
@@ -3147,8 +3332,13 @@ static uint32_t bridge_thread_resume(uint32_t thread)
 		r->args[6] = r->args[7] = 0;
 		r->pp = ee32(thread + TH_PROCESS);
 		r->dead_on_return = 1;
+#if JAK_SHARED_STACKS
+		if (!gt_prepare(r, 0)) return GK_SYMTAB_OFF; /* asked for again next frame */
 		ee32w(thread + TH_PC, 0u); /* consumed */
-		gt_prepare(r);
+#else
+		ee32w(thread + TH_PC, 0u); /* consumed */
+		gt_prepare(r, 0);
+#endif
 	}
 	else if (!r->live)
 	{
@@ -3403,7 +3593,7 @@ static uint32_t bridge_state_jump(uint32_t func, uint32_t a0, uint32_t a1, uint3
 		r->pp = tp ? tp : pp;
 	}
 	r->dead_on_return = 1;
-	gt_prepare(r);
+	gt_prepare(r, 1);
 	gk_thread_starts--; /* a restart, not a new thread */
 	gk_switch(NULL, &r->ctx);
 	__builtin_unreachable();
@@ -3472,6 +3662,9 @@ void gk_threads_register(void)
 	gk_set_sym_value("reset-and-call", (uint32_t)(uintptr_t)bridge_reset_and_call - base);
 	gk_set_sym_value("throw-dispatch", (uint32_t)(uintptr_t)bridge_throw_dispatch - base);
 	gk_set_sym_value("gk-state-jump", (uint32_t)(uintptr_t)bridge_state_jump - base);
+#if JAK_SHARED_STACKS
+	for (int k = 0; k < 3; k++) (void)gt_make_stack(k);
+#endif
 	/* set-to-run stores this value in the thread's pc; resume detects it */
 	gt_bootstrap_val = (uint32_t)(uintptr_t)bridge_return_from_thread_dead - base + 1u;
 	gk_set_sym_value("set-to-run-bootstrap", gt_bootstrap_val);

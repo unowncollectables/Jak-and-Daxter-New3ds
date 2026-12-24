@@ -47,3 +47,7 @@ with the wide code. With the old code the same test reads a property of 42 as
 minus infinity, the platform doesn't know its rider, and the vent makes no
 sparks. `../level-code/test/check.sh` passes with `LEVELS-WIDE.GKM`: all 245
 actor types as before. Not run on a console or in the emulator yet.
+
+`make-slice.sh` also runs `../opengoal/repair_lanes.py` over `gkslice-wide.s`
+(functions that compare four numbers at once) and prints what it repaired; a
+build without `JAK_WIDE_ARGS` gets the same with `JAK_LANES=1`.
