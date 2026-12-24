@@ -1,5 +1,5 @@
 diff --git a/goalc/compiler/CodeGenerator_armv6.cpp b/goalc/compiler/CodeGenerator_armv6.cpp
-index afd25c06..7095de84 100644
+index afd25c06..8de31b01 100644
 --- a/goalc/compiler/CodeGenerator_armv6.cpp
 +++ b/goalc/compiler/CodeGenerator_armv6.cpp
 @@ -561,6 +561,12 @@ void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv
@@ -55,23 +55,94 @@ index afd25c06..7095de84 100644
 +        }
 +      }
 +    }
-+    const bool lost = !gen->handle_args.empty() || !gen->handle_returns.empty() ||
++    bool lost = !gen->handle_args.empty() || !gen->handle_returns.empty() ||
 +                      !gen->pair_args.empty() || gen->pair_return;
 +    need = need || lost;
      for (int i = 0; i < int(env->code().size()); i++) {
        auto* ir = env->code().at(i).get();
        if (auto* lc = dynamic_cast<IR_LoadConstant64*>(ir)) {
-@@ -696,6 +738,9 @@ void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv
+@@ -696,6 +738,80 @@ void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv
          asm_sp = true;
        }
      }
++    // GOALC_WIDE_ARGS: an 8-byte value that is only copied, compared, shifted
++    // or moved to a 128-bit register has none of the seeds above, and its
++    // upper word was dropped (stored as 0): login of a merc-ctrl swaps its
++    // effects by 8-byte words and left every other pointer 0. The types here
++    // never use the upper word; naming them keeps the clocks as they were.
++    if (getenv("GOALC_WIDE_ARGS") && !need) {
++      static const std::set<std::string> fits = {
++          "time-frame",   "seconds",       "progress-screen",  "task-status",
++          "language-enum", "font-color",   "game-option-type", "cshape-moving-flags",
++          "fact-options", "collide-kind", "pc-cheats"};
++      // and -1 for "all 64 bits" stored through an unsigned variable
++      std::set<int> ones;
++      for (size_t n = 0; n < 4; n++) {
++        for (auto& code : env->code()) {
++          auto* lc = dynamic_cast<IR_LoadConstant64*>(code.get());
++          auto* rs = dynamic_cast<IR_RegSet*>(code.get());
++          const auto rai = code->to_rai();
++          if ((lc && (lc->get_value() >> 63)) || (rs && rai.read.size() == 1 && ones.count(rai.read[0].id))) {
++            for (auto& w : rai.write) ones.insert(w.id);
++          }
++        }
++      }
++      std::set<int> held;
++      size_t before = 1;
++      while (before != held.size()) {
++        before = held.size();
++        for (auto& code : env->code()) {
++          auto* ir = code.get();
++          auto rai = ir->to_rai();
++          bool in = false;
++          if (auto* ld = dynamic_cast<IR_LoadConstOffset*>(ir)) {
++            in = ld->load_size() == 8 && rai.write.size() == 1 &&
++                 !fits.count(env->reg_vals().at(rai.write[0].id)->type().base_type());
++          } else if (dynamic_cast<IR_RegSet*>(ir) || dynamic_cast<IR_IntegerMath*>(ir)) {
++            for (auto& r : rai.read) in = in || held.count(r.id);
++          }
++          for (auto& w : rai.write) {
++            if (in && w.reg_class == RegClass::GPR_64) held.insert(w.id);
++          }
++        }
++        if (held.empty()) break;
++      }
++      for (auto& code : env->code()) {
++        auto* ir = code.get();
++        const auto rai = ir->to_rai();
++        auto reads_held = [&]() {
++          for (auto& r : rai.read) {
++            if (held.count(r.id)) return true;
++          }
++          return false;
++        };
++        if (auto* st = dynamic_cast<IR_StoreConstOffset*>(ir)) {
++          lost = lost || (st->store_size() == 8 && held.count(st->value_rv()->ireg().id) &&
++                          !fits.count(st->value_rv()->type().base_type()));
++          lost = lost || (st->store_size() == 8 && ones.count(st->value_rv()->ireg().id) &&
++                          !type_signed_armv6(st->value_rv()->type()) &&
++                          !fits.count(st->value_rv()->type().base_type()));
++        } else if (dynamic_cast<IR_RegSet*>(ir)) {
++          lost = lost || (rai.write.size() == 1 && rai.write[0].reg_class != RegClass::GPR_64 &&
++                          reads_held());
++        } else if (dynamic_cast<IR_ConditionalBranch*>(ir)) {
++          lost = lost || reads_held();
++        } else if (auto* im = dynamic_cast<IR_IntegerMath*>(ir)) {
++          auto k = im->get_kind();
++          // by 32 and more: held as the high word (hiword_irs)
++          lost = lost || ((k == IntegerMathKind::SHR_64 || k == IntegerMathKind::SAR_64) &&
++                          im->get_shift_amount() < 32 && reads_held());
++        }
++      }
++      need = lost;
++    }
 +    if (asm_sp && lost) {
 +      throw std::runtime_error("wide argument in a function that moves sp: " + env->name());
 +    }
      if (need && !asm_sp) {
        // 64-bit taint: only variables that can hold a value wider than
        // the extension of their low word get a shadow slot. Seeds: true
-@@ -704,6 +749,9 @@ void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv
+@@ -704,6 +820,9 @@ void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv
        int nv = int(env->reg_vals().size());
        std::vector<char> taint(nv, 0);
        auto cls = [&](int id) { return env->reg_vals().at(id)->ireg().reg_class; };
@@ -81,7 +152,19 @@ index afd25c06..7095de84 100644
        bool changed = true;
        while (changed) {
          changed = false;
-@@ -775,6 +823,10 @@ void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv
+@@ -719,8 +838,9 @@ void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv
+           if (auto* lc = dynamic_cast<IR_LoadConstant64*>(ir)) {
+             u64 v = lc->get_value();
+             // anything but the sign extension of its low word (e.g.
+-            // #xffffffff as a 64-bit value) needs its real high word
+-            if (v != u64(s64(s32(u32(v))))) {
++            // #xffffffff as a 64-bit value) needs its real high word; and a
++            // negative one that may end in an unsigned variable
++            if (v != u64(s64(s32(u32(v)))) || (getenv("GOALC_WIDE_ARGS") && (v >> 63))) {
+               for (auto& w : rai.write) mark(w.id);
+             }
+           } else if (auto* im = dynamic_cast<IR_IntegerMath*>(ir)) {
+@@ -775,6 +895,10 @@ void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv
        } else {
          gen->hi_off.clear();
          gen->hi_signed.clear();
@@ -92,7 +175,7 @@ index afd25c06..7095de84 100644
        }
      }
    }
-@@ -816,6 +868,13 @@ void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv
+@@ -816,6 +940,13 @@ void CodeGenerator::do_goal_function_armv6(FunctionEnv* env, int f_idx, IGenARMv
      }
    }
  

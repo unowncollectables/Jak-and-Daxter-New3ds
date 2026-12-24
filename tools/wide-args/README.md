@@ -3,7 +3,7 @@
 The PS2's registers are 64 bits wide and more; the 3DS's are 32. The port's
 compiler (`../opengoal/armv6-goalc-target.patch`) keeps both halves of a
 64-bit value inside a function, but a call passes and returns the lower half
-only. Most 64-bit values fit in it. Two kinds don't:
+only. Most 64-bit values fit in it. These don't:
 
 - **A handle** is a process's place and its number. Without the number the
   game takes the process for dead. Whoever touched an eco vent, the periscope,
@@ -15,7 +15,14 @@ only. Most 64-bit values fit in it. Two kinds don't:
   or nonsense for the one it asked for; a property that changes over time
   never changed.
 
-`goalc-wide-args.patch` repairs both when `GOALC_WIDE_ARGS=1` is set, without
+- **A value of 8 bytes that is only copied**, inside a function, came out with
+  its upper half 0. The game swaps two of a see-through model's parts that way
+  when it loads one, so half of their pointers were lost: in run 8 the Jungle's
+  river and Sandover's water then read far outside the memory and the game
+  stopped (`ripple-apply-wave-table`). So was the upper half of -1 stored as
+  "all 64 bits": each particle system could use half of its particles.
+
+`goalc-wide-args.patch` repairs all of it when `GOALC_WIDE_ARGS=1` is set, without
 changing how calls work, so old and new code can call each other:
 
 - a function reads the number of a handle argument, or of a handle a call
@@ -35,12 +42,12 @@ only printed, and the random seed of the PC settings.
 | --- | --- |
 | `goalc-wide-args.patch` | on top of `../opengoal/armv6-goalc-target.patch` and `../level-code/goalc-level.patch` |
 | `make-slice.sh` | compiles the engine twice and writes `gkslice-wide.s` beside the owner's `gkslice.s`; run `../level-code/make-level-code.sh` first |
-| `merge_slice.py` | puts the 40 repaired functions into a copy of `gkslice.s`, hand patches kept; refuses what it doesn't know |
+| `merge_slice.py` | puts the repaired functions (231 since run 8's crash; 40 before) into a copy of `gkslice.s`, hand patches kept; refuses what it doesn't know |
 | `test/check.sh` | boots the engine under qemu: properties, a platform's rider, and a vent that is touched |
 
 `make-level-code.sh` compiles the levels' code both ways: `LEVELS-WIDE.GKM` with
 the repair, `LEVELS.GKM` without. A `JAK_WIDE_ARGS=1` build uses `gkslice-wide.s`
-and takes only the first; any other build takes only the second. All of them are the game's code and stay on the owner's machine.
+and takes only the first; any other build takes only the second. `JAK_MIPS2C_RIPPLE` with `JAK_MERC` must have `JAK_WIDE_ARGS`: without it the first moving water stops the game. All of them are the game's code and stay on the owner's machine.
 
 Checked Dec 24 with the rebuilt Build 84 engine code: `test/check.sh` passes
 with the wide code. With the old code the same test reads a property of 42 as
