@@ -179,9 +179,22 @@ branch): without bones there is nothing to draw or to cast a shadow. No new buil
   Look for: no wedge with the shine on, Jak's face and body whole in jumps.
 - `MERC hero matrices` is logged for `eichar` and `sidekick-lod0`; both must have `zero=0 bad=0` (`flat` counts bones scaled to nothing,
   which is allowed); `JOINTS ... zero_scale=` says how often that happens.
-- `MERC no Jak:` (at most 24): a frame where the game did not ask for Jak, with his draw status, where the camera saw him and his state.
-  Run 6 had three such frames in 120 at the Beach. Send all of them.
-- `MERC Jak stretched:` (at most 16): his longest bone in a jump. Volume near 1 means the animation's own squash and stretch.
+- **Jak on his side (run 7).** `*swim-surface*` was 0 in the port, so while the game took him for swimming every rate he has was 0:
+  he could not swim off, turn or lean back upright (the Jungle walks stuck in the water, and Jak lying down after he was moved
+  away from the pond). Fixed in `gk-native-ground-material.c`; the boot log must have both
+  `SOURCE *standard-ground-surface* linked` and `SOURCE *swim-surface* linked`. Host test: `tools/opengoal/jak_upright_test.sh`.
+  Test: swim across the Jungle's water and Geyser's pond with the pad alone, then walk out.
+- `MERC Jak tilted:` (at most 32) and `MERC Jak upright again after N frames`: his own up, state, `mode`, tilt rate and speed
+  rate. Right after a Power Cell he may lie tilted for a few slow frames, and stays so while the first autosave notice is up
+  (the game is paused, `mode=progress`). Press OK, wait 5 seconds without touching the pad, take a picture: he must be standing.
+  Still down with `mode=game` is a fault: send every line. `tilt-rate=0` on land is one too.
+- `MERC no Jak:` (at most 24, and 16 more marked `IN VIEW`): a frame where the game did not ask for Jak, with the reason.
+  `hidden` and `outside the view` are the game's own; only `IN VIEW` is a fault. Send `MERC frames without Jak so far` (the last one)
+  and every `IN VIEW` line, for the Beach most of all.
+- `MERC Jak stretched:` (at most 16): his longest bone in a jump, beside the largest scale the animation itself gives a joint
+  (`animation joint= scale`). Alike: the animators' squash and stretch. A matrix far beyond that scale is a fault in the joint step.
+- `GK thread STACK-OOM n= live= peak=`: no memory for a process's stack, so that process stands still. Run 7 had it in 14 runs
+  where Jak had been moved by the test, with him frozen. Send the first eight.
 - `SHADOW screen`: where the shadow volumes are, against Jak's own `screen` range. Shadows of anyone but Jak and Daxter need
   characters in the level: run 6 had no request for any other character.
 - Draws use their own depth test (GEQUAL), so the shine on Jak's and Daxter's metal parts and on shiny scenery can show at all.

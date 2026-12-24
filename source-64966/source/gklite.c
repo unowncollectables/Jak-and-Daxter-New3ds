@@ -2954,7 +2954,12 @@ static gt_rec* gt_find(uint32_t thread)
 		free_r->stack = (uint8_t*)memalign(16, GT_STACK);
 		if (!free_r->stack)
 		{
-			gk_logf("GK thread STACK-OOM");
+			/* No stack, no turn: the process (its own code, or the
+			 * trans and post run on a spare thread) stands still. */
+			static unsigned oom;
+			if (oom++ < 8u || !(oom & 4095u))
+				gk_logf("GK thread STACK-OOM n=%u live=%u peak=%u of %u, %u bytes each",
+				        oom, gt_live_now, gt_live_peak, (unsigned)GT_MAX, (unsigned)GT_STACK);
 			return NULL;
 		}
 	}
