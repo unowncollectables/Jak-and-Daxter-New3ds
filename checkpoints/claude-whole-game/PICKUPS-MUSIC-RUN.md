@@ -22,6 +22,9 @@ Loose eco is listed as `eco` with its kind in brackets once it is born
 (`eco-blue`, `eco-yellow`, `eco-red`, `health` for green, `eco-pill`), blue vents as
 `ecovent` (Geyser Rock's is AID 17716). Builds before Dec 24 looked for
 `eco-blue` and `ventblue`, which the level files don't use, and listed none.
+`yellow-eco` and `red-eco` are the nearest thing that holds that kind, loose, a
+vent or a crate, read from the level file whether it is born or not. No such
+line in a level means it has none.
 
 ## Steering
 
@@ -54,8 +57,9 @@ for that reason.
 | 3 Scout Fly | Break an iron crate (dive; at Geyser Rock AIDs 17627 to 17633 hold them) and touch the fly | `scout-flies=1 (+1)`; the HUD counts it; the fly model showed |
 | 4 Eco | Touch a blue eco, then a yellow or red one, then green | `PICKUP eco now blue`, then `yellow` or `red`; Jak does the short power-up move when he picks it up standing; the dial shows. `eco now none` when it runs out |
 | 5 Blue pull | With blue eco, stand 3 to 6 m from an Orb and from a crate, and wait 3 s | `SOURCE blue eco pulls money aid=...` and `... crate aid=...`; the Orb flies to Jak and counts; the crate shakes, then breaks close up |
+| 5b Yellow and red eco (run 7 found none) | In each level the run reaches, look for `QASEEK yellow-eco` and `QASEEK red-eco` lines and go to one of each; a crate among them has to be broken first | `PICKUP eco now yellow`: Y then shoots a fireball. `PICKUP eco now red`: a punch breaks more. If no level the run reaches has one, say which levels had no line |
 | 6 HUD text | Press the pause button, take a picture, go back | the game's own menu with its text and the counts of tests 1 to 3; `DIRECT ... no_tex=0 dropped=0`; the menu opens and closes without a jump in the picture |
-| 7 Warp | Finish Geyser Rock (4 cells) or use the save a run made there; walk to `warp-gate-switch`, press it, step in the gate | `SOURCE warp draw timer=..., counted down by the game's own draw` or `native warp draw started`; Jak stretches away, comes out at Sandover; `LEVELS` shows village1 active |
+| 7 Warp (once from a true New Game, not only from a save) | Finish Geyser Rock (4 cells) or use the save a run made there; walk to `warp-gate-switch`, press it, step in the gate | `SOURCE warp draw timer=..., counted down by the game's own draw` or `native warp draw started`; Jak stretches away, comes out at Sandover; `LEVELS` shows village1 active |
 | 8 Sandover | Tests 1 to 4 again there | `SOURCE level actor born: village1 ...` for crate, money and others; `PICKUP crates in village1`; counts keep going from Geyser Rock's |
 | 9 On foot | Walk from the hut down to the Beach, then back and to the Jungle | `SOURCE level actor born: beach ...`, `... jungle ...`, `PICKUP crates in beach`; the first Orb there counts; no hold in `TARGET in target-continue` |
 | 10 Saved counts | Save, quit, load | the same `PICKUP` line after loading |
@@ -94,6 +98,21 @@ The first tests the port's player and the code that feeds the console's sound
 chip. The second plays each of the disc's own `.MUS` files through the port's
 player and through OpenGOAL's, and says where they differ. Pass: every line
 `ok`. The WAV files hold the game's music: they stay on the PC, never in Git.
+
+**M3, music after loading a save** (run 7: Sandover stayed silent). Any build with
+`JAK_MUSIC=1`. At the start of the log `SOUND banks at the start:` with two
+numbers, neither of them `1000`. Load a save made at Sandover, press START on the
+title as early as it takes it: once Jak stands there, `MUSIC load village1`,
+`MUSIC village1 started` and `out_rms` above 0. Then the same with a save at
+Geyser Rock and at the Beach.
+
+Silence that is right: the opening (the game sets its music to 0 there, its
+scenes carry their own), and Lava Tube's file in flava 0. In the game Lava Tube
+starts in flava 1; `compare.sh` plays it in that one now, and the credits in 2.
+
+**On the PC, no disc image** (as `tools/pause-menu/check.sh`):
+`tools/music/check-requests.sh` runs the game's own code that asks for banks and
+music, for a save at Sandover, the title, the opening and each level.
 
 ## Owners and properties
 
@@ -171,6 +190,7 @@ options. Take a picture of both screens each time.
 |---|---|---|
 | P1 | START at Geyser Rock, Sandover, the Beach and the Jungle; Y, A, X for its three pages, then START again | the bottom screen names the level and gives the counts in all four (before, nothing outside the first three), and the Field Journal comes back after it, with the Jungle's name |
 | P2 | B, then through Game, Graphics and Sound options | the bottom screen has the same rows, chosen row and values as the top; log: `MENU drawn by the PS2 game's own handlers` |
+| P2b | The menu's first pages, the Orb and Scout Fly pages, and Quit game | run 7's three faults: the percentage reads like `7%` (was `?D%`), Yes and No are words with the chosen one lit (was `?LNO ?OLO?L`), and the Orb pages count out of 50 at Geyser Rock and 2000 in all (were 1411808 and 22588928) |
 | P3 | Graphics, Aspect ratio, right, A; go back to play | `MENU screen: PS2, HUD 16:9`; the HUD and menu reach the screen's edges and are not squeezed, the view is a quarter lower than before; back to 4:3 puts all of it back |
 | P4 | Graphics, Center screen, A, hold right, then down | the whole top picture moves, black behind it, no garbage at the edges; Y puts it back. This is the one to watch on a console later: it draws with a moved viewport |
 | P5 | Game, Language, A, right to French, A | with `1COMMON.TXT` on the card the menu turns French on both screens (accents only on top); a spoken hint and a cutscene speak French if `VAGWAD.FRE` is there, English otherwise. Without the file: `omitted absent or invalid original common text language=1` and nothing changes |

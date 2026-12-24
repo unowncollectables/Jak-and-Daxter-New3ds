@@ -200,6 +200,38 @@ static uint32_t sym_cell_intern(const char* name, int* created)
 #endif
 }
 
+/* gsound.gc starts with two empty sound banks:
+ *     (sound-bank-load (static-sound-name "empty1"))     and "empty2"
+ *     (define *sound-bank-1* 'empty1)                    and 2
+ * The slice lost those lines (its *sound-bank-1* and 2 start as #f). The game
+ * loads no music while either is #f, and Sandover alone needs one bank only:
+ * started there from a save, it never asked for its music (run 7). Runs once,
+ * after the top level. */
+void gk_sound_banks_start(void)
+{
+	static const char* const vars[2] = { "*sound-bank-1*", "*sound-bank-2*" };
+	static const char* const names[2] = { "empty1", "empty2" };
+	for (unsigned i = 0; i < 2u; i++)
+	{
+		if (gk_sym_index(vars[i]) < 0 || gk_sym_value(vars[i]) != GK_SYMTAB_OFF)
+			continue; /* a slice that has them */
+#if defined(JAK_ONE_SYMBOL) && JAK_ONE_SYMBOL
+		int created = 0;
+		const uint32_t cell = sym_cell_intern(names[i], &created);
+#else
+		/* the last two places of the table: here the level files' names
+		 * start in the first free one, which must not move */
+		const uint32_t cell = GK_STATIC_OFF - (i + 1u) * GK_SYM_SLOT;
+		if (!ee_rd32(cell)) gk_symstr_set(cell, names[i]);
+#endif
+		uint8_t load[80] = { 0 }; /* command 0: load a bank */
+		memcpy(load + 16, names[i], 6);
+		gk_native_sfx_loader(load, sizeof load);
+		if (cell) gk_set_sym_value(vars[i], cell);
+	}
+	gk_logf("SOUND banks at the start: %lx %lx", (unsigned long)gk_sym_value(vars[0]), (unsigned long)gk_sym_value(vars[1]));
+}
+
 /* Look up a DGO-linked data type, without allocating a new record. */
 /* Only the known, linked Training art layout. Revalidate the tags and
  * vertex range on each birth because level storage is reusable. */
@@ -671,7 +703,8 @@ static int load_object(FILE* f, const char* dgo_name, uint32_t idx,
 		 * relocate is what registers a page with the game's texture
 		 * system and uploads it (the font comes from here). */
 		if ((flags & GK_DGO_FLAG_EXECUTE) && top_ok && !partial &&
-		    (strcmp(c.top_type, "texture-page") == 0 || strcmp(c.top_type, "texture-page-dir") == 0))
+		    (strcmp(c.top_type, "texture-page") == 0 || strcmp(c.top_type, "texture-page-dir") == 0 ||
+		     strcmp(c.top_type, "game-count-info") == 0)) /* the Orbs and Scout Flies there are */
 		{
 			uint32_t type_off = ee_rd32(placed);
 			uint32_t m7 = ee_rd32(type_off + 16u + 4u * 7u);
@@ -1077,6 +1110,7 @@ static int load_object_mem(uint32_t payload, uint32_t size,
 		if ((flags & GK_DGO_FLAG_EXECUTE) && top_ok && !partial &&
 		    (strcmp(c.top_type, "texture-page") == 0 ||
 		     strcmp(c.top_type, "texture-page-dir") == 0 ||
+		     strcmp(c.top_type, "game-count-info") == 0 || /* the Orbs and Scout Flies there are */
 		     strcmp(c.top_type, "bsp-header") == 0 ||
 		     strcmp(c.top_type, "art-group") == 0))
 		{

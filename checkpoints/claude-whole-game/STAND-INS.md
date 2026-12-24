@@ -405,8 +405,30 @@ incomplete:
 - The save files were only linked up from the Load and New Game screens, not
   from Save game (reached first only when a test starts in a level).
 
+- **Printed text** (run 7's `?D%`, `?LNO ?OLO?L`): the kernel's `format` was a
+  short version that knew no widths and no font codes. All of it is there now
+  (`native-format.inc`), and the special cases for the save files' dates and
+  Orb totals that covered for it are gone.
+- **The Orb and Scout Fly totals** were read from nowhere: `ART.CGO`'s
+  `game-cnt` was loaded, but its `relocate`, which hands it to the menu, was
+  not run. The game's completion percentage uses the same totals.
+
 What stays as it is: **Vibration** is kept and saved, but a New 3DS has no
 motor. The memory-card pages about a missing or unformatted card can't come
 up, because the SD card is always there. In 4:3 the port shows a wider view
 than the PS2 did, and the game still leaves out actors that its 4:3 view
 would not show; in 16:9 the two agree to within a few percent.
+
+## Lines the compiled engine lost (Dec 24)
+
+Run 7 found no music at Sandover when a save starts there. The game loads
+music only while both of its sound banks are set; `gsound.gc` starts them as
+two empty banks, and those four lines never reached the compiled slice.
+`gk_sound_banks_start` runs them after the top level, for any slice.
+
+To see whether anything else was lost, every top-level form of the 289 source
+files in the slice was compared with what was compiled. What is missing
+besides those four: debug menus and debug drawing, OpenGOAL's own PC pages,
+subtitles and HUD, the hand-written functions the port supplies itself
+(`def-mips2c`), and two hooks and the load boundaries that the port already
+sets up at run time (`gk-native-boundaries.c`, the draw tail).

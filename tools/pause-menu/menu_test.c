@@ -66,6 +66,55 @@ static uint32_t call(const char* fn, uint32_t a, uint32_t b, uint32_t c)
 	return gk_callv(gk_ee_base + at, gk_ee_base, NO, GK_SYMTAB_OFF, args);
 }
 
+/* the kernel's format, as the game's text code calls it */
+uint32_t bridge_format_real(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+static uint32_t string(uint32_t at, uint32_t room, const char* s)
+{
+	W(at - 4) = gk_type_offset("string");
+	W(at) = room;
+	memset(gk_ee_base + at + 4, 0, room);
+	strcpy((char*)gk_ee_base + at + 4, s);
+	return at;
+}
+static uint32_t bits(float f)
+{
+	uint32_t v;
+	memcpy(&v, &f, 4);
+	return v;
+}
+static void format1(const char* fmt, uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, const char* want)
+{
+	const uint32_t out = string(ROOM + 0x6004u, 200, "");
+	bridge_format_real(out, string(ROOM + 0x6104u, 100, fmt), a, b, c, d, e, 0);
+	const char* got = (const char*)gk_ee_base + out + 4;
+	check(!strcmp(got, want), "format \"%s\" gives \"%s\"", fmt, got);
+}
+static void format(void)
+{
+	const uint32_t yes = string(ROOM + 0x6204u, 16, "YES"), no = string(ROOM + 0x6304u, 16, "NO");
+	/* the menu's own */
+	format1("~2D%", 7, 0, 0, 0, 0, " 7%");
+	format1("~2D%", 100, 0, 0, 0, 0, "100%");
+	format1("~D/~D", 45, 2000, 0, 0, 0, "45/2000");
+	format1("~30L~S~0L ~S", yes, no, 0, 0, 0, "~30LYES~0L NO");
+	format1("~0L~S ~30L~S~1L", yes, no, 0, 0, 0, "~0LYES ~30LNO~1L");
+	format1("~S: ~S", yes, no, 0, 0, 0, "YES: NO");
+	format1("~X/~X/20~2X   ~2X:~2X", 0x12, 0x5, 0x26, 0x7, 0x59, "12/5/2026   07:59");
+	/* a text of the disc's own, given as the format */
+	format1("R~Y~-22H~-5V'~ZE ~D", 1, 0, 0, 0, 0, "R~Y~-22H~-5V'~ZE 1");
+	/* the rest */
+	format1("~8D|~8,'0D|~d", (uint32_t)-42, 42, (uint32_t)-7, 0, 0, "     -42|00000042|-7");
+	format1("~4X|~b|~C", 0xffffff80u, 5, 'A', 0, 0, "-ff80|101|A");
+	format1("~f ~F ~,,1f ~m ~6,,2r", bits(1.5f), bits(-2.25f), bits(9.99f), bits(6144.f), bits(16384.f),
+	        "1.5000      -2.2500 9.9 1.5000  90.00");
+	format1("~5S|~2S|~A|~S~%", yes, yes, no, sym("village1"), 0, "  YES|Y~|\"NO\"|village1\n");
+	format1("~~~T~S ~A", NO, YES, 0, 0, 0, "~\t#f #t");
+	const uint32_t out = string(ROOM + 0x6004u, 8, "tit");
+	bridge_format_real(out, string(ROOM + 0x6104u, 100, ".DGO"), 0, 0, 0, 0, 0, 0);
+	bridge_format_real(out, string(ROOM + 0x6104u, 100, "123"), 0, 0, 0, 0, 0, 0);
+	check(!memcmp(gk_ee_base + out + 4, "tit.DGO1\0", 8), "format adds to a string, up to its room");
+}
+
 /* ------- the pieces of a running game that the menu looks at ------- */
 static uint32_t menu, set;
 static void stage(const char* level)
@@ -95,6 +144,49 @@ static void open_menu(void)
 	gk_set_sym_value("*master-mode*", sym("progress"));
 	call("init-game-options", menu, 0, 0);
 }
+/* ART.CGO's game-cnt, as the loader hands it over: a made-up one, with the
+ * two totals the disc's file adds up to (2000 Orbs, 112 Scout Flies) */
+static void counts(void)
+{
+	const uint32_t entry = ROOM + 0x9000u, at = entry + 64, heap = ROOM + 0x8f00u, room = ROOM + 0xa000u;
+	static const char link[] = "\0\x80game-count-info\0\0\0\0";
+	const uint32_t data = 8 + 16 * 8, len = 16 + data + 12 + sizeof link;
+	W(entry) = len;
+	strcpy((char*)gk_ee_base + entry + 4, "game-cnt");
+	W(at) = 0xffffffffu;
+	W(at + 4) = 12 + sizeof link;
+	W(at + 8) = 4;
+	W(at + 12) = data;
+	W(at + 16) = 0xffffffffu; /* the type goes here */
+	W(at + 20) = 16;
+	for (int i = 0; i < 16; i++)
+	{
+		W(at + 24 + 8 * i) = 125;
+		W(at + 28 + 8 * i) = 7;
+	}
+	const uint32_t l = at + 16 + data;
+	W(l) = 0xffffffffu;
+	W(l + 4) = 12 + sizeof link;
+	W(l + 8) = 2;
+	memcpy(gk_ee_base + l + 12, link, sizeof link);
+	W(heap) = W(heap + 8) = room;
+	W(heap + 4) = W(heap + 12) = room + 0x1000u;
+	const uint32_t args[8] = { at, entry + 4, len, heap, 0 };
+	where = "link-begin";
+	gk_callv(gk_ee_base + gk_sym_value("link-begin"), gk_ee_base, NO, GK_SYMTAB_OFF, args);
+	check(gk_sym_value("*game-counts*") == room + 4, "the totals file registers itself");
+	stage("village1");
+	open_menu();
+	call("calculate-completion", menu, 0, 0);
+	int orbs = 0, flies = 0;
+	for (unsigned i = 0; i < 200; i++)
+	{
+		orbs += W(menu + 120 + 4 * i) == 2000;
+		flies += W(menu + 120 + 4 * i) == 112;
+	}
+	check(orbs == 1 && flies == 1, "the menu's totals: 2000 Orbs, 112 Scout Flies");
+}
+
 static void enter(int screen) { call("(method enter! progress)", menu, (uint32_t)screen, 0); }
 static uint32_t pad(void) { return W(gk_sym_value("*cpad-list*") + 4); }
 static void press(uint32_t button)
@@ -374,7 +466,9 @@ int main(void)
 	gk_set_sym_value("*kernel-boot-message*", sym("play")); /* as main.c does */
 	journal_art_ready = true;
 	memset(gk_source_journal_art, 0x20, PAGE_BYTES);
+	format();
 	date();
+	counts();
 	picture();
 	lists();
 	words();

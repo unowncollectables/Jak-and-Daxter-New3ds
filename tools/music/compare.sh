@@ -2,6 +2,9 @@
 # Builds compare (see compare.cpp) from the pinned OpenGOAL checkout and,
 # given a folder with the disc's *.MUS files, runs it on every one.
 #   JAK_PROJECT=/path/to/jak-project sh compare.sh [MUS folder] [seconds] [WAV folder]
+# Each plays with the flava the game gives it when nothing asks for another
+# (gsound.gc's flava table): 0, but 1 for Lava Tube and 2 for the credits.
+# Lava Tube has no notes in flava 0. FLAVA=<n> plays all of them in that one.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 J=${JAK_PROJECT:?set JAK_PROJECT to a jak-project checkout}
@@ -29,7 +32,9 @@ secs=${2:-60}; out=${3:-}
 [ -z "$out" ] || mkdir -p "$out"
 ls "$1"/*.MUS | grep -v TWEAKVAL > "$b/list"
 bad=0
-OUT=$out xargs -a "$b/list" -d '\n' -P "$(nproc)" -I{} sh -c '
-  n=$(basename "$1" .MUS); if [ -n "$OUT" ]; then "$2" "$1" "$3" 0 "$OUT/$n"; else "$2" "$1" "$3" 0; fi' - {} "$b/compare" "$secs" || bad=1
+OUT=$out FLAVA=${FLAVA:-} xargs -a "$b/list" -d '\n' -P "$(nproc)" -I{} sh -c '
+  n=$(basename "$1" .MUS)
+  case $n in LAVATUBE) v=1;; CREDITS) v=2;; *) v=0;; esac; v=${FLAVA:-$v}
+  if [ -n "$OUT" ]; then "$2" "$1" "$3" $v "$OUT/$n"; else "$2" "$1" "$3" $v; fi' - {} "$b/compare" "$secs" || bad=1
 [ "$bad" = 0 ] && echo "every file ok" || echo "some files differ (DIFF, REFUSED or NOT STARTED above)"
 [ "$bad" = 0 ]
