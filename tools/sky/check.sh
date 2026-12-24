@@ -5,7 +5,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 J=${JAK_PROJECT:?set JAK_PROJECT to a jak-project checkout}
 t=$(mktemp -d)
-gcc -O1 -Wall -Wno-int-to-pointer-cast -Wno-pointer-to-int-cast -no-pie -fno-pie "$here/sky_tng_test.c" -o "$t/test"
+gcc -O1 -Wall -Wno-int-to-pointer-cast -Wno-pointer-to-int-cast -Wno-comment -no-pie -fno-pie "$here/sky_tng_test.c" -o "$t/test"
 "$t/test" > "$t/port.txt"
 python3 -I "$here/goal_ref.py" "$J" > "$t/game.txt"
 calls=$(grep -c "^[a-z].*-" "$t/game.txt")
