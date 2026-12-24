@@ -338,7 +338,14 @@ int gk_level_code_link(const char* name, uint32_t* current, uint32_t ceiling)
 		free(cells);
 		free(buf);
 		*current = at + body_bytes;
-		gk_call1((const void*)(gk_ee_base + top), gk_ee_base, 0, GK_SYMTAB_OFF, 0);
+		{
+			char when[64];
+			snprintf(when, sizeof when, "linking level code %s", name);
+			gk_engine_symbols_watch(when);
+			gk_call1((const void*)(gk_ee_base + top), gk_ee_base, 0, GK_SYMTAB_OFF, 0);
+			snprintf(when, sizeof when, "level code %s's top level", name);
+			gk_engine_symbols_watch(when);
+		}
 		gk_logf("LEVELCODE %s place=0x%lx bytes=%lu types=%lu ran", name, (unsigned long)at,
 		        (unsigned long)body_bytes, (unsigned long)made);
 		return 1;

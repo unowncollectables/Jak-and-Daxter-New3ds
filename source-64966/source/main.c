@@ -201,6 +201,7 @@
 #include "skin_opt.h" // Build 10: optimised merc skinning (phase1/merc/skin/)
 #include "texcache.h" // Build 15: streaming texture cache (phase1/streaming/)
 #include <malloc.h>
+#include "gk-level-code.h"
 #include "gklite.h" // Build 33 (PROPER-0): gk-lite GOAL kernel + proof section
 #include "gmath.h"  // Build 40 (PROPER-3): rung-3 game-math checks
 #include "bottomui.h"  // Build 45: shared bottom-screen UI
@@ -12310,6 +12311,12 @@ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
 		if (hud && !title_presented && !title_drawn)
 			gk_call1((const void*)(gk_ee_base + hud), ee, 0, symtab, 0);
         gk_native_options_frame();
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+        static unsigned watch_frame;
+        char watch_when[40];
+        snprintf(watch_when, sizeof watch_when, "frame %u's start", ++watch_frame);
+        gk_engine_symbols_watch(watch_when);
+#endif
         const u64 dispatch_tick=svcGetSystemTick();
 		if(title_presented){
             uint32_t pid=0,old_post=0;
@@ -12330,6 +12337,10 @@ static void gameLiveLoop(const void* kdisp, const void* ee, uint32_t symtab)
         }
 #else
 		else gk_call1(kdisp, ee, 0, symtab, 0);
+#endif
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+        snprintf(watch_when, sizeof watch_when, "frame %u's processes", watch_frame);
+        gk_engine_symbols_watch(watch_when);
 #endif
         const u64 dispatch_elapsed=svcGetSystemTick()-dispatch_tick;
         source_training_dispatch_work=title_presented?dispatch_elapsed:0;

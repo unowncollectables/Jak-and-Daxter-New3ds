@@ -27,4 +27,7 @@ uint32_t gk_dgo_type(const char* name);
  * as the PS2 kernel's new_type does. */
 void gk_type_define(uint32_t type_off, uint32_t parent_off, uint32_t size, uint32_t heap_base);
 int gk_type_is_defined(uint32_t type_off);
+/* gklite.c: logs an engine function symbol that something changed, and
+ * between which two calls (run 10's New Game). Changes nothing. */
+void gk_engine_symbols_watch(const char* when);
 #endif

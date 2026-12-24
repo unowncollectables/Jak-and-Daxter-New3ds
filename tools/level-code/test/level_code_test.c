@@ -32,6 +32,7 @@ static void sink(const char* l)
 	if (strstr(l, "SOURCE level actor settled")) { settled++; fputs(l, stdout); }
 	if (!strncmp(l, "LEVELCODE", 9) && !strstr(l, " ran")) fputs(l, stdout);
 	if (strstr(l, "BADTYPE") || strstr(l, "space full")) printf("%s: %s", where, l);
+	if (!strncmp(l, "ENGINE SYMBOL", 13)) printf("%s: %s", where, l);
 }
 static void died(int s, siginfo_t* i, void* c)
 {
@@ -45,6 +46,27 @@ static void died(int s, siginfo_t* i, void* c)
 	fflush(stdout);
 	_exit(3);
 }
+/* The engine's own symbols after its top level: a level file that links or
+ * runs must leave every one that held a value with a value. Run 10's New Game
+ * crashed in Sandover's evil plant, calling the game's
+ * joint-control-channel-group-eval! through a cell that held 0. */
+static uint32_t engine_cells[GK_SYM_COUNT];
+static int engine_cells_lost(const char* by)
+{
+	int lost = 0;
+	for (unsigned i = 0; i < GK_SYM_COUNT; i++)
+	{
+		const uint32_t v = W(GK_SYMTAB_OFF + (GK_SYM_RESERVED + i) * GK_SYM_SLOT);
+		if (engine_cells[i] && !v)
+		{
+			if (lost++ < 8) printf("ENGINE SYMBOL %s emptied by %s (was 0x%lx)\n", gk_sym_names[i], by,
+			                       (unsigned long)engine_cells[i]);
+			engine_cells[i] = 0;
+		}
+	}
+	fflush(stdout);
+	return lost;
+}
 static int link_all(int n, char** names, uint32_t* used, int* linked)
 {
 	uint32_t cur = HEAP;
@@ -56,6 +78,7 @@ static int link_all(int n, char** names, uint32_t* used, int* linked)
 		const int r = gk_level_code_link(names[i], &cur, HEAP + ROOM);
 		if (r == 1) ++*linked;
 		if (r < 0) bad++;
+		bad += engine_cells_lost(names[i]);
 	}
 	*used = cur - HEAP;
 	return bad;
@@ -112,6 +135,7 @@ static int birth(uint32_t type, const char* name, uint32_t at)
 			printf("handle->process-safe %s\n", got == p ? "finds the process" : "finds nothing");
 			if ((got == p) != (JAK_WIDE_ARGS != 0)) _exit(7);
 		}
+		if (engine_cells_lost(name)) _exit(8);
 		fflush(stdout);
 		_exit(settled == 1 ? 0 : 6);
 	}
@@ -134,6 +158,7 @@ int main(int argc, char** argv)
 	gk_init();
 	where = "engine";
 	gk_run_top_level();
+	for (unsigned i = 0; i < GK_SYM_COUNT; i++) engine_cells[i] = W(GK_SYMTAB_OFF + (GK_SYM_RESERVED + i) * GK_SYM_SLOT);
 
 	int linked, bad = 0;
 	uint32_t used, first;

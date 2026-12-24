@@ -208,6 +208,57 @@ static int name_index(const char *name,const char *const *names,unsigned count,
     }
     return -1;
 }
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+/* Run 10's New Game ended in Sandover's evil plant (village-obs, its idle
+ * state): it called joint-control-channel-group-eval! through that symbol and
+ * jumped to the block's base, so the symbol held 0. The engine's top level
+ * gives every function of the slice its symbol, and the game itself never
+ * empties one. This only looks: the first time an engine symbol that held one
+ * of the port's functions holds something else, it logs which, what it holds,
+ * and between which two of its looks that happened. */
+#define GK_WATCH_MAX 6144u
+static uint32_t watch_was[GK_WATCH_MAX];
+static uint16_t watch_idx[GK_WATCH_MAX];
+static unsigned watch_n, watch_told;
+static char watch_last[80];
+void gk_engine_symbols_watch(const char* when)
+{
+	if (!gk_ee_base) return;
+	const uintptr_t base = (uintptr_t)gk_ee_base;
+	if (!watch_n)
+	{
+		for (unsigned i = 0; i < GK_SYM_COUNT && watch_n < GK_WATCH_MAX; i++)
+		{
+			const uint32_t v = *sym_cell((int)i);
+			const uintptr_t host = (uintptr_t)(uint32_t)(v + (uint32_t)base);
+			if (v && host >= 0x00100000u && host < base) { watch_was[watch_n] = v; watch_idx[watch_n++] = (uint16_t)i; }
+		}
+		gk_logf("ENGINE SYMBOLS watched from %s: %u hold functions; joint-control-channel-group-eval!=0x%lx num-func-seek!=0x%lx",
+		        when, watch_n, (unsigned long)gk_sym_value("joint-control-channel-group-eval!"),
+		        (unsigned long)gk_sym_value("num-func-seek!"));
+	}
+	else
+		for (unsigned k = 0; k < watch_n; k++)
+		{
+			const uint32_t v = *sym_cell(watch_idx[k]);
+			if (v == watch_was[k]) continue;
+			if (watch_told++ < 12)
+			{
+				const uint32_t cell = GK_SYMTAB_OFF + (GK_SYM_RESERVED + watch_idx[k]) * GK_SYM_SLOT;
+				const uint32_t* w = (const uint32_t*)(gk_ee_base + (cell & ~15u) - 16u);
+				gk_logf("ENGINE SYMBOL %s changed 0x%lx -> 0x%lx (cell 0x%lx) after %s, by %s; around it %08lx %08lx %08lx %08lx"
+				        " %08lx %08lx %08lx %08lx %08lx %08lx %08lx %08lx",
+				        gk_sym_names[watch_idx[k]], (unsigned long)watch_was[k], (unsigned long)v, (unsigned long)cell,
+				        watch_last, when, (unsigned long)w[0], (unsigned long)w[1], (unsigned long)w[2], (unsigned long)w[3],
+				        (unsigned long)w[4], (unsigned long)w[5], (unsigned long)w[6], (unsigned long)w[7],
+				        (unsigned long)w[8], (unsigned long)w[9], (unsigned long)w[10], (unsigned long)w[11]);
+			}
+			watch_was[k] = v; /* told once */
+		}
+	snprintf(watch_last, sizeof watch_last, "%s", when);
+}
+#endif
+
 int gk_sym_index(const char* name)
 {
     return name_index(name,gk_sym_names,GK_SYM_COUNT,sym_slots,SYM_SLOTS-1);

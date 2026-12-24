@@ -1323,6 +1323,13 @@ static void dgorpc_respond(uint32_t msg, uint32_t idx, uint32_t dest)
 	gk_logf("DGORPC %s obj %lu/%lu -> 0x%lx result=%s",
 	        dgorpc.name, (unsigned long)(idx + 1), (unsigned long)dgorpc.nobj,
 	        (unsigned long)dest, result == 0 ? "done" : "more");
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+	{
+		char when[64];
+		snprintf(when, sizeof when, "%s object %lu", dgorpc.name, (unsigned long)(idx + 1));
+		gk_engine_symbols_watch(when);
+	}
+#endif
 }
 
 
