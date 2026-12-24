@@ -659,6 +659,57 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
 }
 
 #if JAK_BG3_BOTH
+/* Moves more of a loaded level's textures to VRAM, where there is room that
+ * its load did not find: it was read ahead while Geyser Rock still had its
+ * own textures there, or another level has gone since. A block of the file
+ * whose textures have all moved is freed, which is room for the second
+ * level. Costs two comparisons when there is nothing to do. Between frames. */
+static void bg3_vram_more(Bg3Level *L)
+{
+#if JAK_BG3_VRAM
+    if (!L->loaded || !strcmp(L->name, "training")) return;
+    const Bg3Header *h = bg3_header(L->file);
+    const Bg3Texture *t = bg3_textures(L->file);
+    if (!L->num_vram) L->vram_first = h->num_textures;
+    const u32 had = L->vram_first;
+    if (!had || vramSpaceFree() < t[had - 1u].size + BG3_VRAM_KEEP) return;
+    u32 first = had;
+    u8 **block = calloc(h->num_textures, sizeof *block); /* from texture 0 */
+    if (!block) return;
+    while (first && vramSpaceFree() >= t[first - 1u].size + BG3_VRAM_KEEP) {
+        u8 *v = vramAlloc(t[first - 1u].size);
+        if (!v) break;
+        block[--first] = v;
+    }
+    if (first == had) { free(block); return; }
+    C3D_FrameSync();
+    gpu_drain(); /* the last frame may still be drawing from the old place */
+    for (u32 i = first; i < had; ++i) {
+        C3D_SyncTextureCopy((u32 *)(void *)BG3_AT(L->file, u8, t[i].data), 0, (u32 *)(void *)block[i], 0, t[i].size, 8);
+        for (u32 v = 0; v < BG3_TEX_VIEWS; ++v) bg3_tex_view(&L->tex[i * BG3_TEX_VIEWS + v], t + i, block[i], v);
+    }
+    if (L->num_vram) memcpy(block + had, L->vram, L->num_vram * sizeof *block);
+    memmove(block, block + first, (had - first + L->num_vram) * sizeof *block);
+    free(L->vram);
+    L->vram = block;
+    L->num_vram += had - first;
+    L->vram_first = first;
+    const size_t was = L->size;
+    Bg3BlockTable *b = L->blocks;
+    while (b->num > 1u && b->b[b->num - 1u].start >= t[first].data) {
+        linearFree((void *)b->b[--b->num].addr);
+        b->b[b->num].addr = 0;
+    }
+    L->size = b->b[b->num - 1u].start + b->b[b->num - 1u].size;
+    gk_logf("BG3 %s: %lu more textures to VRAM (%lu of %lu there), %lu bytes of linear memory back, vram_free=%lu "
+            "linear_free=%lu", L->name, (unsigned long)(had - first), (unsigned long)L->num_vram,
+            (unsigned long)h->num_textures, (unsigned long)(was - L->size), (unsigned long)vramSpaceFree(),
+            (unsigned long)linearSpaceFree());
+#else
+    (void)L;
+#endif
+}
+
 /* The level Jak is in. Crossing a border, it is already here as the
  * second one, and the two change places with nothing read. */
 static bool bg3_load(const char *level)
@@ -692,6 +743,7 @@ static void bg3_second_update(const char *other, int core)
         gk_logf("BG3 %s: second level let go", bg3_second.name);
         bg3_unload_level(&bg3_second);
     }
+    bg3_vram_more(&bg3_level);
     if (!other || bg3_second.loaded || !bg3_level.loaded || !strcmp(other, bg3_level.name)) return;
     if (!strcmp(refused, other) && linearSpaceFree() < refused_free + (1u << 20)) return;
 #if JAK_BG3_PREFETCH
