@@ -34,6 +34,12 @@ across a cut, and the game puts each chunk in a block of memory of its own.
 Memory is in pieces once a few levels have come and gone: in run 7 Jungle's
 33 MB found 58 MB free but no single block over 24 MB, and was not drawn.
 
+Two things make a file smaller without changing what is drawn: the ground's
+and scenery's triangles are kept as strips, in the same order, wherever that
+takes fewer indices than a list, and a table that several trees of a level
+share (visibility nodes, time-of-day colours) is written once. `--report`
+gives each tree's index count.
+
 ## Texture sizes
 
 A texture keeps the game's own texels: RGBA8, or RGB8 where every texel has

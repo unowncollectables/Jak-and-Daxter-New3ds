@@ -80,7 +80,7 @@ const char *bg3_validate(const uint8_t *f, size_t size)
         const int tie = (t->kind >= BG3_KIND_TIE_NORMAL && t->kind <= BG3_KIND_TIE_ENVMAP_SECOND) || env;
         const int shrub = t->kind == BG3_KIND_SHRUB;
         if ((!tie && !shrub && (t->geo > 2 || t->kind > BG3_KIND_WATER)) ||
-            (tie && t->geo > 3) || (shrub && t->geo != 0) || t->st_shift > 15)
+            (tie && t->geo > 3) || (shrub && t->geo != 0) || t->st_shift > 15 || t->strips > 1)
             return "tree kind";
         if (!span_ok(f, size, t->segments, (uint64_t)t->num_segments * sizeof(Bg3Segment), 4) ||
             !span_ok(f, size, t->draws, (uint64_t)t->num_draws * sizeof(Bg3Draw), 4) ||
@@ -92,7 +92,7 @@ const char *bg3_validate(const uint8_t *f, size_t size)
         const Bg3Segment *sg = BG3_AT(f, Bg3Segment, t->segments);
         for (uint32_t s = 0; s < t->num_segments; ++s) {
             if (!sg[s].num_verts || sg[s].num_verts > BG3_MAX_SEGMENT_VERTS ||
-                sg[s].num_indices % 3 ||
+                sg[s].num_indices % (t->strips ? 2 : 3) ||
                 !span_ok(f, size, sg[s].verts, (uint64_t)sg[s].num_verts * sizeof(Bg3Vertex), 16) ||
                 !span_ok(f, size, sg[s].color_index, (uint64_t)sg[s].num_verts * 2u, 2) ||
                 !span_ok(f, size, sg[s].indices, (uint64_t)sg[s].num_indices * 2u, 16) ||
@@ -126,7 +126,7 @@ const char *bg3_validate(const uint8_t *f, size_t size)
             uint64_t sum = 0;
             for (uint32_t j = 0; j < d[k].num_groups; ++j) {
                 const Bg3Group *gg = g + d[k].first_group + j;
-                if (gg->num_inds % 3) return "group size";
+                if (gg->num_inds % (t->strips ? 2 : 3)) return "group size";
                 if (gg->vis_idx != 0xffffu && gg->vis_idx >= t->num_nodes) return "group node";
                 sum += gg->num_inds;
             }

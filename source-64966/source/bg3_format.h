@@ -108,7 +108,7 @@ typedef struct {
 typedef struct {
     uint32_t num_verts, verts;        /* Bg3Vertex[num_verts] */
     uint32_t color_index;             /* uint16_t[num_verts] */
-    uint32_t num_indices, indices;    /* uint16_t triangle list */
+    uint32_t num_indices, indices;    /* uint16_t, a triangle list or strips (Bg3Tree.strips) */
     uint32_t base_rgb;                /* shrub only: uint8_t[4][num_verts]; else 0 */
     uint32_t envmap;                  /* tie envmap second draws: Bg3EnvVertex[num_verts]; else 0 */
 } Bg3Segment;
@@ -134,7 +134,7 @@ typedef struct {
 } Bg3Draw;
 
 typedef struct {
-    uint32_t num_inds;      /* triangle-list indices, multiple of 3 */
+    uint32_t num_inds;      /* indices: of a list a multiple of 3, of strips even */
     uint16_t vis_idx;       /* index into nodes; 0xffff = always visible */
     uint16_t pad;
 } Bg3Group;
@@ -149,7 +149,10 @@ typedef struct {
 
 typedef struct {
     uint8_t kind, geo;      /* tfrag geo: 0 = level1, 1 = level0, 2 = base; tie geo 0..3 */
-    uint8_t use_strips, pad;
+    uint8_t strips;         /* version 10: 0 = the indices are triangle lists, 1 = strips,
+                             * where any groups that follow one another in a draw go in
+                             * one strip (what lies between them has no area) */
+    uint8_t pad;
     uint32_t num_segments, segments;
     uint32_t num_draws, draws;
     uint32_t num_groups, groups;

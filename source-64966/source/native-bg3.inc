@@ -35,6 +35,7 @@ typedef struct {
     u8 *pal_drawn;          /* what seg_colors currently hold */
     bool colors_valid;
     int32_t itimes[4][4];   /* the time weights pal was blended with */
+    float tris_per_index;   /* for the count in the log: strips take no fixed number */
     int lod_owner;          /* tree whose nodes and choices this one uses */
     bool drawable;
 } Bg3TreeRt;
@@ -578,11 +579,14 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
         r->pal_drawn = malloc(tr[i].tod_colors * 4u + 4u);
         if (!r->seg_colors || !r->pal || !r->pal_drawn) { bg3_unload_level(L); return false; }
         const Bg3Segment *sg = BG3_AT(L->file, Bg3Segment, tr[i].segments);
+        u32 num_indices = 0;
         for (u32 s = 0; s < tr[i].num_segments; ++s) {
+            num_indices += sg[s].num_indices;
             r->seg_colors[s] = linearAlloc(sg[s].num_verts * 4u);
             if (!r->seg_colors[s]) { bg3_unload_level(L); return false; }
             color_bytes += sg[s].num_verts * 4u;
         }
+        r->tris_per_index = num_indices ? (float)tr[i].num_tris / (float)num_indices : 0.f;
         /* Detail levels share the most detailed tree's nodes. If the node
            tables differ, that level is not used and level1 draws instead. */
         r->lod_owner = (int)i;
@@ -722,7 +726,7 @@ static void bg3_log_ground_under(const Bg3Level *L, const float p[3])
         for (u32 s = 0; s < t->num_segments; ++s) {
             const Bg3Vertex *v = BG3_AT(L->file, Bg3Vertex, sg[s].verts);
             const u16 *ix = BG3_AT(L->file, u16, sg[s].indices);
-            for (u32 k = 0; k + 2u < sg[s].num_indices; k += 3u) {
+            for (u32 k = 0; k + 2u < sg[s].num_indices; k += t->strips ? 1u : 3u) {
                 const Bg3Vertex *a = v + ix[k], *b = v + ix[k + 1u], *c = v + ix[k + 2u];
                 const float ax = a->x - p[0], az = a->z - p[2], bx = b->x - p[0], bz = b->z - p[2],
                             cx = c->x - p[0], cz = c->z - p[2];
@@ -1014,8 +1018,9 @@ static void bg3_draw_tree_runs(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool
                 }
                 cmdbufGuard();
                 const u16 *ix = BG3_AT(L->file, u16, sg[d[k].segment].indices);
-                C3D_DrawElements(GPU_TRIANGLES, (int)run, C3D_UNSIGNED_SHORT, ix + run_start);
-                L->tris += run / 3u;
+                C3D_DrawElements(t->strips ? GPU_TRIANGLE_STRIP : GPU_TRIANGLES, (int)run, C3D_UNSIGNED_SHORT,
+                                 ix + run_start);
+                L->tris += (u32)((float)run * r->tris_per_index);
                 L->calls++;
                 run = 0;
             }
