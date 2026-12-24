@@ -233,9 +233,9 @@ bool gk_install_native_card_reader(void) {
     uint32_t p=le32(gk_ee_base+h);
     uint32_t progress=gk_type_offset("progress");
     if(!ee_range(p,128)||!progress||le32(gk_ee_base+p-4)!=progress)return false;
-    /* The native Load Game or New Game save-slot screen, not the boot UI. */
+    /* The Load Game, Save Game or New Game file screen, not the boot UI. */
     const uint32_t screen=le32(gk_ee_base+p+124);
-    if(screen!=0x10&&screen!=0x12&&screen!=0x0d)return false;
+    if(screen!=0x10&&screen!=0x11&&screen!=0x12&&screen!=0x0d)return false;
     for(unsigned i=0;i<sizeof(names)/sizeof(names[0]);++i)if(gk_sym_index(names[i])<0||gk_func_value(names[i]))return false;
     done_scan=0;
     last_result=OK;

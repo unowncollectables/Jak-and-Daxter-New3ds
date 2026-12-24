@@ -38,7 +38,7 @@ every level and actor draws from the game's own data.
 | 13 | Sentinel Beach | Terrain, Orbs and crates only | Same | Same. On the branch, `JAK_BG3_HUB` (off) does the same for the Beach from `beach.bg3` |
 | 14 | Every other level (Forbidden Jungle onward) | No 3D world drawn: `source_render_world` knows only training, village1 and beach, so the top screen falls back to the GS raster path, which shows 2D only | No general renderer, no per-level exports | The general renderer; per-level exports would repeat #6 to #13 for every level |
 | 15 | Enemies | No enemy drawer exists | Same | Same |
-| 16 | Bottom screen | Field Journal and progress panel mirrored there | A port addition; the PS2 has one screen | Fine to keep; it does not replace anything |
+| 16 | Bottom screen | Field Journal and progress panel mirrored there | A port addition; the PS2 has one screen | Fine to keep; it does not replace anything. Since Dec 24 the panel shows the game's own lists, text and values in every level |
 | 17 | Saves | Native card reader with two banks, driven by the original Load/Save screens | No PS2 memory card | Fine to keep |
 | 18 | Gameplay camera | Found Dec 23: the general path (`native-source-world.inc`, `gk-port-visible-eye.h`) replaces the game's camera with a port follow camera (7.5 m behind, 4 m up, pad orbit) when the game's is closer than 2 m, farther than 15.8 m or below Jak's head; Sandover and the Beach always use a port look-at; Geyser Rock's camera is pulled in against the hand-built walls | Not the game's camera | `JAK_GAME_CAMERA` (off until tested): the game's `*math-camera*` position, rotation and lens on every stage, none of the three port cameras |
 
@@ -377,6 +377,36 @@ switch.
 
 - Sound effects: written since (`JAK_SFX`), not yet run.
 - Eco vents, periscopes and some cutscenes can still lose the process that owns them.
-- The pause menu's code was only partly read.
+- The pause menu is read in full now; see "The option menu" below. Not yet run.
 - `JAK_QA_PICKUPS` is a test switch: off in the final build.
 
+## The option menu (Dec 24)
+
+All of `progress.gc`, `progress-draw.gc`, `progress-static.gc` and
+`progress-part.gc` is in the compiled engine, and it is what runs: OpenGOAL's
+PC option pages are not in it. What the console has to do for it was
+incomplete:
+
+- **Language** changed the voices' language only. The text loader read
+  OpenGOAL's separate PC text language, and under a type name the object does
+  not have, so it always loaded English. It reads the game's own setting now.
+  Cutscene voices follow it too, from `VAGWAD.<language>` (`JAK_SFX`), and an
+  English cutscene voice without a `.VAG` file of its own comes from
+  `VAGWAD.ENG`.
+- **Aspect ratio** and **Center screen** did nothing. Both work with
+  `JAK_PS2_MENU`.
+- **The date on a save** was always zero: `scf-get-time` was a stub.
+- **The menu's rows** were OpenGOAL's smaller PC ones; `JAK_PS2_MENU` puts the
+  PS2 game's drawing back.
+- **The bottom screen** had fixed English rows, one general page for 15 of the
+  game's 35 screens, "Y Back" where the game takes no Y, and nothing at all
+  outside Geyser Rock, Sandover and the Beach. It counted all Orbs ever found
+  where the game's menu and HUD count those Jak carries.
+- The save files were only linked up from the Load and New Game screens, not
+  from Save game (reached first only when a test starts in a level).
+
+What stays as it is: **Vibration** is kept and saved, but a New 3DS has no
+motor. The memory-card pages about a missing or unformatted card can't come
+up, because the SD card is always there. In 4:3 the port shows a wider view
+than the PS2 did, and the game still leaves out actors that its 4:3 view
+would not show; in 16:9 the two agree to within a few percent.

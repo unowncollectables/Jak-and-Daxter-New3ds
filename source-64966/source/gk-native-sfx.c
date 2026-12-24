@@ -231,9 +231,10 @@ static FILE *open_voice(const char name[9], int language, uint32_t *rate, uint32
     char base[9];
     memcpy(base, name, 9);
     for (int i = 7; i >= 0 && base[i] == ' '; --i) base[i] = 0;
-    /* single files are the English voices */
-    for (int pass = 0; pass < 2; ++pass) {
-        if ((pass == 0) == (language == 0)) {
+    /* single files are the English voices; the card may hold English only */
+    for (int pass = language ? 0 : 1; pass < 3; ++pass) {
+        const int wad = pass ? 0 : language;
+        if (pass == 1) {
             for (int k = 0; k < 2; ++k) {
                 snprintf(from, from_size, "%s%s.VAG", wad_paths[k], base);
                 FILE *f = fopen(from, "rb");
@@ -247,12 +248,42 @@ static FILE *open_voice(const char name[9], int language, uint32_t *rate, uint32
         for (uint32_t i = 0; i < loader.dir_count; ++i) {
             const uint8_t *e = loader.dir + 4 + 12 * i;
             if (memcmp(e, name, 8)) continue;
-            snprintf(from, from_size, "%sVAGWAD.%s", wad_paths[loader.dir_path], languages[language]);
+            snprintf(from, from_size, "%sVAGWAD.%s", wad_paths[loader.dir_path], languages[wad]);
             FILE *f = fopen(from, "rb");
             if (!f) break;
             if (!fseek(f, (long)(rd32(e + 8) * 2048u), SEEK_SET) && vag_header(f, rate, blocks)) return f;
             fclose(f);
             break;
+        }
+    }
+    return NULL;
+}
+
+/* On the game's thread, so it reads the directory for itself. */
+FILE *gk_native_sfx_movie_file(const char *stem, bool english)
+{
+    const int language = sfx.language;
+    char name[9];
+    snprintf(name, sizeof name, "%-8.8s", stem);
+    if (!language && !english) return NULL;
+    for (int k = 0; k < 2; ++k) {
+        char path[48];
+        uint8_t e[12];
+        snprintf(path, sizeof path, "%sVAGDIR.AYB", wad_paths[k]);
+        FILE *f = fopen(path, "rb");
+        if (!f) continue;
+        uint32_t sector = 0, count = fread(e, 1, 4, f) == 4u ? rd32(e) : 0;
+        bool found = false;
+        for (; count && count < 6000u && !found && fread(e, 1, 12, f) == 12u; --count)
+            if (!memcmp(e, name, 8)) { sector = rd32(e + 8); found = true; }
+        fclose(f);
+        if (!found) continue;
+        for (int l = language; ; l = 0) {
+            snprintf(path, sizeof path, "%sVAGWAD.%s", wad_paths[k], languages[l]);
+            f = fopen(path, "rb");
+            if (f && !fseek(f, (long)(sector * 2048u), SEEK_SET)) return f;
+            if (f) fclose(f);
+            if (!l || !english) break;
         }
     }
     return NULL;

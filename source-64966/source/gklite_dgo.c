@@ -15,6 +15,7 @@
  * MIPS code: placed, counted, never run.
  */
 #include "gklite_dgo.h"
+#include "gk-native-options.h"
 #include "gk-cinema-voice.h"
 #include "gk-native-gameplay-audio.h"
 #if JAK_SFX
@@ -1974,8 +1975,15 @@ uint32_t bridge_rpc_call(uint32_t port, uint32_t fno, uint32_t async_,
                     snprintf(voice_name,sizeof voice_name,"%s.VAG",stem);
                     char voice_path[32];
                     snprintf(voice_path,sizeof voice_path,"VAG/%s",voice_name);
-                    FILE *voice_file=str_open_file(voice_path);
+                    FILE *voice_file=NULL;
+#if JAK_SFX
+                    voice_file=gk_native_sfx_movie_file(stem,false);
+#endif
+                    if(!voice_file)voice_file=str_open_file(voice_path);
                     if(!voice_file)voice_file=str_open_file(voice_name);
+#if JAK_SFX
+                    if(!voice_file)voice_file=gk_native_sfx_movie_file(stem,true);
+#endif
                     if(voice_file&&startup_audio){
                         source_startup_audio_pending=startup_audio;
                         gk_cinema_voice_prepare(voice_file,stem);
@@ -2277,6 +2285,7 @@ void gk_dgo_register(void)
 	                 (uint32_t)(uintptr_t)bridge_cpad_get_data - base);
 	gk_set_sym_value("mc-get-slot-info",
 	                 (uint32_t)(uintptr_t)bridge_mc_get_slot_info - base);
+    gk_native_options_register();
     memset(stock_text_banks,0,sizeof stock_text_banks);
     stock_text_live=stock_text_missing=stock_text_live_object=0;
     stock_text_language=STOCK_TEXT_LANGUAGES;

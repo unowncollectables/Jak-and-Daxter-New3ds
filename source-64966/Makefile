@@ -238,6 +238,11 @@ $(error JAK_SFX=1 needs JAK_MUSIC=1)
 endif
 CFLAGS += -DJAK_SFX=1
 endif
+# JAK_PS2_MENU: the menu drawn by the PS2 game's own handlers, with working
+# "Aspect ratio" and "Center screen" (gk-native-options.c). Off until tested.
+ifeq ($(JAK_PS2_MENU),1)
+CFLAGS += -DJAK_PS2_MENU=1
+endif
 # JAK_WIDE_ARGS: the game code from gkslice-wide.s instead of gkslice.s: the
 # functions that lost half of a 64-bit argument get it back (tools/wide-args
 # makes the file on the owner's machine from his gkslice.s)

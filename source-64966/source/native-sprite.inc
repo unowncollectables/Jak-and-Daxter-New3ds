@@ -645,6 +645,10 @@ static void sprite_distort_draw(const C3D_Mtx *clip, float ox, float oy, u32 fra
             /* the buffer's first row is the window's y = +1, and a texture's
                first row is at t = 1 */
             v->t[1] = 1.f - (0.5f - c4[1] / c4[3] * 0.5f) * fbh / 512.f;
+#if defined(JAK_PS2_MENU) && JAK_PS2_MENU
+            v->t[0] += (float)screen_vx / 256.f; /* the picture was moved */
+            v->t[1] += (float)screen_vy / 512.f;
+#endif
             memcpy(v->c, col, 4);
         }
         if (!ok) { distort_stats.no_camera++; continue; }
@@ -714,7 +718,10 @@ static void sprite_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view)
     const gs_frame *f = gs_last_frame();
     const float fw = f && f->frame_w ? (float)f->frame_w : 512.f, fh = f && f->frame_h ? (float)f->frame_h : 224.f;
     SpriteVtx *vb = sprite_vb[sprite_stats.frames & 1u];
-    sprite_build(vb, ox, oy, 320.f / fw, 240.f / fh);
+    float hud_left, hud_width; /* the PS2 window's place on the screen */
+    gk_hud_window(&hud_left, &hud_width);
+    const float hud_sx = hud_width / fw;
+    sprite_build(vb, ox - (hud_left - 40.f) / hud_sx, oy, hud_sx, 240.f / fh);
 #if JAK_SPRITE_DISTORT
     if (!sprite_run_count && !gs_distort_count) return;
 #else

@@ -72,13 +72,16 @@ static uint32_t bridge_load_level_disc_text(uint32_t level)
 {
     const uint32_t enabled=gk_sym_value("*level-text-file-load-flag*");
     if((int32_t)level<0&&(!enabled||enabled==GK_SYMTAB_OFF))return 0;
-    const uint32_t pc=gk_sym_value("*pc-settings*");
-    /* Same uint16 language field at +420 used by this compiled
-       load-game-text-info implementation; fall back to default at boot. */
+    /* The language the player picked on the menu, as the PS2 game reads it
+       (*setting-control* current, or default until the first update). The
+       PC game keeps a text language of its own that no menu here changes. */
+    const uint32_t set=gk_sym_value("*setting-control*");
     unsigned lang=0;
-    if(stock_text_span(pc,424u,GK_STATIC_OFF,GK_EE_SIZE)&&
-       ee_rd32(pc-4u)==gk_type_offset("pc-settings"))
-        lang=ee_rd32(pc+420u)&0xffffu;
+    if(stock_text_span(set,632u,GK_STATIC_OFF,GK_EE_SIZE)&&
+       ee_rd32(set-4u)==gk_type_offset("setting-control")){
+        lang=ee_rd32(set+36u);
+        if(lang>=STOCK_TEXT_LANGUAGES)lang=ee_rd32(set+452u);
+    }
     if(lang>=STOCK_TEXT_LANGUAGES)return 0;
     if(stock_text_live_object&&stock_text_language==lang){
         gk_set_sym_value("*common-text*",stock_text_live_object);
