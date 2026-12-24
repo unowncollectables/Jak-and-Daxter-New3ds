@@ -14,7 +14,7 @@
 #     writes one .fr3 per level to jak-project/out/jak1/fr3/);
 #  3. work out how large each level's textures may be so that neighbouring
 #     levels fit in memory together (budget.py says what FREE_MB, default 58
-#     MiB, stands for; leave it unset unless the memory changed);
+#     MiB, stands for; 71 for a build with JAK_ARENA_HEAP=1, else leave it);
 #  4. convert every .fr3 to .bg3 with fr3_to_bg3, printing per-tree counts and
 #     every texture that had to be compressed, then check each pair again.
 # Needs git, cmake, a C++20 compiler, and about 15 GB of free space.

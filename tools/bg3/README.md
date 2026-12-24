@@ -60,6 +60,8 @@ after, decibels from the original) and the totals for the ground, for
 characters and for both; the last lines of `make-bg3.sh` say for each pair
 whether it fits and by how much. `FREE_MB` (58 MiB, see `budget.py`)
 is the memory the levels have; more of it means fewer changed textures.
+A build with `JAK_ARENA_HEAP=1` has 13.4 MiB more: make its files with
+`FREE_MB=71`, in a folder of their own.
 Vertices listed more than once with every value equal are stored once; no
 triangle changes.
 
