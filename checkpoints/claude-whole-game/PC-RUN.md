@@ -7,12 +7,12 @@
 |---|---|---|---|
 | `c402305` | levels `267e8fb` | with `JAK_BG3_BOTH`, Geyser Rock gives back its 3.4 MB of VRAM when it unloads; level changes wait for the GPU to finish | the Geyser Rock, Sandover, Beach and back check under "After run 7" below |
 | `8257cde`, `ba2ef5b` | level code `5a7528c` | log lines only | in Z1: `SOURCE level actor settled` (with any `ART NOT FOUND`), `SOURCE level actor gone after 90 frames`, `MERC model ...` (with any `NOTHING DRAWN`), `MERC model ... is in no loaded level file`; see `LEVEL-CODE-RUN.md` |
-| (this merge) | levels, `59e7fe7` to `54d25f1` | BG3 **version 10** (level files in pieces of about 512 KB, triangle strips, shared tables once), more textures to VRAM once there is room, menu text and HUD in place and kept, the sky no longer taken for an off-screen picture, letterbox to the screen's edges, `make-bg3.sh` builds with SDL set to console-only | see "Levels, opening and title in run 8" below |
+| `e52379c` | levels `0ea02a5` (`59e7fe7` to `54d25f1`) | BG3 **version 10** (level files in pieces of about 512 KB, triangle strips, shared tables once), more textures to VRAM once there is room, menu text and HUD in place and kept, the sky no longer taken for an off-screen picture, letterbox to the screen's edges, `make-bg3.sh` builds with SDL set to console-only | see "Levels, opening and title in run 8" below |
 
 The builds and steps for run 8 are written here once the last piece is in.
 
 **Levels, opening and title in run 8.** None of this has run in the emulator yet.
-- Remake every level file first (`tools/bg3/make-bg3.sh`, no change to the script by hand any more): the loader refuses version 9 files.
+- Remake every level file first (`tools/bg3/make-bg3.sh`, no change to the script by hand any more): the loader refuses version 9 files, with `BG3 <level> rejected: unsupported version`; that line means a level file was not remade.
   Bring back its whole output: file sizes beside run 7's, and the last lines, whether each pair of levels fits. The picture is meant
   to be the same as version 9's: the converter's own test compares every triangle.
 - Jungle (V, W, Z0, Z1): its ground is drawn; no `BG3 jungle` line says it found no block of memory.
