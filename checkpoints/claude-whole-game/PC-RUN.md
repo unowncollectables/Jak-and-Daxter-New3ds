@@ -16,7 +16,34 @@ top of the last:
 
 | `ec66968` | music and pickups `22c548f` | the option menu: the language picked there for text and cutscene voices, saves with the console's date and time, and every menu page on the bottom screen in every level (all on in every build); `JAK_PS2_MENU` (off): the menu drawn by the PS2 game's own handlers, with `Aspect ratio` and `Center screen` that work | `MENU` lines; see `PICKUPS-MUSIC-RUN.md` |
 
-**Run 8 builds.** Build the commit named in the message that sent this run (the head of `claude/jak-whole-game-renderer`),
+**From run 8 on: one full build per run** (Nathan, Dec 24: "Yes, one full build"). Each run builds FULL first, with every
+switch that a separate build below tests, and tests it everywhere the table's rows say. A separate build is made only when FULL
+shows a fault, to find which switch causes it: FULL without that switch, then the row's own build.
+
+FULL is `build.sh` (which already sets the ground, time of day and the 64965 switches) with these:
+
+    JAK_MERC=1 JAK_LEVEL_ACTORS=1 JAK_TEX_UPLOAD=1 JAK_MIPS2C=1 JAK_MIPS2C_JOINT=1 JAK_MIPS2C_TEXTURE=1 JAK_SPRITE=1
+    JAK_MIPS2C_SKY=1 JAK_SKY=1 JAK_MIPS2C_SHADOW=1 JAK_SHADOW=1 JAK_MIPS2C_OCEAN=1 JAK_OCEAN=1 JAK_MIPS2C_RIPPLE=1 JAK_FOG=1
+    JAK_MIPS2C_GENERIC=1 JAK_GENERIC=1 JAK_SPRITE_MIPS=1 JAK_SPRITE_DISTORT=1 JAK_OCEAN_MIPS=1 JAK_BG3_LOWRES=1 JAK_BG3_ENVMAP=1
+    JAK_MUSIC=1 JAK_NO_LOADING_BAR=1 JAK_BG3_HUB=1 JAK_ONE_SYMBOL=1 JAK_JOINT_MATH=1 JAK_BG3_BOTH=1 JAK_BG3_PREFETCH=1
+    JAK_BG3_VIS=1 JAK_LINEAR_EXTRA_MB=10 JAK_GAME_CAMERA=1 JAK_OPENING_GAME=1 JAK_DIRECT=1 JAK_TITLE_GAME=1 JAK_LEVEL_CODE=1
+    JAK_SHARED_STACKS=1 JAK_WIDE_ARGS=1 JAK_OCEAN_TEX_GPU=1 JAK_FAST_CHAIN=1 JAK_LAZY_UPLOAD=1 JAK_BG3_FAST=1 JAK_FAST_C3D=1
+    JAK_SFX=1 JAK_PS2_MENU=1 JAK_ARENA_HEAP=1
+
+- Not in FULL: `JAK_QA_PICKUPS` (a test switch; X's eco check needs it, so that one row stays a separate build), and
+  `JAK_LANES` (`gkslice-wide.s` already has its repair, and with `JAK_WIDE_ARGS` the build ignores it).
+- Files that must match FULL: `gkslice-wide.s` (from `make-slice.sh`), `LEVELS-WIDE.GKM` on the card (a build with
+  `JAK_WIDE_ARGS` reads only that one), and the level files made with `FREE_MB=71` (`JAK_ARENA_HEAP` gives 13.4 MiB more to them;
+  the `FREE_MB` unset set also loads, with more textures compressed than need be). Put that set in its own folder for the card.
+- Memory with everything on: the two heap moves add up (10 MiB for `JAK_LINEAR_EXTRA_MB`, 13.4 MiB for `JAK_ARENA_HEAP`, which
+  gives the C heap the same 13.4 MiB back inside the game's block). Run 7's Z1 had about 3.4 MB of the app heap to spare at the
+  Beach; `JAK_SHARED_STACKS` frees most of the 64 KiB a process took there, and `JAK_SFX` adds its banks and a sound ring. Bring
+  back `HEAPSPANS`, every `BG3 memory` line, and any line about memory refused. If FULL runs out, the first separate build is
+  FULL without `JAK_ARENA_HEAP`.
+- All eleven rows' switch sets and FULL compile in the cloud, and each one's objects leave no symbol of the port undefined;
+  linking itself needs the owner's files.
+
+**Run 8 builds** (the steps; and, for FULL's faults, the separate builds). Build the commit named in the message that sent this run (the head of `claude/jak-whole-game-renderer`),
 tree `source-64966`, into `E:\jak-64966-run8`, with the same emulator and harness as run 7. One variable per build, against the
 build named in its row. Run the builds in the order of the table, and write `REPORT.md` as each one ends: a usage limit can stop
 the run partway, and the first builds hold what matters most. If time runs short, stop after any build with its report written.
