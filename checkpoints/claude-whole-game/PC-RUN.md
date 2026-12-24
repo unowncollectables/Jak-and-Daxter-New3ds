@@ -8,6 +8,7 @@
 | `c402305` | levels `267e8fb` | with `JAK_BG3_BOTH`, Geyser Rock gives back its 3.4 MB of VRAM when it unloads; level changes wait for the GPU to finish | the Geyser Rock, Sandover, Beach and back check under "After run 7" below |
 | `8257cde`, `ba2ef5b` | level code `5a7528c` | log lines only | in Z1: `SOURCE level actor settled` (with any `ART NOT FOUND`), `SOURCE level actor gone after 90 frames`, `MERC model ...` (with any `NOTHING DRAWN`), `MERC model ... is in no loaded level file`; see `LEVEL-CODE-RUN.md` |
 | `e52379c` | levels `0ea02a5` (`59e7fe7` to `54d25f1`) | BG3 **version 10** (level files in pieces of about 512 KB, triangle strips, shared tables once), more textures to VRAM once there is room, menu text and HUD in place and kept, the sky no longer taken for an off-screen picture, letterbox to the screen's edges, `make-bg3.sh` builds with SDL set to console-only | see "Levels, opening and title in run 8" below |
+| (this merge) | levels, on top of `c2dc3a0` | the plants (texture coordinates 4096 times too large: **the level files must be made with this version of `tools/bg3`**), level water, dirt and soft ground edges drawn, texture-only (decal) colours, the sky's helpers found | see "Levels, opening and title in run 8" below |
 | `f4d0069` | music and pickups `2d896fd` | `JAK_SFX` (needs `JAK_MUSIC`): the game's own sound effects and spoken hints in place of the simplified player; `JAK_WIDE_ARGS`: the engine code from `gkslice-wide.s`, in which 40 functions keep who a process belongs to (eco vents, periscopes, poles, cutscene copies, platforms, shots) and read an object's settings right. Both off | see "Sound, pickups and wide arguments in run 8" below |
 | `34c8cdf` | level code `8df3c87` | `make-level-code.sh` writes `LEVELS.GKM` (without the repair) and `LEVELS-WIDE.GKM` (with it); a build with `JAK_WIDE_ARGS=1` reads only `LEVELS-WIDE.GKM`, any other only `LEVELS.GKM`, and the wrong kind or run 7's older file gives `LEVELCODE REFUSED` and nothing of it runs | the same section |
 | `d39e4ff` | speed `a76763c` (`203ff3b` to `87025c1`) | the crash of R and Y with `JAK_OCEAN_MIPS`; the sea texture's alpha and half pixel; `JAK_BG3_FAST` (nothing wholly outside the view sent) and `JAK_FAST_C3D` (cheaper draws), both off; cheaper mid and near ocean programs; `WORLDPERF` lines | see "Speed in run 8" below |
@@ -33,7 +34,7 @@ First, once, in this order:
 |---|---|---|---|---|
 | 1 | Z1 | W + `JAK_LEVEL_CODE=1`, with `LEVELS.GKM` | Geyser Rock (the low plants, close), Sandover (the farmer, mayor, sculptor, yakows, close), the Beach, Jungle | villagers and enemies drawn (`MERC request` count above Jak and Daxter's 240 per 120 frames, `SOURCE level actor settled`, `MERC model` lines); the plants whole, not speckled; `LEVELCODE LEVELS.GKM objects=... wide=0`; the heap lines (run 7's Z1 had 88,648 bytes free in the heap at the Beach) |
 | 2 | V | as in run 7 (`JAK_LINEAR_EXTRA_MB=10`) | Geyser Rock (the plants), then in one game Sandover, the Beach and back; Jungle | the plants against Z1's (run 7's V had no patches); Jungle drawn; the Beach's ground beside Sandover after Geyser Rock (`more textures to VRAM`, no `is NOT drawn beside`, `ASTRAEXP ... given back`); the refused-level lines with free and largest piece |
-| 3 | W | as in run 7 | the title (a minute or more), New Game (the whole opening) | letterbox at the edges, menu text that stays, the sky (no `render-sky-tng cannot run`), the logo, Jak and Daxter on the title (or `MERC request frame=` lines that say why not), Misty in the opening; and W's frame times beside Z1's |
+| 3 | W | as in run 7 + `JAK_WIDE_ARGS=1` with `gkslice-wide.s` (the title and the opening need it, see below) | the title (a minute or more), New Game (the whole opening) | letterbox at the edges, menu text that stays, the sky (no `render-sky-tng cannot run`), the logo, Jak and Daxter on the title (or `MERC request frame=` lines that say why not), Misty in the opening; and W's frame times beside Z1's |
 | 4 | Z2 | Z1 + `JAK_WIDE_ARGS=1`, with `LEVELS-WIDE.GKM` and `gkslice-wide.s` | as Z1, and the eco vents (Geyser Rock's is 17716, the Beach's five) | `LEVELCODE LEVELS-WIDE.GKM objects=... wide=1`; sparks and eco from the vents; the same actors as Z1 or more |
 | 5 | Y | as in run 7, with `JAK_OCEAN_MIPS=1` | New Game to Geyser Rock, Sandover, the Beach | no crash at Geyser Rock or Sandover and no hang at the Beach; `OCEANGPU check` about 1; frame time beside run 7's 95.4 ms copy |
 | 6 | Y2 | Y + `JAK_BG3_FAST=1 JAK_FAST_C3D=1` | the same spots as Y | the same picture as Y, with a lower frame time (see "Speed in run 8") |
@@ -61,6 +62,12 @@ without placing Jak by hand, and close pictures of Jak's and Daxter's faces and 
 - Remake every level file first (`tools/bg3/make-bg3.sh`, no change to the script by hand any more): the loader refuses version 9 files, with `BG3 <level> rejected: unsupported version`; that line means a level file was not remade.
   Bring back its whole output: file sizes beside run 7's, and the last lines, whether each pair of levels fits. The picture is meant
   to be the same as version 9's: the converter's own test compares every triangle.
+- Plants (all builds, all levels): whole green plants and flowers in place of pale speckles. In the script's report
+  every `kind=shrub` line has `st_shift` above 0 (run 7's Sandover had 0, the fault itself).
+- New in the picture, and right: see-through water, dirt and soft edges on the ground (`kind=trans`, `dirt`, `water`), which were
+  left out or cut hard before. Say if any of it looks wrong.
+- Sky: `MIPS2C bound=` names helpers beside the symbol table, then `SKY render-sky-tng bytes=` and no `cannot run`. The sky dome and
+  clouds have never been drawn before in any build, so bring close pictures at Geyser Rock, Sandover and the Beach.
 - Jungle (V, W, Z0, Z1): its ground is drawn; no `BG3 jungle` line says it found no block of memory.
 - New Game, Geyser Rock, Sandover, Beach (V and W): the Beach's ground shows, and `BG3 both` has no `is NOT drawn beside` for
   Beach and Sandover. Count of textures in VRAM at Sandover: 40 of 667 in run 7 after Geyser Rock, 413 before it; look for the
@@ -68,8 +75,10 @@ without placing Jak by hand, and close pictures of Jak's and Daxter's faces and 
 - Opening (W): the credits and coloured puffs over black at the start, the letterbox at the top and bottom edges and across the
   whole width, Sandover's sky, and Misty's shots. Sandover and Misty still don't fit together, so a wait remains at that cut;
   `were read ahead, the rest now` says how much of Misty was ready.
-- Title (W): menu text that stays for a minute or more, and the logo, Jak and Daxter. In run 7 they were missing and the source
-  doesn't show why. Bring back every `MERC request frame=` and `JOINTS movie` line from the title: they name each model asked for,
+- Title (W): menu text that stays for a minute or more, and the logo, Jak and Daxter. In run 7 they were missing because the
+  game hides them: each copies its movement from the main logo through `clone-anim-once`, which takes a handle, and without
+  `JAK_WIDE_ARGS` the handle loses its process and the copy is hidden. The title's camera and the opening's actors that copy
+  a movement go the same way, so W is built with `JAK_WIDE_ARGS=1`. If the logo is still missing, bring back every `MERC request frame=` and `JOINTS movie` line from the title: they name each model asked for,
   the file that has it, and whether each was posed and drawn.
 - `DIRECT` lines: `window=512x224` and `no_tex=0`.
 
