@@ -68,6 +68,8 @@ static struct {
     char last_missing[64], last_bad[48];
 } merc_stats;
 static u32 source_vs_word(u32 p);
+extern float gk_jak_anim_scale[3]; /* gk-native-world-joints.c */
+extern unsigned gk_jak_anim_scale_joint;
 static const char *merc_state_name(u32 at)  /* a process's state or next-state */
 {
     const u32 st = source_vs_word(at);
@@ -76,12 +78,16 @@ static const char *merc_state_name(u32 at)  /* a process's state or next-state *
 /* Frames with no request for Jak once he has been drawn (run 6, Beach: three
  * in 120): what the game's own test (dma-add-process-drawable) sees. status:
  * 2 hidden, 4 no animation, 8 drawn, 16 no skeleton, 32 skip bones; origin in
- * the game's camera space (z ahead of the camera). */
+ * the game's camera space (z ahead of the camera). Every such frame is counted
+ * by its cause: the game's own reasons are "hidden" (or no animation) and
+ * "outside" (his sphere is outside the camera's view); "in view" is the one
+ * that would be a fault. */
+static u32 merc_no_hero_why[3];
 static void merc_log_no_hero(void)
 {
-    static u32 logged, seen;
+    static const char *const why_name[3] = {"hidden", "outside the view", "IN VIEW"};
+    static u32 logged, seen, in_view_logged;
     const u32 a = gk_sym_value("*target*"), c = gk_sym_value("*math-camera*");
-    if (logged >= 24u || (seen++ % 7u && logged >= 6u)) return;
     if (!source_vs_span(a, 212u) || source_vs_word(a - 4u) != gk_type_offset("target") || !source_vs_span(c, 860u)) return;
     const u32 d = source_vs_word(a + 116u);
     if (!source_vs_span(d, 184u)) return;
@@ -92,13 +98,56 @@ static void merc_log_no_hero(void)
     memcpy(t, gk_ee_base + c + 844u, 16);
     for (int i = 0; i < 3; ++i)
         v[i] = (m[0][i] * (o[0] + b[0]) + m[1][i] * (o[1] + b[1]) + m[2][i] * (o[2] + b[2]) + m[3][i]) / 4096.f;
-    logged++;
-    gk_logf("MERC no Jak: frame=%lu requests=%lu status=%02x lod=%d/%d level-index=%u origin %.1f %.1f %.1f radius %.1f "
+    float ratio[2]; /* math-camera x-ratio, y-ratio: the view's half width and height at depth 1 */
+    memcpy(ratio, gk_ee_base + c + 12u, 8);
+    const float rad = b[3] / 4096.f;
+    unsigned why = 2u;
+    if (gk_ee_base[d] & 6u) why = 0u;
+    else if (v[2] + rad < 0.f || fabsf(v[0]) - v[2] * ratio[0] > rad * sqrtf(1.f + ratio[0] * ratio[0]) ||
+             fabsf(v[1]) - v[2] * ratio[1] > rad * sqrtf(1.f + ratio[1] * ratio[1])) why = 1u;
+    merc_no_hero_why[why]++;
+    if (why == 2u ? in_view_logged >= 16u : logged >= 24u || (seen++ % 7u && logged >= 6u)) return;
+    if (why == 2u) in_view_logged++; else logged++;
+    gk_logf("MERC no Jak: %s frame=%lu requests=%lu status=%02x lod=%d/%d level-index=%u origin %.1f %.1f %.1f radius %.1f "
             "camera at %.1f %.1f %.1f sees him at %.1f %.1f %.1f state=%s next=%s",
-            (unsigned long)merc_stats.frames, (unsigned long)gs_merc_req_count, (unsigned)gk_ee_base[d],
+            why_name[why], (unsigned long)merc_stats.frames, (unsigned long)gs_merc_req_count, (unsigned)gk_ee_base[d],
             (int)(s8)gk_ee_base[d + 58u], (int)(s8)gk_ee_base[d + 57u], (unsigned)gk_ee_base[d + 181u],
             o[0] / 4096.f, o[1] / 4096.f, o[2] / 4096.f, b[3] / 4096.f, t[0] / 4096.f, t[1] / 4096.f, t[2] / 4096.f,
             v[0], v[1], v[2], merc_state_name(a + 52u), merc_state_name(a + 72u));
+}
+/* Run 7 had Jak drawn on his side after a Power Cell and leaning over water.
+ * The game sets him upright by itself (do-rotations1, at current-surface's
+ * tiltv). His root's own up, his state and those rates say which it is: a
+ * paused game, a scene still running, or a surface without rates. */
+static void merc_note_jak_tilt(void)
+{
+    static u32 tilted, logged;
+    const u32 a = gk_sym_value("*target*");
+    if (logged >= 32u || !source_vs_span(a, 212u) || source_vs_word(a - 4u) != gk_type_offset("target")) return;
+    const u32 c = source_vs_word(a + 108u);
+    if (!source_vs_span(c, 664u)) return;
+    float t[3], q[4], tiltv = -1.f, speed = -1.f;
+    memcpy(t, gk_ee_base + c + 12u, 12);
+    memcpy(q, gk_ee_base + c + 28u, 16);
+    const float up = 1.f - 2.f * (q[0] * q[0] + q[2] * q[2]);
+    if (up > 0.87f) {
+        if (tilted > 1u) {
+            logged++;
+            gk_logf("MERC Jak upright again after %lu frames, state=%s", (unsigned long)tilted, merc_state_name(a + 52u));
+        }
+        tilted = 0;
+        return;
+    }
+    if (tilted++ % 40u) return;
+    const u32 s = source_vs_word(c + 660u), w = source_vs_word(a + 152u);
+    if (source_vs_span(s, 28u)) { memcpy(&tiltv, gk_ee_base + s + 12u, 4); memcpy(&speed, gk_ee_base + s + 24u, 4); }
+    logged++;
+    gk_logf("MERC Jak tilted: frame=%lu for=%lu up=%.2f at %.1f %.1f %.1f state=%s next=%s mode=%s ground=%08lx "
+            "tilt-rate=%.0f speed=%.0f water-flags=%08lx",
+            (unsigned long)merc_stats.frames, (unsigned long)tilted, up, t[0] / 4096.f, t[1] / 4096.f, t[2] / 4096.f,
+            merc_state_name(a + 52u), merc_state_name(a + 72u), gk_symbol_name(gk_sym_value("*master-mode*")),
+            (unsigned long)source_vs_word(c + 436u), tiltv, speed,
+            source_vs_span(w, 4u) ? (unsigned long)source_vs_word(w) : 0ul);
 }
 static void merc_note_no_hero(void)
 {
@@ -675,11 +724,16 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
         memset(addr_by_slot, 0, sizeof addr_by_slot);
         for (u32 i = 0; i < req.num_mats; ++i) addr_by_slot[req.slot[i]] = req.mat_addr[i];
         if (is_hero) {
-            /* Jak looked long in some jump pictures of run 6. A squash and
-             * stretch the animator made keeps a bone's volume near 1 (long one
-             * way, thin the others); a fault in the joint step would not. */
+            /* Jak looked long in some jump pictures of run 6. The largest
+             * scale the animation itself gives a joint (gk_do_joint_math
+             * keeps it as it comes out of the game's decompressor) next to
+             * what his matrices have: alike, it is the animators' squash and
+             * stretch; a matrix far beyond it is a fault in the joint step.
+             * (The volume is the determinant: the rows lean where a parent's
+             * scale is undone.) */
+            merc_note_jak_tilt();
             static u32 stretch_logged, stretch_wait;
-            float most = 1.35f, ax[3] = {0.f, 0.f, 0.f};
+            float most = 1.35f, ax[3] = {0.f, 0.f, 0.f}, vol = 0.f;
             u32 bone = 0;
             for (u32 i = 0; stretch_logged < 16u && !stretch_wait && i < req.num_mats && i < 128u; ++i) {
                 const u32 a = req.mat_addr[i];
@@ -688,14 +742,18 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
                 memcpy(mm, gk_ee_base + a, sizeof mm);
                 for (int r = 0; r < 3; ++r) l[r] = sqrtf(mm[r][0] * mm[r][0] + mm[r][1] * mm[r][1] + mm[r][2] * mm[r][2]);
                 const float big = fmaxf(l[0], fmaxf(l[1], l[2]));
-                if (big > most) { most = big; bone = req.slot[i]; memcpy(ax, l, sizeof ax); }
+                if (big > most) { most = big; bone = req.slot[i]; memcpy(ax, l, sizeof ax);
+                    vol = mm[0][0] * (mm[1][1] * mm[2][2] - mm[1][2] * mm[2][1])
+                        - mm[0][1] * (mm[1][0] * mm[2][2] - mm[1][2] * mm[2][0])
+                        + mm[0][2] * (mm[1][0] * mm[2][1] - mm[1][1] * mm[2][0]); }
             }
             if (ax[0] + ax[1] + ax[2] > 0.f) {
                 stretch_logged++;
                 stretch_wait = 5u;
                 const u32 a = gk_sym_value("*target*");
-                gk_logf("MERC Jak stretched: frame=%lu bone=%lu axes %.2f %.2f %.2f volume %.2f state=%s",
-                        (unsigned long)merc_stats.frames, (unsigned long)bone, ax[0], ax[1], ax[2], ax[0] * ax[1] * ax[2],
+                gk_logf("MERC Jak stretched: frame=%lu bone=%lu axes %.2f %.2f %.2f volume %.2f animation joint=%u scale %.2f %.2f %.2f state=%s",
+                        (unsigned long)merc_stats.frames, (unsigned long)bone, ax[0], ax[1], ax[2], fabsf(vol),
+                        gk_jak_anim_scale_joint, gk_jak_anim_scale[0], gk_jak_anim_scale[1], gk_jak_anim_scale[2],
                         source_vs_span(a, 76u) ? merc_state_name(a + 52u) : "?");
             } else if (stretch_wait) stretch_wait--;
         }
@@ -853,6 +911,9 @@ part_done:
     merc_stats.hero_bits = (merc_stats.hero_bits << 1) | (hero_req ? 1u : 0u);
     merc_stats.hero_drawn_frames += hero_drawn;
     if (merc_stats.frames % 120u == 0u) {
+        if (merc_no_hero_why[0] + merc_no_hero_why[1] + merc_no_hero_why[2])
+            gk_logf("MERC frames without Jak so far: hidden=%lu outside the view=%lu IN VIEW=%lu",
+                    (unsigned long)merc_no_hero_why[0], (unsigned long)merc_no_hero_why[1], (unsigned long)merc_no_hero_why[2]);
         gk_logf("MERC frames=%lu requests=%lu drawn=%lu batches=%lu tris=%lu missing=%lu (%s) bad=%lu "
                 "anim=%lu eye=%lu envmap=%lu envmap_skipped=%lu blerc=%lu blerc_full=%lu "
                 "vtx_update=%lu vtx_update_bad=%lu "

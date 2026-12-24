@@ -13,6 +13,11 @@
 enum { JOINT_KIND_COUNT=3 };
 static uint32_t sample,kind[JOINT_KIND_COUNT],draw_kind,nodes_kind,skel_kind,anim_kind;
 static uint32_t entity_kind,level_kind,training_name,active_name;
+/* The scale farthest from 1 that Jak's animation gives a joint this frame,
+ * straight from the decompressed frame (native-merc.inc compares it with his
+ * matrices when he is drawn stretched). */
+float gk_jak_anim_scale[3]={1.f,1.f,1.f};
+unsigned gk_jak_anim_scale_joint;
 static uint32_t generate,root_tr,root_tr_plus,root_tr_world,head_matrix,head_parented,legacy;
 static bool active;
 extern void gk_world_joint_dispatch_arm(void);
@@ -285,6 +290,20 @@ static uint32_t node_fn(uint32_t node)
     }
     return f;
 }
+static void note_jak_scale(uint32_t tq,uint32_t nj)
+{
+    float most=0.f;
+    gk_jak_anim_scale_joint=0;
+    for(uint32_t i=0;i<nj;++i){
+        float s[3];
+        memcpy(s,gk_ee_base+tq+48u*i+32u,sizeof s);
+        for(unsigned k=0;k<3u;++k){
+            const float d=s[k]>1.f?s[k]-1.f:1.f-s[k];
+            if(d>most){most=d;gk_jak_anim_scale_joint=i+3u;memcpy(gk_jak_anim_scale,s,sizeof s);}
+        }
+    }
+    if(!gk_jak_anim_scale_joint)gk_jak_anim_scale[0]=gk_jak_anim_scale[1]=gk_jak_anim_scale[2]=1.f;
+}
 uint32_t gk_do_joint_math(uint32_t who,uint32_t pp)
 {
     if(!span(who,124)){++jm.bad;return 0;}
@@ -346,6 +365,9 @@ uint32_t gk_do_joint_math(uint32_t who,uint32_t pp)
     if(!gen||gen==GK_SYMTAB_OFF){++jm.bad;return 0;}
     (void)gk_call3(goal(gen),gk_ee_base,pp,GK_SYMTAB_OFF,frame,nj+2u,who);
     if(pre&&pre!=GK_SYMTAB_OFF)(void)gk_call3(goal(pre),gk_ee_base,pp,GK_SYMTAB_OFF,frame,nj+2u,who);
+    static uint32_t target_kind;
+    if(!target_kind)target_kind=gk_type_offset("target");
+    if(rd(who-4u)==target_kind&&span(spad+2544u,48u*nj))note_jak_scale(spad+2544u,nj);
     /* node 0, the root: its own function with its two parameters */
     uint32_t f=node_fn(n0);
     if(f)(void)gk_call3(goal(f),gk_ee_base,pp,GK_SYMTAB_OFF,n0,rd(n0+24u),rd(n0+28u));
