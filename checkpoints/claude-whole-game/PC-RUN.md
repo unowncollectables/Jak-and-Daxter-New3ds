@@ -16,6 +16,18 @@ top of the last:
 
 | `ec66968` | music and pickups `22c548f` | the option menu: the language picked there for text and cutscene voices, saves with the console's date and time, and every menu page on the bottom screen in every level (all on in every build); `JAK_PS2_MENU` (off): the menu drawn by the PS2 game's own handlers, with `Aspect ratio` and `Center screen` that work | `MENU` lines; see `PICKUPS-MUSIC-RUN.md` |
 
+**Run 10: FULL again, after run 9's stack fault** (one build and the short check; no play-through). In `E:\jak-64966-run10`:
+1. Check out the head named in the message that sent this. Only C files changed since run 9 (`7f04bb5`): keep run 9's
+   mips2c library, `LEVELS-WIDE.GKM`, `gkslice-wide.s` and card files (`E:\jak-64966-run9\card\jak3ds`) as they are.
+2. In `source-64966`: `sh build.sh` with FULL's switches (below), and package the CIA as in run 9, with its SHA-1.
+3. The same short check as run 9: the title, New Game to Geyser Rock, Sandover, the Beach and Jungle from run 7's saves, no crash.
+   `suspend called without enough stack` should no longer appear: count it.
+4. Only if New Game, the Beach or Jungle still crash: one more build, FULL without `JAK_ARENA_HEAP` (with run 8's level files, made
+   with `FREE_MB` unset), and the same check, to say whether that switch is behind the crashes.
+Bring back, for each crash: the 40 log lines before it, the crash's registers, the `HEAPSPANS` line, every `LEVELCODE <name> place=`
+line (run 9's New Game crash returned to code at 0x1F7398C in the game's block, which these lines can name), and what the build's
+`.map` file has at the crash's PC and LR (run 9's Beach and Jungle: LR 0x005AF5C8, R3 0x0026338D).
+
 **Run 9: the one full build, and a short check only** (Nathan, Dec 24: one build, and no play-through). In
 `E:\jak-64966-run9`, reusing run 8's tools, harness and level files from `E:\jak-64966-run8`:
 1. Check out the head of `claude/jak-whole-game-renderer` named in the message that sent this.
