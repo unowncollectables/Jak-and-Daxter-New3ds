@@ -291,25 +291,22 @@ static void source_training_eye_dma(uint32_t pp,uint32_t symtab)
 
 #if JAK_MERC
 /* The foreground half of the game's real-main-draw-hook (drawable.gc), in
- * its order: both level-default foreground engines, then
- * bones-mtx-calc-execute. Each visible process-drawable's draw-bones then
- * sends its pc-merc-draw-request, which native-merc.inc draws. Generic
- * (mercneric), shadow and sprite execution are not run yet. */
+ * its order: every active level's draw lists and level-default's
+ * (gk-level-foreground.c), then bones-mtx-calc-execute. Each visible
+ * process-drawable's draw-bones then sends its pc-merc-draw-request, which
+ * native-merc.inc draws. */
+#include "gk-level-foreground.h"
 static void source_merc_foreground(uint32_t pp,uint32_t symtab)
 {
-    static uint32_t fe,bm,engine_t,frame_t,display_t,group_t;
-    if(!fe){
-        fe=gk_func_value("foreground-engine-execute");
+    static uint32_t bm,frame_t,display_t;
+    if(!bm){
         bm=gk_func_value("bones-mtx-calc-execute");
-        engine_t=gk_type_offset("engine");
         frame_t=gk_type_offset("display-frame");
         display_t=gk_type_offset("display");
-        group_t=gk_type_offset("level-group");
     }
-    if(!fe||!bm||!engine_t||!frame_t||!display_t||!group_t)return;
-    const uint32_t group=gk_sym_value("*level*"),disp=gk_sym_value("*display*");
-    if(!source_vs_span(group,0x60u+3u*0xa30u)||source_vs_word(group-4)!=group_t||
-       !source_vs_span(disp,564u+6u*32u)||source_vs_word(disp-4)!=display_t)return;
+    if(!bm||!frame_t||!display_t)return;
+    const uint32_t disp=gk_sym_value("*display*");
+    if(!source_vs_span(disp,564u+6u*32u)||source_vs_word(disp-4)!=display_t)return;
     const uint32_t on=source_vs_word(disp+556u);
     if(on>5u)return;
     const uint32_t frame=source_vs_word(disp+564u+32u*on+16u);
@@ -324,15 +321,8 @@ static void source_merc_foreground(uint32_t pp,uint32_t symtab)
     memset(gk_ee_base+mga,0,4);
     gk_set_sym_value("*merc-globals*",mga+4u);
     memset(gk_ee_base+sq+4u,0,4);
-    /* level-default is the third inline level; foreground-draw-engine is
-       its engine array (layout offset 272, basic-relative 268). */
-    const uint32_t lev=group+0x60u+2u*0xa30u;
+    if(gk_level_foreground(pp,symtab,frame)<0)return;
     const uintptr_t ee=(uint32_t)(uintptr_t)gk_ee_base;
-    for(uint32_t i=0;i<2u;++i){
-        const uint32_t engine=source_vs_word(lev+268u+4u*i);
-        if(!source_vs_span(engine,4)||source_vs_word(engine-4)!=engine_t)continue;
-        (void)gk_call4((const void *)(uintptr_t)(uint32_t)(ee+fe),gk_ee_base,pp,symtab,engine,frame,2u,i);
-    }
     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+bm),gk_ee_base,pp,symtab,0u);
 }
 #endif

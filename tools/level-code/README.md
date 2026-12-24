@@ -19,6 +19,9 @@ source file, with the same compiler the slice comes from. With
 | `armv6_level_main.cpp` | the driver, `goalc-armv6-level`: the engine as context, then each level file as its own object |
 | `level_objects.py` | the level files in DGO order |
 | `test/check.sh` | boots the engine under qemu, links every level's files from `LEVELS.GKM` as a level load does, twice more over a dirtied heap, and gives birth to each actor type through the game's `birth!` |
+| `test/level_draw_test.c` | gives each actor kind stand-in art and counts who asks to be drawn: nobody through level-default's lists, everybody with a model through their level's (`gk-level-foreground.c`) |
+| `test/stacks_test.c` | the game's own kernel running 200 processes for 400 frames on the shared stacks (`JAK_SHARED_STACKS`; `STACKS=0` tests one stack each) |
+| `test/lanes_test.c` | the engine functions `../opengoal/repair_lanes.py` repairs, against the same rules in C |
 | `pack.py` | reads the assembled objects and writes `LEVELS.GKM`; the format is in its header |
 
 It makes the file twice: `LEVELS-WIDE.GKM` has the repair of `../wide-args`, for
@@ -39,5 +42,8 @@ for each kind (`WIDE=0`, `WIDE=1`): all 21 level lists link, run and link again;
 own is born or gets as far as asking for its art, which the disc has. A level
 function that is handed a process (`handle->process-safe`) finds it with the
 repair and not without. A file of the other kind is refused and nothing of it
-runs. Run 7 loaded the first kind in the emulator with no failure; see
+runs. Run 7 loaded the first kind in the emulator with no failure, and drew none of
+the actors: their levels' draw lists were never run. Since Dec 24 they are, and
+in `level_draw_test.c` every actor kind that has a model asks to be drawn, in
+all 19 level groups (up to run 7: none); see
 `../../checkpoints/claude-whole-game/LEVEL-CODE-RUN.md`.

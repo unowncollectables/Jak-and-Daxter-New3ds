@@ -7,6 +7,7 @@ build*/
 jak3ds/
 /source/gkslice.s
 /source/gkslice-wide.s
+/source/gkslice-lanes.s
 /source/goalc_training_iris_appendix.s
 /source/goalc_training_pond_appendix.s
 /source/private-coast-authored.inc

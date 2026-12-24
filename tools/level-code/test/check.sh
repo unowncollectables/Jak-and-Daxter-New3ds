@@ -18,11 +18,18 @@ cp -u "$src"/*.c "$src"/*.h "$src"/*.inc "$src"/*.s "$W/src/"
 cp -p "$SLICE"/*.h "$W/src/" # over the tree's own
 rm -f "$W/src/gkslice-wide.s"
 if [ "$WIDE" = 1 ]; then slice=gkslice-wide.s gkm=LEVELS-WIDE.GKM; else slice=gkslice.s gkm=LEVELS.GKM; fi
-cp -p "$SLICE/$slice" "$W/src/gkslice.s"
+# (repaired as the run's own copy must be: PC-RUN.md)
+python3 "$here/../../opengoal/repair_lanes.py" "$SLICE/$slice" "$W/slice.new" > "$W/repair.txt"
+if grep -q "STACK gkfn_rand_uint31_gen" "$W/repair.txt"; then
+  rm -f "$W/slice.rand"
+  python3 "$here/../../../source-authored-misty-cinematics/repair-original-rand-uint31-arm.py" "$W/slice.new" "$W/slice.rand" && mv "$W/slice.rand" "$W/slice.new"
+fi
+cmp -s "$W/slice.new" "$W/src/gkslice.s" || cp "$W/slice.new" "$W/src/gkslice.s"
+head -1 "$W/repair.txt"
 echo 'typedef int _LOCK_T; typedef int _LOCK_RECURSIVE_T;' > "$W/src/sys/lock.h"
 cp -u "$LEVELS" "$W/jak3ds-gate/$gkm"
 F="-marm -march=armv6k -mfpu=vfpv2 -mfloat-abi=hard -O1 -w -fno-pie -std=gnu2x -ffp-contract=off"
-D="-DJAK_WITNESS=0 -DJAK_WITNESS_NET=0 -DJAK_PACKAGE_BUILD=64966 -DJAK_LEVEL_CODE=1 -DJAK_ONE_SYMBOL=1 -DJAK_LEVEL_ACTORS=1 -DJAK_JOINT_MATH=1 -DJAK_WIDE_ARGS=$WIDE"
+D="-DJAK_WITNESS=0 -DJAK_WITNESS_NET=0 -DJAK_PACKAGE_BUILD=64966 -DJAK_LEVEL_CODE=1 -DJAK_ONE_SYMBOL=1 -DJAK_LEVEL_ACTORS=1 -DJAK_JOINT_MATH=1 -DJAK_WIDE_ARGS=$WIDE -DJAK_SHARED_STACKS=${STACKS:-1} -DGK_LEVEL_FOREGROUND_TEST"
 export F D W CTRU C3D
 cd "$W"
 # the engine's side only: nothing that draws or plays
@@ -33,15 +40,23 @@ for s in src/*.s; do
   [ "$o" -nt "$s" ] || arm-linux-gnueabihf-as -mfpu=vfpv2 -march=armv6k -mfloat-abi=hard -o "$o" "$s"
 done
 rm -f obj/test.o obj/stubs.o
-arm-linux-gnueabihf-gcc $F $D -c -Isrc -o obj/test.o "$here/level_code_test.c"
+mkdir -p tests
+for t in level_code_test level_draw_test stacks_test lanes_test; do arm-linux-gnueabihf-gcc $F $D -c -Isrc -o tests/$t.o "$here/$t.c"; done
 # system calls and the drawing side: answer 0 (named so a crash can be told)
-link() { arm-linux-gnueabihf-gcc -marm -static -no-pie -Wl,-z,muldefs -o test.elf obj/*.o -lm 2>&1; }
+link() { arm-linux-gnueabihf-gcc -marm -static -no-pie -Wl,-z,muldefs -o ${2:-test}.elf tests/${1:-level_code_test}.o obj/*.o -lm 2>&1; }
 link | sed -n "s/.*undefined reference to \`\([A-Za-z0-9_]*\)'.*/\1/p" | sort -u > missing.txt || true
 sed 's/.*/int &(void){return 0;}/' missing.txt > stubs.c
 arm-linux-gnueabihf-gcc $F -c -o obj/stubs.o stubs.c
 link | grep -v warning | grep "undefined\|error" && exit 1
+link level_draw_test draw | grep -v warning | grep "undefined\|error" && exit 1
+link stacks_test stacks | grep -v warning | grep "undefined\|error" && exit 1
+link lanes_test lanes | grep -v warning | grep "undefined\|error" && exit 1
 echo "stubbed for the test: $(wc -l < missing.txt)"
 rc=0
+timeout 100 qemu-arm-static ./stacks.elf > log.stacks 2>&1 || rc=1
+tail -1 log.stacks
+timeout 100 qemu-arm-static ./lanes.elf > log.lanes 2>&1 || rc=1
+tail -5 log.lanes
 types() { for o in $1; do awk '$1=="type"{print $2}' "$META/$o.meta"; done; }
 one() {
   types "$2" > "types.$1"
@@ -49,10 +64,21 @@ one() {
   timeout 60 qemu-arm-static ./test.elf "types.$1" $2 > "log.$1" 2>&1 || rc=1
   grep -v "^LEVELCODE\|\.\.\." "log.$1" | tail -5
 }
+# each level's actors with stand-in art: does the game ask to have them drawn?
+# (Dark Cave is only ever loaded beside Spider Cave, whose light control it uses)
+drawn() {
+  types "$2" > "types.$1"
+  printf 'drawn %s: ' "$1"
+  timeout 100 qemu-arm-static ./draw.elf "types.$1" $2 > "log.draw.$1" 2>&1 || rc=1
+  tail -1 "log.draw.$1"
+}
 for g in tra vi1 bea jun jub mis fic vi2 rol sun swa ogr vi3 mai rob dar sno lav cit fin; do
   list=$(grep -oE '"[A-Za-z0-9_+-]+\.o"' "$JAK/goal_src/jak1/dgos/$g.gd" | tr -d '"' | sed 's/\.o$//' |
          while read -r o; do grep -q "^$o " "$OBJECTS" && echo "$o"; done || true)
   one "$g" "$(echo $list)"
+  [ $g = mai ] && mai=$(echo $list)
+  [ $g = dar ] && list="$mai $list"
+  drawn "$g" "$(echo $list)"
 done
 one all "$(awk '{print $1}' "$OBJECTS" | tr '\n' ' ')"
 # the other kind of file must be refused, not run
