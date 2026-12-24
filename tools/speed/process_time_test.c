@@ -19,7 +19,7 @@ static bool gt_valid_word(uint32_t o) { return !(o & 3u) && o >= 0x1000u && o <=
 /* kinds: 0x100 process, 0x200 string, others by number */
 static uint32_t gk_type_offset(const char *n) { return !strcmp(n, "process") ? 0x100u : !strcmp(n, "string") ? 0x200u : 0u; }
 static const char *gk_symbol_name(uint32_t v) { return v == 0x44u ? "display" : "?"; }
-static const char *source_actor_type_name(uint32_t k)
+static const char *gk_type_name_any(uint32_t k)
 {
     static char b[4][16]; static int i; char *o = b[i++ & 3];
     if (k == 0x100u) return "process";

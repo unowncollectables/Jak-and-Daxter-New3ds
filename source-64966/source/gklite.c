@@ -3001,7 +3001,7 @@ uint64_t gk_process_times(char *line,size_t size,uint32_t frames)
         unsigned best=0;
         for(unsigned i=1;i<gt_times_n;++i)if(gt_times[i].ticks>gt_times[best].ticks)best=i;
         if(!gt_times_n||!gt_times[best].ticks)break;
-        const char *const type=source_actor_type_name(gt_times[best].kind);
+        const char *const type=gk_type_name_any(gt_times[best].kind);
         char name[40]="";
         const uint32_t n=gt_times[best].name;
         if(gk_symbol_name(n)[0]!='?')snprintf(name,sizeof name,"(%s)",gk_symbol_name(n));
