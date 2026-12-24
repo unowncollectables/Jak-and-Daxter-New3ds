@@ -134,6 +134,8 @@ uint32_t bridge_dgo_load(uint32_t name_off, uint32_t heap_off,
 /* Register the dgo-load bridge symbol. Call once from gk_init
  * after the other bridge registrations. */
 void gk_dgo_register(void);
+/* The two empty sound banks the game starts with; after the top level. */
+void gk_sound_banks_start(void);
 void gk_dgo_tail_set_core(int core);
 void gk_dgo_tail_shutdown(void);
 

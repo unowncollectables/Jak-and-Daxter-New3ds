@@ -64,6 +64,7 @@
 #include <malloc.h>
 #include <stdarg.h>
 #include <stddef.h>
+#include <math.h>
 
 #include "gklite.h"
 #include "gk-native-edge-work.h"
@@ -2286,10 +2287,8 @@ static uint32_t bridge_format(uint32_t fmt_off, uint32_t a0,
  * value of the #t literal) writes through the log sink; a
  * string object receives the text (its length word is set to
  * the character count) -- the string destination form real
- * game code uses with make-string buffers. Directives: ~D
- * signed decimal, ~X hex, ~S/~A string object contents (an
- * int argument prints as decimal), ~C character from code,
- * ~% newline, ~~ a literal tilde. Returns the character
+ * game code uses with make-string buffers. The directives are in
+ * native-format.inc. Returns the character
  * count. Bounded on every read and write. */
 /* A GOAL string object: header word, length word, chars at
  * +8. The discriminator is the length word -- a raw char
@@ -2331,29 +2330,7 @@ static int fmt_is_string_obj(uint32_t off)
 	        memchr(gk_ee_base + off + GK_STR_CHARS, 0, len) != NULL);
 }
 
-/* The native file selector passes packed BCD bytes in territory order.
- * A missing RTC has no month/day. Keep that row empty. The caller clears
- * the temp string before each field and never uses the return value. */
-static int slot_preview_date(char *out,uint32_t id,const uint32_t *a)
-{
-    const unsigned year_first=id==0x3ba84u;
-    unsigned m=id==0x3ba64u?a[0]:a[1];
-    unsigned d=year_first?a[2]:(id==0x3ba64u?a[1]:a[0]);
-    for(unsigned i=0;i<5;++i)
-        if(a[i]>0x99u||(a[i]&15u)>9u)return 0;
-    if(!m||m>0x12u||!d||d>0x31u||a[3]>0x23u||a[4]>0x59u)return 0;
-    /* Preserve original separators, padding and month/day order. */
-    unsigned n=0;
-    for(unsigned i=0;i<5;++i){
-        int year=i==(year_first?0u:2u);
-        if(i==3){out[n++]=' ';out[n++]=' ';out[n++]=' ';}
-        else if(i)out[n++]=i==4?':':'/';
-        if(year){out[n++]='2';out[n++]='0';}
-        if(year||i>=3||a[i]>=16)out[n++]=(char)('0'+(a[i]>>4));
-        out[n++]=(char)('0'+(a[i]&15u));
-    }
-    return (int)n;
-}
+#include "native-format.inc"
 
 uint32_t bridge_format_real(uint32_t dest, uint32_t fmt_off,
                                    uint32_t a0, uint32_t a1, uint32_t a2,
@@ -2380,133 +2357,10 @@ uint32_t bridge_format_real(uint32_t dest, uint32_t fmt_off,
             return (uint32_t)sizeof(repeated_probe)-2u;
         }
     }
-	uint32_t args[6] = { a0, a1, a2, a3, a4, a5 };
-	int ai = 0;
-	char out[256];
-	size_t o = 0;
-    /* Only these six templates belong to draw-memcard-file-select in
-     * this slice. Check contents too, so other format calls are unchanged. */
-    if((fmt_off==0x3ba34u||fmt_off==0x3ba44u||fmt_off==0x3ba54u)&&
-       fmt_len==3u&&!memcmp(fmt,"/~D",3u)&&(a0==0u||a0>9999u)){
-        /* Unavailable or corrupt denominator. Keep the actual numerator. */
-        fmt_len=0;
-    }else if((fmt_off==0x3ba64u||fmt_off==0x3ba84u||fmt_off==0x3baa4u)&&
-             fmt_len==21u&&!memcmp(fmt,fmt_off==0x3ba84u?
-                 "20~2X/~X/~X   ~2X:~2X":"~X/~X/20~2X   ~2X:~2X",21u)){
-        o=(size_t)slot_preview_date(out,fmt_off,args);
-        fmt_len=0;
-    }
-	for (uint32_t i = 0; i < fmt_len && fmt[i] && o < 240; i++)
-	{
-		if (fmt[i] != '~')
-		{
-			out[o++] = fmt[i];
-			continue;
-		}
-		char spec = fmt[++i];
-		if (spec == '~')
-		{
-			out[o++] = '~';
-			continue;
-		}
-		if (spec == '%')
-		{
-			out[o++] = '\n';
-			continue;
-		}
-		if (ai >= 6)
-		{
-			out[o++] = '?';
-			continue;
-		}
-		uint32_t v = args[ai++];
-		if (spec == 'D' || spec == 'd')
-			o += (size_t)snprintf(out + o, sizeof(out) - o, "%ld",
-			                      (long)(int32_t)v);
-		else if (spec == 'X' || spec == 'x')
-			o += (size_t)snprintf(out + o, sizeof(out) - o, "%lx",
-			                      (unsigned long)v);
-		else if (spec == 'C' || spec == 'c')
-		{
-			if (v >= 32u && v < 127u)
-				out[o++] = (char)v;
-		}
-		else if (spec == 'G' || spec == 'g')
-		{
-			/* Retail save data supplies a pointer to raw C text, not a
-			 * tagged GOAL string. In particular this is how the native
-			 * continue-point name is restored from a checked card bank. */
-			if (v >= GK_STATIC_OFF && v < GK_EE_SIZE)
-			{
-				const char* raw = (const char*)(gk_ee_base + v);
-				const size_t remaining = GK_EE_SIZE - v;
-				for (size_t k = 0; k < remaining && raw[k] && o < 248; ++k)
-					out[o++] = raw[k];
-			}
-			else
-				out[o++] = '?';
-		}
-		else if (spec == 'S' || spec == 's' || spec == 'A' || spec == 'a')
-		{
-			/* Build 84: a symbol argument prints its NAME (retail
-			 * format semantics). Through B83 the bridge printed
-			 * the symbol's cell offset as a decimal, which made
-			 * (format str "~S" 'tit) build "42123" instead of
-			 * "tit" -- and dgo-load-begin builds the DGO file
-			 * name exactly that way. Symbol cells are 8-aligned
-			 * in [GK_SYMTAB_OFF, GK_STATIC_OFF); #f/#t are the
-			 * two reserved slots before the named symbols. */
-			int sym_idx = -1;
-			if (v == GK_SYMTAB_OFF)
-			{
-				o += (size_t)snprintf(out + o, sizeof(out) - o, "#f");
-			}
-			else if (v == GK_SYMTAB_OFF + GK_SYM_SLOT)
-			{
-				o += (size_t)snprintf(out + o, sizeof(out) - o, "#t");
-			}
-			else if ((v & (GK_SYM_SLOT - 1u)) == 0 &&
-			         v >= GK_SYMTAB_OFF + GK_SYM_RESERVED * GK_SYM_SLOT &&
-			         v < GK_STATIC_OFF &&
-			         (sym_idx = (int)((v - GK_SYMTAB_OFF) / GK_SYM_SLOT) -
-			                    (int)GK_SYM_RESERVED) >= 0 &&
-			         sym_idx < GK_SYM_COUNT)
-			{
-				const char* nm = gk_sym_names[sym_idx];
-				for (size_t k = 0; nm[k] && o < 248; k++)
-					out[o++] = nm[k];
-			}
-			else if ((v & (GK_SYM_SLOT - 1u)) == 0 &&
-			         v >= GK_SYMTAB_OFF && v < GK_STATIC_OFF &&
-			         gk_sym_name_for_cell(v))
-			{
-				const char* nm = gk_sym_name_for_cell(v);
-				for (size_t k = 0; nm[k] && o < 248; k++)
-					out[o++] = nm[k];
-			}
-#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
-			else if (gk_symbol_string(v))
-			{
-				const char* nm = gk_symbol_string(v);
-				for (size_t k = 0; nm[k] && o < 248; k++)
-					out[o++] = nm[k];
-			}
-#endif
-			else if (v >= GK_STATIC_OFF && v < GK_EE_SIZE)
-			{
-				uint32_t sl = 0;
-				const char* s = gk_str_data(v, &sl);
-				for (uint32_t k = 0; k < sl && s[k] && o < 248; k++)
-					out[o++] = s[k];
-			}
-			else
-				o += (size_t)snprintf(out + o, sizeof(out) - o, "%ld",
-				                      (long)(int32_t)v);
-		}
-		else
-			out[o++] = '?';
-	}
-	out[o] = 0;
+	const uint32_t args[6] = { a0, a1, a2, a3, a4, a5 };
+	struct fmt_out text = { fmt_text, 0 };
+	char* const out = fmt_text;
+	size_t o = fmt_run(&text, fmt, fmt_len, args);
 	if (dest == GK_SYMTAB_OFF + GK_SYM_SLOT || dest == 0)
 	{
 		/* #t: through the log sink, minus a trailing newline
@@ -5052,6 +4906,7 @@ void gk_run_top_level(void)
 		gk_logf("SOURCE original special-contents-die transition failed validation");
 	source_link_late_parent_states();
 	source_link_notice_blue();
+	gk_sound_banks_start();
 	gk_logf("GK top-level ran fv=0x%lx", (unsigned long)fv);
 }
 

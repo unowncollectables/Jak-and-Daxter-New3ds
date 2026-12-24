@@ -57,13 +57,29 @@ static void money_feedback_end(void);
 /* JAK_QA_PICKUPS (test builds only): the nearest pickup of each kind that is
  * still there, and the stick that walks Jak straight to it, so a run can be
  * steered from the log with ordinary input. Reads only. */
+/* the eco in a loose eco, a vent or a crate (its 'eco-info): 1 yellow, 2 red,
+ * 3 blue, 4 green, as pickup-type counts them; 0 for anything else */
+static unsigned source_qa_eco_kind(uint32_t entity)
+{
+    const uint32_t n=source_vs_word(entity),base=source_vs_word(entity+8),tag=source_vs_word(entity+24);
+    if(!n||n>64u||!source_vs_span(tag,n*16u))return 0;
+    for(uint32_t i=0;i<n;++i){
+        if(strcmp(gk_symbol_name(source_vs_word(tag+16u*i)),"eco-info"))continue;
+        const uint32_t at=base+(source_vs_word(tag+16u*i+12)&0xffffu);
+        const uint32_t kind=source_vs_span(at,4)?source_vs_word(at):0;
+        return kind<=4u?kind:0;
+    }
+    return 0;
+}
 static void source_log_nearest_pickups(uint32_t actor)
 {
     /* The names the level files use: "eco" is any loose eco (it picks its
      * kind when it is born), "ecovent" the blue vent. */
     static const char *const kinds[]={"crate","money","fuel-cell","eco","ecovent",
-                                      "ventblue","ventyellow","ventred","warp-gate-switch","water-vol"};
-    enum { KINDS=sizeof kinds/sizeof kinds[0] };
+                                      "ventblue","ventyellow","ventred","warp-gate-switch","water-vol",
+                                      /* whatever holds that eco: loose, a vent, a crate */
+                                      "yellow-eco","red-eco"};
+    enum { KINDS=sizeof kinds/sizeof kinds[0], YELLOW=KINDS-2 };
     const uint32_t group=gk_sym_value("*level*"),cam=gk_sym_value("*math-camera*");
     const uint32_t root=source_vs_word(actor+108);
     if(!source_vs_span(group,4)||!source_vs_span(cam,860)||!source_vs_span(root,24))return;
@@ -86,8 +102,10 @@ static void source_log_nearest_pickups(uint32_t actor)
             const uint32_t link=list+12+i*64,e=source_vs_word(link+8);
             if((source_vs_word(link+56)&4u)||!source_vs_span(e,56))continue;
             const uint32_t type=source_vs_word(e+52);
+            const unsigned eco=type==gk_type_offset("eco")||type==gk_type_offset("ecovent")||type==gk_type_offset("crate")?
+                source_qa_eco_kind(e):0;
             for(unsigned k=0;k<KINDS;++k){
-                if(type!=gk_type_offset(kinds[k]))continue;
+                if(k<YELLOW?type!=gk_type_offset(kinds[k]):eco!=k-YELLOW+1u)continue;
                 float at[3];
                 memcpy(at,gk_ee_base+link+32,12);
                 const float dx=at[0]-jak[0],dz=at[2]-jak[2],dy=at[1]-jak[1],d=dx*dx+dy*dy+dz*dz;
