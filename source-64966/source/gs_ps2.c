@@ -2786,6 +2786,16 @@ void gs_frame_submit(const uint8_t* ee, uint32_t ee_size, uint32_t chain, gs_fra
 	if (!out->frame_w) { out->frame_w = 512; out->frame_h = 224; }
 	memset(&vif, 0, sizeof(vif));
 	memset(&gif, 0, sizeof(gif));
+#if defined(JAK_TIME_OF_DAY) && JAK_TIME_OF_DAY
+	/* On the PS2 put-draw-env points the GS at this frame's framebuffer
+	 * before the chain is sent; the PC-port game leaves that out. FRAME then
+	 * still held the last frame's, the other one of the two that take turns, and what the
+	 * chain draws before it first sets FRAME itself, which is the sky (bucket
+	 * 3), counted as drawn off the screen: run 7 had no sky anywhere but at
+	 * Geyser Rock, which has its own. */
+	if (gs_display_fbp != 0xFFFFFFFFu)
+		gs.frame = (gs.frame & ~0x1FFull) | gs_display_fbp;
+#endif
 	uint32_t stack[2] = {0, 0};
 	int sp = 0;
 	uint32_t tag = chain & 0x7FFFFFF0u;
