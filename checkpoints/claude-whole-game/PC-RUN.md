@@ -8,6 +8,7 @@
 | `c402305` | levels `267e8fb` | with `JAK_BG3_BOTH`, Geyser Rock gives back its 3.4 MB of VRAM when it unloads; level changes wait for the GPU to finish | the Geyser Rock, Sandover, Beach and back check under "After run 7" below |
 | `8257cde`, `ba2ef5b` | level code `5a7528c` | log lines only | in Z1: `SOURCE level actor settled` (with any `ART NOT FOUND`), `SOURCE level actor gone after 90 frames`, `MERC model ...` (with any `NOTHING DRAWN`), `MERC model ... is in no loaded level file`; see `LEVEL-CODE-RUN.md` |
 | (this merge) | levels, `59e7fe7` to `54d25f1` | BG3 **version 10** (level files in pieces of about 512 KB, triangle strips, shared tables once), more textures to VRAM once there is room, menu text and HUD in place and kept, the sky no longer taken for an off-screen picture, letterbox to the screen's edges, `make-bg3.sh` builds with SDL set to console-only | see "Levels, opening and title in run 8" below |
+| (to be merged) | speed, `203ff3b` to `87025c1` | the crash of R and Y with `JAK_OCEAN_MIPS`; the sea texture's alpha and half pixel; `JAK_BG3_FAST` (nothing wholly outside the view sent) and `JAK_FAST_C3D` (cheaper draws), both off; cheaper mid and near ocean programs; `WORLDPERF` lines | see "Speed in run 8" below |
 
 The builds and steps for run 8 are written here once the last piece is in.
 
@@ -26,6 +27,15 @@ The builds and steps for run 8 are written here once the last piece is in.
   doesn't show why. Bring back every `MERC request frame=` and `JOINTS movie` line from the title: they name each model asked for,
   the file that has it, and whether each was posed and drawn.
 - `DIRECT` lines: `window=512x224` and `no_tex=0`.
+
+**Speed in run 8.** None of this has run in the emulator yet. The mips2c library has to be made again (`tools/mips2c-gk/check.sh`).
+- R and Y **with** `JAK_OCEAN_MIPS=1` again: Geyser Rock and Sandover without the crash. `OCEANGPU check` about 1 (2 to 11.5 in run 7).
+- Y2: Y + `JAK_BG3_FAST=1 JAK_FAST_C3D=1`, same places and the same spots as Y: the same picture. If something at the edge of the picture
+  is missing in Y2 and not in Y, that is a fault: bring both pictures.
+- `BG3 <level> frames=120 tris_per_frame=` in Y and Y2, and Y2's `outside the view: tris_per_frame=` and `cut into pieces=`.
+- `WORLDPERF <level>` (three lines, every 120 frames, in every level, so also at Sandover and the Beach): the last few of each place,
+  with `TAILPERF`. They cut the frame into its parts; `gpu_us` is the GPU's own time, which counts most on a console.
+- If the emulator has an option that imitates the console's GPU speed, say whether it was on.
 
 **Run 7: build the branch head (the merge of the levels, pickups and music, and speed branches, after run 6) on
 `claude/jak-whole-game-renderer`, tree `source-64966`.** First remake every level file with the new converter
