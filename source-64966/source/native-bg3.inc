@@ -195,12 +195,13 @@ static bool bg3_block_read(const Bg3Block *b, FILE *f)
 }
 static bool bg3_blocks_alloc(Bg3BlockTable *t)
 {
-    for (u32 i = 0; i < t->num; ++i) if (!bg3_block_alloc(t->b + i)) return false;
+    for (u32 i = 0; i < t->num; ++i) if (!t->b[i].addr && !bg3_block_alloc(t->b + i)) return false;
     return true;
 }
-static bool bg3_blocks_read(const Bg3BlockTable *t, FILE *f)
+/* the blocks from the first on that have memory */
+static bool bg3_blocks_read(const Bg3BlockTable *t, u32 first, FILE *f)
 {
-    for (u32 i = 0; i < t->num; ++i) if (!bg3_block_read(t->b + i, f)) return false;
+    for (u32 i = first; i < t->num && t->b[i].addr; ++i) if (!bg3_block_read(t->b + i, f)) return false;
     return true;
 }
 /* What goes where; nothing is allocated yet but the VRAM. Returns why not. */
@@ -375,10 +376,14 @@ static void bg3_log_heaps(const char *what)
  * only wraps what is already in memory. One file at a time; it starts
  * only when the file plus the usual 12 MiB reserve fits beside the level
  * still on screen, so it never takes memory the game would need; without
- * room, or with no second core, the level loads as before. */
+ * room, or with no second core, the level loads as before.
+ * With JAK_BG3_BOTH a file that does not fit beside the level on screen is
+ * read as far as it does (part = how many of its blocks): when the levels
+ * change, only the rest is left to read while the picture waits. */
 static struct {
     char name[32];
     Bg3Plan plan;       /* with its blocks, the kept ones and those on their way to VRAM */
+    u32 part;           /* 0: all of it */
     volatile int state; /* 0 idle, 1 reading, 2 read, 3 failed */
     Thread thread;
     u32 started, adopted, no_room, failed;
@@ -390,7 +395,7 @@ static void bg3_pf_worker(void *arg)
     char path[96];
     snprintf(path, sizeof path, "sdmc:/jak3ds/bg3/%s.bg3", bg3_pf.name);
     FILE *f = fopen(path, "rb");
-    bool ok = f && bg3_blocks_read(bg3_pf.plan.kept, f) && bg3_blocks_read(bg3_pf.plan.tail, f);
+    bool ok = f && bg3_blocks_read(bg3_pf.plan.kept, 0, f) && bg3_blocks_read(bg3_pf.plan.tail, 0, f);
     if (f) fclose(f);
     __atomic_store_n(&bg3_pf.state, ok ? 2 : 3, __ATOMIC_RELEASE);
 }
@@ -403,6 +408,7 @@ static void bg3_pf_drop(void)
         bg3_pf.thread = NULL;
     }
     bg3_plan_drop(&bg3_pf.plan);
+    bg3_pf.part = 0;
     bg3_pf.state = 0;
     bg3_pf.name[0] = 0;
 }
@@ -429,11 +435,26 @@ static void bg3_prefetch(const char *level, int core)
     long n = -1;
     if (!fseek(f, 0, SEEK_END)) n = ftell(f);
     if (n <= 0 || fseek(f, 0, SEEK_SET)) { fclose(f); return; }
-    if (linearSpaceFree() < (u32)n + reserve) { fclose(f); bg3_pf.no_room++; return; }
+    const u32 have = linearSpaceFree();
+    const bool part = have < (u32)n + reserve;
+#if JAK_BG3_BOTH
+    if (part && have < reserve + (4u << 20)) { fclose(f); bg3_pf.no_room++; return; }
+#else
+    if (part) { fclose(f); bg3_pf.no_room++; return; }
+#endif
     const char *why = bg3_plan(f, (size_t)n, strcmp(level, "training") != 0, &bg3_pf.plan);
     fclose(f);
     if (why) return; /* bg3_load_into says so */
-    if (!bg3_blocks_alloc(bg3_pf.plan.kept) || !bg3_blocks_alloc(bg3_pf.plan.tail)) {
+    bool room = true;
+    if (part) {
+        Bg3BlockTable *k = bg3_pf.plan.kept;
+        u32 left = have - reserve;
+        while (bg3_pf.part < k->num && k->b[bg3_pf.part].size <= left && bg3_block_alloc(k->b + bg3_pf.part))
+            left -= k->b[bg3_pf.part++].size;
+        room = bg3_pf.part != 0;
+        if (bg3_pf.part == k->num) bg3_pf.part = 0; /* (all but what goes to VRAM, read when it is taken up) */
+    } else room = bg3_blocks_alloc(bg3_pf.plan.kept) && bg3_blocks_alloc(bg3_pf.plan.tail);
+    if (!room) {
         bg3_pf.no_room++;
         bg3_pf_drop();
         return;
@@ -445,8 +466,18 @@ static void bg3_prefetch(const char *level, int core)
     bg3_pf.thread = threadCreate(bg3_pf_worker, NULL, 16 * 1024, prio + 1 <= 0x3F ? prio + 1 : 0x3F, core, false);
     if (!bg3_pf.thread) { bg3_pf.failed++; bg3_pf_drop(); return; }
     bg3_pf.started++;
-    gk_logf("BG3 %s prefetch started bytes=%ld core=%d linear_free=%lu", level, n, core,
-            (unsigned long)linearSpaceFree());
+    gk_logf("BG3 %s prefetch started bytes=%ld blocks=%lu of %lu core=%d linear_free=%lu", level, n,
+            (unsigned long)(bg3_pf.part ? bg3_pf.part : bg3_pf.plan.kept->num), (unsigned long)bg3_pf.plan.kept->num,
+            core, (unsigned long)linearSpaceFree());
+}
+
+/* The linear memory the file read ahead still needs. */
+static u32 bg3_pf_missing(void)
+{
+    u32 n = 0;
+    for (u32 i = 0; bg3_pf.plan.kept && i < bg3_pf.plan.kept->num; ++i)
+        if (!bg3_pf.plan.kept->b[i].addr) n += bg3_pf.plan.kept->b[i].size;
+    return n;
 }
 #endif
 
@@ -466,12 +497,22 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
     if (BG3_IS_GROUND(L) && bg3_pf.state && !strcmp(bg3_pf.name, level)) {
         /* the read in flight (or done): wait for it, then take its buffer */
         if (bg3_pf.thread) { threadJoin(bg3_pf.thread, U64_MAX); threadFree(bg3_pf.thread); bg3_pf.thread = NULL; }
-        if (__atomic_load_n(&bg3_pf.state, __ATOMIC_ACQUIRE) == 2) {
+        const u32 missing = bg3_pf_missing(), first = bg3_pf.part;
+        const bool fits = !missing || linearSpaceFree() >= missing + reserve;
+        if (fits && __atomic_load_n(&bg3_pf.state, __ATOMIC_ACQUIRE) == 2) {
             plan = bg3_pf.plan;
             read_ok = true;
+            if (missing || (plan.tail->num && !plan.tail->b[0].addr)) { /* the rest now */
+                char path[96];
+                snprintf(path, sizeof path, "sdmc:/jak3ds/bg3/%s.bg3", level);
+                f = fopen(path, "rb");
+                read_ok = f && bg3_blocks_alloc(plan.kept) && (!missing || bg3_blocks_read(plan.kept, first, f));
+                gk_logf("BG3 %s: %lu of %lu bytes were read ahead, the rest now%s", level,
+                        (unsigned long)(plan.keep - missing), (unsigned long)plan.size, read_ok ? "" : ": failed");
+            }
             memset(&bg3_pf.plan, 0, sizeof bg3_pf.plan);
             bg3_pf.adopted++;
-        } else bg3_pf.failed++;
+        } else if (fits) bg3_pf.failed++;
         bg3_pf_drop();
     } else if (bg3_pf.state && BG3_IS_GROUND(L)) {
         bg3_pf_drop(); /* a different level after all: give the memory back */
@@ -517,7 +558,7 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
         bg3_plan_drop(&plan);
         return false;
     }
-    read_ok = bg3_blocks_read(plan.kept, f);
+    read_ok = bg3_blocks_read(plan.kept, 0, f);
 #if JAK_BG3_PREFETCH
     }
 #endif
@@ -744,13 +785,28 @@ static void bg3_second_update(const char *other, int core)
         bg3_unload_level(&bg3_second);
     }
     bg3_vram_more(&bg3_level);
+#if JAK_BG3_PREFETCH
+    if (!other && bg3_pf.part && bg3_pf.state != 1) bg3_pf_drop();
+#endif
     if (!other || bg3_second.loaded || !bg3_level.loaded || !strcmp(other, bg3_level.name)) return;
     if (!strcmp(refused, other) && linearSpaceFree() < refused_free + (1u << 20)) return;
 #if JAK_BG3_PREFETCH
     if (core >= 0) {
         if (!bg3_pf.state || strcmp(bg3_pf.name, other)) bg3_prefetch(other, core);
-        if (bg3_pf.state && !strcmp(bg3_pf.name, other) &&
-            __atomic_load_n(&bg3_pf.state, __ATOMIC_ACQUIRE) == 1) return;
+        if (bg3_pf.state && !strcmp(bg3_pf.name, other)) {
+            if (__atomic_load_n(&bg3_pf.state, __ATOMIC_ACQUIRE) == 1) return;
+            const u32 missing = bg3_pf_missing();
+            if (missing && linearSpaceFree() < missing + BG3_SECOND_RESERVE) {
+                /* what is read of it waits for the change of levels */
+                if (strcmp(refused, other))
+                    gk_logf("BG3 both: %s is NOT drawn beside %s: %lu bytes short, %lu of its %lu blocks ready", other,
+                            bg3_level.name, (unsigned long)(missing + BG3_SECOND_RESERVE - linearSpaceFree()),
+                            (unsigned long)bg3_pf.part, (unsigned long)bg3_pf.plan.kept->num);
+                snprintf(refused, sizeof refused, "%s", other);
+                refused_free = linearSpaceFree();
+                return;
+            }
+        }
     }
 #else
     (void)core;
