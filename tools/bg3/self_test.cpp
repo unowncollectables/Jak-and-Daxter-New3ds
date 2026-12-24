@@ -281,8 +281,8 @@ tfrag3::ShrubTree make_shrub_tree(int colors, int ntex) {
     v.x = (float)((int)rnd(8000) - 4000);
     v.y = (float)rnd(8000);
     v.z = (float)((int)rnd(8000) - 4000);
-    v.s = (float)rnd(1000) / 997.f;
-    v.t = (float)rnd(1000) / 991.f;
+    v.s = (float)((int)rnd(16000) - 4000);  // 12-bit fraction, as in the game's files
+    v.t = (float)((int)rnd(16000) - 4000);
     v.rgba[0] = rnd(256); v.rgba[1] = rnd(256); v.rgba[2] = rnd(256);
     t.packed_vertices.vertices.push_back(v);
   }
@@ -430,8 +430,9 @@ std::vector<TriKey> reference_shrub_tris(const tfrag3::ShrubTree& in, int shift)
   const float k = (float)(1 << shift);
   auto key = [&](uint32_t i) -> VKey {
     const auto& u = t.unpacked.vertices[i];
-    return {u.x / 4096.f, u.y / 4096.f, u.z / 4096.f, (int)std::lrint(u.s * k),
-            (int)std::lrint(u.t * k), u.color_index};
+    // shrub.vert: tex_coord.xy /= 4096
+    return {u.x / 4096.f, u.y / 4096.f, u.z / 4096.f, (int)std::lrint(u.s / 4096.f * k),
+            (int)std::lrint(u.t / 4096.f * k), u.color_index};
   };
   std::vector<TriKey> out;
   for (const auto& d : t.static_draws) {
