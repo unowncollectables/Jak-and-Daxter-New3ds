@@ -84,13 +84,16 @@ int main(int argc, char** argv)
 #if defined(JAK_OCEAN_TEX_GPU) && JAK_OCEAN_TEX_GPU
 		gs_otex_gpu cg;
 		if (k == 0 && gs_ocean_tex_gpu(0, &cg) && cg.check)
-			for (int m = 0; m < 6; m++)
+			for (int m = 0; m < 3; m++)
 			{
-				static const float shift[6] = {0.f, 0.5f, 0.f, 0.5f, 0.49609375f, 0.484375f};
+				/* as run 7 drew it, as 203ff3b did, and as the port does now */
+				static const float shift[3] = {0.f, OTEX_SHIFT, -1.f};
 				double d[4];
-				oc_gpu_compare(&cg, shift[m], m < 2 ? 1.f : 2.f, d);
-				printf("sea texture, GPU against GS: window moved %.4f, alpha x%d: mean difference r %.3f g %.3f b %.3f a %.3f\n",
-				       (double)shift[m], m < 2 ? 1 : 2, d[0], d[1], d[2], d[3]);
+				oc_gpu_compare(&cg, shift[m], m ? 2.f : 1.f, d);
+				const double mean = (d[0] + d[1] + d[2] + d[3]) / 4.;
+				printf("sea texture, GPU against GS, %s: %.3f (r %.3f g %.3f b %.3f a %.3f)%s\n",
+				       m == 0 ? "run 7" : m == 1 ? "7/16 of a pixel along" : "as the port", mean, d[0], d[1], d[2], d[3],
+				       m == 2 && mean > 1.5 ? " WRONG" : "");
 			}
 #endif
 		if (k < 4)

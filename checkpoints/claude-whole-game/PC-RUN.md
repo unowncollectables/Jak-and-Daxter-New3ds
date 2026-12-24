@@ -36,7 +36,7 @@ First, once, in this order:
 | 2 | V | as in run 7 (`JAK_LINEAR_EXTRA_MB=10`) | Geyser Rock (the plants), then in one game Sandover, the Beach and back; Jungle | the plants against Z1's (run 7's V had no patches); Jungle drawn; the Beach's ground beside Sandover after Geyser Rock (`more textures to VRAM`, no `is NOT drawn beside`, `ASTRAEXP ... given back`); the refused-level lines with free and largest piece |
 | 3 | W | as in run 7 (no `JAK_WIDE_ARGS`: Z1 and Z2 keep it a single change) | the title (a minute or more), New Game (the whole opening) | letterbox at the edges, menu text that stays, the sky (no `render-sky-tng cannot run`), Misty in the opening; the title's logo, Jak and Daxter are expected missing here (they need `JAK_WIDE_ARGS`, see below); and W's frame times beside Z1's |
 | 4 | Z2 | Z1 + `JAK_WIDE_ARGS=1`, with `LEVELS-WIDE.GKM` and `gkslice-wide.s` | as Z1, the eco vents (Geyser Rock's is 17716, the Beach's five), then the title (a minute or more) and New Game (the opening) | `LEVELCODE LEVELS-WIDE.GKM objects=... wide=1`; sparks and eco from the vents; the same actors as Z1 or more; the title's logo, Jak and Daxter and the opening's copied movements, which W lacks (Z1's title, if reached, is the comparison) |
-| 5 | Y | as in run 7, with `JAK_OCEAN_MIPS=1` | New Game to Geyser Rock, Sandover, the Beach | no crash at Geyser Rock or Sandover and no hang at the Beach; `OCEANGPU check` about 1; frame time beside run 7's 95.4 ms copy |
+| 5 | Y | **V** + `JAK_OCEAN_TEX_GPU=1 JAK_FAST_CHAIN=1 JAK_LAZY_UPLOAD=1`, with `JAK_OCEAN_MIPS=1` (not run 7's Y: that one lacks `JAK_ONE_SYMBOL`, which is why it hung at the Beach) | New Game to Geyser Rock, Sandover, the Beach, at V's spots | no crash at Geyser Rock or Sandover; Jak free at the Beach (no `TARGET in target-continue`); `OCEANGPU check` about 1 everywhere; V's picture; frame time beside V's |
 | 6 | Y2 | Y + `JAK_BG3_FAST=1 JAK_FAST_C3D=1` | the same spots as Y | the same picture as Y, with a lower frame time (see "Speed in run 8") |
 | 7 | S | W + `JAK_SFX=1` | Geyser Rock, Sandover (also started from a save), the opening | the game's own sound effects (`SFX`) and spoken hints (`VOICE`); Sandover's music from a save; the music silent in the opening, as the game has it |
 | 8 | M | W + `JAK_PS2_MENU=1` | the title's and the pause menu's pages | `MENU drawn by the PS2 game's own handlers`; the percentage, yes/no and Orb totals right (run 7: "?D%", "?LNO ?OLO?L", 1411808); `Aspect ratio` and `Center screen` work; the language changes the text |
@@ -83,12 +83,23 @@ without placing Jak by hand, and close pictures of Jak's and Daxter's faces and 
 - `DIRECT` lines: `window=512x224` and `no_tex=0`.
 
 **Speed in run 8.** None of this has run in the emulator yet. The mips2c library has to be made again (`tools/mips2c-gk/check.sh`).
-- R and Y **with** `JAK_OCEAN_MIPS=1` again: Geyser Rock and Sandover without the crash. `OCEANGPU check` about 1 (2 to 11.5 in run 7).
+- **Y is built on V now, not on L.** Run 7's R and Y were built on L, which has no `JAK_ONE_SYMBOL`: without it the Beach's level names
+  don't match, its visibility strings are never read and the game holds Jak in `target-continue` with no sea (runs 3 and 4 found the same
+  at the Beach, and `1514a40` fixed it). It has nothing to do with the sea's drawing. In Y: no `TARGET in target-continue` after the Beach
+  has loaded, and `OCEANGPU batches` with `gpu` above 0 there.
+- Y with `JAK_OCEAN_MIPS=1`: Geyser Rock and Sandover without the crash in `rasterizer_cache.h`.
+- `OCEANGPU check` about 1, never above 2, at every place, New Game and saves. Run 7's 2.0 (New Game, dark) and 10 to 11.5 (in full light)
+  were one fault: the port's picture was half a pixel off and its alpha half of what it should be, and the brighter the light the more
+  it shows. The line now ends with each colour and the worst texel: bring back every one.
 - Y2: Y + `JAK_BG3_FAST=1 JAK_FAST_C3D=1`, same places and the same spots as Y: the same picture. If something at the edge of the picture
   is missing in Y2 and not in Y, that is a fault: bring both pictures.
 - `BG3 <level> frames=120 tris_per_frame=` in Y and Y2, and Y2's `outside the view: tris_per_frame=` and `cut into pieces=`.
 - `WORLDPERF <level>` (three lines, every 120 frames, in every level, so also at Sandover and the Beach): the last few of each place,
   with `TAILPERF`. They cut the frame into its parts; `gpu_us` is the GPU's own time, which counts most on a console.
+- New last `WORLDPERF <level> processes` line, in every build: the game's own time by the type of the process that ran, as
+  `type=us a frame/runs a frame`, the most costly first (`process(display)` holds the reading of the draw lists). Run 7's Z1 took about
+  100 ms a frame more than W at Sandover and the Beach with some 30 more actors; this says which of them. Bring back the last two of
+  each place from **Z1 and W**, and from Y.
 - If the emulator has an option that imitates the console's GPU speed, say whether it was on.
 
 **Run 7: build the branch head (the merge of the levels, pickups and music, and speed branches, after run 6) on

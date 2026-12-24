@@ -169,7 +169,7 @@ static bool ocean_camera(OceanCamera *c)
     return ocean_camera_from(c, v, hmge, ihmge, hvdf);
 }
 
-static bool ocean_unproject(const OceanCamera *c, const gs_ocean_vert *v, double out[3])
+__attribute__((unused)) static bool ocean_unproject(const OceanCamera *c, const gs_ocean_vert *v, double out[3])
 {
     return ocean_unproject_window(c, v->x / 16.0, v->y / 16.0, (double)(v->z >> 8) + 0.5, out);
 }
@@ -223,6 +223,7 @@ static void ocean_mip_level(u8 *d, u32 w, u32 h, const uint32_t *px, u32 i)
  * window's 12.4 pixels less XYOFFSET; texture coordinates S/Q, T/Q with
  * the clip w at 1/Q, so the GPU's perspective-correct interpolation gives
  * the GS's per-pixel S/Q exactly (UV / 16 under FST). */
+#include "otex_corner.h"
 typedef struct { float p[4]; float t[2]; u8 c[4]; } OtexVtx;
 static void ocean_texenv(bool tme, unsigned tfx, bool tcc);
 static C3D_Tex otex_rt[2][4];
@@ -253,7 +254,8 @@ static void otex_compare(void)
     GSPGPU_InvalidateDataCache(t->data, t->size);
     const u8 *d = t->data;
     const u32 w = otex_check_w, h = otex_check_h;
-    unsigned long long same = 0, flip = 0;
+    unsigned long long same = 0, flip = 0, chan[4] = {0, 0, 0, 0};
+    int worst = 0;
     for (u32 y = 0; y < h; ++y)
         for (u32 x = 0; x < w; ++x) {
             const u32 my = h - 1u - y; /* the PICA's row 0 is the picture's last */
@@ -262,13 +264,19 @@ static void otex_compare(void)
             const u32 a = otex_check_px[y * w + x], f = otex_check_px[(h - 1u - y) * w + x];
             for (u32 k = 0; k < 32u; k += 8u) {
                 const int ga = (int)((g >> k) & 0xFFu);
-                same += (unsigned long long)abs(ga - (int)((a >> k) & 0xFFu));
+                const int da = abs(ga - (int)((a >> k) & 0xFFu));
+                same += (unsigned long long)da;
+                chan[k >> 3] += (unsigned long long)da;
+                if (da > worst) worst = da;
                 flip += (unsigned long long)abs(ga - (int)((f >> k) & 0xFFu));
             }
         }
     otex_stats.checks++;
-    gk_logf("OCEANGPU check %lux%lu mean channel difference against the CPU model: %.3f (upside down: %.3f)",
-            (unsigned long)w, (unsigned long)h, (double)same / (4.0 * w * h), (double)flip / (4.0 * w * h));
+    gk_logf("OCEANGPU check %lux%lu mean channel difference against the CPU model: %.3f (upside down: %.3f)"
+            " r=%.3f g=%.3f b=%.3f a=%.3f worst=%d",
+            (unsigned long)w, (unsigned long)h, (double)same / (4.0 * w * h), (double)flip / (4.0 * w * h),
+            (double)chan[0] / (1.0 * w * h), (double)chan[1] / (1.0 * w * h), (double)chan[2] / (1.0 * w * h),
+            (double)chan[3] / (1.0 * w * h), worst);
     otex_check_par = -1;
 }
 
@@ -363,19 +371,19 @@ static C3D_Tex *ocean_tex_gpu(int snap, u32 tbp_want)
         const gs_otex_tri *t = &g.tris[i];
         OtexVtx *o = vb + 3u * out;
         bool ok = true;
+        float vx[3], vy[3], vs[3], vt[3], vq[3];
         for (int k = 0; k < 3; ++k) {
             const gs_otex_vert *v = &t->v[k];
-            /* the GS takes a pixel's value at its corner, the PICA at its
-               middle: half a pixel along (less 1/16, one step of the
-               rasterizer, so the first row and column are inside) */
-            const float px = ((float)v->x - ox) / 16.f + 0.4375f, py = ((float)v->y - oy) / 16.f + 0.4375f;
-            float w = 1.f, s, tt;
-            if (fst) { s = (float)v->u / 16.f / (float)g.tw; tt = (float)v->v / 16.f / (float)g.th; }
-            else {
-                if (!(v->q > 0.f)) { ok = false; break; }
-                w = 1.f / v->q;
-                s = v->s / v->q; tt = v->t / v->q;
-            }
+            vx[k] = ((float)v->x - ox) / 16.f; vy[k] = ((float)v->y - oy) / 16.f;
+            if (fst) { vs[k] = (float)v->u / 16.f / (float)g.tw; vt[k] = (float)v->v / 16.f / (float)g.th; vq[k] = 1.f; }
+            else { vs[k] = v->s; vt[k] = v->t; vq[k] = v->q; }
+        }
+        otex_corner(vx, vy, vs, vt, vq); /* the GS's pixel corner, the PICA's pixel middle */
+        for (int k = 0; k < 3; ++k) {
+            const gs_otex_vert *v = &t->v[k];
+            const float px = vx[k] + OTEX_SHIFT, py = vy[k] + OTEX_SHIFT;
+            if (!(vq[k] > 0.f)) { ok = false; break; }
+            const float w = 1.f / vq[k], s = vs[k] * w, tt = vt[k] * w;
             o[k].p[0] = (2.f * px / (float)g.w - 1.f) * w;
             o[k].p[1] = (2.f * py / (float)g.h - 1.f) * w;
             o[k].p[2] = -0.5f * w; /* the PICA keeps -w <= z <= 0 */
@@ -633,6 +641,17 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
        next triangle shares two of them, so most need no second solve */
     struct { u32 xy, z; float c4[4]; bool live, clamped; } seen[4] = {0};
     u32 seen_at = 0;
+    /* one matrix from the game's window to this view's clip space */
+    float to_clip[4][4];
+    for (int r = 0; r < 4; ++r) {
+        to_clip[r][0] = clip.r[r].x; to_clip[r][1] = clip.r[r].y;
+        to_clip[r][2] = clip.r[r].z; to_clip[r][3] = clip.r[r].w;
+    }
+    OceanProject project;
+    if (!ocean_project_from(&project, &cam, to_clip)) { ocean_stats.no_camera++; return 0; }
+    static float fog_of[256]; /* the fog's share for each F */
+    if (fog_of[0] == 0.f)
+        for (u32 f = 0; f < 256u; ++f) fog_of[f] = (float)(255u - f) / 255.f;
 #endif
     for (u32 i = 0; i < gs_ocean_tri_count && out < cap; ++i) {
         const gs_ocean_tri *t = &gs_ocean_tris[i];
@@ -653,12 +672,18 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
             } else
 #endif
             {
+            float c4[4];
+#if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
+            if (!ocean_project(&project, t->v[k].x, t->v[k].y, vz >> 8, c4)) {
+                ok = false; ocean_stats.bad_vertex++; break;
+            }
+#else
             double p[3];
             if (!ocean_unproject(&cam, &t->v[k], p)) { ok = false; ocean_stats.bad_vertex++; break; }
             const float x = (float)p[0], y = (float)p[1], z = (float)p[2];
-            float c4[4];
             for (int r = 0; r < 4; ++r)
                 c4[r] = clip.r[r].x * x + clip.r[r].y * y + clip.r[r].z * z + clip.r[r].w;
+#endif
             if (!(c4[3] > 0.f)) { ok = false; ocean_stats.behind++; break; }
             const float zw = c4[2] / c4[3];
             const bool clamped = far_is_less ? zw < zfar : zw > zfar;
@@ -677,7 +702,11 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
             o[k].c[0] = v->r; o[k].c[1] = v->g; o[k].c[2] = v->b; o[k].c[3] = v->a;
             /* the GS mixes in FOGCOL by (255 - F) / 255 when PRIM FGE is set,
                as OpenGOAL's direct renderer does (fog = 255 - F) */
+#if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
+            o[k].fog[0] = fog_of[v->f];
+#else
             o[k].fog[0] = (float)(255u - v->f) / 255.f;
+#endif
             o[k].fog[1] = 0.5f;
         }
         if (!ok) continue;

@@ -3,9 +3,11 @@
  * bilinear filter, the combiner), to compare with the GS model's picture of
  * the same batch (gs_otex_gpu.check): chain_bench.c prints the difference.
  * `shift` is how far the window is moved, in pixels: the GS samples a pixel
- * at its corner, the PICA at its middle. */
+ * at its corner, the PICA at its middle. A negative shift is what the port
+ * does: OTEX_SHIFT, with otex_corner's texture coordinates. */
 #include <math.h>
 #include <string.h>
+#include "otex_corner.h"
 static uint32_t oc_gpu_px[128 * 128];
 static float oc_f255(uint32_t c, int k) { return (float)((c >> (8 * k)) & 0xFFu); }
 static uint32_t oc_gpu_texel(const gs_otex_gpu* g, int x, int y)
@@ -28,11 +30,14 @@ static void oc_gpu_compare(const gs_otex_gpu* g, float shift, float alpha_scale,
 		float x[3], y[3], q[3], s[3], t[3];
 		for (int k = 0; k < 3; k++)
 		{
-			x[k] = ((float)v[k].x - ox) / 16.f + shift; y[k] = ((float)v[k].y - oy) / 16.f + shift;
+			x[k] = ((float)v[k].x - ox) / 16.f; y[k] = ((float)v[k].y - oy) / 16.f;
 			q[k] = fst ? 1.f : v[k].q;
 			s[k] = fst ? (float)v[k].u / 16.f / (float)g->tw : v[k].s;
 			t[k] = fst ? (float)v[k].v / 16.f / (float)g->th : v[k].t;
 		}
+		const float move = shift < 0.f ? OTEX_SHIFT : shift;
+		if (shift < 0.f) otex_corner(x, y, s, t, q);
+		for (int k = 0; k < 3; k++) { x[k] += move; y[k] += move; }
 		const float area = (x[1] - x[0]) * (y[2] - y[0]) - (y[1] - y[0]) * (x[2] - x[0]);
 		if (area == 0.f) continue;
 		const int x0 = (int)floorf(fminf(x[0], fminf(x[1], x[2]))), x1 = (int)ceilf(fmaxf(x[0], fmaxf(x[1], x[2])));

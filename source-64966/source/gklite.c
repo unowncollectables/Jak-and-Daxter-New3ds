@@ -2897,6 +2897,10 @@ static uint32_t gk_symoff(const char* n)
 	return i >= 0 ? sym_cell_off(i) : 0u;
 }
 
+/* gk_symoff for a name asked for at every switch between threads: where a
+ * symbol's cell is never changes, so it is looked up once. */
+#define GT_SYM(n) (__extension__({ static uint32_t cell; if(!cell)cell=gk_symoff(n); cell; }))
+
 static bool gt_valid_word(uint32_t offset)
 {
     return !(offset&3u)&&offset>=0x10000u&&offset<=GK_EE_SIZE-4u;
@@ -2914,7 +2918,7 @@ static bool gt_stale_record(const gt_rec *r)
         if(source_actor_span(current,40u)){
             const uint32_t pid=ee32(current+PR_PID);
             const uint32_t status=ee32(current+PR_STATUS);
-            if((!pid&&status==gk_symoff("dead"))||
+            if((!pid&&status==GT_SYM("dead"))||
                (pid&&source_actor_word(current+20u)==r->owner_slot&&pid!=r->owner_pid))
                 return true;
         }
@@ -2922,7 +2926,7 @@ static bool gt_stale_record(const gt_rec *r)
     const uint32_t actual=ee32(r->thread+TH_PROCESS);
     if(actual!=r->pp)return false;  /* Do not guess about a repurposed pointer. */
     const uint32_t pid=ee32(r->pp+PR_PID);
-    return (!pid&&ee32(r->pp+PR_STATUS)==gk_symoff("dead"))||
+    return (!pid&&ee32(r->pp+PR_STATUS)==GT_SYM("dead"))||
            (pid&&r->owner_pid&&pid!=r->owner_pid);
 }
 
@@ -2946,9 +2950,85 @@ static void gt_entity_process_retiring(uint32_t proc)
     }
 }
 
+#if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+/* Where the game's own time goes, by the type of the process whose thread
+ * runs (WORLDPERF ... processes, native-world-time.inc). A thread that runs
+ * another has its own clock stopped meanwhile, so the parts add up. A plain
+ * process is told apart by its name. */
+uint64_t svcGetSystemTick(void);
+enum { GT_TIMES=192 };
+static struct { uint32_t kind,name,runs; uint64_t ticks; } gt_times[GT_TIMES];
+static unsigned gt_times_n;
+static uint64_t gt_clock;
+static uint8_t gt_time_at[32]; /* gt_stack's entries' places in gt_times */
+static unsigned gt_time_slot(uint32_t pp)
+{
+    uint32_t kind=0,name=0;
+    if(gt_valid_word(pp)&&gt_valid_word(pp-4u)){
+        kind=ee32(pp-4u);
+        if(kind==gk_type_offset("process"))name=ee32(pp+GKF(4u));
+    }
+    static uint8_t hint[64];
+    uint8_t *const h=&hint[((kind>>4)^(kind>>10)^(name>>3))&63u];
+    if(*h<gt_times_n&&gt_times[*h].kind==kind&&gt_times[*h].name==name)return *h;
+    for(unsigned i=0;i<gt_times_n;++i)
+        if(gt_times[i].kind==kind&&gt_times[i].name==name){*h=(uint8_t)i;return i;}
+    if(gt_times_n==GT_TIMES)return GT_TIMES-1u; /* the last one takes the rest */
+    gt_times[gt_times_n].kind=kind;gt_times[gt_times_n].name=name;
+    *h=(uint8_t)gt_times_n;
+    return gt_times_n++;
+}
+/* Before gt_depth changes: the time since the last change goes to the
+ * thread that ran. */
+static void gt_time_charge(void)
+{
+    const uint64_t now=svcGetSystemTick();
+    if(gt_depth>0)gt_times[gt_time_at[gt_depth-1]].ticks+=now-gt_clock;
+    gt_clock=now;
+}
+#define GT_TIME_CHARGE() gt_time_charge()
+/* The most costly first, as " type=us/runs" for each of `frames` frames,
+ * as many as fit; returns all the ticks since the last call. */
+uint64_t gk_process_times(char *line,size_t size,uint32_t frames);
+uint64_t gk_process_times(char *line,size_t size,uint32_t frames)
+{
+    uint64_t all=0;
+    size_t k=0;
+    if(size)line[0]=0;
+    if(!frames)frames=1;
+    for(unsigned i=0;i<gt_times_n;++i)all+=gt_times[i].ticks;
+    for(;;){
+        unsigned best=0;
+        for(unsigned i=1;i<gt_times_n;++i)if(gt_times[i].ticks>gt_times[best].ticks)best=i;
+        if(!gt_times_n||!gt_times[best].ticks)break;
+        const char *const type=gk_type_name_any(gt_times[best].kind);
+        char name[40]="";
+        const uint32_t n=gt_times[best].name;
+        if(gk_symbol_name(n)[0]!='?')snprintf(name,sizeof name,"(%s)",gk_symbol_name(n));
+        else if(gt_valid_word(n)&&gt_valid_word(n-4u)&&ee32(n-4u)==gk_type_offset("string"))
+            snprintf(name,sizeof name,"(%.*s)",(int)(ee32(n)<37u?ee32(n):37u),(const char*)gk_ee_base+n+4u);
+        char part[112];
+        const int w=snprintf(part,sizeof part," %s%s=%lu/%lu.%lu",type&&type[0]?type:"?",n?name:"",
+                             (unsigned long)(gt_times[best].ticks*1000000ull/268123480ull/frames),
+                             (unsigned long)(gt_times[best].runs/frames),
+                             (unsigned long)(gt_times[best].runs*10u/frames%10u));
+        if(w<0||k+(size_t)w+1u>size)break;
+        memcpy(line+k,part,(size_t)w+1u);k+=(size_t)w;
+        gt_times[best].ticks=0;
+    }
+    /* the threads running now keep their places */
+    for(unsigned i=0;i<gt_times_n;++i){gt_times[i].ticks=0;gt_times[i].runs=0;}
+    if(!gt_depth)gt_times_n=0;
+    return all;
+}
+#else
+#define GT_TIME_CHARGE() ((void)0)
+#endif
+
 static void gt_abandon_to_depth(int depth)
 {
     if(depth<0||depth>gt_depth)return;
+    GT_TIME_CHARGE();
     static unsigned recovers;
     for(int i=gt_depth-1;i>=depth;--i){
         gt_rec *r=gt_stack[i];
@@ -3075,12 +3155,18 @@ static uint32_t gt_run(gt_rec* r)
 	if (proc)
 	{
 		ee32w(proc + PR_TOP, r->thread);
-		ee32w(proc + PR_STATUS, gk_symoff("running"));
+		ee32w(proc + PR_STATUS, GT_SYM("running"));
 	}
+	GT_TIME_CHARGE();
+#if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+	gt_time_at[gt_depth] = (uint8_t)gt_time_slot(r->pp);
+	gt_times[gt_time_at[gt_depth]].runs++;
+#endif
 	gt_stack[gt_depth++] = r;
 	r->running = 1;
 	gk_switch(&r->caller, &r->ctx);
 	/* back here when the thread suspends, returns or dies */
+	GT_TIME_CHARGE();
 #if defined(JAK_QA_SMALL_HEAP) && JAK_QA_SMALL_HEAP
     if(*(const uint32_t*)r->stack!=0xa5a5a5a5u){
         gk_logf("QA STACK GUARD failed pid=%lu",(unsigned long)r->owner_pid);
@@ -3239,7 +3325,7 @@ bool gk_resume_native_training_wait(void)
     if(!gt_valid_word(info+104u)||!gt_valid_word(group+20u))return false;
     uint32_t reason=0u;
     if(p!=gk_symval("*target*")||ee32(p-4u)!=gk_type_offset("target"))reason|=1u;
-    if(ee32(p+PR_STATUS)!=gk_symoff("suspended")||!ee32(p+PR_PID))reason|=2u;
+    if(ee32(p+PR_STATUS)!=GT_SYM("suspended")||!ee32(p+PR_PID))reason|=2u;
     if(ee32(p+472u)!=lv||ee32(p+52u)!=ee32(p+72u))reason|=4u;
     if(ee32(info)!=gk_symoff("play")||ee32(info+104u)!=cp)reason|=8u;
     if(ee32(cp-4u)!=gk_type_offset("continue-point")||ee32(cp+8u)!=0x404u||
@@ -3288,7 +3374,7 @@ static uint32_t bridge_thread_suspend(uint32_t unused)
 	}
 	uint32_t proc = ee32(r->thread + TH_PROCESS);
 	if (proc)
-		ee32w(proc + PR_STATUS, gk_symoff("suspended"));
+		ee32w(proc + PR_STATUS, GT_SYM("suspended"));
 	gk_thread_suspends++;
 	gt_leave(r, GK_SYMTAB_OFF, 1);
 	/* resumed: the kernel convention is pp = the thread's process */
