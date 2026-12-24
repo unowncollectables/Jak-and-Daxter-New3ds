@@ -7942,6 +7942,7 @@ static bool source_training_endpoint_plan(unsigned,unsigned,const C3D_Mtx *,cons
 #if JAK_MERC && !JAK_BG3
 #error JAK_MERC needs JAK_BG3 (merc models live in the BG3 files)
 #endif
+#include "native-world-time.inc"
 #if JAK_FOG
 static bool source_vs_span(u32 p,size_t n);
 #include "native-fog.inc"
@@ -8149,7 +8150,9 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
 #if JAK_OCEAN
         /* The game's ocean, bucket 4 (the far and mid ocean): right after
            the sky, before the world, its place in the bucket order. */
+        WORLD_LAP(sky);
         ocean_draw_mid_far(&projection,&modelView);
+        WORLD_LAP(far_sea);
 #endif
 		cull_stat_frames++;
 		// Build 18: cell-culled submission only when the level
@@ -8221,6 +8224,7 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
 #endif
         if(source_training_cull&&source_bg3_frame.valid&&!source_d2_layer&&cfg_repeat==1&&num_chunks>2)
             bg3_drawn=source_bg3_draw(&projection,&modelView);
+        WORLD_LAP(ground_draw);
 #if JAK_MERC
         /* The game's own merc draw requests for this frame. */
         if(gs_merc_req_count){
@@ -8234,6 +8238,7 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
             bg3_restore_stock(&projection,&modelView,&merc_saved);
         }
         else merc_note_empty_frame();
+        WORLD_LAP(characters);
 #endif
 #if JAK_GENERIC
         /* The game's generic fragments (mercneric) for this frame. */
@@ -8248,6 +8253,7 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
         }
 #endif
 #endif
+        WORLD_LAP(generic);
 		for (int rep = 0; rep < cfg_repeat; rep++)
 		{
 			for (int c = c_begin; c < c_end; c++)
@@ -8582,6 +8588,7 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
 #if defined(JAK_GPU_HEROES) && JAK_GPU_HEROES
         if(source_training_cull)hero_skin_view=&modelView;
 #endif
+        WORLD_LAP(scene);
 		if(!source_movie_power_only)drawAllChars(t);
 #if defined(JAK_GPU_HEROES) && JAK_GPU_HEROES
         hero_skin_view=NULL;
@@ -8605,30 +8612,38 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
            after the world's buckets and before the characters' (pris and
            water merc and generic, 48 to 62), so shadows fall on the world
            and never on the characters. */
+        WORLD_LAP(port_actors);
         shadow_draw_frame(&projection,&modelView);
+        WORLD_LAP(shadows);
         if(gs_merc_req_count){
             const C3D_AttrInfo merc_saved=*C3D_GetAttrInfo();
             merc_draw_frame(&projection,&modelView,MERC_SHADOW_BUCKET,255u);
             bg3_restore_stock(&projection,&modelView,&merc_saved);
         }
+        WORLD_LAP(characters);
 #if JAK_GENERIC
         if(gs_gen_frag_count){
             const C3D_AttrInfo gen_saved=*C3D_GetAttrInfo();
             generic_draw_frame(&projection,&modelView,MERC_SHADOW_BUCKET,255u);
             bg3_restore_stock(&projection,&modelView,&gen_saved);
         }
+        WORLD_LAP(generic);
 #endif
+#else
+        WORLD_LAP(port_actors);
 #endif
 #if JAK_OCEAN
         /* The game's ocean, bucket 63 (the near ocean): after the world, the
            shadows and the characters, before the sprites. */
         ocean_draw_near(&projection,&modelView);
         ocean_frame_log();
+        WORLD_LAP(near_sea);
 #endif
 #if JAK_SPRITE
         /* The game's own sprite chunks, after everything else in the world
            (the sprite bucket comes after the world's), then its HUD sprites. */
         sprite_draw_frame(&projection,&modelView);
+        WORLD_LAP(sprites);
 #endif
 #if JAK_DIRECT
         /* the game's HUD text, menus and subtitles (debug, debug-no-zbuf

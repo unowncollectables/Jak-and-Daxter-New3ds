@@ -30,6 +30,7 @@ static shaderProgram_s program;
 static int uLoc_projection, uLoc_modelView, bound_tex_id;
 static bool source_original_rgb_active, source_lake_color_active;
 static u32 applied_state;
+#define WORLD_LAP(n) ((void)0)
 #include "bg3_runtime.c"
 #include "native-bg3.inc"
 

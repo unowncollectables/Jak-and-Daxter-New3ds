@@ -1324,6 +1324,7 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const Bg3View *v,
         }
     }
 
+    WORLD_LAP(ground_test);
     const C3D_AttrInfo saved_attrs = *C3D_GetAttrInfo();
     C3D_BindProgram(&bg3_program);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, bg3_u_proj, proj);
@@ -1383,12 +1384,16 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const Bg3View *v,
             if (t->kind != order[pass] || !r->drawable) continue;
 #endif
             const u8 *choice = L->choice + (size_t)r->lod_owner * L->max_nodes;
+            WORLD_LAP(ground_draw);
             bg3_update_colors(L, r, itimes);
+            WORLD_LAP(ground_light);
             const float st = 1.f / (float)(1u << t->st_shift);
             C3D_FVUnifSet(GPU_VERTEX_SHADER, bg3_u_tex, st, st, 0.f, 0.f);
             bg3_draw_tree_runs(L, r, choice, false);
         }
+        WORLD_LAP(ground_draw);
         if (order[pass] == BG3_KIND_TIE_NORMAL) bg3_draw_wind(L, view, planes, itimes);
+        WORLD_LAP(ground_wind);
         /* Tie3 draws each envmap category's second draw right after its
          * first draw; the first draws are in the tie passes above. */
         const u8 second = order[pass] == BG3_KIND_TIE_NORMAL ? BG3_KIND_TIE_ENVMAP_SECOND
@@ -1428,6 +1433,7 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const Bg3View *v,
             for (u32 i = 0; i < L->num_trees; ++i)
                 L->skipped_envmap += L->tree[i].t->kind == second;
 #endif
+        WORLD_LAP(ground_shine);
     }
     bg3_restore_stock(proj, view, &saved_attrs);
     (void)env;
