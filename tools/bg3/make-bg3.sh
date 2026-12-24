@@ -7,7 +7,9 @@
 #
 # Steps:
 #  1. clone jak-project at the commit the port's goalc comes from
-#     (tools/opengoal/UPSTREAM_COMMIT) and build its extractor;
+#     (tools/opengoal/UPSTREAM_COMMIT) and build its extractor (no window is
+#     ever opened, so its SDL is built without X11 and Wayland, whose
+#     development packages a plain WSL does not have);
 #  2. run OpenGOAL's own extractor on the ISO (it checks the disc itself and
 #     writes one .fr3 per level to jak-project/out/jak1/fr3/);
 #  3. work out how large each level's textures may be so that neighbouring
@@ -29,7 +31,8 @@ fi
 git -C "$WORK/jak-project" fetch origin "$commit"
 git -C "$WORK/jak-project" checkout --detach "$commit"
 git -C "$WORK/jak-project" submodule update --init --recursive
-cmake -S "$WORK/jak-project" -B "$WORK/jak-project/build" -DCMAKE_BUILD_TYPE=Release
+cmake -S "$WORK/jak-project" -B "$WORK/jak-project/build" -DCMAKE_BUILD_TYPE=Release \
+  -DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF
 cmake --build "$WORK/jak-project/build" --target extractor decompiler -j"$(nproc)"
 "$WORK/jak-project/build/decompiler/extractor" "$ISO" --proj-path "$WORK/jak-project" -e -d
 JAK_PROJECT="$WORK/jak-project" sh "$here/build.sh"
