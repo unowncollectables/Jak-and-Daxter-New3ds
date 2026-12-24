@@ -227,6 +227,15 @@ $(error JAK_SFX=1 needs JAK_MUSIC=1)
 endif
 CFLAGS += -DJAK_SFX=1
 endif
+# JAK_WIDE_ARGS: the game code from gkslice-wide.s instead of gkslice.s: the
+# functions that lost half of a 64-bit argument get it back (tools/wide-args
+# makes the file on the owner's machine from his gkslice.s)
+ifeq ($(JAK_WIDE_ARGS),1)
+ifeq ($(wildcard $(CURDIR)/source/gkslice-wide.s $(CURDIR)/../source/gkslice-wide.s),)
+$(error JAK_WIDE_ARGS=1 needs source/gkslice-wide.s: run tools/wide-args/make-slice.sh)
+endif
+CFLAGS += -DJAK_WIDE_ARGS=1
+endif
 # JAK_OCEAN_MIPS: the ocean texture's mipmaps, made as OpenGOAL's
 # make_texture_with_mipmaps makes them (needs JAK_OCEAN)
 ifeq ($(JAK_OCEAN_MIPS),1)
@@ -354,6 +363,7 @@ export DEPSDIR	:=	$(CURDIR)/$(BUILD)
 CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 CPPFILES	:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
 SFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
+SFILES		:=	$(filter-out $(if $(filter 1,$(JAK_WIDE_ARGS)),gkslice.s,gkslice-wide.s),$(SFILES))
 PICAFILES	:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.v.pica)))
 SHLISTFILES	:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.shlist)))
 GFXFILES	:=	$(foreach dir,$(GRAPHICS),$(notdir $(wildcard $(dir)/*.t3s)))

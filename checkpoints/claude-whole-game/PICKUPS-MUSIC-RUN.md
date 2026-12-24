@@ -2,7 +2,8 @@
 
 For the PC runs in `PC-RUN.md`: same folders, SD set and harness
 (`tools/title-replay-qa/play.c`). Everything is ordinary input from a New
-Game; no save is edited. Not one of these has run yet.
+Game; no save is edited. In run 7 Orbs counted, crates broke and the music
+played; the rest has not run yet.
 
 ## Builds
 
@@ -15,7 +16,12 @@ for each kind of pickup, the nearest one still there and the stick that walks
 Jak straight to it:
 
     QASEEK jak=(-335.2,16.1,1104.7)m
-    QASEEK crate aid=17621 12.3m away +0.4m up born=1 axis=-11000 -30000
+    QASEEK crate (crate) aid=17621 12.3m away +0.4m up born=1 axis=-11000 -30000
+
+Loose eco is listed as `eco` with its kind in brackets once it is born
+(`eco-blue`, `eco-yellow`, `eco-red`, `health` for green, `eco-pill`), blue vents as
+`ecovent` (Geyser Rock's is AID 17716). Builds before Dec 24 looked for
+`eco-blue` and `ventblue`, which the level files don't use, and listed none.
 
 ## Steering
 
@@ -88,6 +94,42 @@ The first tests the port's player and the code that feeds the console's sound
 chip. The second plays each of the disc's own `.MUS` files through the port's
 player and through OpenGOAL's, and says where they differ. Pass: every line
 `ok`. The WAV files hold the game's music: they stay on the PC, never in Git.
+
+## Owners and properties
+
+Build **O+** = T+ + `JAK_WIDE_ARGS=1`. It needs `source/gkslice-wide.s`:
+
+    OUT=<sdmc/jak3ds> WORK=<folder> sh tools/level-code/make-level-code.sh
+    WORK=<the same folder> sh tools/wide-args/make-slice.sh
+
+The first also makes `LEVELS.GKM` again, with the same repair in the levels'
+own code: use the new one with `JAK_LEVEL_CODE`. The second prints which functions
+it left because they carry hand patches. Bring that list back; a line with
+`NOT KNOWN` most of all.
+
+- **O1:** at Geyser Rock walk onto the blue vent (`QASEEK ecovent`): `PICKUP eco
+  now blue`, and sparks fly from the vent to Jak. In T+ there are none.
+- **O2:** swing on a pole, wherever the run comes past one: Jak stays on it and
+  lets go as he should.
+- **O3:** pick up a Power Cell: Jak's dance plays with the cell in his hand,
+  not left on the ground.
+- **O4:** with `JAK_LEVEL_CODE`, a scene with a villager (the Sage at Sandover): the
+  other figures of the scene move with him.
+- **O5:** play on for a few minutes and compare with T+: camera changes, moving
+  platforms and enemies may differ, since their settings are now read right.
+  Say what does.
+
+**On the PC without the emulator** (needs `arm-linux-gnueabihf-gcc` and
+`qemu-arm-static`): `tools/wide-args/test/check.sh`, pass: `wide arguments: PASS`.
+
+## The seventh run's open questions
+
+- The Scout Fly crate (17627) is iron: a punch or a spin only bounces it, as in
+  the game. Set Jak down about 3 m beside it, not on it, and dive: jump, then punch in the air.
+- The warp button (19015) at Geyser Rock refuses a press until the four Geyser
+  Rock tasks are done, and plays a hint instead. That is the game.
+- The music is silent in the opening because the game turns it off there
+  (`sequence-a-village1.gc`); the scene's own stream has the music.
 
 ## Sound effects and spoken hints
 

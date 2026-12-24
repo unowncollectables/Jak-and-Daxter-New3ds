@@ -10,7 +10,8 @@
 # arm-none-eabi-as (ARM_AS, for example devkitARM's). About 4 GB in WORK.
 # No disc image. Steps:
 #  1. a separate clone of jak-project at tools/opengoal/UPSTREAM_COMMIT with
-#     the port's ARMv6 patch and goalc-level.patch; builds the two compilers;
+#     the port's ARMv6 patch, goalc-level.patch and ../wide-args; builds the
+#     two compilers;
 #  2. the engine as compile context (types, macros, constants), rebuilt by
 #     checkpoints/native-toolchain-recovery/rebuild-b84-context.sh;
 #  3. each level source file compiled as its own relocatable object;
@@ -32,8 +33,10 @@ if [ ! -d "$jp/.git" ]; then
 fi
 git -C "$jp" cat-file -e "$commit^{commit}" 2>/dev/null || git -C "$jp" fetch -q --depth 1 origin "$commit"
 git -C "$jp" checkout -q --force --detach "$commit"
+git -C "$jp" clean -fdq # files an earlier run's patches added
 git -C "$jp" apply "$repo/tools/opengoal/armv6-goalc-target.patch"
 git -C "$jp" apply "$here/goalc-level.patch"
+git -C "$jp" apply "$here/../wide-args/goalc-wide-args.patch"
 cp "$here/armv6_level_main.cpp" "$jp/goalc/"
 cmake -S "$jp" -B "$WORK/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DSDL_UNIX_CONSOLE_BUILD=ON \
   -DSDL_X11=OFF -DSDL_WAYLAND=OFF > "$WORK/cmake.log" 2>&1 || { tail -20 "$WORK/cmake.log" >&2; exit 1; }
@@ -49,7 +52,7 @@ bash "$repo/checkpoints/native-toolchain-recovery/rebuild-b84-context.sh" "$jp" 
   { tail -20 "$run/context.log" >&2; exit 1; }
 python3 "$here/level_objects.py" "$jp" > "$run/objects.txt"
 mkdir "$run/obj"
-(cd "$jp" && armv6-bin/goalc-armv6-level --context "$run/context/compile/corpus-b84.gc" \
+(cd "$jp" && GOALC_WIDE_ARGS=1 armv6-bin/goalc-armv6-level --context "$run/context/compile/corpus-b84.gc" \
   --list "$run/objects.txt" --out "$run/obj") > "$run/level.log" 2>&1 ||
   { grep -A12 'FAILED\|Compilation Error' "$run/level.log" | head -60 >&2; exit 1; }
 tail -1 "$run/level.log"
@@ -59,4 +62,5 @@ while read -r name _; do
   "$ARM_AS" -o "$run/obj/$name.o" "$run/obj/$name.legal.s"
 done < "$run/objects.txt"
 python3 "$here/pack.py" --objects "$run/objects.txt" --dir "$run/obj" --out "$OUT/LEVELS.GKM"
+echo "$run" > "$WORK/last-run" # for ../wide-args/make-slice.sh
 echo "wrote $OUT/LEVELS.GKM (work files: $run)"

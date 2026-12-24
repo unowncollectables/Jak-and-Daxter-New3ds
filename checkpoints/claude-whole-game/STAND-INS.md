@@ -300,12 +300,13 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   game's own code. Fixed: no actor was let in outside Geyser Rock, coloured
   eco and the blue eco pull lost who they belong to, 54 state handlers were
   never linked. Tests: `PICKUPS-MUSIC-RUN.md`. Never run.
-- Handles (Dec 23): the compiler passes only the lower word of a 64-bit
-  argument, so a handle given to a function or a state loses its process id
-  and the game finds no one. Repaired one by one so far. Still open: the
-  sparkle that follows an eco vent's pickup, the poles' and periscopes'
-  partner in `target2.gc`, `target-play-anim`, `clone-anim`, and any level
-  code that is still to be compiled in. The lasting fix is in the compiler.
+- Handles and properties (Dec 24): a call passes and returns only the lower
+  half of a 64-bit value, so a process given to a function or a state was
+  lost, and an object's setting could be read as nonsense. Repaired in the
+  compiler (`../../tools/wide-args`): 40 engine functions with `JAK_WIDE_ARGS`
+  (off until it has been run) and the levels' own code in every new
+  `LEVELS.GKM`. Tested on the game's own code under qemu, never in the
+  emulator. The one-by-one repairs before it stay in place and do no harm.
 - Level code (Dec 23): about 37 of 530 level types are compiled in.
 - Enemies are still open.
 
