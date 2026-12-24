@@ -205,6 +205,17 @@ endif
 ifeq ($(JAK_BG3_VIS),1)
 CFLAGS += -DJAK_BG3_VIS=1
 endif
+# JAK_BG3_FAST: ground, scenery and grass wholly outside the view are not sent
+# to the GPU, and shared nodes are tested once; the same picture
+# (tools/speed/ground_check.sh)
+ifeq ($(JAK_BG3_FAST),1)
+CFLAGS += -DJAK_BG3_FAST=1
+endif
+# JAK_FAST_C3D: the same GPU commands from fewer instructions for every draw
+# (source/fast_c3d.c)
+ifeq ($(JAK_FAST_C3D),1)
+CFLAGS += -DJAK_FAST_C3D=1
+endif
 ifneq ($(JAK_LINEAR_EXTRA_MB),)
 CFLAGS += -DJAK_LINEAR_EXTRA_MB=$(JAK_LINEAR_EXTRA_MB)
 endif
@@ -333,6 +344,9 @@ CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++11
 
 ASFLAGS	:=	-g $(ARCH)
 LDFLAGS	=	-specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map) -Wl,--wrap=__system_allocateHeaps
+ifeq ($(JAK_FAST_C3D),1)
+LDFLAGS	+=	-Wl,--wrap=GPUCMD_Add -Wl,--wrap=C3D_UpdateUniforms
+endif
 
 LIBS	:= -lcitro3d -lctru -lm
 LIBS	+= $(MIPS2C_LIBS)

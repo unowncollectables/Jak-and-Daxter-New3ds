@@ -26,7 +26,17 @@
 #ifndef JAK_BG3_LOWRES
 #define JAK_BG3_LOWRES 0
 #endif
-enum { BG3_TEX_VIEWS = 4, BG3_MAX_TREES = 64 };
+/* The ground's triangle runs cut into pieces, and pieces wholly outside the
+ * view not sent (JAK_BG3_FAST). The game's own node test stays in front of
+ * it. Grass and bushes have no nodes in the game's data, so without this all
+ * of a level's are sent every frame. Also here: trees with the same nodes
+ * share one test of them, only nodes that some triangle names are tested,
+ * and when the light changes, vertices get their new colours when a piece
+ * that uses them is drawn. The picture is the same: tools/speed/ground_check.sh. */
+#ifndef JAK_BG3_FAST
+#define JAK_BG3_FAST 0
+#endif
+enum { BG3_TEX_VIEWS = 4, BG3_MAX_TREES = 64, BG3_COLOR_BLOCK = 256 };
 
 typedef struct {
     const Bg3Tree *t;
@@ -38,6 +48,14 @@ typedef struct {
     float tris_per_index;   /* for the count in the log: strips take no fixed number */
     int lod_owner;          /* tree whose nodes and choices this one uses */
     bool drawable;
+#if JAK_BG3_FAST
+    u32 node_first, node_end;   /* the nodes that triangles name */
+    Bg3Cluster *cluster;        /* the pieces, in the groups' order */
+    u16 *cluster_count;         /* per group */
+    u32 clusters, cluster_room;
+    u32 cut_draws;              /* pieces are made up to this draw */
+    u8 **old_colors;            /* per segment, each BG3_COLOR_BLOCK vertices: 1 = not pal's colours yet */
+#endif
 } Bg3TreeRt;
 
 typedef struct {
@@ -66,6 +84,12 @@ typedef struct {
     u32 wind_instances_drawn;
     /* stats since the last report */
     u32 frames, tris, calls, skipped_anim;
+#if JAK_BG3_FAST
+    u32 cut_tree;           /* the tree whose pieces are being made, three times round */
+    bool cut_failed;        /* no memory for more: the rest is sent whole */
+    bool cut_logged;
+    u32 pieces, pieces_out, tris_out;
+#endif
 #if !JAK_BG3_LOWRES
     u32 skipped_lowres;
 #endif
@@ -298,6 +322,12 @@ static void bg3_unload_level(Bg3Level *L)
         }
         free(r->pal);
         free(r->pal_drawn);
+#if JAK_BG3_FAST
+        free(r->cluster);
+        free(r->cluster_count);
+        for (u32 s = 0; r->old_colors && s < r->t->num_segments; ++s) free(r->old_colors[s]);
+        free(r->old_colors);
+#endif
     }
     for (u32 i = 0; i < L->num_wind; ++i) {
         if (L->wind[i].colors) linearFree(L->wind[i].colors);
@@ -628,6 +658,15 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
             color_bytes += sg[s].num_verts * 4u;
         }
         r->tris_per_index = num_indices ? (float)tr[i].num_tris / (float)num_indices : 0.f;
+#if JAK_BG3_FAST
+        r->old_colors = calloc(tr[i].num_segments ? tr[i].num_segments : 1, sizeof(u8 *));
+        for (u32 s = 0; r->old_colors && s < tr[i].num_segments; ++s)
+            if (!(r->old_colors[s] = malloc(sg[s].num_verts / BG3_COLOR_BLOCK + 1u))) {
+                bg3_unload_level(L);
+                return false;
+            }
+        if (!r->old_colors) { bg3_unload_level(L); return false; }
+#endif
         /* Detail levels share the most detailed tree's nodes. If the node
            tables differ, that level is not used and level1 draws instead. */
         r->lod_owner = (int)i;
@@ -637,11 +676,37 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
             for (u32 j = 0; j < i; ++j)
                 if (tr[j].geo == 0 && tr[j].kind == tr[i].kind &&
                     bg3_same_nodes(L->file, tr + j, tr + i)) {
+#if JAK_BG3_FAST
+                    r->lod_owner = L->tree[j].lod_owner;
+#else
                     r->lod_owner = (int)j;
+#endif
                     r->drawable = true;
                     break;
                 }
         }
+#if JAK_BG3_FAST
+        else {
+            /* the scenery's categories each carry the whole tree's nodes */
+            for (u32 j = 0; j < i; ++j)
+                if (tr[j].geo == 0 && L->tree[j].lod_owner == (int)j &&
+                    (tr[j].kind >= BG3_KIND_TIE_NORMAL) == (tr[i].kind >= BG3_KIND_TIE_NORMAL) &&
+                    bg3_same_nodes(L->file, tr + j, tr + i)) {
+                    r->lod_owner = (int)j;
+                    break;
+                }
+        }
+        if (r->drawable) {
+            Bg3TreeRt *own = &L->tree[r->lod_owner];
+            const Bg3Group *g = BG3_AT(L->file, Bg3Group, tr[i].groups);
+            if (own == r) r->node_first = 0xffffffffu, r->node_end = 0;
+            for (u32 k = 0; k < tr[i].num_groups; ++k) {
+                if (g[k].vis_idx == 0xffffu) continue;
+                if (g[k].vis_idx < own->node_first) own->node_first = g[k].vis_idx;
+                if (g[k].vis_idx >= own->node_end) own->node_end = g[k].vis_idx + 1u;
+            }
+        }
+#endif
     }
     if (h->wind_table) {
         const Bg3WindSet *ws = BG3_AT(L->file, Bg3WindSet, h->wind_table);
@@ -919,6 +984,16 @@ static void bg3_ground_scale(u8 alpha_max)
                   (float)alpha_max / (255.f * 255.f));
 }
 
+#if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
+/* Whether bg3_tod_blend gives the same with both: it reads the low eight
+ * bits of each halfword. */
+static bool bg3_same_times(const int32_t a[4][4], const int32_t b[4][4])
+{
+    u32 differ = 0;
+    for (int i = 0; i < 16; ++i) differ |= (u32)(a[i / 4][i % 4] ^ b[i / 4][i % 4]);
+    return !(differ & 0x00ff00ffu);
+}
+#endif
 /* Recompute a tree's palette and, only when it changed, its vertex colours.
  * Called after FrameBegin, so the previous frame's reads have finished. */
 static void bg3_update_colors(const Bg3Level *L, Bg3TreeRt *r, const int32_t itimes[4][4])
@@ -927,15 +1002,19 @@ static void bg3_update_colors(const Bg3Level *L, Bg3TreeRt *r, const int32_t iti
     if (!t->tod_colors) return;
 #if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
     /* the same weights give the same palette, which is the one drawn */
-    if (r->colors_valid && !memcmp(r->itimes, itimes, sizeof r->itimes)) return;
+    if (r->colors_valid && bg3_same_times((const int32_t (*)[4])r->itimes, itimes)) return;
     memcpy(r->itimes, itimes, sizeof r->itimes);
 #endif
     bg3_tod_blend(BG3_AT(L->file, u8, t->tod), t->tod_colors, itimes, r->pal);
     if (r->colors_valid && !memcmp(r->pal, r->pal_drawn, t->tod_colors * 4u)) return;
     const Bg3Segment *sg = BG3_AT(L->file, Bg3Segment, t->segments);
     for (u32 s = 0; s < t->num_segments; ++s) {
+#if JAK_BG3_FAST
+        memset(r->old_colors[s], 1, sg[s].num_verts / BG3_COLOR_BLOCK + 1u);
+#else
         bg3_expand_colors(L->file, sg + s, r->pal, r->seg_colors[s]);
         GSPGPU_FlushDataCache(r->seg_colors[s], sg[s].num_verts * 4u);
+#endif
     }
     memcpy(r->pal_drawn, r->pal, t->tod_colors * 4u);
     r->colors_valid = true;
@@ -969,7 +1048,8 @@ static void bg3_draw_wind(Bg3Level *L, const C3D_Mtx *view, const float planes[4
         const Bg3WindTree *t = L->wind[i].t;
         /* colours: palette entry per vertex, PS2 scale, as static tie */
 #if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
-        const bool same_times = L->wind[i].colors_valid && !memcmp(L->wind[i].itimes, itimes, sizeof L->wind[i].itimes);
+        const bool same_times = L->wind[i].colors_valid &&
+                                bg3_same_times((const int32_t (*)[4])L->wind[i].itimes, itimes);
         memcpy(L->wind[i].itimes, itimes, sizeof L->wind[i].itimes);
 #else
         const bool same_times = false;
@@ -1074,11 +1154,215 @@ static void bg3_restore_stock(const C3D_Mtx *proj, const C3D_Mtx *view, const C3
     bound_tex_id = -2;
 }
 
+#if JAK_BG3_FAST
+/* Cuts the next triangles of a level's runs into pieces, about steps of them
+ * a frame, so that a level that has just loaded does not stop the game for
+ * it. Draws that are not cut yet are sent whole. The grass first, which has
+ * no nodes, then the scenery, then the ground. */
+static void bg3_cut_some(Bg3Level *L, u32 steps)
+{
+    if (L->cut_logged) return;
+    while (steps && !L->cut_failed && L->cut_tree < 3u * L->num_trees) {
+        Bg3TreeRt *r = &L->tree[L->cut_tree % L->num_trees];
+        const Bg3Tree *t = r->t;
+        const u32 turn = t->kind == BG3_KIND_SHRUB ? 0u : t->kind >= BG3_KIND_TIE_NORMAL ? 1u : 2u;
+        if (turn != L->cut_tree / L->num_trees) { ++L->cut_tree; continue; }
+        if (!r->drawable || r->cut_draws >= t->num_draws) {
+            if (r->cluster && r->clusters < r->cluster_room) {
+                Bg3Cluster *c = realloc(r->cluster, (r->clusters ? r->clusters : 1u) * sizeof *c);
+                if (c) { r->cluster = c; r->cluster_room = r->clusters; }
+            }
+            ++L->cut_tree;
+            continue;
+        }
+        if (!r->cluster_count && !(r->cluster_count = calloc(t->num_groups + 1u, sizeof(u16)))) {
+            L->cut_failed = true;
+            break;
+        }
+        const Bg3Segment *sg = BG3_AT(L->file, Bg3Segment, t->segments);
+        const Bg3Draw *d = BG3_AT(L->file, Bg3Draw, t->draws) + r->cut_draws;
+        const Bg3Group *g = BG3_AT(L->file, Bg3Group, t->groups) + d->first_group;
+        const u16 *ix = BG3_AT(L->file, u16, sg[d->segment].indices) + d->first_index;
+        const u32 step = t->strips ? 2u : 3u;
+        u32 need = 0;
+        for (u32 j = 0; j < d->num_groups; ++j) need += g[j].num_inds / step / BG3_CLUSTER_MIN_STEPS + 1u;
+        if (r->clusters + need > r->cluster_room) {
+            const u32 room = r->clusters + need + r->cluster_room / 2u;
+            Bg3Cluster *c = realloc(r->cluster, room * sizeof *c);
+            if (!c) { L->cut_failed = true; break; }
+            r->cluster = c;
+            r->cluster_room = room;
+        }
+        const u32 before = r->clusters;
+        u32 at = 0;
+        bool fits = true;
+        for (u32 j = 0; j < d->num_groups; ++j) {
+            const u32 n = bg3_cluster_run(BG3_AT(L->file, Bg3Vertex, sg[d->segment].verts), ix + at,
+                                          g[j].num_inds, t->strips, r->cluster + r->clusters);
+            fits &= n <= 0xffffu;
+            r->cluster_count[d->first_group + j] = (u16)n;
+            r->clusters += n;
+            at += g[j].num_inds;
+        }
+        if (!fits) { r->clusters = before; L->cut_failed = true; break; }
+        r->cut_draws++;
+        steps -= at / step < steps ? at / step : steps;
+    }
+    if (!L->cut_failed && L->cut_tree < 3u * L->num_trees) return;
+    L->cut_logged = true;
+    u32 n = 0;
+    for (u32 i = 0; i < L->num_trees; ++i) n += L->tree[i].clusters;
+    gk_logf("BG3 %s cut into pieces=%lu bytes=%lu%s", L->name, (unsigned long)n,
+            (unsigned long)(n * sizeof(Bg3Cluster)), L->cut_failed ? " (no memory for more)" : "");
+}
+#endif
+
+/* A draw's vertices, texture and mode. */
+static void bg3_bind_draw(Bg3Level *L, Bg3TreeRt *r, const Bg3Segment *sg, const Bg3Draw *d, bool env,
+                          u32 *bound_seg)
+{
+    if (*bound_seg != d->segment) {
+        C3D_BufInfo *bi = C3D_GetBufInfo();
+        BufInfo_Init(bi);
+        BufInfo_Add(bi, BG3_AT(L->file, u8, sg[d->segment].verts), sizeof(Bg3Vertex), 2, 0x10);
+        if (env)
+            BufInfo_Add(bi, BG3_AT(L->file, u8, sg[d->segment].envmap),
+                        sizeof(Bg3EnvVertex), 2, 0x32);
+        else
+            BufInfo_Add(bi, r->seg_colors[d->segment], 4, 1, 0x2);
+        *bound_seg = d->segment;
+    }
+    const u32 mode = d->mode;
+    const u32 vw = ((mode >> 5) & 1u) | (((mode >> 23) & 1u) << 1);
+    C3D_Tex *tx = &L->tex[(u32)d->tex * BG3_TEX_VIEWS + vw];
+    C3D_TexSetFilter(tx, (mode & (1u << 6)) ? GPU_LINEAR : GPU_NEAREST, GPU_NEAREST);
+    C3D_TexBind(0, tx);
+    /* (textures of the shiny passes keep their own alpha) */
+    if (!env) bg3_ground_scale(bg3_textures(L->file)[d->tex].alpha_max);
+    bg3_apply_mode(mode);
+}
+
+#if JAK_BG3_FAST
+static Bg3ClusterPlane bg3_piece_planes[4]; /* this frame's view */
+
+/* A run waiting to be drawn, counted by where its triangles start, which
+ * grows while pieces follow one another. Up to BG3_GAP_STEPS steps outside
+ * the view between two pieces are sent with them, which costs the GPU less
+ * than another draw does the CPU; ones that the game's own tests leave out
+ * never are. */
+enum { BG3_GAP_STEPS = 16 };
+typedef struct { u32 start, end, limit; bool gap_ok; } Bg3Run; /* limit: its last group's end */
+
+/* The colours of vertices first to last of a segment, brought up to date. */
+typedef struct { u32 from, to; } Bg3Span; /* bytes written, still in the CPU cache */
+static inline void bg3_fresh_colors(const Bg3Level *L, Bg3TreeRt *r, const Bg3Segment *sg, u32 s,
+                                    u32 first, u32 last, Bg3Span *wrote)
+{
+    u8 *old = r->old_colors[s];
+    for (u32 b = first / BG3_COLOR_BLOCK; b <= last / BG3_COLOR_BLOCK; ++b) {
+        if (!old[b]) continue;
+        old[b] = 0;
+        const u32 v = b * BG3_COLOR_BLOCK, all = sg[s].num_verts;
+        const u32 end = v + BG3_COLOR_BLOCK < all ? v + BG3_COLOR_BLOCK : all;
+        bg3_expand_colors_part(L->file, sg + s, r->pal, r->seg_colors[s], v, end);
+        if (wrote->from >= wrote->to) *wrote = (Bg3Span){v * 4u, end * 4u};
+        else {
+            if (v * 4u < wrote->from) wrote->from = v * 4u;
+            if (end * 4u > wrote->to) wrote->to = end * 4u;
+        }
+    }
+}
+
+static void bg3_draw_pieces(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool env)
+{
+    const Bg3Tree *t = r->t;
+    const Bg3Segment *sg = BG3_AT(L->file, Bg3Segment, t->segments);
+    const Bg3Draw *d = BG3_AT(L->file, Bg3Draw, t->draws);
+    const Bg3Group *g = BG3_AT(L->file, Bg3Group, t->groups);
+    u32 bound_seg = 0xffffffffu;
+    const Bg3Cluster *c = r->cluster; /* the group's first piece */
+    const bool strips = t->strips;
+    const u32 step = strips ? 2u : 3u;
+    const bool lit = !env && t->tod_colors; /* the shiny pass has its own colours */
+    Bg3Span wrote = {0};
+    u32 wrote_seg = 0;
+#define BG3_COLORS_OUT() do { \
+            if (wrote.to > wrote.from) \
+                GSPGPU_FlushDataCache(r->seg_colors[wrote_seg] + wrote.from, wrote.to - wrote.from); \
+            wrote = (Bg3Span){0}; } while (0)
+    for (u32 k = 0; k < t->num_draws; ++k) {
+        const u16 *count = k < r->cut_draws ? r->cluster_count + d[k].first_group : NULL;
+        if (d[k].tex < 0) {
+            L->skipped_anim++;
+            for (u32 j = 0; count && j < d[k].num_groups; ++j) c += count[j];
+            continue;
+        }
+        const u16 *ix = BG3_AT(L->file, u16, sg[d[k].segment].indices);
+        if (wrote_seg != d[k].segment) {
+            BG3_COLORS_OUT();
+            wrote_seg = d[k].segment;
+        }
+        Bg3Run run = {0};
+        bool any = false;
+        u32 at = d[k].first_index;
+#define BG3_RUN_OUT() do { \
+            if (run.end > run.start) { \
+                if (!any) { bg3_bind_draw(L, r, sg, d + k, env, &bound_seg); any = true; } \
+                /* a strip's last triangles end two indices on */ \
+                const u32 to = strips && run.end + 2u <= run.limit ? run.end + 2u : run.end; \
+                cmdbufGuard(); \
+                C3D_DrawElements(strips ? GPU_TRIANGLE_STRIP : GPU_TRIANGLES, (int)(to - run.start), \
+                                 C3D_UNSIGNED_SHORT, ix + run.start); \
+                L->tris += (u32)((float)(run.end - run.start) * r->tris_per_index); \
+                L->calls++; \
+            } } while (0)
+#define BG3_RUN_ADD(from, len) do { \
+            if (run.end > run.start && ((from) == run.end || \
+                (run.gap_ok && (from) - run.end <= step * BG3_GAP_STEPS))) run.end = (from) + (len); \
+            else { BG3_RUN_OUT(); run.start = (from); run.end = (from) + (len); } \
+            run.limit = at + gg->num_inds; \
+            run.gap_ok = true; } while (0)
+        for (u32 j = 0; j < d[k].num_groups; ++j) {
+            const Bg3Group *gg = g + d[k].first_group + j;
+            const bool on = gg->vis_idx == 0xffffu ? t->geo == 0 : choice[gg->vis_idx] == t->geo;
+            const u32 n = count ? count[j] : 0u;
+            if (!on) run.gap_ok = false;
+            else if (!n) { /* not cut yet */
+                if (lit) bg3_fresh_colors(L, r, sg, wrote_seg, 0, sg[wrote_seg].num_verts - 1u, &wrote);
+                BG3_RUN_ADD(at, gg->num_inds);
+            }
+            else {
+                u32 from = at;
+                for (u32 i = 0; i < n; ++i) {
+                    const u32 len = c[i].num_steps * step;
+                    if (bg3_cluster_visible(c + i, bg3_piece_planes)) {
+                        if (lit) bg3_fresh_colors(L, r, sg, wrote_seg, c[i].first_vert, c[i].last_vert, &wrote);
+                        BG3_RUN_ADD(from, len);
+                    } else { L->pieces_out++; L->tris_out += (u32)((float)len * r->tris_per_index); }
+                    from += len;
+                }
+                L->pieces += n;
+            }
+            c += n;
+            at += gg->num_inds;
+        }
+        BG3_RUN_OUT();
+#undef BG3_RUN_ADD
+#undef BG3_RUN_OUT
+    }
+    BG3_COLORS_OUT();
+#undef BG3_COLORS_OUT
+}
+#endif
+
 /* One tree's draws: the index runs whose groups belong to the detail level
  * this tree is (choice per node). env: a tie envmap second-draw tree, with
  * its Bg3EnvVertex buffer in place of the colours. */
 static void bg3_draw_tree_runs(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool env)
 {
+#if JAK_BG3_FAST
+    bg3_draw_pieces(L, r, choice, env);
+#else
     const Bg3Tree *t = r->t;
     const Bg3Segment *sg = BG3_AT(L->file, Bg3Segment, t->segments);
     const Bg3Draw *d = BG3_AT(L->file, Bg3Draw, t->draws);
@@ -1103,25 +1387,7 @@ static void bg3_draw_tree_runs(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool
                 run += len;
             } else if (run) {
                 if (!any) {
-                    if (bound_seg != d[k].segment) {
-                        C3D_BufInfo *bi = C3D_GetBufInfo();
-                        BufInfo_Init(bi);
-                        BufInfo_Add(bi, BG3_AT(L->file, u8, sg[d[k].segment].verts), sizeof(Bg3Vertex), 2, 0x10);
-                        if (env)
-                            BufInfo_Add(bi, BG3_AT(L->file, u8, sg[d[k].segment].envmap),
-                                        sizeof(Bg3EnvVertex), 2, 0x32);
-                        else
-                            BufInfo_Add(bi, r->seg_colors[d[k].segment], 4, 1, 0x2);
-                        bound_seg = d[k].segment;
-                    }
-                    const u32 mode = d[k].mode;
-                    const u32 vw = ((mode >> 5) & 1u) | (((mode >> 23) & 1u) << 1);
-                    C3D_Tex *tx = &L->tex[(u32)d[k].tex * BG3_TEX_VIEWS + vw];
-                    C3D_TexSetFilter(tx, (mode & (1u << 6)) ? GPU_LINEAR : GPU_NEAREST, GPU_NEAREST);
-                    C3D_TexBind(0, tx);
-                    /* (textures of the shiny passes keep their own alpha) */
-                    if (!env) bg3_ground_scale(bg3_textures(L->file)[d[k].tex].alpha_max);
-                    bg3_apply_mode(mode);
+                    bg3_bind_draw(L, r, sg, d + k, env, &bound_seg);
                     any = true;
                 }
                 cmdbufGuard();
@@ -1135,6 +1401,7 @@ static void bg3_draw_tree_runs(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool
             at += len;
         }
     }
+#endif
 }
 
 #if JAK_BG3_ENVMAP
@@ -1218,6 +1485,10 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const Bg3View *v,
     bg3_mtx_rows(&clip, clip_rows);
     bg3_mtx_rows(view, view_rows);
     bg3_planes_from_clip(clip_rows, planes);
+#if JAK_BG3_FAST
+    bg3_cluster_planes(planes, bg3_piece_planes);
+    for (u32 q = 0; q < n; ++q) bg3_cut_some(v[q].L, 8000u);
+#endif
 
     /* Per most-detailed tree: node visibility and detail choice. */
     for (u32 q = 0; q < n; ++q) {
@@ -1228,6 +1499,21 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const Bg3View *v,
             Bg3TreeRt *r = &L->tree[i];
             if (r->t->geo != 0) continue;
             u8 *choice = L->choice + (size_t)i * L->max_nodes;
+#if JAK_BG3_FAST
+            if (r->lod_owner != (int)i) continue; /* another tree's, the same */
+            const Bg3Node *node = BG3_AT(L->file, Bg3Node, r->t->nodes);
+            const bool scenery = r->t->kind >= BG3_KIND_TIE_NORMAL;
+            const u8 *seen = v[q].occlusion;
+            for (u32 k = r->node_first; k < r->node_end; ++k) {
+                const u16 id = node[k].my_id;
+                if ((seen && (id == 0xffffu || !(seen[id / 8u] & (1u << (7u - (id & 7u)))))) ||
+                    !bg3_sphere_in_planes(node[k].sphere, planes)) choice[k] = 3u;
+                else if (scenery) choice[k] = 0u;
+                else choice[k] = (u8)bg3_pick_geo(bg3_view_dist(view_rows[2], node[k].sphere),
+                                                  node[k].sphere[3] / 4096.f, dists_m);
+            }
+            continue;
+#endif
             bg3_cull_nodes_planes(L->file, r->t, planes, v[q].occlusion, L->vis);
             const Bg3Node *nd = BG3_AT(L->file, Bg3Node, r->t->nodes);
             const bool tie = r->t->kind >= BG3_KIND_TIE_NORMAL; /* tie and shrub */
@@ -1242,6 +1528,7 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const Bg3View *v,
         }
     }
 
+    WORLD_LAP(ground_test);
     const C3D_AttrInfo saved_attrs = *C3D_GetAttrInfo();
     C3D_BindProgram(&bg3_program);
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, bg3_u_proj, proj);
@@ -1301,12 +1588,16 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const Bg3View *v,
             if (t->kind != order[pass] || !r->drawable) continue;
 #endif
             const u8 *choice = L->choice + (size_t)r->lod_owner * L->max_nodes;
+            WORLD_LAP(ground_draw);
             bg3_update_colors(L, r, itimes);
+            WORLD_LAP(ground_light);
             const float st = 1.f / (float)(1u << t->st_shift);
             C3D_FVUnifSet(GPU_VERTEX_SHADER, bg3_u_tex, st, st, 0.f, 0.f);
             bg3_draw_tree_runs(L, r, choice, false);
         }
+        WORLD_LAP(ground_draw);
         if (order[pass] == BG3_KIND_TIE_NORMAL) bg3_draw_wind(L, view, planes, itimes);
+        WORLD_LAP(ground_wind);
         /* Tie3 draws each envmap category's second draw right after its
          * first draw; the first draws are in the tie passes above. */
         const u8 second = order[pass] == BG3_KIND_TIE_NORMAL ? BG3_KIND_TIE_ENVMAP_SECOND
@@ -1346,6 +1637,7 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const Bg3View *v,
             for (u32 i = 0; i < L->num_trees; ++i)
                 L->skipped_envmap += L->tree[i].t->kind == second;
 #endif
+        WORLD_LAP(ground_shine);
     }
     bg3_restore_stock(proj, view, &saved_attrs);
     (void)env;
@@ -1358,6 +1650,12 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const Bg3View *v,
     }
 #endif
     if (++L->frames == 120u) {
+#if JAK_BG3_FAST
+        gk_logf("BG3 %s outside the view: tris_per_frame=%lu pieces=%lu of %lu", L->name,
+                (unsigned long)(L->tris_out / 120u), (unsigned long)(L->pieces_out / 120u),
+                (unsigned long)(L->pieces / 120u));
+        L->tris_out = L->pieces_out = L->pieces = 0;
+#endif
 #if JAK_BG3_ENVMAP
         gk_logf("BG3 %s envmap_trees_drawn=%lu", L->name, (unsigned long)(L->envmap_trees / 120u));
         L->envmap_trees = 0;

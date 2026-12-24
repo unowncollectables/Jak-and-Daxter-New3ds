@@ -1329,6 +1329,7 @@ static void source_ground_watch(const float player[3])
 static bool source_render_world(float t)
 {
     if(!gk_ee_base||!boot_target)return false;
+    WORLD_LAP(game);
     const u32 actor=gk_sym_value("*target*");
 #if JAK_TITLE_GAME
     const u32 own_level=source_title_or_own_level(source_vs_word(actor+472));
@@ -1647,6 +1648,7 @@ source_scene_ready:
 #endif
     const bool first=source_world_frames==0;
     if(first)gk_logf("SOURCE render stage %lu: try to acquire frame",(unsigned long)stage);
+    WORLD_LAP(setup);
 #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
     const u64 acquire_start=svcGetSystemTick();
     if(stage==TRAIN){
@@ -1659,13 +1661,16 @@ source_scene_ready:
     const u8 begin_flags=C3D_FRAME_SYNCDRAW;
 #endif
     if(!C3D_FrameBegin(begin_flags)){walk_active=false;return false;}
+    WORLD_LAP(gpu_wait);
     const u64 acquired=stage==TRAIN?svcGetSystemTick():0;
 #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
     source_frame_acquire_ticks=svcGetSystemTick()-acquire_start;
-    if(stage==TRAIN){
+    {
         /* Previous command queue, including its display transfer. */
         const float ms=C3D_GetDrawingTime();
-        source_frame_queue_us=ms>=0.f && ms<10000.f ? (u32)(ms*1000.f) : 0;
+        const u32 us=ms>=0.f && ms<10000.f ? (u32)(ms*1000.f) : 0;
+        if(stage==TRAIN)source_frame_queue_us=us;
+        world_time_gpu_us+=us;
     }
 #endif
     if(stage==TRAIN)ex_tick(source_world_frames);
@@ -1683,6 +1688,7 @@ source_scene_ready:
     }
     source_world_wave_frame();
     if(stage==TRAIN){source_training_cloud_tick();source_training_pond_tick(walk_eye);}
+    WORLD_LAP(moving_scenery);
     int loaded_chars=num_chars;
     const bool extra_iris=stage==TRAIN&&source_iris_frame(level);
     const bool dax_loaded=chars[1].loaded;
@@ -1697,6 +1703,7 @@ source_scene_ready:
     sceneRenderNative(cfg_draws,t,native_training_view&&stage==source_world_id);
     source_hero_eye_end();
     source_eco_hud_draw(actor);
+    WORLD_LAP(hud);
     if(native_training_view){
         source_opening_up_active=false;
         projection=old_projection;
@@ -1717,6 +1724,14 @@ source_scene_ready:
     source_original_warp_draw_tick(actor);
     walk_active=false;
     ++source_world_frames;
+#if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+    {
+        char place[24];
+        const char *n=gk_symbol_name(level_name);
+        snprintf(place,sizeof place,"%s",n?n:"?");
+        world_time_frame((int)stage,place,source_frame_cmd_words);
+    }
+#endif
     if(source_world_frames==1&&logFile){fprintf(logFile,"SOURCE VIEW first camera %.3f %.3f %.3f look %.3f %.3f %.3f\n",
           walk_eye[0],walk_eye[1],walk_eye[2],walk_tgt[0],walk_tgt[1],walk_tgt[2]);fflush(logFile);}
     return true;

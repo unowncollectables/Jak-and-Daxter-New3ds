@@ -8,8 +8,24 @@
 | `c402305` | levels `267e8fb` | with `JAK_BG3_BOTH`, Geyser Rock gives back its 3.4 MB of VRAM when it unloads; level changes wait for the GPU to finish | the Geyser Rock, Sandover, Beach and back check under "After run 7" below |
 | `8257cde`, `ba2ef5b` | level code `5a7528c` | log lines only | in Z1: `SOURCE level actor settled` (with any `ART NOT FOUND`), `SOURCE level actor gone after 90 frames`, `MERC model ...` (with any `NOTHING DRAWN`), `MERC model ... is in no loaded level file`; see `LEVEL-CODE-RUN.md` |
 | `e52379c` | levels `0ea02a5` (`59e7fe7` to `54d25f1`) | BG3 **version 10** (level files in pieces of about 512 KB, triangle strips, shared tables once), more textures to VRAM once there is room, menu text and HUD in place and kept, the sky no longer taken for an off-screen picture, letterbox to the screen's edges, `make-bg3.sh` builds with SDL set to console-only | see "Levels, opening and title in run 8" below |
+| `f4d0069` | music and pickups `2d896fd` | `JAK_SFX` (needs `JAK_MUSIC`): the game's own sound effects and spoken hints in place of the simplified player; `JAK_WIDE_ARGS`: the engine code from `gkslice-wide.s`, in which 40 functions keep who a process belongs to (eco vents, periscopes, poles, cutscene copies, platforms, shots) and read an object's settings right. Both off | see "Sound, pickups and wide arguments in run 8" below |
+| `34c8cdf` | level code `8df3c87` | `make-level-code.sh` writes `LEVELS.GKM` (without the repair) and `LEVELS-WIDE.GKM` (with it); a build with `JAK_WIDE_ARGS=1` reads only `LEVELS-WIDE.GKM`, any other only `LEVELS.GKM`, and the wrong kind or run 7's older file gives `LEVELCODE REFUSED` and nothing of it runs | the same section |
+| (this merge) | speed `a76763c` (`203ff3b` to `87025c1`) | the crash of R and Y with `JAK_OCEAN_MIPS`; the sea texture's alpha and half pixel; `JAK_BG3_FAST` (nothing wholly outside the view sent) and `JAK_FAST_C3D` (cheaper draws), both off; cheaper mid and near ocean programs; `WORLDPERF` lines | see "Speed in run 8" below |
 
 The builds and steps for run 8 are written here once the last piece is in.
+
+**Sound, pickups and wide arguments in run 8.** None of this has run in the emulator yet.
+- On the PC, before the builds, in this order: `tools/level-code/make-level-code.sh` again (it writes both `LEVELS.GKM` and
+  `LEVELS-WIDE.GKM`; copy both to the card's `jak3ds` folder; run 7's `LEVELS.GKM` is refused), then
+  `SLICE=<source-64966/source> WORK=<the same WORK> sh tools/wide-args/make-slice.sh`, which writes `gkslice-wide.s` beside the
+  owner's `gkslice.s` (the game's code: never committed). A build with `JAK_WIDE_ARGS=1` stops without that file.
+- `JAK_WIDE_ARGS` works with `JAK_LEVEL_CODE`: each build takes only the level code file of its own kind. Never copy one kind under
+  the other's name. A build's log says which it took: `LEVELCODE LEVELS-WIDE.GKM objects=... wide=1` or `LEVELCODE LEVELS.GKM ... wide=0`.
+- Lines to bring back: `SFX`, `VOICE`, `LEVELCODE` (any `REFUSED`), and those `PICKUPS-MUSIC-RUN.md` names.
+- How to test the pickups (run 7's misses came from the test, not the game): the Scout Fly crate at Geyser Rock is iron and opens
+  only to a dive, a jump and then punch from about 3 m beside it; the warp gate's button is refused until Geyser Rock's four
+  tasks are done; the eco vent is named `eco` and `ecovent` in the level files (Geyser Rock's is 17716), and with `JAK_WIDE_ARGS`
+  touching it should give sparks and eco; the game mutes its own music in the opening, so silence there is right.
 
 **Levels, opening and title in run 8.** None of this has run in the emulator yet.
 - Remake every level file first (`tools/bg3/make-bg3.sh`, no change to the script by hand any more): the loader refuses version 9 files, with `BG3 <level> rejected: unsupported version`; that line means a level file was not remade.
@@ -26,6 +42,15 @@ The builds and steps for run 8 are written here once the last piece is in.
   doesn't show why. Bring back every `MERC request frame=` and `JOINTS movie` line from the title: they name each model asked for,
   the file that has it, and whether each was posed and drawn.
 - `DIRECT` lines: `window=512x224` and `no_tex=0`.
+
+**Speed in run 8.** None of this has run in the emulator yet. The mips2c library has to be made again (`tools/mips2c-gk/check.sh`).
+- R and Y **with** `JAK_OCEAN_MIPS=1` again: Geyser Rock and Sandover without the crash. `OCEANGPU check` about 1 (2 to 11.5 in run 7).
+- Y2: Y + `JAK_BG3_FAST=1 JAK_FAST_C3D=1`, same places and the same spots as Y: the same picture. If something at the edge of the picture
+  is missing in Y2 and not in Y, that is a fault: bring both pictures.
+- `BG3 <level> frames=120 tris_per_frame=` in Y and Y2, and Y2's `outside the view: tris_per_frame=` and `cut into pieces=`.
+- `WORLDPERF <level>` (three lines, every 120 frames, in every level, so also at Sandover and the Beach): the last few of each place,
+  with `TAILPERF`. They cut the frame into its parts; `gpu_us` is the GPU's own time, which counts most on a console.
+- If the emulator has an option that imitates the console's GPU speed, say whether it was on.
 
 **Run 7: build the branch head (the merge of the levels, pickups and music, and speed branches, after run 6) on
 `claude/jak-whole-game-renderer`, tree `source-64966`.** First remake every level file with the new converter

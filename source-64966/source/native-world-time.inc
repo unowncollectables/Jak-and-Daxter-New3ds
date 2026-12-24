@@ -1,0 +1,70 @@
+/* Where each frame of a level goes (JAK_FRAME_TRACE): the whole time from
+ * one frame's end to the next, cut at the points below, so the parts add up
+ * to the frame. TRAINPERF has only Geyser Rock; this line comes for every
+ * level, every 120 frames. Included from main.c before the renderers. */
+#if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
+#define WORLD_PARTS(X) X(game) X(setup) X(gpu_wait) X(moving_scenery) X(sky) X(far_sea) X(ground_test) \
+    X(ground_light) X(ground_draw) X(ground_wind) X(ground_shine) X(characters) X(generic) X(scene) \
+    X(port_actors) X(shadows) X(near_sea) X(sprites) X(hud) X(finish)
+enum {
+#define X(n) WT_##n,
+    WORLD_PARTS(X)
+#undef X
+    WT_PARTS
+};
+static u64 world_part_ticks[WT_PARTS], world_lap_from;
+static u32 world_time_frames, world_time_words, world_time_gpu_us;
+static void world_lap(unsigned part)
+{
+    const u64 now = svcGetSystemTick();
+    world_part_ticks[part] += now - world_lap_from;
+    world_lap_from = now;
+}
+#define WORLD_LAP(n) world_lap(WT_##n)
+/* At a frame's end; stage and place name the level. The first frame after a
+ * change of level (its loading) is left out. */
+static void world_time_frame(int stage, const char *place, u32 words)
+{
+    static int last = -1;
+    WORLD_LAP(finish);
+    if (stage != last) {
+        last = stage;
+        memset(world_part_ticks, 0, sizeof world_part_ticks);
+        world_time_frames = world_time_words = world_time_gpu_us = 0;
+        extern uint64_t gs_bucket_times(char *line, size_t size, uint32_t frames);
+        char none[4];
+        (void)gs_bucket_times(none, sizeof none, 1u);
+        return;
+    }
+    world_time_words += words;
+    if (++world_time_frames < 120u) return;
+    static const char *const name[WT_PARTS] = {
+#define X(n) #n,
+        WORLD_PARTS(X)
+#undef X
+    };
+    char line[640];
+    int k = 0;
+    u64 all = 0;
+    for (unsigned i = 0; i < WT_PARTS; ++i) {
+        const u64 us = world_part_ticks[i] * 1000000ULL / 268123480ULL / world_time_frames;
+        all += world_part_ticks[i];
+        if (k < (int)sizeof line - 40) k += snprintf(line + k, sizeof line - (size_t)k, " %s=%llu", name[i], (unsigned long long)us);
+        world_part_ticks[i] = 0;
+    }
+    gk_logf("WORLDPERF %s us per frame: all=%llu%s", place,
+            (unsigned long long)(all * 1000000ULL / 268123480ULL / world_time_frames), line);
+    gk_logf("WORLDPERF %s gpu_us=%lu command_words=%lu", place, (unsigned long)(world_time_gpu_us / world_time_frames),
+            (unsigned long)(world_time_words / world_time_frames));
+    /* the part of the game's time that reads its draw lists, by bucket */
+    extern uint64_t gs_bucket_times(char *line, size_t size, uint32_t frames);
+    char buckets[320];
+    const u64 walk = gs_bucket_times(buckets, sizeof buckets, world_time_frames);
+    if (walk)
+        gk_logf("WORLDPERF %s draw_lists us per frame: all=%llu%s", place,
+                (unsigned long long)(walk * 1000000ULL / 268123480ULL / world_time_frames), buckets);
+    world_time_frames = world_time_words = world_time_gpu_us = 0;
+}
+#else
+#define WORLD_LAP(n) ((void)0)
+#endif

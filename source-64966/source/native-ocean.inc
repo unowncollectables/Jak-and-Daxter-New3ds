@@ -272,6 +272,23 @@ static void otex_compare(void)
     otex_check_par = -1;
 }
 
+#if JAK_OCEAN_MIPS
+/* A level's frame is taller than the level: it reaches past the end of the
+ * whole texture, and only the level's own rows, the first in memory, are
+ * drawn into. The PICA does not mind, but Azahar takes a frame that lies
+ * inside a texture it knows for a part of that texture, and works out the
+ * rows drawn in a smaller level from level 0's height
+ * (SurfaceParams::GetSubRectInterval): past the texture's end, which stops
+ * it (run 7, rasterizer_cache.h:1460). A frame that reaches further is its
+ * own. The most this passes the end by is one row of tiles of level 1. */
+static u32 otex_level_slack(u32 w) { return (w >> 1) * 8u * 4u; }
+static u32 otex_level_rows(const C3D_Tex *t, int levels, int i)
+{
+    const u32 row = (u32)(t->width >> i) * 8u * 4u;
+    const u32 left = C3D_TexCalcTotalSize(t->size, levels) - C3D_TexCalcTotalSize(t->size, i - 1);
+    return 8u * (left / row + 1u);
+}
+#endif
 static C3D_Tex *ocean_tex_gpu(int snap, u32 tbp_want)
 {
     gs_otex_gpu g;
@@ -300,6 +317,10 @@ static C3D_Tex *ocean_tex_gpu(int snap, u32 tbp_want)
         while (levels + 1 < OTEX_MAX_LEVELS && (g.w >> (levels + 1)) >= 8u && (g.h >> (levels + 1)) >= 8u) ++levels;
         const C3D_TexInitParams ip = {(u16)g.w, (u16)g.h, (u8)levels, GPU_RGBA8, GPU_TEX_2D, true};
         if (!C3D_TexInitWithParams(rt, NULL, ip)) { otex_stats.refused++; return NULL; }
+        /* room past the last level for the levels' frames (below) */
+        vramFree(rt->data);
+        rt->data = vramAlloc(C3D_TexCalcTotalSize(rt->size, levels) + otex_level_slack(g.w));
+        if (!rt->data) { otex_stats.refused++; return NULL; }
         otex_levels[par][snap] = levels;
 #else
         if (!C3D_TexInitVRAM(rt, (u16)g.w, (u16)g.h, GPU_RGBA8)) { otex_stats.refused++; return NULL; }
@@ -344,7 +365,10 @@ static C3D_Tex *ocean_tex_gpu(int snap, u32 tbp_want)
         bool ok = true;
         for (int k = 0; k < 3; ++k) {
             const gs_otex_vert *v = &t->v[k];
-            const float px = ((float)v->x - ox) / 16.f, py = ((float)v->y - oy) / 16.f;
+            /* the GS takes a pixel's value at its corner, the PICA at its
+               middle: half a pixel along (less 1/16, one step of the
+               rasterizer, so the first row and column are inside) */
+            const float px = ((float)v->x - ox) / 16.f + 0.4375f, py = ((float)v->y - oy) / 16.f + 0.4375f;
             float w = 1.f, s, tt;
             if (fst) { s = (float)v->u / 16.f / (float)g.tw; tt = (float)v->v / 16.f / (float)g.th; }
             else {
@@ -386,6 +410,10 @@ static C3D_Tex *ocean_tex_gpu(int snap, u32 tbp_want)
                    ((g.clamp >> 2) & 3u) ? GPU_CLAMP_TO_EDGE : GPU_REPEAT);
     C3D_TexBind(0, src);
     ocean_texenv(true, (unsigned)((g.tex0 >> 35) & 3u), (g.tex0 >> 34) & 1u);
+    /* the page is read back with the GS's alpha 0x80 as 1.0
+       (as gs_ocean_snapshot gives it): twice what it holds */
+    const bool modulate_alpha = ((g.tex0 >> 35) & 3u) == 0u && ((g.tex0 >> 34) & 1u);
+    C3D_TexEnvScale(C3D_GetTexEnv(0), C3D_Alpha, modulate_alpha ? GPU_TEVSCALE_4 : GPU_TEVSCALE_2);
     C3D_CullFace(GPU_CULL_NONE);
     C3D_AlphaTest(false, GPU_ALWAYS, 0);
     C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
@@ -420,8 +448,10 @@ static C3D_Tex *ocean_tex_gpu(int snap, u32 tbp_want)
                 otex_mip_target[par][snap][i] = C3D_RenderTargetCreateFromTex(rt, GPU_TEXFACE_2D, i, -1);
             if (!otex_mip_target[par][snap][i]) { otex_stats.refused++; break; }
             /* citro3d gives a level's target the size of level 0 */
-            C3D_FrameBufAttrib(&otex_mip_target[par][snap][i]->frameBuf, (u16)(g.w >> i), (u16)(g.h >> i), false);
+            const u32 rows = otex_level_rows(rt, otex_levels[par][snap], i);
+            C3D_FrameBufAttrib(&otex_mip_target[par][snap][i]->frameBuf, (u16)(g.w >> i), (u16)rows, false);
             C3D_FrameDrawOn(otex_mip_target[par][snap][i]);
+            C3D_SetViewport(0, rows - (g.h >> i), g.w >> i, g.h >> i); /* the first rows in memory are the top */
             C3D_TexBind(0, &level0);
             float ai = 1.f - 0.51f * (float)i;
             if (ai < 0.f) ai = 0.f;

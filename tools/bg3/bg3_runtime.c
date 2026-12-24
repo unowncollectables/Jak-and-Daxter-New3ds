@@ -333,6 +333,34 @@ void bg3_tod_blend(const uint8_t *tod, uint32_t colors, const int32_t itimes[4][
             weights[component][ch] = (uint16_t)(hw & 0xffu);
         }
     }
+    /* The usual case, the same sums: weights that cannot pass 16 bits (the
+     * game's add up to 64). Weights of zero are left out, and two channels
+     * are added at a time. */
+    uint32_t used[8], num_used = 0, sum[4] = {0};
+    for (uint32_t component = 0; component < 8; ++component) {
+        uint32_t any = 0;
+        for (int ch = 0; ch < 4; ++ch) { any |= weights[component][ch]; sum[ch] += weights[component][ch]; }
+        if (any) used[num_used++] = component;
+    }
+    if (sum[0] <= 257u && sum[1] <= 257u && sum[2] <= 257u && sum[3] <= 257u) {
+        for (uint32_t i = 0; i < colors; ++i) {
+            const uint8_t *in = tod + (i / 4u) * 128u + (i & 3u) * 4u;
+            uint32_t rb = 0, ga = 0;
+            for (uint32_t u = 0; u < num_used; ++u) {
+                const uint8_t *c = in + used[u] * 16u;
+                const uint16_t *w = weights[used[u]];
+                rb += (uint32_t)c[0] * w[0] + ((uint32_t)c[2] * w[2] << 16);
+                ga += (uint32_t)c[1] * w[1] + ((uint32_t)c[3] * w[3] << 16);
+            }
+            const uint32_t r = (rb & 0xffffu) >> 6, g = (ga & 0xffffu) >> 6, b = rb >> 22, a = ga >> 22;
+            uint8_t *o = out + i * 4u;
+            o[0] = (uint8_t)(r > 255u ? 255u : r);
+            o[1] = (uint8_t)(g > 255u ? 255u : g);
+            o[2] = (uint8_t)(b > 255u ? 255u : b);
+            o[3] = (uint8_t)(a > 128u ? 128u : a);
+        }
+        return;
+    }
     const uint32_t quads = (colors + 3u) / 4u;
     for (uint32_t q = 0; q < quads; ++q) {
         uint16_t temp[4][4] = {{0}};
@@ -397,17 +425,107 @@ float bg3_view_dist(const float r[4], const float s[4])
     return -(r[0] * s[0] * k + r[1] * s[1] * k + r[2] * s[2] * k + r[3]);
 }
 
+/* A run goes from one placed object to the next somewhere: a triangle that
+ * makes the box's sides much longer starts a new piece, unless the piece is
+ * small in the world or has too few triangles to be worth its own test.
+ * A step is one triangle of a list, or the two triangles that start at an
+ * even place in strips. Triangles that name a vertex twice, as those between
+ * two strips do, have no area and count for nothing. */
+uint32_t bg3_cluster_run(const Bg3Vertex *v, const uint16_t *ix, uint32_t inds, int strips, Bg3Cluster *out)
+{
+    const uint32_t step = strips ? 2u : 3u;
+    uint32_t n = 0;
+    float lo[3] = {0}, hi[3] = {0};
+    uint32_t in = 0, seen = 0, low = 0, high = 0; /* steps, ones with an area, vertex numbers */
+    for (uint32_t at = 0; at <= inds; at += step) {
+        float a[3] = {0}, b[3] = {0};
+        uint32_t l = 0xffffffffu, h = 0;
+        const int last = at >= inds;
+        for (uint32_t t = at; !last && t < at + (strips ? 2u : 1u) && t + 2u < inds; ++t) {
+            const uint32_t i[3] = {ix[t], ix[t + 1u], ix[t + 2u]};
+            if (i[0] == i[1] || i[1] == i[2] || i[0] == i[2]) continue;
+            for (int c = 0; c < 3; ++c) {
+                const float *p = &v[i[c]].x;
+                for (int k = 0; k < 3; ++k) {
+                    if (h < l || p[k] < a[k]) a[k] = p[k];
+                    if (h < l || p[k] > b[k]) b[k] = p[k];
+                }
+                if (h < l) l = h = i[c];
+                if (i[c] < l) l = i[c];
+                if (i[c] > h) h = i[c];
+            }
+        }
+        int cut = last || in >= BG3_CLUSTER_MAX_STEPS;
+        if (!cut && l <= h && seen >= BG3_CLUSTER_MIN_STEPS) {
+            float now = 0.f, with = 0.f;
+            for (int k = 0; k < 3; ++k) {
+                now += hi[k] - lo[k];
+                with += (b[k] > hi[k] ? b[k] : hi[k]) - (a[k] < lo[k] ? a[k] : lo[k]);
+            }
+            cut = (with > 12.f && with > 1.5f * now) ||
+                  (seen >= 4u * BG3_CLUSTER_MIN_STEPS && with > 60.f && with > now);
+        }
+        if (cut && in) {
+            Bg3Cluster *c = out + n++;
+            c->num_steps = (uint8_t)in;
+            c->always = 0;
+            c->first_vert = (uint16_t)low;
+            c->last_vert = (uint16_t)high;
+            for (int k = 0; k < 3; ++k) {
+                const float f = floorf(lo[k] * 8.f), g = ceilf(hi[k] * 8.f);
+                if (!(f >= -32768.f && g <= 32767.f)) { c->always = 1; c->box[k] = c->box[k + 3] = 0; }
+                else { c->box[k] = (int16_t)f; c->box[k + 3] = (int16_t)g; }
+            }
+            in = seen = 0;
+        }
+        if (last) break;
+        ++in;
+        if (l > h) continue; /* nothing with an area */
+        for (int k = 0; k < 3; ++k) {
+            if (!seen || a[k] < lo[k]) lo[k] = a[k];
+            if (!seen || b[k] > hi[k]) hi[k] = b[k];
+        }
+        if (!seen || l < low) low = l;
+        if (!seen || h > high) high = h;
+        ++seen;
+    }
+    return n;
+}
+
+/* Normals * 2^14 against boxes in 1/8 m: each product below 2^29, and the
+ * rounded normal moves a point of the box by at most 3 * 4096 / 2^15 =
+ * 0.375 m, under the half meter added. A plane too far to be written down
+ * leaves nothing out. */
+void bg3_cluster_planes(const float planes[4][4], Bg3ClusterPlane out[4])
+{
+    for (int i = 0; i < 4; ++i) {
+        const float d = (planes[i][3] + 0.5f) * (8.f * 16384.f);
+        const int ok = d > -1.0e9f && d < 1.0e9f;
+        for (int k = 0; k < 3; ++k) {
+            out[i].n[k] = ok ? (int32_t)lrintf(planes[i][k] * 16384.f) : 0;
+            out[i].at[k] = (uint8_t)(out[i].n[k] > 0 ? k + 3 : k);
+        }
+        out[i].d = ok ? (int32_t)d : 0;
+    }
+}
+
 void bg3_expand_colors(const uint8_t *f, const Bg3Segment *sg, const uint8_t *pal, uint8_t *out)
+{
+    bg3_expand_colors_part(f, sg, pal, out, 0, sg->num_verts);
+}
+
+void bg3_expand_colors_part(const uint8_t *f, const Bg3Segment *sg, const uint8_t *pal, uint8_t *out,
+                            uint32_t first, uint32_t end)
 {
     const uint16_t *ci = BG3_AT(f, uint16_t, sg->color_index);
     if (!sg->base_rgb) {
         uint32_t *o = (uint32_t *)(void *)out;
         const uint32_t *p = (const uint32_t *)(const void *)pal;
-        for (uint32_t v = 0; v < sg->num_verts; ++v) o[v] = p[ci[v]];
+        for (uint32_t v = first; v < end; ++v) o[v] = p[ci[v]];
         return;
     }
     const uint8_t *b = BG3_AT(f, uint8_t, sg->base_rgb);
-    for (uint32_t v = 0; v < sg->num_verts; ++v) {
+    for (uint32_t v = first; v < end; ++v) {
         const uint8_t *c = pal + 4u * ci[v];
         for (int ch = 0; ch < 3; ++ch) {
             const uint32_t x = ((uint32_t)b[4u * v + ch] * c[ch] * 2u + 127u) / 255u;

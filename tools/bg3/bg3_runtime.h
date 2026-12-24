@@ -94,6 +94,9 @@ void bg3_tod_blend(const uint8_t *tod, uint32_t colors, const int32_t itimes[4][
  *    so that with the combiner's doubling it equals OpenGOAL's
  *    base/255 * tod/255 * 4 (shrub.vert). */
 void bg3_expand_colors(const uint8_t *file, const Bg3Segment *sg, const uint8_t *pal, uint8_t *out);
+/* The same for vertices first to end - 1 alone. */
+void bg3_expand_colors_part(const uint8_t *file, const Bg3Segment *sg, const uint8_t *pal, uint8_t *out,
+                            uint32_t first, uint32_t end);
 
 /* Same culling for the port's own view: planes[i] = (a, b, c, d) with
  * a unit normal, in meters, a point p being inside when a*x+b*y+c*z+d >= 0.
@@ -106,6 +109,38 @@ void bg3_cull_nodes_planes(const uint8_t *file, const Bg3Tree *t, const float pl
  * out) for a right-handed view matrix looking down -z, given its third row
  * (x, y, z, w) in meters. */
 float bg3_view_dist(const float mv_row2[4], const float sphere_game[4]);
+
+/* Finer pieces of a draw's triangle runs, so that triangles wholly outside
+ * the view are not sent to the GPU (they give no pixel). A run is cut, in
+ * its own order, into pieces of up to 128 steps (a triangle of a list, or
+ * two of a strip), each with the box around its triangles in 1/8 m, rounded
+ * outwards. always: a corner lies past the box's range (+-4096 m), the piece
+ * is never left out. A piece of a strip that is not followed by the next one
+ * takes the two indices after it as well, if its run has them. */
+#define BG3_CLUSTER_MAX_STEPS 128u
+#define BG3_CLUSTER_MIN_STEPS 12u
+typedef struct {
+    int16_t box[6];             /* low x y z, high x y z */
+    uint16_t first_vert, last_vert; /* the lowest and highest it uses */
+    uint8_t num_steps, always;
+} Bg3Cluster;
+/* Writes the pieces of a run of inds indices at ix, of strips or a list;
+ * returns how many. out has room for inds / step / BG3_CLUSTER_MIN_STEPS + 1. */
+uint32_t bg3_cluster_run(const Bg3Vertex *v, const uint16_t *ix, uint32_t inds, int strips, Bg3Cluster *out);
+/* The view planes (bg3_planes_from_clip) for bg3_cluster_visible, moved
+ * outwards by half a meter, which is more than the whole-number test can be
+ * wrong by. */
+typedef struct { int32_t n[3], d; uint8_t at[3]; } Bg3ClusterPlane;
+void bg3_cluster_planes(const float planes[4][4], Bg3ClusterPlane out[4]);
+/* 0: every triangle of the piece is outside one plane. */
+static inline int bg3_cluster_visible(const Bg3Cluster *c, const Bg3ClusterPlane p[4])
+{
+    if (c->always) return 1;
+    for (int i = 0; i < 4; ++i)
+        if (p[i].n[0] * c->box[p[i].at[0]] + p[i].n[1] * c->box[p[i].at[1]] +
+            p[i].n[2] * c->box[p[i].at[2]] + p[i].d < 0) return 0;
+    return 1;
+}
 
 /* ---- the game's merc draw request -----------------------------------------
  * With PC_PORT, the game's draw-bones calls pc-merc-draw-request (bones.gc),

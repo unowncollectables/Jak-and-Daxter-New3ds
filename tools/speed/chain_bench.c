@@ -9,7 +9,11 @@ __attribute__((noinline)) void roi_end(void) { __asm__ volatile(""); }
 #include <stdio.h>
 #include <stdlib.h>
 #include "gs_ps2.h"
+#include "texview_gs.h"
 #include "ocean_chain.h"
+#if defined(JAK_OCEAN_TEX_GPU) && JAK_OCEAN_TEX_GPU
+#include "otex_gpu.h"
+#endif
 
 uint8_t* gk_ee_base;
 void gk_logf(const char* fmt, ...) { (void)fmt; }
@@ -59,8 +63,11 @@ int main(int argc, char** argv)
 	const int frames = argc > 2 ? atoi(argv[2]) : 1;
 	gk_ee_base = oc_ee;
 	uint8_t* vr = gs_vram();
-	for (uint32_t i = 0; i < 16384u; i++) vr[OC_ENV_TBP * 256u + i] = (uint8_t)(i * 31u + (i >> 5));
-	for (uint32_t i = 0; i < 1024u; i++) vr[OC_ENV_CBP * 256u + i] = (uint8_t)(i * 7u);
+	/* the ocean's source texture: ripples a few texels wide through a palette */
+	for (uint32_t y = 0; y < 64u; y++)
+		for (uint32_t x = 0; x < 64u; x++)
+			vr[OC_ENV_TBP * 256u + gs_addr8(x, y, 128)] = (uint8_t)(128.f + 70.f * sinf((float)x * 0.39f) * cosf((float)y * 0.29f) + (float)((x * 7u + y * 13u) & 31u));
+	for (uint32_t i = 0; i < 1024u; i++) vr[OC_ENV_CBP * 256u + i] = (uint8_t)((i >> 2) * (1u + (i & 3u)) / 4u + 8u);
 	gs_set_ocean_hook(hook);
 	gs_set_display_fbp(0x80);
 	gs_set_display_reset(511ull << 16 | 223ull << 48, (1936ull * 16u) << 32 | (1792u * 16u), 0x80ull | (8ull << 16),
@@ -74,6 +81,18 @@ int main(int argc, char** argv)
 		else for (int t = 0; k == 1 && t < 2; t++) gs_ocean_tex_checked(); /* the renderer took the pictures */
 		gs_frame_submit(oc_ee, OC_EE_SIZE, c, &out);
 		if (k >= 2) roi_end();
+#if defined(JAK_OCEAN_TEX_GPU) && JAK_OCEAN_TEX_GPU
+		gs_otex_gpu cg;
+		if (k == 0 && gs_ocean_tex_gpu(0, &cg) && cg.check)
+			for (int m = 0; m < 6; m++)
+			{
+				static const float shift[6] = {0.f, 0.5f, 0.f, 0.5f, 0.49609375f, 0.484375f};
+				double d[4];
+				oc_gpu_compare(&cg, shift[m], m < 2 ? 1.f : 2.f, d);
+				printf("sea texture, GPU against GS: window moved %.4f, alpha x%d: mean difference r %.3f g %.3f b %.3f a %.3f\n",
+				       (double)shift[m], m < 2 ? 1 : 2, d[0], d[1], d[2], d[3]);
+			}
+#endif
 		if (k < 4)
 			printf("frame %d: mid tiles %lu (envmap %lu) seams %lu near %lu; screen tris %lu states %lu dropped %lu; "
 			       "texture tris %lu; kicks %lu bad %lu unknown %lu; qw %lu\n", k, (unsigned long)oc_mid_tiles,
