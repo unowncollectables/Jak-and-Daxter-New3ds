@@ -4,6 +4,7 @@ extern void gk_source_training_native_draw_hook(void);
 extern uint32_t gk_source_scope_beach_actor_births(uint32_t level);
 #if JAK_LEVEL_ACTORS
 extern uint32_t gk_source_take_refused_births(void);
+extern void gk_source_watch_step(void);
 #endif
 static uint32_t source_training_draw_hook_level(void)
 {
@@ -790,6 +791,9 @@ uint32_t source_training_native_draw_hook(uint32_t pp,uint32_t symtab)
 #endif
     source_log_pickups();
     (void)gk_call1((const void *)(uintptr_t)(uint32_t)(ee+actors),gk_ee_base,pp,symtab,group);
+#if JAK_LEVEL_ACTORS
+    gk_source_watch_step();
+#endif
     if(slot)source_training_end_feedback(slot,sample);
     if(beach)(void)gk_source_scope_beach_actor_births(scope);
     if(compact&&compact!=GK_SYMTAB_OFF)gk_set_sym_value("*compact-actors*",compact);

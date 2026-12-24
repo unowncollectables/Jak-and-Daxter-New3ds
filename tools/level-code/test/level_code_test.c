@@ -23,8 +23,13 @@ extern void (*gk_log_sink)(const char*);
 extern char skeleton_init[] __asm__("gkfn__x28method_x20initialize_skeleton_x20process_drawable_x29");
 static const char* where = "boot";
 
+static int settled;
+extern uint32_t gk_source_training_valid_actor(uint32_t kind, uint32_t proc, uint32_t entity);
+extern void gk_source_watch_step(void);
+
 static void sink(const char* l)
 {
+	if (strstr(l, "SOURCE level actor settled")) { settled++; fputs(l, stdout); }
 	if (!strncmp(l, "LEVELCODE", 9) && !strstr(l, " ran")) fputs(l, stdout);
 	if (strstr(l, "BADTYPE") || strstr(l, "space full")) printf("%s: %s", where, l);
 }
@@ -93,7 +98,13 @@ static int birth(uint32_t type, const char* name, uint32_t at)
 		 * port instead of valid? */
 		gk_set_sym_value("valid?", (uint32_t)(uintptr_t)yes - (uint32_t)(uintptr_t)gk_ee_base);
 		gk_call1(gk_ee_base + gk_func_value("(method birth! entity-actor)"), gk_ee_base, 0, GK_SYMTAB_OFF, ent);
-		_exit(W(link + 12) == GK_SYMTAB_OFF || !W(link + 12) ? 1 : 0);
+		const uint32_t p = W(link + 12);
+		if (p == GK_SYMTAB_OFF || !p) _exit(1);
+		/* the port's own birth check takes it, and looks at it again later */
+		if (gk_source_training_valid_actor(type, p, ent) != 1) _exit(5);
+		for (int i = 0; i < 100; i++) gk_source_watch_step();
+		fflush(stdout);
+		_exit(settled == 1 ? 0 : 6);
 	}
 	int st = 0;
 	waitpid(child, &st, 0);
