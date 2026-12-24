@@ -16,6 +16,23 @@ top of the last:
 
 | `ec66968` | music and pickups `22c548f` | the option menu: the language picked there for text and cutscene voices, saves with the console's date and time, and every menu page on the bottom screen in every level (all on in every build); `JAK_PS2_MENU` (off): the menu drawn by the PS2 game's own handlers, with `Aspect ratio` and `Center screen` that work | `MENU` lines; see `PICKUPS-MUSIC-RUN.md` |
 
+**Run 9: the one full build, and a short check only** (Nathan, Dec 24: one build, and no play-through). In
+`E:\jak-64966-run9`, reusing run 8's tools, harness and level files from `E:\jak-64966-run8`:
+1. Check out the head of `claude/jak-whole-game-renderer` named in the message that sent this.
+2. `tools/mips2c-gk/check.sh`: the mips2c library again (the sky changed it).
+3. `tools/level-code/make-level-code.sh`, then copy `LEVELS-WIDE.GKM` (and `LEVELS.GKM`) to the card's `jak3ds` folder.
+4. `SLICE=<source-64966/source> WORK=<the same WORK> sh tools/wide-args/make-slice.sh`: `gkslice-wide.s` again (after step 3,
+   from the same WORK).
+5. In `source-64966`: `sh build.sh` with FULL's switches (the list below). One build only.
+6. Package it as a CIA the same way as the 64965 CIA (`E:\jak-64965-pr15-8edc88b-package`: same makerom step, rsf and title
+   ID), and write the CIA's SHA-1 beside it.
+7. Card files: run 8's `.bg3` set (made with `FREE_MB` unset; it loads with `JAK_ARENA_HEAP`, a few more textures compressed
+   than need be), `LEVELS-WIDE.GKM`, and the scene files `str_files.py` copied, on top of the run 7 SD set.
+8. One short Azahar check: it starts to the title; New Game reaches Geyser Rock; Sandover, the Beach and Jungle load (from run 7's
+   saves for those places, not by playing there); nothing crashes. Bring back only: whether each of those happened, any crash with
+   the last log lines before it, and every line with `REFUSED`, `rejected`, `STACK-OOM`, `FAILED` or `cannot run`. Nothing else is
+   tested or measured.
+
 **From run 8 on: one full build per run** (Nathan, Dec 24: "Yes, one full build"). Each run builds FULL first, with every
 switch that a separate build below tests, and tests it everywhere the table's rows say. A separate build is made only when FULL
 shows a fault, to find which switch causes it: FULL without that switch, then the row's own build.
