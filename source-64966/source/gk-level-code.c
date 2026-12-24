@@ -12,7 +12,17 @@
 #include "gklite.h"
 #include "gk-level-code.h"
 
-#define LC_VERSION 1u
+#define LC_VERSION 2u
+/* The two kinds of file (make-level-code.sh): the engine code and the levels'
+ * have to be compiled the same way, or a process's number or an object's
+ * property is lost in half of the calls. A file of the other kind is refused. */
+#if defined(JAK_WIDE_ARGS) && JAK_WIDE_ARGS
+#define LC_WIDE 1u
+#define LC_FILE "LEVELS-WIDE.GKM"
+#else
+#define LC_WIDE 0u
+#define LC_FILE "LEVELS.GKM"
+#endif
 #define LC_USE_ONLY 0x8000u
 
 typedef struct { char name[48]; uint32_t offset, size, body, types; } lc_entry;
@@ -78,21 +88,27 @@ static uint32_t lc_host(uint32_t i)
 
 static int lc_open(void)
 {
-	static const char* const paths[] = { "sdmc:/jak3ds/LEVELS.GKM", "jak3ds-gate/LEVELS.GKM" };
+	static const char* const paths[] = { "sdmc:/jak3ds/" LC_FILE, "jak3ds-gate/" LC_FILE };
 	uint32_t head[4];
 	if (lc_state) return lc_state > 0;
 	lc_state = -1;
 	for (unsigned i = 0; i < 2 && !lc_file; i++) lc_file = fopen(paths[i], "rb");
 	if (!lc_file)
 	{
-		gk_logf("LEVELCODE LEVELS.GKM missing: the levels' own villagers, enemies and scenery cannot appear");
+		gk_logf("LEVELCODE REFUSED: " LC_FILE " is missing: the levels' own villagers, enemies and scenery cannot appear");
 		return 0;
 	}
-	if (fread(head, 1, 16, lc_file) != 16 || memcmp(head, "GKLC", 4) || head[1] != LC_VERSION ||
-	    !head[2] || head[2] > 1024u || !(lc_dir = malloc(head[2] * sizeof(lc_entry))) ||
+	const int read = fread(head, 1, 16, lc_file) == 16 && !memcmp(head, "GKLC", 4) && head[1] == LC_VERSION;
+	if (!read || head[3] != LC_WIDE || !head[2] || head[2] > 1024u || !(lc_dir = malloc(head[2] * sizeof(lc_entry))) ||
 	    fread(lc_dir, sizeof(lc_entry), head[2], lc_file) != head[2])
 	{
-		gk_logf("LEVELCODE LEVELS.GKM refused: not a version %u file", LC_VERSION);
+		if (read && head[3] != LC_WIDE)
+			gk_logf("LEVELCODE REFUSED: " LC_FILE " was compiled %s the wide-argument repair and this build's "
+			        "engine code %s it: put the matching file on the card", head[3] ? "with" : "without",
+			        LC_WIDE ? "with" : "without");
+		else
+			gk_logf("LEVELCODE REFUSED: " LC_FILE " is not a whole version %u file: make it again with "
+			        "tools/level-code/make-level-code.sh", LC_VERSION);
 		free(lc_dir);
 		lc_dir = NULL;
 		fclose(lc_file);
@@ -103,7 +119,7 @@ static int lc_open(void)
 	for (uint32_t i = 0; i < lc_count; i++) lc_dir[i].name[47] = 0;
 	lc_state = 1;
 	lc_kernel_functions();
-	gk_logf("LEVELCODE LEVELS.GKM objects=%lu", (unsigned long)lc_count);
+	gk_logf("LEVELCODE " LC_FILE " objects=%lu wide=%u", (unsigned long)lc_count, LC_WIDE);
 	return 1;
 }
 

@@ -103,6 +103,15 @@ static int birth(uint32_t type, const char* name, uint32_t at)
 		/* the port's own birth check takes it, and looks at it again later */
 		if (gk_source_training_valid_actor(type, p, ent) != 1) _exit(5);
 		for (int i = 0; i < 100; i++) gk_source_watch_step();
+		/* a level function (babak-with-cannon) that is handed a handle: with
+		 * the wide-argument repair it finds the process, without it is lost */
+		const uint32_t find = W(gk_dgo_symbol("handle->process-safe"));
+		if (find)
+		{
+			const uint32_t got = gk_call1(gk_ee_base + find, gk_ee_base, p, GK_SYMTAB_OFF, W(p + 20));
+			printf("handle->process-safe %s\n", got == p ? "finds the process" : "finds nothing");
+			if ((got == p) != (JAK_WIDE_ARGS != 0)) _exit(7);
+		}
 		fflush(stdout);
 		_exit(settled == 1 ? 0 : 6);
 	}

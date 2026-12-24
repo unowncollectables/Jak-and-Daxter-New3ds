@@ -3,6 +3,8 @@
 #   SLICE=<folder with gkslice.s, gkmanifest.h and the other owner-local
 #          headers> LEVELS=<LEVELS.GKM> META=<the .meta files of
 #          make-level-code.sh, $WORK/run.*/obj> CTRU=<libctru> C3D=<citro3d>
+#   (WIDE=1: the other kind, with gkslice-wide.s, LEVELS-WIDE.GKM and its .meta
+#   files in run.*/obj-wide; use another WORK for it)
 #   JAK=<the jak-project checkout> OBJECTS=<output of level_objects.py> WORK=<scratch folder> sh check.sh
 # Needs arm-linux-gnueabihf-gcc and qemu-arm-static. Every level's own object
 # list is run by itself, then all 183 files together.
@@ -10,17 +12,21 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 src="$here/../../../source-64966/source"
 W=${WORK:-/tmp/level-code-test}
+WIDE=${WIDE:-0}
 mkdir -p "$W/src/sys" "$W/obj" "$W/jak3ds-gate"
 cp -u "$src"/*.c "$src"/*.h "$src"/*.inc "$src"/*.s "$W/src/"
-cp -p "$SLICE"/*.h "$SLICE"/gkslice.s "$W/src/" # over the tree's own
+cp -p "$SLICE"/*.h "$W/src/" # over the tree's own
+rm -f "$W/src/gkslice-wide.s"
+if [ "$WIDE" = 1 ]; then slice=gkslice-wide.s gkm=LEVELS-WIDE.GKM; else slice=gkslice.s gkm=LEVELS.GKM; fi
+cp -p "$SLICE/$slice" "$W/src/gkslice.s"
 echo 'typedef int _LOCK_T; typedef int _LOCK_RECURSIVE_T;' > "$W/src/sys/lock.h"
-cp -u "$LEVELS" "$W/jak3ds-gate/LEVELS.GKM"
+cp -u "$LEVELS" "$W/jak3ds-gate/$gkm"
 F="-marm -march=armv6k -mfpu=vfpv2 -mfloat-abi=hard -O1 -w -fno-pie -std=gnu2x -ffp-contract=off"
-D="-DJAK_WITNESS=0 -DJAK_WITNESS_NET=0 -DJAK_PACKAGE_BUILD=64966 -DJAK_LEVEL_CODE=1 -DJAK_ONE_SYMBOL=1 -DJAK_LEVEL_ACTORS=1 -DJAK_JOINT_MATH=1"
+D="-DJAK_WITNESS=0 -DJAK_WITNESS_NET=0 -DJAK_PACKAGE_BUILD=64966 -DJAK_LEVEL_CODE=1 -DJAK_ONE_SYMBOL=1 -DJAK_LEVEL_ACTORS=1 -DJAK_JOINT_MATH=1 -DJAK_WIDE_ARGS=$WIDE"
 export F D W CTRU C3D
 cd "$W"
 # the engine's side only: nothing that draws or plays
-ls src/*.c | grep -vE "/(main|bg3_runtime|gk-native-music|gk-native-music-core|gk-cinema-voice|gk-native-gameplay-audio|bottomui|texcache|foreground-cache|gmath)\.c" |
+ls src/*.c | grep -vE "/(main|bg3_runtime|gk-native-music|gk-native-music-core|gk-native-sfx|gk-native-sfx-core|gk-cinema-voice|gk-native-gameplay-audio|bottomui|texcache|foreground-cache|gmath)\.c" |
 xargs -P4 -I{} sh -c 'o=obj/$(basename {} .c).o; [ $o -nt {} ] || arm-linux-gnueabihf-gcc $F $D -c -Isrc -I$CTRU/include -I$C3D/include -o $o {}'
 for s in src/*.s; do
   o=obj/$(basename "$s").o
@@ -49,5 +55,13 @@ for g in tra vi1 bea jun jub mis fic vi2 rol sun swa ogr vi3 mai rob dar sno lav
   one "$g" "$(echo $list)"
 done
 one all "$(awk '{print $1}' "$OBJECTS" | tr '\n' ' ')"
+# the other kind of file must be refused, not run
+other=0; [ "$WIDE" = 1 ] || other=1
+printf "\\$(printf %03o $other)" | dd of="$W/jak3ds-gate/$gkm" bs=1 seek=12 conv=notrunc 2>/dev/null
+timeout 60 qemu-arm-static ./test.elf types.jub $(awk '{print $1}' "$OBJECTS" | tail -3) > log.other 2>&1 || true
+rm -f "$W/jak3ds-gate/$gkm"
+if grep -q "REFUSED: $gkm was compiled" log.other && grep -q "^linked 0 " log.other; then
+  echo "the other kind of $gkm: refused"
+else echo "the other kind of $gkm was not refused"; rc=1; fi
 [ $rc = 0 ] && echo "level code: PASS" || echo "level code: FAIL"
 exit $rc

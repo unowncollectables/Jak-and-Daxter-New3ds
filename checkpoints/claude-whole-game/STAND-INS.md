@@ -304,10 +304,11 @@ Branch `claude/jak-whole-game-renderer`, tree `source-64966`, tools in
   half of a 64-bit value, so a process given to a function or a state was
   lost, and an object's setting could be read as nonsense. Repaired in the
   compiler (`../../tools/wide-args`): 40 engine functions with `JAK_WIDE_ARGS`
-  (off until it has been run) and the levels' own code in every new
-  `LEVELS.GKM`. Tested on the game's own code under qemu, never in the
+  (off until it has been run) and the levels' own code in
+  `LEVELS-WIDE.GKM`, which such a build takes. Tested on the game's own code under qemu, never in the
   emulator. The one-by-one repairs before it stay in place and do no harm.
-- Level code (Dec 23): about 37 of 530 level types are compiled in.
+- Level code (Dec 23): all 482 level types load with their levels under
+  `JAK_LEVEL_CODE` (`LEVEL-CODE-RUN.md`), off until seen up close.
 - Enemies are still open.
 
 ## What each remaining renderer needs (Dec 22)
