@@ -1332,6 +1332,33 @@ static int dgorpc_stage(uint32_t idx, uint32_t dest)
 	return rc;
 }
 
+/* An object is read whole where the game says: into one of its two 2 MiB
+ * buffers, or, the last one, at the end of the level heap's data. The game
+ * took both buffers from the heap's top, so the heap ends 2 MiB above the
+ * higher one. A read that would pass that is not made: run 13 read Misty's
+ * last object 67,872 bytes into Sandover's code. The load is told it was
+ * aborted, as the PS2's overlord tells it of a failed read. */
+static int dgorpc_fits(uint32_t idx, uint32_t dest, int last)
+{
+	const uint32_t bytes = 64u + dgorpc.size[idx];
+	const uint32_t top = (dgorpc.b1 > dgorpc.b2 ? dgorpc.b1 : dgorpc.b2) + 0x200000u;
+	const uint32_t end = last ? top : dest + 0x200000u;
+	if (dest && dest <= end && bytes <= end - dest) return 1;
+	gk_logf("DGORPC %s object %lu/%lu (%lu bytes) DOES NOT FIT: it would end at 0x%lx, %s ends at 0x%lx, %lu bytes over; "
+	        "not read, the load stops here",
+	        dgorpc.name, (unsigned long)(idx + 1), (unsigned long)dgorpc.nobj, (unsigned long)bytes,
+	        (unsigned long)(dest + bytes), last ? "the level heap" : "its load buffer", (unsigned long)end,
+	        (unsigned long)(dest + bytes - end));
+	return 0;
+}
+static void dgorpc_refuse(uint32_t msg)
+{
+	dgorpc.active = 0;
+	if (dgorpc.file) { fclose(dgorpc.file); dgorpc.file = NULL; }
+	*(uint16_t*)(gk_ee_base + msg + 2) = 3u; /* aborted */
+	ee_wr32(msg + 4, 0);
+}
+
 static void dgorpc_respond(uint32_t msg, uint32_t idx, uint32_t dest)
 {
 	uint16_t result = (idx + 1 >= dgorpc.nobj) ? 0u /* done */ : 2u /* more */;
@@ -2225,6 +2252,9 @@ if (port == 0 && playstr.active)
 		}
 		dgorpc.file = f;
         dgorpc.file_size=(uint32_t)fsz;
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+		gk_level_code_dgo(name); /* a level heap that starts this DGO gives its code room back */
+#endif
 		dgorpc.nobj = nobj;
 		dgorpc.active = 1;
 		gk_logf("DGORPC begin %s objs=%lu b1=0x%lx b2=0x%lx bt=0x%lx",
@@ -2236,6 +2266,7 @@ if (port == 0 && playstr.active)
 			ee_wr32(msg + 4, 0);
 			return 0;
 		}
+		if (!dgorpc_fits(0, dgorpc.b1, nobj == 1)) { dgorpc_refuse(msg); return 0; }
 		dgorpc_stage(0, dgorpc.b1);
 		dgorpc_respond(msg, 0, dgorpc.b1);
 		dgorpc.next = 1;
@@ -2257,6 +2288,7 @@ if (port == 0 && playstr.active)
 		uint32_t idx = dgorpc.next;
 		int last = (idx + 1 >= dgorpc.nobj);
 		uint32_t dest = last ? dgorpc.bt : ((idx & 1) ? dgorpc.b2 : dgorpc.b1);
+		if (!dgorpc_fits(idx, dest, last)) { dgorpc_refuse(msg); return 0; }
         if(last&&async_&&source_vi1_begin(msg,idx,dest))return 0;
 		dgorpc_stage(idx, dest);
 		dgorpc_respond(msg, idx, dest);

@@ -224,6 +224,10 @@ static unsigned watch_n, watch_told;
 static char watch_last[80];
 void gk_engine_symbols_watch(const char* when)
 {
+#if !JAK_LEVEL_CODE_WATCH
+	(void)0;
+	return;
+#endif
 	if (!gk_ee_base) return;
 	const uintptr_t base = (uintptr_t)gk_ee_base;
 	if (!watch_n)
@@ -271,6 +275,10 @@ static uint32_t quick_cell[2], quick_was[2];
 static unsigned quick_told;
 static void gk_engine_symbols_quick(uint32_t proc, uint32_t pid)
 {
+#if !JAK_LEVEL_CODE_WATCH
+	(void)0;
+	return;
+#endif
 	if (!quick_cell[0])
 	{
 		static const char* const names[2] = { "joint-control-channel-group-eval!", "num-func-seek!" };

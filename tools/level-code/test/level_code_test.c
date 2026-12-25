@@ -73,6 +73,11 @@ static int link_all(int n, char** names, uint32_t* used, int* linked)
 	uint32_t cur = HEAP;
 	int bad = 0;
 	*linked = 0;
+	/* each round is a new load of the level, as a DGO's start tells the loader */
+	static unsigned round;
+	char dgo[16];
+	snprintf(dgo, sizeof dgo, "test%u.DGO", ++round);
+	gk_level_code_dgo(dgo);
 	for (int i = 0; i < n; i++)
 	{
 		where = names[i];
@@ -186,7 +191,13 @@ int main(int argc, char** argv)
 			continue;
 		}
 		const uint32_t init = W(t + 16 + 4 * 11);
-		if (!is_a(t, draws) || init < HEAP || init >= HEAP + ROOM) continue;
+		/* the levels' code: in the level heap, or in its own room (JAK_ARENA_HEAP) */
+#ifdef GK_LEVEL_CODE_REGION_OFF
+		const int placed = init >= GK_LEVEL_CODE_REGION_OFF && init < GK_LEVEL_CODE_OFF;
+#else
+		const int placed = init >= HEAP && init < HEAP + ROOM;
+#endif
+		if (!is_a(t, draws) || !placed) continue;
 		actors++;
 		if (W(init - 4) != function)
 		{

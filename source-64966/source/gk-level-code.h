@@ -12,6 +12,11 @@
  * by symbol and type name, its types made, its top level run. */
 #ifndef GK_LEVEL_CODE_H
 #define GK_LEVEL_CODE_H
+/* The watches of runs 11 to 13 (engine symbols, placed code, reads landing on
+ * it): off unless asked for, as they cost time every frame. */
+#ifndef JAK_LEVEL_CODE_WATCH
+#define JAK_LEVEL_CODE_WATCH 0
+#endif
 #include <stdint.h>
 
 /* Links object `name` at *current (moved past it), below `ceiling`.
@@ -35,4 +40,7 @@ void gk_engine_symbols_watch(const char* when);
  * on it. Both only look. */
 void gk_level_code_watch(const char* last, const char* when);
 void gk_level_code_landing(uint32_t at, uint32_t bytes, const char* what);
+/* gklite_dgo.c: the DGO whose objects are being linked, so that a level heap
+ * that starts a new level gives its code room back. */
+void gk_level_code_dgo(const char* dgo);
 #endif

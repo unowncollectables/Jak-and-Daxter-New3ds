@@ -226,6 +226,39 @@ static int lc_ready(uint32_t at)
 	return 1;
 }
 
+/* With JAK_ARENA_HEAP the code goes to its own room (gklite.h), one part for
+ * each of the game's two level heaps, told apart by where the heap ends. A
+ * part starts over when its heap starts a new level: another DGO, or the
+ * heap's end of data below where it was. */
+#if defined(GK_LEVEL_CODE_REGION_OFF)
+#define LC_OWN_ROOM 1
+typedef struct { uint32_t heap_end, last_current, used; char dgo[32]; } lc_slot;
+static lc_slot lc_slots[2];
+static char lc_dgo_now[32];
+void gk_level_code_dgo(const char* dgo) { snprintf(lc_dgo_now, sizeof lc_dgo_now, "%s", dgo ? dgo : ""); }
+static lc_slot* lc_slot_for(uint32_t heap_end, uint32_t current)
+{
+	lc_slot* s = NULL;
+	for (unsigned i = 0; i < 2 && !s; i++) if (lc_slots[i].heap_end == heap_end) s = &lc_slots[i];
+	for (unsigned i = 0; i < 2 && !s; i++) if (!lc_slots[i].heap_end) { s = &lc_slots[i]; s->heap_end = heap_end; s->dgo[0] = 1; }
+	if (!s)
+	{
+		gk_logf("LEVELCODE: a third level heap (ending at 0x%lx); the game has two", (unsigned long)heap_end);
+		return NULL;
+	}
+	if (strcmp(s->dgo, lc_dgo_now) || current < s->last_current)
+	{
+		s->used = 0;
+		snprintf(s->dgo, sizeof s->dgo, "%s", lc_dgo_now);
+	}
+	s->last_current = current;
+	return s;
+}
+#else
+#define LC_OWN_ROOM 0
+void gk_level_code_dgo(const char* dgo) { (void)dgo; }
+#endif
+
 /* Run 12's New Game: Sandover's evil plant read two engine symbols as 0 while
  * the symbols held their functions just before. Either they were emptied
  * inside a frame, or this copy of its code reads other cells because its
@@ -242,6 +275,10 @@ static void lc_watch_drop(unsigned i)
 }
 static void lc_watch_add(const char* name, uint32_t at, uint32_t bytes)
 {
+#if !JAK_LEVEL_CODE_WATCH
+	(void)0;
+	return;
+#endif
 	for (unsigned i = 0; i < lc_watch_n;) /* a level's code that is gone: its heap holds a new level */
 		if (at < lc_watch[i].at + lc_watch[i].bytes && lc_watch[i].at < at + bytes) lc_watch_drop(i); else i++;
 	if (lc_watch_n == LC_WATCH_MAX || !bytes) return;
@@ -255,6 +292,10 @@ static void lc_watch_add(const char* name, uint32_t at, uint32_t bytes)
 }
 void gk_level_code_watch(const char* last, const char* when)
 {
+#if !JAK_LEVEL_CODE_WATCH
+	(void)0;
+	return;
+#endif
 	for (unsigned i = 0; i < lc_watch_n;)
 	{
 		const uint32_t* w = (const uint32_t*)(gk_ee_base + lc_watch[i].at);
@@ -275,6 +316,10 @@ void gk_level_code_watch(const char* last, const char* when)
 }
 void gk_level_code_landing(uint32_t at, uint32_t bytes, const char* what)
 {
+#if !JAK_LEVEL_CODE_WATCH
+	(void)0;
+	return;
+#endif
 	for (unsigned i = 0; i < lc_watch_n;)
 	{
 		if (at < lc_watch[i].at + lc_watch[i].bytes && lc_watch[i].at < at + bytes)
@@ -325,9 +370,23 @@ int gk_level_code_link(const char* name, uint32_t* current, uint32_t ceiling)
 
 		/* the PS2 linker aligns code objects to 16; functions and static
 		 * basics count on it */
+#if LC_OWN_ROOM
+		lc_slot* const slot = lc_slot_for(ceiling, *current);
+		why = "its level's code room";
+		if (!slot) goto fail;
+		const uint32_t room = GK_LEVEL_CODE_REGION_OFF + (uint32_t)(slot - lc_slots) * GK_LEVEL_CODE_SLOT;
+		const uint32_t at = (room + slot->used + 15u) & ~15u;
+		if (!held && at + h->body > room + GK_LEVEL_CODE_SLOT)
+		{
+			gk_logf("LEVELCODE %s does not fit its level's code room: %lu bytes used of %lu, it needs %lu", name,
+			        (unsigned long)slot->used, (unsigned long)GK_LEVEL_CODE_SLOT, (unsigned long)h->body);
+			goto fail;
+		}
+#else
 		const uint32_t at = (*current + 15u) & ~15u;
 		why = "level heap";
 		if (!held && (at < *current || at + h->body > ceiling || at + h->body > GK_EE_SIZE)) goto fail;
+#endif
 		why = "permission to run loaded code";
 		if (!held && (at < LC_SPAN_FROM || at + h->body > LC_SPAN_TO || !lc_ready(at))) goto fail;
 
@@ -400,7 +459,11 @@ int gk_level_code_link(const char* name, uint32_t* current, uint32_t ceiling)
 		if (lc_sync(at, body_bytes)) goto fail;
 		free(cells);
 		free(buf);
+#if LC_OWN_ROOM
+		slot->used = at + body_bytes - room; /* the level heap keeps its room for the game's data */
+#else
 		*current = at + body_bytes;
+#endif
 		{
 			char when[64];
 			snprintf(when, sizeof when, "linking level code %s", name);
@@ -408,9 +471,9 @@ int gk_level_code_link(const char* name, uint32_t* current, uint32_t ceiling)
 			gk_call1((const void*)(gk_ee_base + top), gk_ee_base, 0, GK_SYMTAB_OFF, 0);
 			snprintf(when, sizeof when, "level code %s's top level", name);
 			gk_engine_symbols_watch(when);
-			lc_watch_add(name, at, 4u * h->top);
+			lc_watch_add(name, at, top - at); /* its code, up to its top level */
 			/* the two symbol offsets the evil plant's idle code loads (runs 10 to 12) */
-			if (!strcmp(name, "village-obs") && h->body > 0x16b8u)
+			if (!strcmp(name, "village-obs") && body_bytes > 0x16b8u)
 				gk_logf("LEVELCODE village-obs words +0x16a4=0x%lx +0x16b4=0x%lx (symbol offsets of num-func-seek! "
 				        "and joint-control-channel-group-eval! are 0x%lx and 0x%lx)",
 				        (unsigned long)w[0x16a4u / 4u], (unsigned long)w[0x16b4u / 4u],

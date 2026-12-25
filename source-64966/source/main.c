@@ -13552,8 +13552,8 @@ void __wrap___system_allocateHeaps(void)
 #if defined(JAK_ARENA_HEAP) && JAK_ARENA_HEAP
 		if (hp >= (80u << 20))
 		{
-			hp -= GK_ARENA_HOLE_END - GK_ARENA_HOLE_OFF;
-			lin += GK_ARENA_HOLE_END - GK_ARENA_HOLE_OFF;
+			hp -= GK_ARENA_LINEAR_BYTES;
+			lin += GK_ARENA_LINEAR_BYTES;
 		}
 #endif
 		__ctru_heap_size = hp;

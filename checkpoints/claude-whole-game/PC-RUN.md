@@ -16,6 +16,20 @@ top of the last:
 
 | `ec66968` | music and pickups `22c548f` | the option menu: the language picked there for text and cutscene voices, saves with the console's date and time, and every menu page on the bottom screen in every level (all on in every build); `JAK_PS2_MENU` (off): the menu drawn by the PS2 game's own handlers, with `Aspect ratio` and `Center screen` that work | `MENU` lines; see `PICKUPS-MUSIC-RUN.md` |
 
+**Run 14: FULL with the New Game fix, a build for the New 3DS** (one build and the short check; no play-through). In
+`E:\jak-64966-run14`:
+1. Check out the head named in the message that sent this. Only C files changed since run 13 (`4c87fad`): keep run 9's
+   mips2c library, `LEVELS-WIDE.GKM`, `gkslice-wide.s` and card files as they are (`E:\jak-64966-run9\card\jak3ds`).
+2. In `source-64966`: `sh build.sh` with FULL's switches (below; `JAK_QA_PICKUPS` is not among them), package the CIA,
+   and write its SHA-1 beside it.
+3. The same short check. New Game should now reach Geyser Rock. In each log:
+   - `LEVELCODE loaded code runs`: copy the line (the emulator may say `executable=emulator`; on the console it must say `yes`).
+   - No `DOES NOT FIT` line (the new stop when a DGO object would pass its level heap) and no `does not fit its level's code room`.
+   - `LEVELCODE <name> place=` addresses now lie from 0x3ca0000 to 0x3de0000, not in the level heaps.
+4. If all five pass, put the CIA and `TEST-CARD-64966.md` (this folder) in `E:\jak-64966-run14\for-3ds\` for the owner.
+   If New Game still crashes, set `JAK_LEVEL_CODE_WATCH=1` beside FULL's switches for one more build and bring back its
+   `ENGINE SYMBOL` and `LEVELCODE` lines.
+
 **Run 13: FULL again, to settle the New Game crash** (one build and the short check; no play-through). In `E:\jak-64966-run13`:
 1. Check out the head named in the message that sent this. Only C files changed since run 12 (`edeff17`): keep run 9's
    mips2c library, `LEVELS-WIDE.GKM`, `gkslice-wide.s` and card files as they are.
