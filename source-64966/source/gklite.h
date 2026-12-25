@@ -29,6 +29,11 @@ extern unsigned char* gk_ee_base; /* Build 40: app-heap block, set by gk_init */
 #define GK_STR_LEN   0u /* string allocated-length (B77: +4) */
 #define GK_STR_CHARS 4u /* string data (B77: +8) */
 #define GK_SCRATCH_OFF    0x3FE0000u
+/* The game's two cutscene stream buffers (external-art-buffer): their base is
+ * baked into the slice (tools/rung3/b84-title-tests.gc). They lie 247 KiB
+ * apart, and str-load may read 255 KiB into either one. */
+#define GK_STR_BUF_OFF    0x3F60000u
+#define GK_STR_BUF_END    (GK_STR_BUF_OFF + 0x3DC00u + 0x3FC00u) /* 0x3FDD800 */
 #define GK_DRAM_STACK_OFF 0x3FF0000u
 #define GK_EE_SIZE (64u * 1024u * 1024u) /* Build 77: 64 MiB (B76 56, B75 32): global heap 40 MiB for the core globals + level heaps */
 
@@ -47,11 +52,17 @@ extern unsigned char* gk_ee_base; /* Build 40: app-heap block, set by gk_init */
  * symbols. The type objects move to the top of the DGO arena (nothing bakes
  * their address) with room for all of them, and symbols the first table has
  * no room for take a second one; every address the slice bakes in (r11, the
- * statics, symbol->string's delta) stays. */
-#define GK_LEVEL_CODE_OFF 0x3DE0000u
+ * statics, symbol->string's delta) stays.
+ * The second table's name pointers follow it at GK_SYMSTR_DELTA, and have to
+ * end below the stream buffers: with the table at 0x3DE0000 they lay at
+ * 0x3FCF000, inside the second buffer, and chunk 3 of SIHISB.STR (217,088
+ * bytes) wrote over the first 15,360 bytes of them. The next entity searched
+ * by name on Misty Island then read a tag's name through cutscene data (New
+ * Game's fault in lookup-tag-idx, runs 14 and 15). */
+#define GK_LEVEL_CODE_OFF 0x3D60000u
 #define GK_SYM2_OFF     GK_LEVEL_CODE_OFF
 #define GK_SYM2_END     (GK_SYM2_OFF + 0x10000u) /* 8,192 symbols */
-#define GK_TYPE_OFF     (GK_SYM2_END + 0x1000u)
+#define GK_TYPE_OFF     0x3DF1000u
 #define GK_TYPE_REGION  0xA5000u  /* 1,280 types */
 #define GK_SYM2_STR_OFF 0x119000u /* their names: where the types were */
 #define GK_SYM2_STR_END 0x189000u
@@ -63,7 +74,8 @@ extern unsigned char* gk_ee_base; /* Build 40: app-heap block, set by gk_init */
  * What the game loads into the arena is ART.CGO (3,132,112 bytes on the disc)
  * and COMMON.CGO (191,856), headers and link tables included; the arena keeps
  * 3,670,016. The end is where JAK_LEVEL_CODE's symbols start, with or without
- * that switch. */
+ * that switch: the C heap gives up 512 KiB so that their names clear the
+ * stream buffers. */
 #if defined(JAK_ARENA_HEAP) && JAK_ARENA_HEAP
 #define GK_ARENA_HOLE_OFF 0x3080000u
 /* The levels' own code stays in the game's level heaps, as on the PS2: the
@@ -73,7 +85,7 @@ extern unsigned char* gk_ee_base; /* Build 40: app-heap block, set by gk_init */
  * processes alive after its heap went to intro (run 14). Misty's overrun in
  * run 13 came from the link bridge throwing away the game's own heap rewind
  * after a texture page's near segment went to VRAM (gklite_dgo.c). */
-#define GK_ARENA_HOLE_END 0x3DE0000u
+#define GK_ARENA_HOLE_END 0x3D60000u
 /* What the switch moves from the app heap to the linear heap, for the level
  * files: the whole 13.4 MiB, also when the levels' code takes its room from
  * the hole. The C heap gives that room up (run 9 left 9.4 MB of it unused),

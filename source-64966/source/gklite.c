@@ -1705,10 +1705,12 @@ _Static_assert(GK_STATIC_OFF + GK_STATIC_REGION <= GK_TYPE_OFF, "statics overlap
 #if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
 _Static_assert(GK_STATIC_OFF + GK_STATIC_REGION <= GK_SYM2_STR_OFF && GK_SYM2_STR_END <= GK_COMMON_OFF, "level symbol names overlap");
 _Static_assert(GK_SYM2_END < GK_TYPE_OFF && GK_TYPE_OFF + GK_TYPE_REGION <= GK_SYM2_OFF + GK_SYMSTR_DELTA, "level symbols, types and name table overlap");
-_Static_assert(GK_SYM2_END + GK_SYMSTR_DELTA <= GK_SCRATCH_OFF, "level symbol names reach the scratchpad");
+_Static_assert(GK_SYM2_END + GK_SYMSTR_DELTA <= GK_STR_BUF_OFF, "level symbol names reach the cutscene stream buffers");
+_Static_assert(GK_TYPE_OFF + GK_TYPE_REGION <= GK_STR_BUF_OFF, "types reach the cutscene stream buffers");
 #else
 _Static_assert(GK_TYPE_OFF + GK_TYPE_REGION <= GK_COMMON_OFF, "types overlap common heap");
 #endif
+_Static_assert(GK_STR_BUF_END <= GK_SCRATCH_OFF, "the cutscene stream buffers reach the scratchpad");
 _Static_assert(GK_COMMON_OFF + GK_COMMON_SIZE <= GK_POOL_OFF, "common overlaps pools");
 _Static_assert(GK_COMMON_OFF + GK_COMMON_SIZE <= GK_SYMSTR_STR_OFF, "common overlaps symbol names");
 _Static_assert(GK_SYMTAB_END + GK_SYMSTR_DELTA <= GK_POOL_OFF, "symbol-name table overlaps pools");
@@ -1718,7 +1720,7 @@ _Static_assert(GK_STACK_OFF + GK_MAX_PROCS * GK_STACK_SIZE <= GK_CATCH_OFF, "sta
 _Static_assert(GK_CATCH_OFF + GK_MAX_PROCS * GK_CATCH_PER_PROC <= GK_GLOBAL_OFF, "catch frames overlap global heap");
 #if defined(JAK_ARENA_HEAP) && JAK_ARENA_HEAP
 _Static_assert(GK_GLOBAL_OFF + GK_GLOBAL_SIZE + 3132112u + 191856u + 64u * 1024u <= GK_ARENA_HOLE_OFF, "ART.CGO and COMMON.CGO fit below the C heap's part");
-_Static_assert(GK_ARENA_HOLE_END <= GK_SCRATCH_OFF && !((GK_ARENA_HOLE_OFF | GK_ARENA_HOLE_END) & 0xfffu), "the C heap's part ends below the scratchpad, on whole pages");
+_Static_assert(GK_ARENA_HOLE_END <= GK_STR_BUF_OFF && !((GK_ARENA_HOLE_OFF | GK_ARENA_HOLE_END) & 0xfffu), "the C heap's part ends below the stream buffers, on whole pages");
 #if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
 _Static_assert(GK_ARENA_HOLE_END <= GK_LEVEL_CODE_OFF, "the C heap's part ends below the level code's symbols");
 #endif
