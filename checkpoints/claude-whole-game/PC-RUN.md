@@ -16,6 +16,15 @@ top of the last:
 
 | `ec66968` | music and pickups `22c548f` | the option menu: the language picked there for text and cutscene voices, saves with the console's date and time, and every menu page on the bottom screen in every level (all on in every build); `JAK_PS2_MENU` (off): the menu drawn by the PS2 game's own handlers, with `Aspect ratio` and `Center screen` that work | `MENU` lines; see `PICKUPS-MUSIC-RUN.md` |
 
+**Run 13: FULL again, to settle the New Game crash** (one build and the short check; no play-through). In `E:\jak-64966-run13`:
+1. Check out the head named in the message that sent this. Only C files changed since run 12 (`edeff17`): keep run 9's
+   mips2c library, `LEVELS-WIDE.GKM`, `gkslice-wide.s` and card files as they are.
+2. In `source-64966`: `sh build.sh` with FULL's switches (below), and package the CIA as before, with its SHA-1.
+3. The same short check. Bring back every line with `ENGINE SYMBOL`, every `LEVELCODE` line that has `code changed`,
+   `lies under` or `village-obs words`, and for the crash the 40 log lines before it and the registers. Together they say which
+   it is: the evil plant's two words linked wrong (`village-obs words`), changed later and by what (`code changed`, `lies under`),
+   or the two symbols emptied while some process ran (`while process ... ran`).
+
 **Run 12: FULL again, with the engine symbol watch repaired** (one build and the short check; no play-through). In `E:\jak-64966-run12`:
 1. Check out the head named in the message that sent this. Only C files changed since run 11 (`6f40674`): keep run 9's
    mips2c library, `LEVELS-WIDE.GKM`, `gkslice-wide.s` and card files as they are.

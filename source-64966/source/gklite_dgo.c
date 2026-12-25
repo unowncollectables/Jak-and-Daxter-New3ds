@@ -385,6 +385,9 @@ static int read_to_ee(FILE* f, uint32_t ee_off, uint32_t n)
  * reaches EOF: the last incomplete 32 KiB bounce was never committed. */
 static int read_d2_str_chunk_to_ee(FILE *f,uint32_t addr,uint32_t size)
 {
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+    gk_level_code_landing(addr,size,"a streamed file's read");
+#endif
     if(size>256u*1024u)return read_to_ee(f,addr,size);
     uint8_t *copy=malloc(size);
     if(!copy)return read_to_ee(f,addr,size);
@@ -1317,6 +1320,13 @@ static int dgorpc_stage(uint32_t idx, uint32_t dest)
 	if (fseek(dgorpc.file, (long)dgorpc.off[idx], SEEK_SET) != 0)
 		return -1;
 	gk_cinema_voice_loading_yield();
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+	{
+		char what[64];
+		snprintf(what, sizeof what, "%s object %lu's read", dgorpc.name, (unsigned long)(idx + 1));
+		gk_level_code_landing(dest, entry_bytes, what);
+	}
+#endif
 	const int rc=read_to_ee(dgorpc.file, dest, entry_bytes);
 	gk_cinema_voice_loading_yield();
 	return rc;

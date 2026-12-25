@@ -262,7 +262,38 @@ void gk_engine_symbols_watch(const char* when)
 			}
 			watch_was[k] = v; /* told once */
 		}
+	gk_level_code_watch(watch_last, when);
 	snprintf(watch_last, sizeof watch_last, "%s", when);
+}
+/* The two symbols the evil plant read as 0 (run 12), after each process
+ * runs: the watch above looks only between frames. */
+static uint32_t quick_cell[2], quick_was[2];
+static unsigned quick_told;
+static void gk_engine_symbols_quick(uint32_t proc, uint32_t pid)
+{
+	if (!quick_cell[0])
+	{
+		static const char* const names[2] = { "joint-control-channel-group-eval!", "num-func-seek!" };
+		for (int i = 0; i < 2; i++)
+		{
+			const int si = gk_sym_index(names[i]);
+			if (si < 0) return;
+			quick_cell[i] = GK_SYMTAB_OFF + (GK_SYM_RESERVED + (uint32_t)si) * GK_SYM_SLOT;
+			quick_was[i] = *(const uint32_t*)(gk_ee_base + quick_cell[i]);
+		}
+		return;
+	}
+	for (int i = 0; i < 2; i++)
+	{
+		const uint32_t v = *(const uint32_t*)(gk_ee_base + quick_cell[i]);
+		if (v == quick_was[i]) continue;
+		if (quick_told++ < 8)
+			gk_logf("ENGINE SYMBOL %s changed 0x%lx -> 0x%lx while process pid=%lu (%s, at 0x%lx) ran",
+			        i ? "num-func-seek!" : "joint-control-channel-group-eval!", (unsigned long)quick_was[i],
+			        (unsigned long)v, (unsigned long)pid, proc ? gk_type_name_any(*(const uint32_t*)(gk_ee_base + proc - 4u)) : "?",
+			        (unsigned long)proc);
+		quick_was[i] = v;
+	}
 }
 #endif
 
@@ -3277,6 +3308,9 @@ static uint32_t gt_run(gt_rec* r)
 	gk_switch(&r->caller, &r->ctx);
 	/* back here when the thread suspends, returns or dies */
 	GT_TIME_CHARGE();
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+	gk_engine_symbols_quick(proc, r->owner_pid);
+#endif
 #if JAK_SHARED_STACKS
 	if (*(const uint32_t*)own->mem != 0xa5a5a5a5u)
 	{

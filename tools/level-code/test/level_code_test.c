@@ -32,7 +32,7 @@ static void sink(const char* l)
 	if (strstr(l, "SOURCE level actor settled")) { settled++; fputs(l, stdout); }
 	if (!strncmp(l, "LEVELCODE", 9) && !strstr(l, " ran")) fputs(l, stdout);
 	if (strstr(l, "BADTYPE") || strstr(l, "space full")) printf("%s: %s", where, l);
-	if (!strncmp(l, "ENGINE SYMBOL", 13)) printf("%s: %s", where, l);
+	if (!strncmp(l, "ENGINE SYMBOL", 13) || strstr(l, "village-obs words")) printf("%s: %s", where, l);
 }
 static void died(int s, siginfo_t* i, void* c)
 {

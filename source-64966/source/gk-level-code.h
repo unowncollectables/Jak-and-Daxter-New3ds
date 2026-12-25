@@ -30,4 +30,9 @@ int gk_type_is_defined(uint32_t type_off);
 /* gklite.c: logs an engine function symbol that something changed, and
  * between which two calls (run 10's New Game). Changes nothing. */
 void gk_engine_symbols_watch(const char* when);
+/* The placed files' code, kept as linked: the first word that changes is
+ * logged (gk_engine_symbols_watch calls it), and so is a file read that lands
+ * on it. Both only look. */
+void gk_level_code_watch(const char* last, const char* when);
+void gk_level_code_landing(uint32_t at, uint32_t bytes, const char* what);
 #endif

@@ -226,6 +226,69 @@ static int lc_ready(uint32_t at)
 	return 1;
 }
 
+/* Run 12's New Game: Sandover's evil plant read two engine symbols as 0 while
+ * the symbols held their functions just before. Either they were emptied
+ * inside a frame, or this copy of its code reads other cells because its
+ * words changed. Each placed file's code (its words up to its top level) is
+ * kept as linked; the first word that differs is logged with what changed it
+ * and when, and so is any file read that lands on placed code. It only looks. */
+#define LC_WATCH_MAX 96u
+static struct { char name[40]; uint32_t at, bytes; uint32_t* copy; } lc_watch[LC_WATCH_MAX];
+static unsigned lc_watch_n, lc_watch_told;
+static void lc_watch_drop(unsigned i)
+{
+	free(lc_watch[i].copy);
+	lc_watch[i] = lc_watch[--lc_watch_n];
+}
+static void lc_watch_add(const char* name, uint32_t at, uint32_t bytes)
+{
+	for (unsigned i = 0; i < lc_watch_n;) /* a level's code that is gone: its heap holds a new level */
+		if (at < lc_watch[i].at + lc_watch[i].bytes && lc_watch[i].at < at + bytes) lc_watch_drop(i); else i++;
+	if (lc_watch_n == LC_WATCH_MAX || !bytes) return;
+	uint32_t* copy = malloc(bytes);
+	if (!copy) return;
+	memcpy(copy, gk_ee_base + at, bytes);
+	snprintf(lc_watch[lc_watch_n].name, sizeof lc_watch[0].name, "%s", name);
+	lc_watch[lc_watch_n].at = at;
+	lc_watch[lc_watch_n].bytes = bytes;
+	lc_watch[lc_watch_n++].copy = copy;
+}
+void gk_level_code_watch(const char* last, const char* when)
+{
+	for (unsigned i = 0; i < lc_watch_n;)
+	{
+		const uint32_t* w = (const uint32_t*)(gk_ee_base + lc_watch[i].at);
+		const uint32_t n = lc_watch[i].bytes / 4u;
+		uint32_t first = n, last_word = 0, changed = 0;
+		if (memcmp(w, lc_watch[i].copy, lc_watch[i].bytes))
+			for (uint32_t k = 0; k < n; k++)
+				if (w[k] != lc_watch[i].copy[k]) { if (first == n) first = k; last_word = k; changed++; }
+		if (first == n) { i++; continue; }
+		if (lc_watch_told++ < 16)
+			gk_logf("LEVELCODE %s's code changed: %lu words from +0x%lx to +0x%lx (0x%lx..0x%lx), first 0x%08lx -> 0x%08lx, "
+			        "after %s, by %s", lc_watch[i].name, (unsigned long)changed, (unsigned long)(first * 4u),
+			        (unsigned long)(last_word * 4u), (unsigned long)(lc_watch[i].at + first * 4u),
+			        (unsigned long)(lc_watch[i].at + last_word * 4u), (unsigned long)lc_watch[i].copy[first],
+			        (unsigned long)w[first], last, when);
+		lc_watch_drop(i);
+	}
+}
+void gk_level_code_landing(uint32_t at, uint32_t bytes, const char* what)
+{
+	for (unsigned i = 0; i < lc_watch_n;)
+	{
+		if (at < lc_watch[i].at + lc_watch[i].bytes && lc_watch[i].at < at + bytes)
+		{
+			if (lc_watch_told++ < 16)
+				gk_logf("LEVELCODE %s's code (0x%lx..0x%lx) lies under %s at 0x%lx..0x%lx", lc_watch[i].name,
+				        (unsigned long)lc_watch[i].at, (unsigned long)(lc_watch[i].at + lc_watch[i].bytes),
+				        what, (unsigned long)at, (unsigned long)(at + bytes));
+			lc_watch_drop(i);
+		}
+		else i++;
+	}
+}
+
 int gk_level_code_link(const char* name, uint32_t* current, uint32_t ceiling)
 {
 	int held = 0;
@@ -345,6 +408,14 @@ int gk_level_code_link(const char* name, uint32_t* current, uint32_t ceiling)
 			gk_call1((const void*)(gk_ee_base + top), gk_ee_base, 0, GK_SYMTAB_OFF, 0);
 			snprintf(when, sizeof when, "level code %s's top level", name);
 			gk_engine_symbols_watch(when);
+			lc_watch_add(name, at, 4u * h->top);
+			/* the two symbol offsets the evil plant's idle code loads (runs 10 to 12) */
+			if (!strcmp(name, "village-obs") && h->body > 0x16b8u)
+				gk_logf("LEVELCODE village-obs words +0x16a4=0x%lx +0x16b4=0x%lx (symbol offsets of num-func-seek! "
+				        "and joint-control-channel-group-eval! are 0x%lx and 0x%lx)",
+				        (unsigned long)w[0x16a4u / 4u], (unsigned long)w[0x16b4u / 4u],
+				        (unsigned long)(gk_dgo_symbol("num-func-seek!") - GK_SYMTAB_OFF),
+				        (unsigned long)(gk_dgo_symbol("joint-control-channel-group-eval!") - GK_SYMTAB_OFF));
 		}
 		gk_logf("LEVELCODE %s place=0x%lx bytes=%lu types=%lu ran", name, (unsigned long)at,
 		        (unsigned long)body_bytes, (unsigned long)made);
