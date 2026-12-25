@@ -66,19 +66,14 @@ extern unsigned char* gk_ee_base; /* Build 40: app-heap block, set by gk_init */
  * that switch. */
 #if defined(JAK_ARENA_HEAP) && JAK_ARENA_HEAP
 #define GK_ARENA_HOLE_OFF 0x3080000u
-#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
-/* The levels' own code lies here, outside the game's level heaps: placed in
- * them it took the room the PS2's code had plus what the ARM code needs
- * more, and mis.DGO's last object (6,910,944 bytes, read to the heap's
- * current end) ran 67,872 bytes past Misty's heap into Sandover's code (run
- * 13). One part for each of the game's two level heaps; the most one level
- * brings is 590,608 bytes (Lost Precursor City). */
-#define GK_LEVEL_CODE_SLOT       0xA0000u
-#define GK_LEVEL_CODE_REGION_OFF (GK_LEVEL_CODE_OFF - 2u * GK_LEVEL_CODE_SLOT)
-#define GK_ARENA_HOLE_END        GK_LEVEL_CODE_REGION_OFF
-#else
+/* The levels' own code stays in the game's level heaps, as on the PS2: the
+ * game tells what is a level's by whether it lies inside that level's heap
+ * (unlink-part-group-by-heap, deactivate-entities, entity get-level), and
+ * d7def0c's room outside them left village1's particle groups and their
+ * processes alive after its heap went to intro (run 14). Misty's overrun in
+ * run 13 came from the link bridge throwing away the game's own heap rewind
+ * after a texture page's near segment went to VRAM (gklite_dgo.c). */
 #define GK_ARENA_HOLE_END 0x3DE0000u
-#endif
 /* What the switch moves from the app heap to the linear heap, for the level
  * files: the whole 13.4 MiB, also when the levels' code takes its room from
  * the hole. The C heap gives that room up (run 9 left 9.4 MB of it unused),

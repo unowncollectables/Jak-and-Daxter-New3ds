@@ -1121,10 +1121,40 @@ static int load_object_mem(uint32_t payload, uint32_t size,
 			uint32_t m7 = ee_rd32(type_off + 16u + 4u * 7u);
 			if (m7)
 			{
-				(void)heap;
+				/* The relocate runs with the game's own kheap, as on the
+				 * PS2, where the linker has already moved the heap's
+				 * current end past the object. It may move it again: a
+				 * level's TFRAG page sends its near segment to VRAM and
+				 * gives that memory back (texture-page-near-allocate-0/1),
+				 * and a page's texture links are allocated after it. So
+				 * the cursor goes to the game before the call and comes
+				 * back from it after. Until now the bridge wrote its own
+				 * copy back over the game's, and every level kept up to
+				 * 589,824 bytes the PS2 frees (Misty's run 13 overrun). */
+				const uint32_t before = heap->current;
+				if (gk_dgo_link_heap_off)
+					ee_wr32(gk_dgo_link_heap_off + 8, before);
 				gk_call3((const void*)(gk_ee_base + m7), gk_ee_base, 0, GK_SYMTAB_OFF,
 				         top, gk_dgo_link_heap_off, name_ptr);
 				res->relocated++;
+				if (gk_dgo_link_heap_off)
+				{
+					const uint32_t after = ee_rd32(gk_dgo_link_heap_off + 8);
+					if (after >= heap->base && after <= heap->top_base)
+					{
+						heap->current = after;
+						if (after != before)
+							gk_logf("DGOHEAP %s %s %s moved the heap's end %s %lu bytes (0x%lx -> 0x%lx)",
+							        dgo_name, obj_name, c.top_type,
+							        after < before ? "back" : "on",
+							        (unsigned long)(after < before ? before - after : after - before),
+							        (unsigned long)before, (unsigned long)after);
+					}
+					else
+						gk_logf("DGOHEAP %s %s %s left the heap's end outside the heap (0x%lx), kept 0x%lx",
+						        dgo_name, obj_name, c.top_type,
+						        (unsigned long)after, (unsigned long)before);
+				}
 			}
 		}
         if(!strcmp(obj_name,"pontoonfive"))

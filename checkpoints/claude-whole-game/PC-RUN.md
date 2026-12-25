@@ -16,6 +16,22 @@ top of the last:
 
 | `ec66968` | music and pickups `22c548f` | the option menu: the language picked there for text and cutscene voices, saves with the console's date and time, and every menu page on the bottom screen in every level (all on in every build); `JAK_PS2_MENU` (off): the menu drawn by the PS2 game's own handlers, with `Aspect ratio` and `Center screen` that work | `MENU` lines; see `PICKUPS-MUSIC-RUN.md` |
 
+**Run 15: FULL with the levels' code back in their heaps** (one build and the short check; no play-through). In
+`E:\jak-64966-run15`:
+1. Check out the head named in the message that sent this. Only C files changed since run 14 (`d7def0c`): keep run 9's
+   mips2c library, `LEVELS-WIDE.GKM`, `gkslice-wide.s` and card files as they are (`E:\jak-64966-run9\card\jak3ds`).
+2. In `source-64966`: `sh build.sh` with FULL's switches (below; `JAK_QA_PICKUPS` is not among them), package the CIA,
+   and write its SHA-1 beside it.
+3. The same short check. New Game should now play Misty Island's scene past 50 s and reach Geyser Rock. In each log:
+   - `LEVELCODE loaded code runs`: copy the line.
+   - `LEVELCODE <name> place=` addresses lie inside the level heaps again (as in run 13), not from 0x3ca0000.
+   - Every `DGOHEAP` line (new: a texture page or other loaded file that moved its level heap's end). Misty needs one that
+     moves `mis.DGO`'s end back by more than 67,872 bytes, or its last object won't fit.
+   - No `DOES NOT FIT` line and no `left the heap's end outside the heap` line.
+   - Count `NOTICE: rogue` lines (the game's own unload finding a level's process still alive: expected, harmless).
+4. If it passes, put the CIA and `TEST-CARD-64966.md` (this folder) in `E:\jak-64966-run15\for-3ds\` for the owner.
+   If not, bring back the `DGOHEAP`, `DGORPC begin` and `DOES NOT FIT` lines, and for a crash the 40 log lines before it.
+
 **Run 14: FULL with the New Game fix, a build for the New 3DS** (one build and the short check; no play-through). In
 `E:\jak-64966-run14`:
 1. Check out the head named in the message that sent this. Only C files changed since run 13 (`4c87fad`): keep run 9's
