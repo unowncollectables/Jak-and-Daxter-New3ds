@@ -16,6 +16,15 @@ top of the last:
 
 | `ec66968` | music and pickups `22c548f` | the option menu: the language picked there for text and cutscene voices, saves with the console's date and time, and every menu page on the bottom screen in every level (all on in every build); `JAK_PS2_MENU` (off): the menu drawn by the PS2 game's own handlers, with `Aspect ratio` and `Center screen` that work | `MENU` lines; see `PICKUPS-MUSIC-RUN.md` |
 
+**Run 12: FULL again, with the engine symbol watch repaired** (one build and the short check; no play-through). In `E:\jak-64966-run12`:
+1. Check out the head named in the message that sent this. Only C files changed since run 11 (`6f40674`): keep run 9's
+   mips2c library, `LEVELS-WIDE.GKM`, `gkslice-wide.s` and card files as they are.
+2. In `source-64966`: `sh build.sh` with FULL's switches (below), and package the CIA as before, with its SHA-1.
+3. The same short check as run 11. Run 11's watch spent its 12 lines on `*draw-hook*`, which changes every frame; it now logs
+   only an engine function symbol that stops holding a function.
+   - Bring back every `ENGINE SYMBOL` and `ENGINE SYMBOLS` line (one `ENGINE SYMBOLS after <name>.DGO` line per DGO).
+   - For a crash: the 40 log lines before it and the registers.
+
 **Run 11: FULL again, after run 10's two crashes** (one build and the short check; no play-through). In `E:\jak-64966-run11`:
 1. Check out the head named in the message that sent this. Only C files changed since run 10 (`2ff377a`): keep run 9's
    mips2c library, `LEVELS-WIDE.GKM`, `gkslice-wide.s` and card files as they are.

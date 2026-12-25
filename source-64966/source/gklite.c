@@ -214,8 +214,9 @@ static int name_index(const char *name,const char *const *names,unsigned count,
  * jumped to the block's base, so the symbol held 0. The engine's top level
  * gives every function of the slice its symbol, and the game itself never
  * empties one. This only looks: the first time an engine symbol that held one
- * of the port's functions holds something else, it logs which, what it holds,
- * and between which two of its looks that happened. */
+ * of the port's functions holds no function (0, #f or any other value), it
+ * logs which, what it holds, and between which two of its looks that
+ * happened. A change to another function is not logged. */
 #define GK_WATCH_MAX 6144u
 static uint32_t watch_was[GK_WATCH_MAX];
 static uint16_t watch_idx[GK_WATCH_MAX];
@@ -242,7 +243,13 @@ void gk_engine_symbols_watch(const char* when)
 		{
 			const uint32_t v = *sym_cell(watch_idx[k]);
 			if (v == watch_was[k]) continue;
-			if (watch_told++ < 12)
+			/* another function, the port's or a level file's (an EE offset), is
+			   the game's own doing: *draw-hook* changes every frame (run 11
+			   spent all its lines on it), a level file defines bird-bob-func */
+			const uintptr_t host = (uintptr_t)(uint32_t)(v + (uint32_t)base);
+			const int function = (host >= 0x00100000u && host < base) || (v >= GK_STATIC_OFF && v < GK_EE_SIZE);
+			if (function) { watch_was[k] = v; continue; }
+			if (watch_told++ < 16)
 			{
 				const uint32_t cell = GK_SYMTAB_OFF + (GK_SYM_RESERVED + watch_idx[k]) * GK_SYM_SLOT;
 				const uint32_t* w = (const uint32_t*)(gk_ee_base + (cell & ~15u) - 16u);

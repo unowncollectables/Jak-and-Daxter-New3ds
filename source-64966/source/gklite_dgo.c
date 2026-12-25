@@ -1265,6 +1265,13 @@ static uint32_t bridge_link(uint32_t obj_off, uint32_t name_off,
 	uint32_t top = 0;
 	int rc = load_object_mem(obj_off, len, obj_name, "STR-LINK", &heap,
 	                         0, name_off, &res, &top);
+#if defined(JAK_LEVEL_CODE) && JAK_LEVEL_CODE
+	{
+		char when[64];
+		snprintf(when, sizeof when, "linking streamed %s", obj_name);
+		gk_engine_symbols_watch(when);
+	}
+#endif
 	if (rc == 0)
 	{
 		ee_wr32(heap_off + 8, heap.current);
@@ -1328,6 +1335,9 @@ static void dgorpc_respond(uint32_t msg, uint32_t idx, uint32_t dest)
 		char when[64];
 		snprintf(when, sizeof when, "%s object %lu", dgorpc.name, (unsigned long)(idx + 1));
 		gk_engine_symbols_watch(when);
+		if (result == 0)
+			gk_logf("ENGINE SYMBOLS after %s: joint-control-channel-group-eval!=0x%lx num-func-seek!=0x%lx", dgorpc.name,
+			        (unsigned long)gk_sym_value("joint-control-channel-group-eval!"), (unsigned long)gk_sym_value("num-func-seek!"));
 	}
 #endif
 }
