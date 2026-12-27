@@ -304,6 +304,26 @@ static void note_jak_scale(uint32_t tq,uint32_t nj)
     }
     if(!gk_jak_anim_scale_joint)gk_jak_anim_scale[0]=gk_jak_anim_scale[1]=gk_jak_anim_scale[2]=1.f;
 }
+/* How far between two pictures of its animation this actor was posed: 0 to 1.
+ * Until the rounding repair (tools/opengoal/repair_lanes.py) it was minus the
+ * picture's number, which stretched faces, ears, hair and beards. The game
+ * leaves its last request in place; the first is the actor's main animation. */
+static struct { uint32_t in,out; float worst; } part;
+static void note_part_of_picture(uint32_t skel)
+{
+    static uint32_t work;
+    if(!work)work=gk_sym_value("*new-joint-decompressor-work*");
+    if(!span(work,32)||!rd(skel+20u)||!span(rd(work),16))return;
+    float f;
+    memcpy(&f,gk_ee_base+work+16u,4);
+    if(f>=0.f&&f<=1.f){++part.in;return;}
+    if(!(fabsf(f)<=fabsf(part.worst)))part.worst=f;
+    if(part.out++<8u){
+        const uint32_t pictures=rd(rd(work));
+        gk_logf("JOINTS WRONG part of a picture: %.3f after picture %lu of %lu",(double)f,
+                (unsigned long)rd(work+8u),(unsigned long)pictures);
+    }
+}
 uint32_t gk_do_joint_math(uint32_t who,uint32_t pp)
 {
     if(!span(who,124)){++jm.bad;return 0;}
@@ -364,6 +384,7 @@ uint32_t gk_do_joint_math(uint32_t who,uint32_t pp)
     const uint32_t frame=spad+2416u,gen=rd(skel+24u),pre=rd(skel+28u),post=rd(skel+32u);
     if(!gen||gen==GK_SYMTAB_OFF){++jm.bad;return 0;}
     (void)gk_call3(goal(gen),gk_ee_base,pp,GK_SYMTAB_OFF,frame,nj+2u,who);
+    note_part_of_picture(skel);
     if(pre&&pre!=GK_SYMTAB_OFF)(void)gk_call3(goal(pre),gk_ee_base,pp,GK_SYMTAB_OFF,frame,nj+2u,who);
     static uint32_t target_kind;
     if(!target_kind)target_kind=gk_type_offset("target");
@@ -402,10 +423,11 @@ uint32_t gk_do_joint_math(uint32_t who,uint32_t pp)
     }
     jm.ticks+=JOINT_TICK()-t0;
     if(jm.calls%4096u==1u)
-        gk_logf("JOINTS calls=%lu joints=%lu skipped=%lu no_skel=%lu no_fn=%lu bad=%lu zero_scale=%lu us=%lu",
+        gk_logf("JOINTS calls=%lu joints=%lu skipped=%lu no_skel=%lu no_fn=%lu bad=%lu zero_scale=%lu us=%lu "
+                "part of a picture right=%lu wrong=%lu worst=%.2f",
                 (unsigned long)jm.calls,(unsigned long)jm.joints,(unsigned long)jm.skipped,
                 (unsigned long)jm.no_skel,(unsigned long)jm.no_fn,(unsigned long)jm.bad,(unsigned long)jm.zero_scale,
-                (unsigned long)(jm.ticks/268u));
+                (unsigned long)(jm.ticks/268u),(unsigned long)part.in,(unsigned long)part.out,(double)part.worst);
     return 0;
 }
 static bool install_do_joint_math(uint32_t pd)

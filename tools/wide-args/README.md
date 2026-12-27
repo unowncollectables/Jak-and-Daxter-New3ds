@@ -56,5 +56,5 @@ sparks. `../level-code/test/check.sh` passes with `LEVELS-WIDE.GKM`: all 245
 actor types as before. Not run on a console or in the emulator yet.
 
 `make-slice.sh` also runs `../opengoal/repair_lanes.py` over `gkslice-wide.s`
-(functions that compare four numbers at once) and prints what it repaired; a
+(functions that compare four numbers at once, and numbers lost by rounding them down) and prints what it repaired; a
 build without `JAK_WIDE_ARGS` gets the same with `JAK_LANES=1`.

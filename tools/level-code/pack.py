@@ -25,7 +25,7 @@ where the DGO names it. Format, little endian (gk-level-code.h reads it):
 """
 import argparse, struct, sys
 
-VERSION = 2
+VERSION = 3  # 3: the code keeps the numbers it rounds down (../opengoal/repair_lanes.py)
 R_ARM_ABS32 = 2
 R_ARM_CALL, R_ARM_JUMP24 = 28, 29
 # integer division: the compiler's runtime routines, in the port's own program

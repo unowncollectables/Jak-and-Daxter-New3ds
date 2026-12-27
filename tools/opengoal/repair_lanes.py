@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Repairs the ARMv6 compiler's tests of four numbers at once.
+"""Repairs two faults in what the ARMv6 compiler writes: tests of four numbers
+at once, and numbers lost by rounding them down.
 
   repair_lanes.py IN.s OUT.s      writes the repaired text
   repair_lanes.py --check IN.s    only says what it finds (nothing written)
@@ -26,6 +27,16 @@ which stopped the crash and left the wrong answers. Those are repaired too.
 legalize_slice.py runs this over everything the compiler writes;
 ../wide-args/make-slice.sh over the owner's gkslice.s. ../level-code/test/
 lanes_test.c compares the results with the same rules written in C.
+
+The second fault: (the int x) turned x itself into the whole number, in its own
+register. Where the game still needs x afterwards it read the bits of that
+whole number as a fraction, about 0. (- x (the float (the int x))), the part
+of a frame an animation has gone past its last picture, became minus the
+picture's number, so every moving joint and every face shape was drawn that
+many pictures too far along a straight line: small for a joint that turns
+slowly, wild for ears, lips, hair and beards in a cutscene. x is kept now
+wherever it may be read again. tools/opengoal/animation_test.sh runs the game's own
+animation code with and without this.
 
 Afterwards every function's stack is followed to its returns; one that does
 not come out even is named, and so is one that packs and whose test was not
@@ -169,6 +180,69 @@ def halves(lines):
     return out, seen, lost
 
 
+KEPT = '@ rounded numbers kept (repair_lanes.py)'  # the Makefile looks for this line
+ROUND = re.compile(r'\tvcvt\.s32\.f32 s(\d+), s\1$')
+
+
+def touches(line, s):
+    """does this instruction name the register s<s>?"""
+    text = line.split('@')[0].partition('=')[0]
+    for a, b in re.findall(r'\bs(\d+)(?:-s(\d+))?\b', text):
+        if int(a) <= s <= int(b or a):
+            return True
+    return any(int(a) <= s // 2 <= int(b or a) for a, b in re.findall(r'\bd(\d+)(?:-d(\d+))?\b', text))
+
+
+def only_sets(line, s):
+    """does it give s<s> a new value without looking at the old one?"""
+    if not writes(line, s) or re.match(r'\tv(n?ml[as]|ldmia \w+!?, \{[^}]*\} *@)', line):
+        return False
+    m = re.match(r'\tv[\w.]+ s\d+, (.*)', line)
+    return not m or not touches(m[1], s)
+
+
+def rounded(lines):
+    """(lines, {function: numbers kept}, blocks of a kind not seen before)
+
+    r12 is the compiler's own passing register: nothing is in it between two
+    of its steps (legalize_slice.py)."""
+    out, seen, odd, name, i = [], {}, [], '?', 0
+    while i < len(lines):
+        l = lines[i]
+        if l.startswith('gkfn_') and l.endswith(':'):
+            name = l[:-1]
+        m = ROUND.match(l)
+        if not m:
+            out.append(l)
+            i += 1
+            continue
+        s = int(m[1])
+        before = next((x for x in reversed(out) if x.startswith('\t')), '')
+        if before == f'\tvmov r12, s{s}' or ROUND.match(before) or ROUND.match(lines[i + 1]):
+            out.append(l)  # repaired before, or the four lanes of a vector, whose result this is
+            i += 1
+            continue
+        if not re.fullmatch(rf'\tvmov r\d+, s{s}', lines[i + 1]):
+            odd.append(f'{name}: {lines[i + 1].strip()}')
+            out.append(l)
+            i += 1
+            continue
+        keep = True
+        for x in lines[i + 2:]:
+            if re.match(r'\t(b|bl|bx|blx|pop|b[a-z][a-z])\b', x) or x.startswith('\t.size'):
+                break  # the next user may be anywhere
+            if x.startswith('\t') and touches(x, s):
+                keep = not only_sets(x, s)
+                break
+        if keep:
+            out += [f'\tvmov r12, s{s}', l, lines[i + 1], f'\tvmov s{s}, r12']
+            seen[name] = seen.get(name, 0) + 1
+        else:
+            out += [l, lines[i + 1]]
+        i += 2
+    return out, seen, odd
+
+
 def size(regs):
     n = 0
     for r in regs.split(','):
@@ -218,13 +292,19 @@ def main(argv):
     print(f'repair_lanes: {sum(seen.values())} instructions in {len(seen)} functions {"to repair" if check else "repaired"}')
     for n in sorted({**seen, **tests}):
         print(f'  {n}: {seen.get(n, 0)}, tests {tests.get(n, 0)}')
+    out, kept, odd = rounded(out)
+    print(f'repair_lanes: {sum(kept.values())} rounded numbers in {len(kept)} functions {"to keep" if check else "kept"}')
+    for n in sorted(kept):
+        print(f'  {n}: {kept[n]}')
+    for n in odd:
+        print(f'  ROUNDING NOT KNOWN {n}')
     for n in lost:
         print(f'  TEST NOT FOUND {n}')
     for n, d in uneven(out):
         print(f'  STACK {n}: {d} bytes lower at its return')
     if not check:
         with open(argv[2], 'w', encoding='utf-8', newline='\n') as f:
-            f.write('\n'.join(out))
+            f.write('\n'.join(out if out[0] == KEPT else [KEPT] + out))
 
 
 if __name__ == '__main__':

@@ -564,6 +564,29 @@ static void emerc_draw_queued(const C3D_Mtx *clip, const float persp[4][4])
     }
 }
 
+/* The weights of a face's shapes, as the game sent them: (byte - 64) * 64, or
+ * between two of those, so -4096 to 12224. Beyond that a face is stretched
+ * (until the rounding repair in tools/opengoal/repair_lanes.py they grew with
+ * the picture's number). Looked at every 16th frame. */
+static struct { u32 right, wrong; float lo, hi; } merc_faces;
+static void merc_note_face(const Bg3Level *L, const Bg3MercEffect *ef, const Bg3MercRequest *req)
+{
+    if (merc_stats.frames % 16u) return;
+    const u32 *bi = BG3_AT(L->file, u32, ef->blerc_int);
+    float lo = 0.f, hi = 0.f;
+    for (u32 i = 0; i < ef->num_blerc_int; ++i) {
+        if (bi[i] == 0xffffffffu) { ++i; continue; }  /* the vertex follows */
+        const float w = req->blerc[bi[i]];
+        lo = fminf(lo, w);
+        hi = fmaxf(hi, w);
+    }
+    merc_faces.lo = fminf(merc_faces.lo, lo);
+    merc_faces.hi = fmaxf(merc_faces.hi, hi);
+    if (lo >= -4097.f && hi <= 12225.f) { merc_faces.right++; return; }
+    if (merc_faces.wrong++ < 8u)
+        gk_logf("MERC face STRETCHED: %s shape weights %.0f to %.0f (-4096 to 12224 is right)", req->name, lo, hi);
+}
+
 /* Every model the game asks for, once: a name no loaded level file holds, at
  * its first request; the others at their tenth (the first may come before the
  * actor's joints have run), with where its matrices put it and what was not
@@ -868,6 +891,7 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
             memcpy(region, BG3_AT(L->file, Bg3MercVertex, m->verts) + ef->mod_first_vert,
                    sizeof(Bg3MercVertex) * ef->mod_num_verts);
             if (blerc) {
+                merc_note_face(L, ef, &req);
                 bg3_merc_blerc(L->file, ef, req.blerc, region);
                 merc_stats.blerc_effects++;
             } else if (bg3_merc_update_verts(L->file, m, ef, gk_ee_base, GK_EE_SIZE,
@@ -936,6 +960,9 @@ part_done:
                 (unsigned long)merc_stats.hero_bits, (unsigned long)gs_chain_sends,
                 (unsigned long)merc_stats.chain_hero, (unsigned long)merc_stats.chain_nohero,
                 (unsigned long)merc_stats.nohero_frames_same_chain, (unsigned long)gs_pcport_other);
+        if (merc_faces.right + merc_faces.wrong)
+            gk_logf("MERC faces so far: right=%lu STRETCHED=%lu shape weights %.0f to %.0f",
+                    (unsigned long)merc_faces.right, (unsigned long)merc_faces.wrong, merc_faces.lo, merc_faces.hi);
         u32 frames = merc_stats.frames;
         memset(&merc_stats, 0, sizeof merc_stats);
         merc_stats.frames = frames;
