@@ -100,6 +100,13 @@ typedef struct {
 } Bg3Level;
 
 static Bg3Level bg3_level;
+/* Geyser Rock's own textures stay where the hand-built scene put them, unless
+ * it is drawn the general way (JAK_BG3_TRAINING). */
+#if defined(JAK_BG3_TRAINING) && JAK_BG3_TRAINING
+#define BG3_HAND_BUILT(name) 0
+#else
+#define BG3_HAND_BUILT(name) (!strcmp((name), "training"))
+#endif
 #ifndef JAK_BG3_BOTH
 #define JAK_BG3_BOTH 0
 #endif
@@ -483,7 +490,7 @@ static void bg3_prefetch(const char *level, int core)
 #else
     if (part) { fclose(f); bg3_pf.no_room++; return; }
 #endif
-    const char *why = bg3_plan(f, (size_t)n, strcmp(level, "training") != 0, &bg3_pf.plan);
+    const char *why = bg3_plan(f, (size_t)n, !BG3_HAND_BUILT(level), &bg3_pf.plan);
     fclose(f);
     if (why) return; /* bg3_load_into says so */
     bool room = true;
@@ -565,7 +572,7 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
     f = fopen(path, "rb");
     if (!f) return false;
     if (!fseek(f, 0, SEEK_END)) n = ftell(f);
-    why = n > 0 ? bg3_plan(f, (size_t)n, BG3_IS_GROUND(L) && strcmp(level, "training"), &plan) : "empty";
+    why = n > 0 ? bg3_plan(f, (size_t)n, BG3_IS_GROUND(L) && !BG3_HAND_BUILT(level), &plan) : "empty";
     if (why) {
         fclose(f);
         gk_logf("BG3 %s rejected: %s", level, why);
@@ -784,7 +791,7 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
 static void bg3_vram_more(Bg3Level *L)
 {
 #if JAK_BG3_VRAM
-    if (!L->loaded || !strcmp(L->name, "training")) return;
+    if (!L->loaded || BG3_HAND_BUILT(L->name)) return;
     const Bg3Header *h = bg3_header(L->file);
     const Bg3Texture *t = bg3_textures(L->file);
     if (!L->num_vram) L->vram_first = h->num_textures;

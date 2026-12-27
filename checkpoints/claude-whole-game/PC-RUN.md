@@ -16,6 +16,25 @@ top of the last:
 
 | `ec66968` | music and pickups `22c548f` | the option menu: the language picked there for text and cutscene voices, saves with the console's date and time, and every menu page on the bottom screen in every level (all on in every build); `JAK_PS2_MENU` (off): the menu drawn by the PS2 game's own handlers, with `Aspect ratio` and `Center screen` that work | `MENU` lines; see `PICKUPS-MUSIC-RUN.md` |
 
+**Run 17: FULL with everything finished since run 16** (one build and the short check; no play-through). Not ready
+to run yet: it waits for the cutscene faces and the Jungle work; the head will be named in the message that sends it. In
+`E:\jak-64966-run17`:
+1. Start from run 16's `tools\run.py`, which deletes the raw pictures and the game copies after each check. Keep only
+   the CIA, its SHA-1, the report, the logs and the few pictures the report names.
+2. Check out the head named in the message. Keep run 9's mips2c library, `LEVELS-WIDE.GKM`, `gkslice-wide.s` and card
+   files (`E:\jak-64966-run9\card\jak3ds`) unless that message says one changed.
+3. In `source-64966`: `sh build.sh` with FULL's switches (below; new since run 16: `JAK_BG3_TRAINING`), package the
+   CIA, and write its SHA-1 beside it.
+4. The short check: the title, New Game to Geyser Rock, Sandover, the Beach and Jungle from the saves, no crash.
+   - Geyser Rock is now drawn as every other level is (`JAK_BG3_TRAINING`): its ground from `training.bg3` and its iris
+     door, Orbs, crates, Power Cells, Scout Flies, pontoons, warp switch, lift, speaker, vents and pond by the game
+     itself. Look for `BG3 training` lines (no `rejected`), and one picture at Geyser Rock with the iris door, Orbs and
+     a crate in view. Missing or doubled actors there are a fault.
+   - Bring back the last two `WORLDPERF training` lines and the last two of each other place.
+   - One picture of a cutscene face (Samos or Keira in the opening).
+5. If it passes, put the CIA and `TEST-CARD-64966.md` in `E:\jak-64966-run17\for-3ds\`. If Geyser Rock fails, one
+   more build without `JAK_BG3_TRAINING` says whether that switch is the cause.
+
 **Run 15: FULL with the levels' code back in their heaps** (one build and the short check; no play-through). In
 `E:\jak-64966-run15`:
 1. Check out the head named in the message that sent this. Only C files changed since run 14 (`d7def0c`): keep run 9's
@@ -115,7 +134,7 @@ FULL is `build.sh` (which already sets the ground, time of day and the 64965 swi
     JAK_MUSIC=1 JAK_NO_LOADING_BAR=1 JAK_BG3_HUB=1 JAK_ONE_SYMBOL=1 JAK_JOINT_MATH=1 JAK_BG3_BOTH=1 JAK_BG3_PREFETCH=1
     JAK_BG3_VIS=1 JAK_LINEAR_EXTRA_MB=10 JAK_GAME_CAMERA=1 JAK_OPENING_GAME=1 JAK_DIRECT=1 JAK_TITLE_GAME=1 JAK_LEVEL_CODE=1
     JAK_SHARED_STACKS=1 JAK_WIDE_ARGS=1 JAK_OCEAN_TEX_GPU=1 JAK_FAST_CHAIN=1 JAK_LAZY_UPLOAD=1 JAK_BG3_FAST=1 JAK_FAST_C3D=1
-    JAK_SFX=1 JAK_PS2_MENU=1 JAK_ARENA_HEAP=1
+    JAK_SFX=1 JAK_PS2_MENU=1 JAK_ARENA_HEAP=1 JAK_BG3_TRAINING=1
 
 - Not in FULL: `JAK_QA_PICKUPS` (a test switch; X's eco check needs it, so that one row stays a separate build), and
   `JAK_LANES` (`gkslice-wide.s` already has its repair, and with `JAK_WIDE_ARGS` the build ignores it).
