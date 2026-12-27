@@ -262,16 +262,24 @@ ifeq ($(JAK_WIDE_ARGS),1)
 ifeq ($(wildcard $(CURDIR)/source/gkslice-wide.s $(CURDIR)/../source/gkslice-wide.s),)
 $(error JAK_WIDE_ARGS=1 needs source/gkslice-wide.s: run tools/wide-args/make-slice.sh)
 endif
+# (made before repair_lanes.py kept rounded numbers: every animation wrong)
+ifeq ($(shell grep -ls -m1 '^@ rounded numbers kept' $(CURDIR)/source/gkslice-wide.s $(CURDIR)/../source/gkslice-wide.s),)
+$(error source/gkslice-wide.s is an old one: run tools/level-code/make-level-code.sh and tools/wide-args/make-slice.sh again)
+endif
 CFLAGS += -DJAK_WIDE_ARGS=1
 endif
 # JAK_LANES: the game code from gkslice-lanes.s: 22 functions that compare four
 # numbers at once (in view, boxes touching, same place) look at all of them and
-# leave the stack as it was. The owner makes it from his own gkslice.s:
+# leave the stack as it was, and every number that is rounded down and used
+# again keeps its value (animations, face shapes). The owner makes it from his own gkslice.s:
 #   python3 tools/opengoal/repair_lanes.py source/gkslice.s source/gkslice-lanes.s
 # gkslice-wide.s has the same repair, so JAK_WIDE_ARGS needs no JAK_LANES.
 ifeq ($(JAK_LANES)-$(filter 1,$(JAK_WIDE_ARGS)),1-)
 ifeq ($(wildcard $(CURDIR)/source/gkslice-lanes.s $(CURDIR)/../source/gkslice-lanes.s),)
 $(error JAK_LANES=1 needs source/gkslice-lanes.s: run tools/opengoal/repair_lanes.py on gkslice.s)
+endif
+ifeq ($(shell grep -ls -m1 '^@ rounded numbers kept' $(CURDIR)/source/gkslice-lanes.s $(CURDIR)/../source/gkslice-lanes.s),)
+$(error source/gkslice-lanes.s is an old one: run tools/opengoal/repair_lanes.py on gkslice.s again)
 endif
 JAK_SLICE := gkslice-lanes.s
 endif

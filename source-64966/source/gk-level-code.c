@@ -12,7 +12,7 @@
 #include "gklite.h"
 #include "gk-level-code.h"
 
-#define LC_VERSION 2u
+#define LC_VERSION 3u /* 3: rounded numbers kept (tools/opengoal/repair_lanes.py) */
 /* The two kinds of file (make-level-code.sh): the engine code and the levels'
  * have to be compiled the same way, or a process's number or an object's
  * property is lost in half of the calls. A file of the other kind is refused. */

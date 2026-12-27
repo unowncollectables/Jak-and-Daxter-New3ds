@@ -24,6 +24,15 @@ the message that sends it. In
    the CIA, its SHA-1, the report, the logs and the few pictures the report names.
 2. Check out the head named in the message. Keep run 9's mips2c library, `LEVELS-WIDE.GKM`, `gkslice-wide.s` and card
    files (`E:\jak-64966-run9\card\jak3ds`) unless that message says one changed.
+   **`LEVELS-WIDE.GKM` and `gkslice-wide.s` have changed** (the rounding repair, below): make both again, in this order,
+   in WSL as in run 9 and with its `WORK` folder if it is still there:
+   `WIDE_ARGS=1 OUT=<card>/jak3ds WORK=<work> sh tools/level-code/make-level-code.sh`, then
+   `SLICE=<folder with gkslice.s> WORK=<work> sh tools/wide-args/make-slice.sh`. Bring back its lines
+   `repair_lanes: ... rounded numbers in ... functions kept`, `display_frame_start`, `build_requests_bang`,
+   `pc_merc_blend_shape`, any `ROUNDING NOT KNOWN`, and merge_slice's `left` lines. The Makefile stops at an old
+   `gkslice-wide.s`; an old `LEVELS-WIDE.GKM` gives `LEVELCODE REFUSED` (it is version 3 now).
+   Also run `python3 tools/opengoal/repair_lanes.py --check` on `goalc_training_iris_appendix.s` and
+   `goalc_training_pond_appendix.s` and bring back what it says (nothing is changed by that).
 3. In `source-64966`: `sh build.sh` with FULL's switches (below; new since run 16: `JAK_BG3_TRAINING`), package the
    CIA, and write its SHA-1 beside it.
 4. The short check: the title, New Game to Geyser Rock, Sandover, the Beach and Jungle from the saves, no crash.
@@ -32,9 +41,22 @@ the message that sends it. In
      itself. Look for `BG3 training` lines (no `rejected`), and one picture at Geyser Rock with the iris door, Orbs and
      a crate in view. Missing or doubled actors there are a fault.
    - Bring back the last two `WORLDPERF training` lines and the last two of each other place.
-   - One picture of a cutscene face (Samos or Keira in the opening).
+   - The rounding repair, four pictures of the opening's scenes (Samos, Keira, Daxter): no stretched face, ear, hair or
+     beard. In every log: the last `JOINTS calls=` line must say `wrong=0` after `part of a picture`, the last
+     `MERC faces so far` line `STRETCHED=0`, and there is no `JOINTS WRONG` or `MERC face STRETCHED` line. If one of them
+     is there, copy the first eight. `MERC Jak stretched` lines: copy them with `animation joint ... scale`.
+   - The same repair starts two of the game's frame counters that stood still, so waves, ripples, moving textures, blinking
+     HUD parts and flickering lights may move where they did not: say if one looks wrong.
+   - `MERC no Jak`, `MERC frames without Jak so far` and `MERC Jak tilted` lines of the Beach and Jungle logs.
 5. If it passes, put the CIA and `TEST-CARD-64966.md` in `E:\jak-64966-run17\for-3ds\`. If Geyser Rock fails, one
    more build without `JAK_BG3_TRAINING` says whether that switch is the cause.
+
+**The rounding repair (in run 17).** The port's compiler ruined a number whenever the game rounded it down and went on using
+it (`vcvt.s32.f32` in place, `IR_FloatToInt` in `armv6-goalc-target.patch`). The part of a picture an animation has gone
+past became minus the picture's number, so each joint and face shape ran on along a straight line: hardly seen on slow
+turns, wild on ears, lips, hair and beards. `tools/opengoal/repair_lanes.py` now keeps the number, in 254 engine functions of
+the rebuilt Build 84 code and in the level code; `tools/opengoal/animation_test.sh` shows the fault and the repair with the
+game's own animation code. Only his `gkslice.s` can say that his copy has the same fault: `make-slice.sh` prints it.
 
 **Run 15: FULL with the levels' code back in their heaps** (one build and the short check; no play-through). In
 `E:\jak-64966-run15`:
