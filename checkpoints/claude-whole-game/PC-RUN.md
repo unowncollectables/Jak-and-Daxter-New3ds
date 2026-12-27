@@ -16,40 +16,50 @@ top of the last:
 
 | `ec66968` | music and pickups `22c548f` | the option menu: the language picked there for text and cutscene voices, saves with the console's date and time, and every menu page on the bottom screen in every level (all on in every build); `JAK_PS2_MENU` (off): the menu drawn by the PS2 game's own handlers, with `Aspect ratio` and `Center screen` that work | `MENU` lines; see `PICKUPS-MUSIC-RUN.md` |
 
-**Run 17: FULL with everything finished since run 16** (one build and the short check; no play-through). It holds
-whatever is finished when it is sent (the cutscene faces and the Jungle work only if merged by then); the head is named in
-the message that sends it. In
-`E:\jak-64966-run17`:
+**Run 17: FULL with everything finished since run 16** (one build and the short check; no play-through). In
+`E:\jak-64966-run17`. New in it: Geyser Rock drawn the game's own way (`JAK_BG3_TRAINING`), the rounding repair (the
+cutscene faces, hair, beards and stretched jumps), and the level code's Jungle work (the snake, moving platforms, the
+river). Steps and log lines for the Jungle work: `LEVEL-CODE-RUN.md`, "Run 17".
 1. Start from run 16's `tools\run.py`, which deletes the raw pictures and the game copies after each check. Keep only
-   the CIA, its SHA-1, the report, the logs and the few pictures the report names.
-2. Check out the head named in the message. Keep run 9's mips2c library, `LEVELS-WIDE.GKM`, `gkslice-wide.s` and card
-   files (`E:\jak-64966-run9\card\jak3ds`) unless that message says one changed.
-   **`LEVELS-WIDE.GKM` and `gkslice-wide.s` have changed** (the rounding repair, below): make both again, in this order,
-   in WSL as in run 9 and with its `WORK` folder if it is still there:
-   `WIDE_ARGS=1 OUT=<card>/jak3ds WORK=<work> sh tools/level-code/make-level-code.sh`, then
-   `SLICE=<folder with gkslice.s> WORK=<work> sh tools/wide-args/make-slice.sh`. Bring back its lines
-   `repair_lanes: ... rounded numbers in ... functions kept`, `display_frame_start`, `build_requests_bang`,
-   `pc_merc_blend_shape`, any `ROUNDING NOT KNOWN`, and merge_slice's `left` lines. The Makefile stops at an old
-   `gkslice-wide.s`; an old `LEVELS-WIDE.GKM` gives `LEVELCODE REFUSED` (it is version 3 now).
+   the CIA, its SHA-1, the report, the logs and the pictures named below.
+2. Check out the head named in the message that sends this.
+3. **Make these three again, once, from that head and in this order** (in WSL as in run 9, with its `WORK` folder if it
+   is still there; both branches changed the compiler side, so files made from either branch alone are wrong):
+   1. `WIDE_ARGS=1 OUT=<card>/jak3ds WORK=<work> sh tools/level-code/make-level-code.sh`: `LEVELS-WIDE.GKM` (version 3).
+   2. `SLICE=<folder with gkslice.s> WORK=<work> sh tools/wide-args/make-slice.sh`: `gkslice-wide.s`. It should say
+      `252 functions differ: 252 replaced, 0 patched by hand and left` and `repair_lanes: 525 rounded numbers in 254
+      functions kept` (the cloud copy of the Build 84 code says exactly that). Bring back those lines, the
+      `display_frame_start`, `build_requests_bang` and `pc_merc_blend_shape` lines, and any `ROUNDING NOT KNOWN`: only
+      his `gkslice.s` can say that his copy has the same fault.
+   3. `tools/mips2c-gk/check.sh` with devkitARM's `ARM_CXX` and `ARM_AR`: `libmips2c_gk.a` (six collision methods new).
+   The Makefile stops at an old `gkslice-wide.s`; an old `LEVELS-WIDE.GKM` gives `LEVELCODE REFUSED`.
    Also run `python3 tools/opengoal/repair_lanes.py --check` on `goalc_training_iris_appendix.s` and
-   `goalc_training_pond_appendix.s` and bring back what it says (nothing is changed by that).
-3. In `source-64966`: `sh build.sh` with FULL's switches (below; new since run 16: `JAK_BG3_TRAINING`), package the
+   `goalc_training_pond_appendix.s` and bring back what it says (it changes nothing).
+4. **Card:** run 9's card folder (`E:\jak-64966-run9\card\jak3ds`) with one file replaced: `LEVELS-WIDE.GKM` from step
+   3.1. No `.bg3`, scene or sound file changes. `LEVELS.GKM` is not read by FULL and stays as it is.
+5. In `source-64966`: `sh build.sh` with FULL's switches (below; new since run 16: `JAK_BG3_TRAINING`), package the
    CIA, and write its SHA-1 beside it.
-4. The short check: the title, New Game to Geyser Rock, Sandover, the Beach and Jungle from the saves, no crash.
-   - Geyser Rock is now drawn as every other level is (`JAK_BG3_TRAINING`): its ground from `training.bg3` and its iris
-     door, Orbs, crates, Power Cells, Scout Flies, pontoons, warp switch, lift, speaker, vents and pond by the game
-     itself. Look for `BG3 training` lines (no `rejected`), and one picture at Geyser Rock with the iris door, Orbs and
-     a crate in view. Missing or doubled actors there are a fault.
-   - Bring back the last two `WORLDPERF training` lines and the last two of each other place.
-   - The rounding repair, four pictures of the opening's scenes (Samos, Keira, Daxter): no stretched face, ear, hair or
-     beard. In every log: the last `JOINTS calls=` line must say `wrong=0` after `part of a picture`, the last
-     `MERC faces so far` line `STRETCHED=0`, and there is no `JOINTS WRONG` or `MERC face STRETCHED` line. If one of them
-     is there, copy the first eight. `MERC Jak stretched` lines: copy them with `animation joint ... scale`.
-   - The same repair starts two of the game's frame counters that stood still, so waves, ripples, moving textures, blinking
-     HUD parts and flickering lights may move where they did not: say if one looks wrong.
+6. The short check: the title, New Game to Geyser Rock, Sandover, the Beach and Jungle from the saves, no crash. Pictures:
+   - **Cutscene faces:** four of the opening's scenes (Samos, Keira, Daxter): no stretched face, ear, hair or beard.
+   - **Geyser Rock:** one with the iris door, Orbs and a crate in view. Missing or doubled actors there are a fault.
+   - **Jungle:** one of the snake and one of the river.
+   In every log:
+   - `JOINTS calls=`: the last says `wrong=0` after `part of a picture`. `MERC faces so far`: the last says
+     `STRETCHED=0`. No `JOINTS WRONG` or `MERC face STRETCHED` line (if there is one, copy the first eight).
+     `MERC Jak stretched` lines: copy them with `animation joint ... scale`.
+   - `GAMEMATH vector functions: the game's results (... ok ...)` once; `OLD REWRITES` means a stale `gkslice-wide.s`.
+   - `MIPS2C methods bound=6 of 6`; no `MIPS2C (method ...) MISSING`; no `GK UNSET-METHOD` while Jak stands on a platform.
+   - `BG3 training` lines with no `rejected`.
+   - Jungle: `MERC model junglesnake-lod0 ... largest axis` near 1 (run 8: 1203553.62); `MERC model
+     water-anim-jungle-river-lod0` (or `-lod1`) with `bad_bones=0`, `tris` above 0 and no `NOTHING DRAWN`.
    - `MERC no Jak`, `MERC frames without Jak so far` and `MERC Jak tilted` lines of the Beach and Jungle logs.
-5. If it passes, put the CIA and `TEST-CARD-64966.md` in `E:\jak-64966-run17\for-3ds\`. If Geyser Rock fails, one
-   more build without `JAK_BG3_TRAINING` says whether that switch is the cause.
+   - The last two `WORLDPERF` lines of each place.
+   What to look at that may now move: the repair starts two of the game's frame counters that stood still, so the sea's
+   waves at Sandover and the Beach, the pond ripples at Geyser Rock, moving textures (waterfalls, the Jungle river),
+   blinking HUD parts (the Orb and Power Cell counters) and flickering lights may move where they did not. Say if one
+   looks wrong in a picture.
+7. If it passes, put the CIA, `LEVELS-WIDE.GKM` and `TEST-CARD-64966.md` in `E:\jak-64966-run17\for-3ds\`. If Geyser
+   Rock fails, one more build without `JAK_BG3_TRAINING` says whether that switch is the cause.
 
 **The rounding repair (in run 17).** The port's compiler ruined a number whenever the game rounded it down and went on using
 it (`vcvt.s32.f32` in place, `IR_FloatToInt` in `armv6-goalc-target.patch`). The part of a picture an animation has gone

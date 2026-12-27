@@ -7,7 +7,10 @@ everything below "What to look at" is what the emulator showed, not the console.
 - `jak3ds\` from `E:\jak-64966-run9\card\jak3ds` (1,418 files, about 1.62 GB, the same set runs 9 to 14 used), copied to the
   SD card's root so that the files sit in `sdmc:/jak3ds/` and the level files in `sdmc:/jak3ds/bg3/`. It holds the disc's own
   files, `LEVELS-WIDE.GKM` and the level files made for this build. Other `jak3ds` folders from older builds don't match it.
-- The CIA from `E:\jak-64966-run14\out\FULL\` with its SHA-1 file beside it (about 3.3 MB).
+- From run 17 on, one file of that set changes: copy `LEVELS-WIDE.GKM` from the run's `for-3ds` folder over
+  `sdmc:/jak3ds/LEVELS-WIDE.GKM`. A card already set up from run 9's folder needs only that file. An older one gives
+  `LEVELCODE REFUSED` in the log.
+- The CIA from the run's `for-3ds` folder with its SHA-1 file beside it (about 3.3 MB).
 
 ## Install and start
 1. Check the CIA's SHA-1 against the `.sha1` file.
