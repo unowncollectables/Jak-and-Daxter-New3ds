@@ -157,15 +157,48 @@ place of the first four spawners.
 
 ## Run 17: the Jungle's snake, moving platforms, the Jungle's river
 
+**Make these three again first**, in this order (the first makes the WORK
+folder the second needs, also where the disk clean-up took it away):
+1. `tools/level-code/make-level-code.sh`: `LEVELS-WIDE.GKM` onto the card.
+2. `tools/wide-args/make-slice.sh`: `gkslice-wide.s` (it should say 252 functions differ).
+3. `tools/mips2c-gk/check.sh` with devkitARM's `ARM_CXX` and `ARM_AR`: `libmips2c_gk.a`.
+
+No new switch, no `.bg3` change. None of this has run in the emulator or on a console.
+
 **The snake.** Four vector functions the port's first builds had rewritten gave
 other results than the game's (`tools/wide-args/game_math.py` names them): a
 cross product put a number into w, normalizing scaled w, adding summed it, and
 a cross product over one of its own arguments was wrong. Bones, cameras and
 look-at code that build axes this way got a fourth number, which adds the
 bone's place in the world to its size. `make-slice.sh` now puts the game's
-results in (it should say 236 functions differ). **`gkslice-wide.s` must be made
-again**; the level code files stay as they are for this.
+results in.
 
 - `GAMEMATH vector functions: the game's results (... ok ...)` once, before the
   first level's code. `OLD REWRITES` means a `gkslice-wide.s` from before.
 - `MERC model junglesnake-lod0 ... largest axis`: near 1. Run 8 had 1203553.62.
+
+**Moving platforms.** Six of the game's collision methods were empty slots:
+standing on a moving mesh, being pushed by one, a sphere against one, and
+whether there is room above Jak to stand up. An empty slot answered 0, read as
+"touching", so Jak counted as riding whatever mesh was near. OpenGOAL's own
+translations of them are now bound with `JAK_MIPS2C`. Behind that, the compiler
+moved one number of four where the game tests the sign of another one, so
+"which point of this triangle is nearest" was wrong in one case of five, and
+21 engine functions with it (what Jak stands on, ledges he can grab, camera
+walls, enemies' ground). Repaired in `goalc-wide-args.patch`; that is why the
+level code must be made again too.
+
+- `MIPS2C methods bound=6 of 6`. `MIPS2C (method ...) MISSING` means an old library.
+- No `GK UNSET-METHOD` line while Jak stands on a platform.
+- `FG mesh joint not posed yet`: a few when a level starts are right; it takes the
+  place of run 14's 1,090 `Illegal collide-shape-prim type` lines. The same actor
+  counting on and on is not: name it.
+
+**The river.** The only log line of it here is run 8's, and its cause was the fault that stopped
+run 8 at the first moving water: loading a see-through model lost half of its pointers,
+among them the list of its matrices. Repaired on Dec 24 (in every run from 9 on);
+`level_draw_test.c` now runs the river's own code: with run 8's `gkslice-wide.s` it
+asks for no matrix, now for the right one. What was never looked at since is the picture.
+
+- `MERC model water-anim-jungle-river-lod0` (or `-lod1` from afar): `bad_bones=0`, `tris` above 0, no `NOTHING DRAWN`.
+  One picture of the river in the Jungle.

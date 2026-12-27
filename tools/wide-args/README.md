@@ -22,6 +22,11 @@ only. Most 64-bit values fit in it. These don't:
   stopped (`ripple-apply-wave-table`). So was the upper half of -1 stored as
   "all 64 bits": each particle system could use half of its particles.
 
+- **The signs of a vector's numbers.** The game moves a whole vector into a
+  64-bit register and looks at bit 63, the sign of y. The port's compiler moved x
+  alone, so the test looked at x. `closest-pt-in-triangle` was wrong in one case
+  of five, and with it what Jak stands on and which ledges he can grab.
+
 `goalc-wide-args.patch` repairs all of it when `GOALC_WIDE_ARGS=1` is set, without
 changing how calls work, so old and new code can call each other:
 
@@ -43,7 +48,7 @@ only printed, and the random seed of the PC settings.
 | `goalc-wide-args.patch` | on top of `../opengoal/armv6-goalc-target.patch` and `../level-code/goalc-level.patch` |
 | `make-slice.sh` | compiles the engine twice and writes `gkslice-wide.s` beside the owner's `gkslice.s`; run `../level-code/make-level-code.sh` first |
 | `game_math.py` | the port's first builds rewrote five of the game's vector and collision functions, with other results (a fourth number in a bone's axes: the Jungle's stretched snake); `make-slice.sh` compiles them with the game's results |
-| `merge_slice.py` | puts the changed functions (236: 231 for whole 8-byte values, 5 from `game_math.py`) into a copy of `gkslice.s`, hand patches kept; refuses what it doesn't know |
+| `merge_slice.py` | puts the changed functions (252: 231 for whole 8-byte values, 21 for vectors' signs, 5 from `game_math.py`, some of them twice) into a copy of `gkslice.s`, hand patches kept; refuses what it doesn't know |
 | `test/check.sh` | boots the engine under qemu: properties, a platform's rider, and a vent that is touched |
 
 `make-level-code.sh` compiles the levels' code both ways: `LEVELS-WIDE.GKM` with

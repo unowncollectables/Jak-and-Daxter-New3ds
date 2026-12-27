@@ -63,7 +63,11 @@ The 3DS side is wired behind `JAK_MIPS2C` (off in `build.sh`):
     `set-sky-vf23-value`, with the polygon clipping they use, from
     `sky_tng.cpp`). The load-boundary debug drawers in that file are not
     built.
-  32 entry stubs exist; 16 are used.
+  - `JAK_MIPS2C` also: six methods no compiled function has a name for
+    (`collide-mesh` 11, 12, 14, 15 and `collide-puss-work` 9, 10, from
+    `collide_mesh.cpp` and `collide_cache.cpp`): standing on and pushed by a
+    moving mesh, spheres against one, room to stand up. `gklite.c` puts them
+    into the types' method slots once the engine has run its top level.
 - `check.sh` also links the library into a test program with only libc
   and libstdc++ (`link_check.c` stands in for the port's own symbols), so
   a symbol the library needs and nothing supplies stops the check. That

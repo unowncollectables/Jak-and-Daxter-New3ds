@@ -9,6 +9,13 @@ namespace jak1 {
 struct GkSymRef {
   void* host;          /* the symbol's value cell in the port's game memory */
   void* c() const { return host; }
+  template <typename T>
+  struct As {
+    T* host;
+    T* c() const { return host; }
+  };
+  template <typename T>
+  As<T> cast() const { return {(T*)host}; }
 };
 GkSymRef intern_from_c(const char* name);
 }  // namespace jak1

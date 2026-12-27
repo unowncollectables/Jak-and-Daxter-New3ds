@@ -36,6 +36,7 @@ static uint32_t at;            /* where the stand-ins go */
 static uint32_t mesh, joints, anim, lump, dir_names, dir_art, level0;
 static int groups;
 
+extern bool gk_install_native_world_joints(void);
 static void sink(const char* l)
 {
 	if (strstr(l, "FOREGROUND cannot") || strstr(l, "FAILED") || strstr(l, "REFUSED")) printf("%s: %s", where, l);
@@ -83,12 +84,15 @@ static void stand_ins(void)
 	W(joints + 4) = joint_name;
 	W(joints + 8) = JOINTS;
 	W(joints + 12) = lump;
+	/* one after another, 80 bytes each, as an art file has them */
+	const uint32_t all = make("joint", 80u * JOINTS + 16u);
 	for (uint32_t i = 0; i < JOINTS; i++)
 	{
-		const uint32_t j = make("joint", 80);
+		const uint32_t j = all + 80u * i;
+		W(j - 4) = W(all - 4);
 		W(j) = joint_name;
 		W(j + 4) = i;
-		W(j + 8) = i < 2u ? FALSE_ : W(joints + 28u);
+		W(j + 8) = i < 2u ? FALSE_ : W(joints + 32u);
 		for (int k = 0; k < 4; k++) F(j + 12u + 20u * k) = 1.f;
 		W(joints + 28u + 4u * i) = j;
 	}
@@ -256,6 +260,106 @@ static int draw(uint32_t type, const char* name, uint32_t bones)
 	waitpid(child, &st, 0);
 	return WIFEXITED(st) ? WEXITSTATUS(st) : 9;
 }
+/* The Jungle's river (jungle-water): its art logged in, the actor born and
+ * posed, one frame of its draw and bone steps. Run 8 saw it asked for with
+ * matrices that made no sense and drew nothing: login swaps a see-through
+ * model's effect with the last one by 8-byte words, with itself where it is
+ * the only one, and the compiled code lost the upper half of each, among them
+ * the pointer to the list of the matrices the model uses. */
+static int river(uint32_t type)
+{
+	fflush(stdout);
+	const pid_t child = fork();
+	if (!child)
+	{
+		alarm(20);
+		where = "river";
+		const float at_x = 1183744.f, at_y = 84377.f, at_z = -599244.f; /* where the game has it */
+		const uint32_t effect = mesh + 108u, extra = make("basic", 64), fixed = W(W(anim + 40) + 12);
+		W(joints + 8) = W(anim + 8) = 3;
+		W(mesh + 16) = 1;
+		F(mesh + 28) = 0.0078125f;          /* xyz-scale: 128 of it is 1 */
+		gk_ee_base[effect + 17] = 6;        /* see-through, ripples */
+		W(effect + 28) = extra;
+		gk_ee_base[extra + 3] = 1;          /* where the ripple's own part starts */
+		/* one frame: two identity matrices and a joint at rest */
+		W(fixed + 56) = 1;
+		W(fixed + 68) = 136;
+		W(fixed + 72) = 144;
+		for (int m = 0; m < 2; m++) for (int k = 0; k < 4; k++) F(fixed + 80 + 64 * m + 20 * k) = 1.f;
+		int16_t* const rest = (int16_t*)(gk_ee_base + fixed + 80 + 128);
+		rest[3] = 0x7fff;
+		rest[6] = rest[7] = rest[9] = 4096;
+		uint32_t was[8];
+		memcpy(was, gk_ee_base + effect, 32);
+		call("(method login merc-ctrl)", 0, (uint32_t[8]){mesh});
+		const int login = memcmp(was, gk_ee_base + effect, 32);
+
+		const uint32_t ent = make("entity-actor", 256), link = make("basic", 96) + 12u, tags = ent + 128u, data = ent + 192u;
+		W(tags) = gk_dgo_symbol("look"); /* which water: 34 is the river */
+		F(tags + 4) = -1000000000.f;
+		W(tags + 8) = gk_type_offset("int32");
+		W(tags + 12) = 1u << 16;
+		W(data) = 34;
+		W(ent) = W(ent + 4) = 1;
+		W(ent + 8) = data;
+		W(ent + 12) = data + 16u;
+		W(ent + 16) = 16;
+		W(ent + 24) = tags;
+		W(ent + 20) = link;
+		W(ent + 44) = W(link + 60) = 30000;
+		W(ent + 52) = type;
+		F(ent + 72) = 1.f;
+		W(link + 8) = ent;
+		W(link + 12) = FALSE_;
+		W(link + 16) = level0;
+		F(link + 32) = at_x, F(link + 36) = at_y, F(link + 40) = at_z, F(link + 44) = 1.f;
+		gk_set_sym_value("valid?", (uint32_t)(uintptr_t)yes - (uint32_t)(uintptr_t)gk_ee_base);
+		call("(method birth! entity-actor)", 0, (uint32_t[8]){ent});
+		const uint32_t p = W(link + 12), dc = p == FALSE_ || !p ? 0 : W(p + 116);
+		if (!dc) { printf("river: not born\n"); fflush(stdout); _exit(1); }
+		gk_ee_base[dc] &= ~(2u | 4u | 16u);
+		F(dc + 108) = F(dc + 112) = 0.f;
+		F(dc + 116) = 81920.f;
+		memset(gk_ee_base + dc + 124, 0, 16);
+		F(dc + 136) = 8192.f;
+		const uint32_t bsp = make("bsp-header", 400);
+		W(bsp + 120) = level0;
+		W(level0 + 44) = bsp;
+		call("(method add-connection engine)", p,
+		     (uint32_t[8]){gk_sym_value("*background-draw-engine*"), p, gk_func_value("add-bsp-drawable"), bsp, level0, FALSE_});
+		const uint32_t frame = screen(), start = W(W(frame + 36) + 4);
+		reset_lists();
+		gk_level_foreground(p, GK_SYMTAB_OFF, frame);
+		const uint32_t list = W(gk_sym_value("*bone-calculation-list*")), area = list ? W(list + 28) : 0;
+		if (list) call("bones-mtx-calc-execute", p, (uint32_t[8]){0});
+		/* bone 3 with the ripple's height: 3072 (global-scale) * the y row,
+		 * and lowered by as much */
+		const float want[16] = {1, 0, 0, 0, 0, 3072, 0, 0, 0, 0, 1, 0, at_x, at_y - 3072.f, at_z, 1};
+		int wrong = 0, slots = 0, right = 0;
+		for (int i = 0; area && i < 16; i++)
+		{
+			const float d = F(area + 3 * 128 + 4 * i) - want[i];
+			if (!(d < 0.25f && d > -0.25f)) wrong++;
+		}
+		const uint32_t end = W(W(frame + 36) + 4);
+		for (uint32_t a = start; a + 32u <= end; a += 16u)
+		{
+			if (strcmp((const char*)gk_ee_base + a + 16u, "stand-in-mesh")) continue;
+			const uint32_t s = a + 16u + 128u + 112u + 16u; /* slot numbers, then where each matrix is */
+			while (slots < 128 && gk_ee_base[s + slots] != 0xffu) slots++;
+			right = slots == 1 && gk_ee_base[s] == 3u && W(s + 128u) == area + 3u * 128u;
+		}
+		const int bad = login || !area || wrong || !right;
+		printf("river: model %s by login, %d numbers of its matrix wrong, %d matrices asked for, %s\n",
+		       login ? "SPOILED" : "kept whole", area ? wrong : -1, slots, bad ? "WRONG" : "right");
+		fflush(stdout);
+		_exit(bad);
+	}
+	int st = 0;
+	waitpid(child, &st, 0);
+	return WIFEXITED(st) ? WEXITSTATUS(st) : 9;
+}
 static int is_a(uint32_t t, uint32_t of)
 {
 	for (int i = 0; i < 64 && t; i++)
@@ -280,6 +384,7 @@ int main(int argc, char** argv)
 	gk_init();
 	where = "engine";
 	gk_run_top_level();
+	gk_install_native_world_joints(); /* as main.c */
 	uint32_t cur = HEAP;
 	int bad = 0;
 	for (int i = 2; i < argc; i++)
@@ -304,6 +409,14 @@ int main(int argc, char** argv)
 	}
 	art_groups(0x10000u, cur);
 
+	if (gk_dgo_type("jungle-water") && gk_type_is_defined(gk_dgo_type("jungle-water")))
+	{
+		const int r = river(gk_dgo_type("jungle-water"));
+		if (r == 9) printf("river: ended early\n");
+#if JAK_WIDE_ARGS /* gkslice.s itself has the fault */
+		if (r) bad++;
+#endif
+	}
 	int n[10] = {0}, actors = 0;
 	char name[80];
 	FILE* f = fopen(argv[1], "r");

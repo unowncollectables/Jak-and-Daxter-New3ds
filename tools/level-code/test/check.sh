@@ -6,7 +6,7 @@
 #   (WIDE=1: the other kind, with gkslice-wide.s, LEVELS-WIDE.GKM and its .meta
 #   files in run.*/obj-wide; use another WORK for it)
 #   JAK=<the jak-project checkout> OBJECTS=<output of level_objects.py> WORK=<scratch folder> sh check.sh
-# Needs arm-linux-gnueabihf-gcc and qemu-arm-static. Every level's own object
+# Needs arm-linux-gnueabihf-gcc, -g++ and qemu-arm-static. Every level's own object
 # list is run by itself, then all 183 files together.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -30,7 +30,7 @@ echo 'typedef int _LOCK_T; typedef int _LOCK_RECURSIVE_T;' > "$W/src/sys/lock.h"
 cp -u "$LEVELS" "$W/jak3ds-gate/$gkm"
 F="-marm -march=armv6k -mfpu=vfpv2 -mfloat-abi=hard -O1 -w -fno-pie -std=gnu2x -ffp-contract=off"
 ARENA=${ARENA:-0} # 1: the levels' code in its own room, as with JAK_ARENA_HEAP
-D="-DJAK_WITNESS=0 -DJAK_WITNESS_NET=0 -DJAK_PACKAGE_BUILD=64966 -DJAK_LEVEL_CODE=1 -DJAK_ONE_SYMBOL=1 -DJAK_LEVEL_ACTORS=1 -DJAK_JOINT_MATH=1 -DJAK_WIDE_ARGS=$WIDE -DJAK_SHARED_STACKS=${STACKS:-1} -DGK_LEVEL_FOREGROUND_TEST -DJAK_ARENA_HEAP=$ARENA"
+D="-DJAK_WITNESS=0 -DJAK_WITNESS_NET=0 -DJAK_PACKAGE_BUILD=64966 -DJAK_LEVEL_CODE=1 -DJAK_ONE_SYMBOL=1 -DJAK_LEVEL_ACTORS=1 -DJAK_JOINT_MATH=1 -DJAK_WIDE_ARGS=$WIDE -DJAK_SHARED_STACKS=${STACKS:-1} -DGK_LEVEL_FOREGROUND_TEST -DJAK_ARENA_HEAP=$ARENA -DJAK_MIPS2C=1 -DJAK_MIPS2C_JOINT=1 -DJAK_MIPS2C_TEXTURE=1 -DJAK_MIPS2C_RIPPLE=$WIDE"
 export F D W CTRU C3D
 cd "$W"
 # the engine's side only: nothing that draws or plays
@@ -41,10 +41,22 @@ for s in src/*.s; do
   [ "$o" -nt "$s" ] || arm-linux-gnueabihf-as -mfpu=vfpv2 -march=armv6k -mfloat-abi=hard -o "$o" "$s"
 done
 rm -f obj/test.o obj/stubs.o
+# the game's own helpers the port takes from OpenGOAL's translations
+# (tools/mips2c-gk), as the 3DS build has them in libmips2c_gk.a
+m2c="$here/../../mips2c-gk" J=$(cd "$JAK" && pwd)
+mkdir -p m2c/game/mips2c m2c/game/common
+sed -f "$m2c/jalr-arm.sed" "$J/game/mips2c/mips2c_private.h" > m2c/new.h
+cmp -s m2c/new.h m2c/game/mips2c/mips2c_private.h || cp m2c/new.h m2c/game/mips2c/mips2c_private.h
+export X="-std=gnu++20 -marm -march=armv6k -mfpu=vfpv2 -mfloat-abi=hard -O2 -w -fno-exceptions -fno-rtti -fno-pie -DGK_MIPS2C
+  -DFMT_HEADER_ONLY -DFMT_EXCEPTIONS=0 -D__forceinline=inline -I$W/m2c -I$m2c/shim -I$J -I$J/third-party/fmt/include -I$J/third-party"
+{ for f in $(sed -n 's/.*MIPS2C_FILES:-\([^}]*\)}.*/\1/p' "$m2c/check.sh"); do echo "$J/game/mips2c/jak1_functions/$f.cpp"; done
+  echo "$m2c/mips2c_gk.cpp"; } |
+xargs -P4 -I{} sh -c 'o=obj/m2c_$(basename {} .cpp).o; [ $o -nt {} ] || arm-linux-gnueabihf-g++ $X -c -o $o {}'
+arm-linux-gnueabihf-as -mfpu=vfpv2 -march=armv6k -mfloat-abi=hard -o obj/m2c_arm.o "$m2c/mips2c_gk_arm.s"
 mkdir -p tests
-for t in level_code_test level_draw_test stacks_test lanes_test math_test; do arm-linux-gnueabihf-gcc $F $D -c -Isrc -o tests/$t.o "$here/$t.c"; done
+for t in level_code_test level_draw_test stacks_test lanes_test math_test collide_test; do arm-linux-gnueabihf-gcc $F $D -c -Isrc -o tests/$t.o "$here/$t.c"; done
 # system calls and the drawing side: answer 0 (named so a crash can be told)
-link() { arm-linux-gnueabihf-gcc -marm -static -no-pie -Wl,-z,muldefs -o ${2:-test}.elf tests/${1:-level_code_test}.o obj/*.o -lm 2>&1; }
+link() { arm-linux-gnueabihf-gcc -marm -static -no-pie -Wl,-z,muldefs -o ${2:-test}.elf tests/${1:-level_code_test}.o obj/*.o -lstdc++ -lm 2>&1; }
 link | sed -n "s/.*undefined reference to \`\([A-Za-z0-9_]*\)'.*/\1/p" | sort -u > missing.txt || true
 sed 's/.*/int &(void){return 0;}/' missing.txt > stubs.c
 arm-linux-gnueabihf-gcc $F -c -o obj/stubs.o stubs.c
@@ -54,6 +66,7 @@ link level_draw_test draw | grep -v warning | grep "undefined\|error" && exit 1
 link stacks_test stacks | grep -v warning | grep "undefined\|error" && exit 1
 link lanes_test lanes | grep -v warning | grep "undefined\|error" && exit 1
 link math_test math | grep -v warning | grep "undefined\|error" && exit 1
+link collide_test collide | grep -v warning | grep "undefined\|error" && exit 1
 echo "stubbed for the test: $(wc -l < missing.txt)"
 rc=0
 timeout 100 qemu-arm-static ./stacks.elf > log.stacks 2>&1 || rc=1
@@ -63,6 +76,8 @@ tail -5 log.lanes
 # (gkslice.s keeps the port's first rewrites: make-slice.sh puts the game's results into the wide one)
 timeout 100 qemu-arm-static ./math.elf junglesnake > log.math 2>&1 || [ "$WIDE" = 0 ] || rc=1
 tail -2 log.math
+timeout 100 qemu-arm-static ./collide.elf > log.collide 2>&1 || [ "$WIDE" = 0 ] || rc=1
+tail -8 log.collide
 types() { for o in $1; do awk '$1=="type"{print $2}' "$META/$o.meta"; done; }
 one() {
   types "$2" > "types.$1"
@@ -76,6 +91,7 @@ drawn() {
   types "$2" > "types.$1"
   printf 'drawn %s: ' "$1"
   timeout 100 qemu-arm-static ./draw.elf "types.$1" $2 > "log.draw.$1" 2>&1 || rc=1
+  grep "^river" "log.draw.$1" || true
   tail -1 "log.draw.$1"
 }
 for g in tra vi1 bea jun jub mis fic vi2 rol sun swa ogr vi3 mai rob dar sno lav cit fin; do

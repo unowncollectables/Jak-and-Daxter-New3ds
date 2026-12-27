@@ -23,6 +23,11 @@ int gk_m2c_count(void);
 const char* gk_m2c_name(int index);
 }
 
+// timed on the 3DS only: under Linux (tools/level-code/test) its svc is another call
+#if defined(__arm__) && !defined(__linux__)
+#define GK_M2C_TICKS 1
+#endif
+
 u8* g_ee_main_mem;
 u8* g_ee_main_mem_exec;
 
@@ -135,6 +140,12 @@ namespace generic_merc_init_asm { void link(); }
 namespace generic_merc_execute_asm { void link(); }
 namespace mercneric_convert { void link(); }
 namespace high_speed_reject { void link(); }
+namespace method_11_collide_mesh { void link(); }
+namespace method_12_collide_mesh { void link(); }
+namespace method_14_collide_mesh { void link(); }
+namespace method_15_collide_mesh { void link(); }
+namespace method_9_collide_puss_work { void link(); }
+namespace method_10_collide_puss_work { void link(); }
 }  // namespace Mips2C::jak1
 
 extern "C" int gk_m2c_init(void) {
@@ -198,6 +209,16 @@ extern "C" int gk_m2c_init(void) {
   Mips2C::jak1::generic_merc_execute_asm::link();
   Mips2C::jak1::mercneric_convert::link();
   Mips2C::jak1::high_speed_reject::link();
+  // named "(method N type)": the port puts these in the type's own slot
+  // (gk_bind_mips2c_methods). The rest of collide_cache.cpp stays out: the
+  // port has its own for those (gk-native-background.c, gk-rope-foreground.c,
+  // gk-native-primitive-sweep.c).
+  Mips2C::jak1::method_11_collide_mesh::link();
+  Mips2C::jak1::method_12_collide_mesh::link();
+  Mips2C::jak1::method_14_collide_mesh::link();
+  Mips2C::jak1::method_15_collide_mesh::link();
+  Mips2C::jak1::method_9_collide_puss_work::link();
+  Mips2C::jak1::method_10_collide_puss_work::link();
   gk_logf("MIPS2C ready functions=%d stack=%08lx", g_nfuncs, (unsigned long)g_stack_base);
   return g_nfuncs;
 }
@@ -209,7 +230,7 @@ extern "C" void gk_m2c_misaligned(unsigned addr, void* from) {
     gk_logf("MIPS2C quadword access off alignment addr=%08x from=%p (%u so far)", addr, from, n);
   }
 }
-#ifdef __arm__
+#ifdef GK_M2C_TICKS
 // the 3DS system tick (268,123,480 a second): svcGetSystemTick, svc 0x28
 static inline u64 gk_m2c_ticks() {
   register u32 lo asm("r0");
@@ -288,7 +309,7 @@ extern "C" uint32_t gk_m2c_dispatch(uint32_t index, const uint32_t* args, uint32
     }
   }
   depth++;
-#ifdef __arm__
+#ifdef GK_M2C_TICKS
   // self time per function: a nested call's time goes to the callee only
   static u64 child[5];
   child[depth] = 0;
@@ -296,7 +317,7 @@ extern "C" uint32_t gk_m2c_dispatch(uint32_t index, const uint32_t* args, uint32
 #endif
   gk_sky_regs_enter(g_funcs[index].exec, &ctx);
   const u64 r = g_funcs[index].exec(&ctx);
-#ifdef __arm__
+#ifdef GK_M2C_TICKS
   const u64 spent = gk_m2c_ticks() - t0;
   if (index < 64u) {
     g_perf_ticks[index] += spent - child[depth];

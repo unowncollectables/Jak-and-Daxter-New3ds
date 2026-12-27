@@ -4629,6 +4629,7 @@ static void gk_bind_mips2c(void)
 	for (int i = 0; i < n && i < GK_M2C_ENTRIES; i++)
 	{
 		const char* name = gk_m2c_name(i);
+		if (name && !strncmp(name, "(method ", 8)) continue; /* gk_bind_mips2c_methods */
 		if (name && !gk_m2c_enabled(name)) { gk_logf("MIPS2C %s left to its stub (switch off)", name); continue; }
 		if (!name) continue;
 		const int si = gk_sym_index(name);
@@ -4645,6 +4646,41 @@ static void gk_bind_mips2c(void)
 		bound++;
 	}
 	gk_logf("MIPS2C bound=%d of %d, %lu names beside the symbol table", bound, n, (unsigned long)gk_m2c_extras);
+}
+/* The ones that are methods, "(method 12 collide-mesh)", go into their type's
+ * slot once the engine's types exist, where the port had nothing: whether
+ * something stands on a moving mesh (12) or is pushed by one (11), and whether
+ * spheres touch anything (collide-puss-work: may Jak stand up here). An empty
+ * slot answers #f, which these callers read as a distance of almost 0. */
+static void gk_bind_mips2c_methods(void)
+{
+	static const char* const want[] = {"(method 11 collide-mesh)", "(method 12 collide-mesh)", "(method 14 collide-mesh)",
+	                                    "(method 15 collide-mesh)", "(method 9 collide-puss-work)", "(method 10 collide-puss-work)"};
+	const uint32_t none = (uint32_t)(uintptr_t)bridge_unset_method - (uint32_t)(uintptr_t)gk_ee_base;
+	int bound = 0;
+	for (unsigned k = 0; k < sizeof want / sizeof want[0]; k++)
+	{
+		int at = -1;
+		unsigned id = 0;
+		char type[48] = "";
+		for (int i = 0; at < 0 && i < GK_M2C_ENTRIES && gk_m2c_name(i); i++)
+			if (!strcmp(gk_m2c_name(i), want[k])) at = i;
+		if (at < 0 || sscanf(want[k], "(method %u %47[^)])", &id, type) != 2)
+		{
+			gk_logf("MIPS2C %s MISSING from the library: run tools/mips2c-gk/check.sh again", want[k]);
+			continue;
+		}
+		const uint32_t t = gk_type_offset(type);
+		if (!t || type_obj(t)->methods[id] != none)
+		{
+			gk_logf("MIPS2C %s %s", want[k], t ? "already there, left as is" : "has no type");
+			continue;
+		}
+		gt_set_method(type, id, (void*)gk_m2c_entries[at]);
+		bound++;
+	}
+	gk_logf("MIPS2C methods bound=%d of %d (standing on and pushed by moving meshes, spheres against anything)", bound,
+	        (int)(sizeof want / sizeof want[0]));
 }
 #endif
 /* A game function by name, whether or not the symbol table has the name. */
@@ -5203,6 +5239,9 @@ void gk_run_top_level(void)
 	}
 	gk_call1((const void*)(gk_ee_base + fv), gk_ee_base, 0,
 	         GK_SYMTAB_OFF, 0);
+#if defined(JAK_MIPS2C) && JAK_MIPS2C
+	gk_bind_mips2c_methods();
+#endif
     if (source_link_blue_projectile_states())
         gk_logf("SOURCE original Blue projectile states linked after projectile");
     else

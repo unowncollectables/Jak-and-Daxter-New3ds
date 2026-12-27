@@ -19,9 +19,10 @@ source file, with the same compiler the slice comes from. With
 | `armv6_level_main.cpp` | the driver, `goalc-armv6-level`: the engine as context, then each level file as its own object |
 | `level_objects.py` | the level files in DGO order |
 | `test/check.sh` | boots the engine under qemu, links every level's files from `LEVELS.GKM` as a level load does, twice more over a dirtied heap, and gives birth to each actor type through the game's `birth!` |
-| `test/level_draw_test.c` | gives each actor kind stand-in art and counts who asks to be drawn: nobody through level-default's lists, everybody with a model through their level's (`gk-level-foreground.c`) |
+| `test/level_draw_test.c` | gives each actor kind stand-in art and counts who asks to be drawn: nobody through level-default's lists, everybody with a model through their level's (`gk-level-foreground.c`); the Jungle's river from login to its rippling matrices |
 | `test/stacks_test.c` | the game's own kernel running 200 processes for 400 frames on the shared stacks (`JAK_SHARED_STACKS`; `STACKS=0` tests one stack each) |
 | `test/math_test.c` | the engine's vector functions against the game's rules, and the Jungle snake's own bone code run over them |
+| `test/collide_test.c` | the game's collision with moving meshes (standing on, pushed by, spheres) and the triangle functions under it, on thousands of random triangles against plain geometry in C |
 | `test/lanes_test.c` | the engine functions `../opengoal/repair_lanes.py` repairs, against the same rules in C |
 | `pack.py` | reads the assembled objects and writes `LEVELS.GKM`; the format is in its header |
 

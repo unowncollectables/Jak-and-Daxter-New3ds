@@ -177,6 +177,17 @@ static bool indexed_mesh(uint32_t a,uint32_t c,unsigned *appended)
     const float det=m[0]*(m[5]*m[10]-m[9]*m[6])-
                     m[4]*(m[1]*m[10]-m[9]*m[2])+m[8]*(m[1]*m[6]-m[5]*m[2]);
     if((!isfinite(det)||fabsf(det)<1e-6f)&&!rigid_pose(a,mat,m)){
+        /* A joint nothing has posed yet is all 0: the game's own method would
+           put every face into one point, which nothing can touch. It is not an
+           error (New Game's 1090 "Illegal collide-shape-prim" lines). */
+        bool unposed=true;
+        for(unsigned i=0;i<12u;++i)unposed=unposed&&m[i]==0.f;
+        if(unposed){
+            static unsigned waiting;
+            if(++waiting<=4u||!(waiting&1023u))
+                gk_logf("FG mesh joint not posed yet obj=%lx joint=%u (%u so far)",(unsigned long)a,joint,waiting);
+            return true;
+        }
         static unsigned absent_matrix;
         if(absent_matrix++<6u)gk_logf("QA foreground joint matrix obj=%lx joint=%u meshjoint=%lx owner=%lx basis=%lx/%lx/%lx origin=%lx/%lx/%lx",
             (unsigned long)a,joint,(unsigned long)get(mesh),(unsigned long)actor,
