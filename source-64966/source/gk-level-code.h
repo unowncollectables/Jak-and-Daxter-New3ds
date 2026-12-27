@@ -43,4 +43,6 @@ void gk_level_code_landing(uint32_t at, uint32_t bytes, const char* what);
 /* gklite_dgo.c: the DGO whose objects are being linked, so that a level heap
  * that starts a new level gives its code room back. */
 void gk_level_code_dgo(const char* dgo);
+/* 1 if the engine's vector functions give the game's results; logs which. */
+int gk_game_math(void);
 #endif

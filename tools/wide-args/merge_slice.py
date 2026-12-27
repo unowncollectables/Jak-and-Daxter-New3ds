@@ -128,7 +128,7 @@ def merge(plain, wide, port, hand=HAND, log=print):
         out += port[at:a] + body
         at = b
     out += port[at:]
-    log(f'{len(changed)} functions lose a high word: {len(replace)} replaced, {len(left)} patched by hand and left')
+    log(f'{len(changed)} functions differ: {len(replace)} replaced, {len(left)} patched by hand and left')
     for n, calls in left:
         log(f'  left{"" if n in hand else ", NOT KNOWN"}: {n} calls {", ".join(calls) or "nothing of the port"}')
     return out

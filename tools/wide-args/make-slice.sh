@@ -19,17 +19,18 @@ WORK=${WORK:-$HOME/jak-level-code-work}
 corpus=$(cat "$WORK/last-run")/context/compile/corpus-b84.gc
 jp="$WORK/jak-project"
 run=$(mktemp -d "$WORK/wide.XXXXXX")
-compile() { # name, then VAR=value for the compiler
-  name=$1
-  shift
-  (cd "$jp" && env "$@" armv6-bin/goalc-armv6-slice --corpus "$corpus" --out-slice "$run/$name.raw.s" \
+python3 "$here/game_math.py" "$corpus" "$run/corpus-game-math.gc" # the port's rewrites, with the game's results
+compile() { # name, source text, then VAR=value for the compiler
+  name=$1 text=$2
+  shift 2
+  (cd "$jp" && env "$@" armv6-bin/goalc-armv6-slice --corpus "$text" --out-slice "$run/$name.raw.s" \
     --out-manifest "$run/$name.h" --seed-symbols "$repo/tools/opengoal/seed-symbols-b35.txt") > "$run/$name.log" 2>&1 ||
     { tail -20 "$run/$name.log" >&2; exit 1; }
   python3 "$repo/tools/opengoal/legalize_slice.py" "$run/$name.raw.s" "$run/$name.s" > "$run/$name.legal.log" ||
     { cat "$run/$name.legal.log" >&2; exit 1; }
 }
-compile plain WIDE=0
-compile wide GOALC_WIDE_ARGS=1
+compile plain "$corpus" WIDE=0
+compile wide "$run/corpus-game-math.gc" GOALC_WIDE_ARGS=1
 python3 "$repo/tools/opengoal/repair_lanes.py" "$SLICE/gkslice.s" "$run/port.s"
 python3 "$here/merge_slice.py" --plain "$run/plain.s" --wide "$run/wide.s" --slice "$run/port.s" \
   --out "$SLICE/gkslice-wide.s"

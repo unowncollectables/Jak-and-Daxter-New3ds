@@ -154,3 +154,18 @@ metre across at the distance that suggests. It is not `evilplant`, whose place
 (`EVIL_POS` in main.c) is behind that camera, nor the 24 m `sagesail` beside
 it. The next run settles it: `SOURCE level actor settled` names the group and
 place of the first four spawners.
+
+## Run 17: the Jungle's snake, moving platforms, the Jungle's river
+
+**The snake.** Four vector functions the port's first builds had rewritten gave
+other results than the game's (`tools/wide-args/game_math.py` names them): a
+cross product put a number into w, normalizing scaled w, adding summed it, and
+a cross product over one of its own arguments was wrong. Bones, cameras and
+look-at code that build axes this way got a fourth number, which adds the
+bone's place in the world to its size. `make-slice.sh` now puts the game's
+results in (it should say 236 functions differ). **`gkslice-wide.s` must be made
+again**; the level code files stay as they are for this.
+
+- `GAMEMATH vector functions: the game's results (... ok ...)` once, before the
+  first level's code. `OLD REWRITES` means a `gkslice-wide.s` from before.
+- `MERC model junglesnake-lod0 ... largest axis`: near 1. Run 8 had 1203553.62.

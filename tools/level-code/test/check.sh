@@ -42,7 +42,7 @@ for s in src/*.s; do
 done
 rm -f obj/test.o obj/stubs.o
 mkdir -p tests
-for t in level_code_test level_draw_test stacks_test lanes_test; do arm-linux-gnueabihf-gcc $F $D -c -Isrc -o tests/$t.o "$here/$t.c"; done
+for t in level_code_test level_draw_test stacks_test lanes_test math_test; do arm-linux-gnueabihf-gcc $F $D -c -Isrc -o tests/$t.o "$here/$t.c"; done
 # system calls and the drawing side: answer 0 (named so a crash can be told)
 link() { arm-linux-gnueabihf-gcc -marm -static -no-pie -Wl,-z,muldefs -o ${2:-test}.elf tests/${1:-level_code_test}.o obj/*.o -lm 2>&1; }
 link | sed -n "s/.*undefined reference to \`\([A-Za-z0-9_]*\)'.*/\1/p" | sort -u > missing.txt || true
@@ -53,12 +53,16 @@ link | grep -v warning | grep "undefined\|error" && exit 1
 link level_draw_test draw | grep -v warning | grep "undefined\|error" && exit 1
 link stacks_test stacks | grep -v warning | grep "undefined\|error" && exit 1
 link lanes_test lanes | grep -v warning | grep "undefined\|error" && exit 1
+link math_test math | grep -v warning | grep "undefined\|error" && exit 1
 echo "stubbed for the test: $(wc -l < missing.txt)"
 rc=0
 timeout 100 qemu-arm-static ./stacks.elf > log.stacks 2>&1 || rc=1
 tail -1 log.stacks
 timeout 100 qemu-arm-static ./lanes.elf > log.lanes 2>&1 || rc=1
 tail -5 log.lanes
+# (gkslice.s keeps the port's first rewrites: make-slice.sh puts the game's results into the wide one)
+timeout 100 qemu-arm-static ./math.elf junglesnake > log.math 2>&1 || [ "$WIDE" = 0 ] || rc=1
+tail -2 log.math
 types() { for o in $1; do awk '$1=="type"{print $2}' "$META/$o.meta"; done; }
 one() {
   types "$2" > "types.$1"
