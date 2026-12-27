@@ -7988,6 +7988,20 @@ static u32 source_vs_word(u32 p);
 #ifndef JAK_BG3_HUB
 #define JAK_BG3_HUB 0
 #endif
+/* JAK_BG3_TRAINING: Geyser Rock the same way as Sandover and the Beach with
+ * JAK_BG3_HUB and every later level: its ground from training.bg3 (the
+ * game's own tfrag, ties and visibility data) and everything on it from the
+ * game itself, in place of the hand-built export (training-full-tfrag.j3dl)
+ * and the port's own drawers for its iris door, Orbs, crates, Power Cells,
+ * Scout Flies, pontoons, warp switch, lift, speaker, eco vents and pond
+ * (stand-ins 6, 7, 8 and 10). Without training.bg3 the hand-built scene
+ * stays. */
+#ifndef JAK_BG3_TRAINING
+#define JAK_BG3_TRAINING 0
+#endif
+#if JAK_BG3_TRAINING && !JAK_BG3_HUB
+#error JAK_BG3_TRAINING needs JAK_BG3_HUB (the same general path as Sandover and the Beach)
+#endif
 #if JAK_BG3_HUB && !(JAK_BG3_LEVELS && JAK_MERC && JAK_LEVEL_ACTORS && JAK_SKY && JAK_OCEAN)
 #error JAK_BG3_HUB needs JAK_BG3_LEVELS, JAK_MERC, JAK_LEVEL_ACTORS, JAK_SKY and JAK_OCEAN (the game draws all of Sandover and the Beach then)
 #endif

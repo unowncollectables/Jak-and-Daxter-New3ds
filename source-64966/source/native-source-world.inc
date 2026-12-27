@@ -1080,6 +1080,9 @@ static const char *const source_bg3_levels[]={
 #if JAK_BG3_HUB
     ,"village1","beach"
 #endif
+#if JAK_BG3_TRAINING
+    ,"training"
+#endif
 #if JAK_TITLE_GAME
     ,"title"
 #endif
@@ -1370,6 +1373,11 @@ static bool source_render_world(float t)
      * scenes and their drawers. Without a file the hand-built scene stays. */
     if((stage==VILLAGE||stage==BEACH)&&(generic_name=source_bg3_level_name(level_name))&&
        source_bg3_available(generic_name))
+        stage=GENERIC+source_bg3_level_index(level_name);
+#endif
+#if JAK_BG3_TRAINING
+    /* Geyser Rock too: the game's own ground, actors, sky, sea and effects */
+    if(stage==TRAIN&&(generic_name=source_bg3_level_name(level_name))&&source_bg3_available(generic_name))
         stage=GENERIC+source_bg3_level_index(level_name);
 #endif
 #endif
