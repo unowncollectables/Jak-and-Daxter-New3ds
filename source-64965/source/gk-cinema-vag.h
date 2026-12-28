@@ -1,0 +1,40 @@
+#ifndef GK_CINEMA_VAG_H
+#define GK_CINEMA_VAG_H
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+struct cinema_vag_history { int prev, older; };
+static inline uint32_t cinema_vag_be32(const uint8_t *x)
+{
+    return ((uint32_t)x[0]<<24)|((uint32_t)x[1]<<16)|((uint32_t)x[2]<<8)|x[3];
+}
+static inline bool cinema_vag_header(const uint8_t hdr[48],uint32_t *bytes,uint32_t *rate)
+{
+    if(memcmp(hdr,"VAGp",4))return false;
+    *bytes=cinema_vag_be32(hdr+12);
+    *rate=cinema_vag_be32(hdr+16);
+    return *bytes&&(*bytes%16)==0&&*bytes<=24u*1024u*1024u&&*rate>=8000&&*rate<=48000;
+}
+/* PSX/PS2 signed-nibble ADPCM. Keep history across every buffered block;
+ * the VAG flags concern looping/end, not sample order. Cinematics are one-shot. */
+static inline bool cinema_vag_decode(struct cinema_vag_history *s,const uint8_t b[16],int16_t pcm[28])
+{
+    static const int coefficients[5][2]={{0,0},{60,0},{115,-52},{98,-55},{122,-60}};
+    const unsigned filter=b[0]>>4, shift=b[0]&15;
+    if(filter>=5||shift>12)return false;
+    for(unsigned i=0;i<28;++i) {
+        const unsigned raw=(b[2+i/2]>>(4*(i&1)))&15u;
+        const int v=raw<8?(int)raw:(int)raw-16;
+        const int base=v*(4096>>shift);
+        const int sum=32+s->prev*coefficients[filter][0]+s->older*coefficients[filter][1];
+        const int prediction=sum>=0?sum/64:-((63-sum)/64);
+        int next=base+prediction;
+        if(next>32767)next=32767;
+        if(next<-32768)next=-32768;
+        pcm[i]=(int16_t)next;
+        s->older=s->prev;
+        s->prev=next;
+    }
+    return true;
+}
+#endif

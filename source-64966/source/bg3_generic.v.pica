@@ -1,0 +1,43 @@
+; Generic (mercneric's output, native-generic.inc): the vertices the game's
+; mercneric already put in its camera space (the space merc's X_k p gives),
+; so clip maps them to the port's clip space as for merc. As OpenGOAL's
+; generic.vert: texture coordinates are the integer s, t / 4096 (s with its
+; ADC bit cleared by the port), colour is the vertex rgba (the texture
+; combiner applies the GS's 0x80 = 1 scale), and fog (used with JAK_FOG) is
+; fogginess = 255 - clamp(-w + hvdf.w, fog-min, fog-max) with
+; -w = m23 * z + m33 of the fragment's own projection: fogRow holds
+; (0, 0, m23, m33 + hvdf.w), passed as texcoord1.x = fogginess / 255.
+.fvec clip[4], fogRow, fogClamp
+.constf k(1.0, 0.0, 0.00392156862745098, 0.000244140625)
+.constf kh(0.5, 0.5, 0.5, 0.5)
+.out outpos position
+.out outtc0 texcoord0
+.out outtc1 texcoord1
+.out outclr color
+.alias inpos v0
+.alias inclr v1
+.alias intex v2
+.proc main
+    mov r0.xyz, inpos
+    mov r0.w, k.x
+    dp4 outpos.x, clip[0], r0
+    dp4 outpos.y, clip[1], r0
+    dp4 outpos.z, clip[2], r0
+    dp4 outpos.w, clip[3], r0
+    ; fog
+    dp4 r1.x, fogRow, r0
+    max r1.x, fogClamp.xxxx, r1.xxxx
+    min r1.x, fogClamp.yyyy, r1.xxxx
+    mul r1.x, fogClamp.zzzz, r1.xxxx
+    add r1.x, k.xxxx, r1.xxxx
+    mov r1.y, kh.xxxx
+    mov r1.zw, k.yyyy
+    mov outtc1, r1
+    ; colour, 0..1
+    mul outclr, k.zzzz, inclr
+    ; texture coordinates
+    mul r2.xy, k.wwww, intex
+    mov r2.zw, k.yyyy
+    mov outtc0, r2
+    end
+.end

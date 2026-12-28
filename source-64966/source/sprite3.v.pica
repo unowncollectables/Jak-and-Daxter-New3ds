@@ -1,0 +1,24 @@
+; Sprites (particles, 3d sprites, fake shadows, HUD sprites). native-sprite.inc
+; works each corner out on the CPU from the game's own sprite chunks, the way
+; the PS2's sprite VU1 program does (OpenGOAL's sprite3_3d.vert is the
+; reference model), so this only applies one matrix: world units to the
+; port's clip space for sprites in the world, or a pixel ortho for the HUD.
+.fvec clip[4]
+.constf k(1.0, 0.00392156862745098, 0.0, 0.0)
+.out outpos position
+.out outtc0 texcoord0
+.out outclr color
+.alias inpos v0
+.alias intex v1
+.alias inclr v2
+.proc main
+    mov r0.xyz, inpos
+    mov r0.w, k.x
+    dp4 outpos.x, clip[0], r0
+    dp4 outpos.y, clip[1], r0
+    dp4 outpos.z, clip[2], r0
+    dp4 outpos.w, clip[3], r0
+    mov outtc0, intex
+    mul outclr, k.yyyy, inclr
+    end
+.end

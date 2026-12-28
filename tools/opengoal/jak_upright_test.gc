@@ -1,0 +1,13 @@
+;; The tilt step of the game's turning for one frame: multiply the state's
+;; surface by the one Jak stands (or swims) on, then turn his up toward the
+;; wanted one, at most tilt-rate times the frame.
+(defun upright-test-step ((quat quaternion) (target quaternion) (cur surface) (ground surface))
+  (surface-mult! cur *walk-mods* ground)
+  (when (< 0.0 (-> cur tiltv))
+    (let ((turn (new 'stack-no-clear 'quaternion)))
+      (quaternion-from-two-vectors-max-angle! turn
+        (vector-y-quaternion! (new 'stack-no-clear 'vector) quat)
+        (vector-y-quaternion! (new 'stack-no-clear 'vector) target)
+        (* 0.016666668 (-> cur tiltv)))
+      (quaternion-normalize! (quaternion*! quat turn quat))))
+  quat)

@@ -1,0 +1,24 @@
+; 64965 packed-vertex twin of terrain_sparse.v.pica (JAK_TERRAIN_PACKED_VERTS).
+; Same transform; v1 arrives as s16 texture coordinates and v2 as u8 colour,
+; both unnormalised, so they are scaled back here. Only chunks whose every
+; vertex round-trips exactly are packed (see source_training_pack_vertices).
+.fvec projection[4], modelView[4], sparseScale, texScale, clrScale
+.constf myconst(0.0, 1.0, 0.0, 0.0)
+.alias ones myconst.yyyy
+.out outpos position
+.out outtc0 texcoord0
+.out outclr color
+.alias inpos v0
+.alias intex v1
+.alias inclr v2
+.proc main
+    dph r1.x, inpos, modelView[0]
+    dph r1.y, inpos, modelView[1]
+    dph r1.z, inpos, modelView[2]
+    dph outpos.z, r1, projection[2]
+    mul outpos.xyw, sparseScale, r1.yxxz
+    mul outtc0, texScale, intex
+    mul outclr.xyz, clrScale, inclr
+    mov outclr.w, ones
+    end
+.end

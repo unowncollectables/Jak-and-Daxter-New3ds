@@ -1,0 +1,65 @@
+; Tie envmap second draw (the shine on envmapped scenery), following
+; OpenGOAL's etie.vert step for step:
+;   p   = camera-rot * (position in game units)          (vf17)
+;   n   = camera-rot rotation * normal, normal = packed / 511, not normalized
+;   n.z = n.z - 1
+;   d   = p.xyz . n
+;   rfl = p.xyz * n.z
+;   Q   = -0.5 / |rfl|
+;   st  = (n.xy * d + rfl.xy) * Q + 0.5
+;   colour = tint * envmap colour   (tint, colour halved here; the combiner
+;            doubles texture * colour back)
+; The position on screen is the port's own projection, as the ground's.
+.fvec projection[4], modelView[4], cam[3], camn[3], envColor
+.constf k(1.0, 0.0019569471624266144, 0.00392156862745098, 0.0)
+.constf m(-1.0, -0.5, 0.5, 0.0)
+.out outpos position
+.out outtc0 texcoord0
+.out outclr color
+.alias inpos v0
+.alias intex v1
+.alias innrm v2
+.alias intint v3
+.proc main
+    mov r0.xyz, inpos
+    mov r0.w, k.x
+    dp4 r1.x, modelView[0], r0
+    dp4 r1.y, modelView[1], r0
+    dp4 r1.z, modelView[2], r0
+    dp4 r1.w, modelView[3], r0
+    dp4 outpos.x, projection[0], r1
+    dp4 outpos.y, projection[1], r1
+    dp4 outpos.z, projection[2], r1
+    dp4 outpos.w, projection[3], r1
+    ; camera space point (cam rows take meters to game units)
+    dp4 r2.x, cam[0], r0
+    dp4 r2.y, cam[1], r0
+    dp4 r2.z, cam[2], r0
+    mov r2.w, k.w
+    ; rotated normal, z - 1
+    mul r3, k.yyyy, innrm
+    mov r3.w, k.w
+    dp3 r4.x, camn[0], r3
+    dp3 r4.y, camn[1], r3
+    dp3 r4.z, camn[2], r3
+    mov r4.w, k.w
+    add r4.z, m.xxxx, r4.zzzz
+    ; d and rfl
+    dp3 r5.x, r2, r4
+    mul r6.xyz, r4.zzzz, r2
+    mov r6.w, k.w
+    ; Q = -0.5 / |rfl|
+    dp3 r5.y, r6, r6
+    rsq r5.y, r5.yyyy
+    mul r5.y, m.yyyy, r5.yyyy
+    ; st
+    mul r7, r5.xxxx, r4
+    add r7, r7, r6
+    mul r7, r5.yyyy, r7
+    add r7, m.zzzz, r7
+    mov outtc0, r7
+    ; colour
+    mul r8, k.zzzz, intint
+    mul outclr, envColor, r8
+    end
+.end

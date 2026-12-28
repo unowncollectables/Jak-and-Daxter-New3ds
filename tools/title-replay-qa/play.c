@@ -165,8 +165,30 @@ static void video(const void*d,unsigned w,unsigned h,size_t pitch) {
  }
  fclose(f);
 }
-static void audio(int16_t l,int16_t r){}
-static size_t batch(const int16_t*d,size_t n){return n;}
+/* QA_WAV=path keeps what the build plays, and prints how loud each ten
+ * seconds were (0 is silence). */
+static FILE *wav;static unsigned wav_rate=32728;static uint32_t wav_frames;
+static double wav_sum;static unsigned wav_part;
+static void put32(uint8_t*p,uint32_t v){for(int i=0;i<4;i++)p[i]=v>>(8*i);}
+static void wav_header(void){
+ uint8_t h[44]={'R','I','F','F',0,0,0,0,'W','A','V','E','f','m','t',' ',16,0,0,0,1,0,2,0};
+ put32(h+4,36u+wav_frames*4u);put32(h+24,wav_rate);put32(h+28,wav_rate*4u);h[32]=4;h[34]=16;
+ memcpy(h+36,"data",4);put32(h+40,wav_frames*4u);
+ fseek(wav,0,SEEK_SET);fwrite(h,1,44,wav);fseek(wav,0,SEEK_END);
+}
+static size_t batch(const int16_t*d,size_t n){
+ if(!wav)return n;
+ fwrite(d,4,n,wav);
+ for(size_t i=0;i<n;i++){
+  wav_frames++;wav_sum+=(double)d[2*i]*d[2*i]+(double)d[2*i+1]*d[2*i+1];
+  if(++wav_part==wav_rate*10u){
+   fprintf(stderr,"QA AUDIO to %u s: rms %.0f\n",wav_frames/wav_rate,__builtin_sqrt(wav_sum/(2.0*wav_part)));
+   wav_part=0;wav_sum=0;wav_header();
+  }
+ }
+ return n;
+}
+static void audio(int16_t l,int16_t r){const int16_t d[2]={l,r};batch(d,1);}
 static void poll(void){}
 static int16_t input(unsigned p,unsigned d,unsigned i,unsigned id) {
  if(p)return 0;
@@ -190,6 +212,12 @@ int main(int argc,char**argv) {
  CALL(retro_init);
  struct game_info g={.path=argv[2]};
  GET(retro_load_game) if(!((bool(*)(const struct game_info*))retro_load_game)(&g))return 4;
+ if(getenv("QA_WAV")){
+  struct{struct{unsigned w,h,mw,mh;float aspect;}g;struct{double fps,rate;}t;}av;memset(&av,0,sizeof av);
+  GET(retro_get_system_av_info) ((void(*)(void*))retro_get_system_av_info)(&av);
+  if(av.t.rate>8000&&av.t.rate<200000)wav_rate=(unsigned)(av.t.rate+.5);
+  wav=fopen(getenv("QA_WAV"),"wb");if(wav)wav_header();
+ }
  if(use_gl && !start_gl()){fputs("QA GL failed\n",stderr);return 7;}
  if(getenv("QA_AUTOCLOSE")) {
   GET(retro_run)
@@ -206,7 +234,7 @@ int main(int argc,char**argv) {
    }
   }
   fprintf(stderr,"QA END frames displayed %u\n",seen);
-  CALL(retro_unload_game);CALL(retro_deinit);return stalled?12:(seen?0:8);
+  if(wav){wav_header();fclose(wav);wav=NULL;}CALL(retro_unload_game);CALL(retro_deinit);return stalled?12:(seen?0:8);
  }
  GET(retro_run) GET(retro_serialize_size) GET(retro_serialize) GET(retro_unserialize)
  char path[1200];
@@ -230,5 +258,5 @@ int main(int argc,char**argv) {
   mask=0;axis_x=axis_y=0;for(unsigned i=0;i<settle;i++,step++)((void(*)(void))retro_run)();
   forced=1;((void(*)(void))retro_run)();step++;fprintf(stderr,"QA READY frame %u\n",step);
  }
- fclose(control);fprintf(stderr,"QA END frames displayed %u\n",seen);CALL(retro_unload_game);CALL(retro_deinit);return 0;
+ fclose(control);fprintf(stderr,"QA END frames displayed %u\n",seen);if(wav){wav_header();fclose(wav);wav=NULL;}CALL(retro_unload_game);CALL(retro_deinit);return 0;
 }

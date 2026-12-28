@@ -21,6 +21,9 @@ stream or game progress, preserving the emitted log and capture. Without
 that option, runs honor only the requested frame cap or ordinary error.
 It does not turn any frame cap, warning or emulator timing into a pass.
 
+Set QA_WAV to a path to keep the sound the build plays as a WAV file (game
+music: it stays on the PC) and print how loud each ten seconds were.
+
 Tested on the same failing 14,500-frame Azahar scenario: early stop at
 6,101 displayed frames with the same identified original part 4 failure.
 This is a test iteration improvement, not an in-game FPS increase.

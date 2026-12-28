@@ -1,0 +1,72 @@
+; Generic fragments with a HUD projection (native-generic.inc): what the
+; generic VU1 program does with a fragment whose matrix has m33 != 0, as
+; OpenGOAL's generic.vert models it: t = -(x sx, y sy, z sz + m32),
+; tw = -(m23 z + m33), Q = pfog0 / tw, GS position = t Q + hvdf. The GS
+; window position then goes to the top screen as the port maps HUD
+; sprites (40 + (x - ox) * sxs, (y - oy) * sys, through the pixel ortho);
+; GS depth keeps its order in the nearest 0.1% of the depth range, so the
+; HUD stays in front of the world; w = |tw| keeps texturing perspective
+; correct, as the GS's STQ does. Colour, texture and fog as bg3_generic.
+.fvec hudS, hudW, hvdf, hmap, pix[2], fogClamp
+.constf k(1.0, 0.0, 0.00392156862745098, 0.000244140625)
+.constf kh(0.5, 0.5, 0.5, 0.5)
+.constf kd(0.000000059604648, 0.001, 0.999, 40.0)
+.out outpos position
+.out outtc0 texcoord0
+.out outtc1 texcoord1
+.out outclr color
+.alias inpos v0
+.alias inclr v1
+.alias intex v2
+.proc main
+    ; t = -(x sx, y sy, z sz + m32)
+    mul r0.xyz, hudS.xyz, inpos.xyz
+    add r0.z, hudS.wwww, r0.zzzz
+    mov r0.xyz, -r0.xyz
+    ; m23 z + m33 (= -tw)
+    mul r1.x, hudW.xxxx, inpos.zzzz
+    add r1.x, hudW.yyyy, r1.xxxx
+    mov r1.y, -r1.xxxx          ; tw
+    ; Q = pfog0 / tw
+    rcp r2.x, r1.yyyy
+    mul r2.x, hudW.zzzz, r2.xxxx
+    ; GS position
+    mul r3.xyz, r2.xxxx, r0.xyz
+    add r3.xyz, hvdf.xyz, r3.xyz
+    ; screen pixels
+    add r4.x, -hmap.xxxx, r3.xxxx
+    mul r4.x, hmap.zzzz, r4.xxxx
+    add r4.x, kd.wwww, r4.xxxx
+    add r4.y, -hmap.yyyy, r3.yyyy
+    mul r4.y, hmap.wwww, r4.yyyy
+    mov r4.z, k.yyyy
+    mov r4.w, k.xxxx
+    dp4 r5.x, pix[0], r4
+    dp4 r5.y, pix[1], r4
+    ; depth: 0.999 + 0.001 * clamp(z / 2^24, 0, 1)
+    mul r5.z, kd.xxxx, r3.zzzz
+    max r5.z, k.yyyy, r5.zzzz
+    min r5.z, k.xxxx, r5.zzzz
+    mul r5.z, kd.yyyy, r5.zzzz
+    add r5.z, kd.zzzz, r5.zzzz
+    mov r5.z, -r5.zzzz
+    mov r5.w, k.xxxx
+    ; w = |tw|
+    max r6.x, r1.yyyy, -r1.yyyy
+    mul outpos, r6.xxxx, r5
+    ; fog: fogginess = 255 - clamp(m23 z + m33 + hvdf.w, min, max)
+    add r1.x, hvdf.wwww, r1.xxxx
+    max r1.x, fogClamp.xxxx, r1.xxxx
+    min r1.x, fogClamp.yyyy, r1.xxxx
+    mul r1.x, fogClamp.zzzz, r1.xxxx
+    add r1.x, k.xxxx, r1.xxxx
+    mov r7.x, r1.xxxx
+    mov r7.y, kh.xxxx
+    mov r7.zw, k.yyyy
+    mov outtc1, r7
+    mul outclr, k.zzzz, inclr
+    mul r2.xy, k.wwww, intex
+    mov r2.zw, k.yyyy
+    mov outtc0, r2
+    end
+.end
