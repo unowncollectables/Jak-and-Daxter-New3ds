@@ -22,7 +22,9 @@ cutscene faces, hair, beards and stretched jumps), and the level code's Jungle w
 river). Steps and log lines for the Jungle work: `LEVEL-CODE-RUN.md`, "Run 17".
 1. Start from run 16's `tools\run.py`, which deletes the raw pictures and the game copies after each check. Keep only
    the CIA, its SHA-1, the report, the logs and the pictures named below.
-2. Check out the head named in the message that sends this.
+2. Build from `main`: `git fetch origin && git checkout main && git pull --ff-only`. Since Dec 28 `main` holds everything
+   in the full build (the whole-game branch, every helper branch, PR 15's 64965 and the New Game fix), merged at `9a019d7`;
+   use main's head named in the message that sends this.
 3. **Make these three again, once, from that head and in this order** (in WSL as in run 9, with its `WORK` folder if it
    is still there; both branches changed the compiler side, so files made from either branch alone are wrong):
    1. `WIDE_ARGS=1 OUT=<card>/jak3ds WORK=<work> sh tools/level-code/make-level-code.sh`: `LEVELS-WIDE.GKM` (version 3).
