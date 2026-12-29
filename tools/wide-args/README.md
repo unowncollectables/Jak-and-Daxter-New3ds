@@ -47,8 +47,8 @@ only printed, and the random seed of the PC settings.
 | --- | --- |
 | `goalc-wide-args.patch` | on top of `../opengoal/armv6-goalc-target.patch` and `../level-code/goalc-level.patch` |
 | `make-slice.sh` | compiles the engine twice and writes `gkslice-wide.s` beside the owner's `gkslice.s`; run `../level-code/make-level-code.sh` first |
-| `game_math.py` | the port's first builds rewrote five of the game's vector and collision functions, with other results (a fourth number in a bone's axes: the Jungle's stretched snake); `make-slice.sh` compiles them with the game's results |
-| `merge_slice.py` | puts the changed functions (252: 231 for whole 8-byte values, 21 for vectors' signs, 5 from `game_math.py`, some of them twice) into a copy of `gkslice.s`, hand patches kept; refuses what it doesn't know |
+| `game_math.py` | the port's first builds rewrote six of the game's vector, turning and collision functions, with other results (a fourth number in a bone's axes: the Jungle's stretched snake; wrong signs in one turn after another: Jak lying on his side); `make-slice.sh` compiles them with the game's results |
+| `merge_slice.py` | puts the changed functions (253: 231 for whole 8-byte values, 21 for vectors' signs, 6 from `game_math.py`, some of them twice) into a copy of `gkslice.s`, hand patches kept; refuses what it doesn't know |
 | `test/check.sh` | boots the engine under qemu: properties, a platform's rider, and a vent that is touched |
 
 `make-level-code.sh` compiles the levels' code both ways: `LEVELS-WIDE.GKM` with
