@@ -103,10 +103,10 @@ def calls(elf, text):
             pool.add(int(m.group(1), 16))
         elif re.search(r'\bsp\b|\t(v?push|v?pop)\t', ln):
             stack.add(int(ln.split(':')[0], 16))
-        m = re.match(r'^\s*([0-9a-f]+):\t([0-9a-f]{8}) \t(blx|bl)\t(\S+)', ln)
+        m = re.match(r'^\s*([0-9a-f]+):\t([0-9a-f]{8}) \t(blx|bl)\t(\S+)(?: <([^>]*)>)?', ln)
         if m:
             a = int(m.group(1), 16)
-            kinds[a] = 'r12' if m.group(3) == 'blx' else m.group(4)
+            kinds[a] = 'r12' if m.group(3) == 'blx' else m.group(5)
             struct.pack_into('<I', text, a - TEXT, SVC)
     return kinds, pool, stack
 
@@ -114,7 +114,7 @@ def calls(elf, text):
 class Machine:
     def __init__(self, text, data, kinds):
         self.kinds, self.pool, self.bysp = kinds
-        self.data = bytes(data) + bytes(-len(data) % 4096)
+        self.data = bytes(data) + bytes(-len(data) % 4096 or (0 if data else 4096))
         u = self.u = U.Uc(U.UC_ARCH_ARM, U.UC_MODE_ARM)
         u.ctl_set_cpu_model(A.UC_CPU_ARM_1176)
         t = bytes(text) + bytes(-len(text) % 4096)

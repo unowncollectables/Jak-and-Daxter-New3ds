@@ -53,5 +53,6 @@ Log lines to bring back, the last two of each place:
 
 **For the build after run 18, not for run 18:** the levels' own code can be made the same way, `SHORT=1 WIDE_ARGS=1 ... sh
 tools/level-code/make-level-code.sh`: 675,434 instructions to 515,705 (24% fewer), `LEVELS-WIDE.GKM` 5.06 to 4.33 MB, the
-same format, no switch in the build. The level test passes with it; its log line `LEVELCODE village-obs words ...` looks at
+same format, no switch in the build. `shorten_test.py` on each of the 183 files: 3,779 functions from 20,096 places, 80,384
+runs, 0 differ. The level test passes with it; its log line `LEVELCODE village-obs words ...` looks at
 two fixed places in the old layout and shows other numbers then, which means nothing.
