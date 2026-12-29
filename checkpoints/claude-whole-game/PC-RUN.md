@@ -18,25 +18,33 @@ top of the last:
 
 ## Run 18: draft (not ready yet; the heading changes when it is)
 
-Commit: **`d0176a7`** (or the branch head, which only adds these notes) on `claude/jak-whole-game-renderer` (run 17 was `6ffbeea`). If your Power Cell freeze fix is ready,
-merge it on top first and name the merged commit in the report. One full build and the short check; no play-through.
-In `E:\jak-64966-run18`:
+Commit: named when the heading changes (about 09:00 UTC), on `claude/jak-whole-game-renderer`. If your Power Cell freeze
+fix is ready, merge it on top first and name the merged commit in the report. One full build and the short check; no
+play-through. In `E:\jak-64966-run18`:
 1. Start from run 16's `tools\run.py` as in run 17: it deletes the raw pictures and the game copies after the check.
-2. **Files to remake: none.** Since run 17 only C files changed, so run 17's `LEVELS-WIDE.GKM`, `gkslice-wide.s` and
-   `libmips2c_gk.a` are right for this build. If the clean-up took any of them away, make it again exactly as run 17's
-   step 3 says. Card: run 9's folder with run 17's `LEVELS-WIDE.GKM`, nothing else changed.
-3. In `source-64966`: `sh build.sh` with FULL's switches (below; new since run 17: `JAK_FRAME_PACE`), package the CIA,
-   and write its SHA-1 beside it.
+2. **Make one file again: `gkslice-wide.s`** (the fix for Jak lying on his side), as run 17's step 3.2 with the same
+   `WORK`: `SLICE=<folder with gkslice.s> WORK=<work> sh tools/wide-args/make-slice.sh`. It should say `253 functions
+   differ: 253 replaced, 0 patched by hand and left` and `repair_lanes: 525 rounded numbers in 254 functions kept`. The
+   Makefile stops at an older one. Run 17's `LEVELS-WIDE.GKM` and `libmips2c_gk.a` stay; the card is run 17's.
+3. In `source-64966`: `sh build.sh` with FULL's switches (below), package the CIA, write its SHA-1 beside it.
+   - **`JAK_BG3_TRAINING` is on for the first time.** It was in run 17's list, but the Makefile had no line for it and
+     ignored it, so run 17 still drew Geyser Rock the hand-built way. The Makefile now stops at any switch it doesn't read.
+   - New: `JAK_FRAME_PACE` (on) and `JAK_GPU_EARLY` (built in, off until turned on in play, below).
 4. The short check as in run 17 (title, New Game to Geyser Rock, Sandover, the Beach, Jungle, no crash; a cutscene
-   face, Geyser Rock with the iris door, Orbs and a crate, the Jungle snake and river). New:
-   - `JAK_FRAME_PACE`: a gameplay frame no longer waits for the next screen refresh when it already took longer than
-     one. Look for anything that tears or jumps in the pictures of moving scenes. The title, opening and menus are
-     unchanged.
-   - `FRAMESPLIT <level>` lines (every 120 frames): bring back the last two of each place. In the emulator the
-     numbers are not the console's; check only that the line is there, that `frames_paced` is small during play,
-     and that `vblank_wait_ms` is near 0 when `frame_ms` is above 18.
-5. If it passes, put the CIA, `LEVELS-WIDE.GKM` and `TEST-CARD-64966.md` in `E:\jak-64966-run18\for-3ds\` for his
-   morning play. His console log's `FRAMESPLIT` lines are the first console timing of the full build.
+   face, the Jungle snake and river). New:
+   - **Geyser Rock drawn the game's own way:** `BG3 training` lines with no `rejected`, and one picture with the iris
+     door, Orbs and a crate in view. Missing or doubled actors are a fault. If Geyser Rock fails, one more build without
+     `JAK_BG3_TRAINING` says whether that switch is the cause; that build is the one for his morning then.
+   - **Jak on his side:** `GAMEMATH ... two turns ok`; from the save after the first Power Cell, hold L1 on a slope, let
+     go and walk: he stands within a second.
+   - **`JAK_FRAME_PACE`:** nothing tears or jumps in pictures of moving scenes.
+   - **`JAK_GPU_EARLY`:** once at Sandover, hold a finger (the mouse) on the bottom screen's top-left corner for about a
+     second: the log says `GPUOPT early start ON`. Walk 30 seconds, take a picture, then the same again to turn it off.
+     With it on, nothing may flicker, tear or come out wrong; a fault means it stays off. The emulator can't show
+     cache faults, so only the console can clear it.
+   - `FRAMESPLIT <level>` lines: bring back the last two of each place, with `early=on` and `early=off` at Sandover.
+5. If it passes, put the CIA and `TEST-CARD-64966.md` in `E:\jak-64966-run18\for-3ds\` (the card is run 17's, so no new
+   `LEVELS-WIDE.GKM`).
 
 **Run 17: FULL with everything finished since run 16** (one build and the short check; no play-through). In
 `E:\jak-64966-run17`. New in it: Geyser Rock drawn the game's own way (`JAK_BG3_TRAINING`), the rounding repair (the
@@ -191,7 +199,7 @@ FULL is `build.sh` (which already sets the ground, time of day and the 64965 swi
     JAK_MUSIC=1 JAK_NO_LOADING_BAR=1 JAK_BG3_HUB=1 JAK_ONE_SYMBOL=1 JAK_JOINT_MATH=1 JAK_BG3_BOTH=1 JAK_BG3_PREFETCH=1
     JAK_BG3_VIS=1 JAK_LINEAR_EXTRA_MB=10 JAK_GAME_CAMERA=1 JAK_OPENING_GAME=1 JAK_DIRECT=1 JAK_TITLE_GAME=1 JAK_LEVEL_CODE=1
     JAK_SHARED_STACKS=1 JAK_WIDE_ARGS=1 JAK_OCEAN_TEX_GPU=1 JAK_FAST_CHAIN=1 JAK_LAZY_UPLOAD=1 JAK_BG3_FAST=1 JAK_FAST_C3D=1
-    JAK_SFX=1 JAK_PS2_MENU=1 JAK_ARENA_HEAP=1 JAK_BG3_TRAINING=1 JAK_FRAME_PACE=1
+    JAK_SFX=1 JAK_PS2_MENU=1 JAK_ARENA_HEAP=1 JAK_BG3_TRAINING=1 JAK_FRAME_PACE=1 JAK_GPU_EARLY=1
 
 - Not in FULL: `JAK_QA_PICKUPS` (a test switch; X's eco check needs it, so that one row stays a separate build), and
   `JAK_LANES` (`gkslice-wide.s` already has its repair, and with `JAK_WIDE_ARGS` the build ignores it).

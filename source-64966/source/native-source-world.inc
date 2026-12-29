@@ -1749,7 +1749,13 @@ source_scene_ready:
     }
 #endif
     WORLD_LAP(finish);
+#if defined(JAK_GPU_EARLY) && JAK_GPU_EARLY
+    C3D_FrameEnd(gk_gpu_early_end_flags());
+    gk_gpu_early_frame_done();
+    gk_gpu_early_touch();
+#else
     C3D_FrameEnd(0);
+#endif
     WORLD_LAP(frame_end); /* with flags 0 this flushes the whole linear heap's cache for the GPU */
     if(acquired)source_training_previous_work=source_training_dispatch_work+svcGetSystemTick()-acquired;
     source_original_warp_draw_tick(actor);

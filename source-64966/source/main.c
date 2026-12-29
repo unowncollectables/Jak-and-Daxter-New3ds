@@ -7980,6 +7980,14 @@ static bool source_training_endpoint_plan(unsigned,unsigned,const C3D_Mtx *,cons
 #ifndef JAK_FRAME_PACE
 #define JAK_FRAME_PACE 0
 #endif
+#if defined(JAK_GPU_EARLY) && JAK_GPU_EARLY
+extern bool gk_gpu_early_on, gk_gpu_early_active;
+extern uint32_t gk_gpu_early_frames, gk_gpu_early_flushes;
+bool gk_gpu_early_start(void);
+u8 gk_gpu_early_end_flags(void);
+void gk_gpu_early_frame_done(void);
+void gk_gpu_early_touch(void);
+#endif
 #include "native-world-time.inc"
 #if JAK_FOG
 static bool source_vs_span(u32 p,size_t n);
@@ -8278,6 +8286,13 @@ static void sceneRenderNative(int draws,float t,bool native_geyser)
         if(source_training_cull&&source_bg3_frame.valid&&!source_d2_layer&&cfg_repeat==1&&num_chunks>2)
             bg3_drawn=source_bg3_draw(&projection,&modelView);
         WORLD_LAP(ground_draw);
+#if defined(JAK_GPU_EARLY) && JAK_GPU_EARLY && JAK_BG3_LEVELS
+        /* the sky, far sea and ground go to the GPU now (gpu-early.c) */
+        if(source_bg3_generic&&bg3_drawn&&!source_d2_layer){
+            const u32 words=gpuCmdBufOffset;
+            if(gk_gpu_early_start())cmdbuf_frame_words+=words;
+        }
+#endif
 #if JAK_MERC
         /* The game's own merc draw requests for this frame. */
         if(gs_merc_req_count){

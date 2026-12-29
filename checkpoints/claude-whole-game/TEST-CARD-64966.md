@@ -38,3 +38,8 @@ everything below "What to look at" is what the emulator showed, not the console.
   with the frame rate and where each frame's time goes (the game's own code, the drawing, the wait for the graphics
   chip). Nothing to do but play: the log is the first timing of the full build on the console, and it decides what
   to speed up next.
+- One test to try, from run 18 on: hold a finger on the bottom screen's top-left corner for about a second during
+  play. That turns on an early start for the graphics chip (the log says `GPUOPT early start ON`), and the same again
+  turns it off. Play a minute each way in the same place. If anything flickers, tears, shows wrong colours or freezes
+  while it is on, turn it off and say so: it then stays off. The log's `FRAMESPLIT` lines say `early=on` or
+  `early=off`, so the two minutes can be compared.

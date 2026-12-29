@@ -69,14 +69,20 @@ static void world_time_frame(int stage, const char *place, u32 words)
         const u64 draw = all > game + wait + pace ? all - game - wait - pace : 0;
         const unsigned long frame10 = WT_MS10(all);
         gk_logf("FRAMESPLIT %s fps=%lu.%lu frame_ms=%lu.%lu game_ms=%lu.%lu draw_ms=%lu.%lu gpu_wait_ms=%lu.%lu "
-                "vblank_wait_ms=%lu.%lu frame_end_ms=%lu.%lu gpu_ms=%lu.%lu frames_paced=%lu",
+                "vblank_wait_ms=%lu.%lu frame_end_ms=%lu.%lu gpu_ms=%lu.%lu frames_paced=%lu early=%s early_frames=%lu flushes=%lu",
                 place, frame10 ? 100000UL / frame10 / 10UL : 0UL, frame10 ? (100000UL / frame10) % 10UL : 0UL,
                 frame10 / 10UL, frame10 % 10UL, WT_MS10(game) / 10UL, WT_MS10(game) % 10UL,
                 WT_MS10(draw) / 10UL, WT_MS10(draw) % 10UL, WT_MS10(wait) / 10UL, WT_MS10(wait) % 10UL,
                 WT_MS10(pace) / 10UL, WT_MS10(pace) % 10UL,
                 WT_MS10(world_part_ticks_seen[WT_frame_end]) / 10UL, WT_MS10(world_part_ticks_seen[WT_frame_end]) % 10UL,
                 (unsigned long)(world_time_gpu_us / f / 1000UL), (unsigned long)(world_time_gpu_us / f / 100UL % 10UL),
-                (unsigned long)source_pace_waits);
+                (unsigned long)source_pace_waits,
+#if defined(JAK_GPU_EARLY) && JAK_GPU_EARLY
+                gk_gpu_early_on ? "on" : "off", (unsigned long)gk_gpu_early_frames, (unsigned long)gk_gpu_early_flushes);
+        gk_gpu_early_frames = gk_gpu_early_flushes = 0;
+#else
+                "not built", 0UL, 0UL);
+#endif
 #undef WT_MS10
         source_pace_waits = 0;
     }
