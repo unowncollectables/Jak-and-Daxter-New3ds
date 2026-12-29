@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gives five functions of the engine text the game's own results.
+"""Gives six functions of the engine text the game's own results.
 
   game_math.py corpus-b84.gc OUT.gc
 
@@ -13,6 +13,11 @@ pinned game source, these give other numbers than the game:
                     begun to write the result, so dst = a or dst = b was wrong
  vector+!           added the two w; the game stores 1
  vector+*!          a.w + b.w * scale; the game stores 1
+ quaternion*!       four signs of the cross product were wrong (one in y, three
+                    in z), so one turn after another was right only when the
+                    first was no turn at all: once Jak leaned (a slope while he
+                    ducks) rotate-toward-orientation! could not turn him back
+                    and he lay on his side until something reset him
  fill-using-line-sphere (collide-cache)
                     counted the move's w as movement; the game shifts it out
 
@@ -50,6 +55,11 @@ CHANGES = [
 """),
     ('vector-normalize!', 1, """    (set! (-> vec w) (* (-> vec w) inv))
 """, ''),
+    ('quaternion*!', 1, """    (set! (-> dst y) (- (+ (- (* aw by) (* ax bz)) (* ay bw)) (* az bx)))
+    (set! (-> dst z) (- (+ (- (* aw bz) (* ax by)) (* ay bx)) (* az bw)))
+""", """    (set! (-> dst y) (+ (+ (- (* aw by) (* ax bz)) (* ay bw)) (* az bx)))
+    (set! (-> dst z) (+ (- (+ (* aw bz) (* ax by)) (* ay bx)) (* az bw)))
+"""),
     ('fill-using-line-sphere', 1, """         (> (abs (the int (-> arg1 z))) #x1000)
          (> (abs (the int (-> arg1 w))) 0))
 """, """         (> (abs (the int (-> arg1 z))) #x1000))

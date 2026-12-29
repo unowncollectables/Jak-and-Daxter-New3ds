@@ -51,7 +51,7 @@ river). Steps and log lines for the Jungle work: `LEVEL-CODE-RUN.md`, "Run 17".
    is still there; both branches changed the compiler side, so files made from either branch alone are wrong):
    1. `WIDE_ARGS=1 OUT=<card>/jak3ds WORK=<work> sh tools/level-code/make-level-code.sh`: `LEVELS-WIDE.GKM` (version 3).
    2. `SLICE=<folder with gkslice.s> WORK=<work> sh tools/wide-args/make-slice.sh`: `gkslice-wide.s`. It should say
-      `252 functions differ: 252 replaced, 0 patched by hand and left` and `repair_lanes: 525 rounded numbers in 254
+      `253 functions differ: 253 replaced, 0 patched by hand and left` and `repair_lanes: 525 rounded numbers in 254
       functions kept` (the cloud copy of the Build 84 code says exactly that). Bring back those lines, the
       `display_frame_start`, `build_requests_bang` and `pc_merc_blend_shape` lines, and any `ROUNDING NOT KNOWN`: only
       his `gkslice.s` can say that his copy has the same fault.
@@ -428,6 +428,13 @@ branch): without bones there is nothing to draw or to cast a shadow. No new buil
   rate. Right after a Power Cell he may lie tilted for a few slow frames, and stays so while the first autosave notice is up
   (the game is paused, `mode=progress`). Press OK, wait 5 seconds without touching the pad, take a picture: he must be standing.
   Still down with `mode=game` is a fault: send every line. `tilt-rate=0` on land is one too.
+- **Jak on his side after a slope (run 17).** The port's own version of `quaternion*!` had four wrong signs, so once he leaned (he
+  ducks on a slope) nothing could turn him back. `tools/wide-args/game_math.py` puts the game's result in. **Only
+  `gkslice-wide.s` must be made again** (step 3.2 of run 17, with the same `WORK`; about a minute); it then says `253 functions
+  differ: 253 replaced`, and the Makefile stops at an older one. `LEVELS-WIDE.GKM`, `libmips2c_gk.a` and the card stay as
+  they are. The log: `GAMEMATH vector functions: the game's results (... two turns ok)`. Check: from the save after the first
+  Power Cell hold L1 on a slope, let go and walk; he stands up within a second and no `MERC Jak tilted` line keeps counting
+  with `mode=game`. Host test: `tools/level-code/test/math_test.c`.
 - `MERC no Jak:` (at most 24, and 16 more marked `IN VIEW`): a frame where the game did not ask for Jak, with the reason.
   `hidden` and `outside the view` are the game's own; only `IN VIEW` is a fault. Send `MERC frames without Jak so far` (the last one)
   and every `IN VIEW` line, for the Beach most of all.

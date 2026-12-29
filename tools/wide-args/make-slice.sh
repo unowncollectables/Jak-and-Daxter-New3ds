@@ -34,4 +34,5 @@ compile wide "$run/corpus-game-math.gc" GOALC_WIDE_ARGS=1
 python3 "$repo/tools/opengoal/repair_lanes.py" "$SLICE/gkslice.s" "$run/port.s"
 python3 "$here/merge_slice.py" --plain "$run/plain.s" --wide "$run/wide.s" --slice "$run/port.s" \
   --out "$SLICE/gkslice-wide.s"
+sed -i "1a @ turns put together as the game does (game_math.py)" "$SLICE/gkslice-wide.s" # the Makefile looks for this line
 echo "wrote $SLICE/gkslice-wide.s (work files: $run)"

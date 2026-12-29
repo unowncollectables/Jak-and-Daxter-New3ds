@@ -282,6 +282,10 @@ endif
 ifeq ($(shell grep -ls -m1 '^@ rounded numbers kept' $(CURDIR)/source/gkslice-wide.s $(CURDIR)/../source/gkslice-wide.s),)
 $(error source/gkslice-wide.s is an old one: run tools/level-code/make-level-code.sh and tools/wide-args/make-slice.sh again)
 endif
+# (made before game_math.py had quaternion*!: Jak stays on his side once he leans)
+ifeq ($(shell grep -ls -m1 '^@ turns put together as the game does' $(CURDIR)/source/gkslice-wide.s $(CURDIR)/../source/gkslice-wide.s),)
+$(error source/gkslice-wide.s is from before run 18: run tools/wide-args/make-slice.sh again)
+endif
 CFLAGS += -DJAK_WIDE_ARGS=1
 endif
 # JAK_LANES: the game code from gkslice-lanes.s: 22 functions that compare four
