@@ -87,6 +87,22 @@ float bg3_view_z(const float camera_rot[4][4], const float sphere[4]);
  * interp_time_of_day_slow. */
 void bg3_tod_blend(const uint8_t *tod, uint32_t colors, const int32_t itimes[4][4], uint8_t *out);
 
+/* A lamp's flicker moves one palette's weight every frame, and most of a
+ * level's colours have nothing in that palette. For blending again only what
+ * a change of weights can change, to the same bytes: mask[i] has bit k set
+ * when colour i has red, green or blue in palette k, and p holds every
+ * different set of the eight alphas, so that alpha's own sums (nearly always
+ * at their limit) can be compared for the whole tree at once. */
+#define BG3_TOD_ALPHAS 32u
+#define BG3_TOD_ALL 0x100u
+typedef struct { uint8_t num_alpha, many_alpha, alpha[BG3_TOD_ALPHAS][8]; } Bg3TodParts;
+void bg3_tod_parts(const uint8_t *tod, uint32_t colors, Bg3TodParts *p, uint8_t *mask);
+/* The palettes (bits) that colours must be blended again for, or BG3_TOD_ALL. */
+uint32_t bg3_tod_changed(const Bg3TodParts *p, const int32_t was[4][4], const int32_t now[4][4]);
+/* bg3_tod_blend for the colours with something in those palettes alone. */
+void bg3_tod_blend_parts(const uint8_t *tod, uint32_t colors, const int32_t itimes[4][4], const uint8_t *mask,
+                         uint32_t parts, uint8_t *out);
+
 /* Vertex colours of one segment from a blended palette (see bg3_tod_blend),
  * in the byte scale the 3DS combiner expects (rgb x2, alpha x4 on top):
  *  - tfrag and tie: the palette colour itself (PS2 scale);

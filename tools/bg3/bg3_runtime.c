@@ -322,9 +322,10 @@ int bg3_pick_geo(float view_z, float radius, const float dists[4])
     return 0;
 }
 
-void bg3_tod_blend(const uint8_t *tod, uint32_t colors, const int32_t itimes[4][4], uint8_t *out)
+/* The weights of each palette and colour channel, as the game's vector code
+ * reads them: the low eight bits of sixteen halfwords. */
+static void bg3_tod_weights(const int32_t itimes[4][4], uint16_t weights[8][4])
 {
-    uint16_t weights[8][4];
     for (int component = 0; component < 8; ++component) {
         const int quad = component / 2, word_off = (component % 2) * 2;
         for (int ch = 0; ch < 4; ++ch) {
@@ -333,32 +334,50 @@ void bg3_tod_blend(const uint8_t *tod, uint32_t colors, const int32_t itimes[4][
             weights[component][ch] = (uint16_t)(hw & 0xffu);
         }
     }
-    /* The usual case, the same sums: weights that cannot pass 16 bits (the
-     * game's add up to 64). Weights of zero are left out, and two channels
-     * are added at a time. */
-    uint32_t used[8], num_used = 0, sum[4] = {0};
+}
+
+/* The usual case: weights that cannot pass 16 bits (the game's add up to 64).
+ * Weights of zero are left out, and two channels are added at a time. Returns
+ * whether it is that case. */
+typedef struct { uint32_t used[8], num_used; } Bg3TodUsed;
+static int bg3_tod_usual(uint16_t weights[8][4], Bg3TodUsed *u)
+{
+    uint32_t sum[4] = {0};
+    u->num_used = 0;
     for (uint32_t component = 0; component < 8; ++component) {
         uint32_t any = 0;
         for (int ch = 0; ch < 4; ++ch) { any |= weights[component][ch]; sum[ch] += weights[component][ch]; }
-        if (any) used[num_used++] = component;
+        if (any) u->used[u->num_used++] = component;
     }
-    if (sum[0] <= 257u && sum[1] <= 257u && sum[2] <= 257u && sum[3] <= 257u) {
-        for (uint32_t i = 0; i < colors; ++i) {
-            const uint8_t *in = tod + (i / 4u) * 128u + (i & 3u) * 4u;
-            uint32_t rb = 0, ga = 0;
-            for (uint32_t u = 0; u < num_used; ++u) {
-                const uint8_t *c = in + used[u] * 16u;
-                const uint16_t *w = weights[used[u]];
-                rb += (uint32_t)c[0] * w[0] + ((uint32_t)c[2] * w[2] << 16);
-                ga += (uint32_t)c[1] * w[1] + ((uint32_t)c[3] * w[3] << 16);
-            }
-            const uint32_t r = (rb & 0xffffu) >> 6, g = (ga & 0xffffu) >> 6, b = rb >> 22, a = ga >> 22;
-            uint8_t *o = out + i * 4u;
-            o[0] = (uint8_t)(r > 255u ? 255u : r);
-            o[1] = (uint8_t)(g > 255u ? 255u : g);
-            o[2] = (uint8_t)(b > 255u ? 255u : b);
-            o[3] = (uint8_t)(a > 128u ? 128u : a);
-        }
+    return sum[0] <= 257u && sum[1] <= 257u && sum[2] <= 257u && sum[3] <= 257u;
+}
+
+static inline void bg3_tod_one(const uint8_t *tod, uint32_t i, uint16_t weights[8][4], const Bg3TodUsed *use,
+                               uint8_t *out)
+{
+    const uint8_t *in = tod + (i / 4u) * 128u + (i & 3u) * 4u;
+    uint32_t rb = 0, ga = 0;
+    for (uint32_t u = 0; u < use->num_used; ++u) {
+        const uint8_t *c = in + use->used[u] * 16u;
+        const uint16_t *w = weights[use->used[u]];
+        rb += (uint32_t)c[0] * w[0] + ((uint32_t)c[2] * w[2] << 16);
+        ga += (uint32_t)c[1] * w[1] + ((uint32_t)c[3] * w[3] << 16);
+    }
+    const uint32_t r = (rb & 0xffffu) >> 6, g = (ga & 0xffffu) >> 6, b = rb >> 22, a = ga >> 22;
+    uint8_t *o = out + i * 4u;
+    o[0] = (uint8_t)(r > 255u ? 255u : r);
+    o[1] = (uint8_t)(g > 255u ? 255u : g);
+    o[2] = (uint8_t)(b > 255u ? 255u : b);
+    o[3] = (uint8_t)(a > 128u ? 128u : a);
+}
+
+void bg3_tod_blend(const uint8_t *tod, uint32_t colors, const int32_t itimes[4][4], uint8_t *out)
+{
+    uint16_t weights[8][4];
+    Bg3TodUsed use;
+    bg3_tod_weights(itimes, weights);
+    if (bg3_tod_usual(weights, &use)) {
+        for (uint32_t i = 0; i < colors; ++i) bg3_tod_one(tod, i, weights, &use, out);
         return;
     }
     const uint32_t quads = (colors + 3u) / 4u;
@@ -381,6 +400,74 @@ void bg3_tod_blend(const uint8_t *tod, uint32_t colors, const int32_t itimes[4][
             o[3] = (uint8_t)(a > 128u ? 128u : a);
         }
     }
+}
+
+void bg3_tod_parts(const uint8_t *tod, uint32_t colors, Bg3TodParts *p, uint8_t *mask)
+{
+    p->num_alpha = 0;
+    p->many_alpha = 0;
+    for (uint32_t i = 0; i < colors; ++i) {
+        const uint8_t *in = tod + (i / 4u) * 128u + (i & 3u) * 4u;
+        uint8_t m = 0, alpha[8];
+        for (uint32_t k = 0; k < 8u; ++k) {
+            const uint8_t *c = in + k * 16u;
+            if (c[0] | c[1] | c[2]) m = (uint8_t)(m | 1u << k);
+            alpha[k] = c[3];
+        }
+        mask[i] = m;
+        if (p->many_alpha) continue;
+        uint32_t j = 0;
+        while (j < p->num_alpha && memcmp(p->alpha[j], alpha, 8)) ++j;
+        if (j < p->num_alpha) continue;
+        if (j == BG3_TOD_ALPHAS) p->many_alpha = 1;
+        else memcpy(p->alpha[p->num_alpha++], alpha, 8);
+    }
+}
+
+uint32_t bg3_tod_changed(const Bg3TodParts *p, const int32_t was[4][4], const int32_t now[4][4])
+{
+    uint16_t a[8][4], b[8][4];
+    Bg3TodUsed use;
+    uint32_t parts = 0, alpha = 0;
+    bg3_tod_weights(was, a);
+    bg3_tod_weights(now, b);
+    if (!bg3_tod_usual(a, &use) || !bg3_tod_usual(b, &use)) return BG3_TOD_ALL;
+    for (uint32_t k = 0; k < 8u; ++k) {
+        if (a[k][0] != b[k][0] || a[k][1] != b[k][1] || a[k][2] != b[k][2]) parts |= 1u << k;
+        alpha |= (uint32_t)(a[k][3] ^ b[k][3]);
+    }
+    if (!alpha) return parts;
+    if (p->many_alpha) return BG3_TOD_ALL;
+    for (uint32_t j = 0; j < p->num_alpha; ++j) {
+        uint32_t x = 0, y = 0;
+        for (uint32_t k = 0; k < 8u; ++k) {
+            x += (uint32_t)p->alpha[j][k] * a[k][3];
+            y += (uint32_t)p->alpha[j][k] * b[k][3];
+        }
+        x >>= 6; y >>= 6;
+        if ((x > 128u ? 128u : x) != (y > 128u ? 128u : y)) return BG3_TOD_ALL;
+    }
+    return parts;
+}
+
+void bg3_tod_blend_parts(const uint8_t *tod, uint32_t colors, const int32_t itimes[4][4], const uint8_t *mask,
+                         uint32_t parts, uint8_t *out)
+{
+    uint16_t weights[8][4];
+    Bg3TodUsed use;
+    bg3_tod_weights(itimes, weights);
+    bg3_tod_usual(weights, &use);
+    const uint32_t four = parts * 0x01010101u;
+    uint32_t i = 0;
+    for (; i + 4u <= colors; i += 4u) {
+        uint32_t m;
+        memcpy(&m, mask + i, 4);
+        if (!(m & four)) continue;
+        for (uint32_t k = 0; k < 4u; ++k)
+            if (mask[i + k] & parts) bg3_tod_one(tod, i + k, weights, &use, out);
+    }
+    for (; i < colors; ++i)
+        if (mask[i] & parts) bg3_tod_one(tod, i, weights, &use, out);
 }
 
 void bg3_planes_from_clip(const float m[4][4], float planes[4][4])
@@ -524,14 +611,19 @@ void bg3_expand_colors_part(const uint8_t *f, const Bg3Segment *sg, const uint8_
         for (uint32_t v = first; v < end; ++v) o[v] = p[ci[v]];
         return;
     }
-    const uint8_t *b = BG3_AT(f, uint8_t, sg->base_rgb);
+    /* (base * colour * 2 + 127) / 255, no more than 255: x / 255 is
+     * (x + 1) * 257 >> 16 as far as x = 255 * 257 */
+    const uint32_t *b = BG3_AT(f, uint32_t, sg->base_rgb), *p = (const uint32_t *)(const void *)pal;
+    uint32_t *o = (uint32_t *)(void *)out;
     for (uint32_t v = first; v < end; ++v) {
-        const uint8_t *c = pal + 4u * ci[v];
-        for (int ch = 0; ch < 3; ++ch) {
-            const uint32_t x = ((uint32_t)b[4u * v + ch] * c[ch] * 2u + 127u) / 255u;
-            out[4u * v + ch] = (uint8_t)(x > 255u ? 255u : x);
-        }
-        out[4u * v + 3] = c[3];
+        const uint32_t w = b[v], c = p[ci[v]];
+        uint32_t x = (w & 0xffu) * (c & 0xffu) * 2u + 128u;
+        uint32_t y = (w >> 8 & 0xffu) * (c >> 8 & 0xffu) * 2u + 128u;
+        uint32_t z = (w >> 16 & 0xffu) * (c >> 16 & 0xffu) * 2u + 128u;
+        x = (x + (x << 8)) >> 16;
+        y = (y + (y << 8)) >> 16;
+        z = (z + (z << 8)) >> 16;
+        o[v] = (x > 255u ? 255u : x) | (y > 255u ? 255u : y) << 8 | (z > 255u ? 255u : z) << 16 | (c & 0xff000000u);
     }
 }
 

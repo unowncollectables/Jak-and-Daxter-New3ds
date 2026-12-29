@@ -216,6 +216,15 @@ endif
 ifeq ($(JAK_BG3_FAST),1)
 CFLAGS += -DJAK_BG3_FAST=1
 endif
+# JAK_BG3_LAMPS: when only a lamp's flicker changed the light, only the colours
+# with something in that lamp's palette are made again; the same colours
+# (tools/speed/ground_check.sh; needs JAK_BG3_FAST and JAK_FAST_CHAIN)
+ifeq ($(JAK_BG3_LAMPS),1)
+ifneq ($(JAK_BG3_FAST)$(JAK_FAST_CHAIN),11)
+$(error JAK_BG3_LAMPS=1 needs JAK_BG3_FAST=1 and JAK_FAST_CHAIN=1)
+endif
+CFLAGS += -DJAK_BG3_LAMPS=1
+endif
 # JAK_FAST_C3D: the same GPU commands from fewer instructions for every draw
 # (source/fast_c3d.c)
 ifeq ($(JAK_FAST_C3D),1)

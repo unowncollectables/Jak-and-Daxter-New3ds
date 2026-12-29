@@ -47,10 +47,12 @@ one plain & pids+=($!)
 one fast -DJAK_BG3_FAST=1 & pids+=($!)
 one c3d -DJAK_FAST_C3D=1 & pids+=($!)
 one both -DJAK_BG3_FAST=1 -DJAK_FAST_C3D=1 & pids+=($!)
+one lamps -DJAK_BG3_FAST=1 -DJAK_FAST_C3D=1 -DJAK_BG3_LAMPS=1 & pids+=($!)
 for p in "${pids[@]}"; do wait "$p"; done
-for n in c3d fast both; do echo -n "$n: "; ./compare plain/out.bin $n/out.bin; done
+for n in c3d fast both lamps; do echo -n "$n: "; ./compare plain/out.bin $n/out.bin; done
 ./compare plain/out.bin c3d/out.bin | grep -q "every command word the same"
 ./compare fast/out.bin both/out.bin | grep -q "every command word the same"
-for n in plain c3d fast both; do echo "$n: $(grep -h "^frames=" $n.txt) $(grep -h "^total:" $n.txt)"; done
-grep -A40 "^total:" both.txt | tail -n +2
+./compare both/out.bin lamps/out.bin | grep -q "every command word the same"
+for n in plain c3d fast both lamps; do echo "$n: $(grep -h "^frames=" $n.txt) $(grep -h "^total:" $n.txt)"; done
+grep -A40 "^total:" lamps.txt | tail -n +2
 echo "ground: the GPU gets the same picture: ALL PASS"

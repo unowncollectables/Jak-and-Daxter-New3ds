@@ -36,7 +36,12 @@
 #ifndef JAK_BG3_FAST
 #define JAK_BG3_FAST 0
 #endif
-enum { BG3_TEX_VIEWS = 4, BG3_MAX_TREES = 64, BG3_COLOR_BLOCK = 256 };
+#if defined(JAK_BG3_LAMPS) && JAK_BG3_LAMPS
+enum { BG3_COLOR_BLOCK = 64 };
+#else
+enum { BG3_COLOR_BLOCK = 256 };
+#endif
+enum { BG3_TEX_VIEWS = 4, BG3_MAX_TREES = 64 };
 
 typedef struct {
     const Bg3Tree *t;
@@ -55,6 +60,11 @@ typedef struct {
     u32 clusters, cluster_room;
     u32 cut_draws;              /* pieces are made up to this draw */
     u8 **old_colors;            /* per segment, each BG3_COLOR_BLOCK vertices: 1 = not pal's colours yet */
+#endif
+#if defined(JAK_BG3_LAMPS) && JAK_BG3_LAMPS
+    Bg3TodParts parts;          /* which palettes each colour has something in */
+    u8 *parts_mask;
+    u8 **block_parts;           /* and each BG3_COLOR_BLOCK vertices of a segment */
 #endif
 } Bg3TreeRt;
 
@@ -77,6 +87,10 @@ typedef struct {
         u8 *colors, *pal, *pal_drawn;
         bool colors_valid;
         int32_t itimes[4][4];
+#if defined(JAK_BG3_LAMPS) && JAK_BG3_LAMPS
+        Bg3TodParts parts;
+        u8 *parts_mask, *block_parts;
+#endif
         float *state;        /* 4 floats per wind index */
         u32 num_state;
     } wind[16];
@@ -319,6 +333,15 @@ static u32 bg3_vram_fill(const Bg3Level *L, const Bg3Plan *p, const Bg3Block *b)
     return done;
 }
 
+#if defined(JAK_BG3_LAMPS) && JAK_BG3_LAMPS
+/* The palettes that each block of vertices has something in. */
+static u8 *bg3_block_parts(const u8 *mask, const u16 *color, u32 verts)
+{
+    u8 *b = calloc(verts / BG3_COLOR_BLOCK + 1u, 1);
+    for (u32 v = 0; b && v < verts; ++v) b[v / BG3_COLOR_BLOCK] |= mask[color[v]];
+    return b;
+}
+#endif
 static void bg3_unload_level(Bg3Level *L)
 {
     for (u32 i = 0; i < L->num_trees; ++i) {
@@ -335,12 +358,21 @@ static void bg3_unload_level(Bg3Level *L)
         for (u32 s = 0; r->old_colors && s < r->t->num_segments; ++s) free(r->old_colors[s]);
         free(r->old_colors);
 #endif
+#if defined(JAK_BG3_LAMPS) && JAK_BG3_LAMPS
+        free(r->parts_mask);
+        for (u32 s = 0; r->block_parts && s < r->t->num_segments; ++s) free(r->block_parts[s]);
+        free(r->block_parts);
+#endif
     }
     for (u32 i = 0; i < L->num_wind; ++i) {
         if (L->wind[i].colors) linearFree(L->wind[i].colors);
         free(L->wind[i].pal);
         free(L->wind[i].pal_drawn);
         free(L->wind[i].state);
+#if defined(JAK_BG3_LAMPS) && JAK_BG3_LAMPS
+        free(L->wind[i].parts_mask);
+        free(L->wind[i].block_parts);
+#endif
     }
     free(L->tex);
     free(L->vis);
@@ -685,6 +717,18 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
             }
         if (!r->old_colors) { bg3_unload_level(L); return false; }
 #endif
+#if defined(JAK_BG3_LAMPS) && JAK_BG3_LAMPS
+        r->parts_mask = malloc(tr[i].tod_colors + 1u);
+        r->block_parts = calloc(tr[i].num_segments ? tr[i].num_segments : 1, sizeof(u8 *));
+        if (!r->parts_mask || !r->block_parts) { bg3_unload_level(L); return false; }
+        bg3_tod_parts(BG3_AT(L->file, u8, tr[i].tod), tr[i].tod_colors, &r->parts, r->parts_mask);
+        for (u32 s = 0; tr[i].tod_colors && s < tr[i].num_segments; ++s)
+            if (!(r->block_parts[s] = bg3_block_parts(r->parts_mask, BG3_AT(L->file, u16, sg[s].color_index),
+                                                      sg[s].num_verts))) {
+                bg3_unload_level(L);
+                return false;
+            }
+#endif
         /* Detail levels share the most detailed tree's nodes. If the node
            tables differ, that level is not used and level1 draws instead. */
         r->lod_owner = (int)i;
@@ -745,6 +789,13 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
                 bg3_unload_level(L);
                 return false;
             }
+#if defined(JAK_BG3_LAMPS) && JAK_BG3_LAMPS
+            if (!(L->wind[i].parts_mask = malloc(t->tod_colors + 1u))) { bg3_unload_level(L); return false; }
+            bg3_tod_parts(BG3_AT(L->file, u8, t->tod), t->tod_colors, &L->wind[i].parts, L->wind[i].parts_mask);
+            L->wind[i].block_parts = bg3_block_parts(L->wind[i].parts_mask, BG3_AT(L->file, u16, t->color_index),
+                                                     t->num_verts);
+            if (!L->wind[i].block_parts) { bg3_unload_level(L); return false; }
+#endif
         }
     }
     L->vis = malloc(L->max_nodes ? L->max_nodes : 1);
@@ -1099,10 +1150,26 @@ static void bg3_update_colors(const Bg3Level *L, Bg3TreeRt *r, const int32_t iti
 #if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
     /* the same weights give the same palette, which is the one drawn */
     if (r->colors_valid && bg3_same_times((const int32_t (*)[4])r->itimes, itimes)) return;
+#if defined(JAK_BG3_LAMPS) && JAK_BG3_LAMPS
+    const u32 parts = r->colors_valid ? bg3_tod_changed(&r->parts, (const int32_t (*)[4])r->itimes, itimes)
+                                      : BG3_TOD_ALL;
+    if (parts != BG3_TOD_ALL) {
+        memcpy(r->itimes, itimes, sizeof r->itimes);
+        if (!parts) return;
+        bg3_tod_blend_parts(BG3_AT(L->file, u8, t->tod), t->tod_colors, itimes, r->parts_mask, parts, r->pal);
+        const Bg3Segment *seg = BG3_AT(L->file, Bg3Segment, t->segments);
+        for (u32 s = 0; s < t->num_segments; ++s)
+            for (u32 b = 0; b <= seg[s].num_verts / BG3_COLOR_BLOCK; ++b)
+                if (r->block_parts[s][b] & parts) r->old_colors[s][b] = 1;
+        return;
+    }
+#endif
     memcpy(r->itimes, itimes, sizeof r->itimes);
 #endif
     bg3_tod_blend(BG3_AT(L->file, u8, t->tod), t->tod_colors, itimes, r->pal);
+#if !(defined(JAK_BG3_LAMPS) && JAK_BG3_LAMPS)
     if (r->colors_valid && !memcmp(r->pal, r->pal_drawn, t->tod_colors * 4u)) return;
+#endif
     const Bg3Segment *sg = BG3_AT(L->file, Bg3Segment, t->segments);
     for (u32 s = 0; s < t->num_segments; ++s) {
 #if JAK_BG3_FAST
@@ -1112,7 +1179,9 @@ static void bg3_update_colors(const Bg3Level *L, Bg3TreeRt *r, const int32_t iti
         GSPGPU_FlushDataCache(r->seg_colors[s], sg[s].num_verts * 4u);
 #endif
     }
+#if !(defined(JAK_BG3_LAMPS) && JAK_BG3_LAMPS)
     memcpy(r->pal_drawn, r->pal, t->tod_colors * 4u);
+#endif
     r->colors_valid = true;
 }
 
@@ -1146,13 +1215,44 @@ static void bg3_draw_wind(Bg3Level *L, const C3D_Mtx *view, const float planes[4
 #if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
         const bool same_times = L->wind[i].colors_valid &&
                                 bg3_same_times((const int32_t (*)[4])L->wind[i].itimes, itimes);
+#if defined(JAK_BG3_LAMPS) && JAK_BG3_LAMPS
+        const u32 parts = L->wind[i].colors_valid
+                              ? bg3_tod_changed(&L->wind[i].parts, (const int32_t (*)[4])L->wind[i].itimes, itimes)
+                              : BG3_TOD_ALL;
+#endif
         memcpy(L->wind[i].itimes, itimes, sizeof L->wind[i].itimes);
 #else
         const bool same_times = false;
 #endif
-        if (!same_times) bg3_tod_blend(BG3_AT(L->file, u8, t->tod), t->tod_colors, itimes, L->wind[i].pal);
-        if (same_times) { /* as drawn */ }
+#if defined(JAK_BG3_LAMPS) && JAK_BG3_LAMPS
+        const bool some = !same_times && parts != BG3_TOD_ALL;
+        if (some && parts) {
+            bg3_tod_blend_parts(BG3_AT(L->file, u8, t->tod), t->tod_colors, itimes, L->wind[i].parts_mask, parts,
+                                L->wind[i].pal);
+            const u16 *ci = BG3_AT(L->file, u16, t->color_index);
+            u32 *o = (u32 *)(void *)L->wind[i].colors;
+            const u32 *pal = (const u32 *)(const void *)L->wind[i].pal;
+            u32 from = t->num_verts, to = 0;
+            for (u32 b = 0; b <= t->num_verts / BG3_COLOR_BLOCK; ++b) {
+                if (!(L->wind[i].block_parts[b] & parts)) continue;
+                const u32 v0 = b * BG3_COLOR_BLOCK;
+                const u32 v1 = v0 + BG3_COLOR_BLOCK < t->num_verts ? v0 + BG3_COLOR_BLOCK : t->num_verts;
+                for (u32 v = v0; v < v1; ++v) o[v] = pal[ci[v]];
+                if (v0 < from) from = v0;
+                to = v1;
+            }
+            if (to > from) GSPGPU_FlushDataCache(L->wind[i].colors + 4u * from, 4u * (to - from));
+        }
+#else
+        const bool some = false;
+#endif
+        if (!same_times && !some)
+            bg3_tod_blend(BG3_AT(L->file, u8, t->tod), t->tod_colors, itimes, L->wind[i].pal);
+        if (same_times || some) { /* as drawn */ }
         else if (!L->wind[i].colors_valid ||
+#if defined(JAK_BG3_LAMPS) && JAK_BG3_LAMPS
+            true || /* pal_drawn does not follow the lamps */
+#endif
             memcmp(L->wind[i].pal, L->wind[i].pal_drawn, t->tod_colors * 4u)) {
             const u16 *ci = BG3_AT(L->file, u16, t->color_index);
             for (u32 v = 0; v < t->num_verts; ++v)

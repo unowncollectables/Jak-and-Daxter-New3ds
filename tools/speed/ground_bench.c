@@ -89,11 +89,18 @@ static void tree_begin(Tb *b, Bg3Tree *t, u8 kind, u8 geo, u32 verts, u32 idx, u
     t->tod_colors = colors; t->tod_size = (colors + 3u) / 4u * 128u;
     u8 *tod = put(t->tod_size, &t->tod);
     for (u32 i = 0; i < t->tod_size; ++i) tod[i] = (u8)rnd(0, 256);
+    /* alpha full everywhere, and lamps (the last four palettes) on a stretch
+     * of the colours alone */
+    for (u32 i = 0; i < t->tod_size; i += 4u) {
+        tod[i + 3u] = 128;
+        if (i % 128u >= 64u && (i / 128u) % 16u > 1u) tod[i] = tod[i + 1u] = tod[i + 2u] = 0;
+    }
 }
 static u16 vert(Tb *b, float x, float y, float z)
 {
     b->v[b->nv] = (Bg3Vertex){x, y, z, (int16_t)rnd(-3000, 3000), (int16_t)rnd(-3000, 3000)};
-    b->ci[b->nv] = (u16)rnd(0, (float)b->t->tod_colors);
+    /* neighbours share a stretch of the palette, as a level's do */
+    b->ci[b->nv] = (u16)((b->nv / 40u * 37u + (u32)rnd(0, 32)) % b->t->tod_colors);
     if (b->base) for (int k = 0; k < 4; ++k) b->base[4u * b->nv + k] = (u8)rnd(0, 256);
     if (b->ev) b->ev[b->nv] = (Bg3EnvVertex){{(int16_t)rnd(-511, 511), (int16_t)rnd(-511, 511), 3, 0}, {128, 90, 60, 128}};
     return (u16)b->nv++;
@@ -336,8 +343,10 @@ int main(int argc, char **argv)
         const C3D_FVec eye = FVec4_New(x, ground_at(x, z) + 6.f, z, 1.f);
         Mtx_LookAt(&view, eye, FVec4_New(x + 30.f * cosf(a * 1.7f), eye.y - 2.f + 6.f * sinf(a), z + 30.f * sinf(a * 1.7f), 1.f),
                    FVec4_New(0.f, 1.f, 0.f, 0.f), false);
-        /* the light moves on every fourth frame: two palettes at a time */
-        const int32_t w = (int32_t)(f / 4u * 5u % 65u);
+        /* the light moves on every eighth frame, two palettes at a time; a
+         * lamp flickers every frame, as the game's villages' */
+        const int32_t w = (int32_t)(f / 8u * 5u % 65u);
+        itimes[2][2] = itimes[2][3] = (int32_t)(16.f + 15.f * sinf((float)f * 1.3f)) * 0x10001;
         itimes[0][0] = itimes[0][1] = (64 - w) * 0x10001;
         itimes[0][2] = itimes[0][3] = w * 0x10001;
         const Bg3View v = {&bg3_level, dists, (const int32_t (*)[4])itimes, f & 1u ? seen : NULL};

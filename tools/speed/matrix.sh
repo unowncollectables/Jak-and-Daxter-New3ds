@@ -56,6 +56,7 @@ add Y2 "$Y $ground"
 all="$Q JAK_OCEAN_TEX_GPU JAK_ONE_SYMBOL JAK_JOINT_MATH JAK_BG3_PREFETCH JAK_BG3_BOTH JAK_TITLE_GAME JAK_LEVEL_CODE $speed"
 add all "$all"
 add allg "$all $ground"
+add alll "$all $ground JAK_BG3_LAMPS"
 files=("$@"); [ ${#files[@]} -gt 0 ] || files=(main.c gs_ps2.c gklite.c gklite_dgo.c fast_c3d.c)
 for s in "${sets[@]}"; do
   for f in "${files[@]}"; do printf '%s\n' "${s%%:*}|$f|${s#*:}"; done
