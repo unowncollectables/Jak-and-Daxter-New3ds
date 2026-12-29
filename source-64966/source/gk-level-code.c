@@ -191,14 +191,15 @@ static long lc_sync(uint32_t at, uint32_t bytes)
 /* One line on the engine's vector functions, which level code calls through
  * their symbols: do they give the game's results, or those of the port's first
  * rewrites (tools/wide-args/game_math.py)? With the old ones a bone could get
- * a fourth number and the Jungle's snake was a million units long. */
+ * a fourth number and the Jungle's snake was a million units long, and Jak,
+ * once he leaned, stayed on his side. */
 int gk_game_math(void)
 {
 	static float v[8] __attribute__((aligned(16)));
 	const uint32_t at = (uint32_t)(uintptr_t)v - (uint32_t)(uintptr_t)gk_ee_base;
-	static const char* const fn[] = {"vector+!", "vector+*!", "vector-cross!", "vector-normalize!"};
-	uint32_t f[4];
-	for (int i = 0; i < 4; i++)
+	static const char* const fn[] = {"vector+!", "vector+*!", "vector-cross!", "vector-normalize!", "quaternion*!"};
+	uint32_t f[5];
+	for (int i = 0; i < 5; i++)
 		if (!(f[i] = gk_func_value(fn[i]))) { gk_logf("GAMEMATH no function %s", fn[i]); return 0; }
 	int bad = 0;
 	float two = 2.f;
@@ -222,12 +223,15 @@ int gk_game_math(void)
 	LC_SET(0, 4, 0, 5);
 	LC_CALL(3, at, twobits);
 	if (!LC_IS(0, 0, 2, 0, 5)) bad |= 8;
+	LC_SET(1, 2, 3, 4, 5, 6, 7, 8); /* the second over itself, as rotate-toward-orientation! has it */
+	LC_CALL(4, at + 16, at, at + 16);
+	if (!LC_IS(4, 24, 48, 48, -6)) bad |= 16;
 #undef LC_IS
 #undef LC_SET
 #undef LC_CALL
-	gk_logf("GAMEMATH vector functions: %s (add %s, add scaled %s, cross %s, normalize %s)",
+	gk_logf("GAMEMATH vector functions: %s (add %s, add scaled %s, cross %s, normalize %s, two turns %s)",
 	        bad ? "THE PORT'S OLD REWRITES, make gkslice-wide.s again" : "the game's results", bad & 1 ? "old" : "ok",
-	        bad & 2 ? "old" : "ok", bad & 4 ? "old" : "ok", bad & 8 ? "old" : "ok");
+	        bad & 2 ? "old" : "ok", bad & 4 ? "old" : "ok", bad & 8 ? "old" : "ok", bad & 16 ? "old" : "ok");
 	return !bad;
 }
 

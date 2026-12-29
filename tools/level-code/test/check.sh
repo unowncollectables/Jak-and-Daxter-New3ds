@@ -75,7 +75,7 @@ timeout 100 qemu-arm-static ./lanes.elf > log.lanes 2>&1 || rc=1
 tail -5 log.lanes
 # (gkslice.s keeps the port's first rewrites: make-slice.sh puts the game's results into the wide one)
 timeout 100 qemu-arm-static ./math.elf junglesnake > log.math 2>&1 || [ "$WIDE" = 0 ] || rc=1
-tail -2 log.math
+tail -3 log.math
 timeout 100 qemu-arm-static ./collide.elf > log.collide 2>&1 || [ "$WIDE" = 0 ] || rc=1
 tail -8 log.collide
 types() { for o in $1; do awk '$1=="type"{print $2}' "$META/$o.meta"; done; }

@@ -2,17 +2,18 @@
  * one frame's end to the next, cut at the points below, so the parts add up
  * to the frame. TRAINPERF has only Geyser Rock; this line comes for every
  * level, every 120 frames. Included from main.c before the renderers. */
+static u32 source_pace_waits __attribute__((unused)); /* frames JAK_FRAME_PACE still waited for the screen */
 #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
 #define WORLD_PARTS(X) X(game) X(setup) X(gpu_wait) X(moving_scenery) X(sky) X(far_sea) X(ground_test) \
     X(ground_light) X(ground_draw) X(ground_wind) X(ground_shine) X(characters) X(generic) X(scene) \
-    X(port_actors) X(shadows) X(near_sea) X(sprites) X(hud) X(finish)
+    X(port_actors) X(shadows) X(near_sea) X(sprites) X(hud) X(pace) X(frame_end) X(finish)
 enum {
 #define X(n) WT_##n,
     WORLD_PARTS(X)
 #undef X
     WT_PARTS
 };
-static u64 world_part_ticks[WT_PARTS], world_lap_from;
+static u64 world_part_ticks[WT_PARTS], world_part_ticks_seen[WT_PARTS], world_lap_from;
 static u32 world_time_frames, world_time_words, world_time_gpu_us;
 static void world_lap(unsigned part)
 {
@@ -52,10 +53,39 @@ static void world_time_frame(int stage, const char *place, u32 words)
         const u64 us = world_part_ticks[i] * 1000000ULL / 268123480ULL / world_time_frames;
         all += world_part_ticks[i];
         if (k < (int)sizeof line - 40) k += snprintf(line + k, sizeof line - (size_t)k, " %s=%llu", name[i], (unsigned long long)us);
+        world_part_ticks_seen[i] = world_part_ticks[i];
         world_part_ticks[i] = 0;
     }
     gk_logf("WORLDPERF %s us per frame: all=%llu%s", place,
             (unsigned long long)(all * 1000000ULL / 268123480ULL / world_time_frames), line);
+    {
+        /* One line for the first look: the frame, the game's own code, the
+           port's drawing, the wait for the GPU and for the screen, and the
+           GPU's own time for the frame before (ms in tenths). */
+        const u64 f = world_time_frames;
+#define WT_MS10(t) ((unsigned long)((t) * 10000ULL / 268123480ULL / f))
+        const u64 game = world_part_ticks_seen[WT_game], wait = world_part_ticks_seen[WT_gpu_wait],
+                  pace = world_part_ticks_seen[WT_pace];
+        const u64 draw = all > game + wait + pace ? all - game - wait - pace : 0;
+        const unsigned long frame10 = WT_MS10(all);
+        gk_logf("FRAMESPLIT %s fps=%lu.%lu frame_ms=%lu.%lu game_ms=%lu.%lu draw_ms=%lu.%lu gpu_wait_ms=%lu.%lu "
+                "vblank_wait_ms=%lu.%lu frame_end_ms=%lu.%lu gpu_ms=%lu.%lu frames_paced=%lu early=%s early_frames=%lu flushes=%lu",
+                place, frame10 ? 100000UL / frame10 / 10UL : 0UL, frame10 ? (100000UL / frame10) % 10UL : 0UL,
+                frame10 / 10UL, frame10 % 10UL, WT_MS10(game) / 10UL, WT_MS10(game) % 10UL,
+                WT_MS10(draw) / 10UL, WT_MS10(draw) % 10UL, WT_MS10(wait) / 10UL, WT_MS10(wait) % 10UL,
+                WT_MS10(pace) / 10UL, WT_MS10(pace) % 10UL,
+                WT_MS10(world_part_ticks_seen[WT_frame_end]) / 10UL, WT_MS10(world_part_ticks_seen[WT_frame_end]) % 10UL,
+                (unsigned long)(world_time_gpu_us / f / 1000UL), (unsigned long)(world_time_gpu_us / f / 100UL % 10UL),
+                (unsigned long)source_pace_waits,
+#if defined(JAK_GPU_EARLY) && JAK_GPU_EARLY
+                gk_gpu_early_on ? "on" : "off", (unsigned long)gk_gpu_early_frames, (unsigned long)gk_gpu_early_flushes);
+        gk_gpu_early_frames = gk_gpu_early_flushes = 0;
+#else
+                "not built", 0UL, 0UL);
+#endif
+#undef WT_MS10
+        source_pace_waits = 0;
+    }
     gk_logf("WORLDPERF %s gpu_us=%lu command_words=%lu", place, (unsigned long)(world_time_gpu_us / world_time_frames),
             (unsigned long)(world_time_words / world_time_frames));
     /* the part of the game's time that reads its draw lists, by bucket */

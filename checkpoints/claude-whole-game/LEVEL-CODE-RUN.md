@@ -160,7 +160,7 @@ place of the first four spawners.
 **Make these three again first**, in this order (the first makes the WORK
 folder the second needs, also where the disk clean-up took it away):
 1. `tools/level-code/make-level-code.sh`: `LEVELS-WIDE.GKM` onto the card.
-2. `tools/wide-args/make-slice.sh`: `gkslice-wide.s` (it should say 252 functions differ).
+2. `tools/wide-args/make-slice.sh`: `gkslice-wide.s` (it should say 252 functions differ; 253 since run 18's fix for Jak on his side).
 3. `tools/mips2c-gk/check.sh` with devkitARM's `ARM_CXX` and `ARM_AR`: `libmips2c_gk.a`.
 
 No new switch, no `.bg3` change. None of this has run in the emulator or on a console.

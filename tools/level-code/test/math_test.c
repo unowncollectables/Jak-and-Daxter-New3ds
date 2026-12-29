@@ -3,7 +3,9 @@
  * Jungle's snake (junglesnake.gc) turns its bones with its own code, and a
  * bone whose axes have a fourth number is stretched by its place in the
  * world. The game's own snake code runs here on 40 made-up bones; the turned
- * axes must stay one long and have no fourth number.
+ * axes must stay one long and have no fourth number. Then the game's own
+ * code that turns Jak: he ducks on a slope and leans with it, then walks on
+ * and must stand up again (run 17 left him on his side).
  *   math_test <LEVELS objects, junglesnake among them>   (built by check.sh) */
 #include <math.h>
 #include <stdio.h>
@@ -23,6 +25,59 @@ static void sink(const char* l) { if (strstr(l, "GAMEMATH")) fputs(l, stdout); }
 static void method(uint32_t type, uint32_t m, uint32_t self, uint32_t arg)
 {
 	gk_callv(gk_ee_base + W(type + 16 + 4 * m), gk_ee_base, self, GK_SYMTAB_OFF, (uint32_t[8]){self, arg});
+}
+static void put4(uint32_t a, float x, float y, float z, float w)
+{
+	F(a) = x, F(a + 4) = y, F(a + 8) = z, F(a + 12) = w;
+}
+static float chance(void) { return (float)rand() / (float)RAND_MAX * 2.f - 1.f; }
+static float up(uint32_t q) { return 1.f - 2.f * (F(q) * F(q) + F(q + 8) * F(q + 8)); }
+/* Jak's turning, as target-real-post has it, with a made-up Jak (the offsets
+ * are the ones the compiled code reads). 1: he stood up after every slope. */
+static int jak_stands_up(uint32_t at)
+{
+	at = (at + 0xfffu) & ~0xfffu;
+	memset(gk_ee_base + at, 0, 0xa000);
+	const uint32_t jak = at + 4, control = at + 0x1004, now = at + 0x7004, usual = at + 0x7104, surface = at + 0x7204, state = at + 0x7304;
+	const uint32_t display = gk_sym_value("*display*");
+	const float second = F(display + 904);
+	W(jak - 4) = gk_type_offset("target"), W(control - 4) = gk_type_offset("control-info");
+	W(jak + 108) = control, W(jak + 72) = W(jak + 52) = state, W(state) = gk_dgo_symbol("target-walk");
+	W(control + 432) = now, W(control + 652) = usual, W(control + 660) = surface;
+	put4(now + 28, 0.f, 1.f, 0.f, 1.f), put4(usual + 28, 0.f, 1.f, 0.f, 1.f);
+	F(surface + 4) = 131072.f, F(surface + 8) = 524288.f, F(surface + 12) = 65536.f; /* *walk-mods* on stone */
+	const uint32_t quat = control + 28, wanted = control + 108;
+	put4(quat, 0.f, 0.f, 0.f, 1.f), put4(wanted, 0.f, 0.f, 0.f, 1.f);
+	put4(control + 492, 0.f, 0.f, 0.f, 1.f), put4(control + 508, 0.f, 0.f, 0.f, 1.f);
+	put4(control + 476, 0.f, 1.f, 0.f, 1.f);
+	W(control + 268) = 7u; /* on the ground */
+	F(display + 904) = 1.f / 60.f;
+	srand(1);
+	const uint32_t steps[] = {W(gk_dgo_symbol("do-rotations1")), W(gk_dgo_symbol("do-rotations2")), W(gk_dgo_symbol("bend-gravity"))};
+	int lying = 0;
+	float heading = 0.f, least = 1.f, leaned = 1.f;
+	for (int slope = 0; slope < 500; slope++)
+	{
+		const float steep = 0.3f + 0.35f * (chance() + 1.f), way = 3.14f * chance();
+		put4(control + 364, sinf(steep) * cosf(way), cosf(steep), sinf(steep) * sinf(way), 1.f);
+		for (int frame = 0; frame < 120; frame++)
+		{
+			heading += 0.3f * chance();
+			F(control + 1724) = frame < 60 ? 1.f : 0.f; /* ducks, then walks */
+			F(control + 676) = 1.f;
+			put4(control + 684, sinf(heading), 0.f, cosf(heading), 1.f);
+			put4(control + 60, 40960.f * sinf(heading), 0.f, 40960.f * cosf(heading), 1.f);
+			for (int i = 0; i < 3; i++) gk_callv(gk_ee_base + steps[i], gk_ee_base, jak, GK_SYMTAB_OFF, (uint32_t[8]){0});
+			if (frame == 59) leaned = fminf(leaned, up(quat));
+		}
+		least = fminf(least, up(quat));
+		lying += !(up(quat) > 0.98f);
+	}
+	F(display + 904) = second;
+	const int ok = !lying && leaned < 0.6f;
+	printf("Jak: leans with a slope while he ducks (up at least %g), a second after it up is %g or more, %d of 500 times not upright: %s\n",
+	       leaned, least, lying, ok ? "ok" : "WRONG");
+	return ok;
 }
 int main(int argc, char** argv)
 {
@@ -75,5 +130,6 @@ int main(int argc, char** argv)
 	}
 	bad |= !(most < 0.001f) || !(fourth < 0.000001f);
 	printf("snake: axes at most %g from one long, fourth number at most %g: %s\n", most, fourth, bad ? "WRONG" : "ok");
+	bad |= !jak_stands_up(bone + 96 * BONES);
 	return bad;
 }

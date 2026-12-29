@@ -158,6 +158,22 @@ endif
 ifeq ($(JAK_BG3_HUB),1)
 CFLAGS += -DJAK_BG3_HUB=1
 endif
+# JAK_BG3_TRAINING: Geyser Rock drawn the general way, as every other level
+# (needs JAK_BG3_HUB). Until Dec 29 this line was missing and the switch was
+# ignored: run 17 drew Geyser Rock the old, hand-built way.
+ifeq ($(JAK_BG3_TRAINING),1)
+CFLAGS += -DJAK_BG3_TRAINING=1
+endif
+# JAK_FRAME_PACE: a gameplay frame waits for the screen only when it is shorter
+# than one refresh
+ifeq ($(JAK_FRAME_PACE),1)
+CFLAGS += -DJAK_FRAME_PACE=1
+endif
+# JAK_GPU_EARLY: the GPU can start on the ground while the CPU builds the rest
+# of the frame; off in play until turned on (see source/gpu-early.c)
+ifeq ($(JAK_GPU_EARLY),1)
+CFLAGS += -DJAK_GPU_EARLY=1
+endif
 ifeq ($(JAK_GAME_CAMERA),1)
 CFLAGS += -DJAK_GAME_CAMERA=1
 endif
@@ -284,6 +300,10 @@ endif
 ifeq ($(shell grep -ls -m1 '^@ rounded numbers kept' $(CURDIR)/source/gkslice-wide.s $(CURDIR)/../source/gkslice-wide.s),)
 $(error source/gkslice-wide.s is an old one: run tools/level-code/make-level-code.sh and tools/wide-args/make-slice.sh again)
 endif
+# (made before game_math.py had quaternion*!: Jak stays on his side once he leans)
+ifeq ($(shell grep -ls -m1 '^@ turns put together as the game does' $(CURDIR)/source/gkslice-wide.s $(CURDIR)/../source/gkslice-wide.s),)
+$(error source/gkslice-wide.s is from before run 18: run tools/wide-args/make-slice.sh again)
+endif
 CFLAGS += -DJAK_WIDE_ARGS=1
 endif
 # JAK_LANES: the game code from gkslice-lanes.s: 22 functions that compare four
@@ -408,6 +428,16 @@ LDFLAGS	+=	-Wl,--wrap=_sbrk_r
 endif
 ifeq ($(JAK_FAST_C3D),1)
 LDFLAGS	+=	-Wl,--wrap=GPUCMD_Add -Wl,--wrap=C3D_UpdateUniforms
+endif
+ifeq ($(JAK_GPU_EARLY),1)
+LDFLAGS	+=	-Wl,--wrap=GX_BindQueue -Wl,--wrap=GX_ProcessCommandList
+endif
+# A JAK_ switch given on the command line that no line of this Makefile reads
+# would be ignored without a word (JAK_BG3_TRAINING in run 17): stop instead.
+JAK_CMDLINE := $(foreach v,$(filter JAK_%,$(.VARIABLES)),$(if $(filter command line,$(origin $(v))),$(v)))
+JAK_UNREAD := $(foreach v,$(JAK_CMDLINE),$(if $(shell grep -F -q '$$($(v))' $(firstword $(MAKEFILE_LIST)) && echo y),,$(v)))
+ifneq ($(strip $(JAK_UNREAD)),)
+$(error switches this Makefile does not read, so they would do nothing: $(JAK_UNREAD))
 endif
 
 LIBS	:= -lcitro3d -lctru -lm

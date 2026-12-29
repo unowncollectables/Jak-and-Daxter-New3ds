@@ -23,13 +23,23 @@ everything below "What to look at" is what the emulator showed, not the console.
 - How smooth it feels against 64951 (Geyser Rock ran at about 11.5 fps on it).
 
 ## Known faults (found in the emulator, not yet fixed)
-- Jungle: the snake is drawn hugely stretched, and the river is not drawn.
-- Some moving platforms lack the game's own collision, so Jak can fall through them.
+- Fixed in run 17: the Jungle snake, the river, the moving platforms' collision and the stretched cutscene faces.
+- Run 17 found, at Geyser Rock: after the first Power Cell's save notice the game can stay paused, and Jak sometimes
+  lies on his side. Being worked on; run 18 has a fix only if its report says so.
 - In the opening, Sandover and Misty wait at the cut.
-- The title is missing its logo and Jak and Daxter; the title flyover and the opening camera are still stand-ins.
+- The title is missing its logo and Jak and Daxter.
 
 ## What to send back
 - `sdmc:/jak3ds/jakp0-s2-log.txt` from the SD card, after it crashes or after you quit.
 - In it, the line `LEVELCODE loaded code runs` must say `executable=yes`. If it says anything else, or
   `LEVELCODE REFUSED`, the levels' own code cannot run on this console and villagers and enemies won't appear.
 - Any crash screen: a photo of it.
+- The frame rate: from run 18 on, the log has a `FRAMESPLIT <level>` line every 120 frames (about every 10 seconds),
+  with the frame rate and where each frame's time goes (the game's own code, the drawing, the wait for the graphics
+  chip). Nothing to do but play: the log is the first timing of the full build on the console, and it decides what
+  to speed up next.
+- One test to try, from run 18 on: hold a finger on the bottom screen's top-left corner for about a second during
+  play. That turns on an early start for the graphics chip (the log says `GPUOPT early start ON`), and the same again
+  turns it off. Play a minute each way in the same place. If anything flickers, tears, shows wrong colours or freezes
+  while it is on, turn it off and say so: it then stays off. The log's `FRAMESPLIT` lines say `early=on` or
+  `early=off`, so the two minutes can be compared.

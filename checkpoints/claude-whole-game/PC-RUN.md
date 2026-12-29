@@ -16,6 +16,36 @@ top of the last:
 
 | `ec66968` | music and pickups `22c548f` | the option menu: the language picked there for text and cutscene voices, saves with the console's date and time, and every menu page on the bottom screen in every level (all on in every build); `JAK_PS2_MENU` (off): the menu drawn by the PS2 game's own handlers, with `Aspect ratio` and `Center screen` that work | `MENU` lines; see `PICKUPS-MUSIC-RUN.md` |
 
+## Run 18: draft (not ready yet; the heading changes when it is)
+
+Commit: named when the heading changes (about 09:00 UTC), on `claude/jak-whole-game-renderer`. If your Power Cell freeze
+fix is ready, merge it on top first and name the merged commit in the report. One full build and the short check; no
+play-through. In `E:\jak-64966-run18`:
+1. Start from run 16's `tools\run.py` as in run 17: it deletes the raw pictures and the game copies after the check.
+2. **Make one file again: `gkslice-wide.s`** (the fix for Jak lying on his side), as run 17's step 3.2 with the same
+   `WORK`: `SLICE=<folder with gkslice.s> WORK=<work> sh tools/wide-args/make-slice.sh`. It should say `253 functions
+   differ: 253 replaced, 0 patched by hand and left` and `repair_lanes: 525 rounded numbers in 254 functions kept`. The
+   Makefile stops at an older one. Run 17's `LEVELS-WIDE.GKM` and `libmips2c_gk.a` stay; the card is run 17's.
+3. In `source-64966`: `sh build.sh` with FULL's switches (below), package the CIA, write its SHA-1 beside it.
+   - **`JAK_BG3_TRAINING` is on for the first time.** It was in run 17's list, but the Makefile had no line for it and
+     ignored it, so run 17 still drew Geyser Rock the hand-built way. The Makefile now stops at any switch it doesn't read.
+   - New: `JAK_FRAME_PACE` (on) and `JAK_GPU_EARLY` (built in, off until turned on in play, below).
+4. The short check as in run 17 (title, New Game to Geyser Rock, Sandover, the Beach, Jungle, no crash; a cutscene
+   face, the Jungle snake and river). New:
+   - **Geyser Rock drawn the game's own way:** `BG3 training` lines with no `rejected`, and one picture with the iris
+     door, Orbs and a crate in view. Missing or doubled actors are a fault. If Geyser Rock fails, one more build without
+     `JAK_BG3_TRAINING` says whether that switch is the cause; that build is the one for his morning then.
+   - **Jak on his side:** `GAMEMATH ... two turns ok`; from the save after the first Power Cell, hold L1 on a slope, let
+     go and walk: he stands within a second.
+   - **`JAK_FRAME_PACE`:** nothing tears or jumps in pictures of moving scenes.
+   - **`JAK_GPU_EARLY`:** once at Sandover, hold a finger (the mouse) on the bottom screen's top-left corner for about a
+     second: the log says `GPUOPT early start ON`. Walk 30 seconds, take a picture, then the same again to turn it off.
+     With it on, nothing may flicker, tear or come out wrong; a fault means it stays off. The emulator can't show
+     cache faults, so only the console can clear it.
+   - `FRAMESPLIT <level>` lines: bring back the last two of each place, with `early=on` and `early=off` at Sandover.
+5. If it passes, put the CIA and `TEST-CARD-64966.md` in `E:\jak-64966-run18\for-3ds\` (the card is run 17's, so no new
+   `LEVELS-WIDE.GKM`).
+
 **Run 17: FULL with everything finished since run 16** (one build and the short check; no play-through). In
 `E:\jak-64966-run17`. New in it: Geyser Rock drawn the game's own way (`JAK_BG3_TRAINING`), the rounding repair (the
 cutscene faces, hair, beards and stretched jumps), and the level code's Jungle work (the snake, moving platforms, the
@@ -29,7 +59,7 @@ river). Steps and log lines for the Jungle work: `LEVEL-CODE-RUN.md`, "Run 17".
    is still there; both branches changed the compiler side, so files made from either branch alone are wrong):
    1. `WIDE_ARGS=1 OUT=<card>/jak3ds WORK=<work> sh tools/level-code/make-level-code.sh`: `LEVELS-WIDE.GKM` (version 3).
    2. `SLICE=<folder with gkslice.s> WORK=<work> sh tools/wide-args/make-slice.sh`: `gkslice-wide.s`. It should say
-      `252 functions differ: 252 replaced, 0 patched by hand and left` and `repair_lanes: 525 rounded numbers in 254
+      `253 functions differ: 253 replaced, 0 patched by hand and left` and `repair_lanes: 525 rounded numbers in 254
       functions kept` (the cloud copy of the Build 84 code says exactly that). Bring back those lines, the
       `display_frame_start`, `build_requests_bang` and `pc_merc_blend_shape` lines, and any `ROUNDING NOT KNOWN`: only
       his `gkslice.s` can say that his copy has the same fault.
@@ -169,7 +199,7 @@ FULL is `build.sh` (which already sets the ground, time of day and the 64965 swi
     JAK_MUSIC=1 JAK_NO_LOADING_BAR=1 JAK_BG3_HUB=1 JAK_ONE_SYMBOL=1 JAK_JOINT_MATH=1 JAK_BG3_BOTH=1 JAK_BG3_PREFETCH=1
     JAK_BG3_VIS=1 JAK_LINEAR_EXTRA_MB=10 JAK_GAME_CAMERA=1 JAK_OPENING_GAME=1 JAK_DIRECT=1 JAK_TITLE_GAME=1 JAK_LEVEL_CODE=1
     JAK_SHARED_STACKS=1 JAK_WIDE_ARGS=1 JAK_OCEAN_TEX_GPU=1 JAK_FAST_CHAIN=1 JAK_LAZY_UPLOAD=1 JAK_BG3_FAST=1 JAK_FAST_C3D=1
-    JAK_SFX=1 JAK_PS2_MENU=1 JAK_ARENA_HEAP=1 JAK_BG3_TRAINING=1
+    JAK_SFX=1 JAK_PS2_MENU=1 JAK_ARENA_HEAP=1 JAK_BG3_TRAINING=1 JAK_FRAME_PACE=1 JAK_GPU_EARLY=1
 
 - Not in FULL: `JAK_QA_PICKUPS` (a test switch; X's eco check needs it, so that one row stays a separate build), and
   `JAK_LANES` (`gkslice-wide.s` already has its repair, and with `JAK_WIDE_ARGS` the build ignores it).
@@ -406,6 +436,13 @@ branch): without bones there is nothing to draw or to cast a shadow. No new buil
   rate. Right after a Power Cell he may lie tilted for a few slow frames, and stays so while the first autosave notice is up
   (the game is paused, `mode=progress`). Press OK, wait 5 seconds without touching the pad, take a picture: he must be standing.
   Still down with `mode=game` is a fault: send every line. `tilt-rate=0` on land is one too.
+- **Jak on his side after a slope (run 17).** The port's own version of `quaternion*!` had four wrong signs, so once he leaned (he
+  ducks on a slope) nothing could turn him back. `tools/wide-args/game_math.py` puts the game's result in. **Only
+  `gkslice-wide.s` must be made again** (step 3.2 of run 17, with the same `WORK`; about a minute); it then says `253 functions
+  differ: 253 replaced`, and the Makefile stops at an older one. `LEVELS-WIDE.GKM`, `libmips2c_gk.a` and the card stay as
+  they are. The log: `GAMEMATH vector functions: the game's results (... two turns ok)`. Check: from the save after the first
+  Power Cell hold L1 on a slope, let go and walk; he stands up within a second and no `MERC Jak tilted` line keeps counting
+  with `mode=game`. Host test: `tools/level-code/test/math_test.c`.
 - `MERC no Jak:` (at most 24, and 16 more marked `IN VIEW`): a frame where the game did not ask for Jak, with the reason.
   `hidden` and `outside the view` are the game's own; only `IN VIEW` is a fault. Send `MERC frames without Jak so far` (the last one)
   and every `IN VIEW` line, for the Beach most of all.
