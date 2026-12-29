@@ -6,6 +6,7 @@
 # checkouts under $EXT (picasso built).
 #
 #   EXT=dir [JOBS=n] tools/speed/matrix.sh [file.c ...]
+# (ONLY="alll A" takes those sets alone)
 here=$(cd "$(dirname "$0")" && pwd)
 src=${TREE:-$here/../../source-64966}/source
 : "${EXT:?set EXT to the folder with libctru, citro3d and picasso}"
@@ -56,7 +57,8 @@ add Y2 "$Y $ground"
 all="$Q JAK_OCEAN_TEX_GPU JAK_ONE_SYMBOL JAK_JOINT_MATH JAK_BG3_PREFETCH JAK_BG3_BOTH JAK_TITLE_GAME JAK_LEVEL_CODE $speed"
 add all "$all"
 add allg "$all $ground"
-add alll "$all $ground JAK_BG3_LAMPS JAK_VRAM_KEEP"
+add alll "$all $ground JAK_BG3_LAMPS JAK_VRAM_KEEP JAK_REAL_CLOCK JAK_FRAME_PACE JAK_BG3_TRAINING JAK_BG3_HUB"
+[ -z "$ONLY" ] || { keep=(); for s in "${sets[@]}"; do case " $ONLY " in *" ${s%%:*} "*) keep+=("$s");; esac; done; sets=("${keep[@]}"); }
 files=("$@"); [ ${#files[@]} -gt 0 ] || files=(main.c gs_ps2.c gklite.c gklite_dgo.c fast_c3d.c)
 for s in "${sets[@]}"; do
   for f in "${files[@]}"; do printf '%s\n' "${s%%:*}|$f|${s#*:}"; done

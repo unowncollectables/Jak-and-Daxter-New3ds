@@ -4730,9 +4730,53 @@ static void gk_bind_cstubs(void)
 	gk_logf("GK C-STUBS bound=%d of %d", bound, GK_CSTUB_N);
 }
 
+#if defined(JAK_REAL_CLOCK) && JAK_REAL_CLOCK
+#include "game_clock.h"
+/* The game's timer-count and timer-reset, on the console's clock. */
+static GameClock game_clock;
+static uint64_t game_clock_told_at;
+static uint32_t game_clock_frames, game_clock_sum, game_clock_most;
+static uint32_t gk_timer_count(uint32_t bank)
+{
+	(void)bank; /* the game asks for timer 1 alone */
+	return game_clock_count(&game_clock, svcGetSystemTick());
+}
+static uint32_t gk_timer_reset(uint32_t bank)
+{
+	(void)bank;
+	const uint64_t now = svcGetSystemTick();
+	/* what the frame counted for, as display-frame-start works it out */
+	const uint32_t steps = game_clock_count(&game_clock, now) / 9765u + 1u;
+	game_clock_reset(&game_clock, now);
+	game_clock_sum += steps;
+	if (steps > game_clock_most) game_clock_most = steps;
+	game_clock_frames++;
+	return 0;
+}
+/* Since the last call: the real time and what the game made of it. */
+uint32_t gk_game_clock_since(uint32_t* real_ms, uint32_t* game_ms, uint32_t* most)
+{
+	const uint64_t now = svcGetSystemTick();
+	const uint32_t frames = game_clock_frames;
+	*real_ms = (uint32_t)((now - game_clock_told_at) / 268123ull);
+	*game_ms = (uint32_t)((uint64_t)game_clock_sum * 100000ull / 5994ull);
+	*most = game_clock_most;
+	game_clock_told_at = now;
+	game_clock_frames = game_clock_sum = game_clock_most = 0;
+	return frames;
+}
+#endif
+
 /* deactivate's method id: find it from the compiled process method */
 void gk_threads_late(void)
 {
+#if defined(JAK_REAL_CLOCK) && JAK_REAL_CLOCK
+	game_clock_told_at = svcGetSystemTick();
+	game_clock_reset(&game_clock, game_clock_told_at);
+	gk_set_sym_value("timer-count", (uint32_t)(uintptr_t)gk_timer_count - (uint32_t)(uintptr_t)gk_ee_base);
+	gk_set_sym_value("timer-reset", (uint32_t)(uintptr_t)gk_timer_reset - (uint32_t)(uintptr_t)gk_ee_base);
+	gk_logf("GAMECLOCK the game's timer runs on the console's clock");
+#endif
 	/* Kernel initialization has already installed its 'nothing' default.
 	 * Bind the entity module's original cleanup before gameplay dispatch. */
 	gk_set_sym_value("entity-deactivate-handler",

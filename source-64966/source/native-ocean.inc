@@ -223,8 +223,7 @@ static void ocean_mip_level(u8 *d, u32 w, u32 h, const uint32_t *px, u32 i)
  * window's 12.4 pixels less XYOFFSET; texture coordinates S/Q, T/Q with
  * the clip w at 1/Q, so the GPU's perspective-correct interpolation gives
  * the GS's per-pixel S/Q exactly (UV / 16 under FST). */
-#include "otex_corner.h"
-typedef struct { float p[4]; float t[2]; u8 c[4]; } OtexVtx;
+#include "otex_build.h"
 static void ocean_texenv(bool tme, unsigned tfx, bool tcc);
 static C3D_Tex otex_rt[2][4];
 static C3D_RenderTarget *otex_target[2][4];
@@ -373,37 +372,11 @@ static C3D_Tex *ocean_tex_gpu(int snap, u32 tbp_want)
         if (!otex_vb[par]) { otex_stats.refused++; return NULL; }
     }
     OtexVtx *vb = otex_vb[par];
-    const float ox = (float)(g.xyoffset & 0xFFFFu), oy = (float)((g.xyoffset >> 32) & 0xFFFFu);
-    const bool fst = (g.prim >> 8) & 1u;
-    u32 out = 0;
-    for (u32 i = 0; i < g.count; ++i) {
-        const gs_otex_tri *t = &g.tris[i];
-        OtexVtx *o = vb + 3u * out;
-        bool ok = true;
-        float vx[3], vy[3], vs[3], vt[3], vq[3];
-        for (int k = 0; k < 3; ++k) {
-            const gs_otex_vert *v = &t->v[k];
-            vx[k] = ((float)v->x - ox) / 16.f; vy[k] = ((float)v->y - oy) / 16.f;
-            if (fst) { vs[k] = (float)v->u / 16.f / (float)g.tw; vt[k] = (float)v->v / 16.f / (float)g.th; vq[k] = 1.f; }
-            else { vs[k] = v->s; vt[k] = v->t; vq[k] = v->q; }
-        }
-        otex_corner(vx, vy, vs, vt, vq); /* the GS's pixel corner, the PICA's pixel middle */
-        for (int k = 0; k < 3; ++k) {
-            const gs_otex_vert *v = &t->v[k];
-            const float px = vx[k] + OTEX_SHIFT, py = vy[k] + OTEX_SHIFT;
-            if (!(vq[k] > 0.f)) { ok = false; break; }
-            const float w = 1.f / vq[k], s = vs[k] * w, tt = vt[k] * w;
-            o[k].p[0] = (2.f * px / (float)g.w - 1.f) * w;
-            o[k].p[1] = (2.f * py / (float)g.h - 1.f) * w;
-            o[k].p[2] = -0.5f * w; /* the PICA keeps -w <= z <= 0 */
-            o[k].p[3] = w;
-            o[k].t[0] = s; o[k].t[1] = tt;
-            /* flat shading takes the last vertex's colour (otex_record
-               stored it so already) */
-            o[k].c[0] = v->r; o[k].c[1] = v->g; o[k].c[2] = v->b; o[k].c[3] = v->a;
-        }
-        if (ok) ++out;
-    }
+#if defined(JAK_FAST_CHAIN) && JAK_FAST_CHAIN
+    const u32 out = otex_build(vb, &g);
+#else
+    const u32 out = otex_build_plain(vb, &g);
+#endif
     if (!out) { otex_stats.refused++; return NULL; }
     GSPGPU_FlushDataCache(vb, sizeof(OtexVtx) * 3u * out);
 

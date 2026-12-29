@@ -38,6 +38,10 @@ for n in made kept; do
 done
 cmp eyes_made.bin eyes_kept.bin
 echo "eyes: kept and made the same: ALL PASS"
+cc -O2 -std=gnu2x -ffp-contract=off -w -DJAK_OCEAN=1 -DJAK_SPRITE=1 -DJAK_TIME_OF_DAY=1 -DJAK_OCEAN_TEX_GPU=1 -I"$src" "$here/otex_build_test.c" -o otex_build_test
+./otex_build_test
+cc -O1 -Wall -Wextra "$here/game_clock_test.c" -o game_clock_test
+./game_clock_test | tail -1
 echo "GS memory: the fast paths read back the same texels: ALL PASS"
 if ! command -v arm-none-eabi-gcc > /dev/null || [ ! -f "$lib" ]; then echo "ocean bench: skipped (needs arm-none-eabi-gcc and $lib)"; exit 0; fi
 U=$(python3 -c 'import unicorn,os;print(os.path.dirname(unicorn.__file__))' 2> /dev/null) || { echo "ocean bench: skipped (needs the unicorn package)"; exit 0; }

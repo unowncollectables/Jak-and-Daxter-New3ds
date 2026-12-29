@@ -196,6 +196,12 @@ $(error JAK_LAZY_UPLOAD=1 needs JAK_TEX_UPLOAD=1)
 endif
 CFLAGS += -DJAK_LAZY_UPLOAD=1
 endif
+# JAK_REAL_CLOCK: the game's timer runs, so a frame that took five refreshes
+# of the screen moves the game on by as much as the game's own rule has it
+# (four at most for what moves), not by one (source/game_clock.h)
+ifeq ($(JAK_REAL_CLOCK),1)
+CFLAGS += -DJAK_REAL_CLOCK=1
+endif
 # JAK_VRAM_KEEP: the sky's textures, the eyes and the sea's source texture,
 # which the processor draws into the GS memory, are kept while nothing they
 # are made from changed; the same texels (tools/speed/check.sh)

@@ -102,6 +102,15 @@ static void world_time_frame(int stage, const char *place, u32 words)
     if (run)
         gk_logf("WORLDPERF %s processes us/runs per frame: all=%llu%s", place,
                 (unsigned long long)(run * 1000000ULL / 268123480ULL / world_time_frames), types);
+#if defined(JAK_REAL_CLOCK) && JAK_REAL_CLOCK
+    {
+        extern uint32_t gk_game_clock_since(uint32_t *real_ms, uint32_t *game_ms, uint32_t *most);
+        uint32_t real_ms = 0, game_ms = 0, most = 0;
+        const uint32_t n = gk_game_clock_since(&real_ms, &game_ms, &most);
+        gk_logf("GAMECLOCK %s frames=%lu real_ms=%lu game_ms=%lu most_refreshes=%lu", place, (unsigned long)n,
+                (unsigned long)real_ms, (unsigned long)game_ms, (unsigned long)most);
+    }
+#endif
 #if defined(JAK_VRAM_KEEP) && JAK_VRAM_KEEP
     {
         extern uint32_t gs_kept_sky, gs_kept_eyes, gs_kept_sea, gs_made_sky, gs_made_eyes, gs_made_sea;
