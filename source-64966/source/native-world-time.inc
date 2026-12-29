@@ -72,6 +72,17 @@ static void world_time_frame(int stage, const char *place, u32 words)
     if (run)
         gk_logf("WORLDPERF %s processes us/runs per frame: all=%llu%s", place,
                 (unsigned long long)(run * 1000000ULL / 268123480ULL / world_time_frames), types);
+#if defined(JAK_VRAM_KEEP) && JAK_VRAM_KEEP
+    {
+        extern uint32_t gs_kept_sky, gs_kept_eyes, gs_kept_sea, gs_made_sky, gs_made_eyes, gs_made_sea;
+        static uint32_t was[6];
+        const uint32_t now[6] = {gs_made_sky, gs_kept_sky, gs_made_eyes, gs_kept_eyes, gs_made_sea, gs_kept_sea};
+        gk_logf("WORLDPERF %s made/kept in 120 frames: sky=%lu/%lu eyes=%lu/%lu sea_source=%lu/%lu", place,
+                (unsigned long)(now[0] - was[0]), (unsigned long)(now[1] - was[1]), (unsigned long)(now[2] - was[2]),
+                (unsigned long)(now[3] - was[3]), (unsigned long)(now[4] - was[4]), (unsigned long)(now[5] - was[5]));
+        memcpy(was, now, sizeof was);
+    }
+#endif
     world_time_frames = world_time_words = world_time_gpu_us = 0;
 }
 #else

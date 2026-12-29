@@ -25,9 +25,19 @@ host plain & pids+=($!)
 host fast -DJAK_FAST_CHAIN=1 & pids+=($!)
 host lazy -DJAK_LAZY_UPLOAD=1 & pids+=($!)
 host both -DJAK_FAST_CHAIN=1 -DJAK_LAZY_UPLOAD=1 & pids+=($!)
+host keep -DJAK_FAST_CHAIN=1 -DJAK_LAZY_UPLOAD=1 -DJAK_VRAM_KEEP=1 & pids+=($!)
 for p in "${pids[@]}"; do wait "$p"; done
-for n in fast lazy both; do cmp vram_plain.bin "vram_$n.bin"; done
-cat vram_both.txt
+for n in fast lazy both keep; do cmp vram_plain.bin "vram_$n.bin"; done
+cat vram_keep.txt
+# the eyes, made and kept
+for n in made kept; do
+  k=; [ $n = made ] || k="-DJAK_LAZY_UPLOAD=1 -DJAK_FAST_CHAIN=1 -DJAK_VRAM_KEEP=1"
+  cc -g -fsanitize=address,undefined -fno-sanitize-recover=all -O1 -std=gnu2x -w -DJAK_TEX_UPLOAD=1 -DJAK_MERC=1 -DJAK_SKY=1 \
+    -DJAK_OCEAN=1 -DJAK_TIME_OF_DAY=1 -DJAK_SPRITE=1 -DJAK_WITNESS=0 $k -I"$src" "$here/eye_keep_test.c" "$src/gs_ps2.c" -lm -o eyes_$n
+  ./eyes_$n eyes_$n.bin
+done
+cmp eyes_made.bin eyes_kept.bin
+echo "eyes: kept and made the same: ALL PASS"
 echo "GS memory: the fast paths read back the same texels: ALL PASS"
 if ! command -v arm-none-eabi-gcc > /dev/null || [ ! -f "$lib" ]; then echo "ocean bench: skipped (needs arm-none-eabi-gcc and $lib)"; exit 0; fi
 U=$(python3 -c 'import unicorn,os;print(os.path.dirname(unicorn.__file__))' 2> /dev/null) || { echo "ocean bench: skipped (needs the unicorn package)"; exit 0; }
@@ -51,7 +61,7 @@ bench() {
   ./armcount -t "${TOP:-12}" "bench_$n.elf" "ocean_$n.bin" 6 > "ocean_$n.txt"
 }
 bench plain & p=$!
-bench fast -DJAK_FAST_CHAIN=1 -DJAK_LAZY_UPLOAD=1
+bench fast -DJAK_FAST_CHAIN=1 -DJAK_LAZY_UPLOAD=1 -DJAK_VRAM_KEEP=1
 wait $p
 cmp ocean_plain.bin ocean_fast.bin
 grep -h "sea texture" ocean_fast.txt

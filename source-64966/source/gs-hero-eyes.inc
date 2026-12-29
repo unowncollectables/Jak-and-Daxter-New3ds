@@ -24,6 +24,16 @@ const uint32_t *gs_hero_eye_pixels(unsigned actor,unsigned side,uint32_t *seq)
     if(actor>=EYE_ROWS||side>=2||!(eye_done&(1u<<actor)))return NULL;
     *seq=eye_tile_seq[actor][side];return eye_ready[actor][side];
 }
+#if GS_VRAM_KEEP
+/* A row whose seven sprites are last time's, from textures that hold the
+ * same, is last time's row: most of the eyes in sight keep still. */
+typedef struct {
+    uint64_t gs[8];
+    uint32_t xy[8],rgba,stamp;
+} eye_key;
+static struct { eye_key key[7]; unsigned ok; } eye_kept[EYE_ROWS];
+static unsigned eye_keep;
+#endif
 static void eye_chain_begin(void)
 {
 #if GS_EYE_OPS
@@ -35,7 +45,11 @@ static void eye_chain_begin(void)
 #else
     if(!eye_active)return;
 #endif
+#if GS_VRAM_KEEP
+    eye_keep=0; /* each row is cleared by its first sprite (eye_op_run_next) */
+#else
     memset(eye_scratch,0,sizeof eye_scratch);
+#endif
 #if EYE_ALL_SLOTS
     memset(eye_layers,0,sizeof eye_layers);eye_invalid=0;
 #else
@@ -50,6 +64,9 @@ static void eye_chain_end(void)
 #endif
     unsigned ready=0;
     for(unsigned i=0;i<EYE_ROWS;++i){
+#if GS_VRAM_KEEP
+        if(eye_keep&(1u<<i)){ready|=1u<<i;continue;}
+#endif
         if(!(eye_active&(1u<<i))||(eye_invalid&(1u<<i))||eye_layers[i]!=7)continue;
         for(unsigned j=0;j<2;++j)if(!eye_tile_seq[i][j]||
            memcmp(eye_ready[i][j],eye_scratch[i][j],sizeof eye_ready[i][j])){
@@ -57,6 +74,9 @@ static void eye_chain_end(void)
             eye_tile_seq[i][j]=++eye_seq;
         }
         ready|=1u<<i;
+#if GS_VRAM_KEEP
+        if(eye_kept[i].ok==1)eye_kept[i].ok=2;
+#endif
     }
     eye_done=ready;eye_active=0;
 }
@@ -284,9 +304,47 @@ static int eye_op_ready(uint32_t upto,uint32_t *seq)
     if(eye_op_done>=eye_op_n||eye_ops[eye_op_done].after>upto)return 0;
     *seq=eye_ops[eye_op_done].seq;return 1;
 }
+#if GS_VRAM_KEEP
+/* The first sprite of a row: whether its seven, one after another in the
+ * chain with nothing between, give what the row holds. */
+static int eye_row_kept(const eye_op *o,unsigned row)
+{
+    eye_key key[7];
+    eye_kept[row].ok=eye_kept[row].ok==2?2:0;
+    if((uint32_t)(o-eye_ops)+7u>eye_op_n){eye_kept[row].ok=0;return 0;}
+    memset(key,0,sizeof key);
+    for(unsigned i=0;i<7;++i){
+        const eye_gs *s=&o[i].s;
+        if(((s->scissor>>32)&2047)/32!=row||o[i].seq!=o->seq+i||o[i].after!=o->after){eye_kept[row].ok=0;return 0;}
+        const uint64_t g[8]={s->frame,s->scissor,s->xyoffset,s->prim,s->tex0,s->alpha,s->test,s->clamp};
+        const gs_rawv *a=&o[i].a,*b=&o[i].b;
+        const uint32_t xy[8]={a->x,a->y,a->u,a->v,b->x,b->y,b->u,b->v};
+        memcpy(key[i].gs,g,sizeof g);memcpy(key[i].xy,xy,sizeof xy);
+        key[i].rgba=b->r|(uint32_t)b->g<<8|(uint32_t)b->b<<16|(uint32_t)b->a<<24;
+        key[i].stamp=gs_tex0_stamp(s->tex0);
+    }
+    if(eye_kept[row].ok==2&&!memcmp(key,eye_kept[row].key,sizeof key))return 1;
+    memcpy(eye_kept[row].key,key,sizeof key);
+    eye_kept[row].ok=1; /* 2 once the row is made */
+    return 0;
+}
+#endif
 static void eye_op_run_next(void)
 {
     const eye_op *o=&eye_ops[eye_op_done++];
+#if GS_VRAM_KEEP
+    const unsigned row=((o->s.scissor>>32)&2047)/32; /* (below EYE_ROWS: eye_sprite) */
+    if(eye_keep&(1u<<row)){
+        /* an eighth sprite: the row is refused, as without this */
+        if(++eye_layers[row]>7){eye_keep&=~(1u<<row);eye_kept[row].ok=0;eye_invalid|=1u<<row;}
+        return;
+    }
+    if(!eye_layers[row]&&!(eye_invalid&(1u<<row))){
+        memset(eye_scratch[row],0,sizeof eye_scratch[row]);
+        if(eye_row_kept(o,row)){eye_keep|=1u<<row;eye_layers[row]=1;gs_kept_eyes++;return;}
+        gs_made_eyes++;
+    }
+#endif
     eye_sprite_run(&o->s,&o->a,&o->b);
 }
 static void eye_op_run_upto(uint32_t upto)

@@ -278,6 +278,7 @@ typedef struct {
 	uint32_t count;
 	uint64_t prim, tex0, tex1, clamp, xyoffset;
 	const uint32_t* src;    /* decoded source texture */
+	uint32_t src_id;        /* another number whenever src was decoded again */
 	uint32_t tw, th;
 	uint32_t w, h, tbp;     /* the page as a texture: size and TBP */
 	const uint32_t* check;  /* the CPU model's own result for the same batch, while checking; else NULL */

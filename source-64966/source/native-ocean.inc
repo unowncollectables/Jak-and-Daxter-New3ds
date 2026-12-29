@@ -338,15 +338,23 @@ static C3D_Tex *ocean_tex_gpu(int snap, u32 tbp_want)
     }
     /* the source, decoded when the batch's turn came in the chain */
     C3D_Tex *src = &otex_src[par][snap];
+    bool fresh = false;
     if (otex_src_live[par][snap] && (src->width != g.tw || src->height != g.th)) {
         C3D_TexDelete(src);
         otex_src_live[par][snap] = false;
     }
     if (!otex_src_live[par][snap]) {
         if (!C3D_TexInit(src, (u16)g.tw, (u16)g.th, GPU_RGBA8)) { otex_stats.refused++; return NULL; }
-        otex_src_live[par][snap] = true;
+        otex_src_live[par][snap] = fresh = true;
     }
+#if defined(JAK_VRAM_KEEP) && JAK_VRAM_KEEP
+    static u32 have[2][4]; /* the source texels each holds */
+    if (fresh || have[par][snap] != g.src_id)
+#endif
     {
+#if defined(JAK_VRAM_KEEP) && JAK_VRAM_KEEP
+        have[par][snap] = g.src_id;
+#endif
         u8 *d = src->data;
         for (u32 y = 0; y < g.th; ++y)
             for (u32 x = 0; x < g.tw; ++x) {
@@ -356,6 +364,7 @@ static C3D_Tex *ocean_tex_gpu(int snap, u32 tbp_want)
             }
         C3D_TexFlush(src);
     }
+    (void)fresh;
     /* the triangles */
     if (otex_vb_cap[par] < 3u * g.count) {
         if (otex_vb[par]) linearFree(otex_vb[par]);

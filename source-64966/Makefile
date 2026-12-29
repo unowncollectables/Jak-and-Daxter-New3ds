@@ -180,6 +180,15 @@ $(error JAK_LAZY_UPLOAD=1 needs JAK_TEX_UPLOAD=1)
 endif
 CFLAGS += -DJAK_LAZY_UPLOAD=1
 endif
+# JAK_VRAM_KEEP: the sky's textures, the eyes and the sea's source texture,
+# which the processor draws into the GS memory, are kept while nothing they
+# are made from changed; the same texels (tools/speed/check.sh)
+ifeq ($(JAK_VRAM_KEEP),1)
+ifneq ($(JAK_LAZY_UPLOAD),1)
+$(error JAK_VRAM_KEEP=1 needs JAK_LAZY_UPLOAD=1)
+endif
+CFLAGS += -DJAK_VRAM_KEEP=1
+endif
 ifeq ($(JAK_ONE_SYMBOL),1)
 CFLAGS += -DJAK_ONE_SYMBOL=1
 endif

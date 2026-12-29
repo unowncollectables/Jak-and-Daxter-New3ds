@@ -53,6 +53,20 @@
 #else
 #define GS_GENERIC 0
 #endif
+/* JAK_VRAM_KEEP: what the chain draws into the GS memory on the CPU (the
+ * sky's textures, the eyes, the sea's own source texture) is kept while what
+ * it is made from stays the same: the same draws, from pages holding the
+ * same (vram_page_stamp), over the same. */
+#if defined(JAK_VRAM_KEEP) && JAK_VRAM_KEEP
+#if !(defined(JAK_LAZY_UPLOAD) && JAK_LAZY_UPLOAD)
+#error "JAK_VRAM_KEEP needs JAK_LAZY_UPLOAD (page stamps that tell contents apart)"
+#endif
+#define GS_VRAM_KEEP 1
+uint32_t gs_tex0_stamp(uint64_t tex0);
+uint32_t gs_kept_sky, gs_kept_eyes, gs_kept_sea, gs_made_sky, gs_made_eyes, gs_made_sea;
+#else
+#define GS_VRAM_KEEP 0
+#endif
 #if GS_EYE_OPS
 /* The eye sprites (gs-hero-eyes.inc) run between the chain's texture uploads (see
  * tex_uploads_apply), in chain order with the other draws into VRAM. */
@@ -842,6 +856,102 @@ static void sky_op_run(const gs_sky_op* o)
 		}
 	}
 }
+#if GS_VRAM_KEEP
+/* A run of sky blends with nothing between them in the chain, into one
+ * page's buffer: what it leaves there follows from the sprites, the texels
+ * they read and what the buffer held, so while all of those are the same the
+ * result is put back (nothing at all to do when it still stands). */
+#define SKY_KEPT 4
+#define SKY_KEPT_OPS 20
+#define SKY_KEPT_PAGES 4
+typedef struct {
+	uint32_t ax, ay, au, av, bx, by, bu, bv, rgba;
+	float as, at, bs, bt, bq;
+	uint64_t prim, frame, scissor, xyoffset, tex0, tex1, clamp, alpha, test;
+	uint32_t src, pad;
+} sky_key;
+static struct {
+	uint32_t n, page0, pages, used, ran, pixels, unsupported;
+	sky_key key[SKY_KEPT_OPS];
+	uint32_t before[SKY_KEPT_PAGES], after[SKY_KEPT_PAGES];
+	uint8_t px[SKY_KEPT_PAGES][8192] __attribute__((aligned(4)));
+} sky_kept[SKY_KEPT];
+static uint8_t sky_was[SKY_KEPT_PAGES][8192] __attribute__((aligned(4)));
+static uint32_t sky_kept_clock;
+/* Runs the blends that wait (the first may run now); returns how many. */
+static uint32_t sky_ops_run_kept(uint32_t first, uint32_t upto)
+{
+	static sky_key key[SKY_KEPT_OPS];
+	const gs_sky_op* o = &gs_sky_ops[first];
+	uint8_t* m = gs_vram();
+	const uint32_t base = (uint32_t)(o->frame & 0x1FFu) * 8192u, width = (uint32_t)((o->frame >> 16) & 0x3Fu) * 64u;
+	const uint32_t bytes = vram_span(0, width, (uint32_t)((o->scissor >> 48) & 0x7FF) + 1u);
+	const uint32_t pages = bytes / 8192u, page0 = base / 8192u;
+	uint32_t n = 0;
+	while (first + n < gs_sky_op_n && o[n].after <= upto && o[n].seq == o->seq + n && o[n].frame == o->frame &&
+	       o[n].scissor == o->scissor)
+		n++;
+	if (!m || !width || !pages || pages > SKY_KEPT_PAGES || n > SKY_KEPT_OPS || base + bytes > GS_VRAM_BYTES)
+	{
+		sky_op_run(o);
+		return 1;
+	}
+	memset(key, 0, n * sizeof *key);
+	for (uint32_t i = 0; i < n; i++)
+	{
+		const gs_rawv *a = &o[i].a, *b = &o[i].b;
+		sky_key* k = &key[i];
+		k->ax = a->x; k->ay = a->y; k->au = a->u; k->av = a->v; k->as = a->s; k->at = a->t;
+		k->bx = b->x; k->by = b->y; k->bu = b->u; k->bv = b->v; k->bs = b->s; k->bt = b->t; k->bq = b->q;
+		k->rgba = b->r | (uint32_t)b->g << 8 | (uint32_t)b->b << 16 | (uint32_t)b->a << 24;
+		k->prim = o[i].prim; k->frame = o[i].frame; k->scissor = o[i].scissor; k->xyoffset = o[i].xyoffset;
+		k->tex0 = o[i].tex0; k->tex1 = o[i].tex1; k->clamp = o[i].clamp; k->alpha = o[i].alpha; k->test = o[i].test;
+		k->src = (o[i].prim >> 4) & 1u ? gs_tex0_stamp(o[i].tex0) : 0u;
+	}
+	uint32_t slot = 0;
+	for (uint32_t i = 0; i < SKY_KEPT; i++)
+	{
+		if (sky_kept[i].n == n && sky_kept[i].page0 == page0 && sky_kept[i].pages == pages &&
+		    !memcmp(sky_kept[i].before, &vram_page_stamp[page0], pages * 4u) &&
+		    !memcmp(sky_kept[i].key, key, n * sizeof *key))
+		{
+			sky_kept[i].used = ++sky_kept_clock;
+			if (memcmp(sky_kept[i].before, sky_kept[i].after, pages * 4u))
+			{
+				vram_need(base, bytes);
+				memcpy(m + base, sky_kept[i].px, bytes);
+				memcpy(&vram_page_stamp[page0], sky_kept[i].after, pages * 4u);
+				for (uint32_t p = 0; p < pages; p++) vram_page_written[page0 + p] = 1;
+			}
+			gs_sky_ops_run += sky_kept[i].ran;
+			gs_sky_pixels += sky_kept[i].pixels;
+			gs_sky_ops_unsupported += sky_kept[i].unsupported;
+			gs_kept_sky += n;
+			return n;
+		}
+		if (sky_kept[i].used < sky_kept[slot].used) slot = i;
+	}
+	vram_need(base, bytes);
+	memcpy(sky_was, m + base, bytes);
+	sky_kept[slot].n = 0;
+	memcpy(sky_kept[slot].before, &vram_page_stamp[page0], pages * 4u);
+	sky_kept[slot].ran = 0u - gs_sky_ops_run; sky_kept[slot].pixels = 0u - gs_sky_pixels;
+	sky_kept[slot].unsupported = 0u - gs_sky_ops_unsupported;
+	for (uint32_t i = 0; i < n; i++) sky_op_run(&o[i]);
+	sky_kept[slot].ran += gs_sky_ops_run; sky_kept[slot].pixels += gs_sky_pixels;
+	sky_kept[slot].unsupported += gs_sky_ops_unsupported;
+	gs_vram_gen++; /* the stamps the pages have now are this result's alone */
+	for (uint32_t p = 0; p < pages; p++)
+		if (!memcmp(sky_was[p], m + base + p * 8192u, 8192u)) vram_page_stamp[page0 + p] = sky_kept[slot].before[p];
+	memcpy(sky_kept[slot].after, &vram_page_stamp[page0], pages * 4u);
+	memcpy(sky_kept[slot].px, m + base, bytes);
+	memcpy(sky_kept[slot].key, key, n * sizeof *key);
+	sky_kept[slot].page0 = page0; sky_kept[slot].pages = pages; sky_kept[slot].n = n;
+	sky_kept[slot].used = ++sky_kept_clock;
+	gs_made_sky += n;
+	return n;
+}
+#endif
 #endif
 
 #if defined(JAK_OCEAN) && JAK_OCEAN
@@ -1084,6 +1194,15 @@ static uint8_t gs_otex_gpu_ok[GS_MAX_OTEX_BATCHES];
 static uint32_t* gs_otex_gpu_src[GS_MAX_OTEX_BATCHES];
 static uint32_t gs_otex_gpu_src_px[GS_MAX_OTEX_BATCHES], gs_otex_gpu_tw[GS_MAX_OTEX_BATCHES],
     gs_otex_gpu_th[GS_MAX_OTEX_BATCHES];
+/* The number of each batch's source texels, another for every decoding, and
+ * what they were decoded from. */
+static uint32_t gs_otex_gpu_src_id[GS_MAX_OTEX_BATCHES];
+static struct { uint64_t tex0, frame; uint32_t stamp; } gs_otex_src_key[GS_MAX_OTEX_BATCHES];
+#if GS_VRAM_KEEP
+#define GS_SEA_SRC_STAMP(t) gs_tex0_stamp(t)
+#else
+#define GS_SEA_SRC_STAMP(t) 0u
+#endif
 /* The first batches the GPU takes are also drawn by the VRAM model, so the
  * port can compare the two pictures (OCEANGPU check). */
 /* Batches still to be drawn both ways: one is counted when the renderer has
@@ -1129,6 +1248,21 @@ static void otex_batch_run(uint32_t bi)
 	if (otex_gpu_eligible(b))
 	{
 		const gs_otex_state* st = &gs_otex_states[gs_otex_tris[b->first].state];
+		const uint32_t stamp = GS_SEA_SRC_STAMP(st->tex0);
+#if GS_VRAM_KEEP
+		if (gs_otex_gpu_src_id[bi] && gs_otex_src_key[bi].tex0 == st->tex0 && gs_otex_src_key[bi].frame == st->frame &&
+		    gs_otex_src_key[bi].stamp == stamp && !(gs_otex_check_left && gs_otex_check_tries))
+		{
+			gs_otex_gpu_ok[bi] = 1;
+			gs_ocean_tex_gpu_batches++;
+			gs_ocean_snap_ok[bi] = 0;
+			gs_ocean_snap_tbp[bi] = (b->frame & 0x1FFu) * 32u;
+			gs_ocean_tex_tris += b->count;
+			gs_kept_sea++;
+			return;
+		}
+#endif
+		gs_otex_gpu_src_id[bi] = 0;
 		if (rs_setup(&r, st->frame, st->prim, st->tex0, st->tex1, st->clamp, st->alpha, st->test, st->scissor, 1))
 		{
 			const uint32_t n = (uint32_t)r.tw * (uint32_t)r.th;
@@ -1141,6 +1275,13 @@ static void otex_batch_run(uint32_t bi)
 			if (gs_otex_gpu_src[bi])
 			{
 				memcpy(gs_otex_gpu_src[bi], rs_src, 4u * n);
+				static uint32_t made;
+				gs_otex_gpu_src_id[bi] = ++made;
+				gs_otex_src_key[bi].tex0 = st->tex0; gs_otex_src_key[bi].frame = st->frame;
+				gs_otex_src_key[bi].stamp = stamp;
+#if GS_VRAM_KEEP
+				gs_made_sea++;
+#endif
 				gs_otex_gpu_tw[bi] = (uint32_t)r.tw;
 				gs_otex_gpu_th[bi] = (uint32_t)r.th;
 				gs_otex_gpu_ok[bi] = 1;
@@ -1195,6 +1336,7 @@ int gs_ocean_tex_gpu(uint32_t batch, gs_otex_gpu* out)
 	out->prim = st->prim; out->tex0 = st->tex0; out->tex1 = st->tex1; out->clamp = st->clamp;
 	out->xyoffset = st->xyoffset;
 	out->src = gs_otex_gpu_src[batch];
+	out->src_id = gs_otex_gpu_src_id[batch];
 	out->tw = gs_otex_gpu_tw[batch]; out->th = gs_otex_gpu_th[batch];
 	out->w = b->scissor_w; out->h = b->scissor_h;
 	out->tbp = (b->frame & 0x1FFu) * 32u;
@@ -1307,7 +1449,11 @@ static void vram_ops_run_upto(uint32_t upto)
 #endif
 		if (kind < 0) return;
 #if defined(JAK_SKY) && JAK_SKY
+#if GS_VRAM_KEEP
+		if (kind == 0) gs_sky_op_done += sky_ops_run_kept(gs_sky_op_done, upto);
+#else
 		if (kind == 0) sky_op_run(&gs_sky_ops[gs_sky_op_done++]);
+#endif
 #endif
 #if defined(JAK_OCEAN) && JAK_OCEAN
 		if (kind == 1) otex_batch_run(gs_otex_batch_done++);

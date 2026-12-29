@@ -213,6 +213,11 @@ int main(int argc, char** argv)
 	printf("pages copied %u lost %u; uploads placed %u kept %u covered %u; stamps held %u wrong %u\n", (unsigned)gs_tex_pages_filled,
 	       (unsigned)gs_tex_pages_lost, (unsigned)gs_tex_uploads_copied, (unsigned)gs_tex_uploads_kept, (unsigned)gs_tex_uploads_covered,
 	       (unsigned)stamp_hits, (unsigned)stamp_bad);
+#if defined(JAK_VRAM_KEEP) && JAK_VRAM_KEEP
+	extern uint32_t gs_kept_sky, gs_made_sky;
+	printf("sky blends made %u kept %u\n", (unsigned)gs_made_sky, (unsigned)gs_kept_sky);
+	if (!gs_kept_sky) return 1;
+#endif
 	if (stamp_bad || gs_tex_pages_lost) return 1;
 #else
 	printf("uploads copied %u kept %u covered %u\n", (unsigned)gs_tex_uploads_copied, (unsigned)gs_tex_uploads_kept,
