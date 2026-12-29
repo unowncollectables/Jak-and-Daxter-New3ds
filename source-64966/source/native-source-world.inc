@@ -1748,7 +1748,9 @@ source_scene_ready:
         ++source_pace_waits;
     }
 #endif
+    WORLD_LAP(finish);
     C3D_FrameEnd(0);
+    WORLD_LAP(frame_end); /* with flags 0 this flushes the whole linear heap's cache for the GPU */
     if(acquired)source_training_previous_work=source_training_dispatch_work+svcGetSystemTick()-acquired;
     source_original_warp_draw_tick(actor);
     walk_active=false;

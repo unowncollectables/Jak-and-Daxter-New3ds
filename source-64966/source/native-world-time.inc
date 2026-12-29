@@ -6,7 +6,7 @@ static u32 source_pace_waits __attribute__((unused)); /* frames JAK_FRAME_PACE s
 #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
 #define WORLD_PARTS(X) X(game) X(setup) X(gpu_wait) X(moving_scenery) X(sky) X(far_sea) X(ground_test) \
     X(ground_light) X(ground_draw) X(ground_wind) X(ground_shine) X(characters) X(generic) X(scene) \
-    X(port_actors) X(shadows) X(near_sea) X(sprites) X(hud) X(pace) X(finish)
+    X(port_actors) X(shadows) X(near_sea) X(sprites) X(hud) X(pace) X(frame_end) X(finish)
 enum {
 #define X(n) WT_##n,
     WORLD_PARTS(X)
@@ -69,11 +69,12 @@ static void world_time_frame(int stage, const char *place, u32 words)
         const u64 draw = all > game + wait + pace ? all - game - wait - pace : 0;
         const unsigned long frame10 = WT_MS10(all);
         gk_logf("FRAMESPLIT %s fps=%lu.%lu frame_ms=%lu.%lu game_ms=%lu.%lu draw_ms=%lu.%lu gpu_wait_ms=%lu.%lu "
-                "vblank_wait_ms=%lu.%lu gpu_ms=%lu.%lu frames_paced=%lu",
+                "vblank_wait_ms=%lu.%lu frame_end_ms=%lu.%lu gpu_ms=%lu.%lu frames_paced=%lu",
                 place, frame10 ? 100000UL / frame10 / 10UL : 0UL, frame10 ? (100000UL / frame10) % 10UL : 0UL,
                 frame10 / 10UL, frame10 % 10UL, WT_MS10(game) / 10UL, WT_MS10(game) % 10UL,
                 WT_MS10(draw) / 10UL, WT_MS10(draw) % 10UL, WT_MS10(wait) / 10UL, WT_MS10(wait) % 10UL,
                 WT_MS10(pace) / 10UL, WT_MS10(pace) % 10UL,
+                WT_MS10(world_part_ticks_seen[WT_frame_end]) / 10UL, WT_MS10(world_part_ticks_seen[WT_frame_end]) % 10UL,
                 (unsigned long)(world_time_gpu_us / f / 1000UL), (unsigned long)(world_time_gpu_us / f / 100UL % 10UL),
                 (unsigned long)source_pace_waits);
 #undef WT_MS10
