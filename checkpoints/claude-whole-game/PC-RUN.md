@@ -22,14 +22,23 @@ Commit: named when the heading changes (about 09:00 UTC), on `claude/jak-whole-g
 fix is ready, merge it on top first and name the merged commit in the report. One full build and the short check; no
 play-through. In `E:\jak-64966-run18`:
 1. Start from run 16's `tools\run.py` as in run 17: it deletes the raw pictures and the game copies after the check.
-2. **Make one file again: `gkslice-wide.s`** (the fix for Jak lying on his side), as run 17's step 3.2 with the same
-   `WORK`: `SLICE=<folder with gkslice.s> WORK=<work> sh tools/wide-args/make-slice.sh`. It should say `253 functions
-   differ: 253 replaced, 0 patched by hand and left` and `repair_lanes: 525 rounded numbers in 254 functions kept`. The
-   Makefile stops at an older one. Run 17's `LEVELS-WIDE.GKM` and `libmips2c_gk.a` stay; the card is run 17's.
+2. **Make two files again**; run 17's `LEVELS-WIDE.GKM` stays, and the card is run 17's:
+   1. `gkslice-wide.s` (the fix for Jak lying on his side), as run 17's step 3.2 with the same `WORK`:
+      `SLICE=<folder with gkslice.s> WORK=<work> sh tools/wide-args/make-slice.sh`. It should say `253 functions
+      differ: 253 replaced, 0 patched by hand and left` and `repair_lanes: 525 rounded numbers in 254 functions kept`
+      (the cloud's copy says exactly that). The Makefile stops at an older one.
+   2. `libmips2c_gk.a` (the speed pieces' own code for the particles and the far sea), as run 17's step 3.3:
+      `tools/mips2c-gk/check.sh` with devkitARM's `ARM_CXX` and `ARM_AR`. With run 17's library the build does not
+      link (`gk_m2c_fast` missing).
 3. In `source-64966`: `sh build.sh` with FULL's switches (below), package the CIA, write its SHA-1 beside it.
    - **`JAK_BG3_TRAINING` is on for the first time.** It was in run 17's list, but the Makefile had no line for it and
      ignored it, so run 17 still drew Geyser Rock the hand-built way. The Makefile now stops at any switch it doesn't read.
-   - New: `JAK_FRAME_PACE` (on) and `JAK_GPU_EARLY` (built in, off until turned on in play, below).
+   - New: `JAK_FRAME_PACE` (on) and `JAK_GPU_EARLY` (built in, off until turned on in play, below), and the speed
+     thread's six (`SPEED-RUN18.md`): `JAK_BG3_LAMPS`, `JAK_VRAM_KEEP`, `JAK_REAL_CLOCK`, `JAK_MIPS2C_FAST`,
+     `JAK_C3D_AGAIN`, `JAK_BONES_KEEP`.
+   - **`JAK_REAL_CLOCK` changes how the game keeps time:** the game now goes on by the real time a frame took, as on
+     the PS2 (up to 4 screen refreshes a frame, the game's own limit). A scripted walk goes up to four times as far in
+     the same number of frames, so walks counted in frames are shortened or counted in seconds.
 4. The short check as in run 17 (title, New Game to Geyser Rock, Sandover, the Beach, Jungle, no crash; a cutscene
    face, the Jungle snake and river). New:
    - **Geyser Rock drawn the game's own way:** `BG3 training` lines with no `rejected`, and one picture with the iris
@@ -42,7 +51,11 @@ play-through. In `E:\jak-64966-run18`:
      second: the log says `GPUOPT early start ON`. Walk 30 seconds, take a picture, then the same again to turn it off.
      With it on, nothing may flicker, tear or come out wrong; a fault means it stays off. The emulator can't show
      cache faults, so only the console can clear it.
-   - `FRAMESPLIT <level>` lines: bring back the last two of each place, with `early=on` and `early=off` at Sandover.
+   - **`JAK_REAL_CLOCK`:** `GAMECLOCK <place> frames= real_ms= game_ms=`: the two times close wherever it runs at 15 fps
+     or more. If Jak falls through something, misses a jump he made before or a scene comes apart, one more build
+     without this one switch says whether it is the cause; the other switches stay.
+   - `FRAMESPLIT <level>` lines: bring back the last two of each place, with `early=on` and `early=off` at Sandover;
+     and the `WORLDPERF`, `GAMECLOCK`, `MIPS2CPERF` and `MIPS2C ready ... fast=1` lines that `SPEED-RUN18.md` lists.
 5. If it passes, put the CIA and `TEST-CARD-64966.md` in `E:\jak-64966-run18\for-3ds\` (the card is run 17's, so no new
    `LEVELS-WIDE.GKM`).
 
@@ -199,7 +212,8 @@ FULL is `build.sh` (which already sets the ground, time of day and the 64965 swi
     JAK_MUSIC=1 JAK_NO_LOADING_BAR=1 JAK_BG3_HUB=1 JAK_ONE_SYMBOL=1 JAK_JOINT_MATH=1 JAK_BG3_BOTH=1 JAK_BG3_PREFETCH=1
     JAK_BG3_VIS=1 JAK_LINEAR_EXTRA_MB=10 JAK_GAME_CAMERA=1 JAK_OPENING_GAME=1 JAK_DIRECT=1 JAK_TITLE_GAME=1 JAK_LEVEL_CODE=1
     JAK_SHARED_STACKS=1 JAK_WIDE_ARGS=1 JAK_OCEAN_TEX_GPU=1 JAK_FAST_CHAIN=1 JAK_LAZY_UPLOAD=1 JAK_BG3_FAST=1 JAK_FAST_C3D=1
-    JAK_SFX=1 JAK_PS2_MENU=1 JAK_ARENA_HEAP=1 JAK_BG3_TRAINING=1 JAK_FRAME_PACE=1 JAK_GPU_EARLY=1
+    JAK_SFX=1 JAK_PS2_MENU=1 JAK_ARENA_HEAP=1 JAK_BG3_TRAINING=1 JAK_FRAME_PACE=1 JAK_GPU_EARLY=1 JAK_BG3_LAMPS=1
+    JAK_VRAM_KEEP=1 JAK_REAL_CLOCK=1 JAK_MIPS2C_FAST=1 JAK_C3D_AGAIN=1 JAK_BONES_KEEP=1
 
 - Not in FULL: `JAK_QA_PICKUPS` (a test switch; X's eco check needs it, so that one row stays a separate build), and
   `JAK_LANES` (`gkslice-wide.s` already has its repair, and with `JAK_WIDE_ARGS` the build ignores it).

@@ -38,6 +38,10 @@ everything below "What to look at" is what the emulator showed, not the console.
   with the frame rate and where each frame's time goes (the game's own code, the drawing, the wait for the graphics
   chip). Nothing to do but play: the log is the first timing of the full build on the console, and it decides what
   to speed up next.
+- From run 18 on the game keeps the real time, as on the PS2: at a low frame rate Jak and everything else move at
+  their proper speed in steps, where before the whole game slowed down. Below about 15 frames a second it still
+  slows a little (the game's own limit). If Jak falls through the ground, misses jumps or a scene comes apart, say
+  where: that points to this change.
 - One test to try, from run 18 on: hold a finger on the bottom screen's top-left corner for about a second during
   play. That turns on an early start for the graphics chip (the log says `GPUOPT early start ON`), and the same again
   turns it off. Play a minute each way in the same place. If anything flickers, tears, shows wrong colours or freezes
