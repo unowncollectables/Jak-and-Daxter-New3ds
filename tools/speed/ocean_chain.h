@@ -266,9 +266,9 @@ static uint32_t ocean_chain(float yaw, float pitch, uint32_t seed)
 	oc_tag(18, 1, 1, OC_PRIM_STRIP | IIP | TME | ABE, 3, OC_STQ);
 	oc_v(100.f, 96.f, 90.f, 128.f);
 	oc_tag(2, 1, 0, 0, 1, 0xE);
-	oc_q64(page_tex0, 6); oc_q64(0x00FFFFFF00080000ull, 0x4C);
+	oc_q64(page_tex0, 6); oc_q64(0x00FFFFFF00080080ull, 0x4C);
 	oc_tag(18, 1, 1, OC_PRIM_STRIP | IIP | TME | ABE, 3, OC_STQ);
-	oc_tag(1, 1, 0, 0, 1, 0xE); oc_q64(0x80000u, 0x4C);
+	oc_tag(1, 1, 0, 0, 1, 0xE); oc_q64(0x80080u, 0x4C);
 	static const uint32_t nidx[4][2] = {{81, 189}, {54, 162}, {27, 135}, {0, 108}};
 	for (int i = 0; i < 4; i++) oc_qw(nidx[i][0], nidx[i][1], 0, 0);
 	oc_ref(OC_WAVES, 128, OC_STCYCL(4, 4), OC_UNPACK(128u, 0x20u));
