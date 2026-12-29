@@ -18,7 +18,7 @@ top of the last:
 
 ## Run 18: READY
 
-Commit: **`d0176a7`** on `claude/jak-whole-game-renderer` (run 17 was `6ffbeea`). If your Power Cell freeze fix is ready,
+Commit: **`d0176a7`** (or the branch head, which only adds these notes) on `claude/jak-whole-game-renderer` (run 17 was `6ffbeea`). If your Power Cell freeze fix is ready,
 merge it on top first and name the merged commit in the report. One full build and the short check; no play-through.
 In `E:\jak-64966-run18`:
 1. Start from run 16's `tools\run.py` as in run 17: it deletes the raw pictures and the game copies after the check.
