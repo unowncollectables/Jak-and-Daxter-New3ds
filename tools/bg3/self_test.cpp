@@ -30,6 +30,7 @@
 extern "C" {
 #include "bg3_runtime.h"
 }
+#include "tie_lod.h"
 
 extern uint64_t g_texture_bytes;
 extern uint32_t g_chunk_bytes;
@@ -478,6 +479,35 @@ std::vector<TriKey> bg3_tris(const uint8_t* f, const Bg3Tree* t, bool whole = fa
         out.emplace_back(whole ? 0 : gg.vis_idx, d[k].mode, d[k].tex, key[0], key[1], key[2]);
       }
       at += n;
+    }
+  }
+  return tidy(std::move(out));
+}
+
+// A tree's triangles tagged with each group's instance (Bg3Group.inst).
+std::vector<TriKey> bg3_tris_by_instance(const uint8_t* f, const Bg3Tree* t) {
+  std::vector<TriKey> out;
+  const Bg3Segment* sg = BG3_AT(f, Bg3Segment, t->segments);
+  const Bg3Draw* d = BG3_AT(f, Bg3Draw, t->draws);
+  const Bg3Group* g = BG3_AT(f, Bg3Group, t->groups);
+  for (uint32_t k = 0; k < t->num_draws; k++) {
+    const Bg3Segment& s = sg[d[k].segment];
+    const Bg3Vertex* V = BG3_AT(f, Bg3Vertex, s.verts);
+    const uint16_t* C = BG3_AT(f, uint16_t, s.color_index);
+    const uint16_t* I = BG3_AT(f, uint16_t, s.indices);
+    uint32_t at = d[k].first_index;
+    for (uint32_t j = 0; j < d[k].num_groups; j++) {
+      const Bg3Group& gg = g[d[k].first_group + j];
+      for (uint32_t q = 0; q + 2 < gg.num_inds; q += t->strips ? 1 : 3) {
+        VKey key[3];
+        for (int e = 0; e < 3; e++) {
+          uint16_t vi = I[at + q + e];
+          key[e] = {V[vi].x, V[vi].y, V[vi].z, V[vi].s, V[vi].t, C[vi]};
+        }
+        if (t->strips && q % 2) std::swap(key[0], key[1]);
+        out.emplace_back(gg.inst, d[k].mode, d[k].tex, key[0], key[1], key[2]);
+      }
+      at += gg.num_inds;
     }
   }
   return tidy(std::move(out));
@@ -1278,6 +1308,258 @@ void list_checks() {
 // scenery past 65535 vertices, as Lost Precursor City, the final boss and
 // Fire Canyon have: both must split across segments / wind trees with the
 // same triangles.
+// ---- tie levels of detail (a .tlod beside the .fr3) -------------------------
+// A tie tree as OpenGOAL's extractor writes one with tie-lod.patch: instances
+// under leaf nodes, each draw's strips grouped by instance and, in the .fr3,
+// moved to the instance's parent node and merged; the .tlod keeps the
+// instances apart.
+constexpr uint16_t kLodFirstId = 104;
+constexpr int kLodInstances = 41;  // the last one hangs from no node
+constexpr int kLodProtos = 8;
+void make_lod_tree(tfrag3::TieTree* t, TieLodTree* side, const std::vector<TieLodInstance>& inst,
+                   const std::vector<TieLodProto>& protos) {
+  // nodes 0..3 inner, 4..11 each the parent of five instances
+  t->bvh.vis_nodes.clear();
+  for (int n = 0; n < 12; n++) {
+    tfrag3::VisNode vn;
+    vn.bsphere = math::Vector4f((float)rnd(400000), (float)rnd(40000), (float)rnd(400000), 400000.f);
+    vn.my_id = n;
+    if (n < 4) {
+      vn.flags = 1;
+      vn.child_id = 4 + 2 * n;
+      vn.num_kids = 2;
+    } else {
+      vn.flags = 0;
+      vn.child_id = kLodFirstId + 5 * (n - 4);
+      vn.num_kids = 5;
+    }
+    t->bvh.vis_nodes.push_back(vn);
+  }
+  auto parent = [](uint16_t id) -> uint16_t {
+    const int i = id - kLodFirstId;
+    return i < 40 ? (uint16_t)(4 + i / 5) : (uint16_t)0xffff;
+  };
+  side->protos = protos;
+  side->instances = inst;
+  side->draws.clear();
+  int cur = (int)rnd(kLodInstances);
+  for (auto& d : t->static_draws) {
+    std::vector<TieLodGroup> sg;
+    for (size_t r = 0; r < d.runs.size();) {
+      const size_t n = std::min(d.runs.size() - r, (size_t)(1 + rnd(2)));
+      if (rnd(3)) cur = (cur + 1 + (int)rnd(3)) % kLodInstances;
+      TieLodGroup g;
+      g.id = (uint16_t)(kLodFirstId + cur);
+      g.proto = inst[cur].proto;
+      for (size_t k = r; k < r + n; k++) {
+        g.num_inds += d.runs[k].length + 1;
+        g.num_tris += d.runs[k].length - 2;
+      }
+      sg.push_back(g);
+      r += n;
+    }
+    // the .fr3's groups: by parent node, merged as OpenGOAL merges them
+    d.vis_groups.clear();
+    for (const auto& g : sg) {
+      tfrag3::StripDraw::VisGroup vg;
+      vg.vis_idx_in_pc_bvh = parent(g.id);
+      vg.tie_proto_idx = g.proto;
+      vg.num_tris = g.num_tris;
+      vg.num_inds = g.num_inds;
+      if (!d.vis_groups.empty() && d.vis_groups.back().vis_idx_in_pc_bvh == vg.vis_idx_in_pc_bvh &&
+          d.vis_groups.back().tie_proto_idx == vg.tie_proto_idx) {
+        d.vis_groups.back().num_tris += vg.num_tris;
+        d.vis_groups.back().num_inds += vg.num_inds;
+      } else {
+        d.vis_groups.push_back(vg);
+      }
+    }
+    side->draws.push_back(sg);
+  }
+}
+
+void tie_lod_checks() {
+  tfrag3::Level lev;
+  lev.level_name = "village1";
+  lev.textures.push_back(make_texture(16, 8, false));
+  lev.textures.push_back(make_texture(4, 4, true));
+  lev.textures.push_back(make_texture(64, 32, true));
+  std::vector<TieLodProto> protos(kLodProtos);
+  for (auto& p : protos) {
+    p.flags = rnd(3) ? 0u : 2u;
+    p.dists[0] = (float)rnd(100000);
+    p.dists[1] = p.dists[0] + (float)rnd(100000);
+    p.dists[2] = p.dists[1] + (float)rnd(300000);
+    p.dists[3] = p.dists[2] + (float)rnd(600000);
+    p.envmap_rfade = 0.0001f;
+    p.envmap_fade_far = 300000.f;
+  }
+  std::vector<TieLodInstance> inst(kLodInstances);
+  for (int i = 0; i < kLodInstances; i++) {
+    inst[i].id = (uint16_t)(kLodFirstId + i);
+    inst[i].proto = (uint16_t)rnd(kLodProtos);
+    inst[i].sphere[0] = (float)rnd(2000000);
+    inst[i].sphere[1] = (float)rnd(40000);
+    inst[i].sphere[2] = (float)rnd(2000000);
+    inst[i].sphere[3] = 4096.f + (float)rnd(40000);
+  }
+  TieLodSide side;
+  for (int geo = 0; geo < tfrag3::TIE_GEOS; geo++) {
+    tfrag3::TieTree t = make_tie_tree(12, 64, 3);  // a different model for each geom
+    TieLodTree st;
+    make_lod_tree(&t, &st, inst, protos);
+    lev.tie_trees[geo].push_back(t);
+    side[{geo, 0}] = st;
+  }
+  // through OpenGOAL's serializer, and the .tlod through its own reader
+  Serializer ser;
+  lev.serialize(ser);
+  auto saved = ser.get_save_result();
+  std::vector<uint8_t> raw(saved.first, saved.first + saved.second);
+  Serializer back_ser(raw.data(), raw.size());
+  tfrag3::Level back;
+  back.serialize(back_ser);
+  g_tie_lod = parse_tie_lod(write_tie_lod(side));
+  CHECK(g_tie_lod.size() == 4);
+  auto bg = convert_level(back, back.level_name, true, tfrag3::TIE_GEOS);
+  const char* why = bg3_validate(bg.data(), bg.size());
+  CHECK(why == nullptr);
+  if (why) printf("validate: %s\n", why);
+  const Bg3Header* h = bg3_header(bg.data());
+  const Bg3Tree* tr = bg3_trees(bg.data());
+  uint32_t lod_at = 0, by_geo[4] = {0, 0, 0, 0};
+  int ti = 0;
+  for (int geo = 0; geo < 4; geo++) {
+    const auto& tree = lev.tie_trees[geo][0];
+    // with the .fr3's groups replaced by the .tlod's, tagged with the
+    // instance (or none, for the one that hangs from no node)
+    tfrag3::TieTree tagged = tree;
+    for (size_t k = 0; k < tagged.static_draws.size(); k++) {
+      auto& vg = tagged.static_draws[k].vis_groups;
+      vg.clear();
+      for (const auto& g : side[{geo, 0}].draws[k]) {
+        tfrag3::StripDraw::VisGroup x;
+        const int i = g.id - kLodFirstId;
+        x.vis_idx_in_pc_bvh = i < 40 ? (uint16_t)i : (uint16_t)0xffff;
+        x.num_inds = g.num_inds;
+        x.num_tris = g.num_tris;
+        vg.push_back(x);
+      }
+    }
+    for (int c = 0; c < tfrag3::kNumTieCategories; c++) {
+      const size_t d0 = tree.category_draw_indices[c], d1 = tree.category_draw_indices[c + 1];
+      if (d0 == d1) continue;
+      if (ti >= (int)h->num_trees) break;
+      const Bg3Tree& t = tr[ti];
+      CHECK(t.geo == geo);
+      CHECK(t.tie_lod != 0);
+      if (!lod_at) lod_at = t.tie_lod;
+      CHECK(t.tie_lod == lod_at);  // one table for every model and category
+      CHECK(bg3_tris_by_instance(bg.data(), &t) == reference_tie_tris(tagged, d0, d1, (int)t.st_shift));
+      by_geo[geo] += t.num_tris;
+      ti++;
+    }
+  }
+  if (lod_at) {
+    const Bg3TieLod* lod = BG3_AT(bg.data(), Bg3TieLod, lod_at);
+    CHECK(lod->num_instances == (uint32_t)kLodInstances);
+    CHECK(lod->num_protos == (uint32_t)kLodProtos);
+    const Bg3TieInstance* bi = BG3_AT(bg.data(), Bg3TieInstance, lod->instances);
+    const Bg3TieProto* bp = BG3_AT(bg.data(), Bg3TieProto, lod->protos);
+    for (int i = 0; i < kLodInstances; i++) {
+      CHECK(bi[i].vis_id == inst[i].id && bi[i].proto == inst[i].proto);
+      CHECK(bi[i].parent == (i < 40 ? 4 + i / 5 : 0xffff));
+      CHECK(!memcmp(bi[i].sphere, inst[i].sphere, 16));
+    }
+    for (int i = 0; i < kLodProtos; i++)
+      CHECK(bp[i].flags == protos[i].flags && !memcmp(bp[i].dists, protos[i].dists, 16) &&
+            bp[i].envmap_rfade == protos[i].envmap_rfade && bp[i].envmap_fade_far == protos[i].envmap_fade_far);
+
+    // A frame: every instance drawn by exactly one tree, the one of its model
+    // (bg3_group_on, which the game tree's drawing uses), none twice, the
+    // hidden ones by none, and the one without a node by model 0 alone.
+    std::vector<uint8_t> node(12, 0), choice(kLodInstances);
+    for (int i = 0; i < kLodInstances; i++) choice[i] = (uint8_t)(rnd(5) == 4 ? 0xff : rnd(4));
+    std::vector<uint32_t> drawn(kLodInstances + 1, 0), want(kLodInstances + 1, 0);
+    for (int geo = 0; geo < 4; geo++)
+      for (size_t k = 0; k < side[{geo, 0}].draws.size(); k++)
+        for (const auto& g : side[{geo, 0}].draws[k]) {
+          const int i = g.id - kLodFirstId;
+          if (i < 40 ? choice[i] == geo : geo == 0) want[i] += g.num_tris;
+        }
+    for (uint32_t q = 0; q < h->num_trees; q++) {
+      const Bg3Tree& t = tr[q];
+      if (!t.tie_lod) continue;
+      const Bg3Group* g = BG3_AT(bg.data(), Bg3Group, t.groups);
+      std::vector<TriKey> tris = bg3_tris_by_instance(bg.data(), &t);
+      for (const auto& x : tris) {
+        const int inst_tag = std::get<0>(x);
+        Bg3Group probe{};
+        probe.inst = (uint16_t)inst_tag;
+        probe.vis_idx = inst_tag == 0xffff ? (uint16_t)0xffff : (uint16_t)(4 + inst_tag / 5);
+        if (bg3_group_on(&t, &probe, node.data(), choice.data()))
+          drawn[inst_tag == 0xffff ? kLodInstances - 1 : inst_tag]++;
+      }
+      (void)g;
+    }
+    // triangles counted per instance and geom must match the source's
+    int differ = 0;
+    for (int i = 0; i < kLodInstances; i++) differ += drawn[i] != want[i];
+    CHECK(differ == 0);
+    printf("tie lod: %d instances, models 0..3 %u %u %u %u triangles, each instance drawn once in its model\n",
+           kLodInstances, by_geo[0], by_geo[1], by_geo[2], by_geo[3]);
+  }
+
+  // A .tlod that is not the .fr3's is refused, never guessed at.
+  auto refused = [&](TieLodSide bad, const char* what) {
+    g_tie_lod = bad;
+    bool threw = false;
+    try {
+      convert_level(back, back.level_name, false, tfrag3::TIE_GEOS);
+    } catch (const std::exception&) {
+      threw = true;
+    }
+    CHECK(threw);
+    if (!threw) printf("not refused: %s\n", what);
+  };
+  {
+    TieLodSide bad = side;
+    bad[{2, 0}].draws[1][0].num_inds += 2;
+    refused(bad, "a group's indices");
+  }
+  {
+    TieLodSide bad = side;
+    bad.erase({3, 0});
+    refused(bad, "a missing model");
+  }
+  {
+    TieLodSide bad = side;
+    bad[{1, 0}].instances[3].sphere[0] += 1.f;
+    refused(bad, "other instances in one model");
+  }
+  {
+    TieLodSide bad = side;
+    // a group put on an instance under another node
+    auto& g = bad[{0, 0}].draws[0][0];
+    int i = g.id - kLodFirstId;
+    i = i < 40 ? (i + 5) % 40 : 0;
+    g.id = (uint16_t)(kLodFirstId + i);
+    g.proto = inst[i].proto;
+    refused(bad, "a group of another node's instance");
+  }
+  bool threw = false;
+  try {
+    std::vector<uint8_t> junk = write_tie_lod(side);
+    junk.resize(junk.size() - 3);
+    parse_tie_lod(junk);
+  } catch (const std::exception&) {
+    threw = true;
+  }
+  CHECK(threw);
+  g_tie_lod.clear();
+  printf("tie lod: a .tlod that is not the .fr3's is refused\n");
+}
+
 void split_checks() {
   tfrag3::Level lev;
   lev.level_name = "sunken";
@@ -2044,6 +2326,7 @@ int self_test() {
   wind_checks(back, bg);
   wind_math_checks();
   split_checks();
+  tie_lod_checks();
   list_checks();
   texture_checks();
 

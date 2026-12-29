@@ -8032,6 +8032,7 @@ static u32 source_vs_word(u32 p);
 #include "native-ocean.inc"
 #endif
 #if JAK_BG3
+static bool source_vs_span(u32 p,size_t n); /* native-bg3.inc reads the game's camera */
 #include "native-bg3.inc"
 #if JAK_MERC
 static bool source_vs_span(u32 p,size_t n);

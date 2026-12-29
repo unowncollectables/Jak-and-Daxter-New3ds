@@ -1,0 +1,149 @@
+diff --git a/decompiler/level_extractor/BspHeader.cpp b/decompiler/level_extractor/BspHeader.cpp
+index 7d9d589e..fb4fd1bd 100644
+--- a/decompiler/level_extractor/BspHeader.cpp
++++ b/decompiler/level_extractor/BspHeader.cpp
+@@ -941,6 +941,13 @@ void PrototypeBucketTie::read_from_file(TypedRef ref,
+   dists.read_from_file(get_field_ref(ref, "dists", dts));
+   rdists.read_from_file(get_field_ref(ref, "rdists", dts));
+   stiffness = read_plain_data_field<float>(ref, "stiffness", dts);
++  envmap_rfade = 0.f;
++  envmap_fade_far = 0.f;
++  if (version == GameVersion::Jak1) {
++    // for the New 3DS port's .tlod (tools/bg3/tie-lod.patch)
++    envmap_rfade = read_plain_data_field<float>(ref, "envmap-rfade", dts);
++    envmap_fade_far = read_plain_data_field<float>(ref, "envmap-fade-far", dts);
++  }
+ 
+   if (version == GameVersion::Jak1) {
+     auto fr = get_field_ref(ref, "collide-frag", dts);
+diff --git a/decompiler/level_extractor/extract_level.cpp b/decompiler/level_extractor/extract_level.cpp
+index 8db3a8b8..3059e40a 100644
+--- a/decompiler/level_extractor/extract_level.cpp
++++ b/decompiler/level_extractor/extract_level.cpp
+@@ -364,6 +364,7 @@ void extract_from_level(const ObjectFileDB& db,
+   tfrag3::Level level_data;
+   std::map<std::string, level_tools::ArtData> art_group_data;
+   add_all_textures_from_level(level_data, dgo_name, tex_db);
++  tie_lod_side_data().clear();
+ 
+   // the bsp header file data
+   auto bsp_header = extract_bsp_from_level(db, tex_db, dgo_name, config, level_data);
+@@ -384,6 +385,12 @@ void extract_from_level(const ObjectFileDB& db,
+            100.f * compressed.size() / ser.get_save_result().second);
+   file_util::write_binary_file(output_folder / fmt::format("{}.fr3", level_data.level_name),
+                                compressed.data(), compressed.size());
++  if (!tie_lod_side_data().empty()) {
++    // New 3DS port: each tie instance's level-of-detail data (tools/bg3/tie-lod.patch)
++    file_util::write_binary_file(output_folder / fmt::format("{}.tlod", level_data.level_name),
++                                 tie_lod_side_data().data(), tie_lod_side_data().size());
++    tie_lod_side_data().clear();
++  }
+ 
+   if (config.rip_levels) {
+     auto back_file_path = file_util::get_jak_project_dir() / "decompiler_out" /
+diff --git a/decompiler/level_extractor/extract_tie.cpp b/decompiler/level_extractor/extract_tie.cpp
+index db7b71bd..ef61f69a 100644
+--- a/decompiler/level_extractor/extract_tie.cpp
++++ b/decompiler/level_extractor/extract_tie.cpp
+@@ -2743,6 +2743,75 @@ void merge_groups(std::vector<tfrag3::PackedTieVertices::MatrixGroup>& grps) {
+   std::swap(result, grps);
+ }
+ 
++std::vector<u8>& tie_lod_side_data() {
++  thread_local std::vector<u8> data;
++  return data;
++}
++
++namespace {
++void tlod_put(std::vector<u8>& o, const void* p, size_t n) {
++  const u8* b = (const u8*)p;
++  o.insert(o.end(), b, b + n);
++}
++void tlod_u32(std::vector<u8>& o, u32 v) {
++  tlod_put(o, &v, 4);
++}
++void tlod_f32(std::vector<u8>& o, float v) {
++  tlod_put(o, &v, 4);
++}
++
++// One tree and geom: the prototypes' flags and distances, the instances'
++// spheres and prototypes, and each static draw's groups with the instance
++// that each belongs to (before they are moved to the instance's parent node
++// and merged), merged only within one instance.
++void tlod_record(const level_tools::DrawableTreeInstanceTie* tree,
++                 const level_tools::DrawableInlineArrayInstanceTie* instances,
++                 const tfrag3::TieTree& t,
++                 int geo,
++                 u32 tree_index) {
++  auto& o = tie_lod_side_data();
++  if (o.empty()) {
++    tlod_put(o, "TLOD", 4);
++    tlod_u32(o, 1);  // version
++  }
++  tlod_u32(o, 0x45455254);  // "TREE"
++  tlod_u32(o, geo);
++  tlod_u32(o, tree_index);
++  const auto& protos = tree->prototypes.prototype_array_tie.data;
++  tlod_u32(o, protos.size());
++  for (const auto& p : protos) {
++    tlod_u32(o, p.flags);
++    for (int i = 0; i < 4; i++) tlod_f32(o, p.dists.data[i]);
++    tlod_f32(o, p.envmap_rfade);
++    tlod_f32(o, p.envmap_fade_far);
++  }
++  tlod_u32(o, instances->instances.size());
++  for (const auto& in : instances->instances) {
++    tlod_u32(o, (u16)in.id | (u32)in.bucket_index << 16);
++    for (int i = 0; i < 4; i++) tlod_f32(o, in.bsphere.data[i]);
++  }
++  tlod_u32(o, t.static_draws.size());
++  for (const auto& d : t.static_draws) {
++    std::vector<tfrag3::StripDraw::VisGroup> g;
++    for (const auto& x : d.vis_groups) {
++      if (!g.empty() && g.back().vis_idx_in_pc_bvh == x.vis_idx_in_pc_bvh &&
++          g.back().tie_proto_idx == x.tie_proto_idx) {
++        g.back().num_tris += x.num_tris;
++        g.back().num_inds += x.num_inds;
++      } else {
++        g.push_back(x);
++      }
++    }
++    tlod_u32(o, g.size());
++    for (const auto& x : g) {
++      tlod_u32(o, x.vis_idx_in_pc_bvh | (u32)x.tie_proto_idx << 16);
++      tlod_u32(o, x.num_tris);
++      tlod_u32(o, x.num_inds);
++    }
++  }
++}
++}  // namespace
++
+ void extract_tie(const level_tools::DrawableTreeInstanceTie* tree,
+                  const std::string& debug_name,
+                  const std::vector<level_tools::TextureRemap>& tex_map,
+@@ -2822,6 +2891,9 @@ void extract_tie(const level_tools::DrawableTreeInstanceTie* tree,
+     // create draws
+     add_vertices_and_static_draw(this_tree, out, tex_db, info, version);
+ 
++    // the port's level-of-detail data, before the remap below
++    tlod_record(tree, as_instance_array, this_tree, geo, out.tie_trees[geo].size());
++
+     // remap vis indices and merge
+     for (auto& draw : this_tree.static_draws) {
+       for (auto& str : draw.vis_groups) {
+diff --git a/decompiler/level_extractor/extract_tie.h b/decompiler/level_extractor/extract_tie.h
+index c64101f5..707fea89 100644
+--- a/decompiler/level_extractor/extract_tie.h
++++ b/decompiler/level_extractor/extract_tie.h
+@@ -9,6 +9,11 @@
+ 
+ namespace decompiler {
+ 
++// New 3DS port (tools/bg3/tie-lod.patch): what the game's own choice of each
++// tie instance's level of detail needs and the .fr3 leaves out, for this
++// thread's level. extract_from_level writes it beside the .fr3 as .tlod.
++std::vector<u8>& tie_lod_side_data();
++
+ void extract_tie(const level_tools::DrawableTreeInstanceTie* tree,
+                  const std::string& debug_name,
+                  const std::vector<level_tools::TextureRemap>& tex_map,

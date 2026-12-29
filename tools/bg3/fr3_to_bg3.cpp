@@ -31,6 +31,7 @@
 #include "common/util/compress.h"
 
 #include "etc1.h"
+#include "tie_lod.h"
 
 extern "C" {
 #include "bg3_runtime.h"
@@ -54,11 +55,118 @@ static_assert(sizeof(Bg3WindInstance) == 72, "wind instance layout");
 static_assert(sizeof(Bg3WindGroup) == 16, "wind group layout");
 static_assert(sizeof(Bg3WindDraw) == 16, "wind draw layout");
 static_assert(sizeof(Bg3WindTree) == 72, "wind tree layout");
+static_assert(sizeof(Bg3TieInstance) == 24, "tie instance layout");
+static_assert(sizeof(Bg3TieProto) == 28, "tie prototype layout");
+static_assert(sizeof(Bg3TieLod) == 16, "tie lod layout");
 
 // The most the level's textures may take together (--texture-bytes), all mip
 // levels. Without it every texture keeps the game's own texels.
 uint64_t g_texture_bytes = UINT64_MAX;
 uint32_t g_chunk_bytes = BG3_CHUNK_BYTES;  // the self-test uses small ones
+TieLodSide g_tie_lod;
+
+static uint32_t tlod_u32(const std::vector<uint8_t>& b, size_t* at) {
+  if (*at + 4 > b.size()) throw std::runtime_error(".tlod ends early");
+  uint32_t v;
+  memcpy(&v, b.data() + *at, 4);
+  *at += 4;
+  return v;
+}
+static float tlod_f32(const std::vector<uint8_t>& b, size_t* at) {
+  const uint32_t u = tlod_u32(b, at);
+  float f;
+  memcpy(&f, &u, 4);
+  return f;
+}
+
+TieLodSide parse_tie_lod(const std::vector<uint8_t>& b) {
+  if (b.size() < 8 || memcmp(b.data(), "TLOD", 4)) throw std::runtime_error("not a .tlod file");
+  size_t at = 4;
+  if (tlod_u32(b, &at) != 1) throw std::runtime_error(".tlod version");
+  TieLodSide side;
+  while (at < b.size()) {
+    if (tlod_u32(b, &at) != 0x45455254u) throw std::runtime_error(".tlod record");
+    const int geo = (int)tlod_u32(b, &at);
+    const uint32_t index = tlod_u32(b, &at);
+    if (geo < 0 || geo >= tfrag3::TIE_GEOS) throw std::runtime_error(".tlod geom");
+    TieLodTree t;
+    const uint32_t np = tlod_u32(b, &at);
+    if (np > b.size()) throw std::runtime_error(".tlod prototypes");
+    for (uint32_t i = 0; i < np; i++) {
+      TieLodProto p;
+      p.flags = tlod_u32(b, &at);
+      for (float& d : p.dists) d = tlod_f32(b, &at);
+      p.envmap_rfade = tlod_f32(b, &at);
+      p.envmap_fade_far = tlod_f32(b, &at);
+      t.protos.push_back(p);
+    }
+    const uint32_t ni = tlod_u32(b, &at);
+    if (ni > b.size()) throw std::runtime_error(".tlod instances");
+    for (uint32_t i = 0; i < ni; i++) {
+      TieLodInstance in;
+      const uint32_t w = tlod_u32(b, &at);
+      in.id = (uint16_t)w;
+      in.proto = (uint16_t)(w >> 16);
+      for (float& c : in.sphere) c = tlod_f32(b, &at);
+      t.instances.push_back(in);
+    }
+    const uint32_t nd = tlod_u32(b, &at);
+    if (nd > b.size()) throw std::runtime_error(".tlod draws");
+    for (uint32_t i = 0; i < nd; i++) {
+      const uint32_t ng = tlod_u32(b, &at);
+      if (ng > b.size()) throw std::runtime_error(".tlod groups");
+      std::vector<TieLodGroup> gs;
+      for (uint32_t k = 0; k < ng; k++) {
+        TieLodGroup g;
+        const uint32_t w = tlod_u32(b, &at);
+        g.id = (uint16_t)w;
+        g.proto = (uint16_t)(w >> 16);
+        g.num_tris = tlod_u32(b, &at);
+        g.num_inds = tlod_u32(b, &at);
+        gs.push_back(g);
+      }
+      t.draws.push_back(std::move(gs));
+    }
+    if (!side.emplace(std::make_pair(geo, index), std::move(t)).second)
+      throw std::runtime_error(".tlod has a tree twice");
+  }
+  return side;
+}
+
+std::vector<uint8_t> write_tie_lod(const TieLodSide& side) {
+  std::vector<uint8_t> o;
+  auto u = [&](uint32_t v) { o.insert(o.end(), (uint8_t*)&v, (uint8_t*)&v + 4); };
+  auto f = [&](float v) { o.insert(o.end(), (uint8_t*)&v, (uint8_t*)&v + 4); };
+  o.insert(o.end(), {'T', 'L', 'O', 'D'});
+  u(1);
+  for (const auto& [key, t] : side) {
+    u(0x45455254u);
+    u((uint32_t)key.first);
+    u(key.second);
+    u((uint32_t)t.protos.size());
+    for (const auto& p : t.protos) {
+      u(p.flags);
+      for (float d : p.dists) f(d);
+      f(p.envmap_rfade);
+      f(p.envmap_fade_far);
+    }
+    u((uint32_t)t.instances.size());
+    for (const auto& in : t.instances) {
+      u(in.id | (uint32_t)in.proto << 16);
+      for (float c : in.sphere) f(c);
+    }
+    u((uint32_t)t.draws.size());
+    for (const auto& d : t.draws) {
+      u((uint32_t)d.size());
+      for (const auto& g : d) {
+        u(g.id | (uint32_t)g.proto << 16);
+        u(g.num_tris);
+        u(g.num_inds);
+      }
+    }
+  }
+  return o;
+}
 
 namespace {
 
@@ -564,6 +672,10 @@ struct TreeInput {
   const std::vector<std::array<uint8_t, 3>>* base_rgb = nullptr;
   // tie envmap second draws: each vertex's normal and envmap tint
   bool envmap = false;
+  // ties with all four models (a .tlod): per draw of draws, per group, the
+  // instance (into the tree's Bg3TieLod) the group's triangles belong to
+  const std::vector<std::vector<uint16_t>>* group_inst = nullptr;
+  uint32_t tie_lod = 0;  // the tree's Bg3TieLod
 };
 
 // tfrag3 PreloadedVertex::nor: three signed 10-bit fields, x lowest.
@@ -768,7 +880,9 @@ bool write_tree_as(bool strips, Out& o, const TreeInput& in, uint32_t num_level_
         }
         if (part.size() != ntris) fail("internal: group size");
         part.clear();
-        Bg3Group bg{(uint32_t)(ix.size() - begin), g.vis_idx_in_pc_bvh, 0};
+        const uint16_t inst =
+            in.group_inst ? (*in.group_inst).at(di).at((size_t)(&g - d.vis_groups.data())) : (uint16_t)0;
+        Bg3Group bg{(uint32_t)(ix.size() - begin), g.vis_idx_in_pc_bvh, inst};
         groups.push_back(bg);
         cur->num_groups++;
         cur->num_indices += bg.num_inds;
@@ -858,6 +972,7 @@ bool write_tree_as(bool strips, Out& o, const TreeInput& in, uint32_t num_level_
   t->tod = o.put_shared(in.colors->data);
   t->tod_size = (uint32_t)in.colors->data.size();
   t->num_tris = st->tris;
+  t->tie_lod = in.tie_lod;
   return true;
 }
 
@@ -1308,6 +1423,98 @@ bool write_wind_tree(Out& o, const tfrag3::TieTree& tree, uint32_t num_level_tex
   st->verts += wt->num_verts;
   return true;
 }
+// The tree's draws with the .tlod's groups, one or more per instance, in the
+// same order and covering the same indices. Checked against the .fr3: the
+// .tlod's groups moved to each instance's parent node and merged as OpenGOAL
+// merges them must be the .fr3's own groups, exactly.
+void tie_lod_draws(const tfrag3::TieTree& tree, const TieLodTree& side, std::vector<tfrag3::StripDraw>* out,
+                   std::vector<std::vector<uint16_t>>* group_inst) {
+  if (side.draws.size() != tree.static_draws.size()) fail("the .tlod's draws are not the .fr3's");
+  if (side.instances.empty()) fail("the .tlod's tree has no instances");
+  const uint32_t first_id = side.instances[0].id;
+  for (size_t i = 0; i < side.instances.size(); i++)
+    if (side.instances[i].id != first_id + i || side.instances[i].proto >= side.protos.size())
+      fail("the .tlod's instances");
+  // as OpenGOAL's extract_tie: an instance's parent is the leaf node it hangs from
+  std::unordered_map<uint32_t, uint16_t> parent;
+  for (size_t n = 0; n < tree.bvh.vis_nodes.size(); n++) {
+    const auto& node = tree.bvh.vis_nodes[n];
+    if (node.flags == 0)
+      for (int k = 0; k < node.num_kids; k++) parent[node.child_id + k] = (uint16_t)n;
+  }
+  out->clear();
+  group_inst->clear();
+  for (size_t di = 0; di < tree.static_draws.size(); di++) {
+    const auto& d = tree.static_draws[di];
+    tfrag3::StripDraw nd = d;
+    nd.vis_groups.clear();
+    std::vector<uint16_t> inst;
+    std::vector<tfrag3::StripDraw::VisGroup> merged;
+    for (const auto& g : side.draws[di]) {
+      tfrag3::StripDraw::VisGroup vg;
+      auto p = parent.find(g.id);
+      vg.vis_idx_in_pc_bvh = p == parent.end() ? (uint16_t)UINT16_MAX : p->second;
+      vg.tie_proto_idx = g.proto;
+      vg.num_tris = g.num_tris;
+      vg.num_inds = g.num_inds;
+      nd.vis_groups.push_back(vg);
+      const uint32_t i = (uint32_t)g.id - first_id;
+      if (g.id < first_id || i >= side.instances.size()) fail("a .tlod group names no instance");
+      if (side.instances[i].proto != g.proto) fail("a .tlod group's prototype is not its instance's");
+      inst.push_back(p == parent.end() ? (uint16_t)0xffff : (uint16_t)i);
+      if (!merged.empty() && merged.back().vis_idx_in_pc_bvh == vg.vis_idx_in_pc_bvh &&
+          merged.back().tie_proto_idx == vg.tie_proto_idx) {
+        merged.back().num_tris += vg.num_tris;
+        merged.back().num_inds += vg.num_inds;
+      } else {
+        merged.push_back(vg);
+      }
+    }
+    if (merged.size() != d.vis_groups.size()) fail("the .tlod's groups are not the .fr3's");
+    for (size_t k = 0; k < merged.size(); k++)
+      if (merged[k].vis_idx_in_pc_bvh != d.vis_groups[k].vis_idx_in_pc_bvh ||
+          merged[k].tie_proto_idx != d.vis_groups[k].tie_proto_idx ||
+          merged[k].num_tris != d.vis_groups[k].num_tris || merged[k].num_inds != d.vis_groups[k].num_inds)
+        fail("the .tlod's groups are not the .fr3's");
+    out->push_back(std::move(nd));
+    group_inst->push_back(std::move(inst));
+  }
+}
+
+uint32_t write_tie_lod_table(Out& o, const tfrag3::TieTree& tree, const TieLodTree& side) {
+  std::unordered_map<uint32_t, uint16_t> parent;
+  for (size_t n = 0; n < tree.bvh.vis_nodes.size(); n++) {
+    const auto& node = tree.bvh.vis_nodes[n];
+    if (node.flags == 0)
+      for (int k = 0; k < node.num_kids; k++) parent[node.child_id + k] = (uint16_t)n;
+  }
+  std::vector<Bg3TieInstance> in;
+  for (const auto& x : side.instances) {
+    Bg3TieInstance b{};
+    for (int i = 0; i < 4; i++) b.sphere[i] = x.sphere[i];
+    b.vis_id = x.id;
+    b.proto = x.proto;
+    auto p = parent.find(x.id);
+    b.parent = p == parent.end() ? (uint16_t)0xffff : p->second;
+    if (!(b.sphere[3] >= 0.f)) fail("a .tlod instance's sphere");
+    in.push_back(b);
+  }
+  std::vector<Bg3TieProto> pr;
+  for (const auto& x : side.protos) {
+    Bg3TieProto b{};
+    b.flags = x.flags;
+    for (int i = 0; i < 4; i++) b.dists[i] = x.dists[i];
+    b.envmap_rfade = x.envmap_rfade;
+    b.envmap_fade_far = x.envmap_fade_far;
+    pr.push_back(b);
+  }
+  Bg3TieLod lod{};
+  lod.num_instances = (uint32_t)in.size();
+  lod.instances = o.put_vec(in, 16);
+  lod.num_protos = (uint32_t)pr.size();
+  lod.protos = o.put_vec(pr, 4);
+  return o.put(&lod, sizeof lod);
+}
 }  // namespace
 
 // Converts a decoded level. Exposed for the self-test.
@@ -1403,14 +1610,39 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
       "tie-water-envmap", "tie-envmap-2", "tie-trans-envmap-2", "tie-water-envmap-2"};
   WindStats ws;
   std::vector<Bg3WindTree> wind_trees;
+  // With a .tlod every model of every tie is kept, and each group names its
+  // instance; one Bg3TieLod per source tree, shared by its models' trees.
+  std::map<uint32_t, uint32_t> lod_at;                    // tree index -> its Bg3TieLod
+  std::map<uint32_t, const TieLodTree*> lod_first;        // the record it was made from
   for (int geo = 0; geo < tie_geos; geo++) {
-    for (const auto& src : lev.tie_trees[geo]) {
+    for (size_t tree_index = 0; tree_index < lev.tie_trees[geo].size(); tree_index++) {
+      const auto& src = lev.tie_trees[geo][tree_index];
       tfrag3::TieTree tree = src;
       tree.unpack();
+      // wind (instanced) draws: model 0 only, as before (see TIE-DISTANCE.md)
       Bg3WindTree wt;
-      for (size_t at_draw = 0, at_group = 0; at_draw < tree.instanced_wind_draws.size();)
+      for (size_t at_draw = 0, at_group = 0; geo == 0 && at_draw < tree.instanced_wind_draws.size();)
         if (write_wind_tree(o, tree, (uint32_t)lev.textures.size(), &wt, &ws, &at_draw, &at_group))
           wind_trees.push_back(wt);
+      std::vector<tfrag3::StripDraw> lod_draws;
+      std::vector<std::vector<uint16_t>> group_inst;
+      uint32_t tie_lod = 0;
+      if (!g_tie_lod.empty()) {
+        auto it = g_tie_lod.find({geo, (uint32_t)tree_index});
+        if (it == g_tie_lod.end())
+          fail("the .tlod has no tie tree " + std::to_string(tree_index) + " of model " + std::to_string(geo));
+        const TieLodTree& side = it->second;
+        tie_lod_draws(tree, side, &lod_draws, &group_inst);
+        auto first = lod_first.find((uint32_t)tree_index);
+        if (first == lod_first.end()) {
+          lod_first[(uint32_t)tree_index] = &side;
+          lod_at[(uint32_t)tree_index] = tie_lod = write_tie_lod_table(o, tree, side);
+        } else {
+          if (first->second->instances != side.instances || first->second->protos != side.protos)
+            fail("the .tlod's models of one tie tree have other instances");
+          tie_lod = lod_at[(uint32_t)tree_index];
+        }
+      }
       for (int c = 0; c < tfrag3::kNumTieCategories; c++) {
         TreeInput in;
         in.kind = tie_kind[c];
@@ -1418,7 +1650,11 @@ std::vector<uint8_t> convert_level(const tfrag3::Level& lev, const std::string& 
         in.geo = (uint8_t)geo;
         in.use_strips = tree.use_strips;
         in.verts = &tree.unpacked.vertices;
-        in.draws = &tree.static_draws;
+        in.draws = tie_lod ? &lod_draws : &tree.static_draws;
+        if (tie_lod) {
+          in.group_inst = &group_inst;
+          in.tie_lod = tie_lod;
+        }
         in.draw_begin = tree.category_draw_indices[c];
         in.draw_end = tree.category_draw_indices[c + 1];
         if (in.draw_end > tree.static_draws.size() || in.draw_begin > in.draw_end)
@@ -1548,14 +1784,15 @@ int main(int argc, char** argv) {
     if (argc == 2 && !strcmp(argv[1], "--self-test")) return self_test();
     if (argc < 3) {
       fprintf(stderr, "usage: fr3_to_bg3 in.fr3 out.bg3 [--report] [--texture-bytes N] [--texture-psnr DB] | "
-                      "in.fr3 --sizes | --self-test\n");
+                      "in.fr3 --sizes | --self-test  (a .tlod beside in.fr3 is read unless --no-tlod)\n");
       return 2;
     }
     // for budget.py: what the level takes, with the game's own texels
     const bool sizes = !strcmp(argv[2], "--sizes");
-    bool report = false;
+    bool report = false, no_tlod = false;
     for (int i = 3; i < argc; i++) {
       if (!strcmp(argv[i], "--report")) report = true;
+      else if (!strcmp(argv[i], "--no-tlod")) no_tlod = true;
       else if (!strcmp(argv[i], "--texture-psnr") && i + 1 < argc) g_texture_psnr = atof(argv[++i]);
       else if (!strcmp(argv[i], "--texture-bytes") && i + 1 < argc) g_texture_bytes = strtoull(argv[++i], nullptr, 10);
       else fail(std::string("unknown option ") + argv[i]);
@@ -1564,7 +1801,19 @@ int main(int argc, char** argv) {
     std::string name = in.substr(in.find_last_of("/\\") + 1);
     name = name.substr(0, name.find('.'));
     auto lev = load_fr3(in);
-    auto out = convert_level(lev, lev.level_name.empty() ? name : lev.level_name, report, 1);
+    // the .tlod beside the .fr3 (tools/bg3/tie-lod.patch): every tie model kept
+    const std::string tlod = in.substr(0, in.size() >= 4 && in.compare(in.size() - 4, 4, ".fr3") == 0 ? in.size() - 4 : in.size()) + ".tlod";
+    if (FILE* tf = no_tlod ? nullptr : fopen(tlod.c_str(), "rb")) {
+      std::vector<uint8_t> bytes;
+      uint8_t tb[1 << 16];
+      size_t tn;
+      while ((tn = fread(tb, 1, sizeof tb, tf)) > 0) bytes.insert(bytes.end(), tb, tb + tn);
+      fclose(tf);
+      g_tie_lod = parse_tie_lod(bytes);
+      if (report) printf("tie levels of detail: %s, %zu trees\n", tlod.c_str(), g_tie_lod.size());
+    }
+    const int tie_geos = g_tie_lod.empty() ? 1 : tfrag3::TIE_GEOS;
+    auto out = convert_level(lev, lev.level_name.empty() ? name : lev.level_name, report, tie_geos);
     if (sizes) {
       const Bg3Header* h = bg3_header(out.data());
       uint64_t tex = 0, colours = 0;
@@ -1580,7 +1829,7 @@ int main(int argc, char** argv) {
           colours += BG3_AT(out.data(), Bg3WindTree, ws->trees)[i].num_verts * 4u;
       }
       g_texture_bytes = 0;  // and the least its textures can be brought to
-      const auto small = convert_level(lev, lev.level_name.empty() ? name : lev.level_name, false, 1);
+      const auto small = convert_level(lev, lev.level_name.empty() ? name : lev.level_name, false, tie_geos);
       const uint64_t least = tex - (out.size() - small.size());
       printf("%s %llu %llu %llu %llu\n", h->level, (unsigned long long)(out.size() - tex),
              (unsigned long long)colours, (unsigned long long)tex, (unsigned long long)least);

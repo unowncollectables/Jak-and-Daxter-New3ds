@@ -41,7 +41,7 @@ const char *bg3_validate(const uint8_t *f, size_t size)
     if (!f || size < sizeof(Bg3Header)) return "short file";
     const Bg3Header *h = bg3_header(f);
     if (h->magic != BG3_MAGIC) return "bad magic";
-    if (h->version != BG3_VERSION) return "unsupported version";
+    if (h->version < BG3_VERSION_OLDEST || h->version > BG3_VERSION) return "unsupported version";
     if (h->tfrag3_version != BG3_TFRAG3_VERSION) return "built from another tfrag3 version";
     if (h->file_size != size) return "size mismatch";
     if (memchr(h->level, 0, sizeof h->level) == NULL) return "level name not terminated";
@@ -71,6 +71,7 @@ const char *bg3_validate(const uint8_t *f, size_t size)
         if (want != t->size || t->data < tex_end || t->data % 128u || (uint64_t)t->data + t->size > whole) return "texture data";
         tex_end = (uint64_t)t->data + t->size;
     }
+    if (h->num_trees > BG3_MAX_TREES) return "too many trees";
     const Bg3Tree *tr = bg3_trees(f);
     for (uint32_t i = 0; i < h->num_trees; ++i) {
         const Bg3Tree *t = tr + i;
@@ -131,6 +132,24 @@ const char *bg3_validate(const uint8_t *f, size_t size)
                 sum += gg->num_inds;
             }
             if (sum != d[k].num_indices) return "groups do not cover the draw";
+        }
+        if (t->tie_lod) {
+            if (!tie || h->version < 11u) return "levels of detail on a tree that has none";
+            if (!span_ok(f, size, t->tie_lod, sizeof(Bg3TieLod), 4)) return "tie lod";
+            const Bg3TieLod *lod = BG3_AT(f, Bg3TieLod, t->tie_lod);
+            if (lod->num_instances >= 0xffffu ||
+                !span_ok(f, size, lod->instances, (uint64_t)lod->num_instances * sizeof(Bg3TieInstance), 4) ||
+                !span_ok(f, size, lod->protos, (uint64_t)lod->num_protos * sizeof(Bg3TieProto), 4))
+                return "tie lod tables";
+            const Bg3TieInstance *in = BG3_AT(f, Bg3TieInstance, lod->instances);
+            for (uint32_t k = 0; k < lod->num_instances; ++k)
+                if (in[k].proto >= lod->num_protos || (in[k].parent != 0xffffu && in[k].parent >= t->num_nodes) ||
+                    !(in[k].sphere[3] >= 0.f))
+                    return "tie instance";
+            for (uint32_t k = 0; k < t->num_groups; ++k)
+                if (g[k].inst != 0xffffu &&
+                    (g[k].inst >= lod->num_instances || in[g[k].inst].parent != g[k].vis_idx))
+                    return "group instance";
         }
     }
     if (!span_ok(f, size, h->merc_model_table, (uint64_t)h->num_merc_models * sizeof(Bg3MercModel), 4))
@@ -320,6 +339,59 @@ int bg3_pick_geo(float view_z, float radius, const float dists[4])
     if (near_edge + dists[0] >= 0.f) return 2;
     if (near_edge + dists[1] >= 0.f) return 1;
     return 0;
+}
+
+int bg3_tie_geom(const Bg3TieView *v, const Bg3TieInstance *in, const Bg3TieProto *p)
+{
+    if (p->flags & 1u) return -1;
+    const float *s = in->sphere;
+    const float (*r)[4] = v->camera_rot;
+    /* the instance's centre in the camera's space (vf6) */
+    float c[3];
+    for (int j = 0; j < 3; ++j) c[j] = r[0][j] * s[0] + r[1][j] * s[1] + r[2][j] * s[2] + r[3][j];
+    const float d = c[2] - s[3];        /* the sphere's near edge along the view axis (vf8) */
+    const float mid = d - p->dists[2];  /* the work's dist-test z and w */
+    const float far = d - p->dists[3];
+    const int lod = far > 0.f ? 3 : mid > 0.f ? 2 : 1;
+    if (p->flags & 2u) {
+        /* shiny: the shine's fade, 0..128 by the distance to the centre; with any
+           shine at all the instance goes to generic, which takes no model 0 */
+        const float len = sqrtf(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
+        float fade = (p->envmap_fade_far + s[3] - len) * p->envmap_rfade;
+        if (!(fade > 0.f)) fade = 0.f;
+        if (fade > 128.f) fade = 128.f;
+        if ((int)fade & 255) return lod;
+    }
+    /* tie-near: the sphere comes nearer than hmge-d z, or reaches outside any
+       of the four guard planes (the game tests the sign bits) */
+    if (signbit(d - v->near_z)) return 0;
+    for (int i = 0; i < 4; ++i) {
+        const float g = v->guard[0][i] * s[0] + v->guard[1][i] * s[1] + v->guard[2][i] * s[2] - v->guard[3][i] - s[3];
+        if (signbit(g)) return 0;
+    }
+    return lod;
+}
+
+void bg3_tie_choose(const uint8_t *f, const Bg3Tree *t, const Bg3TieView *v, const float planes[4][4],
+                    const uint8_t *occlusion, const uint8_t *node_choice, uint8_t *inst_choice)
+{
+    const Bg3TieLod *lod = BG3_AT(f, Bg3TieLod, t->tie_lod);
+    const Bg3TieInstance *in = BG3_AT(f, Bg3TieInstance, lod->instances);
+    const Bg3TieProto *pr = BG3_AT(f, Bg3TieProto, lod->protos);
+    for (uint32_t i = 0; i < lod->num_instances; ++i) {
+        const Bg3TieInstance *x = in + i;
+        uint8_t c = 0xffu;
+        if (x->parent != 0xffffu && node_choice[x->parent] != 3u &&
+            (!occlusion || (occlusion[x->vis_id / 8u] & (1u << (7u - (x->vis_id & 7u))))) &&
+            bg3_sphere_in_planes(x->sphere, planes)) {
+            if (!v) c = 0;
+            else {
+                const int g = bg3_tie_geom(v, x, pr + x->proto);
+                c = g < 0 ? 0xffu : (uint8_t)g;
+            }
+        }
+        inst_choice[i] = c;
+    }
 }
 
 /* The weights of each palette and colour channel, as the game's vector code

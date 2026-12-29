@@ -41,7 +41,7 @@ enum { BG3_COLOR_BLOCK = 64 };
 #else
 enum { BG3_COLOR_BLOCK = 256 };
 #endif
-enum { BG3_TEX_VIEWS = 4, BG3_MAX_TREES = 64 };
+enum { BG3_TEX_VIEWS = 4 }; /* BG3_MAX_TREES: bg3_format.h */
 
 typedef struct {
     const Bg3Tree *t;
@@ -53,6 +53,7 @@ typedef struct {
     float tris_per_index;   /* for the count in the log: strips take no fixed number */
     int lod_owner;          /* tree whose nodes and choices this one uses */
     bool drawable;
+    u8 *inst_choice;        /* an owner with tie_lod: each instance's model this frame */
 #if JAK_BG3_FAST
     u32 node_first, node_end;   /* the nodes that triangles name */
     Bg3Cluster *cluster;        /* the pieces, in the groups' order */
@@ -108,6 +109,8 @@ typedef struct {
     u32 skipped_lowres;
 #endif
     u32 skipped_envmap;
+    u32 tie_models[5];      /* tie instances per model, and hidden (tie_lod) */
+    bool tie_view_logged;
 #if JAK_BG3_ENVMAP
     u32 envmap_trees;
 #endif
@@ -256,7 +259,7 @@ static const char *bg3_plan(FILE *f, size_t n, bool use, Bg3Plan *p)
     p->size = n;
     Bg3Header h;
     if (fseek(f, 0, SEEK_SET) || fread(&h, 1, sizeof h, f) != sizeof h || h.magic != BG3_MAGIC) return "bad magic";
-    if (h.version != BG3_VERSION) return "unsupported version";
+    if (h.version < BG3_VERSION_OLDEST || h.version > BG3_VERSION) return "unsupported version";
     if (h.file_size != n || !h.num_chunks || h.num_chunks > BG3_MAX_CHUNKS) return "size mismatch";
     u32 *start = malloc((h.num_chunks + 1u) * sizeof *start);
     p->kept = calloc(1, sizeof *p->kept + (h.num_chunks + 1u) * sizeof *p->kept->b);
@@ -352,6 +355,7 @@ static void bg3_unload_level(Bg3Level *L)
         }
         free(r->pal);
         free(r->pal_drawn);
+        free(r->inst_choice);
 #if JAK_BG3_FAST
         free(r->cluster);
         free(r->cluster_count);
@@ -736,7 +740,7 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
         if (tr[i].geo > 0) {
             r->drawable = false;
             for (u32 j = 0; j < i; ++j)
-                if (tr[j].geo == 0 && tr[j].kind == tr[i].kind &&
+                if (tr[j].geo == 0 && tr[j].kind == tr[i].kind && tr[j].tie_lod == tr[i].tie_lod &&
                     bg3_same_nodes(L->file, tr + j, tr + i)) {
 #if JAK_BG3_FAST
                     r->lod_owner = L->tree[j].lod_owner;
@@ -753,7 +757,7 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
             for (u32 j = 0; j < i; ++j)
                 if (tr[j].geo == 0 && L->tree[j].lod_owner == (int)j &&
                     (tr[j].kind >= BG3_KIND_TIE_NORMAL) == (tr[i].kind >= BG3_KIND_TIE_NORMAL) &&
-                    bg3_same_nodes(L->file, tr + j, tr + i)) {
+                    tr[j].tie_lod == tr[i].tie_lod && bg3_same_nodes(L->file, tr + j, tr + i)) {
                     r->lod_owner = (int)j;
                     break;
                 }
@@ -769,6 +773,18 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
             }
         }
 #endif
+    }
+    /* each model of a tie tree with tie_lod takes its instances' models
+       from the owner of its nodes, which works them out each frame */
+    for (u32 i = 0; i < h->num_trees; ++i) {
+        Bg3TreeRt *r = &L->tree[i];
+        if (!tr[i].tie_lod || r->lod_owner != (int)i) continue;
+        const Bg3TieLod *lod = BG3_AT(L->file, Bg3TieLod, tr[i].tie_lod);
+        if (!(r->inst_choice = malloc(lod->num_instances ? lod->num_instances : 1u))) {
+            bg3_unload_level(L);
+            return false;
+        }
+        memset(r->inst_choice, 0, lod->num_instances);
     }
     if (h->wind_table) {
         const Bg3WindSet *ws = BG3_AT(L->file, Bg3WindSet, h->wind_table);
@@ -800,6 +816,7 @@ static bool bg3_load_into(Bg3Level *L, const char *level, u32 reserve)
     }
     L->vis = malloc(L->max_nodes ? L->max_nodes : 1);
     L->choice = malloc((size_t)(L->max_nodes ? L->max_nodes : 1) * h->num_trees);
+    if (L->choice) memset(L->choice, 3, (size_t)(L->max_nodes ? L->max_nodes : 1) * h->num_trees); /* hidden */
     if (!L->vis || !L->choice) { bg3_unload_level(L); return false; }
     snprintf(L->name, sizeof L->name, "%s", level);
     /* fread wrote the file through the CPU cache; the GPU reads vertices,
@@ -1485,6 +1502,7 @@ static inline void bg3_fresh_colors(const Bg3Level *L, Bg3TreeRt *r, const Bg3Se
 static void bg3_draw_pieces(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool env)
 {
     const Bg3Tree *t = r->t;
+    const u8 *ic = L->tree[r->lod_owner].inst_choice;
     const Bg3Segment *sg = BG3_AT(L->file, Bg3Segment, t->segments);
     const Bg3Draw *d = BG3_AT(L->file, Bg3Draw, t->draws);
     const Bg3Group *g = BG3_AT(L->file, Bg3Group, t->groups);
@@ -1532,7 +1550,7 @@ static void bg3_draw_pieces(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool en
             run.gap_ok = true; } while (0)
         for (u32 j = 0; j < d[k].num_groups; ++j) {
             const Bg3Group *gg = g + d[k].first_group + j;
-            const bool on = gg->vis_idx == 0xffffu ? t->geo == 0 : choice[gg->vis_idx] == t->geo;
+            const bool on = bg3_group_on(t, gg, choice, ic);
             const u32 n = count ? count[j] : 0u;
             if (!on) run.gap_ok = false;
             else if (!n) { /* not cut yet */
@@ -1564,6 +1582,38 @@ static void bg3_draw_pieces(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool en
 }
 #endif
 
+/* What the game's choice of each tie instance's model reads, as its own
+ * camera code left it this frame (cam-update.gc): *math-camera* camera-rot,
+ * *instance-tie-work* hmge-d z and guard-plane. */
+static bool bg3_tie_view(Bg3TieView *v)
+{
+    const u32 c = gk_sym_value("*math-camera*"), w = gk_sym_value("*instance-tie-work*");
+    if (!source_vs_span(c + 364u, 64) || (c + 364u) % 16u || !source_vs_span(w, 192) || w % 16u) return false;
+    memcpy(v->camera_rot, gk_ee_base + c + 364u, sizeof v->camera_rot);
+    memcpy(&v->near_z, gk_ee_base + w + 24u, 4);
+    memcpy(v->guard, gk_ee_base + w + 128u, sizeof v->guard);
+    /* before the camera has run once: nothing to go by */
+    if (!(v->near_z > 0.f) || !(v->camera_rot[0][2] != 0.f || v->camera_rot[1][2] != 0.f || v->camera_rot[2][2] != 0.f))
+        return false;
+    for (int i = 0; i < 4; ++i)
+        for (int j = 0; j < 4; ++j)
+            if (!isfinite(v->camera_rot[i][j]) || !isfinite(v->guard[i][j])) return false;
+    return true;
+}
+
+/* An owner tree with tie_lod: its instances' models this frame. */
+static void bg3_tie_pick(Bg3Level *L, Bg3TreeRt *r, const u8 *node_choice, const float planes[4][4],
+                         const u8 *occlusion, const Bg3TieView *view)
+{
+    if (!view && !L->tie_view_logged) {
+        L->tie_view_logged = true;
+        gk_logf("BG3 %s tie models: the game's camera could not be read, every instance takes model 0", L->name);
+    }
+    bg3_tie_choose(L->file, r->t, view, planes, occlusion, node_choice, r->inst_choice);
+    const Bg3TieLod *lod = BG3_AT(L->file, Bg3TieLod, r->t->tie_lod);
+    for (u32 k = 0; k < lod->num_instances; ++k) L->tie_models[r->inst_choice[k] < 4u ? r->inst_choice[k] : 4u]++;
+}
+
 /* One tree's draws: the index runs whose groups belong to the detail level
  * this tree is (choice per node). env: a tie envmap second-draw tree, with
  * its Bg3EnvVertex buffer in place of the colours. */
@@ -1588,8 +1638,7 @@ static void bg3_draw_tree_runs(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool
             if (j < d[k].num_groups) {
                 const Bg3Group *gg = g + d[k].first_group + j;
                 len = gg->num_inds;
-                on = gg->vis_idx == 0xffffu ? t->geo == 0
-                                            : choice[gg->vis_idx] == t->geo;
+                on = bg3_group_on(t, gg, choice, L->tree[r->lod_owner].inst_choice);
             }
             if (on) {
                 if (!run) run_start = at;
@@ -1699,6 +1748,8 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const Bg3View *v,
     for (u32 q = 0; q < n; ++q) bg3_cut_some(v[q].L, 8000u);
 #endif
 
+    Bg3TieView tie_view;
+    const bool tie_view_ok = bg3_tie_view(&tie_view);
     /* Per most-detailed tree: node visibility and detail choice. */
     for (u32 q = 0; q < n; ++q) {
         Bg3Level *L = v[q].L;
@@ -1721,6 +1772,8 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const Bg3View *v,
                 else choice[k] = (u8)bg3_pick_geo(bg3_view_dist(view_rows[2], node[k].sphere),
                                                   node[k].sphere[3] / 4096.f, dists_m);
             }
+            if (r->inst_choice)
+                bg3_tie_pick(L, r, choice, planes, v[q].occlusion, tie_view_ok ? &tie_view : NULL);
             continue;
 #endif
             bg3_cull_nodes_planes(L->file, r->t, planes, v[q].occlusion, L->vis);
@@ -1734,6 +1787,8 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const Bg3View *v,
                 else choice[k] = (u8)bg3_pick_geo(bg3_view_dist(view_rows[2], nd[k].sphere),
                                                   nd[k].sphere[3] / 4096.f, dists_m);
             }
+            if (r->inst_choice)
+                bg3_tie_pick(L, r, choice, planes, v[q].occlusion, tie_view_ok ? &tie_view : NULL);
         }
     }
 
@@ -1867,6 +1922,12 @@ static bool bg3_draw(const C3D_Mtx *proj, const C3D_Mtx *view, const Bg3View *v,
                 (unsigned long)(L->pieces / 120u));
         L->tris_out = L->pieces_out = L->pieces = 0;
 #endif
+        if (L->tie_models[0] + L->tie_models[1] + L->tie_models[2] + L->tie_models[3] + L->tie_models[4])
+            gk_logf("BG3 %s tie instances per frame by model: 0=%lu 1=%lu 2=%lu 3=%lu hidden=%lu", L->name,
+                    (unsigned long)(L->tie_models[0] / 120u), (unsigned long)(L->tie_models[1] / 120u),
+                    (unsigned long)(L->tie_models[2] / 120u), (unsigned long)(L->tie_models[3] / 120u),
+                    (unsigned long)(L->tie_models[4] / 120u));
+        memset(L->tie_models, 0, sizeof L->tie_models);
 #if JAK_BG3_ENVMAP
         gk_logf("BG3 %s envmap_trees_drawn=%lu", L->name, (unsigned long)(L->envmap_trees / 120u));
         L->envmap_trees = 0;

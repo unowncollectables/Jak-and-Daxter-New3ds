@@ -11,7 +11,8 @@
 #     ever opened, so its SDL is built without X11 and Wayland, whose
 #     development packages a plain WSL does not have);
 #  2. run OpenGOAL's own extractor on the ISO (it checks the disc itself and
-#     writes one .fr3 per level to jak-project/out/jak1/fr3/);
+#     writes one .fr3 per level to jak-project/out/jak1/fr3/, and with
+#     tie-lod.patch a .tlod beside each, which fr3_to_bg3 reads);
 #  3. work out how large each level's textures may be so that neighbouring
 #     levels fit in memory together (budget.py says what FREE_MB, default 58
 #     MiB, stands for; 71 for a build with JAK_ARENA_HEAP=1, else leave it);
@@ -31,6 +32,10 @@ fi
 git -C "$WORK/jak-project" fetch origin "$commit"
 git -C "$WORK/jak-project" checkout --detach "$commit"
 git -C "$WORK/jak-project" submodule update --init --recursive
+# the port's one change to the extractor: each tie instance's level-of-detail
+# data written beside each .fr3 as .tlod (TIE-DISTANCE.md); put on afresh
+git -C "$WORK/jak-project" checkout -- decompiler/level_extractor
+git -C "$WORK/jak-project" apply "$here/tie-lod.patch"
 cmake -S "$WORK/jak-project" -B "$WORK/jak-project/build" -DCMAKE_BUILD_TYPE=Release \
   -DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF
 cmake --build "$WORK/jak-project/build" --target extractor decompiler -j"$(nproc)"

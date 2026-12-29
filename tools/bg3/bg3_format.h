@@ -15,11 +15,13 @@
 #include <stdint.h>
 
 #define BG3_MAGIC 0x00334742u /* "BG3\0" */
-#define BG3_VERSION 10u
+#define BG3_VERSION 11u
+#define BG3_VERSION_OLDEST 10u /* version 10 files load too: their ties have no tie_lod */
 #define BG3_MERC_MAX_BONES 13u /* bone slots one merc batch may use (PICA uniform budget) */
 #define BG3_TFRAG3_VERSION 43u
 #define BG3_MAX_SEGMENT_VERTS 65535u /* PICA index buffers are 16-bit */
 #define BG3_MAX_WIND_TREES 16u /* Bg3WindTree entries native-bg3.inc keeps */
+#define BG3_MAX_TREES 160u /* trees native-bg3.inc keeps (version 11: four of each tie category) */
 
 /* tfrag3::TFragmentTreeKind */
 enum { BG3_KIND_NORMAL, BG3_KIND_TRANS, BG3_KIND_DIRT, BG3_KIND_ICE,
@@ -136,7 +138,8 @@ typedef struct {
 typedef struct {
     uint32_t num_inds;      /* indices: of a list a multiple of 3, of strips even */
     uint16_t vis_idx;       /* index into nodes; 0xffff = always visible */
-    uint16_t pad;
+    uint16_t inst;          /* version 11, in a tree with tie_lod: the tie instance (into its
+                             * instances) these triangles belong to; 0xffff = none. Else 0 */
 } Bg3Group;
 
 /* tfrag3::VisNode. Sphere in game units, as the game's planes use. */
@@ -163,8 +166,36 @@ typedef struct {
     uint32_t tod_size;
     uint32_t num_tris;
     uint32_t st_shift;      /* texture coordinate scale 2^-st_shift */
-    uint32_t reserved;
+    uint32_t tie_lod;       /* version 11: Bg3TieLod of a tie tree made with all four of its
+                             * prototypes' models; 0 = none (then only geo 0, drawn everywhere) */
 } Bg3Tree;
+
+/* ---- tie levels of detail, version 11 ------------------------------------
+ * On the PS2 every tie instance is drawn with one of its prototype's four
+ * models, picked each frame by the game's draw-inline-array-instance-tie;
+ * OpenGOAL's PC version draws model 0 everywhere. A level made from a .fr3
+ * with its .tlod (tools/bg3/tie-lod.patch) keeps all four, one tree each
+ * (Bg3Tree.geo 0..3, the same nodes), with each group naming its instance;
+ * bg3_tie_geom is the game's choice. The trees of one tie tree, all four
+ * models and every category, share one Bg3TieLod. */
+typedef struct {
+    float sphere[4];        /* the instance's bounding sphere, game units, world */
+    uint16_t vis_id;        /* the instance's own id */
+    uint16_t proto;         /* into protos */
+    uint16_t parent;        /* the node in the tree's nodes it hangs from; 0xffff = none */
+    uint16_t pad;
+} Bg3TieInstance;           /* 24 bytes */
+
+typedef struct {
+    uint32_t flags;         /* the prototype's flags: 1 = not drawn, 2 = shiny (drawn with generic) */
+    float dists[4];         /* near-plane, near-stiff, mid-plane, far-plane, game units */
+    float envmap_rfade, envmap_fade_far;
+} Bg3TieProto;              /* 28 bytes */
+
+typedef struct {
+    uint32_t num_instances, instances;   /* Bg3TieInstance */
+    uint32_t num_protos, protos;         /* Bg3TieProto */
+} Bg3TieLod;
 
 /* ---- merc (characters and objects), version 4; mod draws version 6 ------
  * From the level's tfrag3::MercModelGroup, which OpenGOAL's extractor builds

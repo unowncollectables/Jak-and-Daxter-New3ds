@@ -81,6 +81,48 @@ int bg3_pick_geo(float view_z, float radius, const float dists[4]);
  * vf24..vf27): z of rot0*x + rot1*y + rot2*z + rot3. */
 float bg3_view_z(const float camera_rot[4][4], const float sphere[4]);
 
+/* The game's choice of a tie instance's model (draw-inline-array-instance-tie,
+ * read in OpenGOAL's translation, game/mips2c/jak1_functions/tie_methods.cpp,
+ * which its PC version never calls). In the port's own words:
+ *   d = the near edge of the instance's sphere along the camera's view axis
+ *       (centre through camera-rot, z, less the radius);
+ *   a prototype with flag 1 is not drawn (-1);
+ *   a shiny prototype (flag 2) whose shine fade, (fade-far + radius - the
+ *       centre's distance) * rfade, clamped to 0..128, is 1 or more is drawn
+ *       by generic: model 3 when d > far-plane, 2 when d > mid-plane, else 1;
+ *   otherwise model 0 (drawn by tie-near) when d < hmge-d z (32 times the
+ *       camera's near distance) or the sphere is not wholly inside all four
+ *       guard planes (the view's side planes widened four times);
+ *   else model 3 when d > far-plane, 2 when d > mid-plane, else 1.
+ * camera_rot is *math-camera* camera-rot; near_z and guard are
+ * *instance-tie-work* hmge-d z and guard-plane (four planes in columns, as
+ * *math-camera* plane), all as the game's own camera code leaves them. */
+typedef struct {
+    float camera_rot[4][4];
+    float near_z;
+    float guard[4][4];
+} Bg3TieView;
+int bg3_tie_geom(const Bg3TieView *v, const Bg3TieInstance *in, const Bg3TieProto *p);
+
+/* Per instance of a tree with tie_lod, the model it is drawn with this frame,
+ * or 0xff: not drawn (its parent node is hidden, node_choice 3; its bit in
+ * the level's visibility string is clear, as the game tests each instance's;
+ * its sphere is outside the planes; its prototype is not drawn). v NULL: the
+ * game's camera could not be read, every instance takes model 0, as without
+ * levels of detail. */
+void bg3_tie_choose(const uint8_t *file, const Bg3Tree *t, const Bg3TieView *v, const float planes[4][4],
+                    const uint8_t *occlusion, const uint8_t *node_choice, uint8_t *inst_choice);
+
+/* Whether a group is drawn in this tree's pass: node_choice per node (the
+ * detail level, 3 = hidden), inst_choice per tie instance (NULL for a tree
+ * without tie_lod). */
+static inline int bg3_group_on(const Bg3Tree *t, const Bg3Group *g, const uint8_t *node_choice,
+                               const uint8_t *inst_choice)
+{
+    if (inst_choice && g->inst != 0xffffu) return inst_choice[g->inst] == t->geo;
+    return g->vis_idx == 0xffffu ? t->geo == 0 : node_choice[g->vis_idx] == t->geo;
+}
+
 /* Blends a tree's eight time-of-day palettes with the level's mood itimes
  * (four quadwords of s32, exactly as level mood itimes) into out (one RGBA
  * per palette colour, PS2 scale: 128 = full). Same arithmetic as OpenGOAL's
