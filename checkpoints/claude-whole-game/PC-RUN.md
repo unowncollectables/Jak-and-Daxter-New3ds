@@ -16,7 +16,7 @@ top of the last:
 
 | `ec66968` | music and pickups `22c548f` | the option menu: the language picked there for text and cutscene voices, saves with the console's date and time, and every menu page on the bottom screen in every level (all on in every build); `JAK_PS2_MENU` (off): the menu drawn by the PS2 game's own handlers, with `Aspect ratio` and `Center screen` that work | `MENU` lines; see `PICKUPS-MUSIC-RUN.md` |
 
-## Run 18: READY
+## Run 18: draft (not ready yet; the heading changes when it is)
 
 Commit: **`d0176a7`** (or the branch head, which only adds these notes) on `claude/jak-whole-game-renderer` (run 17 was `6ffbeea`). If your Power Cell freeze fix is ready,
 merge it on top first and name the merged commit in the report. One full build and the short check; no play-through.
