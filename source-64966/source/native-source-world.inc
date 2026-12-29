@@ -1664,12 +1664,15 @@ source_scene_ready:
         C3D_FrameSync();
         source_frame_vblank_ticks=svcGetSystemTick()-acquire_start;
     }
-    const u8 begin_flags=stage==TRAIN ? 0 : C3D_FRAME_SYNCDRAW;
+    const u8 begin_flags=stage==TRAIN||JAK_FRAME_PACE ? 0 : C3D_FRAME_SYNCDRAW;
 #else
-    const u8 begin_flags=C3D_FRAME_SYNCDRAW;
+    const u8 begin_flags=JAK_FRAME_PACE ? 0 : C3D_FRAME_SYNCDRAW;
 #endif
     if(!C3D_FrameBegin(begin_flags)){walk_active=false;return false;}
     WORLD_LAP(gpu_wait);
+#if JAK_FRAME_PACE
+    const u64 pace_begun=svcGetSystemTick();
+#endif
     const u64 acquired=stage==TRAIN?svcGetSystemTick():0;
 #if defined(JAK_FRAME_TRACE) && JAK_FRAME_TRACE
     source_frame_acquire_ticks=svcGetSystemTick()-acquire_start;
@@ -1727,6 +1730,24 @@ source_scene_ready:
     source_frame_cmd_words=cmdbuf_frame_words+gpuCmdBufOffset;
 #endif
     cmdbufFrameDone();
+#if JAK_FRAME_PACE
+    /* C3D_FRAME_SYNCDRAW waits for a new vblank at every frame's start, even
+       when the frame before took several: up to 16.7 ms, 8.4 on average, of
+       nothing. What it guards is that the picture swapped in at the last
+       frame's end is on screen (a vblank has passed since the swap) before
+       this frame's picture is copied over the buffer that was showing. The
+       swap is made when the last frame's GPU work ends, which C3D_FrameBegin
+       waited for. So the wait is kept only for a frame shorter than 18 ms
+       from there (a full vblank period, 16.71 ms, and room for the swap's
+       callback); every longer frame has had a vblank after the swap. The
+       title, opening and menus keep their SYNCDRAW. */
+    if(stage!=TRAIN&&svcGetSystemTick()-pace_begun<4826223ULL){
+        WORLD_LAP(finish);
+        C3D_FrameSync();
+        WORLD_LAP(pace);
+        ++source_pace_waits;
+    }
+#endif
     C3D_FrameEnd(0);
     if(acquired)source_training_previous_work=source_training_dispatch_work+svcGetSystemTick()-acquired;
     source_original_warp_draw_tick(actor);

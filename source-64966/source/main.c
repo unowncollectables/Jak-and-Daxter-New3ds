@@ -7974,6 +7974,12 @@ static bool source_training_endpoint_plan(unsigned,unsigned,const C3D_Mtx *,cons
 #if JAK_MERC && !JAK_BG3
 #error JAK_MERC needs JAK_BG3 (merc models live in the BG3 files)
 #endif
+/* JAK_FRAME_PACE: a gameplay frame waits for the screen's refresh only when
+ * it is shorter than one refresh (native-source-world.inc), not at every
+ * frame's start as C3D_FRAME_SYNCDRAW does. */
+#ifndef JAK_FRAME_PACE
+#define JAK_FRAME_PACE 0
+#endif
 #include "native-world-time.inc"
 #if JAK_FOG
 static bool source_vs_span(u32 p,size_t n);
