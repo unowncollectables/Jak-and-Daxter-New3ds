@@ -286,28 +286,14 @@ static bool merc_clip_matrix(const C3D_Mtx *proj, const C3D_Mtx *view, const flo
     return true;
 }
 
-/* One batch's six rows per bone: X rows 0..2 and R rows 0..2. A pris-mtx
- * is t-mtx (4 quadwords, vector k = column k) then n-mtx (3 quadwords). */
+/* The bones' rows of a batch in the shader's constants: merc_bones.h. */
+#include "merc_bones.h"
+static MercBonesHeld merc_bones_held;
 static bool merc_upload_bones(const Bg3MercBatch *b, const u32 *addr_by_slot, int loc)
 {
-    C3D_FVec *u = C3D_FVUnifWritePtr(GPU_VERTEX_SHADER, loc, (int)b->num_bones * 6);
-    for (u32 j = 0; j < b->num_bones; ++j) {
-        const u32 a = addr_by_slot[b->bone[j]];
-        if (!a || !source_vs_span(a, 112)) return false;
-        float m[7][4];
-        memcpy(m, gk_ee_base + a, sizeof m);
-        for (int r = 0; r < 3; ++r) {
-            C3D_FVec *x = &u[j * 6 + r], *n = &u[j * 6 + 3 + r];
-            x->x = m[0][r]; x->y = m[1][r]; x->z = m[2][r]; x->w = m[3][r];
-            /* a bone scaled to nothing has no inverse: the PS2's largest
-             * number times zero is a zero normal (ambient light only), where
-             * 1/0 here made NaN, and a NaN colour drops the whole triangle */
-            n->x = isfinite(m[4][r]) ? m[4][r] : 0.f;
-            n->y = isfinite(m[5][r]) ? m[5][r] : 0.f;
-            n->z = isfinite(m[6][r]) ? m[6][r] : 0.f;
-            n->w = 0.f;
-        }
-    }
+    WORLD_SPAN_FROM();
+    if (!merc_bones_write(b, addr_by_slot, loc, &merc_bones_held)) return false;
+    WORLD_SPAN_TO(char_bones);
     return true;
 }
 
@@ -504,6 +490,7 @@ static void emerc_draw_queued(const C3D_Mtx *clip, const float persp[4][4])
     if (!merc_envmap_count) return;
     if (!emerc_ready) { merc_stats.envmap_skipped += merc_envmap_count; return; }
     C3D_BindProgram(&emerc_program);
+    merc_bones_held.count = 0;
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, emerc_u_clip, clip);
     /* rows of -perspective: GOAL's matrix vectors are emerc.vert's columns */
     C3D_FVec *pr = C3D_FVUnifWritePtr(GPU_VERTEX_SHADER, emerc_u_persp, 4);
@@ -652,7 +639,9 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
     if (!lo) {
         merc_prepare_frame();
 #if JAK_ALL_EYES
+        WORLD_SPAN_FROM();
         merc_eyes_update();
+        WORLD_SPAN_TO(char_eyes);
 #endif
         merc_stats.frames++;
         merc_stats.dropped_requests += gs_merc_req_dropped;
@@ -674,6 +663,7 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
     if (!merc_clip_matrix(proj, view, cr, &clip)) goto part_done;
 
     C3D_BindProgram(&merc_program);
+    merc_bones_held.count = 0; /* another program's constants may be where the bones go */
     C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, merc_u_clip, &clip);
 #if JAK_FOG
     fog_frame();
@@ -888,6 +878,7 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
              * the game's blerc weights applied, or as the game left them in
              * its own merc data (texture scroll, ripple) */
             Bg3MercVertex *region = vb + blerc_used;
+            WORLD_SPAN_FROM();
             memcpy(region, BG3_AT(L->file, Bg3MercVertex, m->verts) + ef->mod_first_vert,
                    sizeof(Bg3MercVertex) * ef->mod_num_verts);
             if (blerc) {
@@ -901,6 +892,7 @@ static void merc_draw_frame(const C3D_Mtx *proj, const C3D_Mtx *view, u32 lo, u3
                 merc_stats.vtx_update_effects++;
             }
             GSPGPU_FlushDataCache(region, sizeof(Bg3MercVertex) * ef->mod_num_verts);
+            WORLD_SPAN_TO(char_shapes);
             blerc_at = (s32)blerc_used;
             blerc_used += ef->mod_num_verts;
             merc_bind_verts(region);

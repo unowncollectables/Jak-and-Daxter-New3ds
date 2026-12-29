@@ -22,6 +22,18 @@ static void world_lap(unsigned part)
     world_lap_from = now;
 }
 #define WORLD_LAP(n) world_lap(WT_##n)
+/* Parts of those parts, for the costly ones: a span from WORLD_SPAN_FROM to
+ * WORLD_SPAN_TO in the same block. */
+#define WORLD_SPANS(X) X(sea_texture) X(sea_corners) X(ground_colours) X(char_eyes) X(char_bones) X(char_shapes)
+enum {
+#define X(n) WS_##n,
+    WORLD_SPANS(X)
+#undef X
+    WS_SPANS
+};
+static u64 world_span_ticks[WS_SPANS];
+#define WORLD_SPAN_FROM() const u64 world_span_from = svcGetSystemTick()
+#define WORLD_SPAN_TO(n) ((void)(world_span_ticks[WS_##n] += svcGetSystemTick() - world_span_from))
 /* At a frame's end; stage and place name the level. The first frame after a
  * change of level (its loading) is left out. */
 extern uint64_t gk_process_times(char *line, size_t size, uint32_t frames);
@@ -32,6 +44,7 @@ static void world_time_frame(int stage, const char *place, u32 words)
     if (stage != last) {
         last = stage;
         memset(world_part_ticks, 0, sizeof world_part_ticks);
+        memset(world_span_ticks, 0, sizeof world_span_ticks);
         world_time_frames = world_time_words = world_time_gpu_us = 0;
         extern uint64_t gs_bucket_times(char *line, size_t size, uint32_t frames);
         char none[4];
@@ -88,6 +101,20 @@ static void world_time_frame(int stage, const char *place, u32 words)
     }
     gk_logf("WORLDPERF %s gpu_us=%lu command_words=%lu", place, (unsigned long)(world_time_gpu_us / world_time_frames),
             (unsigned long)(world_time_words / world_time_frames));
+    {
+        static const char *const part[WS_SPANS] = {
+#define X(n) #n,
+            WORLD_SPANS(X)
+#undef X
+        };
+        k = 0;
+        for (unsigned i = 0; i < WS_SPANS; ++i) {
+            k += snprintf(line + k, sizeof line - (size_t)k, " %s=%llu", part[i],
+                          (unsigned long long)(world_span_ticks[i] * 1000000ULL / 268123480ULL / world_time_frames));
+            world_span_ticks[i] = 0;
+        }
+        gk_logf("WORLDPERF %s inside those, us per frame:%s", place, line);
+    }
     /* the part of the game's time that reads its draw lists, by bucket */
     extern uint64_t gs_bucket_times(char *line, size_t size, uint32_t frames);
     char buckets[320];
@@ -126,4 +153,6 @@ static void world_time_frame(int stage, const char *place, u32 words)
 }
 #else
 #define WORLD_LAP(n) ((void)0)
+#define WORLD_SPAN_FROM() ((void)0)
+#define WORLD_SPAN_TO(n) ((void)0)
 #endif

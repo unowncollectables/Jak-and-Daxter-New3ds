@@ -42,6 +42,13 @@ cc -O2 -std=gnu2x -ffp-contract=off -w -DJAK_OCEAN=1 -DJAK_SPRITE=1 -DJAK_TIME_O
 ./otex_build_test
 cc -O1 -Wall -Wextra "$here/game_clock_test.c" -o game_clock_test
 ./game_clock_test | tail -1
+for n in all kept; do
+  k=; [ $n = all ] || k=-DJAK_BONES_KEEP=1
+  cc -g -fsanitize=address,undefined -fno-sanitize-recover=all -O1 -w $k -I"$src" "$here/merc_bones_test.c" -lm -o bones_$n
+  ./bones_$n > bones_$n.txt
+done
+cmp bones_all.txt bones_kept.txt
+echo "a character's bones, all sent and only the new ones: ALL PASS"
 echo "GS memory: the fast paths read back the same texels: ALL PASS"
 if ! command -v arm-none-eabi-gcc > /dev/null || [ ! -f "$lib" ]; then echo "ocean bench: skipped (needs arm-none-eabi-gcc and $lib)"; exit 0; fi
 U=$(python3 -c 'import unicorn,os;print(os.path.dirname(unicorn.__file__))' 2> /dev/null) || { echo "ocean bench: skipped (needs the unicorn package)"; exit 0; }

@@ -1471,7 +1471,9 @@ static inline void bg3_fresh_colors(const Bg3Level *L, Bg3TreeRt *r, const Bg3Se
         old[b] = 0;
         const u32 v = b * BG3_COLOR_BLOCK, all = sg[s].num_verts;
         const u32 end = v + BG3_COLOR_BLOCK < all ? v + BG3_COLOR_BLOCK : all;
+        WORLD_SPAN_FROM();
         bg3_expand_colors_part(L->file, sg + s, r->pal, r->seg_colors[s], v, end);
+        WORLD_SPAN_TO(ground_colours);
         if (wrote->from >= wrote->to) *wrote = (Bg3Span){v * 4u, end * 4u};
         else {
             if (v * 4u < wrote->from) wrote->from = v * 4u;

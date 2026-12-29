@@ -635,6 +635,8 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
     if (fog_of[0] == 0.f)
         for (u32 f = 0; f < 256u; ++f) fog_of[f] = (float)(255u - f) / 255.f;
 #endif
+    {
+    WORLD_SPAN_FROM();
     for (u32 i = 0; i < gs_ocean_tri_count && out < cap; ++i) {
         const gs_ocean_tri *t = &gs_ocean_tris[i];
         const gs_ocean_state *st = &gs_ocean_states[t->state];
@@ -694,6 +696,8 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
         if (!ok) continue;
         ocean_src[out++] = (u16)i;
     }
+    WORLD_SPAN_TO(sea_corners);
+    }
     if (!out) return 0;
     GSPGPU_FlushDataCache(vb, sizeof(OceanVtx) * 3u * out);
 
@@ -726,7 +730,9 @@ static u32 ocean_draw_bucket(const C3D_Mtx *proj, const C3D_Mtx *view, int bucke
         const unsigned tfx = (unsigned)((st->tex0 >> 35) & 3u);
         if (tme) {
             const u32 tbp = (u32)(st->tex0 & 0x3FFF);
+            WORLD_SPAN_FROM();
             C3D_Tex *tx = ocean_snapshot_tex(st->snap, tbp);
+            WORLD_SPAN_TO(sea_texture);
 #if JAK_OCEAN_MIPS
             const bool snap_tx = tx != NULL;
 #endif

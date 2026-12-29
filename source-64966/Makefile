@@ -255,6 +255,14 @@ $(error JAK_C3D_AGAIN=1 needs JAK_FAST_C3D=1)
 endif
 CFLAGS += -DJAK_C3D_AGAIN=1
 endif
+# JAK_BONES_KEEP: a character's next draw sends the GPU only the bones that the
+# last one did not (needs JAK_MERC)
+ifeq ($(JAK_BONES_KEEP),1)
+ifneq ($(JAK_MERC),1)
+$(error JAK_BONES_KEEP=1 needs JAK_MERC=1)
+endif
+CFLAGS += -DJAK_BONES_KEEP=1
+endif
 # JAK_BG3_LAMPS: when only a lamp's flicker changed the light, only the colours
 # with something in that lamp's palette are made again; the same colours
 # (tools/speed/ground_check.sh; needs JAK_BG3_FAST and JAK_FAST_CHAIN)
