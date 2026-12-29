@@ -9,6 +9,9 @@
 # same source, compiled with and without the repair of ../wide-args. Each says
 # in its header which it is, and the port refuses the other kind. WIDE_ARGS=1 or
 # WIDE_ARGS=0 makes only one of them.
+# SHORT=1: with the steps that do nothing taken out (tools/opengoal/shorten_slice.py),
+# as JAK_SHORT_CODE=1 has it done to the engine's code. The files' format is the same
+# and any build takes either.
 # Nothing it writes may be committed: both are the game's code.
 # Needs git, cmake, ninja, nasm, python3, a C++20 compiler and
 # arm-none-eabi-as (ARM_AS, for example devkitARM's). About 4 GB in WORK.
@@ -28,6 +31,7 @@ WORK=${WORK:-$HOME/jak-level-code-work}
 ARM_AS=${ARM_AS:-arm-none-eabi-as}
 JOBS=${JOBS:-3}
 WIDE_ARGS=${WIDE_ARGS:-0 1}
+SHORT=${SHORT:-0}
 command -v "$ARM_AS" >/dev/null || { echo "set ARM_AS to arm-none-eabi-as" >&2; exit 1; }
 commit=$(cat "$repo/tools/opengoal/UPSTREAM_COMMIT")
 jp="$WORK/jak-project"
@@ -71,7 +75,12 @@ for wide in $WIDE_ARGS; do
   while read -r name _; do
     python3 "$repo/tools/opengoal/legalize_slice.py" "$obj/$name.s" "$obj/$name.legal.s" > "$run/legal.log" ||
       { echo "$name:" >&2; cat "$run/legal.log" >&2; exit 1; }
-    "$ARM_AS" -o "$obj/$name.o" "$obj/$name.legal.s"
+    code="$obj/$name.legal.s"
+    if [ "$SHORT" = 1 ]; then
+      code="$obj/$name.short.s"
+      python3 "$repo/tools/opengoal/shorten_slice.py" "$obj/$name.legal.s" "$code" >> "$obj.short.log"
+    fi
+    "$ARM_AS" -o "$obj/$name.o" "$code"
   done < "$run/objects.txt"
   python3 "$here/pack.py" --objects "$run/objects.txt" --dir "$obj" --out "$OUT/$out"
 done

@@ -27,6 +27,7 @@ import argparse, struct, sys
 
 VERSION = 3  # 3: the code keeps the numbers it rounds down (../opengoal/repair_lanes.py)
 R_ARM_ABS32 = 2
+SYMTAB = 0x1000    # GK_SYMTAB_OFF in gklite.h: what r11 holds
 R_ARM_CALL, R_ARM_JUMP24 = 28, 29
 # integer division: the compiler's runtime routines, in the port's own program
 USE_ONLY = 0x8000    # in a type row's method count: make it only if there is none
@@ -146,9 +147,13 @@ def pack_object(name, d, own):
             put(off, 0)
             tref.append((off // 4, idx('function')))
         elif sn in symname:
-            if get(off):
+            if get(off) == SYMTAB:   # shorten_slice.py: the symbol's own place
+                put(off, 0)
+                stat.append((off // 4, idx(symname[sn])))
+            elif get(off):
                 raise SystemExit(f'{name}: {sn} with an addend')
-            code.append((off // 4, idx(symname[sn])))
+            else:
+                code.append((off // 4, idx(symname[sn])))
         else:
             raise SystemExit(f'{name}: undefined {sn}')
     if fixes:

@@ -76,9 +76,11 @@ def nm(f):
     return out
 
 
-def link(o, d, tag, und):
+def link(o, d, tag, und, level):
     ld = d + '/l.ld'
-    open(ld, 'w').write('SECTIONS { .text 0x%x : { *(.text) } .data 0x%x : { *(.data) *(.bss) } }\n' % (TEXT, TEXT + 0x1000000) +
+    open(ld, 'w').write('SECTIONS { .text 0x%x : { *(.text) } .data 0x%x : { *(.data) *(.bss) } }\n' %
+                        (TEXT, TEXT + BIG - (EE if level else 0)) +     # a level file adds r10 to it
+                       
                         ''.join('%s = 0x%x;\n' % (u, 0x78000000 + 16 * i) for i, u in enumerate(und)))
     e = d + '/%s.elf' % tag
     subprocess.check_call(['arm-none-eabi-ld', '-T', ld, '-o', e, o], stderr=subprocess.DEVNULL)
@@ -94,19 +96,24 @@ SVC = 0xEF000000
 
 def calls(elf, text):
     """turn every call into a stop"""
-    kinds = {}
+    kinds, pool, stack = {}, set(), set()
     for ln in subprocess.check_output(['arm-none-eabi-objdump', '-d', '-j', '.text', elf], text=True).splitlines():
+        m = re.match(r'^\s*([0-9a-f]+):\t[0-9a-f]{8} \t\.word', ln)
+        if m:
+            pool.add(int(m.group(1), 16))
+        elif re.search(r'\bsp\b|\t(v?push|v?pop)\t', ln):
+            stack.add(int(ln.split(':')[0], 16))
         m = re.match(r'^\s*([0-9a-f]+):\t([0-9a-f]{8}) \t(blx|bl)\t(\S+)', ln)
         if m:
             a = int(m.group(1), 16)
             kinds[a] = 'r12' if m.group(3) == 'blx' else m.group(4)
             struct.pack_into('<I', text, a - TEXT, SVC)
-    return kinds
+    return kinds, pool, stack
 
 
 class Machine:
     def __init__(self, text, data, kinds):
-        self.kinds = kinds
+        self.kinds, self.pool, self.bysp = kinds
         self.data = bytes(data) + bytes(-len(data) % 4096)
         u = self.u = U.Uc(U.UC_ARCH_ARM, U.UC_MODE_ARM)
         u.ctl_set_cpu_model(A.UC_CPU_ARM_1176)
@@ -131,12 +138,12 @@ class Machine:
         u.hook_add(U.UC_HOOK_MEM_WRITE, self.wr)
         u.hook_add(U.UC_HOOK_MEM_READ, self.rdm)
         u.hook_add(U.UC_HOOK_INTR, self.intr)
-        self.steps = 0
+        self.steps = self.strays = 0
         self.blocks = set()
         u.hook_add(U.UC_HOOK_BLOCK, self.block)
 
     def fill(self, pool, stack):
-        self.pool = pool
+        self.page = pool
         self.ee = b''.join(pool[(i * 7919 + (i >> 5)) % len(pool)] for i in range(EESZ >> 12))
         self.st = stack
         self.u.mem_write(EE, self.ee)
@@ -150,18 +157,27 @@ class Machine:
     def wr(self, u, acc, a, size, v, _):
         self.dirty.add(a >> 12)
         self.dirty.add((a + size - 1) >> 12)
+        if self.private and STACK <= a < STACK + STSZ and u.reg_read(PC) not in self.bysp:
+            return self.stray()
         if not STACK <= a < STACK + STSZ:
             self.ev.append(('w', a, size, v & ((1 << 8 * size) - 1)))
             if len(self.ev) > self.cap:
                 u.emu_stop()
 
+    def stray(self):
+        """a made-up address that happens to lie in the function's code or in a
+        frame it never gives away: the run says nothing from here on"""
+        self.cap = len(self.ev) - 1
+        self.strays += 1
+        self.u.emu_stop()
+
     def rdm(self, u, acc, a, size, v, _):
         # a literal pool is part of the function; any other code read as if it
         # were data ends the run, since code is what differs
-        if TEXT <= a < TEXT + 0x1000000 and not self.fn[0] < a < self.fn[1]:
-            self.cap = len(self.ev) - 1
-            u.emu_stop()
-            return
+        if TEXT <= a < TEXT + 0x1000000 and a not in self.words:
+            return self.stray()
+        if self.private and STACK <= a < STACK + STSZ and u.reg_read(PC) not in self.bysp:
+            return self.stray()
         # numbers from the static data may come with the code instead
         if not STACK <= a < STACK + STSZ and not TEXT <= a < TEXT + BIG * 2:
             self.ev.append(('r', a, size))
@@ -171,7 +187,9 @@ class Machine:
     def state(self):
         u = self.u
         sp = u.reg_read(SP)
-        n = max(0, min(self.sp0 + 64 - sp, 0x8000))
+        # a frame no address is ever taken of is private: what the function
+        # reads from it shows in the registers
+        n = 0 if self.private else max(0, min(self.sp0 + 64 - sp, 0x8000))
         try:
             st = bytes(u.mem_read(sp, n))
         except U.UcError:
@@ -247,7 +265,7 @@ class Machine:
 def work(a):
     names, seeds, d = a
     import pickle
-    A0, B0, sa, sb, labels = pickle.load(open(d + '/both.pkl', 'rb'))
+    A0, B0, sa, sb, labels, private = pickle.load(open(d + '/both.pkl', 'rb'))
     starts = sorted(v for n, v in sa.items() if not n.startswith('Lgk') and v < TEXT + 0x1000000) + [TEXT + 0x1000000]
     ma, mb = Machine(*A0), Machine(*B0)
     bad, runs, events, nret = [], 0, 0, 0
@@ -260,7 +278,9 @@ def work(a):
         ma.fill(pool, stack)
         mb.fill(pool, stack)
         for name in names:
-            ma.fn = mb.fn = (sa[name], starts[bisect.bisect_right(starts, sa[name])])
+            ma.private = mb.private = name in private
+            own = range(sa[name], starts[bisect.bisect_right(starts, sa[name])], 4)
+            ma.words, mb.words = ma.pool.intersection(own), mb.pool.intersection(own)
             for lab in [name] + labels.get(name, []):
                 q = random.Random('%s %s %d' % (name, lab, seed))
                 g = [word(q) for _ in range(14)]
@@ -289,7 +309,7 @@ def work(a):
     seen = set()
     for a, n in mb.blocks:
         seen.update(range(a, a + n, 4))
-    return bad, runs, events, nret, steps, len(seen)
+    return bad, runs, events, nret, steps + [ma.strays], len(seen)
 
 
 def short(e):
@@ -311,10 +331,14 @@ def main():
         oa = build(before, d, 'a', None)
         na = nm(oa)
         fns = sorted((v[0], n) for n, v in na.items() if v[1] in 'tT' and not n.startswith('Lgk') and n[0] != '$')
-        ob = build(after, d, 'b', {n: v for v, n in fns})
+        # a little room behind each, should one have grown
+        place = {n: v + 64 * i for i, (v, n) in enumerate(fns)}
+        oa = build(before, d, 'a', place)
+        ob = build(after, d, 'b', place)
         und = [ln.split()[-1] for ln in subprocess.check_output(['arm-none-eabi-nm', '-u', oa], text=True).splitlines()]
-        ea, ba = link(oa, d, 'a', und)
-        eb, bb = link(ob, d, 'b', und)
+        level = re.search(r'=gk_static_\d+\n(\.L\w+:\n)*\tadd r12, r12, r10\n', open(before).read()) is not None
+        ea, ba = link(oa, d, 'a', und, level)
+        eb, bb = link(ob, d, 'b', und, level)
         assert ba[1] == bb[1], 'the data differs'
         ka, kb = calls(ea, ba[0]), calls(eb, bb[0])
         sa = {n: v[0] for n, v in nm(ea).items()}
@@ -330,23 +354,31 @@ def main():
                     name = t
                 elif t in sb and t in sa and name:
                     labels[name].append(t)
+        private = set(n for v, n in fns)
+        for ln in open(after):
+            t = ln.rstrip()
+            if t.endswith(':') and t[:-1] in place:
+                name = t[:-1]
+            if '\t' == ln[0] and re.search(r'\bsp\b', t) and not re.match(
+                    r'^\t((push|pop|vpush|vpop) |(add|sub) sp, sp, #|v?(ldr|str)[a-z]* \w+, \[sp(, #\d+)?\]|v(ldm|stm)ia sp, )', t):
+                private.discard(name)
         import pickle
-        pickle.dump(((ba[0], ba[1], ka), (bb[0], bb[1], kb), sa, sb, dict(labels)), open(d + '/both.pkl', 'wb'))
+        pickle.dump(((ba[0], ba[1], ka), (bb[0], bb[1], kb), sa, sb, dict(labels), private), open(d + '/both.pkl', 'wb'))
         names = [n for v, n in fns if part in n]
         random.Random(1).shuffle(names)
         cut = [names[i::jobs * 4] for i in range(jobs * 4)]
-        bad, runs, events, nret, steps, seen = [], 0, 0, 0, [0, 0], 0
+        bad, runs, events, nret, steps, seen = [], 0, 0, 0, [0, 0, 0], 0
         todo = [(c, range(1, nseed + 1), d) for c in cut if c]
         # a crashed worker is an error here, where multiprocessing.Pool would wait for ever
         with concurrent.futures.ProcessPoolExecutor(jobs) as p:
             for b, r, e, t, c, h in (p.map(work, todo) if jobs > 1 else map(work, todo)):
                 bad += b
                 runs, events, nret, seen = runs + r, events + e, nret + t, seen + h
-                steps = [steps[0] + c[0], steps[1] + c[1]]
+                steps = [p + q for p, q in zip(steps, c)]
         print('%d functions, %d starts, %d runs, %d reads, writes and calls the same, %d runs to the end; %d differ in %d functions' %
               (len(names), sum(len(labels.get(n, [])) + 1 for n in names), runs, events, nret, len(bad), len({b[0] for b in bad})))
-        print('instructions run by the runs that came to the end: %d before, %d after (%.1f%% fewer); %d instructions of the new code reached' %
-              (steps[0], steps[1], 100 - 100. * steps[1] / max(1, steps[0]), seen))
+        print('instructions run by the runs that came to the end: %d before, %d after (%.1f%% fewer); %d instructions of the new code reached; %d runs cut short by a stray address' %
+              (steps[0], steps[1], 100 - 100. * steps[1] / max(1, steps[0]), seen, steps[2]))
         for b in sorted(bad, key=lambda b: (b[0], b[3]))[:int(os.environ.get('SHOW', 6))]:
             print(b[:6], '\n  before', short(b[6]), '\n  after ', short(b[7]))
         print('RESULT:', 'FAIL' if bad else 'ALL PASS')

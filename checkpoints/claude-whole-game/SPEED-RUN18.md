@@ -20,7 +20,7 @@ as run 17's step 3.3. A build with `JAK_MIPS2C_FAST=1` and run 17's library does
 | `JAK_MIPS2C_FAST` (needs `JAK_MIPS2C`) | the port's own code for moving the particles and for the far sea's squares, in place of OpenGOAL's translations | particles 3.1 times less, sea squares 4.9 times less (4.7 and 4.1 ms at Geyser Rock in run 17, the calls back into the game's code included) | `fast_test.cpp`: every byte, result and call the same |
 | `JAK_C3D_AGAIN` (needs `JAK_FAST_C3D`) | ground draws that follow one another with only other indices copy the last one's commands | about 530 a draw | `ground_check.sh`: every command word the same |
 | `JAK_BONES_KEEP` (needs `JAK_MERC`) | a character's batch sends the GPU only the bones the last batch did not | depends on the model | `merc_bones_test.c`: the same constants |
-| `JAK_SHORT_CODE` (needs `JAK_WIDE_ARGS`) | the game's own compiled code with the steps that do nothing taken out: numbers and copies kept in registers for one use, true and false built and then tested, the same address worked out for every field. This is the largest cost in every level | 827,039 instructions to 617,946 (25% fewer); 21% fewer run in the test; 0.9 MB less memory for code | `shorten_test.py`: all 4,961 functions before and after, see below |
+| `JAK_SHORT_CODE` (needs `JAK_WIDE_ARGS`) | the game's own compiled code with the steps that do nothing taken out: numbers and copies kept in registers for one use, true and false built and then tested, the same address worked out for every field. This is the largest cost in every level | 827,039 instructions to 600,517 (27% fewer); 23% fewer run in the test; 1 MB less memory for code | `shorten_test.py`: all 4,961 functions before and after, see below |
 | (none) | the shadow program finds its points with one matrix; the sea texture's triangles; vertex colours | shadows 2.2 times less | `shadow_frame_test.cpp`, `otex_build_test.c`, `tod_test.c` |
 
 **`JAK_SHORT_CODE` needs no step of its own:** the Makefile makes `source/gkslice-short.s` from the `gkslice-wide.s` it
@@ -29,9 +29,10 @@ the tool changes. `gkslice-wide.s` itself is only read. Without the switch the b
 behaviour in the game's own code turns up, one build without `JAK_SHORT_CODE` says whether it is the cause.
 
 The test puts both versions at the same addresses in an ARM processor in software and starts every function at its
-beginning and at every place a jump goes to, 31,215 places, with nine sets of made-up registers and memory: 280,935 runs,
+beginning and at every place a jump goes to, 31,136 places, with nine sets of made-up registers and memory: 280,224 runs,
 13.2 million reads, writes and calls in the same order with the same values, the same registers and stack at every call
-and at the end, 0 differ; 559,641 of the 617,946 new instructions were run. With one instruction taken out of each of 884
+and at the end, 0 differ (558 runs were cut short where a made-up address fell into the code or the function's own
+frame); 544,643 of the 600,517 new instructions were run. With one instruction taken out of each of 884
 functions, a single set of the nine already found 709 of them. That is the engine code made here from the pinned
 OpenGOAL source with the port's tools (253 functions replaced, as on the PC); parts of `gkslice.s` changed by hand on the
 PC would not be in it. The port's own level test (`tools/level-code/test/check.sh`, `WIDE=1`) also ran the real engine
@@ -49,3 +50,8 @@ Log lines to bring back, the last two of each place:
 - `WORLDPERF <place> made/kept in 120 frames`: kept should be well above made while Jak stands still
 - `GAMECLOCK <place> frames= real_ms= game_ms=`: the two should be close wherever it runs at 15 fps or more
 - `MIPS2CPERF` and `MIPS2C ready ... fast=1`; `BG3 ... calls_per_frame=`
+
+**For the build after run 18, not for run 18:** the levels' own code can be made the same way, `SHORT=1 WIDE_ARGS=1 ... sh
+tools/level-code/make-level-code.sh`: 675,434 instructions to 515,705 (24% fewer), `LEVELS-WIDE.GKM` 5.06 to 4.33 MB, the
+same format, no switch in the build. The level test passes with it; its log line `LEVELCODE village-obs words ...` looks at
+two fixed places in the old layout and shows other numbers then, which means nothing.

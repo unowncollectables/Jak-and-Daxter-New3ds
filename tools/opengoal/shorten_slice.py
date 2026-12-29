@@ -95,9 +95,10 @@ def reglist(s):
 
 class I:
     """one instruction: kind, reads, writes"""
-    __slots__ = ('mn', 'base', 'cond', 'ops', 'rd', 'wr', 'kind', 'mem', 'target')
+    __slots__ = ('mn', 'base', 'cond', 'ops', 'rd', 'wr', 'kind', 'mem', 'target', 'srd', 'swr')
 
     def __init__(self, mn, ops):
+        self.srd = self.swr = frozenset()    # stack slots, see Fn.slots
         self.set(mn, ops)
 
     def set(self, mn, ops):
@@ -372,9 +373,60 @@ class Fn:
             if len(res) == n0:
                 return
 
+    # ---- the function's own stack slots
+    def slots(self):
+        """When no address in the stack is ever taken, a word of the frame is as
+        private as a register: name each by its place from the entry's sp."""
+        ok, d, frame, at = True, 0, None, {}
+        for x in self.code:
+            if type(x) is Lab:
+                if at.setdefault(x.name, d) != d:
+                    ok = False
+            if type(x) is not I:
+                continue
+            if frame is None and x.base not in ('push', 'vpush') and not (x.base == 'sub' and x.ops[0] == 'sp'):
+                frame = d
+            if x.kind == 'b' and at.setdefault(x.target, d) != d:
+                ok = False
+            x.srd = x.swr = frozenset()
+            if not ok or 'sp' not in x.rd | x.wr or x.kind == 'call':
+                continue
+            if x.kind in ('stack', 'ret'):
+                n = 4 * (len(reglist(x.ops[0])))
+                if x.base in ('push', 'vpush'):
+                    d += n
+                else:       # a result is sometimes put where a register waits
+                    x.srd = frozenset('m%d' % w for w in range(-d, n - d, 4))
+                    d -= n
+            elif x.base in ('add', 'sub') and x.ops[:2] == ['sp', 'sp'] and x.ops[2][0] == '#':
+                n = int(x.ops[2][1:], 0)
+                d += n if x.base == 'sub' else -n
+            elif x.mem and x.mem[0] == 'sp' and (x.mem[1] is None or x.mem[1][0] == '#') and not x.cond:
+                o = int(x.mem[1][1:], 0) if x.mem[1] else 0
+                size = 4 * len(reglist(x.ops[1])) if x.kind in ('ldm', 'stm') else LOADS.get(x.base) or STORES.get(x.base) or 4
+                a = o - d
+                words = frozenset('m%d' % w for w in range(a & ~3, a + size, 4))
+                if x.kind in ('ld', 'ldm'):
+                    x.srd = words
+                elif a % 4 == 0 and size >= 4:
+                    x.swr = words
+                else:
+                    x.srd = words        # part of a word: the rest stays
+            elif x.kind != 'bkpt':
+                ok = False
+            # behind a way out the frame is whole again
+            if x.kind == 'ret':
+                d = frame
+        if not ok:
+            for x in self.code:
+                if type(x) is I:
+                    x.srd = x.swr = frozenset()
+        self.private = ok
+
     # ---- which registers are read later
     def liveness(self):
         code = self.code
+        self.slots()
         at = {x.name: k for k, x in enumerate(code) if type(x) is Lab}
         n = len(code)
         livein = {name: frozenset() for name in at}
@@ -398,14 +450,14 @@ class Fn:
                     continue
                 if x.kind == 'ret':
                     after[k] = LIVE_RET
-                    live = (LIVE_RET - x.wr) | x.rd
+                    live = (LIVE_RET - x.wr) | x.rd | x.srd
                     continue
                 if x.kind == 'bkpt':
                     live = live | x.rd
                     after[k] = live
                     continue
                 after[k] = live
-                live = (live - x.wr) | x.rd if not x.cond else live | x.rd
+                live = (live - x.wr - x.swr) | x.rd | x.srd if not x.cond else live | x.rd | x.srd
         self.livein = livein
         self.at = at
 
@@ -424,6 +476,12 @@ class Fn:
                     live_now = self.after[k]
                 if 'sp' not in x.wr and not (x.wr & live_now):
                     continue
+            if type(x) is I and self.private and x.kind in ('st', 'stm') and x.swr:
+                if live_now is None:
+                    live_now = self.after[k]
+                if not (x.swr & live_now):
+                    continue
+            if type(x) is I:
                 if x.base in ('mov', 'vmov.f32') and x.ops[0] == x.ops[1]:
                     continue
             out.append(x)
@@ -433,7 +491,7 @@ class Fn:
                 live_now = None
             else:
                 live = self.after[k] if live_now is None else live_now
-                live_now = (live - x.wr) | x.rd if not x.cond else live | x.rd
+                live_now = (live - x.wr - x.swr) | x.rd | x.srd if not x.cond else live | x.rd | x.srd
         out.reverse()
         self.code = out
 
@@ -557,8 +615,8 @@ class Fn:
         if x.kind == 'b':
             return self.after[k] | x.rd
         if x.cond:
-            return self.after[k] | x.rd
-        return (self.after[k] - x.wr) | x.rd
+            return self.after[k] | x.rd | x.srd
+        return (self.after[k] - x.wr - x.swr) | x.rd | x.srd
 
     # ---- jumps to jumps
     def hops(self):
@@ -598,6 +656,14 @@ class Fn:
                 continue
             y = code[k + 1] if plain(k + 1) else None
             # a number the compiler put in the data, read and never written
+            z = code[k + 2] if y is not None and plain(k + 2) else None
+            if x.kind == 'lit' and z is not None and y.base == 'add' and y.ops == [x.ops[0], x.ops[0], 'r10'] and \
+                    z.base == 'vldr' and z.mem == (x.ops[0], None) and type(self.sym.get(x.ops[1][1:])) is str and \
+                    x.ops[0] not in self.after[k + 2]:
+                out.append(I('ldr', [x.ops[0], self.sym[x.ops[1][1:]]]))
+                out.append(I('vmov', [z.ops[0], x.ops[0]]))
+                k += 3
+                continue
             if x.kind == 'lit' and y is not None and y.base == 'vldr' and y.mem == (x.ops[0], None) and \
                     type(self.sym.get(x.ops[1][1:])) is str and x.ops[0] not in self.after[k + 1]:
                 out.append(I('ldr', [x.ops[0], self.sym[x.ops[1][1:]]]))
@@ -941,10 +1007,12 @@ class Values:
         self.same = {}
         self.diff = set()
         self.open = True
+        self.name = {}
 
     def copy(self):
         c = Values.__new__(Values)
         c.sym, c.n, c.clock, c.flags, c.open = self.sym, self.n, self.clock, self.flags, self.open
+        c.name = dict(self.name)
         c.info, c.keys, c.reg = dict(self.info), dict(self.keys), dict(self.reg)
         c.since, c.slots, c.same, c.diff = dict(self.since), dict(self.slots), dict(self.same), set(self.diff)
         return c
@@ -1137,6 +1205,7 @@ class Values:
                 v = self.mk(0, int(t, 0))
             except ValueError:
                 v = self.key(('lit', t))
+                self.name[v] = t
             return self.give(x, ops[0], v, rw)
         if base == 'mov':
             if ops[1][0] == '#':
@@ -1262,6 +1331,17 @@ class Values:
                         v = self.mk(0, ca << s if base == 'lsl' else ca >> s if base == 'lsr' else sa >> s)
                 else:
                     v = self.mk(0, {'and': ca & cb, 'orr': ca | cb, 'eor': ca ^ cb, 'mul': ca * cb}[base])
+            if base == 'add' and rw:
+                # a symbol's place: r11 is ST everywhere
+                bb, k = self.lin(v)
+                t = self.name.get(self.reg.get(b if a == 'r11' else a)) if 'r11' in (a, b) else None
+                if t and t.startswith('__gk_symoff_'):
+                    if t not in self.sym:
+                        return self.give(I('ldr', [d, '=%s+0x%x' % (t, ST)]), d, v, rw)
+                    bb, k = self.of('r11'), self.sym[t]
+                if bb == self.of('r11') and k and d != 'r12':
+                    y = I('add', [d, 'r11', '#%d' % k]) if enc(k) else I('ldr', [d, '=0x%x' % (ST + k & M32)])
+                    return self.give(y, d, v, rw)
             if v is None:
                 if base in ('and', 'orr', 'eor', 'mul'):
                     v = self.key((base, min(va, vb), max(va, vb)))
@@ -1345,7 +1425,8 @@ def one(job):
 
 def numbers(src):
     """Static data that is one number and that the code only ever reads as
-    `ldr r12, =name; vldr sN, [r12]`: name -> '=number'"""
+    `ldr r12, =name; vldr sN, [r12]`: name -> '=number'. (Level files have
+    `add r12, r12, r10` in between.)"""
     val, out, bad = {}, {}, set()
     name = None
     ref = re.compile(r'\bgk_static_\d+\b')
@@ -1365,6 +1446,10 @@ def numbers(src):
             j = k + 1
             while src[j].startswith('.L') or src[j].strip() in ('nop', ''):
                 j += 1
+            if src[j].rstrip() == '\tadd r12, r12, r10':     # a level file's: from r10
+                j += 1
+                while src[j].startswith('.L') or src[j].strip() in ('nop', ''):
+                    j += 1
             if not m or not re.match(r'^\tvldr s\d+, \[r12\]$', src[j].rstrip()):
                 bad.update(ref.findall(ln))
         elif ln.strip() and ln.split()[0] not in ('.balign', '.global') and ln[0] == '\t' and ln[1] == '.':
