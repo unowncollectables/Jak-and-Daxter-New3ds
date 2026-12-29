@@ -247,6 +247,14 @@ endif
 ifeq ($(JAK_BG3_FAST),1)
 CFLAGS += -DJAK_BG3_FAST=1
 endif
+# JAK_C3D_AGAIN: the ground's draws that follow one another with only other
+# indices copy the last one's GPU commands (needs JAK_FAST_C3D)
+ifeq ($(JAK_C3D_AGAIN),1)
+ifneq ($(JAK_FAST_C3D),1)
+$(error JAK_C3D_AGAIN=1 needs JAK_FAST_C3D=1)
+endif
+CFLAGS += -DJAK_C3D_AGAIN=1
+endif
 # JAK_BG3_LAMPS: when only a lamp's flicker changed the light, only the colours
 # with something in that lamp's palette are made again; the same colours
 # (tools/speed/ground_check.sh; needs JAK_BG3_FAST and JAK_FAST_CHAIN)

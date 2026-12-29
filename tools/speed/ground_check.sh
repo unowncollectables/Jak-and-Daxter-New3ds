@@ -33,7 +33,7 @@ c3d=$EXT/citro3d/source
 for f in "$c3d"/{base,attribs,buffers,drawElements,effect,texenv,texture,uniforms,light,lightenv,proctex,gas,fog,framebuffer,immediate}.c "$c3d"/maths/*.c \
          "$EXT"/libctru/libctru/source/gpu/{gpu,shaderProgram,shbin}.c inc/*.c "$src/fast_c3d.c"; do
   echo "$f"
-done | xargs -P"${JOBS:-4}" -I{} sh -c 'arm-none-eabi-gcc -DJAK_FAST_C3D=1 '"$A $I -I$EXT/libctru/libctru/source"' -g -w -O2 -std=gnu11 -ffunction-sections -c "$1" -o "lib/$(basename "$1" .c).o"' _ {}
+done | xargs -P"${JOBS:-4}" -I{} sh -c 'arm-none-eabi-gcc -DJAK_FAST_C3D=1 -DJAK_C3D_AGAIN=1 '"$A $I -I$EXT/libctru/libctru/source"' -g -w -O2 -std=gnu11 -ffunction-sections -c "$1" -o "lib/$(basename "$1" .c).o"' _ {}
 build() {
   n=$1; shift
   link=; case " $* " in *JAK_FAST_C3D*) link="-Wl,--wrap=GPUCMD_Add -Wl,--wrap=C3D_UpdateUniforms";; esac
@@ -48,11 +48,13 @@ one fast -DJAK_BG3_FAST=1 & pids+=($!)
 one c3d -DJAK_FAST_C3D=1 & pids+=($!)
 one both -DJAK_BG3_FAST=1 -DJAK_FAST_C3D=1 & pids+=($!)
 one lamps -DJAK_BG3_FAST=1 -DJAK_FAST_C3D=1 -DJAK_BG3_LAMPS=1 & pids+=($!)
+one again -DJAK_BG3_FAST=1 -DJAK_FAST_C3D=1 -DJAK_BG3_LAMPS=1 -DJAK_C3D_AGAIN=1 & pids+=($!)
 for p in "${pids[@]}"; do wait "$p"; done
-for n in c3d fast both lamps; do echo -n "$n: "; ./compare plain/out.bin $n/out.bin; done
+for n in c3d fast both lamps again; do echo -n "$n: "; ./compare plain/out.bin $n/out.bin; done
 ./compare plain/out.bin c3d/out.bin | grep -q "every command word the same"
 ./compare fast/out.bin both/out.bin | grep -q "every command word the same"
 ./compare both/out.bin lamps/out.bin | grep -q "every command word the same"
-for n in plain c3d fast both lamps; do echo "$n: $(grep -h "^frames=" $n.txt) $(grep -h "^total:" $n.txt)"; done
-grep -A40 "^total:" lamps.txt | tail -n +2
+./compare lamps/out.bin again/out.bin | grep -q "every command word the same"
+for n in plain c3d fast both lamps again; do echo "$n: $(grep -h "^frames=" $n.txt) $(grep -h "^total:" $n.txt)"; done
+grep -A40 "^total:" again.txt | tail -n +2
 echo "ground: the GPU gets the same picture: ALL PASS"

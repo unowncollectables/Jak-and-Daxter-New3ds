@@ -608,22 +608,38 @@ void bg3_expand_colors_part(const uint8_t *f, const Bg3Segment *sg, const uint8_
     if (!sg->base_rgb) {
         uint32_t *o = (uint32_t *)(void *)out;
         const uint32_t *p = (const uint32_t *)(const void *)pal;
-        for (uint32_t v = first; v < end; ++v) o[v] = p[ci[v]];
+        uint32_t v = first;
+        for (; v < end && (v & 3u); ++v) o[v] = p[ci[v]];
+        for (; v + 4u <= end; v += 4u) { /* two indices to a read */
+            uint32_t i[2];
+            memcpy(i, ci + v, 8);
+            const uint32_t c0 = p[i[0] & 0xffffu], c1 = p[i[0] >> 16], c2 = p[i[1] & 0xffffu], c3 = p[i[1] >> 16];
+            o[v] = c0; o[v + 1u] = c1; o[v + 2u] = c2; o[v + 3u] = c3;
+        }
+        for (; v < end; ++v) o[v] = p[ci[v]];
         return;
     }
     /* (base * colour * 2 + 127) / 255, no more than 255: x / 255 is
-     * (x + 1) * 257 >> 16 as far as x = 255 * 257 */
+     * (x + 1) * 257 >> 16 as far as x = 255 * 257 (halved throughout) */
     const uint32_t *b = BG3_AT(f, uint32_t, sg->base_rgb), *p = (const uint32_t *)(const void *)pal;
     uint32_t *o = (uint32_t *)(void *)out;
     for (uint32_t v = first; v < end; ++v) {
         const uint32_t w = b[v], c = p[ci[v]];
-        uint32_t x = (w & 0xffu) * (c & 0xffu) * 2u + 128u;
-        uint32_t y = (w >> 8 & 0xffu) * (c >> 8 & 0xffu) * 2u + 128u;
-        uint32_t z = (w >> 16 & 0xffu) * (c >> 16 & 0xffu) * 2u + 128u;
-        x = (x + (x << 8)) >> 16;
-        y = (y + (y << 8)) >> 16;
-        z = (z + (z << 8)) >> 16;
-        o[v] = (x > 255u ? 255u : x) | (y > 255u ? 255u : y) << 8 | (z > 255u ? 255u : z) << 16 | (c & 0xff000000u);
+        const uint32_t w2 = w & 0xff00ffu, c2 = c & 0xff00ffu;
+        uint32_t x = (w2 & 0xffffu) * (c2 & 0xffffu) + 64u, z = (w2 >> 16) * (c2 >> 16) + 64u;
+        uint32_t y = (w >> 8 & 0xffu) * (c >> 8 & 0xffu) + 64u;
+        x += x << 8;
+        y += y << 8;
+        z += z << 8;
+#if defined(__ARM_FEATURE_SAT) || defined(__ARM_ARCH_6K__)
+        __asm__("usat %0, #8, %0, asr #15" : "+r"(x));
+        __asm__("usat %0, #8, %0, asr #15" : "+r"(y));
+        __asm__("usat %0, #8, %0, asr #15" : "+r"(z));
+#else
+        x >>= 15; y >>= 15; z >>= 15;
+        x = x > 255u ? 255u : x; y = y > 255u ? 255u : y; z = z > 255u ? 255u : z;
+#endif
+        o[v] = x | y << 8 | z << 16 | (c & 0xff000000u);
     }
 }
 

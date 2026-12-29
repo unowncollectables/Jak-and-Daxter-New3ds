@@ -57,7 +57,7 @@ add Y2 "$Y $ground"
 all="$Q JAK_OCEAN_TEX_GPU JAK_ONE_SYMBOL JAK_JOINT_MATH JAK_BG3_PREFETCH JAK_BG3_BOTH JAK_TITLE_GAME JAK_LEVEL_CODE $speed"
 add all "$all"
 add allg "$all $ground"
-add alll "$all $ground JAK_MIPS2C_FAST JAK_BG3_LAMPS JAK_VRAM_KEEP JAK_REAL_CLOCK JAK_FRAME_PACE JAK_BG3_TRAINING JAK_BG3_HUB"
+add alll "$all $ground JAK_MIPS2C_FAST JAK_C3D_AGAIN JAK_BG3_LAMPS JAK_VRAM_KEEP JAK_REAL_CLOCK JAK_FRAME_PACE JAK_BG3_TRAINING JAK_BG3_HUB"
 [ -z "$ONLY" ] || { keep=(); for s in "${sets[@]}"; do case " $ONLY " in *" ${s%%:*} "*) keep+=("$s");; esac; done; sets=("${keep[@]}"); }
 files=("$@"); [ ${#files[@]} -gt 0 ] || files=(main.c gs_ps2.c gklite.c gklite_dgo.c fast_c3d.c)
 for s in "${sets[@]}"; do

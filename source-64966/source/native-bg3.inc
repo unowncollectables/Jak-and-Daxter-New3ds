@@ -1084,10 +1084,16 @@ typedef struct { const u16 *at; u32 count; } Bg3Again;
 static Bg3Again *bg3_again;
 static u32 bg3_num_again, bg3_again_room;
 static bool bg3_again_on;
-static void bg3_elements(GPU_Primitive_t prim, const u16 *at, u32 count)
+#if defined(JAK_C3D_AGAIN) && JAK_C3D_AGAIN
+void fast_c3d_draw_elements(GPU_Primitive_t prim, int count, int type, const void *indices, bool same_state);
+#else
+#define fast_c3d_draw_elements(prim, count, type, indices, same) C3D_DrawElements(prim, count, type, indices)
+#endif
+/* again: only the indices are not the last draw's */
+static void bg3_elements(GPU_Primitive_t prim, const u16 *at, u32 count, bool again)
 {
     cmdbufGuard();
-    C3D_DrawElements(prim, (int)count, C3D_UNSIGNED_SHORT, at);
+    fast_c3d_draw_elements(prim, (int)count, C3D_UNSIGNED_SHORT, at, again);
     if (!bg3_again_on) return;
     if (bg3_num_again == bg3_again_room) {
         const u32 room = bg3_again_room ? bg3_again_room * 2u : 256u;
@@ -1110,7 +1116,7 @@ static void bg3_draw_done(Bg3Level *L, u32 mode, GPU_Primitive_t prim)
         bg3_second_pass(mode);
         for (u32 i = 0; i < bg3_num_again; ++i) {
             cmdbufGuard();
-            C3D_DrawElements(prim, (int)bg3_again[i].count, C3D_UNSIGNED_SHORT, bg3_again[i].at);
+            fast_c3d_draw_elements(prim, (int)bg3_again[i].count, C3D_UNSIGNED_SHORT, bg3_again[i].at, i != 0u);
         }
         L->calls += bg3_num_again;
     }
@@ -1508,10 +1514,11 @@ static void bg3_draw_pieces(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool en
         u32 at = d[k].first_index;
 #define BG3_RUN_OUT() do { \
             if (run.end > run.start) { \
+                const bool again = any; \
                 if (!any) { bg3_bind_draw(L, r, sg, d + k, env, &bound_seg); any = true; } \
                 /* a strip's last triangles end two indices on */ \
                 const u32 to = strips && run.end + 2u <= run.limit ? run.end + 2u : run.end; \
-                bg3_elements(strips ? GPU_TRIANGLE_STRIP : GPU_TRIANGLES, ix + run.start, to - run.start); \
+                bg3_elements(strips ? GPU_TRIANGLE_STRIP : GPU_TRIANGLES, ix + run.start, to - run.start, again); \
                 L->tris += (u32)((float)(run.end - run.start) * r->tris_per_index); \
                 L->calls++; \
             } } while (0)
@@ -1586,12 +1593,13 @@ static void bg3_draw_tree_runs(Bg3Level *L, Bg3TreeRt *r, const u8 *choice, bool
                 if (!run) run_start = at;
                 run += len;
             } else if (run) {
+                const bool again = any;
                 if (!any) {
                     bg3_bind_draw(L, r, sg, d + k, env, &bound_seg);
                     any = true;
                 }
                 const u16 *ix = BG3_AT(L->file, u16, sg[d[k].segment].indices);
-                bg3_elements(t->strips ? GPU_TRIANGLE_STRIP : GPU_TRIANGLES, ix + run_start, run);
+                bg3_elements(t->strips ? GPU_TRIANGLE_STRIP : GPU_TRIANGLES, ix + run_start, run, again);
                 L->tris += (u32)((float)run * r->tris_per_index);
                 L->calls++;
                 run = 0;
