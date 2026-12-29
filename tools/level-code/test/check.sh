@@ -50,7 +50,7 @@ cmp -s m2c/new.h m2c/game/mips2c/mips2c_private.h || cp m2c/new.h m2c/game/mips2
 export X="-std=gnu++20 -marm -march=armv6k -mfpu=vfpv2 -mfloat-abi=hard -O2 -w -fno-exceptions -fno-rtti -fno-pie -DGK_MIPS2C
   -DFMT_HEADER_ONLY -DFMT_EXCEPTIONS=0 -D__forceinline=inline -I$W/m2c -I$m2c/shim -I$J -I$J/third-party/fmt/include -I$J/third-party"
 { for f in $(sed -n 's/.*MIPS2C_FILES:-\([^}]*\)}.*/\1/p' "$m2c/check.sh"); do echo "$J/game/mips2c/jak1_functions/$f.cpp"; done
-  echo "$m2c/mips2c_gk.cpp"; } |
+  echo "$m2c/mips2c_gk.cpp"; echo "$m2c/fast_gk.cpp"; } |
 xargs -P4 -I{} sh -c 'o=obj/m2c_$(basename {} .cpp).o; [ $o -nt {} ] || arm-linux-gnueabihf-g++ $X -c -o $o {}'
 arm-linux-gnueabihf-as -mfpu=vfpv2 -march=armv6k -mfloat-abi=hard -o obj/m2c_arm.o "$m2c/mips2c_gk_arm.s"
 mkdir -p tests

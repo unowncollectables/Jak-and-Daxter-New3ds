@@ -96,3 +96,14 @@ gives it, `gs_ps2.c` walks the DMA, the VU1 program runs, and the volume,
 through the port's own `merc_clip_matrix`, has to hold the box's corners
 and their projection, and to count to one exactly on the ground points the
 box hides from the light.
+
+## The port's own code for the busiest two (fast_gk.cpp)
+
+`JAK_MIPS2C_FAST=1` sets `gk_m2c_fast`, and calls to `sp-process-block-2d`
+(moves the particles) and `render-ocean-quad` (the far sea's squares) run
+`fast_gk.cpp` in place of the translation: the same reads, sums, writes and
+calls back into the game, on a structure's fields where the translation
+goes through the PS2's registers one instruction at a time.
+`fast_test.cpp` runs both on the same random memory as ARM programs and
+compares every byte, result and call (check.sh). Instructions there: a
+block of 64 particles 20.9k -> 6.7k, a sea square 3.9k -> 0.8k.

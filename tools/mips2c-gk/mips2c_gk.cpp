@@ -11,6 +11,7 @@
 #include "game/mips2c/mips2c_private.h"
 #include "game/kernel/jak1/kscheme.h"
 #include "sky_regs.h"
+#include "fast_gk.h"
 
 extern "C" {
 extern uint8_t* gk_ee_base;
@@ -21,6 +22,7 @@ uint32_t gk_m2c_dispatch(uint32_t index, const uint32_t* args, uint32_t pp, uint
 int gk_m2c_init(void);
 int gk_m2c_count(void);
 const char* gk_m2c_name(int index);
+int gk_m2c_fast;  // the port sets it (JAK_MIPS2C_FAST): run fast_gk.cpp's functions
 }
 
 // timed on the 3DS only: under Linux (tools/level-code/test) its svc is another call
@@ -39,6 +41,7 @@ struct Entry {
   u32 stack;
 };
 Entry g_funcs[kMaxFuncs];
+gk_m2c_fast_fn g_fast[kMaxFuncs];
 int g_nfuncs;
 u32 g_stack_base, g_stack_size;
 u32 g_dummy_cell;  // for a symbol the port does not have (logged)
@@ -55,6 +58,8 @@ void LinkedFunctionTable::reg(const std::string& name, u64 (*exec)(void*), u32 g
   static std::string names[kMaxFuncs];
   names[g_nfuncs] = name;
   g_funcs[g_nfuncs] = {names[g_nfuncs].c_str(), exec, goal_stack_size};
+  if (name == "sp-process-block-2d") g_fast[g_nfuncs] = gk_fast_sp_process_block_2d;
+  if (name == "render-ocean-quad") g_fast[g_nfuncs] = gk_fast_render_ocean_quad;
   g_nfuncs++;
 }
 u32 LinkedFunctionTable::get(const std::string& name) {
@@ -219,7 +224,8 @@ extern "C" int gk_m2c_init(void) {
   Mips2C::jak1::method_15_collide_mesh::link();
   Mips2C::jak1::method_9_collide_puss_work::link();
   Mips2C::jak1::method_10_collide_puss_work::link();
-  gk_logf("MIPS2C ready functions=%d stack=%08lx", g_nfuncs, (unsigned long)g_stack_base);
+  gk_fast_link();
+  gk_logf("MIPS2C ready functions=%d stack=%08lx fast=%d", g_nfuncs, (unsigned long)g_stack_base, gk_m2c_fast);
   return g_nfuncs;
 }
 extern "C" uint32_t gk_m2c_stack_room(void);
@@ -268,9 +274,8 @@ extern "C" void gk_m2c_perf_clear(void) {
 extern "C" int gk_m2c_count(void) { return g_nfuncs; }
 extern "C" const char* gk_m2c_name(int i) { return i >= 0 && i < g_nfuncs ? g_funcs[i].name : nullptr; }
 
-extern "C" uint32_t gk_m2c_dispatch(uint32_t index, const uint32_t* args, uint32_t pp, uint32_t st) {
-  if (index >= (u32)g_nfuncs) return 0;
-  static int depth;  // nested calls (a function calling GOAL calling another) share the stack
+// OpenGOAL's translation, given the registers it expects
+static u32 run_translation(u32 index, const u32* args, u32 pp, u32 st, u32 goal_sp) {
   Mips2C::ExecutionContext ctx;
   memset(&ctx, 0, sizeof ctx);
   // GOAL keeps 32-bit values sign-extended in its 64-bit registers
@@ -279,12 +284,21 @@ extern "C" uint32_t gk_m2c_dispatch(uint32_t index, const uint32_t* args, uint32
   for (int i = 0; i < 8; i++) ctx.gprs[regs[i]].ds64[0] = (s32)args[i];
   ctx.gprs[Mips2C::s6].du64[0] = pp;
   ctx.gprs[Mips2C::s7].du64[0] = st;
+  ctx.gprs[Mips2C::sp].du64[0] = goal_sp;
+  gk_sky_regs_enter(g_funcs[index].exec, &ctx);
+  (void)g_funcs[index].exec(&ctx);
+  return ctx.gprs[Mips2C::v0].du32[0];
+}
+
+extern "C" uint32_t gk_m2c_dispatch(uint32_t index, const uint32_t* args, uint32_t pp, uint32_t st) {
+  if (index >= (u32)g_nfuncs) return 0;
+  static int depth;  // nested calls (a function calling GOAL calling another) share the stack
   const u32 slice = g_stack_size / 4;  // up to four levels deep
   if (depth >= 4) {
     gk_logf("MIPS2C %s nested too deep", g_funcs[index].name);
     return 0;
   }
-  ctx.gprs[Mips2C::sp].du64[0] = g_stack_base + g_stack_size - slice * (u32)depth - 16;
+  const u32 goal_sp = g_stack_base + g_stack_size - slice * (u32)depth - 16;
   {
     // the ARM stack these calls run on is the calling game process's own
     // 64 KiB stack: log each new low (in 2 KiB steps) under 16 KiB left
@@ -305,7 +319,7 @@ extern "C" uint32_t gk_m2c_dispatch(uint32_t index, const uint32_t* args, uint32
       gk_logf("MIPS2C first call %s a0=%08lx a1=%08lx a2=%08lx a3=%08lx t0=%08lx sp=%08lx depth=%d",
               g_funcs[index].name, (unsigned long)args[0], (unsigned long)args[1], (unsigned long)args[2],
               (unsigned long)args[3], (unsigned long)args[4],
-              (unsigned long)ctx.gprs[Mips2C::sp].du32[0], depth);
+              (unsigned long)goal_sp, depth);
     }
   }
   depth++;
@@ -315,8 +329,9 @@ extern "C" uint32_t gk_m2c_dispatch(uint32_t index, const uint32_t* args, uint32
   child[depth] = 0;
   const u64 t0 = gk_m2c_ticks();
 #endif
-  gk_sky_regs_enter(g_funcs[index].exec, &ctx);
-  const u64 r = g_funcs[index].exec(&ctx);
+  u32 result = 0;
+  if (!(gk_m2c_fast && g_fast[index] && g_fast[index](args, pp, st, &result)))
+    result = run_translation(index, args, pp, st, goal_sp);
 #ifdef GK_M2C_TICKS
   const u64 spent = gk_m2c_ticks() - t0;
   if (index < 64u) {
@@ -326,6 +341,5 @@ extern "C" uint32_t gk_m2c_dispatch(uint32_t index, const uint32_t* args, uint32
   child[depth - 1] += spent;
 #endif
   depth--;
-  (void)r;
-  return ctx.gprs[Mips2C::v0].du32[0];
+  return result;
 }

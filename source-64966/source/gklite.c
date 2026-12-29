@@ -4540,6 +4540,9 @@ uint32_t gk_m2c_stack_room(void)
 	return (uint32_t)((sp - base) % GK_STACK_SIZE);
 }
 extern int gk_m2c_init(void);
+#if JAK_MIPS2C_FAST
+extern int gk_m2c_fast;
+#endif
 extern const char* gk_m2c_name(int index);
 #define GK_M2C_E(n) extern void gk_m2c_entry_##n(void);
 GK_M2C_E(0) GK_M2C_E(1) GK_M2C_E(2) GK_M2C_E(3) GK_M2C_E(4) GK_M2C_E(5) GK_M2C_E(6) GK_M2C_E(7)
@@ -4623,6 +4626,9 @@ static int gk_m2c_enabled(const char* name)
 }
 static void gk_bind_mips2c(void)
 {
+#if JAK_MIPS2C_FAST
+	gk_m2c_fast = 1; /* the library's own code for the particles' and the far sea's functions */
+#endif
 	const int n = gk_m2c_init();
 	int bound = 0;
 	if (n > GK_M2C_ENTRIES) gk_logf("MIPS2C %d functions, %d entry stubs: the rest stay stubs", n, GK_M2C_ENTRIES);

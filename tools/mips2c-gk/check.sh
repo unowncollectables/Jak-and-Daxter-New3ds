@@ -85,6 +85,15 @@ for f in ${MIPS2C_FILES:-sparticle_launcher sparticle joint texture sky_tng shad
   echo "$f.cpp: compiles for ARMv6"
 done
 $CXXA $flags -c "$here/mips2c_gk.cpp" -o "$out/obj/mips2c_gk.o"
+$CXXA $flags -c "$here/fast_gk.cpp" -o "$out/obj/fast_gk.o"
+# the port's own code for two of them against the translations, as ARM
+# programs (with qemu-arm, where there is one)
+if command -v "${QEMU_ARM:-qemu-arm}" >/dev/null; then
+  arm-none-eabi-g++ $flags -I"$here" -specs=rdimon.specs "$here/fast_test.cpp" "$out/obj/fast_gk.o" "$out/obj/sparticle.o" \
+    "$out/obj/ocean.o" "$out/obj/sky_tng.o" -o "$out/fast_test.elf" && "${QEMU_ARM:-qemu-arm}" "$out/fast_test.elf"
+else
+  echo "fast_gk.cpp: not compared (no qemu-arm here)"
+fi
 # the shadow VU1 program: OpenGOAL's translation, against the port's
 # ShadowRenderer stand-in (shim/), and the port's side of it
 $CXXA $flags -c "$J/game/graphics/opengl_renderer/Shadow_PS2.cpp" -o "$out/obj/shadow_ps2.o"

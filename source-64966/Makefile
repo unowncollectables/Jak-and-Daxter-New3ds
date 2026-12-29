@@ -350,6 +350,15 @@ $(error JAK_MIPS2C=1 needs $(MIPS2C_LIB): run tools/mips2c-gk/check.sh)
 endif
 MIPS2C_LIBS := $(MIPS2C_LIB) -lstdc++
 endif
+# JAK_MIPS2C_FAST: the port's own code for sp-process-block-2d and
+# render-ocean-quad, bit for bit what the translations give (needs
+# JAK_MIPS2C and a libmips2c_gk.a made since tools/mips2c-gk/fast_gk.cpp)
+ifeq ($(JAK_MIPS2C_FAST),1)
+ifneq ($(JAK_MIPS2C),1)
+$(error JAK_MIPS2C_FAST=1 needs JAK_MIPS2C=1)
+endif
+CFLAGS += -DJAK_MIPS2C_FAST=1
+endif
 # JAK_MIPS2C_JOINT: also bind the game's joint animation functions (needs JAK_MIPS2C)
 ifeq ($(JAK_MIPS2C_JOINT),1)
 ifneq ($(JAK_MIPS2C),1)
