@@ -343,6 +343,23 @@ $(error source/gkslice-lanes.s is an old one: run tools/opengoal/repair_lanes.py
 endif
 JAK_SLICE := gkslice-lanes.s
 endif
+# JAK_SHORT_CODE: the game code from gkslice-short.s: gkslice-wide.s with the
+# steps that do nothing taken out (a quarter of the instructions), the same
+# results (tools/opengoal/shorten_slice.py; shorten_test.py runs both). Nothing
+# to make by hand: this Makefile makes it from the gkslice-wide.s it finds, and
+# again whenever that file or the tool changes (python3, under a minute).
+ifeq ($(JAK_SHORT_CODE),1)
+ifneq ($(JAK_WIDE_ARGS),1)
+$(error JAK_SHORT_CODE=1 needs JAK_WIDE_ARGS=1)
+endif
+JAK_SLICE := gkslice-short.s
+ifneq ($(wildcard $(CURDIR)/source/gkslice-wide.s),)
+ifneq ($(lastword $(shell python3 $(CURDIR)/../tools/opengoal/shorten_slice.py --keep $(CURDIR)/source/gkslice-wide.s $(CURDIR)/source/gkslice-short.s 1>&2 && echo made)),made)
+$(error source/gkslice-short.s could not be made: see above, or leave JAK_SHORT_CODE out)
+endif
+endif
+CFLAGS += -DJAK_SHORT_CODE=1
+endif
 # JAK_OCEAN_MIPS: the ocean texture's mipmaps, made as OpenGOAL's
 # make_texture_with_mipmaps makes them (needs JAK_OCEAN)
 ifeq ($(JAK_OCEAN_MIPS),1)
@@ -501,7 +518,7 @@ CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 CPPFILES	:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
 SFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
 JAK_SLICE	?=	$(if $(filter 1,$(JAK_WIDE_ARGS)),gkslice-wide.s,gkslice.s)
-SFILES		:=	$(filter-out $(filter-out $(JAK_SLICE),gkslice.s gkslice-wide.s gkslice-lanes.s),$(SFILES))
+SFILES		:=	$(filter-out $(filter-out $(JAK_SLICE),gkslice.s gkslice-wide.s gkslice-lanes.s gkslice-short.s),$(SFILES))
 PICAFILES	:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.v.pica)))
 SHLISTFILES	:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.shlist)))
 GFXFILES	:=	$(foreach dir,$(GRAPHICS),$(notdir $(wildcard $(dir)/*.t3s)))

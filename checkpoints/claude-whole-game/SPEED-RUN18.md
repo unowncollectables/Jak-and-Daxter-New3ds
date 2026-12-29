@@ -5,7 +5,8 @@ emulator or on a console. Every piece gives the same result as what it replaces 
 which changes how the game keeps time (below). The gains are ARM instructions counted in those tests; the emulator's
 time follows them closely, a console's less.
 
-**Add to FULL:** `JAK_BG3_LAMPS=1 JAK_VRAM_KEEP=1 JAK_REAL_CLOCK=1 JAK_MIPS2C_FAST=1 JAK_C3D_AGAIN=1 JAK_BONES_KEEP=1`
+**Add to FULL:** `JAK_BG3_LAMPS=1 JAK_VRAM_KEEP=1 JAK_REAL_CLOCK=1 JAK_MIPS2C_FAST=1 JAK_C3D_AGAIN=1 JAK_BONES_KEEP=1
+JAK_SHORT_CODE=1` (the last is the newest, added after `PC-RUN.md` listed the other six)
 
 **Make one more file again:** `libmips2c_gk.a`, by `tools/mips2c-gk/check.sh` with devkitARM's `ARM_CXX` and `ARM_AR`,
 as run 17's step 3.3. A build with `JAK_MIPS2C_FAST=1` and run 17's library does not link (`gk_m2c_fast` missing). No
@@ -19,11 +20,26 @@ as run 17's step 3.3. A build with `JAK_MIPS2C_FAST=1` and run 17's library does
 | `JAK_MIPS2C_FAST` (needs `JAK_MIPS2C`) | the port's own code for moving the particles and for the far sea's squares, in place of OpenGOAL's translations | particles 3.1 times less, sea squares 4.9 times less (4.7 and 4.1 ms at Geyser Rock in run 17, the calls back into the game's code included) | `fast_test.cpp`: every byte, result and call the same |
 | `JAK_C3D_AGAIN` (needs `JAK_FAST_C3D`) | ground draws that follow one another with only other indices copy the last one's commands | about 530 a draw | `ground_check.sh`: every command word the same |
 | `JAK_BONES_KEEP` (needs `JAK_MERC`) | a character's batch sends the GPU only the bones the last batch did not | depends on the model | `merc_bones_test.c`: the same constants |
+| `JAK_SHORT_CODE` (needs `JAK_WIDE_ARGS`) | the game's own compiled code with the steps that do nothing taken out: numbers and copies kept in registers for one use, true and false built and then tested, the same address worked out for every field. This is the largest cost in every level | 827,039 instructions to 617,946 (25% fewer); 21% fewer run in the test; 0.9 MB less memory for code | `shorten_test.py`: all 4,961 functions before and after, see below |
 | (none) | the shadow program finds its points with one matrix; the sea texture's triangles; vertex colours | shadows 2.2 times less | `shadow_frame_test.cpp`, `otex_build_test.c`, `tod_test.c` |
 
+**`JAK_SHORT_CODE` needs no step of its own:** the Makefile makes `source/gkslice-short.s` from the `gkslice-wide.s` it
+finds (python3, under a minute; it prints `4961 functions, 0 left as they were: ...`), and again whenever that file or
+the tool changes. `gkslice-wide.s` itself is only read. Without the switch the build is as before, so if a crash or odd
+behaviour in the game's own code turns up, one build without `JAK_SHORT_CODE` says whether it is the cause.
+
+The test puts both versions at the same addresses in an ARM processor in software and starts every function at its
+beginning and at every place a jump goes to, 31,215 places, with nine sets of made-up registers and memory: 280,935 runs,
+13.2 million reads, writes and calls in the same order with the same values, the same registers and stack at every call
+and at the end, 0 differ; 559,641 of the 617,946 new instructions were run. With one instruction taken out of each of 884
+functions, a single set of the nine already found 709 of them. That is the engine code made here from the pinned
+OpenGOAL source with the port's tools (253 functions replaced, as on the PC); parts of `gkslice.s` changed by hand on the
+PC would not be in it.
 **With `JAK_REAL_CLOCK` a scripted walk goes up to four times as far in the same number of frames.** Walks counted in
 frames need to be shortened, or counted in seconds. If Jak falls through something, misses jumps he made before or a
 scene comes apart, one more build without this one switch says whether it is the cause; the others stay.
+The game also steps Jak's own movement once for every refresh that passed, up to four times a frame, as it does on the
+PS2 when it runs slowly. That keeps his jumps right and costs some processor time below 60 fps.
 
 Log lines to bring back, the last two of each place:
 - `WORLDPERF <place> us per frame`, `... draw_lists ...`, `... processes ...` and the new `... inside those ...`

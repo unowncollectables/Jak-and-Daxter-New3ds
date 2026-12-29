@@ -153,6 +153,12 @@ const char *gk_type_name_any(uint32_t kind)
 
 /* ---------------- symbol table ---------------- */
 
+#if defined(JAK_SHORT_CODE)
+/* gkslice-short.s has the symbol table's place in its addresses (ST in
+ * tools/opengoal/shorten_slice.py) */
+_Static_assert(GK_SYMTAB_OFF == 0x1000u, "change ST in shorten_slice.py too");
+#endif
+
 static uint32_t* sym_cell(int idx)
 {
 	return (uint32_t*)(gk_ee_base + GK_SYMTAB_OFF +
