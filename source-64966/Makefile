@@ -461,7 +461,7 @@ ifeq ($(JAK_FAST_C3D),1)
 LDFLAGS	+=	-Wl,--wrap=GPUCMD_Add -Wl,--wrap=C3D_UpdateUniforms
 endif
 ifeq ($(JAK_GPU_EARLY),1)
-LDFLAGS	+=	-Wl,--wrap=GX_BindQueue -Wl,--wrap=GX_ProcessCommandList
+LDFLAGS	+=	-Wl,--wrap=GX_BindQueue -Wl,--wrap=GX_ProcessCommandList -Wl,--wrap=GX_TextureCopy -Wl,--wrap=GX_DisplayTransfer
 endif
 # A JAK_ switch given on the command line that no line of this Makefile reads
 # would be ignored without a word (JAK_BG3_TRAINING in run 17): stop instead.
