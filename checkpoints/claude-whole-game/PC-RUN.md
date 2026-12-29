@@ -16,6 +16,28 @@ top of the last:
 
 | `ec66968` | music and pickups `22c548f` | the option menu: the language picked there for text and cutscene voices, saves with the console's date and time, and every menu page on the bottom screen in every level (all on in every build); `JAK_PS2_MENU` (off): the menu drawn by the PS2 game's own handlers, with `Aspect ratio` and `Center screen` that work | `MENU` lines; see `PICKUPS-MUSIC-RUN.md` |
 
+## Run 18: READY
+
+Commit: **`d0176a7`** on `claude/jak-whole-game-renderer` (run 17 was `6ffbeea`). If your Power Cell freeze fix is ready,
+merge it on top first and name the merged commit in the report. One full build and the short check; no play-through.
+In `E:\jak-64966-run18`:
+1. Start from run 16's `tools\run.py` as in run 17: it deletes the raw pictures and the game copies after the check.
+2. **Files to remake: none.** Since run 17 only C files changed, so run 17's `LEVELS-WIDE.GKM`, `gkslice-wide.s` and
+   `libmips2c_gk.a` are right for this build. If the clean-up took any of them away, make it again exactly as run 17's
+   step 3 says. Card: run 9's folder with run 17's `LEVELS-WIDE.GKM`, nothing else changed.
+3. In `source-64966`: `sh build.sh` with FULL's switches (below; new since run 17: `JAK_FRAME_PACE`), package the CIA,
+   and write its SHA-1 beside it.
+4. The short check as in run 17 (title, New Game to Geyser Rock, Sandover, the Beach, Jungle, no crash; a cutscene
+   face, Geyser Rock with the iris door, Orbs and a crate, the Jungle snake and river). New:
+   - `JAK_FRAME_PACE`: a gameplay frame no longer waits for the next screen refresh when it already took longer than
+     one. Look for anything that tears or jumps in the pictures of moving scenes. The title, opening and menus are
+     unchanged.
+   - `FRAMESPLIT <level>` lines (every 120 frames): bring back the last two of each place. In the emulator the
+     numbers are not the console's; check only that the line is there, that `frames_paced` is small during play,
+     and that `vblank_wait_ms` is near 0 when `frame_ms` is above 18.
+5. If it passes, put the CIA, `LEVELS-WIDE.GKM` and `TEST-CARD-64966.md` in `E:\jak-64966-run18\for-3ds\` for his
+   morning play. His console log's `FRAMESPLIT` lines are the first console timing of the full build.
+
 **Run 17: FULL with everything finished since run 16** (one build and the short check; no play-through). In
 `E:\jak-64966-run17`. New in it: Geyser Rock drawn the game's own way (`JAK_BG3_TRAINING`), the rounding repair (the
 cutscene faces, hair, beards and stretched jumps), and the level code's Jungle work (the snake, moving platforms, the
