@@ -16,10 +16,11 @@ top of the last:
 
 | `ec66968` | music and pickups `22c548f` | the option menu: the language picked there for text and cutscene voices, saves with the console's date and time, and every menu page on the bottom screen in every level (all on in every build); `JAK_PS2_MENU` (off): the menu drawn by the PS2 game's own handlers, with `Aspect ratio` and `Center screen` that work | `MENU` lines; see `PICKUPS-MUSIC-RUN.md` |
 
-## Run 18: draft (not ready yet; the heading changes when it is)
+## Run 18: READY
 
-Commit: named when the heading changes (about 09:00 UTC), on `claude/jak-whole-game-renderer`. If your Power Cell freeze
-fix is ready, merge it on top first and name the merged commit in the report. One full build and the short check; no
+Commit: the head of `claude/jak-whole-game-renderer` that carries this heading (all code as of `03f0fc6`, the speed
+thread's last piece merged; nothing after it but these notes). If your Power Cell freeze fix is ready, put it on top
+first (step 2.3) and name the merged commit in the report. One full build and the short check; no
 play-through. In `E:\jak-64966-run18`:
 1. Start from run 16's `tools\run.py` as in run 17: it deletes the raw pictures and the game copies after the check.
 2. **Make two files again**; run 17's `LEVELS-WIDE.GKM` stays, and the card is run 17's:
@@ -30,12 +31,22 @@ play-through. In `E:\jak-64966-run18`:
    2. `libmips2c_gk.a` (the speed pieces' own code for the particles and the far sea), as run 17's step 3.3:
       `tools/mips2c-gk/check.sh` with devkitARM's `ARM_CXX` and `ARM_AR`. With run 17's library the build does not
       link (`gk_m2c_fast` missing).
+   3. If the Power Cell freeze fix (a sign extension in the engine code) is ready, put it into `gkslice-wide.s` now,
+      after 2.1. Nothing else is made by hand: with `JAK_SHORT_CODE` the Makefile makes `gkslice-short.s` from that
+      `gkslice-wide.s` at every build (python3, under a minute). Bring back its line, `4961 functions, N left as they
+      were: ...`, and the `left (...)` line under it if there is one: a function with an instruction the tool does not
+      know is left as it was, which is safe (checked in the cloud with a sign extension put into three functions).
 3. In `source-64966`: `sh build.sh` with FULL's switches (below), package the CIA, write its SHA-1 beside it.
    - **`JAK_BG3_TRAINING` is on for the first time.** It was in run 17's list, but the Makefile had no line for it and
      ignored it, so run 17 still drew Geyser Rock the hand-built way. The Makefile now stops at any switch it doesn't read.
    - New: `JAK_FRAME_PACE` (on) and `JAK_GPU_EARLY` (built in, off until turned on in play, below), and the speed
-     thread's six (`SPEED-RUN18.md`): `JAK_BG3_LAMPS`, `JAK_VRAM_KEEP`, `JAK_REAL_CLOCK`, `JAK_MIPS2C_FAST`,
-     `JAK_C3D_AGAIN`, `JAK_BONES_KEEP`.
+     thread's seven (`SPEED-RUN18.md`): `JAK_BG3_LAMPS`, `JAK_VRAM_KEEP`, `JAK_REAL_CLOCK`, `JAK_MIPS2C_FAST`,
+     `JAK_C3D_AGAIN`, `JAK_BONES_KEEP`, `JAK_SHORT_CODE`.
+   - **`JAK_SHORT_CODE` touches all of the game's own code** (a quarter of its instructions taken out, every function
+     tested the same in software, never run in the emulator). If the short check fails anywhere (a crash, a freeze,
+     Jak or a scene behaving differently from run 17), first build once more with FULL less `JAK_SHORT_CODE=1` and
+     nothing else changed, and run the same check: if that one passes, it is the build for his morning, and the
+     report says so.
    - **`JAK_REAL_CLOCK` changes how the game keeps time:** the game now goes on by the real time a frame took, as on
      the PS2 (up to 4 screen refreshes a frame, the game's own limit). A scripted walk goes up to four times as far in
      the same number of frames, so walks counted in frames are shortened or counted in seconds.
@@ -213,7 +224,7 @@ FULL is `build.sh` (which already sets the ground, time of day and the 64965 swi
     JAK_BG3_VIS=1 JAK_LINEAR_EXTRA_MB=10 JAK_GAME_CAMERA=1 JAK_OPENING_GAME=1 JAK_DIRECT=1 JAK_TITLE_GAME=1 JAK_LEVEL_CODE=1
     JAK_SHARED_STACKS=1 JAK_WIDE_ARGS=1 JAK_OCEAN_TEX_GPU=1 JAK_FAST_CHAIN=1 JAK_LAZY_UPLOAD=1 JAK_BG3_FAST=1 JAK_FAST_C3D=1
     JAK_SFX=1 JAK_PS2_MENU=1 JAK_ARENA_HEAP=1 JAK_BG3_TRAINING=1 JAK_FRAME_PACE=1 JAK_GPU_EARLY=1 JAK_BG3_LAMPS=1
-    JAK_VRAM_KEEP=1 JAK_REAL_CLOCK=1 JAK_MIPS2C_FAST=1 JAK_C3D_AGAIN=1 JAK_BONES_KEEP=1
+    JAK_VRAM_KEEP=1 JAK_REAL_CLOCK=1 JAK_MIPS2C_FAST=1 JAK_C3D_AGAIN=1 JAK_BONES_KEEP=1 JAK_SHORT_CODE=1
 
 - Not in FULL: `JAK_QA_PICKUPS` (a test switch; X's eco check needs it, so that one row stays a separate build), and
   `JAK_LANES` (`gkslice-wide.s` already has its repair, and with `JAK_WIDE_ARGS` the build ignores it).
