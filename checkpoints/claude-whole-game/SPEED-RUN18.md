@@ -34,7 +34,9 @@ beginning and at every place a jump goes to, 31,215 places, with nine sets of ma
 and at the end, 0 differ; 559,641 of the 617,946 new instructions were run. With one instruction taken out of each of 884
 functions, a single set of the nine already found 709 of them. That is the engine code made here from the pinned
 OpenGOAL source with the port's tools (253 functions replaced, as on the PC); parts of `gkslice.s` changed by hand on the
-PC would not be in it.
+PC would not be in it. The port's own level test (`tools/level-code/test/check.sh`, `WIDE=1`) also ran the real engine
+with all 183 level files, once as it was and once with `SHORT=1`: PASS both times, and all 46 logs are the same line for
+line (199 processes over 79,868 turns, every level's actors born and drawn, the collision and vector tests).
 **With `JAK_REAL_CLOCK` a scripted walk goes up to four times as far in the same number of frames.** Walks counted in
 frames need to be shortened, or counted in seconds. If Jak falls through something, misses jumps he made before or a
 scene comes apart, one more build without this one switch says whether it is the cause; the others stay.

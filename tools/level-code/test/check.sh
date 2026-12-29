@@ -4,7 +4,8 @@
 #          headers> LEVELS=<LEVELS.GKM> META=<the .meta files of
 #          make-level-code.sh, $WORK/run.*/obj> CTRU=<libctru> C3D=<citro3d>
 #   (WIDE=1: the other kind, with gkslice-wide.s, LEVELS-WIDE.GKM and its .meta
-#   files in run.*/obj-wide; use another WORK for it)
+#   files in run.*/obj-wide; use another WORK for it. SHORT=1: with the engine
+#   code shortened as JAK_SHORT_CODE does)
 #   JAK=<the jak-project checkout> OBJECTS=<output of level_objects.py> WORK=<scratch folder> sh check.sh
 # Needs arm-linux-gnueabihf-gcc, -g++ and qemu-arm-static. Every level's own object
 # list is run by itself, then all 183 files together.
@@ -23,6 +24,11 @@ python3 "$here/../../opengoal/repair_lanes.py" "$SLICE/$slice" "$W/slice.new" > 
 if grep -q "STACK gkfn_rand_uint31_gen" "$W/repair.txt"; then
   rm -f "$W/slice.rand"
   python3 "$here/../../../source-authored-misty-cinematics/repair-original-rand-uint31-arm.py" "$W/slice.new" "$W/slice.rand" && mv "$W/slice.rand" "$W/slice.new"
+fi
+# SHORT=1: the engine code as a JAK_SHORT_CODE build has it
+if [ "${SHORT:-0}" = 1 ]; then
+  python3 "$here/../../opengoal/shorten_slice.py" "$W/slice.new" "$W/slice.short"
+  mv "$W/slice.short" "$W/slice.new"
 fi
 cmp -s "$W/slice.new" "$W/src/gkslice.s" || cp "$W/slice.new" "$W/src/gkslice.s"
 head -1 "$W/repair.txt"
