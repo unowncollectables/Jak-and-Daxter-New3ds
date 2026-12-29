@@ -11,7 +11,7 @@
 // at screen = k * (M p).xyz / (M p).w + off, with M the matrix at VU1 0..3
 // (vf06..vf09), k the x of VU1 885 (vf12) and off VU1 884 (vf05), so each
 // vertex is turned back into the point p it came from, exactly, from
-// the three linear equations that gives. p is in the game's camera space
+// the linear equations that gives. p is in the game's camera space
 // (M is *math-camera* perspective alone), as merc's vertices are;
 // native-shadow.inc draws the volumes from there through merc_clip_matrix,
 // against the port's own depth buffer.
@@ -44,33 +44,88 @@ namespace {
 ShadowRenderer* g_shadow;
 alignas(ShadowRenderer) unsigned char g_shadow_store[sizeof(ShadowRenderer)];
 
-bool unproject(const Vf* vu, float sx, float sy, float sz, float out[3]) {
-  // rows of M p for x, y, z, w: vf06..vf09 hold p.x, p.y, p.z, 1 columns
+// With (x, y, z, w) = M (p, 1): screen = k * (x, y, z) / w + off, so
+// (x, y, z, w) = w * d, d = ((screen - off) / k, 1), and (p, 1) = w * M^-1 d:
+// p is the first three of M^-1 d over its last. d is linear in the screen
+// position, so one 4x4 matrix worked out once for M, k and off does every
+// vertex: (p, 1) ~ m_un (screen, 1).
+struct Unproject {
+  float of[6][4];  // the six VU1 quadwords it was made from
   double m[4][4];
-  for (int r = 0; r < 4; r++)
-    for (int c = 0; c < 4; c++) m[r][c] = vu[c].data[r];
-  const double k = vu[885].data[0];
-  const double s[3] = {sx - vu[884].data[0], sy - vu[884].data[1], sz - vu[884].data[2]};
-  // (k M_r - s_r M_w) . (p, 1) = 0
-  double a[3][4];
-  for (int r = 0; r < 3; r++)
-    for (int c = 0; c < 4; c++) a[r][c] = k * m[r][c] - s[r] * m[3][c];
-  const double det = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) -
-                     a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) +
-                     a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
-  if (!(det > 1e-30 || det < -1e-30)) return false;
-  const double b[3] = {-a[0][3], -a[1][3], -a[2][3]};
-  for (int i = 0; i < 3; i++) {
-    double t[3][3];
-    for (int r = 0; r < 3; r++)
-      for (int c = 0; c < 3; c++) t[r][c] = c == i ? b[r] : a[r][c];
-    const double d = t[0][0] * (t[1][1] * t[2][2] - t[1][2] * t[2][1]) -
-                     t[0][1] * (t[1][0] * t[2][2] - t[1][2] * t[2][0]) +
-                     t[0][2] * (t[1][0] * t[2][1] - t[1][1] * t[2][0]);
-    out[i] = (float)(d / det);
-    if (!(out[i] == out[i]) || out[i] > 1e12f || out[i] < -1e12f) return false;
+  bool ok, made;
+};
+Unproject g_un;
+bool g_in_mscal;  // looked at already: the program does not write what it is made from
+
+void unproject_make(const Vf* vu) {
+  Unproject& u = g_un;
+  u32 other = !u.made;
+#pragma GCC unroll 4
+  for (int i = 0; i < 24; i++) {
+    u32 a, b;
+    memcpy(&a, &u.of[i / 4][i % 4], 4);
+    memcpy(&b, &vu[i < 16 ? i / 4 : 880 + i / 4].data[i % 4], 4);
+    other |= a ^ b;
   }
-  return true;
+  if (!other) return;
+  memcpy(u.of, vu, 64);
+  memcpy(u.of[4], &vu[884], 32);
+  u.made = true;
+  u.ok = false;
+  // rows of M p for x, y, z, w: vf06..vf09 hold p.x, p.y, p.z, 1 columns
+  double a[4][8];
+  for (int r = 0; r < 4; r++)
+    for (int c = 0; c < 4; c++) {
+      a[r][c] = vu[c].data[r];
+      a[r][4 + c] = r == c ? 1. : 0.;
+    }
+  for (int k = 0; k < 4; k++) {
+    int p = k;
+    for (int r = k + 1; r < 4; r++)
+      if ((a[r][k] < 0 ? -a[r][k] : a[r][k]) > (a[p][k] < 0 ? -a[p][k] : a[p][k])) p = r;
+    if (!(a[p][k] > 1e-30 || a[p][k] < -1e-30)) return;
+    for (int c = 0; c < 8; c++) {
+      const double t = a[k][c];
+      a[k][c] = a[p][c];
+      a[p][c] = t;
+    }
+    const double ip = 1. / a[k][k];
+    for (int c = 0; c < 8; c++) a[k][c] *= ip;
+    for (int r = 0; r < 4; r++) {
+      const double f = a[r][k];
+      if (r == k) continue;
+      for (int c = 0; c < 8; c++) a[r][c] -= f * a[k][c];
+    }
+  }
+  const double k = vu[885].data[0];
+  if (!(k > 1e-30 || k < -1e-30)) return;
+  // the screen position comes as the GS has it: x and y in 1/16 pixel
+  static const double step[3] = {1. / 16., 1. / 16., 1.};
+  for (int r = 0; r < 4; r++) {
+    u.m[r][3] = a[r][7];
+    for (int c = 0; c < 3; c++) {
+      const double f = a[r][4 + c] / k;
+      u.m[r][c] = f * step[c];
+      u.m[r][3] -= f * vu[884].data[c];
+    }
+  }
+  u.ok = true;
+}
+
+inline bool unproject(u32 sx, u32 sy, u32 sz, float out[3]) {
+  const Unproject& u = g_un;
+  if (!u.ok) return false;
+  const double x = (double)(s32)sx, y = (double)(s32)sy, z = (double)(s32)sz;
+  const double w = u.m[3][0] * x + u.m[3][1] * y + u.m[3][2] * z + u.m[3][3];
+  if (!(w > 1e-30 || w < -1e-30)) return false;
+  const double iw = 1. / w;
+  bool ok = true;
+#pragma GCC unroll 3
+  for (int i = 0; i < 3; i++) {
+    out[i] = (float)((u.m[i][0] * x + u.m[i][1] * y + u.m[i][2] * z + u.m[i][3]) * iw);
+    if (!(out[i] <= 1e12f && out[i] >= -1e12f)) ok = false;
+  }
+  return ok;
 }
 }  // namespace
 
@@ -79,6 +134,7 @@ bool unproject(const Vf* vu, float sx, float sy, float sz, float out[3]) {
 // and XYZF2.
 void ShadowRenderer::xgkick(u16 imm) {
   gk_shadow_kicks++;
+  if (!g_in_mscal) unproject_make(m_vu_data);
   u32 at = imm;
   u8 red = 0;
   for (int tags = 0; tags < 64 && at < 1024; tags++) {
@@ -106,10 +162,8 @@ void ShadowRenderer::xgkick(u16 imm) {
         } else if (desc == 0x1) {  // RGBAQ
           red = (u8)w[0];
         } else if (desc == 0x4) {  // XYZF2
-          const float sx = (float)(w[0] & 0xFFFF) / 16.f, sy = (float)(w[1] & 0xFFFF) / 16.f;
-          const float sz = (float)((w[2] >> 4) & 0xFFFFFF);
           float p[3];
-          if (!unproject(m_vu_data, sx, sy, sz, p)) {
+          if (!unproject(w[0] & 0xFFFF, w[1] & 0xFFFF, (w[2] >> 4) & 0xFFFFFF, p)) {
             bad = true;
             gk_shadow_bad_vertex++;
           }
@@ -142,6 +196,10 @@ extern "C" void gk_shadow_vu1_mscal(void* vu_mem, uint32_t imm) {
     // the program's init, once per frame at the start of the shadow bucket
     gk_shadow_tri_count = gk_shadow_tri_dropped = gk_shadow_bad_vertex = gk_shadow_kicks = 0;
     g_shadow->run_mscal10_vu2c();
-  } else
+  } else {
+    unproject_make((const Vf*)vu_mem);
+    g_in_mscal = true;
     g_shadow->run_mscal_vu2c((u16)imm);
+    g_in_mscal = false;
+  }
 }
